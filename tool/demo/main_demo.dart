@@ -459,12 +459,14 @@ class _DemoMedia extends ChatCache {
   @override
   Stream<List<RigMedia>> watchChatMedia(String hostId, String chatKey) {
     final now = DateTime.now();
-    return Stream.value([
-      RigMedia('file', '$app/src/rig/router.ts', null, now, key),
-      RigMedia('file', '$app/docs/retry-design.md', null, now, key),
-      RigMedia('file', '$app/reports/plain-report.html', null, now, key),
-      RigMedia('file', '$app/reports/styled-report.html', null, now, key),
-      RigMedia('image', '$app/docs/retry-flow.png', null, now, key),
-    ]);
+    return Stream.multi((c) => c // listened to again when the dock comes back
+      ..add([
+        RigMedia('file', '$app/src/rig/router.ts', null, now, key),
+        RigMedia('file', '$app/docs/retry-design.md', null, now, key),
+        RigMedia('file', '$app/reports/plain-report.html', null, now, key),
+        RigMedia('file', '$app/reports/styled-report.html', null, now, key),
+        RigMedia('image', '$app/docs/retry-flow.png', null, now, key),
+      ])
+      ..close());
   }
 }

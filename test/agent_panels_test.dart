@@ -104,6 +104,15 @@ void main() {
     expect([for (final m in got) (m.kind, m.ref)], [('file', '/w/lib/a.dart'), ('image', '/w/shot.png')]);
   });
 
+  test('the real media stream can be listened to again after its listener is cancelled (the dock unmounts it while hidden)', () async {
+    final c = ChatCache(NativeDatabase.memory());
+    addTearDown(c.close);
+    await c.restart('h', 'r1/lead', '/a');
+    final stream = c.watchChatMedia('h', 'r1/lead');
+    expect(await stream.first, isEmpty);
+    expect(await stream.first, isEmpty);
+  });
+
   test('an image named in prose and then read is counted; one only listed in a tool\'s output is not', () async {
     final c = ChatCache(NativeDatabase.memory());
     addTearDown(c.close);

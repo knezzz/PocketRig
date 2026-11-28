@@ -15,7 +15,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('lead').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final k = Tokens.light;
+    const k = Tokens.light;
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
     Finder rowOf(String name) => find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(Material)).first;
     final lead = tester.widget<Material>(rowOf('lead'));

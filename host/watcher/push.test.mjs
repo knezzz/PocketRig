@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { apnsJwt, apnsPost, apnsRequest, fcmAccessToken, fcmMessage, pushSender, toPush } from './push.mjs';
+import { apnsJwt, apnsPost, apnsRequest, dismissRequest, fcmAccessToken, fcmMessage, pushSender, toPush } from './push.mjs';
 import { publish, seatMessage } from './pocketrig-watcher.mjs';
 
 const cfg = { topic: 't', hostName: 'homelab', answerBase: 'http://h:7434', answerToken: 'tok', kinds: new Set() };
@@ -49,7 +49,7 @@ test('APNs: ES256 JWT verifies, the request collapses by seq and targets the rig
   assert.equal(r.headers['apns-topic'], 'dev.pocketrig.pocketRig');
   const body = JSON.parse(r.body);
   assert.equal(body.aps.category, 'pr-permission');
-  assert.equal(body.aps['thread-id'], 'pr-seat-1');
+  assert.equal(body.aps['thread-id'], 'conveyor', 'grouped by rig, not one group per ask');
   assert.equal(JSON.parse(body.actions).length, 2);
   assert.equal(apnsRequest({ bundleId: 'x' }, { token: 'abc', env: 'production' }, p, jwt).host, 'https://api.push.apple.com');
 });
@@ -424,4 +424,19 @@ test('Live Activity: an update where nobody newly needs you goes at priority 5, 
   res = { status: 410, text: JSON.stringify({ reason: 'ExpiredToken' }) };
   await drive([dev], c(0, 2), 'h', ans);
   assert.ok(logged.some((l) => l === 'live activity update answered 410 ExpiredToken'), logged.join(' | '));
+});
+
+test('a dismissal is a silent background push for the given seqs, sent to iOS devices only', async () => {
+  const r = dismissRequest({ bundleId: 'b.id' }, { token: 'abc', env: 'production' }, ['s1', 's2'], 'jwt');
+  assert.equal(r.headers['apns-push-type'], 'background');
+  assert.equal(r.headers['apns-priority'], '5');
+  assert.equal(r.headers['apns-topic'], 'b.id');
+  assert.equal(r.headers['apns-collapse-id'], undefined);
+  assert.deepEqual(JSON.parse(r.body), { aps: { 'content-available': 1 }, dismiss: ['s1', 's2'] });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-push-'));
+  fs.writeFileSync(path.join(dir, 'apns.p8'), generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  fs.writeFileSync(path.join(dir, 'apns.json'), JSON.stringify({ keyId: 'K', teamId: 'T', bundleId: 'b.id' }));
+  const sent = [];
+  await pushSender(dir, { post: async (q) => { sent.push(q.path); return { status: 200 }; } }).dismiss([{ platform: 'ios', token: 'a' }, { platform: 'android', token: 'f' }], ['s1']);
+  assert.deepEqual(sent, ['/3/device/a']);
 });

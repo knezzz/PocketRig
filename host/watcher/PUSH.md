@@ -27,7 +27,7 @@ Dart stores the token per host and writes it to the host's `~/.config/pocketrig/
 ## 2. Push payload: watcher -> device
 
 APNs alert: `aps.alert {title, body}`, `aps.category = "pr-permission" | "pr-question" | "pr-blocked" | "pr-result"`,
-`aps.thread-id = <seq>`, `apns-collapse-id = <seq>` (result replaces the ask), `interruption-level: time-sensitive` for asks.
+`aps.thread-id = <rig name>` (asks group by rig; none for an agent outside a rig), `apns-collapse-id = <seq>` (result replaces the ask), `interruption-level: time-sensitive` for asks.
 FCM: `data` only (no `notification` block, so the app/service builds it): `title, body, category, seq`; `android.collapse_key=<seq>`,
 channel id `pocketrig-asks`.
 
@@ -41,6 +41,11 @@ Both carry the same custom keys:
 Action ids (fixed): `allow`, `deny`, `snooze`, `open`, `reply`.
 iOS categories (register at launch): `pr-permission` = allow, deny, open; `pr-question` = reply(foreground), open;
 `pr-blocked` = open, snooze; `pr-result` = open.
+
+Dismissal (iOS only): when an ask is answered on the PC (its seat stops waiting) the watcher sends each iOS device a silent push:
+`apns-push-type: background`, `apns-priority: 5`, no collapse id, body `{"aps":{"content-available":1},"dismiss":["<seq>",...]}`.
+Native removes the delivered notifications whose request identifier or `seq` is in `dismiss`. Best effort: iOS drops it for a
+force-quit app. Not sent for asks answered from the phone (the result replaces them), nor for Android.
 
 ## 3. Who posts the button tap
 

@@ -9,7 +9,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  HOOK_EVENTS, addClaudeHooks, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
+  HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
   asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
@@ -655,4 +655,17 @@ test('activity token endpoint: only a ticket made for that start stores the toke
   // a swipe-away report is no longer a thing: {ended} without a token is just a bad post
   assert.equal((await post('/activity-token?start=abc123', { ended: true, ticket: tk })).status, 400);
   assert.deepEqual(got, ['ab12cd34ef56ab12']);
+});
+
+test('an ask whose seat stopped waiting is dismissed once; one still waiting is kept', () => {
+  const asks = new Map([['a', 's-a'], ['b', 's-b'], ['c', 's-c']]);
+  const seats = [{ key: 'a', waiting: true }, { key: 'b', waiting: false }]; // c is gone
+  assert.deepEqual(answeredElsewhere(asks, seats), ['s-b', 's-c']);
+  assert.deepEqual([...asks], [['a', 's-a']]);
+  assert.deepEqual(answeredElsewhere(asks, seats), []);
+});
+
+test('asks carry the rig for the phone to group by', () => {
+  assert.equal(seatMessage(cfg(), lead).rig, 'conveyor');
+  assert.equal(attentionMessage(cfg(), { id: 'i1', asker: 'lead@conveyor', summary: 's', answer: { verb: 'reply' } }).rig, 'conveyor');
 });

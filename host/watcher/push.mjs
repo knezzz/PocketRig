@@ -23,7 +23,7 @@ export function toPush(msg) {
     : msg.priority >= 4 ? 'pr-blocked' : 'pr-result';
   return {
     // APNs refuses payloads over 4 KB: keep the text well under it.
-    title: (msg.title || '').slice(0, 200), body: (msg.message || '').slice(0, 1000), category, seq: msg.sequence_id || '',
+    title: (msg.title || '').slice(0, 200), body: (msg.message || '').slice(0, 1000), category, seq: msg.sequence_id || '', rig: msg.rig || '',
     link: msg.click || (msg.actions || []).find((a) => a.action === 'view')?.url || '',
     actions, ask: (msg.priority || 3) >= 4,
   };
@@ -46,7 +46,7 @@ export function apnsJwt(keyPem, keyId, teamId, now = Date.now()) {
 
 /** The APNs request for one device: headers and JSON body. */
 export function apnsRequest(apns, device, p, jwt) {
-  const aps = { alert: { title: p.title, body: p.body }, category: p.category, 'thread-id': p.seq || undefined,
+  const aps = { alert: { title: p.title, body: p.body }, category: p.category, 'thread-id': p.rig || undefined, // one group per rig; apns-collapse-id below still lets an answer replace its ask
     'interruption-level': p.ask ? 'time-sensitive' : 'passive' };
   return {
     host: device.env === 'production' ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com',
@@ -56,6 +56,16 @@ export function apnsRequest(apns, device, p, jwt) {
       ...(p.seq ? { 'apns-collapse-id': p.seq.slice(0, 64) } : {}),
     },
     body: JSON.stringify({ aps, link: p.link, seq: p.seq, actions: JSON.stringify(p.actions) }),
+  };
+}
+
+/** The silent APNs push that removes delivered asks [seqs] from a phone (best effort: iOS drops it for a force-quit app). */
+export function dismissRequest(apns, device, seqs, jwt) {
+  return {
+    host: device.env === 'production' ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com',
+    path: `/3/device/${device.token}`,
+    headers: { authorization: `bearer ${jwt}`, 'apns-topic': apns.bundleId, 'apns-push-type': 'background', 'apns-priority': '5' },
+    body: JSON.stringify({ aps: { 'content-available': 1 }, dismiss: seqs }),
   };
 }
 
@@ -111,7 +121,20 @@ const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { r
  */
 export function pushSender(dir, { fetchImpl = fetch, post = apnsPost, log = () => {} } = {}) {
   let fcm = { token: null, until: 0 };
-  return async function send(devices, msg) {
+  const apnsConf = () => { try { return JSON.parse(read(path.join(dir, 'apns.json'))); } catch { return null; } };
+  /** Removes asks [seqs] from the iOS devices. shortcut: Android is not told, add a FCM data message if it is asked for. */
+  async function dismiss(devices, seqs) {
+    const apns = apnsConf();
+    const pem = apns && read(path.resolve(dir, apns.keyFile || 'apns.p8'));
+    if (!pem) return;
+    await Promise.all((devices || []).filter((d) => d.platform === 'ios').map(async (d) => {
+      try {
+        const res = await post(dismissRequest(apns, d, seqs, cachedJwt(pem, apns.keyId, apns.teamId)));
+        if (res.status !== 200) log('apns dismiss refused:', res.status, res.text);
+      } catch (e) { log('dismiss failed:', e.message); }
+    }));
+  }
+  async function send(devices, msg) {
     const p = toPush(msg);
     const apns = (() => { try { return JSON.parse(read(path.join(dir, 'apns.json'))); } catch { return null; } })();
     const sa = (() => { try { return JSON.parse(read(path.join(dir, 'fcm.json'))); } catch { return null; } })();
@@ -132,7 +155,9 @@ export function pushSender(dir, { fetchImpl = fetch, post = apnsPost, log = () =
         }
       } catch (e) { log('push failed:', d.platform, e.message); }
     }));
-  };
+  }
+  send.dismiss = dismiss;
+  return send;
 }
 
 // ---- Live Activity (iOS): what needs you and what is working, pushed to the lock screen ----

@@ -104,14 +104,26 @@ class AgentJob {
 
   /// Stops [pid] and everything under it (a build's workers too) with TERM,
   /// waits up to 5 s for them to go, and prints `left:` and the pids still alive.
-  static String stopScript(int pid) => 'all=$pid; new=$pid; '
+  ///
+  /// With [session], first checks the job still runs in that tmux session (it or an ancestor is a pane's process): a pid the
+  /// scan listed a minute ago may be another process now, and then nothing is signalled.
+  static String stopScript(int pid, {String? session}) {
+    final check = session == null
+          ? ''
+          : 'p=$pid; panes=\$(tmux list-panes -s -t ${shQuote('=$session')} -F "#{pane_pid}" 2>/dev/null | tr "\\n" " "); mine=; '
+              'while [ -n "\$p" ] && [ "\$p" -gt 1 ] 2>/dev/null; do case " \$panes" in *" \$p "*) mine=1; break ;; esac; '
+              'p=\$(ps -o ppid= -p "\$p" 2>/dev/null | tr -d " "); done; [ -n "\$mine" ] || { echo pocketrig-stop-moved; exit 0; }; ';
+    return '$check'
+      'all=$pid; new=$pid; '
       'while [ -n "\$new" ]; do new=\$(for p in \$new; do pgrep -P "\$p"; done); all="\$all \$new"; done; '
       'kill -TERM \$all 2>/dev/null; i=0; while [ \$i -lt 10 ]; do left=; '
       'for p in \$all; do kill -0 "\$p" 2>/dev/null && left="\$left \$p"; done; '
       '[ -z "\$left" ] && break; sleep 0.5; i=\$((i+1)); done; echo "left:\$left"';
+  }
 
-  /// How many processes [stopScript] left running.
+  /// How many processes [stopScript] left running; -1 when it refused (the job is no longer in that session).
   static int stillRunning(String out) {
+    if (out.contains('pocketrig-stop-moved')) return -1;
     final line = out.split('\n').lastWhere((l) => l.startsWith('left:'), orElse: () => 'left:');
     return line.substring(5).trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).length;
   }
@@ -211,7 +223,7 @@ class AgentJob {
 /// line (with its subtree's CPU and size), then an O line with the tail of its
 /// stdout when that is a file, and with `$2` over 1, that many L lines of it.
 const _script = r'''
-panes=$(tmux list-panes -s -t "$1" -F '#{pane_pid}' 2>/dev/null) || exit 0
+panes=$(tmux list-panes -s -t "=$1" -F '#{pane_pid}' 2>/dev/null) || exit 0
 jobs=$(ps -axwwo pid=,ppid=,stat=,etime=,%cpu=,command= | awk -v panes="$panes" '
 { p=$1; pp[p]=$2; st[p]=$3; et[p]=$4; cpu[p]=$5; c=$0; sub(/^ *[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ /, "", c); cmd[p]=c; kids[$2]=kids[$2] " " p }
 function shell(p) { return cmd[p] ~ /^(-|\/[^ ]*\/)?(ba|z|fi|da|k)?sh( -l| --login)?$/ }

@@ -19,11 +19,11 @@ import 'host_actions.dart' show hostActionRows;
 import 'hosts/host_editor.dart' show HostEditor;
 import 'hosts_screen.dart' show HostsScreen;
 import 'common.dart' show useHost;
-import 'project_actions.dart' show openShell, showProjectActions, showShellActions;
+import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show HoverBuilder, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -913,14 +913,21 @@ class _ProjectGroup extends StatelessWidget {
     }
 
     final working = t.counts[Status.working] ?? 0, waiting = t.counts[Status.needsYou] ?? 0;
+    final empty = p.nothingHere;
+    final shell = context.findAncestorStateOfType<_AppShellState>();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(height: gapAbove),
       _Row(
         level: _Level.project,
         // As on the Rigs home: orange when an agent needs you, green when some work, grey otherwise.
-        leading: AppIcon(AppIconKind.folder, size: 16, color: folderColor(k, needs: t.needs, working: t.working)),
+        leading: AppIcon(AppIconKind.folder, size: 16, color: empty ? goneColor(k) : folderColor(k, needs: t.needs, working: t.working)),
         label: p.name,
-        words: t.words(),
+        words: empty ? 'nothing running' : t.words(),
+        // A folder with nothing in it stays, greyed, until the x (after a confirm) takes it out of the list.
+        gone: empty,
+        onRemove: empty
+            ? () => removeFolder(context, host, p.path, onRemoved: () => shell?._unpinned(p.path))
+            : null,
         tally: working + waiting == 0
             ? null
             : Text.rich(TextSpan(style: mono(context, color: k.muted), children: [
@@ -977,8 +984,7 @@ class _ProjectGroup extends StatelessWidget {
       for (final sh in showShells)
         _Row(
           level: _Level.agent,
-          depth: depth + 1,
-          guides: depth,
+          depth: depth,
           agentStatus: Status.idle,
           kind: StatusKind.shell,
           label: host.shellLabel(sh.name),
@@ -1015,11 +1021,10 @@ StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runti
 
 /// An agent outside a rig: its row (its runtime's logo in the state colour, name, age), then the subagents it runs.
 List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigWithSeats> rigs, String? panel, int depth, String project) => [
-      // At the depth of an agent under a rig (its label is at the same x), with only its project's guide above it.
+      // The rig's sibling: the rig row's depth, its icon where the rig's is. What it runs (subagents, shells) is one in.
       _Row(
         level: _Level.agent,
-        depth: depth + 1,
-        guides: depth,
+        depth: depth,
         agentStatus: Status.of(looseState(host, a)),
         runtime: a.runtime,
         label: a.name,
@@ -1038,12 +1043,12 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
                   MaterialPageRoute<void>(builder: (_) => TerminalScreen(target: SeatTarget('no rig', a.toSeat())))));
         },
       ),
-      ..._subagentRows(context, host, a.toSeat(), depth + 1, () {
+      ..._subagentRows(context, host, a.toSeat(), depth, () {
         useHost(context, host);
         openLooseAgent(detailNavigator(context), a, rigs);
       }, guides: depth),
       // A shell opens its agent's shells (live output, Stop).
-      ...jobRows(jobsOfLoose(host, a), depth + 1, (job) {
+      ...jobRows(jobsOfLoose(host, a), depth, (job) {
         useHost(context, host);
         detailNavigator(context).push(MaterialPageRoute<void>(
             builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project, tapped: job)));
@@ -1253,6 +1258,7 @@ List<Widget> jobRows(List<AgentJob> jobs, int depth, void Function(AgentJob? job
         guides: guides,
         agentStatus: Status.working,
         kind: StatusKind.shell,
+        noIcon: true,
         label: '+$more more',
         words: '$more more shells',
         selected: false,
@@ -1274,6 +1280,7 @@ class _Row extends StatelessWidget {
     this.compact = false,
     this.agentStatus,
     this.kind = StatusKind.agent,
+    this.noIcon = false,
     this.runtime,
     this.worktree,
     this.wtLine,
@@ -1292,6 +1299,8 @@ class _Row extends StatelessWidget {
     this.onFold,
     this.onMore,
     this.moreButton = true,
+    this.gone = false,
+    this.onRemove,
   });
   final _Level? level;
   final int depth;
@@ -1310,6 +1319,9 @@ class _Row extends StatelessWidget {
   /// its icon's colour.
   final StatusKind kind;
 
+  /// The '+N more' shells row: the icon's room, no icon.
+  final bool noIcon;
+
   /// An agent's runtime: its logo is the icon, in the state's colour.
   final String? runtime;
 
@@ -1319,6 +1331,13 @@ class _Row extends StatelessWidget {
   /// The second line: the worktree this row runs in (its glyph and name, muted), from the name's column. Null in the main checkout.
   final String? wtLine;
   final String label;
+
+  /// A greyed row (goneColor): it stands for something that is not there, a folder with nothing running.
+  final bool gone;
+
+  /// The x that removes a [gone] row from its list: shown when the row is hovered with a mouse, always for a finger (the caller
+  /// confirms). It takes the trailing column the fold chevron would.
+  final VoidCallback? onRemove;
 
   /// Drawn in place of the label's text (the host's usage strip); [label] still says it to a screen reader.
   final Widget? body;
@@ -1359,9 +1378,11 @@ class _Row extends StatelessWidget {
   /// False: [onMore] is reached by long press and right click only (project and rig rows).
   final bool moreButton;
 
+  bool get _needs => agentStatus == Status.needsYou;
+
   /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
   Color _fill(Tokens k) {
-    final tint = agentStatus == Status.needsYou ? k.accent.withValues(alpha: 0.08) : null;
+    final tint = agentStatus == Status.needsYou ? k.accent.withValues(alpha: 0.14) : null;
     if (selected) return tint == null ? k.ground : Color.alphaBlend(tint, k.ground);
     return tint ?? Colors.transparent;
   }
@@ -1396,6 +1417,8 @@ class _Row extends StatelessWidget {
           child: CustomPaint(
             // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
           painter: _Guides(guides ?? (kind == StatusKind.agent ? depth : depth - 1), k.border),
+            // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
+            foregroundPainter: selected && _needs ? _Edge(k.accent) : null,
             child: Padding(
               // One line: 7 above and below with a mouse; with a second line (context bar, worktree) 4. A finger's row stays 48.
               padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, compact ? 0 : navRowTop(twoLines: twoLines), navFillInset,
@@ -1412,7 +1435,9 @@ class _Row extends StatelessWidget {
                         SizedBox(
                             width: slot,
                             child: Center(
-                                child: agentStatus == null
+                                child: noIcon
+                                    ? null
+                                    : agentStatus == null
                                     ? leading
                                     // The glyph is 17-18dp in a 16dp slot: it may overhang by a dp each side.
                                     : SizedBox(
@@ -1432,7 +1457,7 @@ class _Row extends StatelessWidget {
                           Flexible(
                             child: body ?? Text(level == _Level.host ? label.toUpperCase() : label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
-                                    .copyWith(color: level == null || level == _Level.agent ? labelColor : null, fontSize: compact ? 11 : null),
+                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null), fontSize: compact ? 11 : null),
                                 overflow: TextOverflow.ellipsis),
                           ),
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
@@ -1448,7 +1473,7 @@ class _Row extends StatelessWidget {
                           // A column of its own (right-aligned), so the age never runs into what sits beside it.
                           child: Padding(
                               padding: const EdgeInsets.only(left: 6),
-                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: mono(context, size: 11, color: k.muted)))),
+                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: mono(context, size: 11, color: _needs ? k.ink : k.muted)))),
                         ),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
@@ -1481,6 +1506,12 @@ class _Row extends StatelessWidget {
                                         ),
                                       ),
                                     )
+                                  : onRemove != null
+                                      ? Opacity(
+                                          opacity: hovered || selected || !_mouse() ? 1 : 0,
+                                          child: IgnorePointer(
+                                              ignoring: _mouse() && !(hovered || selected),
+                                              child: RemoveX(tooltip: 'Remove $label from the list', onPressed: onRemove, width: navTrailW(), height: tapH)))
                                   : (onMore != null && moreButton && _mouse())
                                       ? Opacity(
                                           opacity: hovered || selected ? 1 : 0,
@@ -1565,6 +1596,18 @@ Widget _ctxPercent(BuildContext context, Tokens k, double c) => SizedBox(
                 .copyWith(fontWeight: contextWeight(c), fontFeatures: const [FontFeature.tabularFigures()])),
       ),
     );
+
+/// The selected needs-you row's 2dp accent edge on the left.
+class _Edge extends CustomPainter {
+  _Edge(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(Rect.fromLTWH(0, 0, 2, size.height), Paint()..color = color);
+
+  @override
+  bool shouldRepaint(_Edge old) => old.color != color;
+}
 
 /// A 1dp line down the middle of each ancestor's fold slot, the full height of the row.
 class _Guides extends CustomPainter {

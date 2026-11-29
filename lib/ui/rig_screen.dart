@@ -8,6 +8,7 @@ import 'page_column.dart';
 import '../data/fleet.dart';
 import '../data/git_status.dart';
 import '../data/host_store.dart' show isDesktop;
+import '../data/rig_git.dart';
 import '../data/rig_spec_source.dart';
 import '../main.dart';
 import '../models.dart';
@@ -15,16 +16,15 @@ import '../ssh/ssh_exec.dart';
 import '../terminal/transport.dart';
 import 'app_icon.dart';
 import 'busy.dart';
-import 'worktree_chip.dart';
 import 'chat_screen.dart';
 import 'common.dart';
-import 'host_color.dart' show hostOverline;
 import 'kit.dart';
 import 'project_tally.dart' show rigIconColor;
 import 'rig/overview_tab.dart';
 import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
 import 'rig/rig_bar.dart' show rigBarActions, rigTitle;
+import 'rig/rig_subline.dart' show RigSubLine;
 import 'tiles_screen.dart' show TilesScreen, tilesEnlarge;
 import 'open_agents_on.dart' show openAgentsOn;
 import 'agent_view_switch.dart' show AgentView;
@@ -65,10 +65,11 @@ class _RigScreenState extends State<RigScreen> with Polling {
   List<Seat> _seats = [];
   List<QueueItem> _queue = [];
   RigTopology? _topology;
-  GitStatus? _git;
-  String? _gitError;
-  bool _gitLoading = false;
-  int _gitTries = 0;
+  /// The rig folder's git and PR: the one reading every view of this rig shares ([RigGit]).
+  RigGit? _feed;
+  GitStatus? get _git => _feed?.value;
+  String? get _gitError => _feed?.error;
+  bool get _gitLoading => _feed?.loading ?? false;
   final List<RigEvent> _events = [];
   String? _error;
   /// Any action on this rig, from any trigger (its ⋯, a project row, the sidebar), or the spec editor.
@@ -99,7 +100,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
       if (AppScope.read(context).active case final host?) _unfocus = fleet.feedFor(host).focus(_rig.id);
       _listen(replay: 20);
       _loadTopology();
-      _loadGit();
+      _bindGit();
     });
   }
 
@@ -115,6 +116,8 @@ class _RigScreenState extends State<RigScreen> with Polling {
     _unfocus?.call();
     _eventSub?.cancel();
     _reconnect?.cancel();
+    _feed?.removeListener(_onGit);
+    _feed?.unlisten();
     super.dispose();
   }
 
@@ -140,6 +143,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
         _error = null;
       });
       if (changedShape) _loadTopology();
+      _bindGit();
       _loadModes();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -170,36 +174,21 @@ class _RigScreenState extends State<RigScreen> with Polling {
     } catch (_) {/* graph falls back to seats without edges */}
   }
 
-  Future<void> _loadGit() async {
+  /// Listens to the shared reading of the rig's folder once the seats say where the rig works.
+  void _bindGit() {
     final host = AppScope.read(context).active;
     final cwd = RigWithSeats(_rig, _seats).primaryCwd;
-    if (host == null) return;
-    if (cwd == null) {
-      // Seats haven't loaded yet: try again once they have.
-      if (_seats.isEmpty && _gitTries++ < 10) {
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted && _git == null) _loadGit();
-        });
-      }
-      return;
-    }
-    setState(() => _gitLoading = true);
-    SshExec? ssh;
-    try {
-      ssh = await SshExec.connect(host);
-      final g = await ssh.gitStatus(cwd);
-      if (mounted) {
-        setState(() {
-          _git = g;
-          _gitError = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _gitError = 'Git status needs SSH: $e');
-    } finally {
-      ssh?.close();
-      if (mounted) setState(() => _gitLoading = false);
-    }
+    final next = host == null || cwd == null ? null : RigGit.of(host, cwd);
+    if (identical(next, _feed)) return;
+    _feed?.removeListener(_onGit);
+    _feed?.unlisten();
+    _feed = next
+      ?..addListener(_onGit)
+      ..listen();
+  }
+
+  void _onGit() {
+    if (mounted) setState(() {});
   }
 
   void _listen({int? replay}) {
@@ -236,7 +225,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
   bool wants(RigEvent e) =>
       e.rigId == _rig.id || e.type == 'seat.activity_changed' && _seats.any((s) => s.sessionName == e.sessionName);
 
-  Future<void> _refreshAll() => Future.wait([load(), _loadTopology(), _loadGit()]);
+  Future<void> _refreshAll() => Future.wait([load(), _loadTopology(), _feed?.refresh() ?? Future<void>.value()]);
 
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
@@ -292,12 +281,9 @@ class _RigScreenState extends State<RigScreen> with Polling {
   Widget _page(BuildContext context, bool wide) {
     showsInPanel(context, 'rig:${_rig.id}');
     final host = AppScope.of(context).active;
-    final renamed = host?.rigNames[_rig.name] != null;
     final withSeats = RigWithSeats(_rig, _seats);
-    final cwd = withSeats.primaryCwd;
     final stopped = _rig.status == 'stopped';
     final k = Tokens.of(context);
-    final agents = _seats.where((s) => s.isAgent).length;
     final open = _queue.where((q) => isOpenQueueState(q.state)).length;
     final tabs = [_RigTab.agents, if (!stopped) _RigTab.graph, _RigTab.work, _RigTab.code, _RigTab.progress];
     final tab = tabs.contains(_tab) ? _tab : _RigTab.agents;
@@ -315,16 +301,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
       // Under the title row, across the whole width: project · host · worktree · N agents (the real name too when this app
       // renamed the rig); then, on a phone, the four actions as tiles; then the tabs. The Mac has the actions in the bar.
       bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-          child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text([widget.projectName, if (renamed) _rig.name].join(' · '), style: mono(context, size: 12, color: k.muted)),
-            if (host != null) hostOverline(host, mono(context, size: 12, color: k.muted)),
-            if (cwd != null) WorktreeChip(worktreeName(cwd) ?? 'main'),
-            Text('$agents ${agents == 1 ? 'agent' : 'agents'}', style: mono(context, size: 12, color: k.muted)),
-            if (_rig.status != 'running') RigStatusLine(_rig),
-          ]),
-        ),
+        RigSubLine(rig: _rig, seats: _seats, projectName: widget.projectName),
         TabStrip<_RigTab>(
           values: tabs,
           labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label],

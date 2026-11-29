@@ -32,7 +32,7 @@ class _Cache extends ChatCache {
   @override
   Stream<List<RigMedia>> watchChatMedia(String hostId, String key) {
     asked = '$hostId/$key';
-    return Stream.value(media);
+    return Stream.multi((c) => c..add(media)..close()); // listened to again when the dock comes back
   }
 }
 
@@ -102,6 +102,15 @@ void main() {
     ]);
     final got = await c.watchChatMedia('h', 'r1/lead').first;
     expect([for (final m in got) (m.kind, m.ref)], [('file', '/w/lib/a.dart'), ('image', '/w/shot.png')]);
+  });
+
+  test('the real media stream can be listened to again after its listener is cancelled (the dock unmounts it while hidden)', () async {
+    final c = ChatCache(NativeDatabase.memory());
+    addTearDown(c.close);
+    await c.restart('h', 'r1/lead', '/a');
+    final stream = c.watchChatMedia('h', 'r1/lead');
+    expect(await stream.first, isEmpty);
+    expect(await stream.first, isEmpty);
   });
 
   test('an image named in prose and then read is counted; one only listed in a tool\'s output is not', () async {
@@ -411,6 +420,74 @@ void main() {
       await tester.pump();
       expect(find.text('Files 1'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    group('the dock hides itself when the window is too narrow for it and the content', () {
+      Future<void> open(WidgetTester tester, double width) async {
+        tester.view.physicalSize = Size(width, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        agentPanelsNarrow.value = false;
+        agentPanelsPeek.value = false;
+        await pump(tester, Column(children: [
+          const AgentPanelsToggle(),
+          Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
+        ]));
+        await tester.pump();
+      }
+
+      Future<void> resize(WidgetTester tester, double width) async {
+        tester.view.physicalSize = Size(width, 700);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      final dock = find.text('Files 1');
+
+      testWidgets('narrow hides it and keeps the saved open; widening shows it again as it was', (tester) async {
+        await open(tester, 1200);
+        expect(dock, findsOneWidget);
+        await resize(tester, agentMainMinWidth + 320 - 1);
+        expect(dock, findsNothing, reason: 'less than the content needs beside it');
+        expect(agentPanels.value.open, isTrue, reason: 'a layout decision, not the person\'s choice');
+        expect(agentPanels.value.width, 320);
+        await resize(tester, agentMainMinWidth + 320);
+        expect(dock, findsOneWidget, reason: 'exactly enough room');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('the toggle while narrow opens it over the content, saves nothing, and widening ends the peek', (tester) async {
+        await open(tester, 700);
+        expect(dock, findsNothing);
+        await tester.tap(find.byTooltip('Show panels'));
+        await tester.pump();
+        await tester.pump();
+        expect(dock, findsOneWidget);
+        expect(tester.getRect(find.byWidgetPredicate((w) => w is AgentPanelDock && w.shown == true)).right, 700, reason: 'over the content\'s right edge');
+        expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
+        await tester.tap(find.byTooltip('Hide panels'));
+        await tester.pump();
+        expect(dock, findsNothing, reason: 'the same toggle closes the peek');
+        expect(agentPanels.value.open, isTrue);
+        await tester.tap(find.byTooltip('Show panels'));
+        await tester.pump();
+        await resize(tester, 1200);
+        expect(dock, findsOneWidget, reason: 'wide again: the saved open shows it, beside the content');
+        expect(agentPanelsPeek.value, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('a dock the person closed stays closed after widening', (tester) async {
+        await open(tester, 1200);
+        await tester.tap(find.byTooltip('Hide panels'));
+        await tester.pump();
+        expect(agentPanels.value.open, isFalse);
+        await resize(tester, 700);
+        await resize(tester, 1200);
+        expect(dock, findsNothing);
+        expect(agentPanels.value.open, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
     });
   });
 

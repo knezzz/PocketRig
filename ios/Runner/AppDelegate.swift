@@ -158,6 +158,25 @@ import UserNotifications
     return text[value].contains("development") ? "sandbox" : "production"
   }()
 
+  /// A silent push {"dismiss": [seq, ...]}: the asks were answered elsewhere, so take their banners down.
+  /// Not delivered to a force-quit app until it is opened again; iOS also throttles these.
+  override func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                            fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+    let seqs = (userInfo["dismiss"] as? [String]) ?? (userInfo["dismiss"] as? String).map { [$0] } ?? []
+    guard !seqs.isEmpty else {
+      return super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: completionHandler)
+    }
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      // The request identifier is the collapse id (the seq); userInfo.seq is the fallback.
+      let ids = delivered.filter {
+        seqs.contains($0.request.identifier) || seqs.contains($0.request.content.userInfo["seq"] as? String ?? "")
+      }.map { $0.request.identifier }
+      center.removeDeliveredNotifications(withIdentifiers: ids)
+      completionHandler(ids.isEmpty ? .noData : .newData)
+    }
+  }
+
   // The app has its own needs-you banner while it is open.
   override func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {

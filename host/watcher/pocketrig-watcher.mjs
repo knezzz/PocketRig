@@ -127,6 +127,17 @@ export function contextPath(cfg, { project, rigName, role }) {
  * last known state; it is updated in place. Seats that disappear are dropped,
  * so a restarted seat can notify again.
  */
+/**
+ * Asks (`asks`: seat key → ask seq) whose seat is no longer waiting: answered on the PC, or gone.
+ * They are removed from `asks` and returned; an ask answered from the phone is forgotten first (see `forget`), so its result stays.
+ */
+export function answeredElsewhere(asks, seats) {
+  const waiting = new Set(seats.filter((s) => s.waiting).map((s) => s.key));
+  const out = [];
+  for (const [key, seq] of asks) if (!waiting.has(key)) { out.push(seq); asks.delete(key); }
+  return out;
+}
+
 export function newlyWaiting(prev, seats) {
   const out = [];
   const seen = new Set();
@@ -233,6 +244,7 @@ export function seatMessage(cfg, seat, seq = askSeq('seat', seat.session)) {
     return {
       topic: cfg.topic,
       sequence_id: seq,
+      rig: seat.rigName || '',
       title: `${seat.logicalId} needs approval`,
       message: `${where}\n${ask.tool ? `${ask.tool} · ` : ''}${ask.detail}`,
       priority: 4,
@@ -250,6 +262,7 @@ export function seatMessage(cfg, seat, seq = askSeq('seat', seat.session)) {
   return {
     topic: cfg.topic,
     sequence_id: seq,
+    rig: seat.rigName || '',
     title: `${seat.logicalId} asked a question`,
     message: `${where}\n${ask.detail || 'Waiting for your answer'}`,
     priority: 4,
@@ -298,6 +311,7 @@ export function attentionMessage(cfg, item, seq = askSeq('item', item.id)) {
   return {
     topic: cfg.topic,
     sequence_id: seq,
+    rig: rigName || '',
     title: blocked ? `${role || 'A seat'} is blocked on you` : `${role || 'A seat'} asked a question`,
     message: `${where}\n${item.summary || 'Open PocketRig'}`,
     priority: blocked ? 3 : 4,
@@ -753,11 +767,12 @@ export const PUBLISH_RETRY_MS = [2000, 6000];
  */
 const senders = new Map(); // config dir → push sender (keeps the FCM token between sends)
 
+const senderFor = (cfg, fetchImpl) => { if (!senders.has(cfg.dir)) senders.set(cfg.dir, pushSender(cfg.dir, { log, fetchImpl })); return senders.get(cfg.dir); };
+
 export async function publish(cfg, msg, { fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   // Native push goes out first and on its own; ntfy stays until push is verified on a device.
   if (cfg.devices?.length) {
-    if (!senders.has(cfg.dir)) senders.set(cfg.dir, pushSender(cfg.dir, { log, fetchImpl }));
-    senders.get(cfg.dir)(cfg.devices, msg).catch((e) => log('push failed:', e.message)); // not awaited: a slow APNs must not hold up ntfy or /answer
+    senderFor(cfg, fetchImpl)(cfg.devices, msg).catch((e) => log('push failed:', e.message)); // not awaited: a slow APNs must not hold up ntfy or /answer
   }
   const headers = { 'content-type': 'application/json' };
   if (cfg.token) headers.authorization = `Bearer ${cfg.token}`;
@@ -785,6 +800,7 @@ export async function main(env = process.env, opts = {}) {
   const driver = liveActivityDriver(dir, { log });
   const seatState = new Map();
   const rigState = new Map();
+  const asks = new Map(); // seat key → seq of the ask on the phone, until it is answered
   const seenAttention = new Set();
   const snoozed = new Map(); // attention id → until (ms)
   const lastSeats = new Map(); // session → seat (for /answer)
@@ -884,8 +900,12 @@ export async function main(env = process.env, opts = {}) {
       for (const s of newlyWaiting(seatState, seats)) {
         if (!seeded || !cfg.kinds.has(seatKind(s))) continue;
         log('waiting:', s.session, s.reason || '');
-        await publish(cfg, seatMessage(cfg, s));
+        const seq = askSeq('seat', s.session);
+        asks.set(s.key, seq);
+        await publish(cfg, seatMessage(cfg, s, seq));
       }
+      const gone = answeredElsewhere(asks, seats);
+      if (gone.length && cfg.devices?.length) senderFor(cfg).dismiss(cfg.devices, gone).catch((e) => log('dismiss failed:', e.message));
       for (const { rig, project } of live) {
         const was = rigState.get(rig.rigId);
         rigState.set(rig.rigId, rig.status);
@@ -973,7 +993,10 @@ export async function main(env = process.env, opts = {}) {
       sendPaneKeys: sendKeysToPane,
       looseChanged: saveLoose,
       snooze(id, minutes) { snoozed.set(id, Date.now() + minutes * 60000); log('snoozed', id, `${minutes}m`); },
-      notify: (msg) => publish(cfg, msg),
+      notify: (msg) => {
+        for (const [k, seq] of asks) if (seq === msg.sequence_id) asks.delete(k); // the phone's own answer: its result replaces the ask, don't dismiss it
+        return publish(cfg, msg);
+      },
       activityToken(id, token) { const ok = driver.report(id, token); if (ok) { log('live activity token reported'); schedule(); } return ok; },
     }));
     await new Promise((resolve) => server.listen(cfg.answerPort, cfg.answerBind, resolve));

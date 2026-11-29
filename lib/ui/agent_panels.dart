@@ -44,6 +44,18 @@ class PanelLayout {
 
 final agentPanels = ValueNotifier<PanelLayout>(const PanelLayout());
 
+/// The least width the conversation or terminal beside the dock needs (about 70 terminal columns, a chat column you can read).
+/// When the area leaves it less than this with the dock's width taken off, the dock hides itself.
+const agentMainMinWidth = 560.0;
+
+/// Whether the dock is hidden for want of room, and whether the person opened it anyway while narrow. A layout decision, not
+/// their choice: the saved [agentPanels] open/width are never touched by it. Set by [PanelPreviewHost], read by the toggle.
+final agentPanelsNarrow = ValueNotifier<bool>(false);
+final agentPanelsPeek = ValueNotifier<bool>(false);
+
+/// Whether the dock shows now: the saved choice, or while narrow only a peek the person asked for.
+bool agentPanelsShown() => agentPanelsNarrow.value ? agentPanelsPeek.value : agentPanels.value.open;
+
 /// Where the layout is saved. Tests point it nowhere: real file IO never finishes under a widget test's fake clock.
 Future<File?> Function() agentPanelsFile = _file;
 
@@ -267,36 +279,56 @@ class _PanelPreviewHostState extends State<PanelPreviewHost> {
       open: _open,
       child: CallbackShortcuts(
       bindings: {if (page != null) const SingleActivator(LogicalKeyboardKey.escape): _back},
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: Stack(children: [
-            // Laid out at the same size while hidden: the terminal does not resize, and takes no keys.
-            Positioned.fill(
-              child: Offstage(
-                  offstage: page != null,
-                  child: ExcludeFocus(excluding: page != null, child: TickerMode(enabled: page == null, child: widget.child))),
-            ),
-            if (page != null)
-              Positioned.fill(
-                // The preview holds the keyboard, so Escape reaches it.
-                child: Focus(
-                  autofocus: true,
-                  child: Navigator(
-                    key: _nav,
-                    observers: [if (!headerBack) _BaseObserver(_close)],
-                    onGenerateInitialRoutes: (_, __) => [
-                      if (!headerBack) PageRouteBuilder<void>(pageBuilder: (_, __, ___) => const SizedBox.shrink()),
-                      MaterialPageRoute<void>(builder: page),
-                    ],
-                  ),
+      child: LayoutBuilder(builder: (context, box) => ListenableBuilder(
+        listenable: Listenable.merge([agentPanels, agentPanelsPeek]),
+        builder: (context, _) {
+          final layout = agentPanels.value;
+          final narrow = widget.seat != null && box.maxWidth - layout.width < agentMainMinWidth;
+          _publish(narrow);
+          final shown = narrow ? agentPanelsPeek.value : layout.open;
+          // One tree for both cases, so the child (a terminal) is never remounted when the width crosses the threshold.
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Stack(children: [
+                // Laid out at the same size while hidden: the terminal does not resize, and takes no keys.
+                Positioned.fill(
+                  child: Offstage(
+                      offstage: page != null,
+                      child: ExcludeFocus(excluding: page != null, child: TickerMode(enabled: page == null, child: widget.child))),
                 ),
-              ),
-          ]),
-        ),
-        if (widget.seat != null) AgentPanelDock(seat: widget.seat!),
-      ]),
+                if (page != null)
+                  Positioned.fill(
+                    // The preview holds the keyboard, so Escape reaches it.
+                    child: Focus(
+                      autofocus: true,
+                      child: Navigator(
+                        key: _nav,
+                        observers: [if (!headerBack) _BaseObserver(_close)],
+                        onGenerateInitialRoutes: (_, __) => [
+                          if (!headerBack) PageRouteBuilder<void>(pageBuilder: (_, __, ___) => const SizedBox.shrink()),
+                          MaterialPageRoute<void>(builder: page),
+                        ],
+                      ),
+                    ),
+                  ),
+                // Narrow and opened by the person: the dock over the content's right edge.
+                if (widget.seat != null && narrow && shown)
+                  Positioned(right: 0, top: 0, bottom: 0, width: layout.width.clamp(0, box.maxWidth), child: AgentPanelDock(seat: widget.seat!, shown: true)),
+              ]),
+            ),
+            if (widget.seat != null) AgentPanelDock(seat: widget.seat!, shown: !narrow && layout.open),
+          ]);
+        },
+      )),
     )));
   }
+
+  /// Tells the toggle whether the dock is hidden for want of room (after this frame: it is in the header above); widening
+  /// ends a peek, so the dock comes back as the person saved it.
+  void _publish(bool narrow) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (agentPanelsNarrow.value != narrow) agentPanelsNarrow.value = narrow;
+        if (!narrow && agentPanelsPeek.value) agentPanelsPeek.value = false;
+      });
 }
 
 class _PreviewScope extends InheritedWidget {
@@ -319,8 +351,11 @@ class _BaseObserver extends NavigatorObserver {
 /// The dock at the right of an agent's desktop terminal: tabs for Info (context, and what runs here), Files, Images and
 /// Artifacts. Fed by the background chat sync, so it trails the agent by a sync cycle.
 class AgentPanelDock extends StatefulWidget {
-  const AgentPanelDock({super.key, required this.seat});
+  const AgentPanelDock({super.key, required this.seat, this.shown});
   final Seat seat;
+
+  /// Null: the saved open. The host says when the window's width decides instead.
+  final bool? shown;
 
   @override
   State<AgentPanelDock> createState() => _AgentPanelDockState();
@@ -397,7 +432,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       builder: (context, _) => ValueListenableBuilder<PanelLayout>(
         valueListenable: agentPanels,
         builder: (context, layout, _) {
-          if (!layout.open) return const SizedBox.shrink();
+          if (!(widget.shown ?? layout.open)) return const SizedBox.shrink();
           // A Material, not a colored box: the file rows paint their ink on it.
           final dock = Material(
             color: k.ground,
@@ -536,12 +571,15 @@ class AgentPanelsToggle extends StatelessWidget {
   const AgentPanelsToggle({super.key});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<PanelLayout>(
-        valueListenable: agentPanels,
-        builder: (_, layout, __) => IconButton(
-          tooltip: layout.open ? 'Hide panels' : 'Show panels',
-          isSelected: layout.open,
-          onPressed: () => setAgentPanels(layout.copyWith(open: !layout.open)),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([agentPanels, agentPanelsNarrow, agentPanelsPeek]),
+        builder: (_, __) => IconButton(
+          tooltip: agentPanelsShown() ? 'Hide panels' : 'Show panels',
+          isSelected: agentPanelsShown(),
+          // Narrow: a temporary open or close, the saved choice stays.
+          onPressed: () => agentPanelsNarrow.value
+              ? agentPanelsPeek.value = !agentPanelsPeek.value
+              : setAgentPanels(agentPanels.value.copyWith(open: !agentPanels.value.open)),
           icon: const Icon(Icons.view_sidebar_outlined, size: 20),
         ),
       );

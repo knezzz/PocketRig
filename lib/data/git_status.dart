@@ -10,7 +10,7 @@ class FileChange {
 
 /// One checkout from `git worktree list --porcelain`; the main one comes first.
 class Worktree {
-  Worktree(this.path, this.branch, {this.upstream, this.ahead = 0, this.behind = 0, this.changed = 0});
+  Worktree(this.path, this.branch, {this.upstream, this.ahead = 0, this.behind = 0, this.changed = 0, this.missing = false});
   final String path;
 
   /// The short branch name, or null when HEAD is detached.
@@ -23,6 +23,10 @@ class Worktree {
 
   /// Files changed or untracked, not yet committed.
   final int changed;
+
+  /// Git still lists it but its folder is gone (deleted by hand): `prunable` in the porcelain, or no folder at its path. It is
+  /// cleared with `git worktree prune`, not removed.
+  final bool missing;
 
   /// What's not on the remote yet: "pushed", "2 to push · 3 changed", "not pushed".
   String get pushState => [
@@ -39,6 +43,7 @@ class Worktree {
   static const _statusEach = r'''while IFS= read -r l; do
   echo "$l"
   case "$l" in "worktree "*)
+    [ -d "${l#worktree }" ] || echo "missing 1"
     s=$(git -C "${l#worktree }" status --porcelain=v2 --branch 2>/dev/null)
     printf '%s\n' "$s" | grep -E '^# branch\.(upstream|ab) '
     echo "changed $(printf '%s\n' "$s" | grep -cv -e '^#' -e '^$')" ;;
@@ -57,6 +62,7 @@ done''';
               ahead: int.tryParse(RegExp(r'^# branch\.ab \+(\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
               behind: int.tryParse(RegExp(r'^# branch\.ab \S+ -(\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
               changed: int.tryParse(RegExp(r'^changed (\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
+              missing: RegExp(r'^(prunable|missing 1)', multiLine: true).hasMatch(block),
             ),
       ];
 }
@@ -77,7 +83,11 @@ class PullRequest {
     this.changedFiles,
     this.additions,
     this.deletions,
+    this.isDraft = false,
   });
+
+  /// A draft PR (`gh pr view --json isDraft`).
+  final bool isDraft;
 
   /// The PR's size: files touched, lines added and removed (null: gh didn't say).
   final int? changedFiles;
@@ -106,7 +116,7 @@ class PullRequest {
 
   /// What [parse] reads, for `gh pr … --json`.
   static const fields =
-      'number,title,state,url,statusCheckRollup,reviewDecision,headRefName,baseRefName,changedFiles,additions,deletions';
+      'number,title,state,url,statusCheckRollup,reviewDecision,headRefName,baseRefName,changedFiles,additions,deletions,isDraft';
 
   int get checksTotal => checksPassed + checksFailed + checksPending;
 
@@ -184,6 +194,7 @@ class PullRequest {
       changedFiles: (j['changedFiles'] as num?)?.toInt(),
       additions: (j['additions'] as num?)?.toInt(),
       deletions: (j['deletions'] as num?)?.toInt(),
+      isDraft: j['isDraft'] == true,
     );
   }
 }

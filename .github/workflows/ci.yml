@@ -1,8 +1,14 @@
 name: CI
 
 on:
+  # Only main and PRs into it: a macOS run is ~30 min, so feature-branch pushes don't run it twice.
   push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'rigs/**']
   pull_request:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'rigs/**']
+  workflow_dispatch:
 
 permissions:
   contents: read

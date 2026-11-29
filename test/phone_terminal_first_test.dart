@@ -94,9 +94,9 @@ void main() {
     await _pump(tester, ChatScreen(rigName: 'conveyor', seat: lead));
     expect(find.byType(SessionPill), findsNWidgets(3), reason: 'the chat\'s chips, one per kind');
     expect(find.text('1 file'), findsOneWidget);
-    expect(find.text('2 images'), findsOneWidget);
+    expect(find.text('2 images & videos'), findsOneWidget);
 
-    await tester.tap(find.text('2 images'));
+    await tester.tap(find.text('2 images & videos'));
     await tester.pumpAndSettle();
     expect(find.text('Files 1'), findsOneWidget);
     expect(find.text('Images 2'), findsOneWidget);

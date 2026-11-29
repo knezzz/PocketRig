@@ -9,7 +9,9 @@ import 'subagent_open.dart';
 import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import 'chat/session_pills.dart';
+import 'status_shape.dart';
 import 'tab_strip.dart';
+import 'theme.dart';
 
 /// The phone's panels row, above the keys or the composer: the chat's chips ("3 files", "2 images", ...). A tap or a drag up
 /// opens the sheet. Nothing when the agent has none.
@@ -47,8 +49,17 @@ class _PanelsStripState extends State<PanelsStrip> {
         final subs = subagentsIn(feed, widget.seat).length, shells = shellCountIn(feed, widget.seat);
         if (files + images + docs + subs + shells == 0) return const SizedBox.shrink();
         void open() => showPanelsSheet(context, widget.seat, all);
-        SessionPill pill(int n, String one, String many, [IconData? icon]) =>
-            SessionPill(label: '$n ${n == 1 ? one : many}', spoken: '$n ${n == 1 ? one : many}', icon: icon, onTap: open);
+        final k = Tokens.of(context);
+        // Running kinds are tinted like the chat's: mint subagents, cyan shells.
+        SessionPill pill(int n, String one, String many, {IconData? icon, Status? running, Color? color}) => SessionPill(
+            label: '$n ${n == 1 ? one : many}',
+            spoken: '$n ${n == 1 ? one : many}',
+            icon: icon,
+            leading: running == null ? null : StatusShape(running, size: 8, semantics: false),
+            tint: color?.withValues(alpha: 0.13),
+            textColor: color,
+            bold: color != null,
+            onTap: open);
         // The chat's own chips, one per kind the agent has; each opens the sheet. A vertical drag up opens it too.
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -57,10 +68,10 @@ class _PanelsStripState extends State<PanelsStrip> {
           },
           child: SessionPills(pills: [
             if (files > 0) pill(files, 'file', 'files'),
-            if (images > 0) pill(images, 'image', 'images', Icons.photo_library_outlined),
-            if (docs > 0) pill(docs, 'artifact', 'artifacts', Icons.web_asset),
-            if (subs > 0) pill(subs, 'subagent', 'subagents'),
-            if (shells > 0) pill(shells, 'shell', 'shells'),
+            if (images > 0) pill(images, 'image', 'images & videos', icon: Icons.photo_library_outlined),
+            if (docs > 0) pill(docs, 'artifact', 'artifacts', icon: Icons.web_asset),
+            if (subs > 0) pill(subs, 'subagent', 'subagents', running: Status.working, color: k.added),
+            if (shells > 0) pill(shells, 'shell', 'shells', running: Status.shell, color: k.shell),
           ]),
         );
   }

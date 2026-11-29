@@ -7,7 +7,7 @@
 //   --dart-define=POCKETRIG_DEMO_VARIANT=empty|stopped  This Mac only: nothing at all, or just a stopped rig
 //   New sheet › Location › Type a path…: the fake host answers ~/code/app (a git repository with a worktree), /srv/x (a folder, not
 //   git), ~/code/missing (no such folder), ~/afile.txt (a file); any other path is a folder. (fakeShell in test/golden/fixtures.dart.)
-//   --dart-define=POCKETRIG_DEMO_SCREEN=rig|rig-graph|rig-work|rig-code|rig-progress|rig-stopped|rig-failed|terminal|glyphs|chat|chat-worktree|artifact-html|artifact-html-styled|panels|drawer|settings|host-editor|seat|rig-menu|stop-rig|inbox|new|new-path-ok|new-path-missing|new-path-file|new-path-nogit  opens that screen at launch;
+//   --dart-define=POCKETRIG_DEMO_SCREEN=rig|rig-graph|rig-work|rig-code|rig-progress|rig-stopped|rig-failed|terminal|glyphs|terminal-chips|chat|chat-worktree|artifact-html|artifact-html-styled|panels|drawer|settings|host-editor|seat|rig-menu|stop-rig|inbox|new|new-path-ok|new-path-missing|new-path-file|new-path-nogit  opens that screen at launch;
 //   afterwards scripts/demo-screen.sh <screen> opens another in the running app (it polls /tmp/pocketrig-demo-screen-<pid>)
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:async';
@@ -384,7 +384,7 @@ void _open(String screen) {
   }
   // The terminal shows board 3b's text, or (glyphs) every glyph Claude Code's and Codex's TUIs draw, to find the ones the
   // terminal font can't: compare it with the same text in Terminal.app (the file /tmp/pocketrig-glyphs.txt, written here).
-  if (screen == 'terminal' || screen == 'glyphs') {
+  if (screen == 'terminal' || screen == 'glyphs' || screen == 'terminal-chips') {
     final lines = screen == 'glyphs' ? _glyphLines : null;
     if (lines != null) File('/tmp/pocketrig-glyphs.txt').writeAsStringSync('${lines.join('\n')}\n');
     debugOpenTerminal = (h, t) async => FakeTerminal('ssh homelab · tmux attach -t conveyor-lead', lines: lines);
@@ -408,6 +408,8 @@ void _open(String screen) {
     // An agent's HTML page as the dock opens it: with no colours of its own it follows the theme (dark in dark); with its own it keeps them.
     'artifact-html' => const ArtifactViewer(path: '$app/reports/plain-report.html'),
     'artifact-html-styled' => const ArtifactViewer(path: '$app/reports/styled-report.html'),
+    // A phone Terminal on a working seat (conveyor's lead waits on you, so 'terminal' opens its chat): the panels chips above the keys.
+    'terminal-chips' => TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'tests'))),
     'chat-worktree' => ChatScreen(rigName: 'retry-pair', seat: seatFromFixture('r-wa', 'lead'), asChat: true),
     // app has a project shell in the demo scan: its page on the Shells tab.
     'project-shells' => const ProjectScreen(path: app, tab: 4),

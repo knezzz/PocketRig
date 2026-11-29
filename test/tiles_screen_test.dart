@@ -14,6 +14,7 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock, AgentPanelsToggle, PanelPreviewHost;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
+import 'package:pocket_rig/ui/chat/session_pills.dart' show SessionPills;
 import 'package:pocket_rig/ui/chat/seat_switcher.dart' show SeatSwitcher;
 import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -274,7 +275,8 @@ void main() {
     isDesktop = false;
     await open(390);
     expect(find.byType(AgentPanelDock), findsNothing, reason: 'no dock on a phone');
-    expect(find.byType(PanelsStrip), findsWidgets, reason: 'the panels strip, which opens the sheet');
+    expect(find.byType(SessionPills), findsOneWidget);
+    expect(find.byType(PanelsStrip), findsNothing, reason: 'the chat already has its pills over the composer: one band, not two');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

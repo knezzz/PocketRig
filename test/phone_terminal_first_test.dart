@@ -92,9 +92,9 @@ void main() {
     ]);
     addTearDown(() => chatCache = null);
     await _pump(tester, ChatScreen(rigName: 'conveyor', seat: lead));
-    expect(find.text('Files 1 · Images 2 · Artifacts 1 · Subagents 0 · Shells 0'), findsOneWidget);
+    expect(find.text('Files 1 · Images 2 · Artifacts 1'), findsOneWidget);
 
-    await tester.tap(find.text('Files 1 · Images 2 · Artifacts 1 · Subagents 0 · Shells 0'));
+    await tester.tap(find.text('Files 1 · Images 2 · Artifacts 1'));
     await tester.pumpAndSettle();
     expect(find.text('Files 1'), findsOneWidget);
     expect(find.text('Images 2'), findsOneWidget);

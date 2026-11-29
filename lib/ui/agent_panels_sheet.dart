@@ -66,13 +66,17 @@ class _PanelsStripState extends State<PanelsStrip> {
               child: Row(children: [
                 Icon(Icons.expand_less, size: 18, color: k.muted),
                 const SizedBox(width: 6),
-                // Five counts are wider than a phone: the row scrolls sideways (a vertical drag still opens the sheet).
+                // Only the kinds it has: five counts are wider than a phone, and the ellipsis is the fallback.
                 Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Text('Files $files · Images $images · Artifacts $docs · Subagents $subs · Shells $shells',
-                        maxLines: 1, style: mono(context, size: 12, color: k.muted)),
-                  ),
+                  child: Text(
+                      [
+                        if (files > 0) 'Files $files',
+                        if (images > 0) 'Images $images',
+                        if (docs > 0) 'Artifacts $docs',
+                        if (subs > 0) 'Subagents $subs',
+                        if (shells > 0) 'Shells $shells',
+                      ].join(' · '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.muted)),
                 ),
               ]),
             ),

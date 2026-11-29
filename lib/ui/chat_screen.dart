@@ -756,9 +756,9 @@ class _ChatPageState extends State<ChatPage> {
     if (widget.embedded && widget.active) _publishHeader(subtitle, git);
     final content = <Widget>[
         Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
-        if (_sessionPills() case final pills?) pills,
-        // The phone: the agent's files and images, a tap from the sheet (nothing when it has none).
-        if (!isDesktop) PanelsStrip(seat: _seat),
+        if (_sessionPills() case final pills?) pills
+        // The phone: the agent's files and images, a tap from the sheet (nothing when it has none). Not under the pills: they say the same.
+        else if (!isDesktop) PanelsStrip(seat: _seat),
         canRestartInTmux(_seat)
               ? RestartBar(onRestart: () => confirmRestartInTmux(context, _seat))
               : permission

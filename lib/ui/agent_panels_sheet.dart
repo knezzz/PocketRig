@@ -8,11 +8,11 @@ import 'agent_panels_live.dart';
 import 'subagent_open.dart';
 import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
+import 'chat/session_pills.dart';
 import 'tab_strip.dart';
-import 'theme.dart';
 
-/// The phone terminal's panels strip, above its keys: "Files n · Images n". A tap or a drag up opens the sheet with
-/// the agent's file edits and images. Nothing when the agent has neither.
+/// The phone's panels row, above the keys or the composer: the chat's chips ("3 files", "2 images", ...). A tap or a drag up
+/// opens the sheet. Nothing when the agent has none.
 class PanelsStrip extends StatefulWidget {
   const PanelsStrip({super.key, required this.seat});
   final Seat seat;
@@ -43,44 +43,25 @@ class _PanelsStripState extends State<PanelsStrip> {
   }
 
   Widget _strip(BuildContext context, List<RigMedia> all, HostFeed? feed) {
-    final k = Tokens.of(context);
         final files = filesOf(all).length, images = all.where(isPanelMedia).length, docs = artifactsOf(all).length;
         final subs = subagentsIn(feed, widget.seat).length, shells = shellCountIn(feed, widget.seat);
         if (files + images + docs + subs + shells == 0) return const SizedBox.shrink();
         void open() => showPanelsSheet(context, widget.seat, all);
-        return Semantics(
-          button: true,
-          label: 'Panels: $files files, $images images, $docs artifacts, $subs subagents, $shells shells',
-          onTap: open,
-          excludeSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: open,
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) < -200) open();
-            },
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(color: k.fill, border: Border(top: BorderSide(color: k.border))),
-              child: Row(children: [
-                Icon(Icons.expand_less, size: 18, color: k.muted),
-                const SizedBox(width: 6),
-                // Only the kinds it has: five counts are wider than a phone, and the ellipsis is the fallback.
-                Expanded(
-                  child: Text(
-                      [
-                        if (files > 0) 'Files $files',
-                        if (images > 0) 'Images $images',
-                        if (docs > 0) 'Artifacts $docs',
-                        if (subs > 0) 'Subagents $subs',
-                        if (shells > 0) 'Shells $shells',
-                      ].join(' · '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.muted)),
-                ),
-              ]),
-            ),
-          ),
+        SessionPill pill(int n, String one, String many, [IconData? icon]) =>
+            SessionPill(label: '$n ${n == 1 ? one : many}', spoken: '$n ${n == 1 ? one : many}', icon: icon, onTap: open);
+        // The chat's own chips, one per kind the agent has; each opens the sheet. A vertical drag up opens it too.
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragEnd: (d) {
+            if ((d.primaryVelocity ?? 0) < -200) open();
+          },
+          child: SessionPills(pills: [
+            if (files > 0) pill(files, 'file', 'files'),
+            if (images > 0) pill(images, 'image', 'images', Icons.photo_library_outlined),
+            if (docs > 0) pill(docs, 'artifact', 'artifacts', Icons.web_asset),
+            if (subs > 0) pill(subs, 'subagent', 'subagents'),
+            if (shells > 0) pill(shells, 'shell', 'shells'),
+          ]),
         );
   }
 }

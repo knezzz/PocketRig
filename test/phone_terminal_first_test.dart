@@ -79,7 +79,7 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets('phone: a strip under the terminal counts Files, Images and Artifacts and opens a sheet with a tab each; it is hidden when all are empty',
+  testWidgets('phone: chips under the terminal count files, images and artifacts and opens a sheet with a tab each; it is hidden when all are empty',
       (tester) async {
     agentPanelsFile = () async => null;
     final now = DateTime.now();
@@ -92,9 +92,11 @@ void main() {
     ]);
     addTearDown(() => chatCache = null);
     await _pump(tester, ChatScreen(rigName: 'conveyor', seat: lead));
-    expect(find.text('Files 1 · Images 2 · Artifacts 1'), findsOneWidget);
+    expect(find.byType(SessionPill), findsNWidgets(3), reason: 'the chat\'s chips, one per kind');
+    expect(find.text('1 file'), findsOneWidget);
+    expect(find.text('2 images'), findsOneWidget);
 
-    await tester.tap(find.text('Files 1 · Images 2 · Artifacts 1'));
+    await tester.tap(find.text('2 images'));
     await tester.pumpAndSettle();
     expect(find.text('Files 1'), findsOneWidget);
     expect(find.text('Images 2'), findsOneWidget);

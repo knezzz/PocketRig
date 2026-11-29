@@ -547,7 +547,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         if (isSeat && status == Status.needsYou) NeedsYouStrip(onTap: _toChat),
         // Desktop has a real keyboard: no key area. Prompts are answered in chat and the Inbox, not here.
         if (!isDesktop) ...[
-        if (target is SeatTarget) PanelsStrip(seat: target.seat),
+        if (target is SeatTarget) PanelsStrip(seat: target.seat, gapBelow: 8),
         Container(
           color: k.fill,
           child: SafeArea(

@@ -16,8 +16,11 @@ import 'theme.dart';
 /// The phone's panels row, above the keys or the composer: the chat's chips ("3 files", "2 images", ...). A tap or a drag up
 /// opens the sheet. Nothing when the agent has none.
 class PanelsStrip extends StatefulWidget {
-  const PanelsStrip({super.key, required this.seat});
+  const PanelsStrip({super.key, required this.seat, this.gapBelow = 0});
   final Seat seat;
+
+  /// Space under the chips, in the ground colour: the Terminal's keys are the same fill as the chips and would touch them.
+  final double gapBelow;
 
   @override
   State<PanelsStrip> createState() => _PanelsStripState();
@@ -66,13 +69,16 @@ class _PanelsStripState extends State<PanelsStrip> {
           onVerticalDragEnd: (d) {
             if ((d.primaryVelocity ?? 0) < -200) open();
           },
-          child: SessionPills(pills: [
+          child: Container(
+              color: k.ground,
+              padding: EdgeInsets.only(bottom: widget.gapBelow),
+              child: SessionPills(pills: [
             if (files > 0) pill(files, 'file', 'files'),
             if (images > 0) pill(images, 'image', 'images & videos', icon: Icons.photo_library_outlined),
             if (docs > 0) pill(docs, 'artifact', 'artifacts', icon: Icons.web_asset),
             if (subs > 0) pill(subs, 'subagent', 'subagents', running: Status.working, color: k.added),
             if (shells > 0) pill(shells, 'shell', 'shells', running: Status.shell, color: k.shell),
-          ]),
+          ])),
         );
   }
 }

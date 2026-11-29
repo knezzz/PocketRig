@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/agent_panels.dart';
+import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
@@ -94,6 +95,8 @@ void main() {
     await _pump(tester, ChatScreen(rigName: 'conveyor', seat: lead));
     expect(find.byType(SessionPill), findsNWidgets(3), reason: 'the chat\'s chips, one per kind');
     expect(find.text('1 file'), findsOneWidget);
+    expect(tester.getRect(find.byType(PanelsStrip)).bottom - tester.getRect(find.byType(SessionPills)).bottom, 8,
+        reason: 'the Terminal\'s chips stand 8 above its keys, which are the same fill');
     expect(find.text('2 images & videos'), findsOneWidget);
 
     await tester.tap(find.text('2 images & videos'));

@@ -1,4 +1,4 @@
-# Caliber plugin (v7, read-only)
+# Caliber plugin (v8, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -11,7 +11,9 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   screen). Colour is derived, Caliber has no per-AC state: red = named in an open conformance finding; green = the spec's
   delivery is implemented, deployed or verified and none open; grey = not started or unknown (also without a token). A tile's
   tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
-  full text, sub-items and the open finding titles that name it. The sheet is built with `textContent` from a JSON blob
+  full text, sub-items and the open finding titles that name it. With a token, a tile with open comment threads on that AC (`list_comments`: `kind` criterion, `status` open; resolved and text
+  threads do not count) gets an orange corner marker (with the count when more than 1), the tooltip says "n open comments", and the
+  sheet shows the count with a link to the spec. Comment bodies are never read or shown. The sheet is built with `textContent` from a JSON blob
   whose `< > &` are escaped.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the
   branch name, `feature/<key>` decisive) from `git for-each-ref refs/heads` and `git worktree list --porcelain`: branch,
@@ -37,7 +39,7 @@ The person adds a Caliber project token (Connect tab in Caliber) in Settings > P
 app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
 - The token can do more than read, so the guard is in code: `send()` refuses any request not in a frozen allowlist:
-  `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`. The
+  `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`, `list_comments`. The
   self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`, `check`, comment tools and others are refused.
 - Calls carry `project=<slug>`: `read_spec(key)` per PRD and tech spec shown (in parallel, at most 12; the page says how
   many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` (also once per matched branch on the project screen) then, when it has a

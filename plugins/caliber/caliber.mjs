@@ -148,8 +148,9 @@ h2{margin:20px 0 8px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-trans
 details{margin-top:10px;border-top:1px solid var(--divider);padding-top:8px}
 summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tile{min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
+.tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
 .tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
+.cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}
 .legend{margin-top:8px;font-size:11px;color:var(--muted)}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
@@ -267,6 +268,7 @@ function close(){bd.className='';sh.className='';sh.textContent=''}
 function show(id){var d=D[id];if(!d)return;sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));sh.appendChild(el('p','',d.text));
 if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li','',s))});sh.appendChild(u)}
 d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
+if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':''));if(/^https?:\\/\\//.test(d.link)){var a=el('a','',' Open in Caliber');a.href=d.link;c.appendChild(a)}sh.appendChild(c)}
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
@@ -294,9 +296,10 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
   const state = (n) => (flagged[n] ? 'open' : DONE.includes(st.delivery) ? 'done' : 'none');
   const tiles = acs.map(([n, text, subs]) => {
     const id = `${fm.key}|${n}`;
-    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [] };
-    const tip = `${n} · ${STATE[state(n)]} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
-    return `<button type="button" class="tile ${state(n)}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}</button>`;
+    const c = status?.threads?.[fm.key]?.[n] ?? 0;
+    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], comments: c, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
+    const tip = `${n} · ${STATE[state(n)]}${c ? ` · ${plural(c, 'open comment')}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
+    return `<button type="button" class="tile ${state(n)}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
   return `<section class="card">
 <div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
@@ -305,7 +308,7 @@ ${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx 
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
 ${workBlock(work, status, slug, now)}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><div class="grid">${tiles}</div><div class="legend">Derived, Caliber has no per-AC state: red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.</div></details>` : ''}
+${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><div class="grid">${tiles}</div><div class="legend">Derived, Caliber has no per-AC state: red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown. ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
 </section>`;
 }
 
@@ -313,7 +316,7 @@ ${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria 
 
 /** Everything this file may send. The token can do more than read, so this list is the guard: send() checks it. */
 const METHODS = Object.freeze(['initialize', 'notifications/initialized']);
-const READ_TOOLS = Object.freeze(['read_spec', 'get_check_status', 'list_findings']);
+const READ_TOOLS = Object.freeze(['read_spec', 'get_check_status', 'list_findings', 'list_comments']);
 export const allowed = (method, params) => METHODS.includes(method) || (method === 'tools/call' && READ_TOOLS.includes(params?.name));
 /** The one place a request leaves: refuses anything not allowed. `post(body)` → {status, text}. */
 export async function send(post, body) {
@@ -346,6 +349,15 @@ export function rpcBody(text) {
     try { return JSON.parse(d); } catch { /* next */ }
   }
   return null;
+}
+
+/** Open criterion threads per AC from a list_comments reply: {'AC-31': 2}. Resolved and text threads do not count; bodies are never read. */
+export function criterionThreads(reply) {
+  const out = {};
+  for (const t of Array.isArray(reply?.threads) ? reply.threads : []) {
+    if (t?.kind === 'criterion' && t.status === 'open' && /^AC-\d+$/.test(t.criterion ?? '')) out[t.criterion] = (out[t.criterion] ?? 0) + 1;
+  }
+  return out;
 }
 
 /** Only what the page shows from a read_spec reply; `content` (the whole spec) is never kept. */
@@ -381,7 +393,7 @@ export function checkStatus(statusReply, findingsReply) {
  * then list_findings when it has a PR). Every call carries project=<slug>. Any failure → null: no error text leaves,
  * so no token can. `post(body)` returns {status, text}; the real one is httpPost.
  */
-export async function serverStatus({ slug, keys, check, branches = [] }, post) {
+export async function serverStatus({ slug, keys, check, branches = [], commentKeys = [] }, post) {
   try {
     let n = 0;
     const rpc = async (method, params, note = false) => {
@@ -393,6 +405,7 @@ export async function serverStatus({ slug, keys, check, branches = [] }, post) {
     await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '4' } });
     await rpc('notifications/initialized', {}, true);
     const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
+    const threads = Object.fromEntries(await Promise.all(commentKeys.map(async (k) => [k, criterionThreads(await tool('list_comments', { key: k }))])));
     const checkOf = async (b) => {
       const cs = (await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base }))?.change;
       return [b.name, { pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null }];
@@ -404,7 +417,7 @@ export async function serverStatus({ slug, keys, check, branches = [] }, post) {
       const pr = cs?.change?.pr_number;
       chk = checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null);
     }
-    return { specs, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
+    return { specs, threads, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
 }
 
@@ -454,8 +467,9 @@ export function wants(opts) {
   const all = Object.values(opts.screen === 'project' && opts.gathered ? workOf(opts.gathered, m.prds, m.techs) : {}).flat().sort((a, b) => b.ts - a.ts).map((b) => ({ name: b.name, sha: b.sha, base }));
   const shown = m.match ? (m.match.prd ? [m.match.prd, ...m.techs.filter((t) => t.fm.parent === m.match.prd.fm.key)] : []) : m.prds.flatMap((p) => [p, ...m.techs.filter((t) => t.fm.parent === p.fm.key)]);
   const keys = shown.map((s) => s.fm.key).filter(Boolean);
+  const commentKeys = shown.filter((s) => s.fm.kind === 'prd' && s.fm.key && criteria(s.body).length).map((s) => s.fm.key).slice(0, MAX_SPECS);
   const sha = m.match?.prd ? git(m.top, 'rev-parse', 'HEAD') : '';
-  return { slug: m.slug, keys: keys.slice(0, MAX_SPECS), skipped: Math.max(0, keys.length - MAX_SPECS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
+  return { slug: m.slug, keys: keys.slice(0, MAX_SPECS), commentKeys, skipped: Math.max(0, keys.length - MAX_SPECS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
     branches: all.slice(0, MAX_BRANCHES), skippedBranches: Math.max(0, all.length - MAX_BRANCHES) };
 }
 
@@ -551,7 +565,7 @@ Closing paragraph.
   // the allowlist: writes are refused before anything is posted
   let posted = 0;
   const counting = async () => { posted++; return { status: 200, text: '{}' }; };
-  for (const name of ['save_spec', 'approve_spec', 'set_delivery_status', 'check', 'add_comment', 'resolve_comment']) {
+  for (const name of ['save_spec', 'approve_spec', 'set_delivery_status', 'check', 'add_comment', 'reply_comment', 'resolve_comment']) {
     let refused = false;
     try { await send(counting, { method: 'tools/call', params: { name, arguments: {} } }); } catch { refused = true; }
     if (!refused) throw new Error(`${name} was sent`);
@@ -582,7 +596,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     let out = render({ dir, branch: 'feature/pop-ups' });
     has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="chip in_review"',
       'Pop-ups — technical specification', '<h2>Briefs</h2>', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
-    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'comment', 'class="steps"', 'Status fetched', 'covered');
+    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Orange corner', 'class="steps"', 'Status fetched', 'covered');
     eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
     has(out, 'Matched on', '<details open>', 'technical specification');
@@ -605,21 +619,37 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
         const d = { 'pop-ups': { status: 'in_review', delivery_status: 'in_progress', open_threads: 3 }, 'pop-ups-tech': { status: 'approved', delivery_status: 'not_started', open_threads: 0 } }[a.key];
         return reply(text({ key: a.key, kind: 'prd', title: 'T', version: 3, approved_by: 'SECRET-NAME', ...d, url: `${R}/${a.key}`, content: '---\ncaliber: 1 SECRET-CONTENT' }));
       }
+      if (body.params.name === 'list_comments') return reply(text({ key: a.key, version: 3, open_threads: 4, threads: [
+        { id: '1', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ body: 'COMMENT-BODY' }] },
+        { id: '2', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ body: 'COMMENT-BODY' }] },
+        { id: '3', kind: 'criterion', status: 'resolved', criterion: 'AC-24', comments: [] },
+        { id: '4', kind: 'text', status: 'open', criterion: null, comments: [] },
+        { id: '5', kind: 'criterion', status: 'open', criterion: 'AC-2', comments: [] }] }));
       if (body.params.name === 'get_check_status') return reply(text({ change: { repo: 'x/y', pr_number: 98, state: 'open', head_branch: a.head_branch, head_sha: a.head_sha, display: { key: 'checked', label: 'Checked, 2 open findings', reason: 'r' } } }));
       return reply(text({ findings: [
         { id: '1', kind: 'code', category: 'conformance', title: 'Overlay text does not meet AC-2', severity: 'high', path: 'lib/secret/path.dart', description: 'See AC-81 for detail DESCRIPTION-TEXT', evidence: 'EVIDENCE-SNIPPET', status: 'open' },
         { id: '2', kind: 'code', category: 'correctness', title: 'Null check mentions AC-1', path: 'lib/other.dart' },
         { id: '3', kind: 'code', category: 'conformance', title: 'Other PRD problem AC-24', path: 'lib/o.dart' }] }));
     };
-    const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
+    const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
     eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, url: `${R}/pop-ups` });
     eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] } });
+    eq(got.threads, { 'pop-ups': { 'AC-81': 2, 'AC-2': 1 } });
+    eq(calls.filter((c) => c[0] === 'list_comments').length, 1);
     eq(calls.filter(Array.isArray).every((c) => c[1].project === 'multipluscard'), true);
     eq(calls.find((c) => c[0] === 'list_findings')[1], { project: 'multipluscard', pr_number: 98, status: 'counts_as_open', kind: 'code' });
     eq(calls.find((c) => c[0] === 'get_check_status')[1], { project: 'multipluscard', head_branch: 'feature/pop-ups', head_sha: 'e1ff', base_branch: 'main' });
-    eq(calls.every((c) => typeof c === 'string' ? ['initialize', 'notifications/initialized'].includes(c) : ['read_spec', 'get_check_status', 'list_findings'].includes(c[0])), true);
+    eq(calls.every((c) => typeof c === 'string' ? ['initialize', 'notifications/initialized'].includes(c) : ['read_spec', 'get_check_status', 'list_findings', 'list_comments'].includes(c[0])), true);
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => { throw new Error('Bearer secret-token'); }), null);
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => ({ status: 401, text: '' })), null);
+
+    out = render({ dir, branch: 'feature/pop-ups', status: got });
+    has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Not started or unknown · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Orange corner');
+    lacks(out, 'COMMENT-BODY');
+    has(out, '"comments":2', '"link":"https://app.caliberhq.io/projects/multipluscard/define/pop-ups"');
+    eq(wants({ dir, branch: 'x', screen: 'project' }).commentKeys, ['catalogues', 'pop-ups']); // PRDs with ACs, not tech specs
+    eq((await serverStatus({ slug: 's', keys: [], commentKeys: ['x'] }, async () => ({ status: 500, text: '' }))), null); // failure: no markers
+    eq(render({ dir, branch: 'x', status: null }).includes('class="cm"'), false);
 
     // pages with the server data (project screen, rig screen) never show spec content, evidence, paths or descriptions
     out = render({ dir, branch: 'feature/pop-ups', status: got });
@@ -634,7 +664,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     // AC tile states and the sheet (escaping)
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
     has(out, 'class="tile open" data-id="pop-ups|AC-2"', 'class="tile open" data-id="pop-ups|AC-81"', 'class="tile none" data-id="pop-ups|AC-1"'); // finding → red; in_progress → grey
-    has(out, 'title="AC-2 · Not implemented (open finding) · It can be &lt;dismissed&gt; &amp; more:"');
+    has(out, 'title="AC-2 · Not implemented (open finding) · 1 open comment · It can be &lt;dismissed&gt; &amp; more:"');
     const done = { specs: { 'pop-ups': { delivery: 'implemented' } }, check: { open: 1, acs: { 'AC-2': ['T'] } } };
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: done });
     has(out, 'class="tile done" data-id="pop-ups|AC-1"', 'class="tile open" data-id="pop-ups|AC-2"');
@@ -644,6 +674,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     has(evil, '\\u003c/script\\u003e', '\\u0026');
     lacks(evil, '<img', 'innerHTML');
     eq(sheet({}), '');
+    new Function(/<script>([\s\S]*?)<\/script>/.exec(evil)[1]); // the sheet's script parses
 
     // work: branches, worktrees, rigs by cwd, PRs; recorded git and rig output, no rig CLI needed
     const wt = parseWorktrees(`worktree /h/mpc
@@ -753,7 +784,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (e.PR_SCREEN === 'project') opts.gathered = gather(top);
     const t = readToken();
     const w = t.token ? wants(opts) : null;
-    const ask = w && (w.keys.length || w.branches.length);
+    const ask = w && (w.keys.length || w.branches.length || w.commentKeys.length);
     const status = ask ? await serverStatus(w, httpPost(t.token)) : null;
     if (status) Object.assign(status, { skipped: w.skipped, skippedBranches: w.skippedBranches });
     const note = t.token ? (ask && !status ? 'unreachable' : '') : t.note;

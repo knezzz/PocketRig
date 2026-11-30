@@ -129,7 +129,7 @@ class GitUpdate {
   /// The commit fetched, which is what gets applied (not whatever the remote says later).
   final String sha;
 
-  /// `git diff --stat HEAD..FETCH_HEAD`.
+  /// `git diff --stat HEAD..<sha>`.
   final String stat;
 }
 
@@ -146,11 +146,11 @@ Future<GitUpdate?> fetchGitUpdate(Host host, Plugin p) => SshExec.use(host, (ssh
       final shas = (await login('cd $dir && git rev-parse HEAD FETCH_HEAD')).trim().split('\n');
       if (shas.length != 2 || !shas.every((x) => RegExp(r'^[0-9a-f]{40,64}$').hasMatch(x))) throw OpenRigException('git gave no commit to update to.');
       if (shas[0] == shas[1]) return null;
-      final text = await login('cd $dir && git show FETCH_HEAD:plugin.json 2>/dev/null | head -c 65536');
+      final text = await login('cd $dir && git show ${shas[1]}:plugin.json 2>/dev/null | head -c 65536');
       final next = parsePlugin(p.dir, text, checkFolder: false);
       if (next.broken) throw OpenRigException('The update\'s plugin.json is unusable: ${next.problem}.');
       if (next.id != p.id) throw OpenRigException('The update changes the plugin id to "${next.id}"; install it as a new plugin instead.');
-      final stat = await login('cd $dir && git diff --stat HEAD..FETCH_HEAD | tail -n 40');
+      final stat = await login('cd $dir && git diff --stat HEAD..${shas[1]} | tail -n 40');
       return GitUpdate(host, p, next, shas[1], stat.trim());
     });
 

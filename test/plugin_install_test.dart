@@ -112,6 +112,7 @@ void main() {
     group('a git plugin\'s update (real git)', () {
       late Directory root;
       late String origin, plugins, home;
+      late List<String> cmds;
       String git(String dir, List<String> args) {
         final r = Process.runSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
         if (r.exitCode != 0) fail('git ${args.join(' ')}: ${r.stderr}');
@@ -139,8 +140,11 @@ void main() {
         commit('echo one');
         // Installed the way the app does: a shallow clone.
         Process.runSync('git', ['clone', '-q', '--depth', '1', 'file://$origin', '$plugins/demo']);
-        SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => (await Process.run('sh', ['-c', cmd],
-            environment: {'HOME': home, 'SHELL': '/bin/sh'})).stdout as String);
+        cmds = [];
+        SshExec.debugConnect = (_) async => SshExec.fake((cmd) async {
+              cmds.add(cmd);
+              return (await Process.run('sh', ['-c', cmd], environment: {'HOME': home, 'SHELL': '/bin/sh'})).stdout as String;
+            });
       });
       tearDown(() => root.deleteSync(recursive: true));
 
@@ -156,6 +160,11 @@ void main() {
         final u = (await fetchGitUpdate(host, demo))!;
         expect(pluginSummary(u.next), contains('echo two --new-flag'), reason: 'the command the person confirms');
         expect(u.stat, allOf(contains('extra.mjs'), contains('plugin.json')));
+        // The manifest and the diff are read at the commit that was validated and is later applied, not at a moving FETCH_HEAD.
+        for (final c in cmds.where((c) => c.contains('git show') || c.contains('diff --stat'))) {
+          expect(c, contains(u.sha));
+          expect(c, isNot(contains('FETCH_HEAD')));
+        }
         expect(git('$plugins/demo', ['rev-parse', 'HEAD']), before, reason: 'fetched, not applied');
         expect(File('$plugins/demo/extra.mjs').existsSync(), isFalse, reason: 'no new code is on disk to run');
         expect(File('$plugins/demo/plugin.json').readAsStringSync(), contains('echo one'));

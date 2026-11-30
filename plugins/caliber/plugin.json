@@ -1,0 +1,9 @@
+{
+  "id": "caliber",
+  "name": "Caliber",
+  "description": "Progress, acceptance-criteria completion and status from the Caliber CLI.",
+  "version": "1",
+  "tabs": [
+    { "id": "status", "title": "Caliber", "on": ["project", "rig"], "render": "markdown", "run": "node caliber.mjs" }
+  ]
+}

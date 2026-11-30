@@ -364,6 +364,10 @@ class Seat {
   /// Set by the feed when the daemon holds an ask but the seat's screen shows no dialog (see `asksWithDialog`).
   bool screenClear = false;
 
+  /// The tool and its command or file that a permission prompt waits on, read by the feed from the agent's log, else from its
+  /// terminal's prompt (see `PermissionAsk.from`). Null when neither says.
+  String? askTool, askDetail;
+
   /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer.
   bool get needsInput => daemonAsks && !screenClear;
   final String? permissionMode;

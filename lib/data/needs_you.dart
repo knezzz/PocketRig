@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../chat/transcript.dart';
 import '../models.dart';
 
 /// One thing waiting on the person: an agent seat needing input, a waiting loose agent, or a daemon action item
@@ -71,6 +72,15 @@ List<NeedsYouItem> needsYouList(
   return found ?? (asker.contains('@') ? asker.split('@').last : '', Seat(rigId: '', logicalId: asker.split('@').first, sessionName: asker));
 }
 
+/// The exact command, file or address a tool call wants; null when it has none.
+String? toolCallTarget(ToolCall c) {
+  String? s(String k) => switch (c.input[k]) { final String v when v.trim().isNotEmpty => v.trim(), _ => null };
+  return switch (c.name) {
+    'Bash' => s('command'),
+    _ => s('file_path') ?? s('notebook_path') ?? s('url') ?? s('command') ?? s('path') ?? s('pattern') ?? s('query'),
+  };
+}
+
 /// What a seat is asking, from the daemon's needs-input reason. OpenRig
 /// sends codes (`permission_prompt`, `selection_prompt`, `idle_prompt`);
 /// older daemons and the hook sent `Bash: npm test` or free text.
@@ -90,7 +100,10 @@ class PermissionAsk {
     switch (r) {
       // The daemon knows a permission menu is up, not which tool asked.
       case 'permission_prompt':
-        return PermissionAsk(detail: 'Wants to use a tool. The command is in its terminal.', permission: true);
+        // The feed read what it waits on from the log or the terminal; without either, say so shortly.
+        final d = seat.askDetail;
+        if (d != null && d.isNotEmpty) return PermissionAsk(tool: seat.askTool, detail: d, permission: true);
+        return PermissionAsk(detail: 'Needs approval, open its terminal', permission: true);
       case 'selection_prompt':
         return PermissionAsk(detail: 'Asked you to pick an option');
       case 'idle_prompt':
@@ -99,6 +112,39 @@ class PermissionAsk {
     final m = _toolLine.firstMatch(r);
     if (m != null && m.group(2)!.trim().isNotEmpty) return PermissionAsk(tool: m.group(1), detail: m.group(2)!.trim());
     return PermissionAsk(detail: r);
+  }
+
+  /// The call a log's newest line waits on (a tool call with no result yet), as an ask; null when the log shows none, or the
+  /// call is a question (AskUserQuestion has its own card).
+  static PermissionAsk? fromLog(List<String> lines) {
+    if (lines.isEmpty) return null;
+    final c = (ChatTranscript()..addAll(lines)).items.whereType<ToolCall>().lastOrNull;
+    final d = c == null || c.done || c.name == 'AskUserQuestion' ? null : toolCallTarget(c);
+    return d == null ? null : PermissionAsk(tool: c!.name, detail: d, permission: true);
+  }
+
+  /// What a terminal's permission dialog asks, from its visible [screen]: the lines above the numbered choices, minus the
+  /// question itself (`Do you want to proceed?`), box lines and blanks. A `Bash command` header names the tool. Null when
+  /// no dialog or nothing above it. Works for Claude's dialog and, loosely, for another agent's.
+  static PermissionAsk? fromScreen(String screen) {
+    final lines = [for (final l in screen.split('\n')) l.replaceAll(RegExp(r'[│╭╮╰╯─┌┐└┘├┤]'), '').trim()];
+    final choice = lines.indexWhere((l) => RegExp(r'^(?:[❯›>]\s*)?1\.\s+\S').hasMatch(l));
+    if (choice <= 0) return null;
+    // The paragraphs just above the choices (blank-line separated), nearest last; the question's own paragraph goes.
+    final paras = <List<String>>[[]];
+    for (final l in lines.sublist(0, choice).reversed.take(14)) {
+      if (l.isEmpty) {
+        if (paras.last.isNotEmpty) paras.add([]);
+      } else {
+        paras.last.insert(0, l);
+      }
+    }
+    final above = [for (final p in paras.reversed) if (p.isNotEmpty && !(p.length == 1 && p.first.endsWith('?'))) p];
+    if (above.isEmpty) return null;
+    final body = above.last;
+    final head = above.length > 1 ? above[above.length - 2] : const <String>[];
+    final tool = head.isEmpty ? null : RegExp(r'^(Bash|Edit|Write|Read|WebFetch|MultiEdit|NotebookEdit)\b').firstMatch(head.first)?.group(1);
+    return PermissionAsk(tool: tool, detail: body.first.replaceFirst(RegExp(r'^[\$>]\s+'), ''), permission: true);
   }
 
   String question(String seat) => switch (tool) {

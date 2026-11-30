@@ -4,6 +4,7 @@ import '../../chat/transcript.dart';
 import '../../data/chat_cache.dart';
 import '../../data/fleet.dart';
 import '../../data/loose_agents.dart';
+import '../../data/needs_you.dart' show toolCallTarget;
 import '../../main.dart';
 import '../../models.dart';
 import '../../terminal/transport.dart';
@@ -34,12 +35,7 @@ class PendingAsk {
   /// The exact command, file or address the call wants.
   String? get command {
     final c = call;
-    if (c == null || c.name == 'AskUserQuestion') return null;
-    String? s(String k) => switch (c.input[k]) { final String v when v.trim().isNotEmpty => v.trim(), _ => null };
-    return switch (c.name) {
-      'Bash' => s('command'),
-      _ => s('file_path') ?? s('notebook_path') ?? s('url') ?? s('command') ?? s('path') ?? s('pattern') ?? s('query'),
-    };
+    return c == null || c.name == 'AskUserQuestion' ? null : toolCallTarget(c);
   }
 
   /// The call's own reason ("Run the unit suite once"), when it gave one.

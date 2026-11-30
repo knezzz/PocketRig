@@ -434,11 +434,17 @@ class HostFeed extends ChangeNotifier {
       s.jobs = j == null ? const [] : AgentJob.waitingOn(j, working: s.activity == 'working');
       s.waitingSubagents = s.activity == 'working' ? 0 : subagentsOf(s).length;
       s.screenClear = _noDialog.contains(s.sessionName);
+      final a = _asks[s.sessionName];
+      s.askTool = a?.tool;
+      s.askDetail = a?.detail;
     }
   }
 
   /// Sessions whose daemon ask the last [_checkScreens] found without a dialog on screen.
   Set<String> _noDialog = const {};
+
+  /// What each session's permission prompt waits on, from its log or its terminal's prompt, by session name.
+  Map<String, PermissionAsk> _asks = const {};
 
   /// Reads the screen of each Claude seat the daemon says is asking; one SSH call, and only when one is. Any
   /// failure leaves the daemon's word standing.
@@ -449,15 +455,41 @@ class HostFeed extends ChangeNotifier {
         for (final s in r.seats)
           if (asksWithDialog(s)) s.sessionName!
     ];
+    // A permission prompt names no tool in the daemon's word: read it from the agent's log (the call with no result), else
+    // from its terminal's prompt (a Codex agent has no log), so every row says the real request.
+    final asks = <String, PermissionAsk>{};
+    final needScreen = <String>[];
+    for (final r in rigs) {
+      for (final s in r.seats) {
+        if (s.needsInputReason != 'permission_prompt' || !s.daemonAsks || s.sessionName == null) continue;
+        PermissionAsk? a;
+        try {
+          a = PermissionAsk.fromLog(await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const []);
+        } catch (_) {}
+        if (a != null) {
+          asks[s.sessionName!] = a;
+        } else {
+          needScreen.add(s.sessionName!);
+        }
+      }
+    }
     var clear = <String>{};
-    if (asking.isNotEmpty && (host.isLocal || host.privateKeyPem != null)) {
+    final read = {...asking, ...needScreen}.toList();
+    if (read.isNotEmpty && (host.isLocal || host.privateKeyPem != null)) {
       try {
-        clear = sessionsWithoutDialog(await SshExec.use(host, (ssh) => ssh.runLogin(screensScript(asking))));
+        final out = await SshExec.use(host, (ssh) => ssh.runLogin(screensScript(read)));
+        clear = sessionsWithoutDialog(out).intersection(asking.toSet());
+        final screens = screensBySession(out);
+        for (final n in needScreen) {
+          final a = PermissionAsk.fromScreen(screens[n] ?? '');
+          if (a != null) asks[n] = a;
+        }
       } catch (e) {
         logInfo('screen check: $e');
       }
     }
     if (_disposed || !identical(host, _host)) return;
+    _asks = asks;
     _noDialog = clear;
   }
 

@@ -151,7 +151,7 @@ summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spaci
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
 .tile.met{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.violated{background:var(--kill);border-color:var(--kill);color:var(--ground)}
-.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,var(--amber) 0 2px,var(--fill) 2px 7px);border-color:var(--amber);color:var(--ink);text-shadow:0 0 3px var(--fill),0 0 3px var(--fill),0 0 3px var(--fill)}
+.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--amber) 40%,transparent) 6px 8px),var(--fill);border:2px solid var(--amber);color:var(--ink)}
 .tile.stale{opacity:.55}
 .tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
 .cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}

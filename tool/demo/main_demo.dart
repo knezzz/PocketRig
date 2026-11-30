@@ -410,6 +410,8 @@ void _open(String screen) {
     'artifact-html-styled' => const ArtifactViewer(path: '$app/reports/styled-report.html'),
     // A phone Terminal on a working seat (conveyor's lead waits on you, so 'terminal' opens its chat): the panels chips above the keys.
     'terminal-chips' => TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'tests'))),
+    // The same with a cyan shells chip (impl has five shells); on the Mac both show under the terminal, beside the dock.
+    'terminal-chips-shells' => TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'impl'))),
     'chat-worktree' => ChatScreen(rigName: 'retry-pair', seat: seatFromFixture('r-wa', 'lead'), asChat: true),
     // app has a project shell in the demo scan: its page on the Shells tab.
     'project-shells' => const ProjectScreen(path: app, tab: 4),

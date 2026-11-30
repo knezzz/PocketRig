@@ -502,7 +502,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 onKeyEvent: shiftEnterNewline(_input),
               ),
             );
-            return Stack(children: [Positioned.fill(child: ImageDropTarget(onPaste: (p) => _terminal.paste(quotedPaths(p)), child: view)),
+            final terminal = Stack(children: [Positioned.fill(child: ImageDropTarget(onPaste: (p) => _terminal.paste(quotedPaths(p)), child: view)),
               // Scrolled back into tmux's history: the way back to the live output (typing does it too). In the child, so
               // it goes with the terminal when a dock preview covers it.
               Positioned(
@@ -520,6 +520,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 ),
               ),
             ]);
+            // The Mac: the chips under the terminal, beside the dock, as the phone has them above its keys.
+            return isDesktop && target is SeatTarget ? Column(children: [Expanded(child: terminal), PanelsStrip(seat: target.seat)]) : terminal;
           }),
           ),
           ),

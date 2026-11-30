@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/models.dart' show Seat;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/agent_panels.dart';
+import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
+import 'package:pocket_rig/ui/chat/session_pills.dart' show chatGutter;
 import 'package:pocket_rig/ui/agent_view_switch.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer, groundIfUnstyled, withDarkScheme;
 import 'package:pocket_rig/main.dart' show AppScope;
@@ -151,6 +154,9 @@ void main() {
     late _Cache cache;
     setUp(() async {
       agentPanels.value = const PanelLayout();
+      agentDockTab.value = DockTab.info;
+      agentPanelsNarrow.value = false;
+      agentPanelsPeek.value = false;
       agentPanelsFile = () async => null;
     });
     tearDown(() async {
@@ -486,6 +492,74 @@ void main() {
         await resize(tester, 1200);
         expect(dock, findsNothing);
         expect(agentPanels.value.open, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    });
+
+    group('the chips (PanelsStrip) on the Mac', () {
+      final lead = seatFromFixture('r-conveyor', 'lead');
+      Future<void> open(WidgetTester tester, double width) async {
+        isDesktop = true;
+        addTearDown(() => isDesktop = false);
+        tester.view.physicalSize = Size(width, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(tester, Column(children: [
+          const AgentPanelsToggle(),
+          Expanded(child: PanelPreviewHost(seat: lead, child: Column(children: [const Spacer(), PanelsStrip(seat: lead)]))),
+        ]));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('with the dock showing, each chip opens its tab; they start at the left gutter', (tester) async {
+        await open(tester, 1200);
+        final chip = find.bySemanticsLabel('1 file');
+        expect(tester.getRect(chip).left, chatGutter, reason: 'left-aligned, the chat\'s gutter');
+        await tester.tap(chip);
+        await tester.pump();
+        expect(agentDockTab.value, DockTab.files);
+        expect(find.text('c.dart'), findsOneWidget, reason: 'the dock\'s Files list');
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pump();
+        expect(agentDockTab.value, DockTab.images);
+        await tester.tap(find.bySemanticsLabel('3 artifacts'));
+        await tester.pump();
+        expect(agentDockTab.value, DockTab.artifacts);
+        expect(find.byType(BottomSheet), findsNothing, reason: 'the dock is the way in, not the sheet');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('on a window too narrow for the dock a chip opens it over the content, at the tab, saving nothing', (tester) async {
+        await open(tester, 700);
+        expect(find.text('Files 1'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pump();
+        await tester.pump();
+        expect(agentPanelsPeek.value, isTrue);
+        expect(find.text('Files 1'), findsOneWidget);
+        expect(agentDockTab.value, DockTab.images);
+        expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('with the dock closed a chip opens the phone\'s sheet at its tab', (tester) async {
+        agentPanels.value = const PanelLayout(open: false);
+        await open(tester, 1200);
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Images 2'), findsOneWidget);
+        expect(agentDockTab.value, DockTab.info, reason: 'the dock is untouched');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('the phone is unchanged: a chip opens the sheet, never a dock', (tester) async {
+        await pump(tester, Column(children: [const Spacer(), PanelsStrip(seat: lead)]));
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(agentDockTab.value, DockTab.info);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     });

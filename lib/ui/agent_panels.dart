@@ -44,6 +44,9 @@ class PanelLayout {
 
 final agentPanels = ValueNotifier<PanelLayout>(const PanelLayout());
 
+/// The dock's tab, one for every dock (like [agentPanels]): the chips above the composer set it.
+final agentDockTab = ValueNotifier<DockTab>(DockTab.info);
+
 /// The least width the conversation or terminal beside the dock needs (about 70 terminal columns, a chat column you can read).
 /// When the area leaves it less than this with the dock's width taken off, the dock hides itself.
 const agentMainMinWidth = 560.0;
@@ -55,6 +58,15 @@ final agentPanelsPeek = ValueNotifier<bool>(false);
 
 /// Whether the dock shows now: the saved choice, or while narrow only a peek the person asked for.
 bool agentPanelsShown() => agentPanelsNarrow.value ? agentPanelsPeek.value : agentPanels.value.open;
+
+/// Shows [tab] in the dock when the dock shows, or in the overlay it makes when the window is too narrow for it (the same
+/// peek the toggle gives). False when the person closed the dock: the caller opens the sheet instead.
+bool openDockTab(DockTab tab) {
+  if (!agentPanelsShown() && !agentPanelsNarrow.value) return false;
+  agentDockTab.value = tab;
+  if (agentPanelsNarrow.value) agentPanelsPeek.value = true;
+  return true;
+}
 
 /// Where the layout is saved. Tests point it nowhere: real file IO never finishes under a widget test's fake clock.
 Future<File?> Function() agentPanelsFile = _file;
@@ -365,7 +377,6 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
   Stream<List<RigMedia>>? _media;
   String? _key;
   DateTime? _newSince;
-  DockTab _tab = DockTab.info;
 
   @override
   void didChangeDependencies() {
@@ -385,7 +396,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
   }
 
   void _open(BuildContext context, RigMedia m, List<RigMedia> items) {
-    if (_tab == DockTab.files) return PanelPreviewHost.open(context, (_) => ArtifactViewer(path: m.ref));
+    if (agentDockTab.value == DockTab.files) return PanelPreviewHost.open(context, (_) => ArtifactViewer(path: m.ref));
     final paths = [for (final i in items) i.ref];
     PanelPreviewHost.open(context, (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: widget.seat));
   }
@@ -444,16 +455,16 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 builder: (context, snap) {
                   final all = snap.data ?? const <RigMedia>[];
                   final files = filesOf(all), images = all.where(isPanelMedia).toList(), docs = artifactsOf(all);
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  return ValueListenableBuilder<DockTab>(valueListenable: agentDockTab, builder: (context, tab, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     TabStrip<DockTab>(
                       values: DockTab.values,
                       labels: ['Info', 'Files ${files.length}', 'Images ${images.length}', 'Artifacts ${docs.length}'],
-                      selected: _tab,
-                      onChanged: (t) => setState(() => _tab = t),
+                      selected: tab,
+                      onChanged: (t) => agentDockTab.value = t,
                       semanticLabel: 'Agent panels',
                     ),
                     Expanded(
-                      child: switch (_tab) {
+                      child: switch (tab) {
                         DockTab.info => _info(context, k, feed),
                         DockTab.files => PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files)),
                         DockTab.images => PanelImages(
@@ -461,7 +472,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                         DockTab.artifacts => PanelArtifacts(docs: docs, cwd: widget.seat.cwd, newSince: _newSince, dense: true),
                       },
                     ),
-                  ]);
+                  ]));
                 },
               ),
             ),

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/chat_cache.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../models.dart';
-import 'agent_panels.dart' show PanelArtifacts, PanelFiles, PanelImages, artifactsOf, filesOf, isPanelMedia, seatMedia, takePanelsOpenedAt;
+import '../data/host_store.dart' show isDesktop;
+import 'agent_panels.dart' show DockTab, openDockTab, PanelArtifacts, PanelFiles, PanelImages, artifactsOf, filesOf, isPanelMedia, seatMedia, takePanelsOpenedAt;
 import 'agent_panels_live.dart';
 import 'subagent_open.dart';
 import 'artifact_viewer.dart';
@@ -51,10 +52,18 @@ class _PanelsStripState extends State<PanelsStrip> {
         final files = filesOf(all).length, images = all.where(isPanelMedia).length, docs = artifactsOf(all).length;
         final subs = subagentsIn(feed, widget.seat).length, shells = shellCountIn(feed, widget.seat);
         if (files + images + docs + subs + shells == 0) return const SizedBox.shrink();
-        void open() => showPanelsSheet(context, widget.seat, all);
+        // The phone: the sheet. The Mac: the chip's tab in the dock (or its narrow-window overlay); the sheet only when the person
+        // closed the dock. The dock has no Subagents or Shells tab: Info lists them under "Running here".
+        void open([DockTab dock = DockTab.info, int sheetTab = 0]) {
+          if (!isDesktop) {
+            showPanelsSheet(context, widget.seat, all);
+          } else if (!openDockTab(dock)) {
+            showPanelsSheet(context, widget.seat, all, sheetTab);
+          }
+        }
         final k = Tokens.of(context);
         // Running kinds are tinted like the chat's: mint subagents, cyan shells.
-        SessionPill pill(int n, String one, String many, {IconData? icon, Status? running, Color? color}) => SessionPill(
+        SessionPill pill(int n, String one, String many, DockTab dock, int sheetTab, {IconData? icon, Status? running, Color? color}) => SessionPill(
             label: '$n ${n == 1 ? one : many}',
             spoken: '$n ${n == 1 ? one : many}',
             icon: icon,
@@ -62,7 +71,7 @@ class _PanelsStripState extends State<PanelsStrip> {
             tint: color?.withValues(alpha: 0.13),
             textColor: color,
             bold: color != null,
-            onTap: open);
+            onTap: () => open(dock, sheetTab));
         // The chat's own chips, one per kind the agent has; each opens the sheet. A vertical drag up opens it too.
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -73,24 +82,24 @@ class _PanelsStripState extends State<PanelsStrip> {
               color: k.ground,
               padding: EdgeInsets.only(bottom: widget.gapBelow),
               child: SessionPills(pills: [
-            if (files > 0) pill(files, 'file', 'files'),
-            if (images > 0) pill(images, 'image', 'images & videos', icon: Icons.photo_library_outlined),
-            if (docs > 0) pill(docs, 'artifact', 'artifacts', icon: Icons.web_asset),
-            if (subs > 0) pill(subs, 'subagent', 'subagents', running: Status.working, color: k.added),
-            if (shells > 0) pill(shells, 'shell', 'shells', running: Status.shell, color: k.shell),
+            if (files > 0) pill(files, 'file', 'files', DockTab.files, 0),
+            if (images > 0) pill(images, 'image', 'images & videos', DockTab.images, 1, icon: Icons.photo_library_outlined),
+            if (docs > 0) pill(docs, 'artifact', 'artifacts', DockTab.artifacts, 2, icon: Icons.web_asset),
+            if (subs > 0) pill(subs, 'subagent', 'subagents', DockTab.info, 3, running: Status.working, color: k.added),
+            if (shells > 0) pill(shells, 'shell', 'shells', DockTab.info, 4, running: Status.shell, color: k.shell),
           ])),
         );
   }
 }
 
 /// The panels as a bottom sheet with a tab each: Files (the file edits) and Images.
-Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all) {
+Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all, [int initialTab = 0]) {
   final files = filesOf(all), docs = artifactsOf(all);
   final images = [for (final m in all) if (isPanelMedia(m)) m];
   final newSince = takePanelsOpenedAt(seat); // what the agent wrote since these panels were last shown reads "new"
   final nav = Navigator.of(context);
   final feed = panelFeed(context);
-  var tab = 0;
+  var tab = initialTab;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

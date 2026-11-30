@@ -125,7 +125,7 @@ const CSS = `
 :root{--ink:light-dark(#383A42,#DCE0E5);--ground:light-dark(#FAFAFA,#282C33);--muted:light-dark(#5C6370,#A9AFBC);
 --faint:light-dark(#626875,#858B97);--border:light-dark(#DCDCDD,#3B414D);--divider:light-dark(#E8E8E9,#30353E);
 --fill:light-dark(#EAEAEB,#2F343E);--accent:light-dark(#B4581E,#D9915B);--added:light-dark(#34804A,#A1C181);
---amber:light-dark(#946A00,#E5C07B);--kill:light-dark(#C62828,#D67A7F);
+--amber:light-dark(#946A00,#E5C07B);--blue:light-dark(#2F6DB5,#7FAEF0);--kill:light-dark(#C62828,#D67A7F);
 --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box;border-radius:0}
 body{margin:0;padding:16px;background:var(--ground);color:var(--ink);font:13px/1.45 var(--sans);-webkit-text-size-adjust:100%}
@@ -157,10 +157,11 @@ summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spaci
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
 .tile.met{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.violated{background:var(--kill);border-color:var(--kill);color:var(--ground)}
-.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--amber) 40%,transparent) 6px 8px),var(--fill);border:2px solid var(--amber);color:var(--ink)}
-.tile.stale{opacity:.55}
-.tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
+.tile.missing{background:var(--fill);border:2px solid var(--kill);color:var(--ink)}.tile.probable{background:transparent;border:2px dashed var(--kill);color:var(--ink)}
+.tile.unclear{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--amber) 40%,transparent) 6px 8px),var(--fill);border:2px solid var(--amber);color:var(--ink)}
+.tile.elsewhere{background:var(--blue);border-color:var(--blue);color:var(--ground)}
 .cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}
+.cm.old{background:var(--faint)}
 .legend{margin-top:8px;font-size:11px;color:var(--muted)}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
@@ -181,8 +182,8 @@ const page = (body) => `<!doctype html>
 `;
 
 const chip = (status) => (status ? `<span class="chip ${esc(status.replace(/\W/g, '_'))}">${esc(status.replace(/_/g, ' '))}</span>` : '');
-const DONE = ['implemented', 'deployed', 'verified'];
-const STATE = { open: 'Not implemented (open finding)', done: 'Implemented', none: 'Not started or unknown', met: 'Met', violated: 'Violated', missing: 'Missing', unclear: 'Unclear' };
+const STATE = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably violated (from findings)', none: 'Unknown' };
+const COLOUR = { met: 'green = met', violated: 'red = violated', missing: 'grey with red outline = missing', unclear: 'amber hatch = unclear', elsewhere: 'blue = in another PR', probable: 'red dashed outline = probably violated', none: 'plain = unknown' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // ---- work: branches, worktrees and the rigs running in them --------------------------------------------------------
@@ -294,40 +295,53 @@ if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li
 if(d.note)sh.appendChild(el('p','',d.note));
 d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
 if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':''));if(/^https?:\\/\\//.test(d.link)){var a=el('a','',' Open in Caliber');a.href=d.link;c.appendChild(a)}sh.appendChild(c)}
-if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');t.comments.forEach(function(m){b.appendChild(el('div','au',m.author+(m.at?' · '+m.at:'')));b.appendChild(el('p','',m.body));if(m.more&&/^https?:\\/\\//.test(d.link)){var l=el('a','','more in Caliber');l.href=d.link;b.appendChild(l)}});sh.appendChild(b)});if(d.discussion.resolved)sh.appendChild(el('div','st','+'+d.discussion.resolved+' resolved'))}
+if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');if(t.outdated)b.appendChild(el('div','au','(outdated)'));t.comments.forEach(function(m){b.appendChild(el('div','au',m.author+(m.at?' · '+m.at:'')));b.appendChild(el('p','',m.body));if(m.more&&/^https?:\\/\\//.test(d.link)){var l=el('a','','more in Caliber');l.href=d.link;b.appendChild(l)}});sh.appendChild(b)});if(d.discussion.resolved)sh.appendChild(el('div','st','+'+d.discussion.resolved+' resolved'))}
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
 </script>`;
 }
 
-/** The verdict counts above the grid, the stale and count-mismatch notes, and the out-of-scope line. */
-const verdictCounts = (c) => `<div class="cap">${c.verdicts.met} met · ${c.verdicts.violated} violated · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear${c.score != null ? ` · score ${c.score}` : ''}</div>`;
-function verdictBlock(c, stale, mismatch, counts = true) {
-  return (counts ? verdictCounts(c) : '')
-    + (stale ? `<div class="cap warn">Checked at ${esc(c.head_sha.slice(0, 7))}, branch moved on</div>` : '')
+/** One line saying where the tile colours come from and whether to trust them, per conformance.state. */
+function sourceLine(c, movedOn) {
+  const sha = c.head_sha.slice(0, 7) || 'an unknown commit';
+  const base = `Caliber check at ${sha}`;
+  const line = { done: `${base}, done`, low: `${base}, below the minimum ${c.min}`, stale: `${base}, stale (from ${sha})`, waived: `Waived${c.usable ? `, old verdicts from ${sha}` : ''}`,
+    not_required: `${base}, not required for merge`, missing: 'Not checked against the spec', other_repository: 'Checked in another repository',
+    not_applicable: 'No spec to check, nothing per AC', not_linked: 'No spec linked' }[c.state] ?? (c.usable ? base : 'No check verdicts');
+  return line + (movedOn && c.state !== 'stale' ? `, from ${sha}, branch moved on` : '');
+}
+const verdictCounts = (c) => `<div class="cap">${c.verdicts.met} met · ${c.verdicts.violated} violated · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear · ${c.verdicts.elsewhere} elsewhere${c.score != null ? ` · score ${c.score}` : ''}${c.independence ? ` · ${c.independence === 'reported' ? 'reported' : 'independent'}` : ''}</div>`;
+/** Above the grid: the source/state line (warned when it needs care), the counts (usable verdicts only), count mismatch, out of scope. */
+function verdictBlock(c, movedOn, mismatch, counts = true) {
+  const warn = movedOn || ['low', 'stale', 'waived', 'missing', 'other_repository', 'not_linked'].includes(c.state);
+  return `<div class="cap${warn ? ' warn' : ''}">${esc(sourceLine(c, movedOn))}</div>`
+    + (counts && c.usable ? verdictCounts(c) : '')
     + (mismatch ? '<div class="cap warn">AC list differs from the checked one</div>' : '')
     + (c.outOfScope.length ? `<div class="cap">Out of scope (${c.outOfScope.length}): ${esc(c.outOfScope.join('; '))}</div>` : '');
 }
 
-/** One PRD: title, status, Open, meta, delivery bar, check, tech specs, ACs (those with open findings flagged). */
-/** The conformance verdicts for a PRD and the branch head they should be compared with: the rig/agent branch's check, or on the project screen the PRD's branches' (open PR first, then newest). */
+/** The conformance data for a PRD and the head it should be compared with: the rig/agent branch's check, or on the project screen the PRD's branches' (open PR first, then newest). */
 function conformanceFor(prd, status, work, expanded) {
   const key = prd.fm.key;
-  if (expanded) return status?.check?.conformance?.spec_key === key ? { c: status.check.conformance, sha: status.check.sha } : null;
-  const hits = (work ?? []).map((b) => ({ b, r: status?.branches?.[b.name] })).filter((x) => x.r?.conformance?.spec_key === key);
+  const ok = (c) => c && (c.spec_key === key || (!c.spec_key && !c.usable)); // a state with no spec (not_linked, not_applicable) belongs to the one PRD on the rig/agent screen
+  if (expanded) return ok(status?.check?.conformance) ? { c: status.check.conformance, sha: status.check.sha } : null;
+  const hits = (work ?? []).map((b) => ({ b, r: status?.branches?.[b.name] })).filter((x) => ok(x.r?.conformance) && x.r.conformance.spec_key === key);
   hits.sort((a, b) => (b.r.state === 'open') - (a.r.state === 'open'));
   return hits[0] ? { c: hits[0].r.conformance, sha: hits[0].b.sha } : null;
 }
 const sameCommit = (a, b) => !a || !b || a.startsWith(b) || b.startsWith(a);
 
+/** One PRD: spec-level header (status, version vs approved, delivery), check, tech specs, and the AC grid: verdict (tile colour) and comments (corner) side by side. */
 function card(prd, techs, status, data, { expanded = false, work = null, slug = null, now } = {}) {
   const { fm, body } = prd;
   const st = status?.specs?.[fm.key] ?? {};
   const check = expanded ? status?.check : null;
   const acs = criteria(body);
   const flagged = check?.acs ?? {};
-  const meta = [fm.key && `<span class="key">${esc(fm.key)}</span>`, fm.version && `<span>v${esc(fm.version)}</span>`,
+  const version = st.version ?? fm.version;
+  const vtxt = Number.isInteger(st.version) && Number.isInteger(st.approved_version) && st.version > st.approved_version ? `v${st.version}, approved v${st.approved_version}` : version ? `v${version}` : '';
+  const meta = [fm.key && `<span class="key">${esc(fm.key)}</span>`, vtxt && `<span>${esc(vtxt)}</span>`,
     Number.isFinite(st.open_threads) && `<span>${plural(st.open_threads, 'open comment')}</span>`,
     prUrl(check?.repo, check?.pr) && `<span>${link(prUrl(check.repo, check.pr), `PR #${check.pr}`)}</span>`,
     check?.label && `<span>Check: ${esc(check.label)}</span>`,
@@ -338,28 +352,40 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
     const s = status?.specs?.[t.fm.key] ?? {};
     return `<div class="row"><span>${esc(t.fm.title || t.fm.key)}<span class="k">${esc(t.fm.key)}${Number.isFinite(s.open_threads) ? ` · ${s.open_threads} open` : ''}</span></span><span>${chip(s.status ?? t.fm.status)} ${link(s.url ?? t.fm.resource, 'Open')}</span></div>`;
   }).join('');
+  // verdict: Caliber's per-AC check when its state allows, else open conformance findings naming the AC ("probably"), else unknown
   const conf = conformanceFor(prd, status, work, expanded);
-  const stale = !!conf && !sameCommit(conf.sha, conf.c.head_sha);
-  const verdict = conf ? Object.fromEntries(conf.c.unmet.map((u) => [u.id, u])) : {};
-  const total = conf ? Object.values(conf.c.verdicts).reduce((a, b) => a + b, 0) : 0;
-  const state = (n) => (conf ? (verdict[n]?.status ?? 'met') : flagged[n] ? 'open' : DONE.includes(st.delivery) ? 'done' : 'none');
+  const usable = !!conf?.c.usable;
+  const noPerAc = !!conf && ['other_repository', 'not_applicable'].includes(conf.c.state);
+  const movedOn = usable && !sameCommit(conf.sha, conf.c.head_sha);
+  const unmetBy = usable ? Object.fromEntries(conf.c.unmet.map((u) => [u.id, u])) : {};
+  const elseBy = usable ? Object.fromEntries(conf.c.elsewhere.map((u) => [u.id, u])) : {};
+  const total = usable ? Object.values(conf.c.verdicts).reduce((a, b) => a + b, 0) : 0;
+  const verdictOf = (n) => (usable ? (unmetBy[n]?.status ?? (elseBy[n] ? 'elsewhere' : 'met')) : !noPerAc && flagged[n] ? 'probable' : 'none');
+  const present = new Set();
   const tiles = acs.map(([n, text, subs]) => {
     const id = `${fm.key}|${n}`;
+    const v = verdictOf(n);
+    present.add(v);
     const c = status?.threads?.[fm.key]?.[n] ?? 0;
-    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], note: verdict[n]?.note ?? '', comments: c, discussion: status?.discussion?.[fm.key]?.[n] ?? null, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
-    const tip = `${n} · ${STATE[state(n)]}${c ? ` · ${plural(c, 'open comment')}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
-    return `<button type="button" class="tile ${state(n)}${stale ? ' stale' : ''}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm">${c > 1 ? c : ''}</i>` : ''}</button>`;
+    const disc = status?.discussion?.[fm.key]?.[n] ?? null;
+    const old = !!disc?.open.length && disc.open.every((t) => t.outdated);
+    const stateText = `${STATE[v]}${usable && movedOn ? `, from ${conf.c.head_sha.slice(0, 7)}` : ''}`;
+    data[id] = { n, state: stateText, text, subs, findings: flagged[n] ?? [], note: (unmetBy[n] ?? elseBy[n])?.note ?? '', comments: c, discussion: disc, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
+    const tip = `${n} · ${stateText}${c ? ` · ${plural(c, 'open comment')}${old ? ' (outdated)' : ''}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
+    return `<button type="button" class="tile ${v}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm${old ? ' old' : ''}">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
+  const source = usable ? sourceLine(conf.c, movedOn) : conf && noPerAc ? sourceLine(conf.c, false) : named.length ? 'Worked out from findings' : 'No per-AC check data';
+  const legend = `${esc(source)}. ${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => COLOUR[k]).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
   return `<section class="card">
 <div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
 ${rigLines(work, status)}
 <div class="meta">${meta}</div>
-${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery: ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
-${conf && !expanded ? verdictCounts(conf.c) : ''}
+${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery (whole spec): ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
+${usable && !expanded ? verdictCounts(conf.c) : ''}
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
 ${workBlock(work, status, slug, now)}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, stale, total !== acs.length, expanded) : ''}<div class="grid">${tiles}</div><div class="legend">${conf ? `From Caliber's check at ${esc(conf.c.head_sha.slice(0, 7) || 'an unknown commit')}: green = met, red = violated, amber = missing, hatched = unclear.` : 'Derived (no check verdicts): red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.'} ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
+${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total !== acs.length, expanded) : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : ''}
 </section>`;
 }
 
@@ -423,7 +449,7 @@ export function criterionDiscussion(reply) {
     const d = (out[t.criterion] ??= { open: [], resolved: 0 });
     if (t.status === 'resolved') d.resolved++;
     else if (t.status === 'open' && d.open.length < 10) {
-      d.open.push({ comments: (Array.isArray(t.comments) ? t.comments : []).slice(0, 20).map((c) => ({
+      d.open.push({ outdated: t.outdated === true, comments: (Array.isArray(t.comments) ? t.comments : []).slice(0, 20).map((c) => ({
         author: str(c?.author, 80), at: str(c?.created_at, 10), body: str(c?.body, 1500), more: typeof c?.body === 'string' && c.body.length > 1500 })) });
     }
   }
@@ -436,6 +462,8 @@ export function specStatus(d) {
   if (typeof d?.status === 'string') out.status = d.status;
   if (typeof d?.delivery_status === 'string') out.delivery = d.delivery_status;
   if (Number.isInteger(d?.open_threads)) out.open_threads = d.open_threads;
+  if (Number.isInteger(d?.version)) out.version = d.version;
+  if (Number.isInteger(d?.approved_version)) out.approved_version = d.approved_version;
   if (typeof d?.url === 'string') out.url = d.url;
   return out;
 }
@@ -444,18 +472,29 @@ export function specStatus(d) {
  * Caliber's per-AC verdicts from a get_check_status reply (`checks.conformance`, looked for beside `change` too), or null
  * without verdicts (not_linked). Keeps ids, statuses, short notes, scores and out-of-scope summaries; never paths.
  */
+export const USABLE_STATES = ['done', 'low', 'stale', 'waived', 'not_required'];
 export function conformanceOf(reply) {
   const c = reply?.checks?.conformance ?? reply?.change?.checks?.conformance ?? reply?.conformance;
-  const v = c?.verdicts;
-  if (!v || typeof v !== 'object' || c.state === 'not_linked') return null;
+  if (!c || typeof c !== 'object') return null;
+  const v = c.verdicts && typeof c.verdicts === 'object' ? c.verdicts : null;
+  const state = typeof c.state === 'string' ? c.state : '';
+  if (!v && !state) return null;
   const n = (x) => (Number.isInteger(x) ? x : 0);
+  const note = (u) => (typeof u?.note === 'string' ? u.note.slice(0, 400) : '');
+  const id = (u) => (typeof u === 'string' ? u : u?.id);
   return {
+    state,
+    hasVerdicts: !!v,
+    usable: !!v && (!state || USABLE_STATES.includes(state)), // verdicts count only in these states (state is read first)
     spec_key: typeof c.spec_key === 'string' ? c.spec_key : '',
     score: Number.isFinite(c.score) ? c.score : null,
+    min: Number.isFinite(c.min) ? c.min : null,
     head_sha: typeof c.head_sha === 'string' ? c.head_sha : '',
-    verdicts: { met: n(v.met), violated: n(v.violated), missing: n(v.missing), unclear: n(v.unclear) },
-    unmet: (Array.isArray(c.unmet) ? c.unmet : []).filter((u) => /^AC-\d+$/.test(u?.id ?? ''))
-      .map((u) => ({ id: u.id, status: ['violated', 'missing', 'unclear'].includes(u.status) ? u.status : 'unclear', note: typeof u.note === 'string' ? u.note.slice(0, 400) : '' })),
+    independence: typeof c.independence === 'string' ? c.independence : '',
+    verdicts: { met: n(v?.met), violated: n(v?.violated), missing: n(v?.missing), unclear: n(v?.unclear), elsewhere: n(v?.elsewhere) },
+    unmet: (Array.isArray(c.unmet) ? c.unmet : []).filter((u) => /^AC-\d+$/.test(id(u) ?? ''))
+      .map((u) => ({ id: id(u), status: ['violated', 'missing', 'unclear'].includes(u?.status) ? u.status : 'unclear', note: note(u) })),
+    elsewhere: (Array.isArray(c.elsewhere) ? c.elsewhere : []).filter((u) => /^AC-\d+$/.test(id(u) ?? '')).map((u) => ({ id: id(u), note: note(u) })), // entry shape inferred like unmet; id alone is fine
     outOfScope: (Array.isArray(c.not_asked_for?.items) ? c.not_asked_for.items : []).map((i) => i?.summary).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200)),
   };
 }
@@ -496,7 +535,7 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
     await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '4' } });
     await rpc('notifications/initialized', {}, true);
     const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
-    const replies = await Promise.all(commentKeys.map(async (k) => [k, await tool('list_comments', { key: k })]));
+    const replies = await Promise.all(commentKeys.map(async (k) => [k, await tool('list_comments', { key: k, state: 'all' })]));
     const threads = Object.fromEntries(replies.map(([k, r]) => [k, criterionThreads(r)]));
     const discussion = Object.fromEntries(replies.map(([k, r]) => [k, criterionDiscussion(r)]));
     const checkOf = async (b) => {
@@ -695,7 +734,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     let out = render({ dir, branch: 'feature/pop-ups' });
     has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="chip in_review"',
       'Pop-ups — technical specification', 'class="tag">brief<', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
-    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Orange corner', 'class="steps"', 'Status fetched', 'covered');
+    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Corner = open comments', 'class="steps"', 'Status fetched', 'covered');
     eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
     has(out, 'Matched on', '<details open>', 'technical specification');
@@ -732,10 +771,11 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
         { id: '3', kind: 'code', category: 'conformance', title: 'Other PRD problem AC-24', path: 'lib/o.dart' }] }));
     };
     const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
-    eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, url: `${R}/pop-ups` });
+    eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, version: 3, url: `${R}/pop-ups` });
     eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', conformance: null, open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] }, sha: 'e1ff' });
     eq(got.threads, { 'pop-ups': { 'AC-81': 2, 'AC-2': 1 } });
     eq(calls.filter((c) => c[0] === 'list_comments').length, 1);
+    eq(calls.find((c) => c[0] === 'list_comments')[1], { project: 'multipluscard', key: 'pop-ups', state: 'all' }); // open and resolved in one call
     eq(calls.filter(Array.isArray).every((c) => c[1].project === 'multipluscard'), true);
     eq(calls.find((c) => c[0] === 'list_findings')[1], { project: 'multipluscard', pr_number: 98, status: 'counts_as_open', kind: 'code' });
     eq(calls.find((c) => c[0] === 'get_check_status')[1], { project: 'multipluscard', head_branch: 'feature/pop-ups', head_sha: 'e1ff', base_branch: 'main' });
@@ -744,7 +784,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => ({ status: 401, text: '' })), null);
 
     out = render({ dir, branch: 'feature/pop-ups', status: got });
-    has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Not started or unknown · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Orange corner');
+    has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Unknown · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Corner = open comments');
     // comments reach the page only as escaped data inside the sheet blob
     const noBlob = out.replace(/<script type="application\/json"[\s\S]*?<\/script>/, '');
     lacks(noBlob, 'COMMENT-BODY', 'Ana', 'RESOLVED-BODY', 'onerror');
@@ -760,7 +800,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     // pages with the server data (project screen, rig screen) never show spec content, evidence, paths or descriptions
     out = render({ dir, branch: 'feature/pop-ups', status: got });
-    has(out, '3 open comments', 'Delivery: in progress (2 of 5)', 'class="steps"', '<i class="on"></i>', 'Status fetched');
+    has(out, '3 open comments', 'Delivery (whole spec): in progress (2 of 5)', 'class="steps"', '<i class="on"></i>', 'Status fetched');
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
     has(out, 'Check: Checked, 2 open findings', '3 open findings', 'ACs with open findings: AC-2, AC-81', 'Overlay text does not meet AC-2');
     lacks(out, 'AC-24');
@@ -770,11 +810,11 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     // AC tile states and the sheet (escaping)
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
-    has(out, 'class="tile open" data-id="pop-ups|AC-2"', 'class="tile open" data-id="pop-ups|AC-81"', 'class="tile none" data-id="pop-ups|AC-1"'); // finding → red; in_progress → grey
-    has(out, 'title="AC-2 · Not implemented (open finding) · 1 open comment · It can be &lt;dismissed&gt; &amp; more:"');
+    has(out, 'class="tile probable" data-id="pop-ups|AC-2"', 'class="tile probable" data-id="pop-ups|AC-81"', 'class="tile none" data-id="pop-ups|AC-1"'); // finding → red; in_progress → grey
+    has(out, 'title="AC-2 · Probably violated (from findings) · 1 open comment · It can be &lt;dismissed&gt; &amp; more:"');
     const done = { specs: { 'pop-ups': { delivery: 'implemented' } }, check: { open: 1, acs: { 'AC-2': ['T'] } } };
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: done });
-    has(out, 'class="tile done" data-id="pop-ups|AC-1"', 'class="tile open" data-id="pop-ups|AC-2"');
+    has(out, 'class="tile none" data-id="pop-ups|AC-1"', 'class="tile probable" data-id="pop-ups|AC-2"');
     has(render({ dir, branch: 'x' }), 'class="tile none" data-id="pop-ups|AC-1"', 'class="tile none" data-id="catalogues|AC-24"'); // no server: unknown
     const evil = sheet({ 'k|AC-1': { n: 'AC-1', state: 'x', text: '</script><img src=x onerror=alert(1)> & "q"', subs: ['<b>'], findings: ['</script>'] } });
     eq(evil.split('</script>').length, 3); // the blob and the code: two closing tags, none from the data
@@ -865,38 +905,89 @@ detached
     has(render({ dir: repo, branch: 'main', screen: 'agent', rig: 'team' }), 'No PRD matches rig <span class="mono">team</span>', 'Catalogues'); // main checkout: no match, compact list
     eq(render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'project' }).includes('Catalogues'), true); // project keeps all
 
-    // per-AC verdicts from get_check_status checks.conformance (recorded shape)
-    const conf = (over = {}) => ({ checks: { conformance: { spec_key: 'pop-ups', score: 75, head_sha: 'e1ff000', independence: 'reported', state: 'not_required',
-      verdicts: { met: 1, violated: 1, missing: 1, unclear: 0 },
-      unmet: [{ id: 'AC-2', status: 'violated', criterion: 'Each surface…', note: 'Hard block allows a campaign.' }, { id: 'AC-81', status: 'missing', criterion: 'x', note: 'No exit path.' }],
+    // per-AC state, from the write-up: verdict (tile colour), comments (corner), spec level (header), never merged
+    writeFileSync(join(dir, '.caliber', 'specs', 'five.md'), `---\nkey: five\nkind: prd\ntitle: Five\nstatus: approved\nversion: 4\nresource: ${R}/five\n---\n${[1, 2, 3, 4, 5, 6].map((n) => `- **AC-${n}** Criterion ${n}.`).join('\n')}\n`);
+    const conf = (over = {}, key = 'five') => ({ checks: { conformance: { spec_key: key, min: null, score: 50, head_sha: 'e1ff000', independence: 'reported', state: 'done',
+      verdicts: { met: 2, violated: 1, missing: 1, unclear: 1, elsewhere: 1 },
+      unmet: [{ id: 'AC-2', status: 'violated', criterion: 'c', note: 'Hard block allows a campaign.' }, { id: 'AC-3', status: 'missing', criterion: 'c', note: 'Not built.' }, { id: 'AC-4', status: 'unclear', criterion: 'c', note: 'Needs a device.' }],
+      elsewhere: [{ id: 'AC-5', criterion: 'c', note: 'Done in PR 41.' }],
       not_asked_for: { items: [{ kind: 'new_behaviour', summary: 'Adds a debug overlay', paths: ['lib/secret/debug.dart'] }] }, ...over } } });
     const c1 = conformanceOf(conf());
-    eq(c1.verdicts, { met: 1, violated: 1, missing: 1, unclear: 0 });
-    eq(c1.outOfScope, ['Adds a debug overlay']);
+    eq(c1.verdicts, { met: 2, violated: 1, missing: 1, unclear: 1, elsewhere: 1 });
+    eq([c1.usable, c1.min, c1.independence, c1.elsewhere], [true, null, 'reported', [{ id: 'AC-5', note: 'Done in PR 41.' }]]);
+    eq(conformanceOf(conf({ elsewhere: ['AC-5'] })).elsewhere, [{ id: 'AC-5', note: '' }]); // id alone is fine
     eq(JSON.stringify(c1).includes('lib/secret'), false);
-    eq(conformanceOf({ change: { checks: conf().checks } })?.score, 75); // defensive nesting
-    eq(conformanceOf(conf({ state: 'not_linked' })), null);
-    eq(conformanceOf(conf({ verdicts: undefined })), null);
-    const agent = (conformance, sha = 'e1ff0000aaaa') => render({ dir, branch: 'feature/pop-ups', screen: 'agent', rig: 'x', status: { specs: {}, check: { label: 'Checked', conformance, sha } } });
+    eq(conformanceOf({ change: { checks: conf().checks } })?.score, 50); // defensive nesting
+    for (const st of ['done', 'low', 'stale', 'waived', 'not_required']) eq(conformanceOf(conf({ state: st })).usable, true);
+    for (const st of ['missing', 'other_repository', 'not_applicable', 'not_linked']) eq(conformanceOf(conf({ state: st })).usable, false); // verdicts ignored in these states
+    eq(conformanceOf(conf({ state: undefined })).usable, true); // older reply with verdicts and no state
+    eq(conformanceOf(conf({ state: undefined, verdicts: undefined })), null);
+    eq(conformanceOf(conf({ state: 'missing', verdicts: undefined })).hasVerdicts, false);
+    const agent = (conformance, { sha = 'e1ff0000aaaa', acs, specs = {} } = {}) => render({ dir, branch: 'feature/five', screen: 'agent', rig: 'x', status: { specs, check: { label: 'Checked', conformance, sha, acs } } });
+    const tile = (o, n, v) => has(o, `class="tile ${v}" data-id="five|AC-${n}"`);
+    // five verdicts side by side
     out = agent(c1);
-    has(out, 'class="tile met" data-id="pop-ups|AC-1"', 'class="tile violated" data-id="pop-ups|AC-2"', 'class="tile missing" data-id="pop-ups|AC-81"',
-      '1 met · 1 violated · 1 missing · 0 unclear · score 75', "From Caliber's check at e1ff000", 'Out of scope (1): Adds a debug overlay', 'Hard block allows a campaign.', 'No exit path.');
-    lacks(out, 'lib/secret', ' stale', 'branch moved on', 'differs', 'Derived');
-    out = agent(c1, 'ffff0000');
-    has(out, 'class="tile met stale"', 'Checked at e1ff000, branch moved on');
-    has(agent(conformanceOf(conf({ verdicts: { met: 2, violated: 1, missing: 1, unclear: 0 } }))), 'AC list differs from the checked one');
-    has(agent(conformanceOf(conf({ unmet: [{ id: 'AC-1', status: 'unclear', note: 'n' }], verdicts: { met: 2, violated: 0, missing: 0, unclear: 1 } }))), 'class="tile unclear" data-id="pop-ups|AC-1"');
-    out = agent(conformanceOf(conf({ state: 'not_linked' }))); // fallback: derived
-    has(out, 'Derived (no check verdicts)', 'class="tile none"');
-    has(agent(conformanceOf(conf({ spec_key: 'catalogues' }))), 'Derived (no check verdicts)'); // another spec's verdicts are not this PRD's
-    // project screen: the PRD's branch check (Work block) supplies the verdicts
-    const bst = { branches: { 'feature/pop-ups': { pr: 40, state: 'open', repo: 'a/b', label: 'Passed', conformance: conformanceOf(conf({ head_sha: 'bbb' })) } } };
+    tile(out, 1, 'met'); tile(out, 2, 'violated'); tile(out, 3, 'missing'); tile(out, 4, 'unclear'); tile(out, 5, 'elsewhere'); tile(out, 6, 'met');
+    has(out, '2 met · 1 violated · 1 missing · 1 unclear · 1 elsewhere · score 50 · reported', 'Caliber check at e1ff000, done',
+      'green = met; red = violated; grey with red outline = missing; amber hatch = unclear; blue = in another PR', 'Done in PR 41.', 'In another PR', 'Hard block allows a campaign.', 'Needs a device.', 'Out of scope (1): Adds a debug overlay');
+    lacks(out, 'plain = unknown', 'red dashed outline', 'lib/secret', 'branch moved on', 'differs');
+    has(agent(conformanceOf(conf({ independence: 'independent' }))), '· independent');
+    // each state
+    out = agent(conformanceOf(conf({ state: 'low', min: 80 })));
+    has(out, 'below the minimum 80'); tile(out, 2, 'violated');
+    out = agent(conformanceOf(conf({ state: 'stale' })));
+    has(out, 'stale (from e1ff000)'); tile(out, 2, 'violated');
+    out = agent(conformanceOf(conf({ state: 'missing' })));
+    has(out, 'Not checked against the spec', 'No per-AC check data'); tile(out, 2, 'none'); lacks(out, 'class="tile violated"');
+    out = agent(conformanceOf(conf({ state: 'waived' })));
+    has(out, 'Waived, old verdicts from e1ff000'); tile(out, 2, 'violated');
+    out = agent(conformanceOf(conf({ state: 'waived', verdicts: undefined })));
+    has(out, 'Waived'); tile(out, 2, 'none');
+    out = agent(conformanceOf(conf({ state: 'other_repository' })), { acs: { 'AC-2': ['T'] } });
+    has(out, 'Checked in another repository'); tile(out, 2, 'none'); lacks(out, 'class="tile probable"');
+    out = agent(conformanceOf(conf({ state: 'not_applicable' })));
+    has(out, 'No spec to check, nothing per AC'); tile(out, 2, 'none');
+    has(agent(conformanceOf(conf({ state: 'not_required' }))), 'not required for merge');
+    out = agent(conformanceOf(conf({ state: 'not_linked', spec_key: '' })), { acs: { 'AC-2': ['Overlay does not meet AC-2'] } }); // fallback from a finding title
+    has(out, 'No spec linked', 'Worked out from findings', 'red dashed outline = probably violated'); tile(out, 2, 'probable'); tile(out, 1, 'none'); lacks(out, 'class="tile met"');
+    // stale head: same colours, marked from <sha7>; count mismatch
+    out = agent(c1, { sha: 'ffff0000' });
+    has(out, 'from e1ff000, branch moved on'); tile(out, 2, 'violated'); lacks(out, 'class="tile violated stale"', ' stale"');
+    has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 1, missing: 1, unclear: 1, elsewhere: 1 } }))), 'AC list differs from the checked one');
+    // another spec's verdicts are not this PRD's
+    has(agent(conformanceOf(conf({}, 'catalogues'))), 'No per-AC check data'); 
+    // no verdicts: delivery implemented is NOT proof, nothing turns green
+    out = agent(null, { specs: { five: { delivery: 'implemented', status: 'approved', version: 4, approved_version: 4 } } });
+    for (const n of [1, 2, 3, 4, 5, 6]) tile(out, n, 'none');
+    lacks(out, 'class="tile met"', 'class="tile done"');
+    out = agent(null, { acs: { 'AC-3': ['Cover problem AC-3'] } });
+    tile(out, 3, 'probable'); tile(out, 1, 'none'); has(out, 'Worked out from findings');
+    // spec level: superseded status, version vs approved version, delivery labelled as the whole spec
+    out = agent(null, { specs: { five: { status: 'superseded', version: 5, approved_version: 4, delivery: 'implemented' } } });
+    has(out, 'class="chip superseded"', 'v5, approved v4', 'Delivery (whole spec): implemented');
+    has(agent(null, { specs: { five: { version: 4, approved_version: 4 } } }), '<span>v4</span>');
+    // comments: outdated thread marker, resolved only shows nothing on the tile, '+n resolved' in the sheet
+    const disc = criterionDiscussion({ threads: [
+      { kind: 'criterion', status: 'open', criterion: 'AC-1', outdated: true, comments: [{ author: 'A', body: 'old', created_at: '2026-11-01T00:00:00Z' }] },
+      { kind: 'criterion', status: 'open', criterion: 'AC-2', outdated: true, comments: [] }, { kind: 'criterion', status: 'open', criterion: 'AC-2', outdated: false, comments: [] },
+      { kind: 'criterion', status: 'resolved', criterion: 'AC-3', comments: [] }, { kind: 'criterion', status: 'resolved', criterion: 'AC-3', comments: [] }] });
+    const thr = { threads: [{ kind: 'criterion', status: 'open', criterion: 'AC-1' }, { kind: 'criterion', status: 'open', criterion: 'AC-2' }, { kind: 'criterion', status: 'open', criterion: 'AC-2' }, { kind: 'criterion', status: 'resolved', criterion: 'AC-3' }] };
+    out = render({ dir, branch: 'feature/five', screen: 'agent', rig: 'x', status: { specs: {}, threads: { five: criterionThreads(thr) }, discussion: { five: disc }, check: { conformance: null } } });
+    has(out, 'data-id="five|AC-1" title="AC-1 · Unknown · 1 open comment (outdated) ·', '<i class="cm old"></i>'); // all outdated: grey marker
+    has(out, '<i class="cm">2</i>'); // one live thread among two: normal marker with the count
+    lacks(out, 'data-id="five|AC-3" title="AC-3 · Unknown · 1 open'); // resolved only: no marker
+    eq(out.includes('<i class="cm"></i><'), false);
+    has(out, '"outdated":true', '"resolved":2', 'Corner = open comments (grey: outdated)');
+    new Function(/<script>([\s\S]*?)<\/script>/.exec(sheet({ 'k|AC-1': { n: 'AC-1', state: 's', text: 't', subs: [], findings: [], note: '', comments: 1, discussion: disc['AC-1'], link: '' } }))[1]); // sheet script with outdated threads parses
+    // project screen: the PRD's branch check supplies the verdicts (Work block); open PR first
+    const bst = { branches: { 'feature/pop-ups': { pr: 40, state: 'open', repo: 'a/b', label: 'Passed', conformance: conformanceOf(conf({ head_sha: 'bbb', verdicts: { met: 1, violated: 1, missing: 0, unclear: 0, elsewhere: 1 }, unmet: [{ id: 'AC-2', status: 'violated', note: 'n' }], elsewhere: [{ id: 'AC-81' }] }, 'pop-ups')) } } };
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
-    has(out, 'class="tile violated" data-id="pop-ups|AC-2"', "From Caliber's check at bbb");
-    lacks(out, ' stale');
-    has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' })) } } } }), 'class="tile met stale"');
+    has(out, 'class="tile violated" data-id="pop-ups|AC-2"', 'class="tile elsewhere" data-id="pop-ups|AC-81"', 'class="tile met" data-id="pop-ups|AC-1"', 'Caliber check at bbb, done');
+    lacks(out, ' stale"');
+    has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' }, 'pop-ups')) } } } }), 'class="tile met"');
     const viaServer = await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] }, async (body) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text({ change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }) }) }) }));
-    eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.violated, 1);
+    eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.elsewhere, 1);
+    rmSync(join(dir, '.caliber', 'specs', 'five.md'));
 
     // board: columns by spec status without server data, by delivery with it; counts, order, empty columns
     const colsOf = (o) => [...o.matchAll(/<div class="col( empty)?"><div class="ch"><span>([^<]*)<\/span><span>(\d+)<\/span>/g)].map((m) => `${m[2]}:${m[3]}`);

@@ -1,4 +1,4 @@
-# Caliber plugin (v12, read-only)
+# Caliber plugin (v13, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -15,18 +15,25 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   acceptance criteria (`AC-n`) in a collapsed section. Briefs, plans and tech specs without a PRD follow in short lists.
   Header links: the project and the current branch's assure page.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
-  and agent screens). With Caliber's check verdicts (`get_check_status` → `checks.conformance`, branch checks only, no extra
-  calls) a tile is green = met, red = violated, amber = missing, hatched = unclear; an AC not in `unmet` counts as met.
-  Above the grid: "24 met · 3 violated · 2 missing · 1 unclear · score 75", an "Out of scope" line (summaries only, never
-  paths), and notes when the verdicts are for an older commit than the branch head ("Checked at <sha>, branch moved on", tiles
-  muted) or the counts differ from the local AC list. Rig and agent screens use their branch's check; the project screen the
-  check of the PRD's branch whose `spec_key` is that PRD (open PR first, then newest). Without verdicts (`not_linked`, no
-  token) the colour is derived instead: red = named in an open conformance finding, green = delivery implemented or later,
-  grey otherwise; the legend says which source. `verify_spec` is never called (with verdicts it writes). A tile's
-  tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
-  status and Caliber's note, full text, sub-items and open finding titles. With a token, a tile with open comment threads on that AC
-  (`list_comments`: `kind` criterion, `status` open; resolved and text threads do not count) gets an orange corner marker
-  (with the count when more than 1), and the sheet shows the count with a link to the spec. The sheet also lists that AC's open criterion threads with each comment's author, date and body (capped at 1500 characters, then "more in Caliber"), and "+n resolved"; bodies are data from Caliber, only ever set as text. The sheet is built with `textContent` from a JSON blob whose `< > &` are escaped.
+  and agent screens). Each AC has three separate states, shown side by side and never merged: its **verdict** (tile colour),
+  its **comments** (corner marker) and the **spec level** (card header: status incl. superseded/archived, "v5, approved v4"
+  when the version is ahead of the approved one, and the delivery status labelled as the whole spec's, since it is not proof
+  per AC). Verdicts come from `get_check_status` → `checks.conformance`, read by `state` first: `done`, `low` (line says
+  "below the minimum <min>"), `stale`, `waived`, `not_required` with verdicts are used; `missing` ("Not checked against the
+  spec"), `other_repository`, `not_applicable` (nothing per AC) and `not_linked` are not. Colours: met green (an AC in the spec
+  that is neither in `unmet` nor `elsewhere`), violated red, missing grey with a red outline, unclear amber hatch, elsewhere
+  blue ("in another PR"), unknown plain. Counts line (with elsewhere, score and reported/independent), "Out of scope" summaries
+  (never paths), and a note when the verdicts are for an older head ("from <sha7>, branch moved on"; colours kept). Without
+  usable verdicts, an AC named by an open conformance finding is outlined red dashed ("probably violated, worked out from
+  findings"); everything else is plain. Delivery never colours a tile. The legend names the source and only the colours
+  present. Rig and agent screens use their branch's check; the project screen the check of the PRD's branch whose `spec_key` is
+  that PRD (open PR first, then newest). `verify_spec` is never called (it writes). Not done: the `since=` criteria diff
+  ("changed since checked"), because the version the code was checked against is not known.
+  Comments: `list_comments(state="all")` once per PRD; an AC with open criterion threads gets a corner marker (count when more than
+  1; grey when all are outdated), "resolved only" shows nothing on the tile and "+n resolved" in the sheet. A tile's tooltip is
+  `AC-n · state · comments · start of the text`; a tap opens a bottom sheet (Close, backdrop or Escape) with the state, Caliber's
+  note, the full text with sub-items, open finding titles, and the open threads' comments (author, date, body capped at 1500
+  characters, "(outdated)" marked). Bodies are data from Caliber, only ever set as text from an escaped JSON blob.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the
   branch name, `feature/<key>` decisive) from `git for-each-ref refs/heads` and `git worktree list --porcelain`: branch,
   worktree folder, last commit age, a Caliber assure link, and the rigs running there. Rigs come from

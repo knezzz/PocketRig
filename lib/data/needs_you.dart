@@ -87,7 +87,7 @@ String? toolCallTarget(ToolCall c) {
 /// sends codes (`permission_prompt`, `selection_prompt`, `idle_prompt`);
 /// older daemons and the hook sent `Bash: npm test` or free text.
 class PermissionAsk {
-  PermissionAsk({this.tool, required this.detail, bool? permission, this.always, this.why}) : isPermission = permission ?? tool != null;
+  PermissionAsk({this.tool, required this.detail, bool? permission, this.always, this.why, this.partial = false}) : isPermission = permission ?? tool != null;
   final String? tool;
   final String detail;
 
@@ -97,6 +97,19 @@ class PermissionAsk {
 
   /// The call's own reason (a Bash call's description), when the log gave one: the screen shows it under the command.
   final String? why;
+
+  /// [detail] is only the start of the command (a hook cuts the reason at its first line and at 160 characters): it says so, and the
+  /// rest is in the terminal.
+  final bool partial;
+  static const more = ' … (more in its terminal)';
+
+  /// The detail without the [more] note.
+  String get rawDetail => partial && detail.endsWith(more) ? detail.substring(0, detail.length - more.length) : detail;
+
+  /// This ask with its detail marked as the start of a longer command.
+  PermissionAsk asPartial() => partial
+      ? this
+      : PermissionAsk(tool: tool, detail: '$detail$more', permission: isPermission, always: always, why: why, partial: true);
 
   /// A tool call waiting for Allow / Always / Deny, rather than a question.
   final bool isPermission;
@@ -119,7 +132,10 @@ class PermissionAsk {
         return PermissionAsk(detail: 'Waiting for your input');
     }
     final m = _toolLine.firstMatch(r);
-    if (m != null && m.group(2)!.trim().isNotEmpty) return PermissionAsk(tool: m.group(1), detail: m.group(2)!.trim());
+    if (m != null && m.group(2)!.trim().isNotEmpty) {
+      final a = PermissionAsk(tool: m.group(1), detail: m.group(2)!.trim());
+      return a.detail.length >= 160 ? a.asPartial() : a; // the hook cuts the reason at 160 characters
+    }
     return PermissionAsk(detail: r);
   }
 

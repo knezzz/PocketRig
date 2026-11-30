@@ -189,14 +189,29 @@ void main() {
     expect(honest.matchesLog(PermissionAsk.fromLog([_log([stale])])!), isTrue);
   });
 
-  test('another reason keeps its own command: the lagging log\'s earlier call does not replace it, a longer one of the same command may', () {
+  test('another reason keeps its own command: an earlier call in a lagging log does not replace it, even one with the same first line', () {
     final seat = Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: 'Bash: npm test');
     Map<String, Object?> call(String c) => {'type': 'tool_use', 'id': 'x', 'name': 'Bash', 'input': {'command': c}};
     expect(askOf(seat, PendingAsk.fromLines([_log([call('ls -la')])])).detail, 'npm test', reason: 'an earlier call');
     expect(askOf(seat, PendingAsk.fromLines([_log([call('npm test')])])).detail, 'npm test');
-    expect(askOf(seat, PendingAsk.fromLines([_log([call('npm test -- --watch=false src/a.test.ts')])])).detail,
-        'npm test -- --watch=false src/a.test.ts', reason: 'the hook cut the reason short');
     expect(askOf(seat, null).detail, 'npm test');
+    // The hook sends the first line only: a multi-line script that starts with it may be an earlier one.
+    final script = Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: 'Bash: python3 - <<EOF');
+    final shown = askOf(script, PendingAsk.fromLines([_log([call('python3 - <<EOF\nprint("A")\nEOF')])]));
+    expect(shown.detail, 'python3 - <<EOF${PermissionAsk.more}', reason: 'the first line stays, said to be the start');
+    expect(shown.detail, isNot(contains('print')), reason: 'not script A while the live one may be B');
+    expect(shown.partial, isTrue);
+  });
+
+  test('a reason the hook cut at 160 characters is the call it starts: one line only, and said to be partial otherwise', () {
+    final head = 'echo ${'x' * 155}'; // 160 characters
+    expect(head.length, 160);
+    final seat = Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: 'Bash: $head');
+    expect(PermissionAsk.from(seat).detail, '$head${PermissionAsk.more}', reason: 'cut by length: partial');
+    Map<String, Object?> call(String c) => {'type': 'tool_use', 'id': 'x', 'name': 'Bash', 'input': {'command': c}};
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('$head and then more')])])).detail, '$head and then more', reason: 'a one-line call that starts with it');
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('$head\nsecond line')])])).detail, '$head${PermissionAsk.more}',
+        reason: 'a multi-line call is not taken for it');
   });
 
   test('the inbox card says to open the terminal for a permission_prompt the feed has not described, not the log\'s earlier call', () {

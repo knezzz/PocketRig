@@ -1,9 +1,9 @@
 {
   "id": "caliber",
   "name": "Caliber",
-  "description": "The repo's Caliber project: specs by kind, their status, and each PRD's acceptance criteria. Read-only, from local files.",
-  "version": "2",
+  "description": "The repo's Caliber project: each PRD with status, tech specs, acceptance criteria and links. On a rig, the one PRD it matches. Read-only, from local files.",
+  "version": "3",
   "tabs": [
-    { "id": "specs", "title": "Caliber", "on": ["project", "agent"], "render": "markdown", "run": "node caliber.mjs" }
+    { "id": "specs", "title": "Caliber", "on": ["project", "agent", "rig"], "render": "html", "run": "node caliber.mjs" }
   ]
 }

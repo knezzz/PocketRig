@@ -127,6 +127,19 @@ void main() {
       expect(parsePluginOutput(r.stdout as String).text, '/home/me/my work|~/not-a-path');
     });
 
+    test('finds a command in the usual install folders the SSH PATH lacks (node under nvm)', () async {
+      final home = Directory('${tmp.path}/home')..createSync();
+      final bin = Directory('${home.path}/.nvm/versions/node/v22.1.0/bin')..createSync(recursive: true);
+      File('${bin.path}/nodeish').writeAsStringSync('#!/bin/sh\necho found\n');
+      Process.runSync('chmod', ['+x', '${bin.path}/nodeish']);
+      const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown, run: 'nodeish');
+      final r = await Process.run('/bin/sh', ['-c', pluginRunCommand(plugin, tab, {})],
+          environment: {'HOME': home.path, 'PATH': '/usr/bin:/bin'}, includeParentEnvironment: false);
+      final out = parsePluginOutput(r.stdout as String);
+      expect(out.ok, isTrue, reason: out.error);
+      expect(out.text.trim(), 'found');
+    });
+
     test('PR_TRANSCRIPT is found on the host when the app does not know it, and never overwritten when it does', () async {
       const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown, run: r'printf "%s" "$PR_TRANSCRIPT"');
       Future<String> go(String known) async {

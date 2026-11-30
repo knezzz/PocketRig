@@ -225,6 +225,12 @@ tail -c 1500 <"\$d/g" >"\$d/e" &
 td=\$!
 (
   cd ${shQuote(plugin.dir)} || exit 127
+  # SSH runs this without the login's .zshrc, where node (and rig with it) is usually put on PATH.
+  # shortcut: the usual install folders, as host setup's find_node; widen when a plugin reports a missing command.
+  for p in /opt/homebrew/bin /usr/local/bin "\$HOME"/.volta/bin "\$HOME"/.local/bin "\$HOME"/.local/node*/bin "\$HOME"/.nvm/versions/node/*/bin; do
+    [ -d "\$p" ] && PATH="\$PATH:\$p"
+  done
+  export PATH
   $exports
   ${locateTranscript == null ? '' : '[ -n "\$PR_TRANSCRIPT" ] || export PR_TRANSCRIPT=\$( $locateTranscript )'}
   exec sh -c $run

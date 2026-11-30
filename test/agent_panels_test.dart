@@ -642,17 +642,19 @@ void main() {
     expect(filesOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/c.dart']);
   });
 
-  testWidgets('the Terminal | Chat switch tells which one shows and fires only for the other side', (tester) async {
+  testWidgets('the switch is one button to the other view; a missing view dims it and goes nowhere', (tester) async {
     final went = <AgentView>[];
     await tester.pumpWidget(MaterialApp(
         home: Center(child: AgentViewSwitch(showing: AgentView.terminal, onChanged: went.add))));
-    await tester.tap(find.text('Terminal'));
-    expect(went, isEmpty);
-    await tester.tap(find.text('Chat'));
+    expect(find.text('Terminal'), findsNothing);
+    await tester.tap(find.text('Switch to chat'));
     expect(went, [AgentView.chat]);
-    expect(
-        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Terminal' && w.properties.selected == true),
-        findsOneWidget);
+    await tester.pumpWidget(MaterialApp(
+        home: Center(
+            child: AgentViewSwitch(
+                showing: AgentView.chat, views: const AgentViews(terminalWhy: 'No tmux session'), onChanged: went.add))));
+    await tester.tap(find.text('Switch to terminal'), warnIfMissed: false);
+    expect(went, [AgentView.chat], reason: 'unavailable: nothing happens');
   });
 }
 

@@ -18,6 +18,7 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/models.dart' show Host, Project, Seat;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
+import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
@@ -454,6 +455,12 @@ void main() {
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
+    // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
+    _board('3a_rig_agent_wide', '3a · Rig bar over an agent, Mac', () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      return RigChatPager(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'));
+    }, root: true, width: 1280, height: 640);
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

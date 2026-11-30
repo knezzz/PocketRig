@@ -71,7 +71,8 @@ List<Widget> rigBarActions(
 
   return [
     if (wide) ...[
-      ...rigHeaderButtons(context, set),
+      // Message all, Room and Reminders live on the rig's own page; over an agent only New and Rig details.
+      ...rigHeaderButtons(context, set, all: onRigPage),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage),
     ],
     IconButton(tooltip: 'Rig options', icon: const Icon(Icons.more_horiz), onPressed: more),
@@ -105,8 +106,9 @@ class RigBar extends StatelessWidget {
       titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
       title: rigTitle(context, rig),
       showBack: showBack,
-      // The same line as the rig page's, under the title.
-      bottom: RigSubLine(rig: rig, seats: seats, projectName: projectName),
+      dense: true,
+      // The same line as the rig page's, right under the title.
+      subtitle: RigSubLine(rig: rig, seats: seats, projectName: projectName, tight: true),
       actions: rigBarActions(context,
           rig: rig, seats: seats, projectName: projectName, wide: true, onDeleted: () => Navigator.of(context).maybePop()),
     );

@@ -68,11 +68,11 @@ void main() {
     expect(find.byType(TerminalScreen), findsOneWidget);
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(RigChatPager), findsOneWidget, reason: 'round $i: the chat');
-      await tester.tap(find.bySemanticsLabel('Terminal').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to terminal').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(TerminalScreen), findsOneWidget, reason: 'round $i: the terminal');
@@ -137,17 +137,17 @@ void main() {
             reason: where);
       }
 
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(RigChatPager), findsOneWidget);
       quiet(find.byType(RigChatPager), 'terminal to chat');
-      await tester.tap(find.bySemanticsLabel('Terminal').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to terminal').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(TerminalScreen), findsOneWidget);
       quiet(find.byType(TerminalScreen), 'chat to terminal');
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(RigChatPager), findsOneWidget);

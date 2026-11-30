@@ -141,7 +141,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an enlarged tile gets the agent row under the rig row (name left; Chat | Terminal, panels toggle, ⋯ right), not a second page header; a rig chat\'s Terminal enlarges the live tile instead of opening a second client',
+  testWidgets('an enlarged tile gets the agent row under the rig row (name left; Switch to chat, panels toggle, ⋯ right), not a second page header; a rig chat\'s Terminal enlarges the live tile instead of opening a second client',
       (tester) async {
     final store = await installFakes();
     isDesktop = true;
@@ -166,7 +166,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
@@ -178,11 +178,17 @@ void main() {
     expect(row, findsOneWidget, reason: 'the enlarged tile\'s agent row');
     expect(find.descendant(of: row, matching: find.text('lead')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the rig row above has the Back');
+    // The rig row keeps New, Rig details and the ⋯; Message all, Room and Reminders are on the rig's page.
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('Rig details'), findsOneWidget);
+    for (final gone in ['Message all', 'Room', 'Reminders']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
     final rig0 = tester.getRect(find.byTooltip('Rig options'));
     final agentMenu = tester.getRect(find.byTooltip('Actions for lead'));
     expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the rig ⋯ above');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
-    expect(tester.getRect(find.text('Terminal')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
+    expect(tester.getRect(find.text('Switch to chat')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -214,7 +220,7 @@ void main() {
 
     tilesEnlarge('r-conveyor', 'lead');
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Chat')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to chat')));
     await settle();
     expect(find.byType(ChatScreen), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Rig details')));
@@ -238,7 +244,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).last).push(
         MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true)));
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
     await settle();
     expect(find.byType(TerminalScreen), findsNothing);
     expect(opened, n);

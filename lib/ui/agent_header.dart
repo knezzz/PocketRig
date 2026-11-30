@@ -55,7 +55,8 @@ class AgentHeader extends StatelessWidget {
     final pct = s?.contextUsedPercent;
     final t = Theme.of(context).textTheme;
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
-    final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
+    // Under another header (no Back of its own: the rig's bar), it sits right against it.
+    final topGap = showBack && MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     // The same icon as every agent row: the runtime's logo in the state colour, no dot.
     final mark = s == null ? null : StatusIcon.agent(Status.of(s.state), runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
@@ -87,8 +88,9 @@ class AgentHeader extends StatelessWidget {
       color: k.ground,
       child: Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(12, 4 + topGap, 12, 8),
+        padding: EdgeInsets.fromLTRB(12, (showBack ? 4 : 0) + topGap, 12, showBack ? 8 : 4),
         child: SafeArea(
+          top: showBack,
           bottom: false,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             LayoutBuilder(builder: (context, box) {

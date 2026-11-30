@@ -15,8 +15,9 @@ class RigActionSet {
   final VoidCallback? onReminders;
 }
 
-/// The Mac's header buttons: [+ New] [Message all] [Room] [Reminders], 36dp tall.
-List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions) {
+/// The Mac's header buttons, 36dp tall: [+ New], and with [all] (the rig's own page) [Message all] [Room] [Reminders] too. Over an
+/// agent the header keeps only New and Rig details.
+List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions, {bool all = true}) {
   final k = Tokens.of(context);
   Widget button(String label, Widget icon, VoidCallback? on, {bool filled = false}) {
     final style = (filled ? FilledButton.styleFrom : OutlinedButton.styleFrom)(
@@ -38,9 +39,11 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions) {
 
   return [
     button('New', const Icon(Icons.add), actions.onNew, filled: true),
-    button('Message all', const AppIcon(AppIconKind.broadcast), actions.onMessageAll),
-    button('Room', const AppIcon(AppIconKind.room), actions.onRoom),
-    button('Reminders', const Icon(Icons.notifications_none), actions.onReminders),
+    if (all) ...[
+      button('Message all', const AppIcon(AppIconKind.broadcast), actions.onMessageAll),
+      button('Room', const AppIcon(AppIconKind.room), actions.onRoom),
+      button('Reminders', const Icon(Icons.notifications_none), actions.onReminders),
+    ],
   ];
 }
 

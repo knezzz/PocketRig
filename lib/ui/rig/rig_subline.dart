@@ -15,10 +15,13 @@ import '../worktree_chip.dart';
 /// project · host · [branch chip ↑↓ · N changed · PR #n state ↗ ● checks a/b] · N agents. Left-aligned and wrapping. The branch
 /// is the checkout of the rig's primary folder, read once per rig ([RigGit]); with no git reading the worktree chip stays.
 class RigSubLine extends StatefulWidget {
-  const RigSubLine({super.key, required this.rig, required this.seats, required this.projectName});
+  const RigSubLine({super.key, required this.rig, required this.seats, required this.projectName, this.tight = false});
   final Rig rig;
   final List<Seat> seats;
   final String projectName;
+
+  /// No padding: it sits right under a title (the Mac's rig bar), not above a tab strip.
+  final bool tight;
 
   @override
   State<RigSubLine> createState() => _RigSubLineState();
@@ -61,7 +64,7 @@ class _RigSubLineState extends State<RigSubLine> {
     final muted = headerSubLineStyle(context);
     return ValueListenableBuilder<GitStatus?>(
         valueListenable: _feed ?? ValueNotifier<GitStatus?>(null),
-        builder: (context, git, _) => HeaderSubLine(children: [
+        builder: (context, git, _) => HeaderSubLine(tight: widget.tight, children: [
           Text([widget.projectName, if (renamed) widget.rig.name].join(' · '), style: muted),
           if (host != null) hostOverline(host, muted),
           if (git != null && git.branch != null)
@@ -77,12 +80,13 @@ class _RigSubLineState extends State<RigSubLine> {
 
 /// The muted line under a page title in the header (the rig's, the project's): left-aligned, wrapping, 12 mono.
 class HeaderSubLine extends StatelessWidget {
-  const HeaderSubLine({super.key, required this.children});
+  const HeaderSubLine({super.key, required this.children, this.tight = false});
   final List<Widget> children;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
+        padding: tight ? EdgeInsets.zero : const EdgeInsets.fromLTRB(4, 0, 0, 12),
         child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: children),
       );
 }

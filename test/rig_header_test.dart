@@ -141,52 +141,51 @@ void main() {
       expect(on(from), findsNothing, reason: 'replaced, not stacked');
     }
 
-    // The same fixed row on every rig view: the same six controls, in this order, the same widths.
-    List<Rect> row() {
-      final rects = <Rect>[];
-      for (final label in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) {
-        final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
-            ? find.widgetWithText(OutlinedButton, label)
-            : find.widgetWithText(FilledButton, label);
-        expect(f, findsOneWidget, reason: label);
-        rects.add(tester.getRect(f));
+    // The rig's page has the whole row; over the tiles and an agent the bar is condensed to New, Rig details and the ⋯, with the ⋯
+    // at the same right edge, and Message all, Room and Reminders only on the page.
+    Rect control(String label) {
+      final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
+          ? find.widgetWithText(OutlinedButton, label)
+          : find.widgetWithText(FilledButton, label);
+      expect(f, findsOneWidget, reason: label);
+      return tester.getRect(f);
+    }
+
+    double edge() => tester.getRect(find.byTooltip('Rig options')).right;
+    void page() {
+      final xs = [for (final l in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) control(l).left];
+      expect([...xs]..sort(), xs, reason: 'left to right in that order');
+    }
+
+    void bar() {
+      control('New');
+      control('Rig details');
+      for (final gone in ['Message all', 'Room', 'Reminders']) {
+        expect(find.widgetWithText(OutlinedButton, gone), findsNothing, reason: '$gone is on the rig page');
       }
       expect(find.byTooltip('Rig options'), findsOneWidget);
-      rects.add(tester.getRect(find.byTooltip('Rig options')));
-      final xs = [for (final r in rects) r.left];
-      expect([...xs]..sort(), xs, reason: 'left to right in that order');
-      return rects;
     }
 
-    // The rig's title (its text too) and its icon: the same left, top and height in every view.
-    List<Object> title() {
+    String name() {
       final head = find.byType(PageHeader).first;
-      final text = find.descendant(of: head, matching: find.textContaining('conveyor')).first;
-      final icon = find.descendant(of: head, matching: find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.rig));
-      final t = tester.getRect(text), i = tester.getRect(icon);
-      final words = (tester.widget(text) as Text).data;
-      return [words ?? '', i.left, i.top, i.height, t.left, t.top, t.height];
+      return (tester.widget(find.descendant(of: head, matching: find.textContaining('conveyor')).first) as Text).data ?? '';
     }
 
-    final onPage = row();
-    final titleOnPage = title();
-    // The line under the title (project · host · git · agents): the same place and size in every view.
-    Rect sub() => tester.getRect(find.byType(RigSubLine).first);
-    final subOnPage = sub();
+    page();
+    final nameOnPage = name(), edgeOnPage = edge();
     expect(find.byType(RigSubLine), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Rig details')));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
-    expect(row(), onPage, reason: 'the tiles have the same row: every control at the same x and y');
-    expect(title(), titleOnPage, reason: 'and the same title: one line, the same height');
-    expect(sub(), subOnPage, reason: 'and the same sub-line: nothing jumps when you toggle');
-    // An enlarged tile: the same rig row, and the agent's row under it.
+    bar();
+    expect(name(), nameOnPage, reason: 'the same title text');
+    expect(edge(), edgeOnPage, reason: 'the ⋯ at the same right edge');
+    // An enlarged tile: the same rig bar, and the agent's row right under it.
     tilesEnlarge('r-conveyor', 'lead');
     await settle();
     expect(find.byType(AgentHeader), findsOneWidget);
-    expect(row(), onPage, reason: 'the enlarged tile has the same rig row');
-    expect(title(), titleOnPage, reason: 'and the same title');
-    expect(sub(), subOnPage, reason: 'the enlarged tile has the same sub-line');
+    bar();
+    expect(tester.getTopLeft(find.byType(AgentHeader)).dy, tester.getBottomLeft(find.byType(PageHeader).first).dy, reason: 'the agent row sits against the bar');
     await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Rig details')));
     await settle();
     expect(find.byType(RigScreen), findsOneWidget);
@@ -195,9 +194,9 @@ void main() {
     Navigator.of(tester.element(find.byType(RigScreen))).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'conveyor', seat: lead, asChat: true)));
     await settle();
-    expect(row(), onPage, reason: 'the chat has the same row: every control at the same x and y, the ⋯ at the same right edge');
-    expect(title(), titleOnPage, reason: 'the chat has the same title: its height does not change when you flip between views');
-    expect(sub(), subOnPage, reason: 'the chat has the same sub-line');
+    bar();
+    expect(name(), nameOnPage, reason: 'the chat has the same title text');
+    expect(edge(), edgeOnPage, reason: 'the chat\'s ⋯ at the same right edge');
     await go(RigChatPager, 'Rig details', RigScreen); // from the chat: the rig's page, in a host
     expect(depth.routes, before, reason: 'the switches added no route: one Back leaves the rig');
     await _close(tester);

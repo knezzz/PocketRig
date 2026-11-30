@@ -120,6 +120,33 @@ void main() {
     expect(PermissionAsk.fromScreen(both)!.detail, 'git push origin main');
   });
 
+  /// A live MCP dialog, whose header ('Tool use') is one the old Bash one above is not.
+  String mcpDialog({String header = 'Tool use'}) => [
+        '│ $header',
+        '│',
+        '│   github - delete_repository(repo: prod) (MCP)',
+        '│   Delete a repository',
+        '│',
+        '│ Do you want to proceed?',
+        '│ ❯ 1. Yes',
+        "│   2. Yes, and don't ask again for github - delete_repository commands in /w",
+        '│   3. No, and tell Claude what to do instead',
+      ].join('\n');
+
+  test('an old answered dialog above a live one never stands for it: the search ends inside the live dialog', () {
+    final old = '${claudeBash(['git push --force origin main'])}\n⏺ Bash(git push --force origin main)\n  ⎿  done\n';
+    final a = PermissionAsk.fromScreen('$old\n${mcpDialog()}')!;
+    expect(a.tool, 'github - delete_repository', reason: 'the live dialog, not the old Bash one');
+    expect(a.detail, contains('delete_repository(repo: prod)'));
+    expect(a.detail, isNot(contains('git push')));
+    expect(a.alwaysScope, 'github - delete_repository');
+    expect(a.question('lead'), 'Allow lead to use github - delete_repository?');
+    // A live dialog under a header this does not know, with an old frame above it: no ask, not the old one.
+    expect(PermissionAsk.fromScreen('$old\n${mcpDialog(header: 'Something new')}'), isNull);
+    // Another question or an option line above is the end of the search too.
+    expect(PermissionAsk.fromScreen('Bash command\n  rm -rf x\nDo you want to proceed?\n  ❯ 1. Yes\n  2. No\n\nsome words\n${mcpDialog(header: 'Other')}'), isNull);
+  });
+
   test('option 2 that wraps onto the next line is read whole: the scope is not cut to its first words', () {
     final a = PermissionAsk.fromScreen(claudeBash(['npm run test:unit'], opt2: "Yes, and don't ask again for npm run\n│      test:unit commands in /repo"))!;
     expect(a.alwaysScope, 'npm run test:unit');

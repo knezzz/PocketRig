@@ -157,25 +157,31 @@ class PermissionAsk {
     }
     // The header that opens the request: Claude's (`Bash command`, `Edit file`…) or Codex's question above its command. Without
     // one the request may have scrolled off, and a partial command must never pass for the whole: no ask.
-    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Overwrite|Read|Update) file|Fetch|Would you like to run the following command\?)$');
+    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Overwrite|Read|Update) file|Fetch|Tool use|Would you like to run the following command\?)$');
     var q = choice - 1;
     while (q >= 0 && lines[q].isEmpty) {
       q--;
     }
     if (q < 0) return null;
     final end = lines[q].endsWith('?') && !header.hasMatch(lines[q]) ? q : q + 1; // the question closes Claude's request
+    // Walk up from the question and stay inside the live dialog: an answered dialog, its output or another question above is a
+    // different request, so the first option line, line ending in '?' or tool marker (⏺ ⎿) ends the search with no ask.
     var h = -1;
     for (var i = end - 1; i >= 0 && i >= end - 80; i--) {
-      if (header.hasMatch(lines[i])) {
+      final l = lines[i];
+      if (header.hasMatch(l)) {
         h = i;
         break;
       }
+      if (option.hasMatch(l) || l.endsWith('?') || l.startsWith('⏺') || l.startsWith('⎿')) return null;
     }
     if (h < 0) return null;
     final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
     if (body.isEmpty) return null;
     final tool = switch (lines[h].split(' ').first) {
       'Bash' || 'Would' => 'Bash',
+      // An MCP tool's own label ("github - delete_repository"), so the question names it.
+      'Tool' => body.first.replaceFirst(RegExp(r'\s*\(.*$'), ''),
       'Edit' || 'Update' => 'Edit',
       'Write' || 'Create' || 'Overwrite' => 'Write',
       'Read' => 'Read',
@@ -183,7 +189,7 @@ class PermissionAsk {
     };
     return PermissionAsk(
         tool: tool,
-        detail: tool == 'Bash' ? [for (final l in body) l.replaceFirst(RegExp(r'^[\$>]\s+'), '')].join('\n') : body.first,
+        detail: tool == 'Bash' || lines[h].startsWith('Tool') ? [for (final l in body) l.replaceFirst(RegExp(r'^[\$>]\s+'), '')].join('\n') : body.first,
         permission: true,
         always: always);
   }

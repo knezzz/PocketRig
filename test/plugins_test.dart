@@ -1,0 +1,233 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/plugins.dart';
+import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ssh/ssh_exec.dart';
+
+Map<String, Object?> _tab({Object? on = const ['agent'], Object? render = 'markdown', Object? run = 'echo hi', String id = 'main'}) =>
+    {'id': id, 'title': 'Main', 'on': on, 'render': render, if (run != null) 'run': run};
+
+String _manifest({String id = 'demo', Object? tabs, Object? name = 'Demo'}) =>
+    jsonEncode({'id': id, 'name': name, 'version': '1', 'tabs': tabs ?? [_tab()]});
+
+final host = Host(id: 'h', name: 'mini', address: '100.64.0.7', sshUser: 'me');
+
+void main() {
+  group('manifest', () {
+    test('a good manifest gives its tabs', () {
+      final p = parsePlugin('/home/me/.config/pocketrig/plugins/demo', _manifest(tabs: [
+        _tab(on: ['agent', 'rig'], render: 'files'),
+        _tab(id: 'page', on: ['host'], render: 'url', run: null)..['url'] = 'http://{address}:1/',
+      ]));
+      expect(p.broken, isFalse, reason: p.problem);
+      expect(p.title, 'Demo');
+      expect(p.tabs.map((t) => t.id), ['main', 'page']);
+      expect(p.tabs.first.on, {PluginScreen.agent, PluginScreen.rig});
+      expect(p.tabs.first.render, PluginRender.files);
+      expect(p.tabs.last.run, isNull);
+    });
+
+    test('a bad manifest is a broken plugin that says why, never an exception', () {
+      for (final (text, why) in <(String, String)>[
+        ('{nope', 'not valid JSON'),
+        ('[]', 'not an object'),
+        (_manifest(id: 'Bad Id'), 'id'),
+        (_manifest(id: 'other'), 'folder name'),
+        (_manifest(name: ''), 'name'),
+        (_manifest(tabs: []), 'tabs'),
+        (_manifest(tabs: ['x']), 'not an object'),
+        (_manifest(tabs: [_tab(on: ['phone'])]), 'unknown screen "phone"'),
+        (_manifest(tabs: [_tab(on: [])]), 'on is missing'),
+        (_manifest(tabs: [_tab(render: 'pdf')]), 'unknown render "pdf"'),
+        (_manifest(tabs: [_tab(render: null)]), 'unknown render'),
+        (_manifest(tabs: [_tab(run: null)]), 'run is missing'),
+        (_manifest(tabs: [_tab(), _tab()]), 'used twice'),
+        (_manifest(tabs: [_tab()..remove('title')]), 'title'),
+      ]) {
+        final p = parsePlugin('/p/demo', text);
+        expect(p.broken, isTrue, reason: text);
+        expect(p.problem, contains(why), reason: text);
+        expect(p.tabs, isEmpty);
+        expect(p.id, 'demo', reason: 'a broken plugin is still listed under its folder name');
+      }
+    });
+
+    test('url without run needs a url; the listing keeps a broken plugin beside a good one', () {
+      expect(parsePlugin('/p/demo', _manifest(tabs: [_tab(render: 'url', run: null)])).broken, isTrue);
+      final out = '@@/p/a\n${_manifest(id: 'a')}\n@@/p/b\n{oops\n@@/p/c\n${_manifest(id: 'c')}\n';
+      final ps = parsePluginListing(out);
+      expect(ps.map((p) => (p.id, p.broken)), [('a', false), ('b', true), ('c', false)]);
+      expect(parsePluginListing(''), isEmpty);
+    });
+  });
+
+  group('running a tab', () {
+    final tmp = Directory.systemTemp.createTempSync('pr-plugin');
+    tearDownAll(() => tmp.deleteSync(recursive: true));
+    final plugin = Plugin(id: 'demo', dir: tmp.path, tabs: const []);
+
+    Future<PluginOutput> run(String cmd, Map<String, String> env) async {
+      final tab = PluginTab(id: 't', title: 'T', on: const {PluginScreen.agent}, render: PluginRender.markdown, run: cmd);
+      final r = await Process.run('sh', ['-c', pluginRunCommand(plugin, tab, env)]);
+      return parsePluginOutput(r.stdout as String);
+    }
+
+    test('the environment has every PR_ variable, empty when unknown', () {
+      final env = pluginEnv(host, PluginScreen.rig, rig: 'conveyor');
+      expect(env.keys, ['PR_HOST', 'PR_SCREEN', 'PR_RIG', 'PR_PROJECT', 'PR_CWD', 'PR_SESSION', 'PR_TRANSCRIPT']);
+      expect(env['PR_HOST'], 'mini');
+      expect(env['PR_SCREEN'], 'rig');
+      expect(env['PR_RIG'], 'conveyor');
+      expect(env['PR_PROJECT'], '');
+    });
+
+    test('runs in the plugin folder and sees the values, however hostile they are', () async {
+      const nasty = r'''it's $(touch pwned) `touch pwned` ; \ \n "q" & > x''';
+      final env = pluginEnv(host, PluginScreen.agent, project: nasty, session: 'a b', cwd: '/w/ünï');
+      final out = await run(r'pwd; printf "%s|%s|%s|%s" "$PR_PROJECT" "$PR_SESSION" "$PR_CWD" "$PR_SCREEN"', env);
+      expect(out.ok, isTrue, reason: out.error);
+      expect(out.text, '${tmp.path}\n$nasty|a b|/w/ünï|agent');
+      expect(File('${tmp.path}/pwned').existsSync(), isFalse, reason: 'a value is data, never a command');
+    });
+
+    test('a failing command shows its stderr, a timeout or empty failure says so, success keeps stdout', () async {
+      final bad = await run('echo partial; echo "boom: no caliber" >&2; exit 3', {});
+      expect(bad.ok, isFalse);
+      expect(bad.error, 'boom: no caliber');
+      expect((await run('exit 5', {})).error, 'Exited with code 5.');
+      expect((await run('exit 124', {})).error, contains('Timed out'));
+      final empty = await run('true', {});
+      expect(empty.ok, isTrue);
+      expect(empty.text, '');
+    });
+
+    test('output is capped, and a binary or odd stream does not break the frame', () async {
+      final big = await run('head -c 400000 /dev/zero | tr "\\0" a', {});
+      expect(big.text.length, pluginOutputCap);
+      final odd = await run('printf "a\\n\\n\\nb"', {});
+      expect(odd.text, 'a\n\n\nb');
+    });
+
+    test('a host that cannot connect is an error in the tab, not an exception', () async {
+      final saved = SshExec.debugConnect;
+      addTearDown(() => SshExec.debugConnect = saved);
+      SshExec.debugConnect = (_) async => throw StateError('no route');
+      final ssh = SshExec.fake((_) async => throw StateError('no route'));
+      const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown, run: 'x');
+      final out = await runPluginTab(ssh, plugin, tab, {});
+      expect(out.ok, isFalse);
+      expect(out.error, contains('no route'));
+    });
+
+    test('the unexpected answer of a host is an error', () {
+      expect(parsePluginOutput('garbage').ok, isFalse);
+      expect(parsePluginOutput('').ok, isFalse);
+    });
+  });
+
+  group('renderers', () {
+    PluginTab url({String? run, String? u}) =>
+        PluginTab(id: 'p', title: 'P', on: const {PluginScreen.agent}, render: PluginRender.url, run: run, url: u);
+
+    test('url: {address} is the host in the tab url and in what run printed; anything but http(s) is no page', () {
+      expect(pluginPageUrl(url(u: 'http://{address}:19432/'), '', host).toString(), 'http://100.64.0.7:19432/');
+      expect(pluginPageUrl(url(run: 'x'), 'http://{address}:19432/plan\nignored', host).toString(), 'http://100.64.0.7:19432/plan');
+      expect(pluginPageUrl(url(run: 'x', u: 'http://{address}:1/'), '', host).toString(), 'http://100.64.0.7:1/',
+          reason: 'run printed nothing: the tab\'s own url');
+      expect(pluginPageUrl(url(run: 'x'), 'No plan review is open', host), isNull);
+      expect(pluginPageUrl(url(run: 'x'), 'javascript:alert(1)', host), isNull);
+      expect(pluginPageUrl(url(run: 'x'), 'file:///etc/passwd', host), isNull);
+    });
+
+    test('files: paths and links, the rest skipped; not a list is null', () {
+      final files = parsePluginFiles(jsonEncode([
+        {'path': '/w/plan.md'},
+        {'path': 'relative.md'},
+        {'url': 'https://claude.ai/artifact/abc', 'title': 'Report'},
+        {'url': 'javascript:1'},
+        {'title': 'nothing'},
+        'x',
+      ]))!;
+      expect(files.map((f) => f.label), ['plan.md', 'Report']);
+      expect(files.first.path, '/w/plan.md');
+      expect(files.last.url.toString(), 'https://claude.ai/artifact/abc');
+      expect(parsePluginFiles('{"a":1}'), isNull);
+      expect(parsePluginFiles('nope'), isNull);
+      expect(parsePluginFiles('[]'), isEmpty);
+    });
+  });
+
+  group('tabs on a screen', () {
+    Plugin two(String id) => parsePlugin('/p/$id', _manifest(id: id, tabs: [
+          _tab(id: 'a', on: ['agent', 'rig']),
+          _tab(id: 'b', on: ['rig']),
+        ]));
+    final h = Host(id: 'h', name: 'mini', address: 'x', sshUser: 'me');
+    final plugins = [two('alpha'), two('beta'), parsePlugin('/p/bad', '{')];
+
+    String keys(Host host, PluginScreen s) => pluginTabsFor(host, s, plugins).map((r) => r.key).join(' ');
+
+    test('only the screen\'s tabs, in discovery order; broken plugins add none', () {
+      expect(keys(h, PluginScreen.agent), 'alpha/a beta/a');
+      expect(keys(h, PluginScreen.rig), 'alpha/a alpha/b beta/a beta/b');
+      expect(keys(h, PluginScreen.host), '');
+    });
+
+    test('off hides a plugin\'s tabs; the saved order wins and the rest follow', () {
+      h.pluginsOff = {'alpha'};
+      expect(keys(h, PluginScreen.rig), 'beta/a beta/b');
+      h.pluginsOff = {};
+      h.pluginOrder = {'rig': ['beta/b', 'alpha/a', 'gone/x']};
+      expect(keys(h, PluginScreen.rig), 'beta/b alpha/a alpha/b beta/a');
+      expect(keys(h, PluginScreen.agent), 'alpha/a beta/a', reason: 'the order is per screen');
+    });
+
+    test('a host keeps on/off and order across a save', () {
+      h.pluginsOff = {'beta'};
+      h.pluginOrder = {'rig': ['beta/b', 'alpha/a']};
+      final back = Host.fromJson(jsonDecode(jsonEncode(h.toJson())) as Map<String, Object?>);
+      expect(back.pluginsOff, {'beta'});
+      expect(back.pluginOrder, {'rig': ['beta/b', 'alpha/a']});
+      expect(Host.fromJson({'id': 'x'}).pluginOrder, isEmpty, reason: 'an older record has none');
+    });
+  });
+
+  group('discovery', () {
+    test('lists a host once, keeps the answer, and refresh asks again', () async {
+      final saved = SshExec.debugConnect;
+      addTearDown(() => SshExec.debugConnect = saved);
+      final asked = <String>[];
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+            asked.add(c);
+            return '@@/p/demo\n${_manifest()}\n';
+          });
+      final store = PluginStore();
+      expect(store.tabsFor(host, PluginScreen.agent), isEmpty, reason: 'not found yet');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(store.tabsFor(host, PluginScreen.agent).single.key, 'demo/main');
+      expect(asked, hasLength(1));
+      expect(asked.single, contains('plugin.json'));
+      await store.refresh(host);
+      expect(asked, hasLength(2));
+    });
+
+    test('an unreachable host is an error kept for settings, and asked again only on refresh', () async {
+      final saved = SshExec.debugConnect;
+      addTearDown(() => SshExec.debugConnect = saved);
+      var n = 0;
+      SshExec.debugConnect = (_) async {
+        n++;
+        throw StateError('no route');
+      };
+      final store = PluginStore();
+      store.ensure(host);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(store.errorOf(host), contains('no route'));
+      store.ensure(host);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(n, 1, reason: 'a screen being built is not a retry loop');
+    });
+  });
+}

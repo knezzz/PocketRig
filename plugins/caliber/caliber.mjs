@@ -133,24 +133,25 @@ a{color:var(--accent);text-decoration:none}a:active{text-decoration:underline}
 .mono,.key,.chip,.k{font-family:var(--mono)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .row>*:first-child{min-width:0;overflow-wrap:anywhere}.row>*:last-child{flex:none;text-align:right}
-header{margin-bottom:16px}h1{margin:0;font-size:15px;font-weight:600}
+header{margin-bottom:10px}h1{margin:0;font-size:15px;font-weight:600}
 .links{display:flex;gap:12px;margin-top:6px;font-size:12px}
-h2{margin:20px 0 8px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.card{border:1px solid var(--border);background:var(--ground);padding:12px;margin-bottom:12px}
+h2{margin:14px 0 6px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-items:start}
+.card{border:1px solid var(--border);background:var(--ground);padding:10px}.card.sm{padding:8px 10px}.card.sm .meta{margin-top:2px}
 .title{font-weight:600;font-size:14px}
 .meta{margin-top:4px;font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
 .chip{display:inline-block;padding:1px 6px;border:1px solid currentColor;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .chip.in_review,.chip.in_progress{color:var(--amber)}.chip.approved,.chip.done,.chip.delivered{color:var(--added)}
-.steps{display:flex;gap:2px;margin-top:10px}.steps i{flex:1;height:6px;background:var(--fill);border:1px solid var(--border)}.steps i.on{background:var(--added);border-color:var(--added)}
+.steps{display:flex;gap:2px;margin-top:8px}.steps i{flex:1;height:6px;background:var(--fill);border:1px solid var(--border)}.steps i.on{background:var(--added);border-color:var(--added)}
 .cap{margin-top:4px;font-size:11px;color:var(--muted)}.cap.warn{color:var(--amber)}
-.tech{margin-top:10px;border-top:1px solid var(--divider)}
-.tech .row{padding:8px 0 0 12px;font-size:12px}.tech .row .k{font-size:11px;color:var(--muted);margin-left:8px}
-details{margin-top:10px;border-top:1px solid var(--divider);padding-top:8px}
+.tech{margin-top:8px;border-top:1px solid var(--divider)}
+.tech .row{padding:6px 0 0 10px;font-size:12px}.tech .row>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tech .row .k{font-size:11px;color:var(--muted);margin-left:8px}
+details{margin-top:8px;border-top:1px solid var(--divider);padding-top:6px}
 summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
 .tile.met{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.violated{background:var(--kill);border-color:var(--kill);color:var(--ground)}
-.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,var(--amber) 0 2px,var(--fill) 2px 7px);border-color:var(--amber);color:var(--ink)}
+.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,var(--amber) 0 2px,var(--fill) 2px 7px);border-color:var(--amber);color:var(--ink);text-shadow:0 0 3px var(--fill),0 0 3px var(--fill),0 0 3px var(--fill)}
 .tile.stale{opacity:.55}
 .tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
 .cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}
@@ -160,10 +161,11 @@ summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spaci
 #sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:11px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
 #sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
 #sheet button{margin-top:8px;padding:8px 16px;border:1px solid var(--border);background:var(--fill);color:var(--ink);font:600 12px var(--mono);cursor:pointer}
-.work{margin-top:10px;border-top:1px solid var(--divider)}.wh{padding-top:8px;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-.wk{padding-top:8px;font-size:12px}.wk .k{font-size:11px;color:var(--muted);margin-left:8px}.wk .row>span:last-child{display:flex;gap:10px}
+.work{margin-top:8px;border-top:1px solid var(--divider)}.wh{padding-top:6px;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.rl{margin-top:6px;font-size:12px}.dot{display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--faint)}.dot.on{background:var(--added)}
+.wk{padding-top:6px;font-size:12px}.wk .k{font-size:11px;color:var(--muted);margin-left:8px}.wk .row>span:last-child{display:flex;gap:10px}
 .line{padding:6px 0;border-bottom:1px solid var(--divider)}
-.note{color:var(--muted);margin:0 0 12px}.foot{margin-top:16px;font-size:11px;color:var(--faint)}
+.note{color:var(--muted);margin:0 0 10px}.foot{margin-top:16px;font-size:11px;color:var(--faint)}
 `;
 
 const page = (body) => `<!doctype html>
@@ -243,6 +245,16 @@ export function ago(ts, now = Date.now() / 1000) {
 /** A PR's GitHub address from get_check_status's change.repo and number; null unless repo is owner/name. */
 export const prUrl = (repo, n) => (/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') && Number.isInteger(n) ? `https://github.com/${repo}/pull/${n}` : null);
 
+/** The rigs working on a PRD, one line each under its title: state dot, rig, "2 of 3 running" (or stopped), branch, PR. */
+function rigLines(work, status) {
+  const lines = (work ?? []).flatMap((b) => b.rigs.map((r) => {
+    const pr = status?.branches?.[b.name];
+    const url = prUrl(pr?.repo, pr?.pr);
+    return `<div class="row rl"><span><i class="dot${r.running ? ' on' : ''}"></i><span class="mono">${esc(r.rig)}</span> · ${r.running ? `${r.running} of ${r.agents} running` : 'stopped'} · <span class="key">${esc(b.name)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}</span></div>`;
+  }));
+  return lines.slice(0, 3).join('');
+}
+
 /** The Work block of one PRD: its branches with worktree, age, PR and check (when fetched), Caliber link, and rigs. */
 function workBlock(work, status, slug, now) {
   if (!work?.length) return '';
@@ -251,9 +263,8 @@ function workBlock(work, status, slug, now) {
     const url = prUrl(pr?.repo, pr?.pr);
     const assure = slug ? link(`${PORTAL}/projects/${slug}/assure/${pr?.pr ? `pr/${pr.pr}` : `branch/${encodeURI(b.name)}`}`, 'Caliber') : '';
     const where = [b.path && basename(b.path), ago(b.ts, now)].filter(Boolean).join(' · ');
-    const rigs = b.rigs.map((r) => `<div class="cap">Rig <span class="mono">${esc(r.rig)}</span> · ${plural(r.agents, 'agent')} · ${r.running ? `${r.running} running` : 'stopped'}</div>`).join('');
     const check = pr?.label ? `<div class="cap">Check: ${esc(pr.label)}${pr.state ? ` · ${esc(pr.state)}` : ''}</div>` : '';
-    return `<div class="wk"><div class="row"><span><span class="key">${esc(b.name)}</span><span class="k">${esc(where)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}${assure}</span></div>${check}${rigs}</div>`;
+    return `<div class="wk"><div class="row"><span><span class="key">${esc(b.name)}</span><span class="k">${esc(where)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}${assure}</span></div>${check}</div>`;
   }).join('');
   return `<div class="work"><div class="wh">Work</div>${rows}</div>`;
 }
@@ -280,9 +291,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})(
 }
 
 /** The verdict counts above the grid, the stale and count-mismatch notes, and the out-of-scope line. */
-function verdictBlock(c, stale, mismatch) {
-  const v = c.verdicts;
-  return `<div class="cap">${v.met} met · ${v.violated} violated · ${v.missing} missing · ${v.unclear} unclear${c.score != null ? ` · score ${c.score}` : ''}</div>`
+const verdictCounts = (c) => `<div class="cap">${c.verdicts.met} met · ${c.verdicts.violated} violated · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear${c.score != null ? ` · score ${c.score}` : ''}</div>`;
+function verdictBlock(c, stale, mismatch, counts = true) {
+  return (counts ? verdictCounts(c) : '')
     + (stale ? `<div class="cap warn">Checked at ${esc(c.head_sha.slice(0, 7))}, branch moved on</div>` : '')
     + (mismatch ? '<div class="cap warn">AC list differs from the checked one</div>' : '')
     + (c.outOfScope.length ? `<div class="cap">Out of scope (${c.outOfScope.length}): ${esc(c.outOfScope.join('; '))}</div>` : '');
@@ -330,12 +341,14 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
   }).join('');
   return `<section class="card">
 <div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
+${rigLines(work, status)}
 <div class="meta">${meta}</div>
 ${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery: ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
+${conf && !expanded ? verdictCounts(conf.c) : ''}
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
 ${workBlock(work, status, slug, now)}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, stale, total !== acs.length) : ''}<div class="grid">${tiles}</div><div class="legend">${conf ? `From Caliber's check at ${esc(conf.c.head_sha.slice(0, 7) || 'an unknown commit')}: green = met, red = violated, amber = missing, hatched = unclear.` : 'Derived (no check verdicts): red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.'} ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
+${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, stale, total !== acs.length, expanded) : ''}<div class="grid">${tiles}</div><div class="legend">${conf ? `From Caliber's check at ${esc(conf.c.head_sha.slice(0, 7) || 'an unknown commit')}: green = met, red = violated, amber = missing, hatched = unclear.` : 'Derived (no check verdicts): red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.'} ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
 </section>`;
 }
 
@@ -540,6 +553,7 @@ export function render(opts) {
   if (!specs.length) out += '<p class="note">No specs in <span class="mono">.caliber/specs/</span> yet. Run <span class="mono">/caliber:setup</span> or <span class="mono">update_specs</span> on the host.</p>';
 
   const compact = (list) => list.map((s) => `<div class="line row"><span>${esc(s.fm.title || s.fm.key)}<span class="k" style="margin-left:8px;color:var(--muted)">${esc(s.fm.key)}</span></span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div>`).join('');
+  const smallCard = (s) => `<section class="card sm"><div class="row"><span class="title" style="font-size:13px">${esc(s.fm.title || s.fm.key)}</span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div><div class="meta"><span class="key">${esc(s.fm.key)}</span>${s.fm.version ? `<span>v${esc(s.fm.version)}</span>` : ''}</div></section>`;
   if (focused(screen)) {
     if (m.match.prd) {
       out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true })}`;
@@ -548,11 +562,11 @@ export function render(opts) {
       if (prds.length) out += `<h2>PRDs</h2>${compact(prds)}`;
     }
   } else {
-    out += prds.map((p) => card(p, techsOf(p), status, data, { work: work[p.fm.key], slug, now })).join('');
+    out += `<div class="cards">${prds.map((p) => card(p, techsOf(p), status, data, { work: work[p.fm.key], slug, now })).join('')}</div>`;
     const kinds = [['brief', 'Briefs'], ['plan', 'Plans'], ['tech_spec', 'Tech specs'], ...[...new Set(others.map((s) => s.fm.kind))].filter((k) => !['brief', 'plan', 'tech_spec'].includes(k)).map((k) => [k, k || 'Other'])];
     for (const [kind, label] of kinds) {
       const of = others.filter((s) => s.fm.kind === kind);
-      if (of.length) out += `<h2>${esc(label)}</h2>${compact(of)}`;
+      if (of.length) out += `<h2>${esc(label)}</h2><div class="cards">${of.map(smallCard).join('')}</div>`;
     }
   }
   const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber',
@@ -762,8 +776,10 @@ detached
     eq(ago(1000, 1000 + 120), '2m ago');
     const g = { worktrees: wt, refs, nodes };
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000 + 7200 });
-    has(out, 'class="wh">Work', 'feature/pop-ups', 'home-screen · 2h ago', 'Rig <span class="mono">popups-rig</span> · 3 agents · 2 running', '/assure/branch/feature/pop-ups');
+    has(out, 'class="wh">Work', 'feature/pop-ups', 'home-screen · 2h ago', '<span class="mono">popups-rig</span> · 2 of 3 running', 'class="dot on"', '/assure/branch/feature/pop-ups');
     lacks(out, 'PR #');
+    eq(out.split('class="row rl"').length, 2); // only the PRD with a rig gets a rig line
+    has(render({ dir, branch: 'x', gathered: { ...g, nodes: nodes.map((n) => ({ ...n, sessionStatus: 'stopped' })) } }), '<span class="mono">popups-rig</span> · stopped', '<i class="dot"></i>');
     eq(render({ dir, branch: 'x', screen: 'rig', rig: 'popups', gathered: g }).includes('class="wh"'), false); // rig screen unchanged
     const wantW = wants({ dir, branch: 'x', screen: 'project', gathered: g });
     eq(wantW.branches.map((b) => [b.name, b.sha]), [['feature/pop-ups', 'bbb'], ['catalogues-fix', 'ddd']]);

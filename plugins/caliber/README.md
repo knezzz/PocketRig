@@ -1,8 +1,9 @@
-# Caliber plugin (v9, read-only)
+# Caliber plugin (v10, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
 
+- **Project screen:** a responsive grid of compact cards (`repeat(auto-fill, minmax(320px, 1fr))`: 2-3 side by side on a wide panel, one on a phone), square, with briefs and plans as smaller cards below. A rig working on a PRD shows right under its title: state dot, rig, "2 of 3 running" (or stopped), branch, PR link; no rig, no line.
 - **Project and agent screens:** each PRD as a card: title, status chip (draft / in review / approved), key, version,
   an Open link to its portal page, its tech specs (parent = that PRD) under it with status and link, and its
   acceptance criteria (`AC-n`) in a collapsed section. Briefs, plans and tech specs without a PRD follow in short lists.

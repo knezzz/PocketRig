@@ -92,6 +92,13 @@ void main() {
       expect(File('${tmp.path}/pwned').existsSync(), isFalse, reason: 'a value is data, never a command');
     });
 
+    test('a project listed as ~/x reaches the plugin as the host\'s absolute path', () async {
+      const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.project}, render: PluginRender.markdown, run: r'printf "%s|%s" "$PR_PROJECT" "$PR_SESSION"');
+      final env = pluginEnv(host, PluginScreen.project, project: '~/my work', session: '~/not-a-path');
+      final r = await Process.run('sh', ['-c', pluginRunCommand(plugin, tab, env)], environment: {'HOME': '/home/me'});
+      expect(parsePluginOutput(r.stdout as String).text, '/home/me/my work|~/not-a-path');
+    });
+
     test('PR_TRANSCRIPT is found on the host when the app does not know it, and never overwritten when it does', () async {
       const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown, run: r'printf "%s" "$PR_TRANSCRIPT"');
       Future<String> go(String known) async {

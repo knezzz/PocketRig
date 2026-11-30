@@ -159,7 +159,9 @@ Map<String, String> pluginEnv(
 /// [locateTranscript] is a shell snippet that prints the agent's log path (the chat's `locateLogScript`): it fills PR_TRANSCRIPT
 /// on the host when the app does not know the path.
 String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env, {String? locateTranscript}) {
-  final exports = [for (final e in env.entries) 'export ${e.key}=${shQuote(e.value)}'].join('; ');
+  // A folder the app lists as ~/x is a path on the host: expand it there, as the chat's other commands do (shellDir).
+  const paths = {'PR_PROJECT', 'PR_CWD', 'PR_TRANSCRIPT'};
+  final exports = [for (final e in env.entries) 'export ${e.key}=${paths.contains(e.key) ? shellDir(e.value) : shQuote(e.value)}'].join('; ');
   final run = shQuote(tab.run ?? 'true');
   return 'sh -c ${shQuote('''
 d=\$(mktemp -d) || exit 1

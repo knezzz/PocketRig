@@ -220,3 +220,65 @@ Map<String, String> agentPluginEnv(Host host, Seat seat) {
 }
 
 String? agentLocateTranscript(Seat seat) => seat.transcriptPath == null && seat.isClaude ? locateLogScript(seat) : null;
+
+/// The project folder [rigId] is listed under on [host], if the feed has it.
+String? projectPathOfRig(Host host, String rigId) =>
+    fleet.feedFor(host).projects.where((p) => p.rigs.any((r) => r.rig.id == rigId)).firstOrNull?.path;
+
+/// What a rig's plugin tabs are told: the rig, and its project folder (else the folder its first agent runs in).
+Map<String, String> rigPluginEnv(Host host, Rig rig, List<Seat> seats) => pluginEnv(host, PluginScreen.rig,
+    rig: rig.name, project: projectPathOfRig(host, rig.id) ?? seats.map((s) => s.cwd).whereType<String>().firstOrNull);
+
+/// What a project's plugin tabs are told: its folder.
+Map<String, String> projectPluginEnv(Host host, String path) => pluginEnv(host, PluginScreen.project, project: path);
+
+/// What a host's plugin tabs are told: the host's name.
+Map<String, String> hostPluginEnv(Host host) => pluginEnv(host, PluginScreen.host);
+
+/// The tab id a screen's strip uses for a plugin's tab; a built-in tab's id never starts with it.
+String pluginTabId(PluginTabRef r) => 'plugin:${r.key}';
+
+/// A plugin's host tab on its own page (the host has no tab strip: its plugin tabs are rows that open here).
+class PluginTabPage extends StatelessWidget {
+  const PluginTabPage({super.key, required this.host, required this.item, required this.env});
+  final Host host;
+  final PluginTabRef item;
+  final Map<String, String> env;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(children: [
+          PageHeader(title: item.title, host: host, subtitle: Text(item.plugin.title, style: mono(context)), compact: true),
+          Expanded(child: PluginTabView(host: host, item: item, env: env)),
+        ]),
+      );
+}
+
+/// The host editor's Plugins section: a row for each tab the host's plugins show on the host screen. Nothing when there are none.
+class HostPluginTabs extends StatelessWidget {
+  const HostPluginTabs({super.key, required this.host});
+  final Host host;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: pluginStore,
+        builder: (context, _) {
+          final tabs = pluginStore.tabsFor(host, PluginScreen.host);
+          if (tabs.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SectionLabel('Plugins'),
+            BorderedList(children: [
+              for (final t in tabs)
+                OptionRow(
+                  title: Text(t.title),
+                  subtitle: Text(t.plugin.title),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => PluginTabPage(host: host, item: t, env: hostPluginEnv(host)))),
+                ),
+            ]),
+            const SizedBox(height: 18),
+          ]);
+        },
+      );
+}

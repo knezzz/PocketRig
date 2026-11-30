@@ -209,7 +209,8 @@ printf '%s' "$HOME/.config/pocketrig/claude-hook.sh" > "$HOME/.claude/settings.j
     await tester.pump();
     expect(find.textContaining('✓ The watcher is running'), findsOneWidget);
     expect(store.hosts.any((h) => h.id == 'h1'), isTrue, reason: 'saved first, so a pinned key isn\'t lost');
-    expect(commands.first, contains('watcher.json'));
+    // Opening the editor also lists the host's plugins once; setup is what follows.
+    expect(commands.where((c) => !c.contains('plugin.json')).first, contains('watcher.json'));
     expect(commands.any((c) => c.contains('install.sh.tmp')), isTrue, reason: 'the real assets are bundled');
     expect(commands.last, contains('install.sh'));
   });

@@ -32,7 +32,9 @@ import 'rig/work_queue_screen.dart' show isOpenQueueState;
 import 'rig/seat_sheet.dart';
 import 'spec_editor_screen.dart';
 import 'desktop_shell.dart' show dropPanelRoutes, showsInPanel;
+import '../data/plugins.dart';
 import 'needs_you_banner.dart' show inboxRequests;
+import 'plugin_tab.dart';
 import 'tab_strip.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
@@ -79,6 +81,9 @@ class _RigScreenState extends State<RigScreen> with Polling {
   final Map<String, String?> _modes = {};
 
   /// The open tab. Graph only exists on a running rig: a stopped rig falls back to Agents.
+  /// The open plugin tab's key (`pluginId/tabId`), or null while a built-in tab shows.
+  String? _plugin;
+
   late _RigTab _tab = switch (widget.tab) {
     1 => _RigTab.work,
     2 => _RigTab.progress,
@@ -95,6 +100,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
   void initState() {
     super.initState();
     busyKeys.addListener(_onBusy);
+    pluginStore.addListener(_onPlugins);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (AppScope.read(context).active case final host?) _unfocus = fleet.feedFor(host).focus(_rig.id);
@@ -110,9 +116,14 @@ class _RigScreenState extends State<RigScreen> with Polling {
     if (mounted) setState(() {});
   }
 
+  void _onPlugins() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     busyKeys.removeListener(_onBusy);
+    pluginStore.removeListener(_onPlugins);
     _unfocus?.call();
     _eventSub?.cancel();
     _reconnect?.cancel();
@@ -287,6 +298,9 @@ class _RigScreenState extends State<RigScreen> with Polling {
     final open = _queue.where((q) => isOpenQueueState(q.state)).length;
     final tabs = [_RigTab.agents, if (!stopped) _RigTab.graph, _RigTab.work, _RigTab.code, _RigTab.progress];
     final tab = tabs.contains(_tab) ? _tab : _RigTab.agents;
+    // The host's plugin tabs for a rig follow the built-in ones; one selected shows in the body's place.
+    final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
+    final plugin = plugins.where((p) => p.key == _plugin).firstOrNull;
     final header = PageHeader(
       // The rig, in the colour of its worst state.
       titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, withSeats, host)),
@@ -302,11 +316,15 @@ class _RigScreenState extends State<RigScreen> with Polling {
       // renamed the rig); then, on a phone, the four actions as tiles; then the tabs. The Mac has the actions in the bar.
       bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         RigSubLine(rig: _rig, seats: _seats, projectName: widget.projectName),
-        TabStrip<_RigTab>(
-          values: tabs,
-          labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label],
-          selected: tab,
-          onChanged: (t) => setState(() => _tab = t),
+        TabStrip<String>(
+          values: [for (final t in tabs) t.name, for (final p in plugins) pluginTabId(p)],
+          labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label, for (final p in plugins) p.title],
+          selected: plugin != null ? pluginTabId(plugin) : tab.name,
+          onChanged: (id) => setState(() {
+            final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
+            _plugin = p?.key;
+            if (p == null) _tab = _RigTab.values.byName(id);
+          }),
           semanticLabel: 'Rig views',
           flush: true,
         ),
@@ -320,7 +338,9 @@ class _RigScreenState extends State<RigScreen> with Polling {
         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0)),
         Expanded(
           // Wide is the body's own pane (not the window): 1000dp and up, every tab is two panes and uncapped; below it, the column.
-          child: LayoutBuilder(builder: (context, box) {
+          child: plugin != null && host != null
+              ? PluginTabView(key: ValueKey('${_rig.id}|${plugin.key}'), host: host, item: plugin, env: rigPluginEnv(host, _rig, _seats))
+              : LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 1000;
             return SafeArea(
             top: false,

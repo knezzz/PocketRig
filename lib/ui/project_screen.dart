@@ -10,6 +10,7 @@ import '../data/fleet.dart';
 import '../data/git_status.dart';
 import '../data/loose_agents.dart' show answerLooseAgent;
 import '../data/needs_you.dart' show attentionTarget;
+import '../data/plugins.dart';
 import '../data/projects.dart' show withListedWorktrees;
 import '../main.dart';
 import '../models.dart';
@@ -25,6 +26,8 @@ import 'new_session_sheet.dart';
 import 'permission_card.dart';
 import 'project_files.dart' show ProjectFilesScreen;
 import 'seat_leaf.dart' show SeatLeaf;
+import 'plugin_tab.dart';
+import 'tab_strip.dart';
 import 'rig/overview_tab.dart' show CountTile;
 import 'project_actions.dart';
 import 'project_tally.dart';
@@ -62,6 +65,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   String? _specError;
   final Set<String> _busy = {};
   late int _tab = widget.tab;
+
+  /// The views are numbered: Overview 0 … Shells 4, then the host's plugin tabs from here.
+  static const _firstPluginTab = 5;
 
   /// From `git worktree list`, main checkout first; null until loaded.
   /// What git listed, read with the page.
@@ -105,6 +111,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   void initState() {
     super.initState();
     busyKeys.addListener(_onBusy);
+    pluginStore.addListener(_onBusy);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadSpecs();
     });
@@ -118,6 +125,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   @override
   void dispose() {
     busyKeys.removeListener(_onBusy);
+    pluginStore.removeListener(_onBusy);
     super.dispose();
   }
 
@@ -644,6 +652,17 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           ];
           // The project's shells (tmux rp-*): only these, each with Close shell (one shared, confirmed call).
           final shells = _project?.shells ?? const <ProjectShell>[];
+          final activeHost = host;
+          final plugins = activeHost == null ? const <PluginTabRef>[] : pluginStore.tabsFor(activeHost, PluginScreen.project);
+          // Shells ended while open, or a plugin turned off while open: back to Overview.
+          final shown = _tab == 4 && shells.isEmpty || _tab >= _firstPluginTab + plugins.length ? 0 : _tab;
+          final plugin = shown >= _firstPluginTab ? plugins[shown - _firstPluginTab] : null;
+          final values = [0, 1, 2, 3, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
+          final labels = [
+            'Overview', 'Agents', 'Worktrees', 'Specs',
+            if (shells.isNotEmpty) 'Shells ${shells.length}',
+            for (final p in plugins) p.title,
+          ];
           final shellsTab = <Widget>[
             ...err,
             SectionLabel('Shells · ${shells.length}', height: 32),
@@ -909,16 +928,32 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   onPressed: _projectMenu,
                 ),
               ],
-              bottom: Segmented<int>(
-                values: [0, 1, 2, 3, if (shells.isNotEmpty) 4],
-                labels: ['Overview', 'Agents', 'Worktrees', 'Specs', if (shells.isNotEmpty) 'Shells ${shells.length}'],
-                selected: _tab == 4 && shells.isEmpty ? 0 : _tab,
-                onChanged: (i) => setState(() => _tab = i),
-                semanticLabel: 'Project views',
-              ),
+              // The built-in views are 0-4 (Shells only while there are some); the host's plugin tabs follow, from 5. With plugin
+              // tabs the strip scrolls sideways; without, it is the usual Segmented.
+              bottom: plugins.isEmpty
+                  ? Segmented<int>(
+                      values: values,
+                      labels: labels,
+                      selected: shown,
+                      onChanged: (i) => setState(() => _tab = i),
+                      semanticLabel: 'Project views',
+                    )
+                  : TabStrip<int>(
+                      values: values,
+                      labels: labels,
+                      selected: shown,
+                      onChanged: (i) => setState(() => _tab = i),
+                      semanticLabel: 'Project views',
+                    ),
             ),
             Expanded(
-              child: PageColumn(child: SafeArea(
+              child: plugin != null && activeHost != null
+                  ? PluginTabView(
+                      key: ValueKey('${widget.path}|${plugin.key}'),
+                      host: activeHost,
+                      item: plugin,
+                      env: projectPluginEnv(activeHost, _absPath ?? widget.path))
+                  : PageColumn(child: SafeArea(
                 top: false,
                 child: RefreshIndicator(
                 onRefresh: () async {
@@ -930,7 +965,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 },
                 child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                    children: [overview, agents, worktreeTab, specs, shellsTab][_tab == 4 && shells.isEmpty ? 0 : _tab]),
+                    children: [overview, agents, worktreeTab, specs, shellsTab][shown]),
               ),
               )),
             ),

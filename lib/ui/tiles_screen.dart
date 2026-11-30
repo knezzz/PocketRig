@@ -19,7 +19,7 @@ import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'agent_panels_sheet.dart' show PanelsStrip;
-import 'agent_panels.dart' show AgentMediaCounts, AgentPanelsToggle, PanelPreviewHost;
+import 'agent_panels.dart' show AgentMediaCounts, AgentInfoButton, PanelPreviewHost;
 import 'common.dart' show toast;
 import 'file_drop.dart';
 import 'agent_header.dart' show AgentHeader;
@@ -187,7 +187,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
       views: agentViews(s),
       onSwitch: () => Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: widget.rig.name, seat: s, asChat: true))),
-      extraActions: const [AgentPanelsToggle()],
+      extraActions: const [AgentInfoButton()],
       showBack: false,
     );
   }

@@ -452,7 +452,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           showing: isSeat ? AgentView.terminal : null,
           views: agentViews(isSeat ? (_seat ?? target.seat) : null),
           onSwitch: _toChat,
-          extraActions: [if (isDesktop && isSeat) const AgentPanelsToggle()],
+          extraActions: [if (isDesktop && isSeat) const AgentInfoButton()],
           // Only while not connected.
           bottom: t != null
               ? null

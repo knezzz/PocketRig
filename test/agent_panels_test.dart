@@ -421,7 +421,7 @@ void main() {
       expect(agentPanels.value.width, 400);
       expect(tester.getSize(find.byType(AgentPanelDock)).width, 400);
 
-      // The header's toggle (AgentPanelsToggle) is the one Hide panels.
+      // The header's Info button closes it from its Info tab.
       setAgentPanels(agentPanels.value.copyWith(open: false));
       await tester.pump();
       expect(find.text('Files 1'), findsNothing);
@@ -436,7 +436,7 @@ void main() {
         agentPanelsNarrow.value = false;
         agentPanelsPeek.value = false;
         await pump(tester, Column(children: [
-          const AgentPanelsToggle(),
+          const AgentInfoButton(),
           Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
         ]));
         await tester.pump();
@@ -462,20 +462,20 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
-      testWidgets('the toggle while narrow opens it over the content, saves nothing, and widening ends the peek', (tester) async {
+      testWidgets('Info while narrow opens it over the content, saves nothing, and widening ends the peek', (tester) async {
         await open(tester, 700);
         expect(dock, findsNothing);
-        await tester.tap(find.byTooltip('Show panels'));
+        await tester.tap(find.byTooltip('Info'));
         await tester.pump();
         await tester.pump();
         expect(dock, findsOneWidget);
         expect(tester.getRect(find.byWidgetPredicate((w) => w is AgentPanelDock && w.shown == true)).right, 700, reason: 'over the content\'s right edge');
         expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
-        await tester.tap(find.byTooltip('Hide panels'));
+        await tester.tap(find.byTooltip('Info'));
         await tester.pump();
-        expect(dock, findsNothing, reason: 'the same toggle closes the peek');
+        expect(dock, findsNothing, reason: 'the same button closes the peek');
         expect(agentPanels.value.open, isTrue);
-        await tester.tap(find.byTooltip('Show panels'));
+        await tester.tap(find.byTooltip('Info'));
         await tester.pump();
         await resize(tester, 1200);
         expect(dock, findsOneWidget, reason: 'wide again: the saved open shows it, beside the content');
@@ -485,7 +485,7 @@ void main() {
 
       testWidgets('a dock the person closed stays closed after widening', (tester) async {
         await open(tester, 1200);
-        await tester.tap(find.byTooltip('Hide panels'));
+        await tester.tap(find.byTooltip('Info'));
         await tester.pump();
         expect(agentPanels.value.open, isFalse);
         await resize(tester, 700);
@@ -505,7 +505,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await pump(tester, Column(children: [
-          const AgentPanelsToggle(),
+          const AgentInfoButton(),
           Expanded(child: PanelPreviewHost(seat: lead, child: Column(children: [const Spacer(), PanelsStrip(seat: lead)]))),
         ]));
         await tester.pump();
@@ -537,20 +537,48 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(agentPanelsPeek.value, isTrue);
+        expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('Files 1'), findsOneWidget);
         expect(agentDockTab.value, DockTab.images);
         expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
-      testWidgets('with the dock closed a chip opens the phone\'s sheet at its tab', (tester) async {
+      testWidgets('with the dock closed by hand a chip opens it at its tab (no sheet); open on that tab already, it stays', (tester) async {
         agentPanels.value = const PanelLayout(open: false);
         await open(tester, 1200);
+        expect(find.text('Files 1'), findsNothing);
         await tester.tap(find.bySemanticsLabel('2 images & videos'));
         await tester.pumpAndSettle();
-        expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.text('Images 2'), findsOneWidget);
-        expect(agentDockTab.value, DockTab.info, reason: 'the dock is untouched');
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Images 2'), findsOneWidget, reason: 'the dock is open');
+        expect(agentDockTab.value, DockTab.images);
+        expect(agentPanels.value.open, isTrue);
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pump();
+        expect(find.text('Images 2'), findsOneWidget, reason: 'a second click leaves it there');
+        expect(agentDockTab.value, DockTab.images);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('the header has Info and no panels toggle; Info opens the Info tab, switches to it from another, and closes it', (tester) async {
+        await open(tester, 1200);
+        expect(find.byTooltip('Show panels'), findsNothing);
+        expect(find.byTooltip('Hide panels'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('1 file'));
+        await tester.pump();
+        expect(agentDockTab.value, DockTab.files);
+        await tester.tap(find.byTooltip('Info'));
+        await tester.pump();
+        expect(agentDockTab.value, DockTab.info, reason: 'open on another tab: switches to Info');
+        expect(agentPanels.value.open, isTrue);
+        await tester.tap(find.byTooltip('Info'));
+        await tester.pump();
+        expect(agentPanels.value.open, isFalse, reason: 'on Info: closes');
+        await tester.tap(find.byTooltip('Info'));
+        await tester.pump();
+        expect(agentPanels.value.open, isTrue);
+        expect(agentDockTab.value, DockTab.info);
         await tester.pumpWidget(const SizedBox.shrink());
       });
 

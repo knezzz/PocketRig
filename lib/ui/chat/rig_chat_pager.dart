@@ -7,7 +7,7 @@ import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../../terminal/transport.dart';
 import '../chat_screen.dart';
-import '../agent_panels.dart' show AgentPanelsToggle, PanelPreviewHost;
+import '../agent_panels.dart' show AgentInfoButton, PanelPreviewHost;
 import '../agent_view_switch.dart';
 import '../needs_you_banner.dart';
 import '../project_actions.dart' show projectNameOf;
@@ -171,7 +171,7 @@ class _RigChatPagerState extends State<RigChatPager> {
           git: git,
           onGit: (g) => showGitSheet(context, g),
           // The Mac: the panels toggle in the agent row, left of the Chat | Terminal switch.
-          extraActions: [if (isDesktop) const AgentPanelsToggle()],
+          extraActions: [if (isDesktop) const AgentInfoButton()],
           showBack: !(isDesktop && r != null),
           tabs: _tabs.length > 1 ? SeatSwitcher(seats: _tabs, selected: _selected, onTap: _tapTab) : null,
         ),

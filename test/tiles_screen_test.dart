@@ -12,7 +12,7 @@ import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
-import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock, AgentPanelsToggle, PanelPreviewHost;
+import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock, AgentInfoButton, PanelPreviewHost;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
 import 'package:pocket_rig/ui/chat/session_pills.dart' show SessionPills;
 import 'package:pocket_rig/ui/chat/seat_switcher.dart' show SeatSwitcher;
@@ -263,11 +263,11 @@ void main() {
     addTearDown(() => isDesktop = false);
     await open(1400);
     expect(find.byType(AgentPanelDock), findsOneWidget, reason: 'the dock beside the chat');
-    expect(find.descendant(of: find.byType(AgentHeader), matching: find.byType(AgentPanelsToggle)), findsOneWidget,
+    expect(find.descendant(of: find.byType(AgentHeader), matching: find.byType(AgentInfoButton)), findsOneWidget,
         reason: 'the toggle in the agent row');
     expect(find.byType(PanelPreviewHost), findsOneWidget);
     expect(tester.widget<AgentPanelDock>(find.byType(AgentPanelDock)).seat.logicalId, 'lead');
-    final toggle = tester.getRect(find.byType(AgentPanelsToggle));
+    final toggle = tester.getRect(find.byType(AgentInfoButton));
     expect(toggle.right, lessThan(tester.getRect(find.byTooltip('Menu')).left), reason: 'toggle and ⋯ hug the right, ⋯ last');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -360,13 +360,13 @@ void main() {
     expect(opened, n, reason: 'enlarging resizes the tile\'s own client; a second one would fight it for the window');
     expect(cols(resizes.last), greaterThan(small), reason: 'the enlarged tile reflows the window to its size, less the dock');
     expect(find.byType(AgentPanelDock), findsOneWidget, reason: 'the enlarged tile has the full terminal\'s panels');
-    expect(find.byType(AgentPanelsToggle), findsOneWidget);
+    expect(find.byType(AgentInfoButton), findsOneWidget);
     expect(find.textContaining('app › '), findsOneWidget, reason: 'enlarged, the project and rig stay in sight (the agent row\'s line)');
     await tester.pump(const Duration(milliseconds: 400));
     await doubleClick();
     expect(find.byType(TerminalView), findsNWidgets(n));
     expect(find.byType(AgentPanelDock), findsNothing);
-    expect(find.byType(AgentPanelsToggle), findsNothing);
+    expect(find.byType(AgentInfoButton), findsNothing);
     expect(opened, n);
     expect(cols(resizes.last), small, reason: 'shrinking reflows it back');
 

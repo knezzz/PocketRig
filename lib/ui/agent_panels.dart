@@ -59,13 +59,15 @@ final agentPanelsPeek = ValueNotifier<bool>(false);
 /// Whether the dock shows now: the saved choice, or while narrow only a peek the person asked for.
 bool agentPanelsShown() => agentPanelsNarrow.value ? agentPanelsPeek.value : agentPanels.value.open;
 
-/// Shows [tab] in the dock when the dock shows, or in the overlay it makes when the window is too narrow for it (the same
-/// peek the toggle gives). False when the person closed the dock: the caller opens the sheet instead.
-bool openDockTab(DockTab tab) {
-  if (!agentPanelsShown() && !agentPanelsNarrow.value) return false;
+/// Shows [tab] in the dock: opens the dock when the person had closed it, or its overlay (the peek) when the window is too
+/// narrow for it, which saves nothing. Already open on [tab]: it stays.
+void openDockTab(DockTab tab) {
   agentDockTab.value = tab;
-  if (agentPanelsNarrow.value) agentPanelsPeek.value = true;
-  return true;
+  if (agentPanelsNarrow.value) {
+    agentPanelsPeek.value = true;
+  } else if (!agentPanels.value.open) {
+    setAgentPanels(agentPanels.value.copyWith(open: true));
+  }
 }
 
 /// Where the layout is saved. Tests point it nowhere: real file IO never finishes under a widget test's fake clock.
@@ -577,22 +579,31 @@ class ArtifactCards extends StatelessWidget {
   void _open(BuildContext context, RigMedia m) => PanelPreviewHost.open(context, (_) => ArtifactViewer(path: m.ref));
 }
 
-/// The header button that shows or hides the dock.
-class AgentPanelsToggle extends StatelessWidget {
-  const AgentPanelsToggle({super.key});
+/// The header's Info button: opens the dock on its Info tab, and closes it when clicked again (open on another tab: switches to
+/// Info). While the window is too narrow for the dock it opens and closes the overlay, and saves nothing.
+class AgentInfoButton extends StatelessWidget {
+  const AgentInfoButton({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([agentPanels, agentPanelsNarrow, agentPanelsPeek]),
-        builder: (_, __) => IconButton(
-          tooltip: agentPanelsShown() ? 'Hide panels' : 'Show panels',
-          isSelected: agentPanelsShown(),
-          // Narrow: a temporary open or close, the saved choice stays.
-          onPressed: () => agentPanelsNarrow.value
-              ? agentPanelsPeek.value = !agentPanelsPeek.value
-              : setAgentPanels(agentPanels.value.copyWith(open: !agentPanels.value.open)),
-          icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-        ),
+        listenable: Listenable.merge([agentPanels, agentPanelsNarrow, agentPanelsPeek, agentDockTab]),
+        builder: (_, __) {
+          final on = agentPanelsShown() && agentDockTab.value == DockTab.info;
+          return IconButton(
+            tooltip: 'Info',
+            isSelected: on,
+            onPressed: () {
+              if (!on) {
+                openDockTab(DockTab.info);
+              } else if (agentPanelsNarrow.value) {
+                agentPanelsPeek.value = false;
+              } else {
+                setAgentPanels(agentPanels.value.copyWith(open: false));
+              }
+            },
+            icon: const Icon(Icons.info_outline, size: 20),
+          );
+        },
       );
 }
 

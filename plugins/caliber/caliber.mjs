@@ -146,9 +146,15 @@ h2{margin:20px 0 8px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-trans
 .tech .row{padding:8px 0 0 12px;font-size:12px}.tech .row .k{font-size:11px;color:var(--muted);margin-left:8px}
 details{margin-top:10px;border-top:1px solid var(--divider);padding-top:8px}
 summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-ol{list-style:none;margin:8px 0 0;padding:0}li.ac{padding:3px 0;display:flex;gap:8px}
-li.ac b{flex:none;font:600 11px/1.6 var(--mono);color:var(--muted)}li.ac.flag b{color:var(--amber)}
-li.ac ul{margin:2px 0 0;padding-left:16px;color:var(--muted)}.finding{margin-top:2px;font-size:11px;color:var(--amber)}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tile{min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
+.tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
+.legend{margin-top:8px;font-size:11px;color:var(--muted)}
+#bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
+#sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:11px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
+#sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
+#sheet button{margin-top:8px;padding:8px 16px;border:1px solid var(--border);background:var(--fill);color:var(--ink);font:600 12px var(--mono);cursor:pointer}
 .line{padding:6px 0;border-bottom:1px solid var(--divider)}
 .note{color:var(--muted);margin:0 0 12px}.foot{margin-top:16px;font-size:11px;color:var(--faint)}
 `;
@@ -159,10 +165,31 @@ const page = (body) => `<!doctype html>
 `;
 
 const chip = (status) => (status ? `<span class="chip ${esc(status.replace(/\W/g, '_'))}">${esc(status.replace(/_/g, ' '))}</span>` : '');
+const DONE = ['implemented', 'deployed', 'verified'];
+const STATE = { open: 'Not implemented (open finding)', done: 'Implemented', none: 'Not started or unknown' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+/** The AC sheet: a JSON blob of escaped-by-construction data (< > & written as \u escapes) and the script that shows it with textContent only. */
+export function sheet(data) {
+  if (!Object.keys(data).length) return '';
+  const json = JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return `<div id="bd"></div><div id="sheet" role="dialog" aria-modal="true"></div>
+<script type="application/json" id="acd">${json}</script>
+<script>
+(function(){var D=JSON.parse(document.getElementById('acd').textContent),bd=document.getElementById('bd'),sh=document.getElementById('sheet');
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function close(){bd.className='';sh.className='';sh.textContent=''}
+function show(id){var d=D[id];if(!d)return;sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));sh.appendChild(el('p','',d.text));
+if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li','',s))});sh.appendChild(u)}
+d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
+var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
+</script>`;
+}
+
 /** One PRD: title, status, Open, meta, delivery bar, check, tech specs, ACs (those with open findings flagged). */
-function card(prd, techs, status, { expanded = false } = {}) {
+function card(prd, techs, status, data, { expanded = false } = {}) {
   const { fm, body } = prd;
   const st = status?.specs?.[fm.key] ?? {};
   const check = expanded ? status?.check : null;
@@ -178,14 +205,20 @@ function card(prd, techs, status, { expanded = false } = {}) {
     const s = status?.specs?.[t.fm.key] ?? {};
     return `<div class="row"><span>${esc(t.fm.title || t.fm.key)}<span class="k">${esc(t.fm.key)}${Number.isFinite(s.open_threads) ? ` · ${s.open_threads} open` : ''}</span></span><span>${chip(s.status ?? t.fm.status)} ${link(s.url ?? t.fm.resource, 'Open')}</span></div>`;
   }).join('');
-  const acRow = ([n, text, subs]) => `<li class="ac${flagged[n] ? ' flag' : ''}"><b>${esc(n)}</b><span>${esc(text)}${subs.length ? `<ul>${subs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${(flagged[n] ?? []).map((t) => `<div class="finding">Open finding: ${esc(t)}</div>`).join('')}</span></li>`;
+  const state = (n) => (flagged[n] ? 'open' : DONE.includes(st.delivery) ? 'done' : 'none');
+  const tiles = acs.map(([n, text, subs]) => {
+    const id = `${fm.key}|${n}`;
+    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [] };
+    const tip = `${n} · ${STATE[state(n)]} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
+    return `<button type="button" class="tile ${state(n)}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}</button>`;
+  }).join('');
   return `<section class="card">
 <div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
 <div class="meta">${meta}</div>
 ${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery: ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><ol>${acs.map(acRow).join('')}</ol></details>` : ''}
+${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><div class="grid">${tiles}</div><div class="legend">Derived, Caliber has no per-AC state: red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.</div></details>` : ''}
 </section>`;
 }
 
@@ -337,6 +370,7 @@ export function render(opts) {
   const techsOf = (p) => techs.filter((t) => t.fm.parent === p.fm.key);
   const others = specs.filter((s) => s.fm.kind !== 'prd' && !(s.fm.kind === 'tech_spec' && prds.some((p) => p.fm.key === s.fm.parent)));
 
+  const data = {};
   const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
   let out = `<header><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1>${links.length ? `<div class="links">${links.join('')}</div>` : ''}</header>`;
   if (!slug) out += '<p class="note">Linked to Caliber, but no project slug found in the block or <span class="mono">git config caliber.project</span>.</p>';
@@ -345,13 +379,13 @@ export function render(opts) {
   const compact = (list) => list.map((s) => `<div class="line row"><span>${esc(s.fm.title || s.fm.key)}<span class="k" style="margin-left:8px;color:var(--muted)">${esc(s.fm.key)}</span></span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div>`).join('');
   if (screen === 'rig') {
     if (m.match.prd) {
-      out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, { expanded: true })}`;
+      out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true })}`;
     } else {
       out += `<p class="note">No PRD matches rig <span class="mono">${esc(rig || 'this rig')}</span>${m.match.tie.length > 1 ? ' clearly' : ''}.</p>`;
       if (prds.length) out += `<h2>PRDs</h2>${compact(prds)}`;
     }
   } else {
-    out += prds.map((p) => card(p, techsOf(p), status)).join('');
+    out += prds.map((p) => card(p, techsOf(p), status, data)).join('');
     const kinds = [['brief', 'Briefs'], ['plan', 'Plans'], ['tech_spec', 'Tech specs'], ...[...new Set(others.map((s) => s.fm.kind))].filter((k) => !['brief', 'plan', 'tech_spec'].includes(k)).map((k) => [k, k || 'Other'])];
     for (const [kind, label] of kinds) {
       const of = others.filter((s) => s.fm.kind === kind);
@@ -363,7 +397,7 @@ export function render(opts) {
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
   else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; ${status.skipped} specs left out` : ''}</p>`;
-  return page(out);
+  return page(out + sheet(data));
 }
 
 // ---- self-test --------------------------------------------------------------------------------------------------
@@ -447,9 +481,9 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     let out = render({ dir, branch: 'feature/pop-ups' });
     has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="chip in_review"',
-      'Pop-ups — technical specification', '<h2>Briefs</h2>', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', '<li>sub item</li>', '<details><summary>');
+      'Pop-ups — technical specification', '<h2>Briefs</h2>', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
     lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'comment', 'class="steps"', 'Status fetched', 'covered');
-    eq(out.indexOf('AC-81') > out.indexOf('AC-2'), true);
+    eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
     has(out, 'Matched on', '<details open>', 'technical specification');
     lacks(out, 'Catalogues');
@@ -491,11 +525,25 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     out = render({ dir, branch: 'feature/pop-ups', status: got });
     has(out, '3 open comments', 'Delivery: in progress (2 of 5)', 'class="steps"', '<i class="on"></i>', 'Status fetched');
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
-    has(out, 'Check: Checked, 2 open findings', '3 open findings', 'ACs with open findings: AC-2, AC-81', 'Open finding: Overlay text does not meet AC-2');
+    has(out, 'Check: Checked, 2 open findings', '3 open findings', 'ACs with open findings: AC-2, AC-81', 'Overlay text does not meet AC-2');
     lacks(out, 'AC-24');
     eq(render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: { ...got, check: { label: 'Checked, 2 open findings', open: 2 } } }).split('2 open findings').length, 2); // said once
     lacks(out, 'SECRET-CONTENT', 'SECRET-NAME', 'EVIDENCE-SNIPPET', 'lib/secret', 'DESCRIPTION-TEXT', 'covered');
     eq(render({ dir, branch: 'x', status: { ...got, skipped: 4 } }).includes('4 specs left out'), true);
+
+    // AC tile states and the sheet (escaping)
+    out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
+    has(out, 'class="tile open" data-id="pop-ups|AC-2"', 'class="tile open" data-id="pop-ups|AC-81"', 'class="tile none" data-id="pop-ups|AC-1"'); // finding → red; in_progress → grey
+    has(out, 'title="AC-2 · Not implemented (open finding) · It can be &lt;dismissed&gt; &amp; more:"');
+    const done = { specs: { 'pop-ups': { delivery: 'implemented' } }, check: { open: 1, acs: { 'AC-2': ['T'] } } };
+    out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: done });
+    has(out, 'class="tile done" data-id="pop-ups|AC-1"', 'class="tile open" data-id="pop-ups|AC-2"');
+    has(render({ dir, branch: 'x' }), 'class="tile none" data-id="pop-ups|AC-1"', 'class="tile none" data-id="catalogues|AC-24"'); // no server: unknown
+    const evil = sheet({ 'k|AC-1': { n: 'AC-1', state: 'x', text: '</script><img src=x onerror=alert(1)> & "q"', subs: ['<b>'], findings: ['</script>'] } });
+    eq(evil.split('</script>').length, 3); // the blob and the code: two closing tags, none from the data
+    has(evil, '\\u003c/script\\u003e', '\\u0026');
+    lacks(evil, '<img', 'innerHTML');
+    eq(sheet({}), '');
 
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });

@@ -1,4 +1,4 @@
-# Caliber plugin (v4, read-only)
+# Caliber plugin (v5, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -7,6 +7,12 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   an Open link to its portal page, its tech specs (parent = that PRD) under it with status and link, and its
   acceptance criteria (`AC-n`) in a collapsed section. Briefs, plans and tech specs without a PRD follow in short lists.
   Header links: the project and the current branch's assure page.
+- **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
+  screen). Colour is derived, Caliber has no per-AC state: red = named in an open conformance finding; green = the spec's
+  delivery is implemented, deployed or verified and none open; grey = not started or unknown (also without a token). A tile's
+  tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
+  full text, sub-items and the open finding titles that name it. The sheet is built with `textContent` from a JSON blob
+  whose `< > &` are escaped.
 - **Rig screen:** only the one PRD the rig matches, with its ACs open. The match scores the rig name (`PR_RIG`) and the
   project folder's branch against each PRD's key and title (lowercase word tokens; `app`, `rig`, `feature` and similar
   are ignored; `pop-ups` also matches `popups`); a tech spec's match counts for its parent. A tie or no hit shows

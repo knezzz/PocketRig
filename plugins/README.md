@@ -9,7 +9,12 @@ code: it runs your command on the host over SSH and renders what the command pri
   anything.mjs      # whatever the tabs run
 ```
 
-First-party plugins live in this repo under `plugins/<id>/` (`artifacts`, `plannotator`, `caliber`).
+First-party plugins live in this repo under `plugins/<id>/`:
+
+- `artifacts`: documents the agent wrote and pages Claude published, from `PR_TRANSCRIPT`.
+- `plannotator`: the plan review Plannotator has open on the host, over Tailscale.
+- `caliber`: the repo's Caliber project (specs by kind, status, each PRD's acceptance criteria), read-only from
+  `.caliber/specs` and the `CLAUDE.md` block. No server calls; live checks and findings are not included.
 
 ## plugin.json
 

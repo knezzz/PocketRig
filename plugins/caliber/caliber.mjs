@@ -282,6 +282,7 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
   const flagged = check?.acs ?? {};
   const meta = [fm.key && `<span class="key">${esc(fm.key)}</span>`, fm.version && `<span>v${esc(fm.version)}</span>`,
     Number.isFinite(st.open_threads) && `<span>${plural(st.open_threads, 'open comment')}</span>`,
+    prUrl(check?.repo, check?.pr) && `<span>${link(prUrl(check.repo, check.pr), `PR #${check.pr}`)}</span>`,
     check?.label && `<span>Check: ${esc(check.label)}</span>`,
     Number.isFinite(check?.open) && !String(check.label ?? '').includes(String(check.open)) && `<span>${plural(check.open, 'open finding')}</span>`].filter(Boolean).join('');
   const idx = STEPS.indexOf(st.delivery);
@@ -362,6 +363,7 @@ export function checkStatus(statusReply, findingsReply) {
   const ch = statusReply?.change;
   const out = {};
   if (typeof ch?.display?.label === 'string') out.label = ch.display.label;
+  if (Number.isInteger(ch?.pr_number)) Object.assign(out, { pr: ch.pr_number, repo: ch.repo });
   const list = findingsReply?.findings;
   if (Array.isArray(list)) {
     out.open = list.length;
@@ -422,6 +424,9 @@ export function httpPost(token, deadline = AbortSignal.timeout(10_000)) {
 
 // ---- the page ---------------------------------------------------------------------------------------------------
 
+/** The rig and agent screens show the one PRD their branch and rig name match; the project screen shows them all. */
+const focused = (screen) => screen === 'rig' || screen === 'agent';
+
 /** What the repo has locally, or null when it is not linked to Caliber. `screen` is PR_SCREEN; `rig` the rig's name. */
 function load({ dir, branch, screen = 'project', rig = '' }) {
   const top = git(dir, 'rev-parse', '--show-toplevel') || dir;
@@ -438,7 +443,7 @@ function load({ dir, branch, screen = 'project', rig = '' }) {
   if (!block && !git(top, 'config', '--local', 'caliber.project') && !specs.length) return null;
   const prds = specs.filter((s) => s.fm.kind === 'prd');
   const techs = specs.filter((s) => s.fm.kind === 'tech_spec');
-  return { top, specs, prds, techs, slug: projectSlug(top, block, specs), match: screen === 'rig' ? matchPrd(prds, techs, { rig, branch }) : null };
+  return { top, specs, prds, techs, slug: projectSlug(top, block, specs), match: focused(screen) ? matchPrd(prds, techs, { rig, branch }) : null };
 }
 
 /** What to ask the server: the slug, the spec keys shown (capped), how many were left out, and the rig's branch check. */
@@ -472,7 +477,7 @@ export function render(opts) {
   if (!specs.length) out += '<p class="note">No specs in <span class="mono">.caliber/specs/</span> yet. Run <span class="mono">/caliber:setup</span> or <span class="mono">update_specs</span> on the host.</p>';
 
   const compact = (list) => list.map((s) => `<div class="line row"><span>${esc(s.fm.title || s.fm.key)}<span class="k" style="margin-left:8px;color:var(--muted)">${esc(s.fm.key)}</span></span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div>`).join('');
-  if (screen === 'rig') {
+  if (focused(screen)) {
     if (m.match.prd) {
       out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true })}`;
     } else {
@@ -608,7 +613,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     };
     const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
     eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, url: `${R}/pop-ups` });
-    eq(got.check, { label: 'Checked, 2 open findings', open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] } });
+    eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] } });
     eq(calls.filter(Array.isArray).every((c) => c[1].project === 'multipluscard'), true);
     eq(calls.find((c) => c[0] === 'list_findings')[1], { project: 'multipluscard', pr_number: 98, status: 'counts_as_open', kind: 'code' });
     eq(calls.find((c) => c[0] === 'get_check_status')[1], { project: 'multipluscard', head_branch: 'feature/pop-ups', head_sha: 'e1ff', base_branch: 'main' });
@@ -700,6 +705,25 @@ detached
     const path0 = process.env.PATH; // `rig` (and git) missing: nothing thrown, no rig data
     process.env.PATH = '/nonexistent';
     try { eq(gather(dir).nodes, null); } finally { process.env.PATH = path0; }
+
+    // agent screen: the agent's own branch (a real worktree) picks its PRD only, and shows the PR
+    const repo = join(dir, 'repo');
+    const g2 = (...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-C', repo, ...a], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${r.stderr}`); };
+    mkdirSync(join(repo, '.caliber', 'specs'), { recursive: true });
+    for (const f of ['pop-ups.md', 'pop-ups-tech.md', 'catalogues.md']) writeFileSync(join(repo, '.caliber', 'specs', f), readFileSync(join(dir, '.caliber', 'specs', f)));
+    writeFileSync(join(repo, 'CLAUDE.md'), readFileSync(join(dir, 'CLAUDE.md')));
+    g2('init', '-q', '-b', 'main'); g2('add', '.'); g2('commit', '-q', '-m', 'x'); g2('worktree', 'add', '-q', '-b', 'feature/pop-ups', join(dir, 'wt'));
+    const wtBranch = git(join(dir, 'wt'), 'branch', '--show-current');
+    eq(wtBranch, 'feature/pop-ups');
+    out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' });
+    has(out, 'Matched on', 'feature/pop-ups', '<details open>', 'technical specification');
+    lacks(out, 'Catalogues', 'class="wh"');
+    eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).keys, ['pop-ups', 'pop-ups-tech']);
+    eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).check.branch, 'feature/pop-ups');
+    out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team', status: got });
+    has(out, '>PR #98</a>', 'Check: Checked, 2 open findings', 'ACs with open findings');
+    has(render({ dir: repo, branch: 'main', screen: 'agent', rig: 'team' }), 'No PRD matches rig <span class="mono">team</span>', 'Catalogues'); // main checkout: no match, compact list
+    eq(render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'project' }).includes('Catalogues'), true); // project keeps all
 
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });

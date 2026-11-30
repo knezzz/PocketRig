@@ -1,4 +1,4 @@
-# Caliber plugin (v6, read-only)
+# Caliber plugin (v7, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -20,7 +20,7 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   as rig name, agent count, running or stopped. No `rig` CLI or a failure: no rig lines, nothing else. With a token,
   each branch's `get_check_status` adds "PR #n" (link to github.com/<repo>/pull/n), the check label and state, and the
   assure link goes to the PR; at most 6 branches are checked and the page says how many were left out.
-- **Rig screen:** only the one PRD the rig matches, with its ACs open. The match scores the rig name (`PR_RIG`) and the
+- **Rig and agent screens:** only the one PRD the rig name and the branch match (on the agent screen the branch is the agent's own: git in `PR_CWD`, so a worktree agent has its own), plus that branch's check, PR link and findings. Only the one PRD the rig matches, with its ACs open. The match scores the rig name (`PR_RIG`) and the
   project folder's branch against each PRD's key and title (lowercase word tokens; `app`, `rig`, `feature` and similar
   are ignored; `pop-ups` also matches `popups`); a tech spec's match counts for its parent. A tie or no hit shows
   "No PRD matches rig …" and lists the PRDs compactly.

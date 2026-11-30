@@ -168,10 +168,14 @@ Map<String, String> pluginEnv(
 
 /// The command that runs [tab] in [plugin]'s folder with [env], and prints its exit code, the tail of its stderr (base64, one
 /// line), then its stdout. Every value is single-quoted: a project path or a session name from the host is data, never a
-/// command. The script limits the plugin itself, with nothing the host must have installed: the command runs as its own
-/// process group, and a watchdog kills the group after [timeout] seconds (exit code 124); its stdout goes through a pipe that
-/// stops at [pluginOutputCap], so a flood ends the writer instead of filling a file; its stderr file is size-limited. The app
-/// also gives up on its side.
+/// command. The script limits the plugin itself, with nothing the host must have beyond `sh`, `ps` and `awk`, and without shell
+/// job control (dash has none without a terminal): a watchdog kills the command and everything it started (walking the process
+/// tree with `ps`) after [timeout] seconds, exit code 124; stdout goes through a pipe read by `dd` (byte by byte, so what it has read is on disk
+/// whenever it is stopped) that stops at the cap, and stderr through one read by `tail -c`, so a flood ends the writer or is dropped
+/// instead of filling a file, and nothing limits how big a file the plugin may write. When the
+/// command ends, the readers get a second to finish and are then closed: a background process the plugin left holding the pipe
+/// does not hold the tab, and what it prints later is lost (so is its stderr, which `tail` writes only at the end). A long-lived server must detach itself (see plugins/README.md).
+/// The app also gives up on its side.
 ///
 /// [locateTranscript] is a shell snippet that prints the agent's log path (the chat's `locateLogScript`): it fills PR_TRANSCRIPT
 /// on the host when the app does not know the path.
@@ -182,30 +186,35 @@ String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env,
   final exports = [for (final e in env.entries) 'export ${e.key}=${paths.contains(e.key) ? shellDir(e.value) : shQuote(e.value)}'].join('; ');
   final run = shQuote(tab.run ?? 'true');
   return 'sh -c ${shQuote('''
+# kt SIGNAL PID: the signal to PID's descendants, then PID.
+kt() { for c in \$(ps -A -o pid= -o ppid= 2>/dev/null | awk -v p="\$2" '\$2==p{print \$1}'); do kt "\$1" "\$c"; done; kill -"\$1" "\$2" 2>/dev/null; }
 d=\$(mktemp -d) || exit 1
-mkfifo "\$d/f" || exit 1
-set -m
-head -c $pluginOutputCap <"\$d/f" >"\$d/o" &
+mkfifo "\$d/f" "\$d/g" || exit 1
+dd bs=1 count=$pluginOutputCap <"\$d/f" >"\$d/o" 2>/dev/null &
 hd=\$!
+tail -c 1500 <"\$d/g" >"\$d/e" &
+td=\$!
 (
-  ulimit -f 4096 2>/dev/null
   cd ${shQuote(plugin.dir)} || exit 127
   $exports
   ${locateTranscript == null ? '' : '[ -n "\$PR_TRANSCRIPT" ] || export PR_TRANSCRIPT=\$( $locateTranscript )'}
   exec sh -c $run
-) >"\$d/f" 2>"\$d/e" </dev/null &
+) >"\$d/f" 2>"\$d/g" </dev/null &
 pid=\$!
-( sleep $timeout; : >"\$d/t"; kill -TERM -- -\$pid; sleep 1; kill -KILL -- -\$pid ) >/dev/null 2>&1 </dev/null &
+( sleep $timeout; : >"\$d/t"; kt TERM \$pid; sleep 1; kt KILL \$pid ) >/dev/null 2>&1 </dev/null &
 wd=\$!
 wait \$pid
 c=\$?
 kill \$wd >/dev/null 2>&1
-wait \$hd 2>/dev/null
+i=0
+while [ \$i -lt 10 ] && { kill -0 \$hd 2>/dev/null || kill -0 \$td 2>/dev/null; }; do sleep 0.1; i=\$((i+1)); done
+kill \$hd \$td 2>/dev/null
+wait \$hd \$td 2>/dev/null
 [ -e "\$d/t" ] && c=124
 # A writer stopped by the full pipe (SIGPIPE, or EPIPE where SIGPIPE is ignored) was not wrong: its output is cut at the cap.
 [ \$c != 124 ] && [ "\$(wc -c <"\$d/o")" -ge $pluginOutputCap ] && c=0
 echo \$c
-tail -c 1500 "\$d/e" | base64 | tr -d '\\n'
+base64 <"\$d/e" | tr -d '\\n'
 echo
 cat "\$d/o"
 rm -rf "\$d"''')}';

@@ -155,9 +155,41 @@ void main() {
       expect(flood.text.length, pluginOutputCap);
       expect(took3, lessThan(const Duration(seconds: 8)), reason: 'yes never ends by itself: the full pipe stopped it');
 
-      final (errFlood, took4) = await go('yes >&2');
-      expect(errFlood.ok, isFalse);
-      expect(took4, lessThan(const Duration(seconds: 8)), reason: 'stderr is size-limited too');
+      // A stderr flood is read and dropped (only its last lines are kept), never stored: it runs until the timeout.
+      final (errFlood, took4) = await go('yes >&2', timeout: 1);
+      expect(errFlood.error, contains('Timed out'));
+      expect(took4, lessThan(const Duration(seconds: 8)));
+
+      // A file bigger than 4 MB is the plugin's own business (no ulimit kills it).
+      final (bigFile, _) = await go('head -c 6000000 /dev/zero > big.bin; echo done');
+      expect(bigFile.ok, isTrue, reason: bigFile.error);
+      expect(bigFile.text.trim(), 'done');
+      expect(File('${tmp.path}/big.bin').lengthSync(), 6000000);
+    });
+
+    test('a background process the plugin leaves holding stdout does not hold the tab, under bash and under dash', () async {
+      // dash has no job control without a terminal: the script must not depend on it.
+      final shim = Directory('${tmp.path}/dashbin')..createSync();
+      Link('${shim.path}/sh').createSync('/bin/dash');
+      for (final (name, runner, env) in <(String, String, Map<String, String>)>[
+        ('bash', '/bin/bash', {}),
+        ('dash', '/bin/dash', {'PATH': '${shim.path}:${Platform.environment['PATH']}'}),
+      ]) {
+        const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.url);
+        for (final (run, expected) in [('sleep 30 & echo http://x/', 'http://x/\n'), ('sleep 60', null)]) {
+          final t = PluginTab(id: tab.id, title: tab.title, on: tab.on, render: tab.render, run: run);
+          final t0 = DateTime.now();
+          final r = await Process.run(runner, ['-c', pluginRunCommand(plugin, t, {}, timeout: 2)], environment: env);
+          final out = parsePluginOutput(r.stdout as String);
+          expect(DateTime.now().difference(t0), lessThan(const Duration(seconds: 10)), reason: '$name: $run');
+          if (expected != null) {
+            expect(out.ok, isTrue, reason: '$name: ${out.error}');
+            expect(out.text, expected, reason: name);
+          } else {
+            expect(out.error, contains('Timed out'), reason: name);
+          }
+        }
+      }
     });
 
     test('a host that cannot connect is an error in the tab, not an exception', () async {

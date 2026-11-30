@@ -46,7 +46,12 @@ First-party plugins live in this repo under `plugins/<id>/`:
 - **Environment** (unset values are empty, all shell-quoted): `PR_HOST` (host name), `PR_SCREEN`
   (`agent|rig|project|host`), `PR_RIG`, `PR_PROJECT` (project path), `PR_CWD` (the agent's working directory),
   `PR_SESSION` (seat session name or loose-agent id), `PR_TRANSCRIPT` (the agent's transcript path, when the app knows it).
-- **Limits:** 20 s timeout, 256 KB of output.
+- **Limits:** 20 s timeout, 256 KB of output. After 20 s the command and everything it started are killed. A file the
+  command writes is not limited.
+- **Long-lived servers detach themselves.** When your command exits, anything it left running that still holds its
+  stdout or stderr no longer holds the tab: the tab shows what was printed by then and the rest is lost. A server must
+  start itself detached with its own redirects, e.g. `nohup node server.mjs >server.log 2>&1 </dev/null &` (or `setsid`
+  where the host has it), then print its address and exit.
 - **Result:** exit code 0 and stdout is rendered. Empty stdout shows "Nothing here yet". Exit code other than 0 shows
   the last lines of stderr as the error, so put the reason there ("No plan review is open").
 - Use Node 22 with no dependencies (like `host/watcher`), or any command the host has.

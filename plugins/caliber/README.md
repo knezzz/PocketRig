@@ -18,10 +18,10 @@ Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.cali
 
 ## Server access (read-only token)
 
-Save a read-only token from the Caliber portal at `~/.config/pocketrig/caliber-token` (`chmod 600`). The plugin reads
-that file and nothing else (never `~/.claude.json`).
+The person adds a read-only Caliber token in Settings > Plugins > Caliber (manifest `secret`). The app passes the file as
+`PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
-- Missing: the local page plus a muted line asking for the token. Group/world readable: the file is not used and the
+- Missing or empty: the local page plus a muted line asking for the token. Group/world readable: the file is not used and the
   page says so.
 - Present: it calls `https://app.caliberhq.io/mcp` (Streamable HTTP JSON-RPC: `initialize`, `tools/list`, `tools/call`)
   with `Authorization: Bearer <token>`. In code only `list_comments` and `read_spec` can ever be sent, each only if

@@ -1,12 +1,12 @@
 // Caliber tab: what a repo has locally of its Caliber project, read-only, as an HTML page styled like the app.
 // No network, no tokens. Reads the `<!-- caliber:start -->` block in CLAUDE.md / AGENTS.md (or
-// `git config --local caliber.project`), `.caliber/specs/*.md`, and, with ~/.config/pocketrig/caliber-token, the read-only token file (comments and progress).
+// `git config --local caliber.project`), `.caliber/specs/*.md`, and, with the plugin secret (PR_SECRET_FILE), the (comments and progress).
 // Node 22, no dependencies.
 //   node caliber.mjs              run as the tab (env PR_SCREEN, PR_CWD, PR_PROJECT, PR_RIG)
 //   node caliber.mjs --self-test  check against a generated fixture
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, statSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -149,17 +149,17 @@ ${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria 
 </section>`;
 }
 
-const TOKEN_FILE = join(homedir(), '.config', 'pocketrig', 'caliber-token');
 const MCP = 'https://app.caliberhq.io/mcp';
 // The only tools this file ever sends; every one is a read.
 const READ_TOOLS = new Set(['list_comments', 'read_spec']);
 
 /** The token, or {note}: 'missing' (no file) or 'perms' (group/world readable: not used). */
-export function readToken(file = TOKEN_FILE) {
+export function readToken(file = process.env.PR_SECRET_FILE) {
+  if (!file) return { note: 'missing' };
   let st;
   try { st = statSync(file); } catch { return { note: 'missing' }; }
   if (st.mode & 0o077) return { note: 'perms' };
-  try { return { token: readFileSync(file, 'utf8').trim() }; } catch { return { note: 'missing' }; }
+  try { return { token: readFileSync(file, 'utf8').trim() || undefined, note: 'missing' }; } catch { return { note: 'missing' }; }
 }
 
 /** The JSON a tools/call result carries: structuredContent, else the first text part parsed. */
@@ -284,8 +284,8 @@ export function render({ dir, branch, screen = 'project', rig = '', status = nul
       if (of.length) out += `<h2>${esc(label)}</h2>${compact(of)}`;
     }
   }
-  const notes = { missing: `Add a Caliber token to show comments and progress (<span class="mono">~/.config/pocketrig/caliber-token</span>, read-only, mode 600)`,
-    perms: 'Caliber token file is readable by others, so it is not used. Run <span class="mono">chmod 600 ~/.config/pocketrig/caliber-token</span>',
+  const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber',
+    perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
   else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}</p>`;
@@ -376,9 +376,11 @@ Cites login AC-3 in prose, not a criterion line.
     writeFileSync(join(dir, 'tok'), ' abc\n', { mode: 0o644 });
     eq(readToken(join(dir, 'tok')), { note: 'perms' });
     chmodSync(join(dir, 'tok'), 0o600);
-    eq(readToken(join(dir, 'tok')), { token: 'abc' });
+    eq(readToken(join(dir, 'tok')).token, 'abc');
+    writeFileSync(join(dir, 'empty'), '\n', { mode: 0o600 });
+    eq(readToken(join(dir, 'empty')).token, undefined);
 
-    has(render({ dir, branch: 'x', note: 'missing' }), 'Add a Caliber token', 'caliber-token');
+    has(render({ dir, branch: 'x', note: 'missing' }), 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber');
     has(render({ dir, branch: 'x', note: 'perms' }), 'readable by others');
     has(render({ dir, branch: 'x', note: 'unreachable' }), 'Caliber unreachable');
     out = render({ dir, branch: 'x', status: got });

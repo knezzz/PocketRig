@@ -11,6 +11,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/needs_you.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/inbox/answering.dart' show PendingAsk, askOf;
 
 import 'golden/fixtures.dart';
 
@@ -166,6 +167,27 @@ void main() {
     final a = PermissionAsk.fromScreen(claudeBash(['git push origin main'], opt2: "Yes, and don't ask again for this command (p)"))!;
     expect(a.detail, 'git push origin main');
     expect(a.alwaysScope, isNull);
+  });
+
+  test('an MCP call in the log is the screen\'s \'Tool use\' dialog: github - delete_repository(repo: prod) (MCP)', () {
+    const mcp = {'type': 'tool_use', 'id': 't5', 'name': 'mcp__github__delete_repository', 'input': {'repo': 'prod'}};
+    final log = PermissionAsk.fromLog([_log([mcp])])!;
+    expect((log.tool, log.detail), ('github - delete_repository', 'github - delete_repository(repo: prod) (MCP)'));
+    final screen = PermissionAsk.fromScreen(mcpDialog())!;
+    expect(screen.matchesLog(log), isTrue, reason: 'the normalised name, and the tool\'s description line after it');
+    const other = {'type': 'tool_use', 'id': 't6', 'name': 'mcp__github__delete_repository', 'input': {'repo': 'staging'}};
+    expect(screen.matchesLog(PermissionAsk.fromLog([_log([other])])!), isFalse, reason: 'another repo is another call');
+    expect(log.question('lead'), 'Allow lead to use github - delete_repository?');
+  });
+
+  test('the inbox card says to open the terminal for a permission_prompt the feed has not described, not the log\'s earlier call', () {
+    final seat = Seat(rigId: 'r', logicalId: 'lead', needsInput: true, needsInputReason: 'permission_prompt');
+    final lagging = PendingAsk.fromLines([_log([bash])]); // the log still shows the call before
+    expect(lagging!.call, isNotNull);
+    expect(askOf(seat, lagging).detail, 'Needs approval, open its terminal');
+    seat.askTool = 'Bash';
+    seat.askDetail = 'git status';
+    expect(askOf(seat, lagging).detail, 'git status', reason: 'once the feed has described it');
   });
 
   test('option 2 that wraps onto the next line is read whole: the scope is not cut to its first words', () {

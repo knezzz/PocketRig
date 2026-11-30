@@ -95,8 +95,9 @@ class PendingAsk {
 /// menu is up.
 PermissionAsk askOf(Seat seat, PendingAsk? pending) {
   final ask = PermissionAsk.from(seat);
-  // The feed read the screen, the authority: the log can lag a sync behind and show the call before.
-  if (seat.askDetail != null) return ask;
+  // A bare permission_prompt is the feed's to describe: it sets the detail when the log's call is the one on the screen. Without
+  // it the log's newest unfinished call can be the earlier one (it lags a sync behind), so the card says to open the terminal.
+  if (seat.needsInputReason == 'permission_prompt') return ask;
   final call = pending?.call;
   final cmd = pending?.command;
   if (call == null || cmd == null || !ask.isPermission) return ask;

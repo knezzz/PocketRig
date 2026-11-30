@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../chat/transcript.dart';
@@ -126,6 +128,13 @@ class PermissionAsk {
   static PermissionAsk? fromLog(List<String> lines) {
     if (lines.isEmpty) return null;
     final c = (ChatTranscript()..addAll(lines)).items.whereType<ToolCall>().lastOrNull;
+    // An MCP call is `mcp__github__delete_repository`; the dialog shows it as `github - delete_repository(repo: prod) (MCP)`.
+    if (c != null && !c.done && c.name.startsWith('mcp__')) {
+      final parts = c.name.split('__');
+      final label = parts.length < 3 ? c.name : '${parts[1]} - ${parts.sublist(2).join('__')}';
+      final args = [for (final e in c.input.entries) '${e.key}: ${e.value is String ? e.value : jsonEncode(e.value)}'].join(', ');
+      return PermissionAsk(tool: label, detail: '$label($args) (MCP)', permission: true);
+    }
     final d = c == null || c.done || c.name == 'AskUserQuestion' ? null : toolCallTarget(c);
     final why = switch (c?.input['description']) { final String v when v.trim().isNotEmpty => v.trim(), _ => null };
     return d == null ? null : PermissionAsk(tool: c!.name, detail: d, permission: true, why: why);
@@ -208,6 +217,8 @@ class PermissionAsk {
     String n(String x) => x.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (tool != null && tool != log.tool) return false;
     final screen = n(detail), call = n(log.detail);
+    // An MCP call: the screen may add the tool's own description after it.
+    if (call.endsWith(' (MCP)')) return screen == call || screen.startsWith('$call ');
     if (tool == 'Bash' || log.tool == 'Bash') return screen == call || (log.why != null && screen == n('$call ${log.why}'));
     return screen.isNotEmpty && (call == screen || call.endsWith('/$screen'));
   }

@@ -94,9 +94,10 @@ void main() {
     final store = await setUpFeed(tester);
     await tester.pumpWidget(MaterialApp(home: phone(store, PanelsStrip(seat: lead), root: true)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Subagents 1 · Shells 1'), findsOneWidget, reason: 'no files or images: the strip shows for these alone');
+    expect(find.bySemanticsLabel('1 subagent'), findsOneWidget, reason: 'no files or images: the strip shows for these alone, a chip each');
+    expect(find.bySemanticsLabel('1 shell'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Subagents 1 · Shells 1'));
+    await tester.tap(find.bySemanticsLabel('1 subagent'));
     await tester.pumpAndSettle();
     expect(find.text('Subagents 1'), findsOneWidget);
     expect(find.text('Shells 1'), findsOneWidget);

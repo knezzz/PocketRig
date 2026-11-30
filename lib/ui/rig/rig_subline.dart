@@ -53,18 +53,15 @@ class _RigSubLineState extends State<RigSubLine> {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final host = AppScope.of(context).active;
     final cwd = RigWithSeats(widget.rig, widget.seats).primaryCwd;
     // Agents that are up, as the Rigs home tally and the tiles count them, so the line reads the same in every view.
     final agents = widget.seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     final renamed = host?.rigNames[widget.rig.name] != null;
-    final muted = mono(context, size: 12, color: k.muted);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-      child: ValueListenableBuilder<GitStatus?>(
+    final muted = headerSubLineStyle(context);
+    return ValueListenableBuilder<GitStatus?>(
         valueListenable: _feed ?? ValueNotifier<GitStatus?>(null),
-        builder: (context, git, _) => Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        builder: (context, git, _) => HeaderSubLine(children: [
           Text([widget.projectName, if (renamed) widget.rig.name].join(' · '), style: muted),
           if (host != null) hostOverline(host, muted),
           if (git != null && git.branch != null)
@@ -74,10 +71,23 @@ class _RigSubLineState extends State<RigSubLine> {
           Text('$agents ${agents == 1 ? 'agent' : 'agents'}', style: muted),
           if (widget.rig.status != 'running') RigStatusLine(widget.rig),
         ]),
-      ),
     );
   }
 }
+
+/// The muted line under a page title in the header (the rig's, the project's): left-aligned, wrapping, 12 mono.
+class HeaderSubLine extends StatelessWidget {
+  const HeaderSubLine({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
+        child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: children),
+      );
+}
+
+TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: 12, color: Tokens.of(context).muted);
 
 /// The branch and what is on it: the chip, ↑↓, N changed (these open the folder status sheet), then the PR with its checks
 /// as one unit (it opens the PR in the browser). No PR is not an error: nothing is said.

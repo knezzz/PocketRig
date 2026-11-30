@@ -28,7 +28,10 @@ import 'project_files.dart' show ProjectFilesScreen;
 import 'seat_leaf.dart' show SeatLeaf;
 import 'plugin_tab.dart';
 import 'tab_strip.dart';
-import 'rig/overview_tab.dart' show CountTile;
+import 'rig/overview_tab.dart' show CountTile, SectionLink;
+import 'rig/rig_subline.dart' show HeaderSubLine, headerSubLineStyle;
+import 'app_icon.dart';
+import 'host_color.dart' show hostOverline;
 import 'project_actions.dart';
 import 'project_tally.dart';
 import 'status_shape.dart';
@@ -410,20 +413,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
         if (!main) ('Delete worktree…', Icons.delete_outline, () => _removeWorktree(w)),
       ]));
 
-  /// A section label with a link that jumps to another tab ("All agents ›").
-  Widget _labelWithJump(String text, String link, int tab) => Row(children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
-          ),
-        ),
-        TextButton(
-          onPressed: () => setState(() => _tab = tab),
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-          child: Text('$link ›'),
-        ),
-      ]);
+  /// A section label with a link that jumps to another tab ("All agents ›"), the link the rig's sections use.
+  Widget _labelWithJump(String text, String link, int tab) =>
+      SectionLabel(text, trailing: SectionLink('$link ›', () => setState(() => _tab = tab)));
 
   /// A daemon action item addressed to the person. It opens the seat that asked, as the Inbox card does; with no
   /// asker there is nobody to open, so the row has no Answer and no tap.
@@ -665,7 +657,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           ];
           final shellsTab = <Widget>[
             ...err,
-            SectionLabel('Shells · ${shells.length}', height: 32),
+            SectionLabel('Shells · ${shells.length}'),
             if (shells.isEmpty)
               Text('No shells running here.', style: TextStyle(color: k.muted))
             else
@@ -693,7 +685,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             ...err,
             if (waiting.isNotEmpty) ...[
               SectionLabel('Needs you · ${waiting.length}',
-                  height: 32, leading: const StatusShape(Status.needsYou, size: 8, semantics: false)),
+                  leading: const StatusShape(Status.needsYou, size: 8, semantics: false)),
               BorderedList(borderColor: k.accent, children: waiting),
               const SizedBox(height: 22),
             ],
@@ -731,7 +723,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             ],
             if (prs.isNotEmpty) ...[
               const SizedBox(height: 22),
-              SectionLabel('Pull requests · latest ${prs.length}', height: 32),
+              SectionLabel('Pull requests · latest ${prs.length}'),
               BorderedList(children: [
                 for (final pr in prs)
                   RowTile(
@@ -746,7 +738,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ]),
             ],
             const SizedBox(height: 22),
-            const SectionLabel('Project', height: 32),
+            const SectionLabel('Project'),
             BorderedList(children: [
               RowTile(
                 minHeight: 52,
@@ -787,14 +779,14 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           final agents = <Widget>[
             ...err,
             if (order.isNotEmpty) ...[
-              SectionLabel('Agents · ${order.length}', height: 32),
+              SectionLabel('Agents · ${order.length}'),
               Padding(
                 padding: const EdgeInsets.only(bottom: 22),
                 child: BorderedList(children: [for (final e in order) e.$3]),
               ),
             ],
             if (running.isNotEmpty) ...[
-              SectionLabel('Rigs · ${running.length}', height: 32),
+              SectionLabel('Rigs · ${running.length}'),
               Padding(
                 padding: const EdgeInsets.only(bottom: 22),
                 child: BorderedList(children: [for (final r in running) rigRow(r, withSeats: false)]),
@@ -803,7 +795,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             if (order.isEmpty && running.isEmpty && stopped.isEmpty)
               Text('Nothing running here.', style: TextStyle(color: k.muted)),
             if (stopped.isNotEmpty) ...[
-              SectionLabel('Stopped · ${stopped.length}', height: 32),
+              SectionLabel('Stopped · ${stopped.length}'),
               BorderedList(children: [
                 for (final r in stopped)
                   RowTile(
@@ -830,7 +822,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           ];
           final worktreeTab = <Widget>[
             ...err,
-            const SectionLabel('By worktree', height: 32),
+            const SectionLabel('By worktree'),
             for (final g in groups) Padding(padding: const EdgeInsets.only(bottom: 14), child: g),
             // The one New worktree button: a dashed row at the end of the list, as Add project folder is in the sidebar.
             // NavRow keeps the sidebar's side inset; here its dashed edges are the cards' edges above.
@@ -852,7 +844,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           ];
           final specs = <Widget>[
             ...err,
-            SectionLabel('Rig specs${_specs == null ? '' : ' · ${specGroups.length}'}', height: 32),
+            SectionLabel('Rig specs${_specs == null ? '' : ' · ${specGroups.length}'}'),
             if (_specError != null) ErrorBanner(_specError!, margin: const EdgeInsets.only(bottom: 8)),
             if (_specs == null && _specError == null)
               const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
@@ -911,40 +903,36 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
 
           return Column(children: [
             PageHeader(
-              inColumn: true,
-              host: host,
+              // The folder, in the colour of what runs in it, as the sidebar shows it; under the title the rig page's muted line.
+              titleIcon: Builder(builder: (context) {
+                final tally = SeatTally(host, _rigs, loose, project: _project);
+                return AppIcon(AppIconKind.folder, size: 22, color: folderColor(k, needs: tally.needs, working: tally.working));
+              }),
               title: _name,
-              subtitle: Text(
-                  [
-                    displayPath(widget.path),
-                    if (worktrees.isNotEmpty) countOf(worktrees.length, 'worktree'),
-                  ].join(' · '),
-                  style: mono(context),
-                  overflow: TextOverflow.ellipsis),
               actions: [
                 IconButton(
                   tooltip: 'Project options',
-                  icon: const Icon(Icons.more_horiz, size: 22),
+                  icon: const Icon(Icons.more_horiz),
                   onPressed: _projectMenu,
                 ),
               ],
-              // The built-in views are 0-4 (Shells only while there are some); the host's plugin tabs follow, from 5. With plugin
-              // tabs the strip scrolls sideways; without, it is the usual Segmented.
-              bottom: plugins.isEmpty
-                  ? Segmented<int>(
-                      values: values,
-                      labels: labels,
-                      selected: shown,
-                      onChanged: (i) => setState(() => _tab = i),
-                      semanticLabel: 'Project views',
-                    )
-                  : TabStrip<int>(
-                      values: values,
-                      labels: labels,
-                      selected: shown,
-                      onChanged: (i) => setState(() => _tab = i),
-                      semanticLabel: 'Project views',
-                    ),
+              // Under the title row, across the whole width: path · host · N worktrees; then the tabs, as on the rig page. The
+              // built-in views are 0-4 (Shells only while there are some); the host's plugin tabs follow, from 5.
+              bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                HeaderSubLine(children: [
+                  Text(displayPath(widget.path), style: headerSubLineStyle(context)),
+                  if (host != null) hostOverline(host, headerSubLineStyle(context)),
+                  if (worktrees.isNotEmpty) Text(countOf(worktrees.length, 'worktree'), style: headerSubLineStyle(context)),
+                ]),
+                TabStrip<int>(
+                  values: values,
+                  labels: labels,
+                  selected: shown,
+                  onChanged: (i) => setState(() => _tab = i),
+                  semanticLabel: 'Project views',
+                  flush: true,
+                ),
+              ]),
             ),
             Expanded(
               child: plugin != null && activeHost != null
@@ -953,7 +941,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       host: activeHost,
                       item: plugin,
                       env: projectPluginEnv(activeHost, _absPath ?? widget.path))
-                  : PageColumn(child: SafeArea(
+                  : PageColumn(alignment: Alignment.topLeft, child: SafeArea(
                 top: false,
                 child: RefreshIndicator(
                 onRefresh: () async {
@@ -964,7 +952,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ]);
                 },
                 child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                     children: [overview, agents, worktreeTab, specs, shellsTab][shown]),
               ),
               )),

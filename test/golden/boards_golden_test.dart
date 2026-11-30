@@ -25,7 +25,8 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel, Segmented;
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
@@ -82,7 +83,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 /// Switches the project's tab in both the light and the dark scenario.
 Future<void> _tabs(WidgetTester tester, String label) async {
-  final tabs = find.descendant(of: find.byType(Segmented<int>), matching: find.text(label));
+  final tabs = find.descendant(of: find.byType(TabStrip<int>), matching: find.text(label));
   for (var i = 0; i < tabs.evaluate().length; i++) {
     await tester.tap(tabs.at(i));
   }

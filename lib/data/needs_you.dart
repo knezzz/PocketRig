@@ -152,7 +152,8 @@ class PermissionAsk {
           text.add(lines[i]);
         }
         final m = RegExp(r"don't ask again for (.+?)(?:\s+in\s+\S+)?$").firstMatch(text.join(' '));
-        if (m != null) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
+        // "this command" is no rule to name: nothing is shown for it.
+        if (m != null && !RegExp(r'^this\b').hasMatch(m.group(1)!)) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
       }
     }
     // The header that opens the request: Claude's (`Bash command`, `Edit file`…) or Codex's question above its command. Without
@@ -165,16 +166,22 @@ class PermissionAsk {
     if (q < 0) return null;
     final end = lines[q].endsWith('?') && !header.hasMatch(lines[q]) ? q : q + 1; // the question closes Claude's request
     // Walk up from the question and stay inside the live dialog: an answered dialog, its output or another question above is a
-    // different request, so the first option line, line ending in '?' or tool marker (⏺ ⎿) ends the search with no ask.
+    // different request, so the first option line, line ending in '?' or tool marker (⏺ ⎿) ends the walk. The header is the
+    // TOPMOST one in that block (Claude's is the block's first line): a header word inside the command (a heredoc line
+    // 'Fetch') is part of the command, not a header. When the walk ended at such a line, the header must open the block (a
+    // blank line, the box's border, above it), or the lines above it could be the middle of a command: no ask.
     var h = -1;
+    var stopped = false;
     for (var i = end - 1; i >= 0 && i >= end - 80; i--) {
       final l = lines[i];
       if (header.hasMatch(l)) {
         h = i;
+      } else if (option.hasMatch(l) || l.endsWith('?') || l.startsWith('⏺') || l.startsWith('⎿')) {
+        stopped = true;
         break;
       }
-      if (option.hasMatch(l) || l.endsWith('?') || l.startsWith('⏺') || l.startsWith('⎿')) return null;
     }
+    if (h > 0 && lines[h - 1].isNotEmpty && (stopped || end > 80)) return null;
     if (h < 0) return null;
     final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
     if (body.isEmpty) return null;

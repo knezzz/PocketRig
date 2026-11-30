@@ -113,7 +113,7 @@ class _HostPluginsState extends State<_HostPlugins> {
                 SelectableText(pluginSummary(p), style: mono(ctx)),
               const SizedBox(height: 16),
               if (p.git || canCatalog) ...[
-                OutlinedButton(onPressed: () => Navigator.pop(ctx, 'update'), style: sheetAction, child: Text(p.git ? 'Update (git pull)' : 'Update from the app')),
+                OutlinedButton(onPressed: () => Navigator.pop(ctx, 'update'), style: sheetAction, child: Text(p.git ? 'Check for update…' : 'Update from the app')),
                 const SizedBox(height: 8),
               ],
               FilledButton(
@@ -129,15 +129,36 @@ class _HostPluginsState extends State<_HostPlugins> {
       ),
     );
     if (!mounted || act == null) return;
-    if (act == 'update') {
-      await _do(
-          () async => p.git ? await updateGitPlugin(host, p) : await installCatalogPlugin(host, _catalog!.firstWhere((c) => c.id == p.id), update: true),
-          '${p.title} updated');
+    if (act == 'update' && p.git) {
+      await _updateFromGit(p);
+    } else if (act == 'update') {
+      await _do(() => installCatalogPlugin(host, _catalog!.firstWhere((c) => c.id == p.id), update: true), '${p.title} updated');
     } else if (act == 'remove') {
       final ok = await confirmSheet(context,
           title: 'Remove ${p.title}?', body: 'Deletes ${p.dir} on ${host.name}. Nothing else is touched.', action: 'Remove');
       if (ok && mounted) await _do(() => removePlugin(host, p), '${p.title} removed');
     }
+  }
+
+  /// Fetches, shows what the update would change and run, and applies it only when the person agrees.
+  Future<void> _updateFromGit(Plugin p) async {
+    setState(() => _busy = true);
+    GitUpdate? update;
+    try {
+      update = await fetchGitUpdate(host, p);
+      if (update == null && mounted) toast(context, '${p.title} is up to date', kind: ToastKind.info);
+    } catch (e) {
+      if (mounted) toast(context, e is OpenRigException ? e.message : '$e', kind: ToastKind.problem);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (update == null || !mounted) return;
+    final ok = await confirmSheet(context,
+        title: 'Update ${update.next.title}?',
+        body: 'After the update its tabs run these commands on ${host.name}, as you:\n\n${pluginSummary(update.next)}\n\nChanged files:\n${update.stat}',
+        action: 'Update',
+        destructive: false);
+    if (ok && mounted) await _do(() => applyGitUpdate(update!), '${p.title} updated');
   }
 
   Future<void> _installFromCatalog() async {

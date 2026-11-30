@@ -116,16 +116,53 @@ Future<void> acceptCandidate(GitCandidate c) => SshExec.use(c.host, (ssh) async 
 Future<void> discardCandidate(GitCandidate c) =>
     SshExec.use(c.host, (ssh) => ssh.run('rm -rf -- $_base/${c.tmp}')).then((_) {}, onError: (_) {});
 
-/// `git pull` in a git-installed plugin's folder.
-Future<String> updateGitPlugin(Host host, Plugin p) => SshExec.use(host, (ssh) async {
+/// What a git-installed plugin's remote has that the host's copy does not, fetched but not applied: nothing has changed in the
+/// plugin's folder yet (a fetch only stores objects), so nothing new can run until [applyGitUpdate].
+class GitUpdate {
+  const GitUpdate(this.host, this.plugin, this.next, this.sha, this.stat);
+  final Host host;
+  final Plugin plugin;
+
+  /// The manifest as the update has it: what the person is shown to confirm.
+  final Plugin next;
+
+  /// The commit fetched, which is what gets applied (not whatever the remote says later).
+  final String sha;
+
+  /// `git diff --stat HEAD..FETCH_HEAD`.
+  final String stat;
+}
+
+/// Fetches [p]'s remote and reads what it would change. Null when there is nothing new. Throws with git's words when the fetch
+/// fails, or when the new `plugin.json` is unusable or has another id.
+Future<GitUpdate?> fetchGitUpdate(Host host, Plugin p) => SshExec.use(host, (ssh) async {
       _checkId(p.id);
-      final out = await ssh
-          .runLogin('sh -c ${shQuote('cd $_base/${p.id} && GIT_TERMINAL_PROMPT=0 git pull --ff-only 2>&1 && echo pocketrig-pulled')}')
-          .timeout(const Duration(seconds: 120));
-      if (!out.contains('pocketrig-pulled')) {
-        throw OpenRigException('git: ${out.trim().split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ?? 'pull failed'}');
+      final dir = '$_base/${p.id}';
+      Future<String> login(String script) => ssh.runLogin('sh -c ${shQuote(script)}').timeout(const Duration(seconds: 120));
+      final out = await login('cd $dir && GIT_TERMINAL_PROMPT=0 git fetch 2>&1 && echo pocketrig-fetched');
+      if (!out.contains('pocketrig-fetched')) {
+        throw OpenRigException('git: ${out.trim().split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ?? 'fetch failed'}');
       }
-      return out;
+      final shas = (await login('cd $dir && git rev-parse HEAD FETCH_HEAD')).trim().split('\n');
+      if (shas.length != 2 || !shas.every((x) => RegExp(r'^[0-9a-f]{40,64}$').hasMatch(x))) throw OpenRigException('git gave no commit to update to.');
+      if (shas[0] == shas[1]) return null;
+      final text = await login('cd $dir && git show FETCH_HEAD:plugin.json 2>/dev/null | head -c 65536');
+      final next = parsePlugin(p.dir, text, checkFolder: false);
+      if (next.broken) throw OpenRigException('The update\'s plugin.json is unusable: ${next.problem}.');
+      if (next.id != p.id) throw OpenRigException('The update changes the plugin id to "${next.id}"; install it as a new plugin instead.');
+      final stat = await login('cd $dir && git diff --stat HEAD..FETCH_HEAD | tail -n 40');
+      return GitUpdate(host, p, next, shas[1], stat.trim());
+    });
+
+/// Moves the plugin to the commit the person reviewed, fast-forward only. Declining is simply not calling this: HEAD is untouched.
+Future<void> applyGitUpdate(GitUpdate u) => SshExec.use(u.host, (ssh) async {
+      _checkId(u.plugin.id);
+      final out = await ssh
+          .runLogin('sh -c ${shQuote('cd $_base/${u.plugin.id} && git merge --ff-only ${u.sha} 2>&1 && echo pocketrig-merged')}')
+          .timeout(const Duration(seconds: 120));
+      if (!out.contains('pocketrig-merged')) {
+        throw OpenRigException('git: ${out.trim().split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ?? 'merge failed'}');
+      }
     });
 
 /// Deletes [p]'s folder on [host]. The id is checked to be one plain name first: it is part of a `rm -rf`.

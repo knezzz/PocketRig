@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
-    expect(find.text('Update (git pull)'), findsNothing, reason: 'a dropped folder has no source to update from');
+    expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
     await tester.tap(find.text('Remove…'));
     await tester.pumpAndSettle();
     expect(find.text('Remove Beta?'), findsOneWidget);
@@ -182,14 +182,37 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a plugin that came from git can be updated with a pull', (tester) async {
+  testWidgets('updating a git plugin fetches, shows what it would run and change, and merges only after Update; Cancel leaves it', (tester) async {
     listing = '@@/p/alpha\n##git\n${_manifest('alpha', 'Alpha')}\n';
-    await open(tester, answer: (c) => c.contains('git pull') ? 'pocketrig-pulled' : '');
+    final old = 'a' * 40, fresh = 'b' * 40;
+    await open(tester, answer: (c) {
+      if (c.contains('git fetch')) return 'pocketrig-fetched';
+      if (c.contains('rev-parse')) return '$old\n$fresh\n';
+      if (c.contains('git show')) return _manifest('alpha', 'Alpha').replaceAll('run-alpha --secret-flag', 'run-alpha --new-flag');
+      if (c.contains('diff --stat')) return ' evil.mjs | 40 +++++\n 1 file changed\n';
+      return c.contains('git merge') ? 'pocketrig-merged' : '';
+    });
     await tester.tap(find.text('Alpha').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Update (git pull)'));
+    await tester.tap(find.text('Check for update…'));
     await tester.pumpAndSettle();
-    expect(ran.any((c) => c.contains('git pull --ff-only') && c.contains('plugins/alpha')), isTrue);
+    expect(find.text('Update Alpha?'), findsOneWidget);
+    expect(find.textContaining('run-alpha --new-flag'), findsOneWidget, reason: 'the command it would run after the update');
+    expect(find.textContaining('evil.mjs'), findsOneWidget, reason: 'the changed files');
+    expect(ran.where((c) => c.contains('git merge') || c.contains('git pull')), isEmpty, reason: 'nothing applied before the person agrees');
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(ran.where((c) => c.contains('git merge') || c.contains('git pull')), isEmpty, reason: 'declined: HEAD stays');
+
+    await tester.tap(find.text('Alpha').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check for update…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Update'));
+    await tester.pumpAndSettle();
+    expect(ran.where((c) => c.contains('git merge --ff-only $fresh')), hasLength(1), reason: 'the commit that was shown');
+    expect(ran.where((c) => c.contains('git pull')), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

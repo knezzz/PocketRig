@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
 import 'package:pocket_rig/data/plugin_install.dart';
@@ -106,12 +108,80 @@ void main() {
   group('update and remove', () {
     final p = Plugin(id: 'demo', dir: '/p/demo', git: true);
 
-    test('a git plugin updates with a fast-forward pull; a failed pull says why', () async {
-      var ran = hostWith((c) => 'Already up to date.\npocketrig-pulled');
-      await updateGitPlugin(host, p);
-      expect(ran.single, allOf(contains('git pull --ff-only'), contains('plugins/demo')));
-      ran = hostWith((c) => 'fatal: Not possible to fast-forward, aborting.\n');
-      await expectLater(updateGitPlugin(host, p), throwsA(isA<OpenRigException>().having((e) => e.message, 'message', contains('fast-forward'))));
+    // The real git, on this machine: the host's commands run in a shell with HOME set to a scratch folder.
+    group('a git plugin\'s update (real git)', () {
+      late Directory root;
+      late String origin, plugins, home;
+      String git(String dir, List<String> args) {
+        final r = Process.runSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
+        if (r.exitCode != 0) fail('git ${args.join(' ')}: ${r.stderr}');
+        return (r.stdout as String).trim();
+      }
+
+      String manifest(String run) =>
+          '{"id":"demo","name":"Demo","tabs":[{"id":"t","title":"T","on":["rig"],"render":"markdown","run":"$run"}]}';
+
+      void commit(String run, {String? file}) {
+        File('$origin/plugin.json').writeAsStringSync(manifest(run));
+        if (file != null) File('$origin/$file').writeAsStringSync('new code\n');
+        git(origin, ['add', '-A']);
+        git(origin, ['commit', '-m', run]);
+      }
+
+      setUp(() {
+        root = Directory.systemTemp.createTempSync('pr-gitupd');
+        home = '${root.path}/home';
+        origin = '${root.path}/origin';
+        plugins = '$home/.config/pocketrig/plugins';
+        Directory(origin).createSync(recursive: true);
+        Directory(plugins).createSync(recursive: true);
+        git(origin, ['init', '-q', '-b', 'main']);
+        commit('echo one');
+        // Installed the way the app does: a shallow clone.
+        Process.runSync('git', ['clone', '-q', '--depth', '1', 'file://$origin', '$plugins/demo']);
+        SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => (await Process.run('sh', ['-c', cmd],
+            environment: {'HOME': home, 'SHELL': '/bin/sh'})).stdout as String);
+      });
+      tearDown(() => root.deleteSync(recursive: true));
+
+      final demo = Plugin(id: 'demo', dir: '/x/demo', git: true);
+
+      test('nothing new: no update offered', () async {
+        expect(await fetchGitUpdate(host, demo), isNull);
+      });
+
+      test('fetch shows the new manifest and the changed files, and changes nothing; apply moves to that commit', () async {
+        final before = git('$plugins/demo', ['rev-parse', 'HEAD']);
+        commit('echo two --new-flag', file: 'extra.mjs');
+        final u = (await fetchGitUpdate(host, demo))!;
+        expect(pluginSummary(u.next), contains('echo two --new-flag'), reason: 'the command the person confirms');
+        expect(u.stat, allOf(contains('extra.mjs'), contains('plugin.json')));
+        expect(git('$plugins/demo', ['rev-parse', 'HEAD']), before, reason: 'fetched, not applied');
+        expect(File('$plugins/demo/extra.mjs').existsSync(), isFalse, reason: 'no new code is on disk to run');
+        expect(File('$plugins/demo/plugin.json').readAsStringSync(), contains('echo one'));
+
+        await applyGitUpdate(u);
+        expect(git('$plugins/demo', ['rev-parse', 'HEAD']), u.sha);
+        expect(File('$plugins/demo/extra.mjs').existsSync(), isTrue);
+      });
+
+      test('declined: HEAD and the files stay; a later fetch offers it again', () async {
+        final before = git('$plugins/demo', ['rev-parse', 'HEAD']);
+        commit('echo two', file: 'extra.mjs');
+        expect(await fetchGitUpdate(host, demo), isNotNull); // the person says no: applyGitUpdate is never called
+        expect(git('$plugins/demo', ['rev-parse', 'HEAD']), before);
+        expect(File('$plugins/demo/extra.mjs').existsSync(), isFalse);
+        expect(await fetchGitUpdate(host, demo), isNotNull);
+      });
+
+      test('an update whose manifest is broken or changes the id is refused before any confirm', () async {
+        File('$origin/plugin.json').writeAsStringSync('{nope');
+        git(origin, ['commit', '-qam', 'broken']);
+        await expectLater(fetchGitUpdate(host, demo), throwsA(isA<OpenRigException>().having((e) => e.message, 'message', contains('unusable'))));
+        File('$origin/plugin.json').writeAsStringSync(manifest('x').replaceFirst('"id":"demo"', '"id":"other"'));
+        git(origin, ['commit', '-qam', 'renamed']);
+        await expectLater(fetchGitUpdate(host, demo), throwsA(isA<OpenRigException>().having((e) => e.message, 'message', contains('"other"'))));
+      });
     });
 
     test('remove deletes the plugin folder, and refuses an id that is not one plain name', () async {

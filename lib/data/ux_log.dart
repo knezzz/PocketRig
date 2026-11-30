@@ -220,8 +220,8 @@ List<String> findings(List<UxEvent> events) {
 class UxRouteObserver extends NavigatorObserver {
   final _shown = <Route<dynamic>, (String, DateTime)>{};
 
-  /// The home route's name: the bottom tab that's selected.
-  String homeTab = 'Projects';
+  /// The home route's name: the tab that's selected. One for the app, shared by the root's and each shell panel's observer.
+  static String homeTab = 'Projects';
 
   void _enter(Route<dynamic> route) => WidgetsBinding.instance.addPostFrameCallback((_) {
         final name = route.isFirst ? homeTab : screenName(route);
@@ -256,10 +256,9 @@ class UxRouteObserver extends NavigatorObserver {
     if (newRoute != null) _enter(newRoute);
   }
 
-  /// The app's screen widget inside [route]: routes here are unnamed, so the
-  /// first widget called *Screen, *Sheet or *Dialog names it.
+  /// The app's screen widget inside [route]: the first widget called *Screen, *Sheet or *Dialog names it. A route's own
+  /// name is never used: the shell's names are 'panel' and ids, not screens.
   static String screenName(Route<dynamic> route) {
-    if (route.settings.name case final n?) return n;
     final ctx = route is ModalRoute ? route.subtreeContext : null;
     String? found;
     void visit(Element e) {
@@ -289,7 +288,7 @@ class UxTaps extends StatelessWidget {
       child: child);
 }
 
-/// shortcut: only the app's root navigator; the wide desktop window's detail pane isn't tracked.
+/// The root navigator's observer. Each shell's content panel has its own (an observer can watch only one navigator).
 final uxRoutes = UxRouteObserver();
 
 /// The **UX** tab of the Borealis panel: friction flags and a report to

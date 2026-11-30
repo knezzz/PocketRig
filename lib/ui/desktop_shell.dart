@@ -7,7 +7,7 @@ import 'app_icon.dart';
 import '../data/fleet.dart';
 import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
-import '../data/ux_log.dart' show uxRoutes;
+import '../data/ux_log.dart' show UxRouteObserver, uxRoutes;
 import 'needs_you_banner.dart' show inboxRequests;
 import '../main.dart';
 import '../models.dart';
@@ -159,6 +159,8 @@ class _AppShellState extends State<AppShell> {
 
   bool _started = false;
 
+  /// The UX log's view of the content panel's screens.
+  final _ux = UxRouteObserver();
   late final _history = _PanelHistory(() {
     // The drawer's edge drag steps aside while Back has somewhere to go: the edge swipe goes back, the lip opens the drawer.
     if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
@@ -350,7 +352,7 @@ class _AppShellState extends State<AppShell> {
       child: Navigator(
         key: _detail,
         // A pick closes the drawer, whichever way it got there.
-        observers: [_DrawerCloser(() => _scaffold.currentState?.closeDrawer()), _history],
+        observers: [_DrawerCloser(() => _scaffold.currentState?.closeDrawer()), _history, _ux],
         onGenerateRoute: (_) => PageRouteBuilder(
             settings: RouteSettings(
                 name: AppScope.of(context).active == null ? 'settings' : (AppShell.debugStartOnInbox ? 'inbox' : 'rigs')),

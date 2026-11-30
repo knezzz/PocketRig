@@ -136,7 +136,12 @@ a{color:var(--accent);text-decoration:none}a:active{text-decoration:underline}
 header{margin-bottom:10px}h1{margin:0;font-size:15px;font-weight:600}
 .links{display:flex;gap:12px;margin-top:6px;font-size:12px}
 h2{margin:14px 0 6px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-items:start}
+.board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:6px}
+.col{flex:1 1 0;min-width:260px}.col.empty{flex:0 0 auto;min-width:120px}
+.ch{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid var(--border);background:var(--fill);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.cs{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.tag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+@media (max-width:600px){.col{flex:0 0 280px}.col.empty{flex:0 0 auto}}
 .card{border:1px solid var(--border);background:var(--ground);padding:10px}.card.sm{padding:8px 10px}.card.sm .meta{margin-top:2px}
 .title{font-weight:600;font-size:14px}
 .meta{margin-top:4px;font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
@@ -244,6 +249,9 @@ export function ago(ts, now = Date.now() / 1000) {
 
 /** A PR's GitHub address from get_check_status's change.repo and number; null unless repo is owner/name. */
 export const prUrl = (repo, n) => (/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') && Number.isInteger(n) ? `https://github.com/${repo}/pull/${n}` : null);
+
+/** Board order: a running rig on the spec's branch first (2), then an open PR (1). */
+export const rank = (key, work, status) => (work?.[key] ?? []).reduce((r, b) => Math.max(r, (b.rigs.some((x) => x.running) ? 2 : 0) + (status?.branches?.[b.name]?.state === 'open' && status.branches[b.name].pr ? 1 : 0)), 0);
 
 /** The rigs working on a PRD, one line each under its title: state dot, rig, "2 of 3 running" (or stopped), branch, PR. */
 function rigLines(work, status) {
@@ -553,7 +561,7 @@ export function render(opts) {
   if (!specs.length) out += '<p class="note">No specs in <span class="mono">.caliber/specs/</span> yet. Run <span class="mono">/caliber:setup</span> or <span class="mono">update_specs</span> on the host.</p>';
 
   const compact = (list) => list.map((s) => `<div class="line row"><span>${esc(s.fm.title || s.fm.key)}<span class="k" style="margin-left:8px;color:var(--muted)">${esc(s.fm.key)}</span></span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div>`).join('');
-  const smallCard = (s) => `<section class="card sm"><div class="row"><span class="title" style="font-size:13px">${esc(s.fm.title || s.fm.key)}</span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div><div class="meta"><span class="key">${esc(s.fm.key)}</span>${s.fm.version ? `<span>v${esc(s.fm.version)}</span>` : ''}</div></section>`;
+  const smallCard = (s) => `<section class="card sm"><div class="row"><span class="title" style="font-size:13px">${esc(s.fm.title || s.fm.key)}</span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div><div class="meta"><span class="tag">${esc(String(s.fm.kind ?? '').replace(/_/g, ' '))}</span><span class="key">${esc(s.fm.key)}</span>${s.fm.version ? `<span>v${esc(s.fm.version)}</span>` : ''}</div></section>`;
   if (focused(screen)) {
     if (m.match.prd) {
       out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true })}`;
@@ -562,12 +570,16 @@ export function render(opts) {
       if (prds.length) out += `<h2>PRDs</h2>${compact(prds)}`;
     }
   } else {
-    out += `<div class="cards">${prds.map((p) => card(p, techsOf(p), status, data, { work: work[p.fm.key], slug, now })).join('')}</div>`;
-    const kinds = [['brief', 'Briefs'], ['plan', 'Plans'], ['tech_spec', 'Tech specs'], ...[...new Set(others.map((s) => s.fm.kind))].filter((k) => !['brief', 'plan', 'tech_spec'].includes(k)).map((k) => [k, k || 'Other'])];
-    for (const [kind, label] of kinds) {
-      const of = others.filter((s) => s.fm.kind === kind);
-      if (of.length) out += `<h2>${esc(label)}</h2><div class="cards">${of.map(smallCard).join('')}</div>`;
-    }
+    const items = [...prds, ...others];
+    const live = items.some((i) => status?.specs?.[i.fm.key]?.delivery);
+    const colOf = (i) => (live ? (status.specs[i.fm.key]?.delivery ?? 'not_started') : (status?.specs?.[i.fm.key]?.status ?? i.fm.status) || 'draft');
+    const base = live ? STEPS : ['draft', 'in_review', 'approved'];
+    const cols = [...base, ...new Set(items.map(colOf).filter((c) => !base.includes(c)))];
+    const cardOf = (i) => (i.fm.kind === 'prd' ? card(i, techsOf(i), status, data, { work: work[i.fm.key], slug, now }) : smallCard(i));
+    out += `<p class="note">Board by ${live ? 'delivery status' : 'spec status'}</p><div class="board">${cols.map((c) => {
+      const mine = items.filter((i) => colOf(i) === c).sort((x, y) => rank(y.fm.key, work, status) - rank(x.fm.key, work, status) || String(x.fm.title || x.fm.key).localeCompare(String(y.fm.title || y.fm.key)));
+      return `<div class="col${mine.length ? '' : ' empty'}"><div class="ch"><span>${esc(c.replace(/_/g, ' '))}</span><span>${mine.length}</span></div>${mine.length ? `<div class="cs">${mine.map(cardOf).join('')}</div>` : ''}</div>`;
+    }).join('')}</div>`;
   }
   const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber',
     perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
@@ -658,7 +670,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     let out = render({ dir, branch: 'feature/pop-ups' });
     has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="chip in_review"',
-      'Pop-ups — technical specification', '<h2>Briefs</h2>', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
+      'Pop-ups — technical specification', 'class="tag">brief<', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
     lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Orange corner', 'class="steps"', 'Status fetched', 'covered');
     eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
@@ -853,6 +865,23 @@ detached
     has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' })) } } } }), 'class="tile met stale"');
     const viaServer = await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] }, async (body) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text({ change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }) }) }) }));
     eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.violated, 1);
+
+    // board: columns by spec status without server data, by delivery with it; counts, order, empty columns
+    const colsOf = (o) => [...o.matchAll(/<div class="col( empty)?"><div class="ch"><span>([^<]*)<\/span><span>(\d+)<\/span>/g)].map((m) => `${m[2]}:${m[3]}`);
+    out = render({ dir, branch: 'x' });
+    has(out, 'Board by spec status');
+    eq(colsOf(out), ['draft:1', 'in review:1', 'approved:1']);
+    eq(out.indexOf('Q4 cleanup') < out.indexOf('Pop-ups &lt;b&gt;') && out.indexOf('Pop-ups &lt;b&gt;') < out.indexOf('Catalogues'), true); // left to right
+    eq(out.split('Pop-ups — technical specification').length, 2); // the tech spec is inside its PRD card, not a card of its own
+    const live = { specs: { 'pop-ups': { delivery: 'in_progress' }, catalogues: { delivery: 'implemented' } } };
+    out = render({ dir, branch: 'x', status: live });
+    has(out, 'Board by delivery status', '<div class="col empty"><div class="ch"><span>deployed</span><span>0</span></div></div>');
+    eq(colsOf(out), ['not started:1', 'in progress:1', 'implemented:1', 'deployed:0', 'verified:0']); // the brief has no delivery: not started
+    eq(colsOf(render({ dir, branch: 'x', status: { specs: { 'pop-ups': { status: 'weird' } } } })).includes('weird:1'), true); // an unknown status gets a column
+    const wk = { a: [{ name: 'b1', rigs: [{ running: 1 }] }], b: [{ name: 'b2', rigs: [] }], c: [{ name: 'b3', rigs: [{ running: 0 }] }] };
+    const bs = { branches: { b1: { state: 'merged', pr: 1 }, b2: { state: 'open', pr: 2 }, b3: { state: 'open', pr: null } } };
+    eq([rank('a', wk, bs), rank('b', wk, bs), rank('c', wk, bs), rank('none', wk, bs)], [2, 1, 0, 0]); // running rig, then open PR
+    eq(render({ dir, branch: 'x', screen: 'agent', rig: 'popups' }).includes('class="board"'), false); // agent screen unchanged
 
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });

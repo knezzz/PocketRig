@@ -225,9 +225,12 @@ String? agentLocateTranscript(Seat seat) => seat.transcriptPath == null && seat.
 String? projectPathOfRig(Host host, String rigId) =>
     fleet.feedFor(host).projects.where((p) => p.rigs.any((r) => r.rig.id == rigId)).firstOrNull?.path;
 
-/// What a rig's plugin tabs are told: the rig, and its project folder (else the folder its first agent runs in).
-Map<String, String> rigPluginEnv(Host host, Rig rig, List<Seat> seats) => pluginEnv(host, PluginScreen.rig,
-    rig: rig.name, project: projectPathOfRig(host, rig.id) ?? seats.map((s) => s.cwd).whereType<String>().firstOrNull);
+/// What a rig's plugin tabs are told: the rig, its project folder (else the folder its first agent runs in), and that folder as
+/// cwd: a worktree rig's branch lives there, while the project root is on main.
+Map<String, String> rigPluginEnv(Host host, Rig rig, List<Seat> seats) {
+  final cwd = seats.map((s) => s.cwd).whereType<String>().firstOrNull;
+  return pluginEnv(host, PluginScreen.rig, rig: rig.name, project: projectPathOfRig(host, rig.id) ?? cwd, cwd: cwd);
+}
 
 /// What a project's plugin tabs are told: its folder.
 Map<String, String> projectPluginEnv(Host host, String path) => pluginEnv(host, PluginScreen.project, project: path);

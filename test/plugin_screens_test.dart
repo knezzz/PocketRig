@@ -6,6 +6,8 @@ import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts/host_editor.dart';
+import 'package:pocket_rig/models.dart' show Seat;
+import 'package:pocket_rig/ui/plugin_tab.dart' show projectPathOfRig, rigPluginEnv;
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
@@ -77,6 +79,20 @@ void main() {
     await settle(tester);
     expect(find.text('all systems go'), findsNothing, reason: 'back to the rig\'s own tab');
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a rig tab is told the first agent\'s cwd too: a worktree rig\'s branch lives there, PR_PROJECT is unchanged', (tester) async {
+    final store = await installFakes();
+    final host = store.active!;
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [
+      Seat(rigId: rig.id, logicalId: 'a', cwd: '/w/app/.claude/worktrees/x'),
+      Seat(rigId: rig.id, logicalId: 'b', cwd: '/w/app'),
+    ];
+    final env = rigPluginEnv(host, rig, seats);
+    expect(env['PR_CWD'], '/w/app/.claude/worktrees/x');
+    expect(env['PR_PROJECT'], projectPathOfRig(host, rig.id) ?? '/w/app/.claude/worktrees/x');
+    expect(rigPluginEnv(host, rig, [])['PR_CWD'], '');
   });
 
   testWidgets('a project page gets it too: the strip scrolls, the tab runs with the project folder', (tester) async {

@@ -436,7 +436,7 @@ class HostFeed extends ChangeNotifier {
       s.screenClear = _noDialog.contains(s.sessionName);
       // Only for the prompt it was read for: a second prompt in the same session (a newer needs-input time) shows none until read.
       final a = _asks[s.sessionName];
-      final fresh = a != null && a.$2 == s.waitingSince;
+      final fresh = a != null && a.$2 != null && a.$2 == s.waitingSince; // no needs-input time: nothing says which prompt it was
       s.askTool = fresh ? a.$1.tool : null;
       s.askDetail = fresh ? a.$1.detail : null;
       s.askAlways = fresh ? a.$1.always : null;
@@ -471,11 +471,11 @@ class HostFeed extends ChangeNotifier {
     final read = {...asking, for (final s in asking2) s.sessionName!}.toList();
     if (read.isNotEmpty && (host.isLocal || host.privateKeyPem != null)) {
       try {
-        final out = await SshExec.use(host, (ssh) => ssh.runLogin(screensScript(read)));
+        final out = await SshExec.use(host, (ssh) => ssh.runLogin('${scrollScript([for (final s in asking2) s.sessionName!])}; ${screensScript(read)}'));
         clear = sessionsWithoutDialog(out).intersection(asking.toSet());
-        final screens = screensBySession(out);
+        final scrolls = scrollBySession(out);
         for (final s in asking2) {
-          final a = PermissionAsk.fromScreen(screens[s.sessionName!] ?? '');
+          final a = PermissionAsk.fromScreen(scrolls[s.sessionName!] ?? '');
           if (a == null) continue;
           PermissionAsk? log;
           try {

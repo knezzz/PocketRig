@@ -47,3 +47,18 @@ Set<String> sessionsWithoutDialog(String out) => {
         if (c.indexOf('\n') case final nl when nl > 0)
           if (noDialogOnScreen(c.substring(nl + 1))) c.substring(0, nl),
     };
+
+/// Each session's last 80 lines with the scrollback, after `@@scroll<TAB>name`: a tile's short pane has pushed the top of a
+/// long request out of the visible screen. Printed before [screensScript]'s output in one call; [scrollBySession] reads it.
+String scrollScript(Iterable<String> sessions) =>
+    [for (final s in sessions) "printf '@@scroll\\t%s\\n' ${shQuote(s)}; tmux capture-pane -p -S -80 -t ${shQuote('=$s:')} 2>/dev/null"]
+        .join('; ');
+
+/// The scrollback captures in [out] (the part before the first `@@screen`), by session name.
+Map<String, String> scrollBySession(String out) {
+  final cut = out.indexOf('@@screen\t');
+  return {
+    for (final c in (cut < 0 ? out : out.substring(0, cut)).split('@@scroll\t').skip(1))
+      if (c.indexOf('\n') case final nl when nl > 0) c.substring(0, nl): c.substring(nl + 1),
+  };
+}

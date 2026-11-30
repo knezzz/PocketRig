@@ -98,9 +98,42 @@ void main() {
       '› 1. Yes, proceed (y)',
       '  2. No, and tell Codex what to do differently (esc)',
     ].join('\n'))!;
-    expect((codex.tool, codex.detail, codex.isPermission, codex.alwaysScope), (null, 'git push origin main', true, null));
+    expect((codex.tool, codex.detail, codex.isPermission, codex.alwaysScope), ('Bash', 'git push origin main', true, null));
     expect(PermissionAsk.fromScreen('just a shell prompt\n\$ '), isNull);
     expect(PermissionAsk.fromScreen(''), isNull);
+  });
+
+  test('a request whose header has scrolled off shows no command at all, never the part that is left', () {
+    final cut = claudeBash(['echo step1 && rm -rf build &&', 'echo step3 && curl -X DELETE https://x.example/api'])
+        .split('\n')
+        .where((l) => !l.contains('Bash command') && !l.contains('step1'))
+        .join('\n');
+    expect(cut, contains('step3'));
+    expect(PermissionAsk.fromScreen(cut), isNull, reason: 'no header: the rest could be a tail');
+    // With the scrollback the header is there again, and the whole command shows.
+    final whole = PermissionAsk.fromScreen(claudeBash(['echo step1 && rm -rf build &&', 'echo step3 && curl -X DELETE https://x.example/api']))!;
+    expect(whole.detail, 'echo step1 && rm -rf build &&\necho step3 && curl -X DELETE https://x.example/api');
+  });
+
+  test('scrollback holds earlier dialogs: the lowest one is the live one', () {
+    final both = '${claudeBash(['ls'])}\n\n${claudeBash(['git push origin main'])}';
+    expect(PermissionAsk.fromScreen(both)!.detail, 'git push origin main');
+  });
+
+  test('option 2 that wraps onto the next line is read whole: the scope is not cut to its first words', () {
+    final a = PermissionAsk.fromScreen(claudeBash(['npm run test:unit'], opt2: "Yes, and don't ask again for npm run\n│      test:unit commands in /repo"))!;
+    expect(a.alwaysScope, 'npm run test:unit');
+  });
+
+  test('an Overwrite dialog is a Write', () {
+    final a = PermissionAsk.fromScreen([
+      '│ Overwrite file',
+      '│ lib/a.dart',
+      '│ Do you want to overwrite a.dart?',
+      '│ ❯ 1. Yes',
+      '│   2. Yes, allow all edits during this session (shift+tab)',
+    ].join('\n'))!;
+    expect((a.tool, a.detail), ('Write', 'lib/a.dart'));
   });
 
   test('a log call stands for the screen only when it is that call: a stale shorter or earlier one does not', () {
@@ -158,8 +191,11 @@ void main() {
     return feed.rigs.firstWhere((r) => r.rig.id == 'r-conveyor').seats.firstWhere((s) => s.logicalId == 'lead');
   }
 
-  String screenOf(List<String> body, {String opt2 = "Yes, and don't ask again for npm run:* in /w"}) =>
-      '@@screen\tlead@conveyor\n${claudeBash(body, opt2: opt2)}';
+  /// What the one call prints: the scrollback of the asking session, then each session's visible screen.
+  String screenOf(List<String> body, {String opt2 = "Yes, and don't ask again for npm run:* in /w"}) {
+    final pane = claudeBash(body, opt2: opt2);
+    return '@@scroll\tlead@conveyor\n$pane\n@@screen\tlead@conveyor\n$pane';
+  }
 
   testWidgets('the feed shows the command on the terminal\'s screen, and the Always its option 2 says', (tester) async {
     final lead = await leadAfterRefresh(tester, [_log([bash])], screen: screenOf(['npm run test:integration', 'Run the suite']));
@@ -182,7 +218,7 @@ void main() {
   });
 
   testWidgets('with no dialog on the screen the seat says to open its terminal, never the log\'s earlier call', (tester) async {
-    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: '@@screen\tlead@conveyor\n');
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: '@@scroll\tlead@conveyor\n\n@@screen\tlead@conveyor\n');
     expect(PermissionAsk.from(lead).detail, 'Needs approval, open its terminal');
     await tester.pumpWidget(const SizedBox());
   });
@@ -200,6 +236,15 @@ void main() {
         waitingSince: DateTime.now());
     fleet.feedFor(host!).applyShells([next]);
     expect(PermissionAsk.from(next).detail, 'Needs approval, open its terminal');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a seat with no needs-input time is never shown a reading: nothing says which prompt it was', (tester) async {
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: screenOf(['npm run test:integration']));
+    expect(PermissionAsk.from(lead).detail, 'npm run test:integration');
+    final noTime = Seat(rigId: lead.rigId, logicalId: 'lead', sessionName: lead.sessionName, needsInput: true, needsInputReason: 'permission_prompt');
+    fleet.feedFor(host!).applyShells([noTime]);
+    expect(PermissionAsk.from(noTime).detail, 'Needs approval, open its terminal');
     await tester.pumpWidget(const SizedBox());
   });
 }

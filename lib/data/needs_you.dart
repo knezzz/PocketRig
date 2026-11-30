@@ -138,46 +138,54 @@ class PermissionAsk {
   /// Null when no dialog shows or nothing is above it.
   static PermissionAsk? fromScreen(String screen) {
     final lines = [for (final l in screen.split('\n')) l.replaceAll(RegExp(r'[│╭╮╰╯─┌┐└┘├┤]'), '').trim()];
-    final choice = lines.indexWhere((l) => RegExp(r'^(?:[❯›>]\s*)?1\.\s+\S').hasMatch(l));
+    final option = RegExp(r'^(?:[❯›>]\s*)?\d\.\s+\S');
+    // The lowest "1." is the live dialog: a scrollback read also holds earlier ones.
+    final choice = lines.lastIndexWhere((l) => RegExp(r'^(?:[❯›>]\s*)?1\.\s+\S').hasMatch(l));
     if (choice <= 0) return null;
-    // Option 2's own words: "Yes, and don't ask again for git push:* in /path" covers "git push:*".
+    // Option 2's own words, joined over the lines it wraps onto: "Yes, and don't ask again for git push commands in /w".
     String? always;
-    final two = choice + 1 < lines.length ? RegExp(r'^(?:[❯›>]\s*)?2\.\s+(.*)$').firstMatch(lines[choice + 1])?.group(1) : null;
-    final m = two == null ? null : RegExp(r"don't ask again for (.+?)(?:\s+in\s+\S+)?$").firstMatch(two);
-    if (m != null) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
+    if (choice + 1 < lines.length) {
+      final two = RegExp(r'^(?:[❯›>]\s*)?2\.\s+(.*)$').firstMatch(lines[choice + 1]);
+      if (two != null) {
+        final text = [two.group(1)!];
+        for (var i = choice + 2; i < lines.length && lines[i].isNotEmpty && !option.hasMatch(lines[i]); i++) {
+          text.add(lines[i]);
+        }
+        final m = RegExp(r"don't ask again for (.+?)(?:\s+in\s+\S+)?$").firstMatch(text.join(' '));
+        if (m != null) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
+      }
+    }
+    // The header that opens the request: Claude's (`Bash command`, `Edit file`…) or Codex's question above its command. Without
+    // one the request may have scrolled off, and a partial command must never pass for the whole: no ask.
+    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Overwrite|Read|Update) file|Fetch|Would you like to run the following command\?)$');
     var q = choice - 1;
     while (q >= 0 && lines[q].isEmpty) {
       q--;
     }
     if (q < 0) return null;
-    final hasQuestion = lines[q].endsWith('?');
-    final end = hasQuestion ? q : q + 1; // exclusive
-    // Claude's header, nearest above.
-    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Read|Update) file|Fetch)$');
+    final end = lines[q].endsWith('?') && !header.hasMatch(lines[q]) ? q : q + 1; // the question closes Claude's request
     var h = -1;
-    for (var i = end - 1; i >= 0 && i >= end - 60; i--) {
+    for (var i = end - 1; i >= 0 && i >= end - 80; i--) {
       if (header.hasMatch(lines[i])) {
         h = i;
         break;
       }
     }
-    if (h >= 0) {
-      final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
-      if (body.isEmpty) return null;
-      final tool = switch (lines[h].split(' ').first) { 'Bash' => 'Bash', 'Edit' || 'Update' => 'Edit', 'Write' || 'Create' => 'Write', 'Read' => 'Read', _ => 'WebFetch' };
-      return PermissionAsk(tool: tool, detail: tool == 'Bash' ? body.join('\n') : body.first, permission: true, always: always);
-    }
-    // No header (another agent's prompt): the paragraph just above the question.
-    final para = <String>[];
-    var i = end - 1;
-    while (i >= 0 && lines[i].isEmpty) {
-      i--;
-    }
-    for (; i >= 0 && lines[i].isNotEmpty; i--) {
-      para.insert(0, lines[i]);
-    }
-    if (para.isEmpty) return null;
-    return PermissionAsk(detail: [for (final l in para) l.replaceFirst(RegExp(r'^[\$>]\s+'), '')].join('\n'), permission: true, always: always);
+    if (h < 0) return null;
+    final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
+    if (body.isEmpty) return null;
+    final tool = switch (lines[h].split(' ').first) {
+      'Bash' || 'Would' => 'Bash',
+      'Edit' || 'Update' => 'Edit',
+      'Write' || 'Create' || 'Overwrite' => 'Write',
+      'Read' => 'Read',
+      _ => 'WebFetch'
+    };
+    return PermissionAsk(
+        tool: tool,
+        detail: tool == 'Bash' ? [for (final l in body) l.replaceFirst(RegExp(r'^[\$>]\s+'), '')].join('\n') : body.first,
+        permission: true,
+        always: always);
   }
 
   /// Whether this ask (read from the screen) is the call [log] names: the same tool, and the log's command or file is what the

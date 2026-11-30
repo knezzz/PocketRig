@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORTAL = 'https://app.caliberhq.io';
@@ -16,6 +16,7 @@ const BLOCK = /<!--\s*caliber:start[^>]*-->([\s\S]*?)<!--\s*caliber:end\s*-->/;
 const STOP = new Set(['app', 'rig', 'feature', 'feat', 'fix', 'the', 'and', 'for', 'of', 'to', 'in', 'a', 'main', 'master', 'wip', 'new', 'v1', 'v2', 'tech', 'technical', 'spec', 'specification']);
 const STEPS = ['not_started', 'in_progress', 'implemented', 'deployed', 'verified'];
 const MAX_SPECS = 12; // server reads per page, inside the 10 s budget
+const MAX_BRANCHES = 6; // branch checks per page
 
 const git = (dir, ...args) => {
   const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
@@ -155,6 +156,8 @@ summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spaci
 #sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:11px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
 #sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
 #sheet button{margin-top:8px;padding:8px 16px;border:1px solid var(--border);background:var(--fill);color:var(--ink);font:600 12px var(--mono);cursor:pointer}
+.work{margin-top:10px;border-top:1px solid var(--divider)}.wh{padding-top:8px;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.wk{padding-top:8px;font-size:12px}.wk .k{font-size:11px;color:var(--muted);margin-left:8px}.wk .row>span:last-child{display:flex;gap:10px}
 .line{padding:6px 0;border-bottom:1px solid var(--divider)}
 .note{color:var(--muted);margin:0 0 12px}.foot{margin-top:16px;font-size:11px;color:var(--faint)}
 `;
@@ -168,6 +171,88 @@ const chip = (status) => (status ? `<span class="chip ${esc(status.replace(/\W/g
 const DONE = ['implemented', 'deployed', 'verified'];
 const STATE = { open: 'Not implemented (open finding)', done: 'Implemented', none: 'Not started or unknown' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ---- work: branches, worktrees and the rigs running in them --------------------------------------------------------
+
+/** `git worktree list --porcelain` → [{path, branch}] (branch short name, null when detached). */
+export function parseWorktrees(text) {
+  return String(text).split(/\n\n+/).flatMap((blk) => {
+    const path = /^worktree (.+)$/m.exec(blk)?.[1];
+    return path ? [{ path, branch: /^branch refs\/heads\/(.+)$/m.exec(blk)?.[1] ?? null }] : [];
+  });
+}
+
+/** `for-each-ref` lines "name<TAB>unix time<TAB>sha" → [{name, ts, sha}]. */
+export function parseRefs(text) {
+  return String(text).split('\n').flatMap((l) => {
+    const [name, ts, sha] = l.split('\t');
+    return name && sha ? [{ name, ts: Number(ts) || 0, sha }] : [];
+  });
+}
+
+/** The host's local branches, worktrees and (if the `rig` CLI answers within 5 s) every rig node with its cwd. Reads only. */
+export function gather(top) {
+  const worktrees = parseWorktrees(git(top, 'worktree', 'list', '--porcelain'));
+  const refs = parseRefs(git(top, 'for-each-ref', 'refs/heads', '--format=%(refname:short)\t%(committerdate:unix)\t%(objectname)'));
+  let nodes = null;
+  try {
+    const r = spawnSync('rig', ['ps', '--nodes', '-A', '--full', '--json'], { encoding: 'utf8', timeout: 5000, maxBuffer: 32 << 20 });
+    if (r.status === 0) nodes = JSON.parse(r.stdout);
+  } catch { /* no rig CLI: skip */ }
+  return { worktrees, refs, nodes: Array.isArray(nodes) ? nodes : null };
+}
+
+/**
+ * Per PRD key, the local branches that match it (the rig screen's rules, on the branch name), newest first, each with its
+ * worktree folder and the rigs running there: a seat belongs to the deepest worktree its cwd is in.
+ * → {prdKey: [{name, path, ts, sha, rigs: [{rig, agents, running}]}]}
+ */
+export function workOf({ worktrees, refs, nodes }, prds, techs) {
+  const paths = worktrees.map((w) => w.path);
+  const at = new Map();
+  for (const n of nodes ?? []) {
+    if (typeof n.cwd !== 'string' || (n.nodeKind && n.nodeKind !== 'agent')) continue;
+    const p = paths.filter((x) => n.cwd === x || n.cwd.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
+    if (!p) continue;
+    const rigs = at.get(p) ?? new Map();
+    const r = rigs.get(n.rigName) ?? { rig: n.rigName, agents: 0, running: 0 };
+    r.agents++;
+    if (n.sessionStatus === 'running') r.running++;
+    rigs.set(n.rigName, r);
+    at.set(p, rigs);
+  }
+  const out = {};
+  for (const ref of [...refs].sort((a, b) => b.ts - a.ts)) {
+    const prd = matchPrd(prds, techs, { rig: '', branch: ref.name }).prd;
+    if (!prd) continue;
+    const path = worktrees.find((w) => w.branch === ref.name)?.path ?? null;
+    (out[prd.fm.key] ??= []).push({ ...ref, path, rigs: [...(at.get(path)?.values() ?? [])] });
+  }
+  return out;
+}
+
+export function ago(ts, now = Date.now() / 1000) {
+  const d = Math.max(0, now - ts);
+  return d < 3600 ? `${Math.floor(d / 60)}m ago` : d < 86400 ? `${Math.floor(d / 3600)}h ago` : `${Math.floor(d / 86400)}d ago`;
+}
+
+/** A PR's GitHub address from get_check_status's change.repo and number; null unless repo is owner/name. */
+export const prUrl = (repo, n) => (/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') && Number.isInteger(n) ? `https://github.com/${repo}/pull/${n}` : null);
+
+/** The Work block of one PRD: its branches with worktree, age, PR and check (when fetched), Caliber link, and rigs. */
+function workBlock(work, status, slug, now) {
+  if (!work?.length) return '';
+  const rows = work.map((b) => {
+    const pr = status?.branches?.[b.name];
+    const url = prUrl(pr?.repo, pr?.pr);
+    const assure = slug ? link(`${PORTAL}/projects/${slug}/assure/${pr?.pr ? `pr/${pr.pr}` : `branch/${encodeURI(b.name)}`}`, 'Caliber') : '';
+    const where = [b.path && basename(b.path), ago(b.ts, now)].filter(Boolean).join(' · ');
+    const rigs = b.rigs.map((r) => `<div class="cap">Rig <span class="mono">${esc(r.rig)}</span> · ${plural(r.agents, 'agent')} · ${r.running ? `${r.running} running` : 'stopped'}</div>`).join('');
+    const check = pr?.label ? `<div class="cap">Check: ${esc(pr.label)}${pr.state ? ` · ${esc(pr.state)}` : ''}</div>` : '';
+    return `<div class="wk"><div class="row"><span><span class="key">${esc(b.name)}</span><span class="k">${esc(where)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}${assure}</span></div>${check}${rigs}</div>`;
+  }).join('');
+  return `<div class="work"><div class="wh">Work</div>${rows}</div>`;
+}
 
 /** The AC sheet: a JSON blob of escaped-by-construction data (< > & written as \u escapes) and the script that shows it with textContent only. */
 export function sheet(data) {
@@ -189,7 +274,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})(
 }
 
 /** One PRD: title, status, Open, meta, delivery bar, check, tech specs, ACs (those with open findings flagged). */
-function card(prd, techs, status, data, { expanded = false } = {}) {
+function card(prd, techs, status, data, { expanded = false, work = null, slug = null, now } = {}) {
   const { fm, body } = prd;
   const st = status?.specs?.[fm.key] ?? {};
   const check = expanded ? status?.check : null;
@@ -218,6 +303,7 @@ function card(prd, techs, status, data, { expanded = false } = {}) {
 ${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery: ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
+${workBlock(work, status, slug, now)}
 ${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><div class="grid">${tiles}</div><div class="legend">Derived, Caliber has no per-AC state: red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.</div></details>` : ''}
 </section>`;
 }
@@ -293,7 +379,7 @@ export function checkStatus(statusReply, findingsReply) {
  * then list_findings when it has a PR). Every call carries project=<slug>. Any failure → null: no error text leaves,
  * so no token can. `post(body)` returns {status, text}; the real one is httpPost.
  */
-export async function serverStatus({ slug, keys, check }, post) {
+export async function serverStatus({ slug, keys, check, branches = [] }, post) {
   try {
     let n = 0;
     const rpc = async (method, params, note = false) => {
@@ -305,13 +391,18 @@ export async function serverStatus({ slug, keys, check }, post) {
     await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '4' } });
     await rpc('notifications/initialized', {}, true);
     const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
+    const checkOf = async (b) => {
+      const cs = (await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base }))?.change;
+      return [b.name, { pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null }];
+    };
+    const brs = Object.fromEntries(await Promise.all(branches.map(checkOf)));
     let chk = null;
     if (check) {
       const cs = await tool('get_check_status', { head_branch: check.branch, head_sha: check.sha, base_branch: check.base });
       const pr = cs?.change?.pr_number;
       chk = checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null);
     }
-    return { specs, check: chk, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
+    return { specs, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
 }
 
@@ -354,11 +445,13 @@ function load({ dir, branch, screen = 'project', rig = '' }) {
 export function wants(opts) {
   const m = load(opts);
   if (!m?.slug) return null;
+  const base = git(m.top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '') || 'main';
+  const all = Object.values(opts.screen === 'project' && opts.gathered ? workOf(opts.gathered, m.prds, m.techs) : {}).flat().sort((a, b) => b.ts - a.ts).map((b) => ({ name: b.name, sha: b.sha, base }));
   const shown = m.match ? (m.match.prd ? [m.match.prd, ...m.techs.filter((t) => t.fm.parent === m.match.prd.fm.key)] : []) : m.prds.flatMap((p) => [p, ...m.techs.filter((t) => t.fm.parent === p.fm.key)]);
   const keys = shown.map((s) => s.fm.key).filter(Boolean);
   const sha = m.match?.prd ? git(m.top, 'rev-parse', 'HEAD') : '';
-  const base = git(m.top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '') || 'main';
-  return { slug: m.slug, keys: keys.slice(0, MAX_SPECS), skipped: Math.max(0, keys.length - MAX_SPECS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null };
+  return { slug: m.slug, keys: keys.slice(0, MAX_SPECS), skipped: Math.max(0, keys.length - MAX_SPECS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
+    branches: all.slice(0, MAX_BRANCHES), skippedBranches: Math.max(0, all.length - MAX_BRANCHES) };
 }
 
 /** The tab's HTML, or null when not linked. `status` is serverStatus's result (plus `skipped`); `note` says why it is absent. */
@@ -371,6 +464,8 @@ export function render(opts) {
   const others = specs.filter((s) => s.fm.kind !== 'prd' && !(s.fm.kind === 'tech_spec' && prds.some((p) => p.fm.key === s.fm.parent)));
 
   const data = {};
+  const work = screen === 'project' && opts.gathered ? workOf(opts.gathered, prds, techs) : {};
+  const now = opts.now;
   const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
   let out = `<header><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1>${links.length ? `<div class="links">${links.join('')}</div>` : ''}</header>`;
   if (!slug) out += '<p class="note">Linked to Caliber, but no project slug found in the block or <span class="mono">git config caliber.project</span>.</p>';
@@ -385,7 +480,7 @@ export function render(opts) {
       if (prds.length) out += `<h2>PRDs</h2>${compact(prds)}`;
     }
   } else {
-    out += prds.map((p) => card(p, techsOf(p), status, data)).join('');
+    out += prds.map((p) => card(p, techsOf(p), status, data, { work: work[p.fm.key], slug, now })).join('');
     const kinds = [['brief', 'Briefs'], ['plan', 'Plans'], ['tech_spec', 'Tech specs'], ...[...new Set(others.map((s) => s.fm.kind))].filter((k) => !['brief', 'plan', 'tech_spec'].includes(k)).map((k) => [k, k || 'Other'])];
     for (const [kind, label] of kinds) {
       const of = others.filter((s) => s.fm.kind === kind);
@@ -396,7 +491,7 @@ export function render(opts) {
     perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
-  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; ${status.skipped} specs left out` : ''}</p>`;
+  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; ${status.skipped} specs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
   return page(out + sheet(data));
 }
 
@@ -545,6 +640,67 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     lacks(evil, '<img', 'innerHTML');
     eq(sheet({}), '');
 
+    // work: branches, worktrees, rigs by cwd, PRs; recorded git and rig output, no rig CLI needed
+    const wt = parseWorktrees(`worktree /h/mpc
+HEAD aaa
+branch refs/heads/main
+
+worktree /h/mpc/.claude/worktrees/home-screen
+HEAD bbb
+branch refs/heads/feature/pop-ups
+
+worktree /h/mpc/.claude/worktrees/old
+HEAD ccc
+detached
+`);
+    eq(wt, [{ path: '/h/mpc', branch: 'main' }, { path: '/h/mpc/.claude/worktrees/home-screen', branch: 'feature/pop-ups' }, { path: '/h/mpc/.claude/worktrees/old', branch: null }]);
+    const refs = parseRefs('main\t1700000000\taaa\nfeature/pop-ups\t1700500000\tbbb\ncatalogues-fix\t1700100000\tddd\nfix/failing-tests\t1700200000\teee\n');
+    const nodes = [
+      { rigName: 'popups-rig', cwd: '/h/mpc/.claude/worktrees/home-screen', sessionStatus: 'running', nodeKind: 'agent' },
+      { rigName: 'popups-rig', cwd: '/h/mpc/.claude/worktrees/home-screen/lib', sessionStatus: 'running', nodeKind: 'agent' },
+      { rigName: 'popups-rig', cwd: '/h/mpc/.claude/worktrees/home-screen', sessionStatus: 'stopped', nodeKind: 'agent' },
+      { rigName: 'popups-rig', cwd: '/h/mpc/.claude/worktrees/home-screen', sessionStatus: 'running', nodeKind: 'infrastructure' },
+      { rigName: 'other', cwd: '/h/mpc', sessionStatus: 'stopped', nodeKind: 'agent' },
+      { rigName: 'elsewhere', cwd: '/somewhere/else', sessionStatus: 'running', nodeKind: 'agent' },
+      { rigName: 'nocwd', sessionStatus: 'running' }];
+    const wprds = [p('catalogues', 'Catalogues'), p('pop-ups', 'Pop-ups')];
+    const w = workOf({ worktrees: wt, refs, nodes }, wprds, []);
+    eq(Object.keys(w).sort(), ['catalogues', 'pop-ups']); // main and fix/failing-tests match nothing
+    eq(w['pop-ups'], [{ name: 'feature/pop-ups', ts: 1700500000, sha: 'bbb', path: '/h/mpc/.claude/worktrees/home-screen', rigs: [{ rig: 'popups-rig', agents: 3, running: 2 }] }]);
+    eq(w.catalogues[0].path, null); // a branch with no worktree has no rigs
+    eq(w.catalogues[0].rigs, []);
+    eq(workOf({ worktrees: wt, refs, nodes: null }, wprds, [])['pop-ups'][0].rigs, []); // no rig CLI: no rigs, no error
+    eq(prUrl('infinum/flutter-multi-plus-card', 40), 'https://github.com/infinum/flutter-multi-plus-card/pull/40');
+    eq(prUrl('evil" onclick="x', 40), null);
+    eq(prUrl('a/b', null), null);
+    eq(ago(1000, 1000 + 3 * 86400 + 5), '3d ago');
+    eq(ago(1000, 1000 + 120), '2m ago');
+    const g = { worktrees: wt, refs, nodes };
+    out = render({ dir, branch: 'x', gathered: g, now: 1700500000 + 7200 });
+    has(out, 'class="wh">Work', 'feature/pop-ups', 'home-screen · 2h ago', 'Rig <span class="mono">popups-rig</span> · 3 agents · 2 running', '/assure/branch/feature/pop-ups');
+    lacks(out, 'PR #');
+    eq(render({ dir, branch: 'x', screen: 'rig', rig: 'popups', gathered: g }).includes('class="wh"'), false); // rig screen unchanged
+    const wantW = wants({ dir, branch: 'x', screen: 'project', gathered: g });
+    eq(wantW.branches.map((b) => [b.name, b.sha]), [['feature/pop-ups', 'bbb'], ['catalogues-fix', 'ddd']]);
+    const prFake = async (body) => {
+      const a = body.params?.arguments;
+      const reply = (result) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+      if (body.method === 'tools/call' && body.params.name === 'get_check_status') {
+        return reply(text({ change: a.head_branch === 'feature/pop-ups' ? { repo: 'infinum/flutter-multi-plus-card', pr_number: 40, state: 'open', display: { label: 'Passed' } } : { repo: 'infinum/flutter-multi-plus-card', pr_number: null, state: 'open', display: { label: 'Not checked' } } }));
+      }
+      return reply(text({}));
+    };
+    const withPr = await serverStatus({ slug: 'multipluscard', keys: [], branches: wantW.branches }, prFake);
+    eq(withPr.branches['feature/pop-ups'], { pr: 40, state: 'open', repo: 'infinum/flutter-multi-plus-card', label: 'Passed' });
+    out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: withPr });
+    has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'Check: Passed · open', 'Check: Not checked');
+    out = render({ dir, branch: 'x', gathered: g, status: { ...withPr, skippedBranches: 3 } });
+    has(out, '3 left out');
+
+    const path0 = process.env.PATH; // `rig` (and git) missing: nothing thrown, no rig data
+    process.env.PATH = '/nonexistent';
+    try { eq(gather(dir).nodes, null); } finally { process.env.PATH = path0; }
+
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });
     writeFileSync(join(dir, 'tok'), ' abc\n', { mode: 0o644 });
@@ -570,11 +726,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const dir = (e.PR_SCREEN === 'project' ? e.PR_PROJECT || e.PR_CWD : e.PR_CWD || e.PR_PROJECT) || process.cwd();
     const top = git(dir, 'rev-parse', '--show-toplevel') || dir;
     const opts = { dir, branch: git(top, 'branch', '--show-current'), screen: e.PR_SCREEN, rig: e.PR_RIG };
+    if (e.PR_SCREEN === 'project') opts.gathered = gather(top);
     const t = readToken();
     const w = t.token ? wants(opts) : null;
-    const status = w?.keys.length ? await serverStatus(w, httpPost(t.token)) : null;
-    if (status) status.skipped = w.skipped;
-    const note = t.token ? (w?.keys.length && !status ? 'unreachable' : '') : t.note;
+    const ask = w && (w.keys.length || w.branches.length);
+    const status = ask ? await serverStatus(w, httpPost(t.token)) : null;
+    if (status) Object.assign(status, { skipped: w.skipped, skippedBranches: w.skippedBranches });
+    const note = t.token ? (ask && !status ? 'unreachable' : '') : t.note;
     console.log(render({ ...opts, status, note }) ?? page('<p class="note">Not a Caliber project</p>'));
   }
 }

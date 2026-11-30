@@ -1,4 +1,4 @@
-# Caliber plugin (v5, read-only)
+# Caliber plugin (v6, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -13,6 +13,13 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
   full text, sub-items and the open finding titles that name it. The sheet is built with `textContent` from a JSON blob
   whose `< > &` are escaped.
+- **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the
+  branch name, `feature/<key>` decisive) from `git for-each-ref refs/heads` and `git worktree list --porcelain`: branch,
+  worktree folder, last commit age, a Caliber assure link, and the rigs running there. Rigs come from
+  `rig ps --nodes -A --full --json` (read-only, 5 s timeout): a seat belongs to the deepest worktree its cwd is in; shown
+  as rig name, agent count, running or stopped. No `rig` CLI or a failure: no rig lines, nothing else. With a token,
+  each branch's `get_check_status` adds "PR #n" (link to github.com/<repo>/pull/n), the check label and state, and the
+  assure link goes to the PR; at most 6 branches are checked and the page says how many were left out.
 - **Rig screen:** only the one PRD the rig matches, with its ACs open. The match scores the rig name (`PR_RIG`) and the
   project folder's branch against each PRD's key and title (lowercase word tokens; `app`, `rig`, `feature` and similar
   are ignored; `pop-ups` also matches `popups`); a tech spec's match counts for its parent. A tie or no hit shows
@@ -33,7 +40,7 @@ app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing 
   `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`. The
   self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`, `check`, comment tools and others are refused.
 - Calls carry `project=<slug>`: `read_spec(key)` per PRD and tech spec shown (in parallel, at most 12; the page says how
-  many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` then, when it has a
+  many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` (also once per matched branch on the project screen) then, when it has a
   PR, `list_findings(pr_number, status="counts_as_open", kind="code")`. Only status, delivery, open_threads and url of
   a spec, the check label, and finding titles and AC numbers are kept. Spec `content`, evidence, paths, descriptions and
   comment bodies are never shown.

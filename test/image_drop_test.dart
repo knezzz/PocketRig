@@ -24,7 +24,7 @@ void main() {
           commands.add(c);
           return c.startsWith('mkdir') ? '/Users/me/.cache/pocketrig/uploads\n' : '';
         });
-    final paths = await dropImagePaths(host, [('Screen Shot.PNG', Uint8List(3)), ('b.webp', Uint8List(5))]);
+    final paths = await dropPaths(host, [('Screen Shot.PNG', Uint8List(3)), ('b.webp', Uint8List(5))]);
     expect(paths, hasLength(2));
     expect(paths.first, startsWith('/Users/me/.cache/pocketrig/uploads/'));
     expect(commands.where((c) => c.startsWith('upload ')), hasLength(2));
@@ -35,11 +35,11 @@ void main() {
         reason: 'quoted only when it needs it');
   });
 
-  test('a file that is not an image refuses the whole drop: nothing is uploaded', () async {
-    SshExec.debugConnect = (_) async => fail('should not connect');
-    await expectLater(dropImagePaths(host, [('a.png', Uint8List(1)), ('notes.txt', Uint8List(1))]),
-        throwsA(isA<OpenRigException>().having((e) => e.message, 'message', contains('notes.txt'))));
-    await expectLater(dropImagePaths(host, []), throwsA(isA<OpenRigException>()));
+  test('any file type uploads (a .md brief, not only images); an empty drop is refused', () async {
+    final paths = await dropPaths(host, [('brief.md', Uint8List(1)), ('a.png', Uint8List(1))],
+        upload: (h, f) async => [for (final (n, _) in f) '/up/$n']);
+    expect(paths, ['/up/brief.md', '/up/a.png']);
+    await expectLater(dropPaths(host, []), throwsA(isA<OpenRigException>()));
   });
 
   /// The plugin's drop message, sent in the real-time zone so the target's file read and its 2 s timer run in real time.
@@ -78,6 +78,7 @@ void main() {
           onPaste: pasted.add,
           upload: (h, files) async {
             if (fail) throw OpenRigException('disk full');
+            if (files.single.$1 == 'a.txt') return ['/up/a.txt'];
             expect(files.single.$1, 'shot.png');
             expect(files.single.$2, [1, 2, 3]);
             return ['/up/shot.png'];
@@ -100,8 +101,8 @@ void main() {
 
     fail = false;
     await drop(tester, [txt.path]);
-    await settle(tester, () => find.textContaining('a.txt').evaluate().isNotEmpty);
-    expect(pasted, hasLength(1));
+    await settle(tester, () => pasted.length == 2);
+    expect(pasted.last, ['/up/a.txt'], reason: 'a text file attaches like an image');
     await tester.pump(const Duration(seconds: 10));
   });
 
@@ -109,7 +110,7 @@ void main() {
     final big = _Item('/x/movie.png', 51 * 1024 * 1024);
     await expectLater(readDropped([big]), throwsA(isA<OpenRigException>().having((e) => e.message, 'm', contains('over 50 MB'))));
     final video = _Item('/x/movie.mov', 5 * 1024 * 1024 * 1024);
-    await expectLater(readDropped([video]), throwsA(isA<OpenRigException>().having((e) => e.message, 'm', contains('isn\'t an image'))));
+    await expectLater(readDropped([video]), throwsA(isA<OpenRigException>().having((e) => e.message, 'm', contains('over 50 MB'))));
     expect(big.read, isFalse);
     expect(video.read, isFalse);
     await expectLater(readDropped([_Item('/x/ok.png', 3), big]), throwsA(isA<OpenRigException>()), reason: 'one refused, none read');

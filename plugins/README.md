@@ -14,7 +14,7 @@ First-party plugins live in this repo under `plugins/<id>/`:
 - `artifacts`: documents the agent wrote and pages Claude published, from `PR_TRANSCRIPT`.
 - `plannotator`: the plan review Plannotator has open on the host, over Tailscale.
 - `caliber`: the repo's Caliber project as a page styled like the app: PRDs with status, tech specs, ACs and Open links;
-  on a rig, the one PRD it matches. Local files; open comments and progress with a read-only token file.
+  on a rig, the one PRD it matches. Local files; open comments and progress with the plugin's Caliber token (read tools only).
 
 ## plugin.json
 

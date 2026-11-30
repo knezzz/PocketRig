@@ -1,4 +1,4 @@
-# Caliber plugin (v3, read-only)
+# Caliber plugin (v4, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -11,45 +11,56 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   project folder's branch against each PRD's key and title (lowercase word tokens; `app`, `rig`, `feature` and similar
   are ignored; `pop-ups` also matches `popups`); a tech spec's match counts for its parent. A tie or no hit shows
   "No PRD matches rig …" and lists the PRDs compactly.
-- **Comments, progress, delivery** come from the Caliber server and show only when fetched: open comments per spec, an
-  ACs-covered bar, and the delivery status. Without them the page shows no zeros.
+- **From the server** (with a token): per spec, status, open comments (`open_threads`) and the portal link; the PRD's
+  delivery status as a 5-step bar (not started, in progress, implemented, deployed, verified). On the rig screen also the
+  branch's check state, the open code findings, and the ACs named by open `conformance` findings, marked on the AC with
+  the finding's title. Caliber has no per-AC coverage, so nothing is called "covered".
 
 Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.caliber/specs/`): "Not a Caliber project".
 
-## Server access (read-only token)
+## Server access
 
-The person adds a read-only Caliber token in Settings > Plugins > Caliber (manifest `secret`). The app passes the file as
-`PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
+The person adds a Caliber project token (Connect tab in Caliber) in Settings > Plugins > Caliber (manifest `secret`). The
+app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
-- Missing or empty: the local page plus a muted line asking for the token. Group/world readable: the file is not used and the
-  page says so.
-- Present: it calls `https://app.caliberhq.io/mcp` (Streamable HTTP JSON-RPC: `initialize`, `tools/list`, `tools/call`)
-  with `Authorization: Bearer <token>`. In code only `list_comments` and `read_spec` can ever be sent, each only if
-  `tools/list` offers it with a `key`/`spec_key`/`spec` argument. Nothing writes.
-- 10 s budget. On any failure the page shows "Caliber unreachable"; error text is never printed, so the token cannot
-  leak. Exit code is always 0.
-- Parsing is tolerant: open comments are the non-resolved items of `list_comments`; delivery is `delivery_status` of
-  `read_spec`; coverage uses `ac_covered` if `read_spec` returns it.
+- The token can do more than read, so the guard is in code: `send()` refuses any request not in a frozen allowlist:
+  `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`. The
+  self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`, `check`, comment tools and others are refused.
+- Calls carry `project=<slug>`: `read_spec(key)` per PRD and tech spec shown (in parallel, at most 12; the page says how
+  many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` then, when it has a
+  PR, `list_findings(pr_number, status="counts_as_open", kind="code")`. Only status, delivery, open_threads and url of
+  a spec, the check label, and finding titles and AC numbers are kept. Spec `content`, evidence, paths, descriptions and
+  comment bodies are never shown.
+- Missing or empty token: the local page plus "Add a Caliber token in Settings > Plugins > Caliber". Readable by group or
+  others: not used, and the page says so.
+- 10 s budget. Any failure: "Caliber unreachable"; error text is never printed, so the token cannot leak. Exit 0.
 
 ## Where it reads from
 
 | Thing | Source |
 |---|---|
-| Directory | `PR_CWD` on the agent tab, `PR_PROJECT` on the project and rig tabs; then the git top level. |
-| Slug | `git config --local caliber.project`, else the `<!-- caliber:start … -->` block (`/projects/<slug>` link or `project: <slug>`), else a spec's `resource` link. |
-| Specs | `.caliber/specs/*.md` frontmatter (`key`, `kind`, `title`, `status`, `version`, `parent`, `resource`); `index.md` skipped. |
-| ACs | Lines of a PRD that start with `AC-n`; `AC-n` inside a sentence is not one. |
+| Directory | `PR_CWD` on the agent and rig tabs (a worktree rig's branch lives there), else `PR_PROJECT`; the project tab uses `PR_PROJECT`; then the git top level. |
+| Slug | `git config --local caliber.project`, else the first backticked word after "Caliber project" in the `<!-- caliber:start … -->` block of `CLAUDE.md`/`AGENTS.md`, else looser guesses (a `/projects/<slug>` link). |
+| Specs | `.caliber/specs/*.md` frontmatter (`key`, `kind`, `title`, `status`, `version`, `parent`, `resource`; `type`, `description`, `tags` are read and ignored); `index.md` skipped. |
+| ACs | List items `- **AC-n** text` of a PRD (any indent), in file order, numbers need not be in order; deeper items under one are its sub-items. `AC-n` inside a sentence is not one. |
 | Branch | `git branch --show-current`. |
 
 Every value from the files and the server is HTML-escaped; only `http(s)` links are made links.
 
-## Not verified / guessed
+## Matching a rig to a PRD
 
-- Never run against the real server: the tool argument names, and the shape of `list_comments` / `read_spec` replies, are
-  guesses, tested only against recorded fake replies. AC coverage from findings (`list_findings` per PR) is not fetched.
-- The block wording and AC line format are tolerant guesses (the example repo was not on the machine).
-- The app's html tab currently blocks `http(s)` link taps (`pluginNavigation` with no page origin), so Open links do not
-  open until the app hands them to the browser.
+Words of the rig name and branch (lowercase, stop words like `app`, `rig`, `feature`, `fix`, `main` dropped) are compared
+with a PRD's key and title, and its tech specs' keys and titles. A word matches a plural or short form (`catalogue` ~
+`catalogues`). A text matches when the rig's words cover all of it (`home-screen` covers `home`) or share two words, so
+`simple-design-review` does not match `design-system` on "design" alone. A `feature/<key>` branch is decisive. Exactly one
+PRD must match; a tie or none lists the PRDs.
+
+## Not verified
+
+- Never run against the real server: the replies in the self-test are recorded from the answers file, not fetched.
+  Whether the `project` argument and the head_sha/base_branch form of `get_check_status` are accepted as written is untested.
+- The rig screen's branch is that of `PR_CWD` (the app should pass the first agent's cwd there).
+- The app's html tab blocks `http(s)` link taps, so Open links do not open until the app hands them to the browser.
 
 ## Test
 

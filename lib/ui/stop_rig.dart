@@ -41,7 +41,9 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) {
         final k = Tokens.of(ctx);
-        return SafeArea(
+        return EnterConfirms(
+          onEnter: () => Navigator.pop(ctx, true),
+          child: SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
             child: SingleChildScrollView(
@@ -109,7 +111,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
               ]),
             ),
           ),
-        );
+        ));
       },
     ),
   ).then((go) => go == true ? snapshot : null);

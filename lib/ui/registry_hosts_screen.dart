@@ -171,10 +171,13 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Doctor: ${h.id}'),
-        content: SingleChildScrollView(child: SelectableText(out, style: mono(context, size: 12))),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+      builder: (c) => EnterConfirms(
+        onEnter: () => Navigator.pop(c),
+        child: AlertDialog(
+          title: Text('Doctor: ${h.id}'),
+          content: SingleChildScrollView(child: SelectableText(out, style: mono(context, size: 12))),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+        ),
       ),
     );
   }
@@ -348,8 +351,18 @@ class _EntryDialogState extends State<_EntryDialog> {
           enabled: enabled,
           autocorrect: false,
           decoration: InputDecoration(labelText: label, hintText: hint),
+          onSubmitted: (_) => _submit(),
         ),
       );
+
+  /// Add or Save, as its button: nothing while the id is empty.
+  void _submit() {
+    if (_id.text.trim().isEmpty) return;
+    Navigator.pop(
+        context,
+        _Entry(_id.text.trim(), _transport,
+            target: _target.text, user: _user.text, url: _url.text, bearerEnv: _env.text, bearerFile: _file.text, notes: _notes.text));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -382,13 +395,7 @@ class _EntryDialogState extends State<_EntryDialog> {
         ListenableBuilder(
           listenable: _id,
           builder: (context, _) => TextButton(
-            onPressed: _id.text.trim().isEmpty
-                ? null
-                : () => Navigator.pop(
-                      context,
-                      _Entry(_id.text.trim(), _transport,
-                          target: _target.text, user: _user.text, url: _url.text, bearerEnv: _env.text, bearerFile: _file.text, notes: _notes.text),
-                    ),
+            onPressed: _id.text.trim().isEmpty ? null : _submit,
             child: Text(editing ? 'Save' : 'Add'),
           ),
         ),
@@ -414,6 +421,11 @@ class _PairDialogState extends State<_PairDialog> {
     super.dispose();
   }
 
+  /// Pair, as its button: nothing while the address is empty.
+  void _submit() {
+    if (_addr.text.trim().isNotEmpty) Navigator.pop(context, (_addr.text.trim(), _id.text.trim()));
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Pair with a host'),
@@ -423,8 +435,9 @@ class _PairDialogState extends State<_PairDialog> {
             autocorrect: false,
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(labelText: 'Address', hintText: 'host:7433 or http://host:7433'),
+            onSubmitted: (_) => _submit(),
           ),
-          TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)')),
+          TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),
           const SizedBox(height: 8),
           const Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: 12)),
         ]),
@@ -433,7 +446,7 @@ class _PairDialogState extends State<_PairDialog> {
           ListenableBuilder(
             listenable: _addr,
             builder: (context, _) => TextButton(
-              onPressed: _addr.text.trim().isEmpty ? null : () => Navigator.pop(context, (_addr.text.trim(), _id.text.trim())),
+              onPressed: _addr.text.trim().isEmpty ? null : _submit,
               child: const Text('Pair'),
             ),
           ),

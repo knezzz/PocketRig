@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 
 import '../models.dart';
 import '../data/host_store.dart' show isDesktop;
@@ -12,6 +13,29 @@ import 'page_column.dart' show pageColumnWidth;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'theme.dart';
+
+/// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
+/// counts (a held Enter that opened the sheet repeats as key repeats, which must not confirm it), and only while nothing in
+/// the sheet has the focus: a focused button or text field keeps its own Enter. The phone is unchanged.
+class EnterConfirms extends StatelessWidget {
+  const EnterConfirms({super.key, required this.onEnter, required this.child});
+  final VoidCallback onEnter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !isDesktop
+      ? child
+      : Focus(
+          autofocus: true,
+          onKeyEvent: (node, e) {
+            if (!node.hasPrimaryFocus || e is! KeyDownEvent) return KeyEventResult.ignored;
+            if (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+            onEnter();
+            return KeyEventResult.handled;
+          },
+          child: child,
+        );
+}
 
 /// Asks before something that can't be undone, in a bottom sheet like the
 /// other sheets (with no [action] it just tells, with a close button). True
@@ -31,7 +55,9 @@ Future<bool> confirmSheet(
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
+        builder: (ctx, setSheet) => EnterConfirms(
+          onEnter: () => Navigator.pop(ctx, action != null),
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -56,7 +82,7 @@ Future<bool> confirmSheet(
               ),
             ])),
           ),
-        ),
+        )),
       ),
     ) ??
     false;

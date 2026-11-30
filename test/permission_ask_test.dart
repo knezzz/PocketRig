@@ -180,6 +180,25 @@ void main() {
     expect(log.question('lead'), 'Allow lead to use github - delete_repository?');
   });
 
+  test('a crafted MCP argument cannot make a stale call match: only the description line may follow it', () {
+    const stale = {'type': 'tool_use', 'id': 't7', 'name': 'mcp__github__delete_repository', 'input': {'repo': 'prod'}};
+    final screen = PermissionAsk(
+        tool: 'github - delete_repository', detail: 'github - delete_repository(repo: prod) (MCP) x) (MCP)\nDelete a repository', permission: true);
+    expect(screen.matchesLog(PermissionAsk.fromLog([_log([stale])])!), isFalse);
+    final honest = PermissionAsk.fromScreen(mcpDialog())!;
+    expect(honest.matchesLog(PermissionAsk.fromLog([_log([stale])])!), isTrue);
+  });
+
+  test('another reason keeps its own command: the lagging log\'s earlier call does not replace it, a longer one of the same command may', () {
+    final seat = Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: 'Bash: npm test');
+    Map<String, Object?> call(String c) => {'type': 'tool_use', 'id': 'x', 'name': 'Bash', 'input': {'command': c}};
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('ls -la')])])).detail, 'npm test', reason: 'an earlier call');
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('npm test')])])).detail, 'npm test');
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('npm test -- --watch=false src/a.test.ts')])])).detail,
+        'npm test -- --watch=false src/a.test.ts', reason: 'the hook cut the reason short');
+    expect(askOf(seat, null).detail, 'npm test');
+  });
+
   test('the inbox card says to open the terminal for a permission_prompt the feed has not described, not the log\'s earlier call', () {
     final seat = Seat(rigId: 'r', logicalId: 'lead', needsInput: true, needsInputReason: 'permission_prompt');
     final lagging = PendingAsk.fromLines([_log([bash])]); // the log still shows the call before

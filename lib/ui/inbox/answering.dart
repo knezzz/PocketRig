@@ -101,7 +101,10 @@ PermissionAsk askOf(Seat seat, PendingAsk? pending) {
   final call = pending?.call;
   final cmd = pending?.command;
   if (call == null || cmd == null || !ask.isPermission) return ask;
-  if (ask.tool == null || ask.tool == call.name) return PermissionAsk(tool: call.name, detail: cmd);
+  // The log lags a sync behind: its newest unfinished call is this reason's only when it is that command (the hook may have cut
+  // the reason's text short, so the call may start with it); another call is an earlier one and the reason stands.
+  String n(String x) => x.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (ask.tool == call.name && n(cmd).startsWith(n(ask.detail))) return PermissionAsk(tool: call.name, detail: cmd);
   return ask;
 }
 

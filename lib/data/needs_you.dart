@@ -218,7 +218,10 @@ class PermissionAsk {
     if (tool != null && tool != log.tool) return false;
     final screen = n(detail), call = n(log.detail);
     // An MCP call: the screen may add the tool's own description after it.
-    if (call.endsWith(' (MCP)')) return screen == call || screen.startsWith('$call ');
+    if (call.endsWith(' (MCP)')) {
+      // Only the description line may follow: another "(MCP)" in the rest is an argument of another call that begins like this one.
+      return screen == call || (screen.startsWith('$call ') && !screen.substring(call.length).contains('(MCP)'));
+    }
     if (tool == 'Bash' || log.tool == 'Bash') return screen == call || (log.why != null && screen == n('$call ${log.why}'));
     return screen.isNotEmpty && (call == screen || call.endsWith('/$screen'));
   }

@@ -1,24 +1,43 @@
-# Caliber plugin (placeholder)
+# Caliber plugin (v1, read-only)
 
-Shows Caliber's view of the project (`PR_PROJECT`): progress, acceptance-criteria (AC) completion, status, links to the
-PRD and technical docs, and reviews.
+Shows what a repo knows locally about its [Caliber](https://app.caliberhq.io) project, in a `project` and an `agent` tab:
 
-**Status: not finished.** The Caliber CLI was not on this Mac, there are no hosts registered for `rig host list`, and
-the host list the app keeps is in its keychain, so `command -v caliber` could not be checked on the person's hosts.
-`caliber.mjs` runs a guessed `caliber status` and prints it as-is. It will not break, but it does not yet show AC
-completion, docs or reviews.
+- the project slug, with links to the project and to the current branch's assure page;
+- the specs in `.caliber/specs/`, grouped by kind (PRD, brief, tech spec, plan): title, key, status, version, parent,
+  and a link to the spec's portal page (`resource`);
+- for each PRD, its acceptance criteria (`AC-1 …`).
 
-## Questions for the person
+Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.caliber/specs/`): the tab says
+"Not a Caliber project".
 
-1. Which host(s) have `caliber`, and what does `caliber --help` print there?
-2. Which commands give: overall progress, AC completion (per AC, done or not), status, the PRD and technical docs
-   (paths, or URLs), and the reviews (list, verdict)?
-3. Does any command print JSON (`--json`)? JSON lets the tab show checkboxes and links instead of raw text.
-4. Where do the PRD, technical docs and reviews live: files in the project (then the tab links their paths), or only
-   behind the CLI?
-5. Is it run per project directory (`PR_PROJECT`), or does it need a name or id?
+## Where it reads from
 
-## Finish it
+| Thing | Source |
+|---|---|
+| Directory | `PR_CWD` on the agent tab (a worktree shows its own branch), `PR_PROJECT` on the project tab; then the git top level. |
+| Slug | `git config --local caliber.project`, else the `<!-- caliber:start … -->` block in `CLAUDE.md` or `AGENTS.md` (a portal `/projects/<slug>` link, or `project: <slug>`), else a spec's `resource` link. |
+| Specs | `.caliber/specs/*.md` frontmatter (`key`, `kind`, `title`, `status`, `version`, `parent`, `resource`); `index.md` is skipped. |
+| ACs | Lines of a PRD that start with `AC-n` (list item, heading or bold). `AC-n` inside a sentence is not a criterion. |
+| Branch | `git branch --show-current`. |
 
-Put the confirmed commands into `COMMANDS` in `caliber.mjs`, or render JSON as a Markdown task list (`- [x] AC-1 …`).
-Test with `PR_PROJECT=/path/to/project node caliber.mjs`.
+It never calls the Caliber server and never reads any token or `~/.claude.json`. It writes nothing.
+
+## Left out
+
+Live check status, findings, AC coverage from findings, delivery status, and actions (Check, Fix, Open PR). They need the
+Caliber server and the person's OAuth sign-in, which is a separate decision. Writing to Caliber needs the person's yes
+for each write.
+
+## Guessed, not seen
+
+The block's exact wording and the AC line format were not available to the author (the example repo was not on the
+machine), so the slug and AC detection are tolerant guesses: they work from a `/projects/<slug>` link or
+`project: <slug>`, and from the AC patterns above. The base project link (`/projects/<slug>`) and an unencoded `/` in the
+branch link are also guesses. If a repo shows the wrong slug or no ACs, check those first.
+
+## Test
+
+```sh
+node caliber.mjs --self-test
+PR_SCREEN=project PR_PROJECT=/path/to/repo node caliber.mjs
+```

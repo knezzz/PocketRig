@@ -1,9 +1,9 @@
 {
   "id": "caliber",
   "name": "Caliber",
-  "description": "Progress, acceptance-criteria completion and status from the Caliber CLI.",
-  "version": "1",
+  "description": "The repo's Caliber project: specs by kind, their status, and each PRD's acceptance criteria. Read-only, from local files.",
+  "version": "2",
   "tabs": [
-    { "id": "status", "title": "Caliber", "on": ["project", "rig"], "render": "markdown", "run": "node caliber.mjs" }
+    { "id": "specs", "title": "Caliber", "on": ["project", "agent"], "render": "markdown", "run": "node caliber.mjs" }
   ]
 }

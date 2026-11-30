@@ -1,4 +1,4 @@
-# Caliber plugin (v8, read-only)
+# Caliber plugin (v9, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -8,13 +8,19 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   acceptance criteria (`AC-n`) in a collapsed section. Briefs, plans and tech specs without a PRD follow in short lists.
   Header links: the project and the current branch's assure page.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
-  screen). Colour is derived, Caliber has no per-AC state: red = named in an open conformance finding; green = the spec's
-  delivery is implemented, deployed or verified and none open; grey = not started or unknown (also without a token). A tile's
+  and agent screens). With Caliber's check verdicts (`get_check_status` → `checks.conformance`, branch checks only, no extra
+  calls) a tile is green = met, red = violated, amber = missing, hatched = unclear; an AC not in `unmet` counts as met.
+  Above the grid: "24 met · 3 violated · 2 missing · 1 unclear · score 75", an "Out of scope" line (summaries only, never
+  paths), and notes when the verdicts are for an older commit than the branch head ("Checked at <sha>, branch moved on", tiles
+  muted) or the counts differ from the local AC list. Rig and agent screens use their branch's check; the project screen the
+  check of the PRD's branch whose `spec_key` is that PRD (open PR first, then newest). Without verdicts (`not_linked`, no
+  token) the colour is derived instead: red = named in an open conformance finding, green = delivery implemented or later,
+  grey otherwise; the legend says which source. `verify_spec` is never called (with verdicts it writes). A tile's
   tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
-  full text, sub-items and the open finding titles that name it. With a token, a tile with open comment threads on that AC (`list_comments`: `kind` criterion, `status` open; resolved and text
-  threads do not count) gets an orange corner marker (with the count when more than 1), the tooltip says "n open comments", and the
-  sheet shows the count with a link to the spec. Comment bodies are never read or shown. The sheet is built with `textContent` from a JSON blob
-  whose `< > &` are escaped.
+  status and Caliber's note, full text, sub-items and open finding titles. With a token, a tile with open comment threads on that AC
+  (`list_comments`: `kind` criterion, `status` open; resolved and text threads do not count) gets an orange corner marker
+  (with the count when more than 1), and the sheet shows the count with a link to the spec. Comment bodies are never read or
+  shown. The sheet is built with `textContent` from a JSON blob whose `< > &` are escaped.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the
   branch name, `feature/<key>` decisive) from `git for-each-ref refs/heads` and `git worktree list --porcelain`: branch,
   worktree folder, last commit age, a Caliber assure link, and the rigs running there. Rigs come from

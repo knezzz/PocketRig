@@ -149,6 +149,9 @@ details{margin-top:10px;border-top:1px solid var(--divider);padding-top:8px}
 summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
+.tile.met{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.violated{background:var(--kill);border-color:var(--kill);color:var(--ground)}
+.tile.missing{background:var(--amber);border-color:var(--amber);color:var(--ground)}.tile.unclear{background:repeating-linear-gradient(45deg,var(--amber) 0 2px,var(--fill) 2px 7px);border-color:var(--amber);color:var(--ink)}
+.tile.stale{opacity:.55}
 .tile.done{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.open{background:var(--kill);border-color:var(--kill);color:var(--ground)}
 .cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}
 .legend{margin-top:8px;font-size:11px;color:var(--muted)}
@@ -170,7 +173,7 @@ const page = (body) => `<!doctype html>
 
 const chip = (status) => (status ? `<span class="chip ${esc(status.replace(/\W/g, '_'))}">${esc(status.replace(/_/g, ' '))}</span>` : '');
 const DONE = ['implemented', 'deployed', 'verified'];
-const STATE = { open: 'Not implemented (open finding)', done: 'Implemented', none: 'Not started or unknown' };
+const STATE = { open: 'Not implemented (open finding)', done: 'Implemented', none: 'Not started or unknown', met: 'Met', violated: 'Violated', missing: 'Missing', unclear: 'Unclear' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // ---- work: branches, worktrees and the rigs running in them --------------------------------------------------------
@@ -267,6 +270,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function close(){bd.className='';sh.className='';sh.textContent=''}
 function show(id){var d=D[id];if(!d)return;sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));sh.appendChild(el('p','',d.text));
 if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li','',s))});sh.appendChild(u)}
+if(d.note)sh.appendChild(el('p','',d.note));
 d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
 if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':''));if(/^https?:\\/\\//.test(d.link)){var a=el('a','',' Open in Caliber');a.href=d.link;c.appendChild(a)}sh.appendChild(c)}
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
@@ -275,7 +279,26 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})(
 </script>`;
 }
 
+/** The verdict counts above the grid, the stale and count-mismatch notes, and the out-of-scope line. */
+function verdictBlock(c, stale, mismatch) {
+  const v = c.verdicts;
+  return `<div class="cap">${v.met} met · ${v.violated} violated · ${v.missing} missing · ${v.unclear} unclear${c.score != null ? ` · score ${c.score}` : ''}</div>`
+    + (stale ? `<div class="cap warn">Checked at ${esc(c.head_sha.slice(0, 7))}, branch moved on</div>` : '')
+    + (mismatch ? '<div class="cap warn">AC list differs from the checked one</div>' : '')
+    + (c.outOfScope.length ? `<div class="cap">Out of scope (${c.outOfScope.length}): ${esc(c.outOfScope.join('; '))}</div>` : '');
+}
+
 /** One PRD: title, status, Open, meta, delivery bar, check, tech specs, ACs (those with open findings flagged). */
+/** The conformance verdicts for a PRD and the branch head they should be compared with: the rig/agent branch's check, or on the project screen the PRD's branches' (open PR first, then newest). */
+function conformanceFor(prd, status, work, expanded) {
+  const key = prd.fm.key;
+  if (expanded) return status?.check?.conformance?.spec_key === key ? { c: status.check.conformance, sha: status.check.sha } : null;
+  const hits = (work ?? []).map((b) => ({ b, r: status?.branches?.[b.name] })).filter((x) => x.r?.conformance?.spec_key === key);
+  hits.sort((a, b) => (b.r.state === 'open') - (a.r.state === 'open'));
+  return hits[0] ? { c: hits[0].r.conformance, sha: hits[0].b.sha } : null;
+}
+const sameCommit = (a, b) => !a || !b || a.startsWith(b) || b.startsWith(a);
+
 function card(prd, techs, status, data, { expanded = false, work = null, slug = null, now } = {}) {
   const { fm, body } = prd;
   const st = status?.specs?.[fm.key] ?? {};
@@ -293,13 +316,17 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
     const s = status?.specs?.[t.fm.key] ?? {};
     return `<div class="row"><span>${esc(t.fm.title || t.fm.key)}<span class="k">${esc(t.fm.key)}${Number.isFinite(s.open_threads) ? ` · ${s.open_threads} open` : ''}</span></span><span>${chip(s.status ?? t.fm.status)} ${link(s.url ?? t.fm.resource, 'Open')}</span></div>`;
   }).join('');
-  const state = (n) => (flagged[n] ? 'open' : DONE.includes(st.delivery) ? 'done' : 'none');
+  const conf = conformanceFor(prd, status, work, expanded);
+  const stale = !!conf && !sameCommit(conf.sha, conf.c.head_sha);
+  const verdict = conf ? Object.fromEntries(conf.c.unmet.map((u) => [u.id, u])) : {};
+  const total = conf ? Object.values(conf.c.verdicts).reduce((a, b) => a + b, 0) : 0;
+  const state = (n) => (conf ? (verdict[n]?.status ?? 'met') : flagged[n] ? 'open' : DONE.includes(st.delivery) ? 'done' : 'none');
   const tiles = acs.map(([n, text, subs]) => {
     const id = `${fm.key}|${n}`;
     const c = status?.threads?.[fm.key]?.[n] ?? 0;
-    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], comments: c, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
+    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], note: verdict[n]?.note ?? '', comments: c, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
     const tip = `${n} · ${STATE[state(n)]}${c ? ` · ${plural(c, 'open comment')}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
-    return `<button type="button" class="tile ${state(n)}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm">${c > 1 ? c : ''}</i>` : ''}</button>`;
+    return `<button type="button" class="tile ${state(n)}${stale ? ' stale' : ''}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
   return `<section class="card">
 <div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
@@ -308,7 +335,7 @@ ${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx 
 ${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
 ${techs.length ? `<div class="tech">${techRows}</div>` : ''}
 ${workBlock(work, status, slug, now)}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary><div class="grid">${tiles}</div><div class="legend">Derived, Caliber has no per-AC state: red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown. ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
+${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, stale, total !== acs.length) : ''}<div class="grid">${tiles}</div><div class="legend">${conf ? `From Caliber's check at ${esc(conf.c.head_sha.slice(0, 7) || 'an unknown commit')}: green = met, red = violated, amber = missing, hatched = unclear.` : 'Derived (no check verdicts): red = named in an open conformance finding; green = delivery implemented or later, none open; grey = not started or unknown.'} ${Object.keys(status?.threads?.[fm.key] ?? {}).length ? 'Orange corner = open comments.' : ''}</div></details>` : ''}
 </section>`;
 }
 
@@ -370,12 +397,33 @@ export function specStatus(d) {
   return out;
 }
 
+/**
+ * Caliber's per-AC verdicts from a get_check_status reply (`checks.conformance`, looked for beside `change` too), or null
+ * without verdicts (not_linked). Keeps ids, statuses, short notes, scores and out-of-scope summaries; never paths.
+ */
+export function conformanceOf(reply) {
+  const c = reply?.checks?.conformance ?? reply?.change?.checks?.conformance ?? reply?.conformance;
+  const v = c?.verdicts;
+  if (!v || typeof v !== 'object' || c.state === 'not_linked') return null;
+  const n = (x) => (Number.isInteger(x) ? x : 0);
+  return {
+    spec_key: typeof c.spec_key === 'string' ? c.spec_key : '',
+    score: Number.isFinite(c.score) ? c.score : null,
+    head_sha: typeof c.head_sha === 'string' ? c.head_sha : '',
+    verdicts: { met: n(v.met), violated: n(v.violated), missing: n(v.missing), unclear: n(v.unclear) },
+    unmet: (Array.isArray(c.unmet) ? c.unmet : []).filter((u) => /^AC-\d+$/.test(u?.id ?? ''))
+      .map((u) => ({ id: u.id, status: ['violated', 'missing', 'unclear'].includes(u.status) ? u.status : 'unclear', note: typeof u.note === 'string' ? u.note.slice(0, 400) : '' })),
+    outOfScope: (Array.isArray(c.not_asked_for?.items) ? c.not_asked_for.items : []).map((i) => i?.summary).filter((x) => typeof x === 'string').map((x) => x.slice(0, 200)),
+  };
+}
+
 /** The check state and open code findings: label, PR, count, and per AC the titles of open conformance findings naming it. */
 export function checkStatus(statusReply, findingsReply) {
   const ch = statusReply?.change;
   const out = {};
   if (typeof ch?.display?.label === 'string') out.label = ch.display.label;
   if (Number.isInteger(ch?.pr_number)) Object.assign(out, { pr: ch.pr_number, repo: ch.repo });
+  out.conformance = conformanceOf(statusReply);
   const list = findingsReply?.findings;
   if (Array.isArray(list)) {
     out.open = list.length;
@@ -407,15 +455,16 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
     const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
     const threads = Object.fromEntries(await Promise.all(commentKeys.map(async (k) => [k, criterionThreads(await tool('list_comments', { key: k }))])));
     const checkOf = async (b) => {
-      const cs = (await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base }))?.change;
-      return [b.name, { pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null }];
+      const reply = await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base });
+      const cs = reply?.change;
+      return [b.name, { conformance: conformanceOf(reply), pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null }];
     };
     const brs = Object.fromEntries(await Promise.all(branches.map(checkOf)));
     let chk = null;
     if (check) {
       const cs = await tool('get_check_status', { head_branch: check.branch, head_sha: check.sha, base_branch: check.base });
       const pr = cs?.change?.pr_number;
-      chk = checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null);
+      chk = { ...checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null), sha: check.sha };
     }
     return { specs, threads, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
@@ -633,7 +682,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     };
     const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
     eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, url: `${R}/pop-ups` });
-    eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] } });
+    eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', conformance: null, open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] }, sha: 'e1ff' });
     eq(got.threads, { 'pop-ups': { 'AC-81': 2, 'AC-2': 1 } });
     eq(calls.filter((c) => c[0] === 'list_comments').length, 1);
     eq(calls.filter(Array.isArray).every((c) => c[1].project === 'multipluscard'), true);
@@ -727,7 +776,7 @@ detached
       return reply(text({}));
     };
     const withPr = await serverStatus({ slug: 'multipluscard', keys: [], branches: wantW.branches }, prFake);
-    eq(withPr.branches['feature/pop-ups'], { pr: 40, state: 'open', repo: 'infinum/flutter-multi-plus-card', label: 'Passed' });
+    eq(withPr.branches['feature/pop-ups'], { conformance: null, pr: 40, state: 'open', repo: 'infinum/flutter-multi-plus-card', label: 'Passed' });
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: withPr });
     has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'Check: Passed · open', 'Check: Not checked');
     out = render({ dir, branch: 'x', gathered: g, status: { ...withPr, skippedBranches: 3 } });
@@ -755,6 +804,39 @@ detached
     has(out, '>PR #98</a>', 'Check: Checked, 2 open findings', 'ACs with open findings');
     has(render({ dir: repo, branch: 'main', screen: 'agent', rig: 'team' }), 'No PRD matches rig <span class="mono">team</span>', 'Catalogues'); // main checkout: no match, compact list
     eq(render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'project' }).includes('Catalogues'), true); // project keeps all
+
+    // per-AC verdicts from get_check_status checks.conformance (recorded shape)
+    const conf = (over = {}) => ({ checks: { conformance: { spec_key: 'pop-ups', score: 75, head_sha: 'e1ff000', independence: 'reported', state: 'not_required',
+      verdicts: { met: 1, violated: 1, missing: 1, unclear: 0 },
+      unmet: [{ id: 'AC-2', status: 'violated', criterion: 'Each surface…', note: 'Hard block allows a campaign.' }, { id: 'AC-81', status: 'missing', criterion: 'x', note: 'No exit path.' }],
+      not_asked_for: { items: [{ kind: 'new_behaviour', summary: 'Adds a debug overlay', paths: ['lib/secret/debug.dart'] }] }, ...over } } });
+    const c1 = conformanceOf(conf());
+    eq(c1.verdicts, { met: 1, violated: 1, missing: 1, unclear: 0 });
+    eq(c1.outOfScope, ['Adds a debug overlay']);
+    eq(JSON.stringify(c1).includes('lib/secret'), false);
+    eq(conformanceOf({ change: { checks: conf().checks } })?.score, 75); // defensive nesting
+    eq(conformanceOf(conf({ state: 'not_linked' })), null);
+    eq(conformanceOf(conf({ verdicts: undefined })), null);
+    const agent = (conformance, sha = 'e1ff0000aaaa') => render({ dir, branch: 'feature/pop-ups', screen: 'agent', rig: 'x', status: { specs: {}, check: { label: 'Checked', conformance, sha } } });
+    out = agent(c1);
+    has(out, 'class="tile met" data-id="pop-ups|AC-1"', 'class="tile violated" data-id="pop-ups|AC-2"', 'class="tile missing" data-id="pop-ups|AC-81"',
+      '1 met · 1 violated · 1 missing · 0 unclear · score 75', "From Caliber's check at e1ff000", 'Out of scope (1): Adds a debug overlay', 'Hard block allows a campaign.', 'No exit path.');
+    lacks(out, 'lib/secret', ' stale', 'branch moved on', 'differs', 'Derived');
+    out = agent(c1, 'ffff0000');
+    has(out, 'class="tile met stale"', 'Checked at e1ff000, branch moved on');
+    has(agent(conformanceOf(conf({ verdicts: { met: 2, violated: 1, missing: 1, unclear: 0 } }))), 'AC list differs from the checked one');
+    has(agent(conformanceOf(conf({ unmet: [{ id: 'AC-1', status: 'unclear', note: 'n' }], verdicts: { met: 2, violated: 0, missing: 0, unclear: 1 } }))), 'class="tile unclear" data-id="pop-ups|AC-1"');
+    out = agent(conformanceOf(conf({ state: 'not_linked' }))); // fallback: derived
+    has(out, 'Derived (no check verdicts)', 'class="tile none"');
+    has(agent(conformanceOf(conf({ spec_key: 'catalogues' }))), 'Derived (no check verdicts)'); // another spec's verdicts are not this PRD's
+    // project screen: the PRD's branch check (Work block) supplies the verdicts
+    const bst = { branches: { 'feature/pop-ups': { pr: 40, state: 'open', repo: 'a/b', label: 'Passed', conformance: conformanceOf(conf({ head_sha: 'bbb' })) } } };
+    out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
+    has(out, 'class="tile violated" data-id="pop-ups|AC-2"', "From Caliber's check at bbb");
+    lacks(out, ' stale');
+    has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' })) } } } }), 'class="tile met stale"');
+    const viaServer = await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] }, async (body) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text({ change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }) }) }) }));
+    eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.violated, 1);
 
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });

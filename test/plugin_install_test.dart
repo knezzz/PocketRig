@@ -196,7 +196,7 @@ void main() {
     test('remove deletes the plugin folder, and refuses an id that is not one plain name', () async {
       final ran = hostWith((_) => '');
       await removePlugin(host, p);
-      expect(ran.single, allOf(startsWith('rm -rf --'), endsWith('/plugins/demo')));
+      expect(ran.single, allOf(startsWith('rm -rf --'), contains('/plugins/demo '), contains('/pocketrig/secrets/demo')), reason: 'its secret goes too');
       for (final bad in ['', '..', '../x', 'a/b', 'a b', '-rf', r'$(x)', '.hidden']) {
         await expectLater(removePlugin(host, Plugin(id: bad, dir: '/x')), throwsA(isA<OpenRigException>()), reason: bad);
       }

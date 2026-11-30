@@ -63,6 +63,34 @@ void main() {
     });
   });
 
+  group('secret', () {
+    test('the manifest declares one secret; a non-object is broken; none is fine', () {
+      String m(Object? secret) => jsonEncode({
+            'id': 'demo',
+            'name': 'Demo',
+            if (secret != null) 'secret': secret,
+            'tabs': [
+              {'id': 't', 'title': 'T', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+            ],
+          });
+      final p = parsePlugin('/p/demo', m({'label': 'Demo token', 'help': 'Read-only'}));
+      expect((p.secret?.label, p.secret?.help), ('Demo token', 'Read-only'));
+      expect(p.withGit().secret?.label, 'Demo token');
+      expect(parsePlugin('/p/demo', m(null)).secret, isNull);
+      expect(parsePlugin('/p/demo', m('tok')).problem, contains('secret'));
+    });
+
+    test('the run command passes the secret file path, and only when declared', () {
+      const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.rig}, render: PluginRender.markdown, run: 'x');
+      final with_ = Plugin(id: 'demo', dir: '/p/demo', tabs: const [tab], secret: const PluginSecret('Demo token', ''));
+      final env = {'PR_HOST': 'h'};
+      expect(pluginRunCommand(with_, tab, env), contains('PR_SECRET_FILE='));
+      expect(pluginRunCommand(with_, tab, env), contains('.config/pocketrig/secrets/demo'));
+      expect(pluginRunCommand(Plugin(id: 'demo', dir: '/p/demo', tabs: const [tab]), tab, env), isNot(contains('PR_SECRET_FILE')));
+      expect(() => pluginSecretPath('../x'), throwsArgumentError);
+    });
+  });
+
   group('running a tab', () {
     final tmp = Directory.systemTemp.createTempSync('pr-plugin');
     tearDownAll(() => tmp.deleteSync(recursive: true));

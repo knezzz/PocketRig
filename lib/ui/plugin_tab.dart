@@ -27,7 +27,7 @@ PluginNav pluginNavigation(Uri? page, String request, {required bool stayOnOrigi
   final to = Uri.tryParse(request);
   if (to == null) return PluginNav.block;
   if (request.startsWith('about:')) return PluginNav.allow;
-  if (!stayOnOrigin) return PluginNav.block;
+  if (!stayOnOrigin) return to.scheme == 'http' || to.scheme == 'https' ? PluginNav.browser : PluginNav.block;
   if (page != null && sameOrigin(page, to)) return PluginNav.allow;
   return to.scheme == 'http' || to.scheme == 'https' ? PluginNav.browser : PluginNav.block;
 }

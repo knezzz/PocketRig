@@ -69,6 +69,8 @@ void main() {
     return store;
   }
 
+  secretTests();
+
   testWidgets('Settings has a Plugins row that opens the screen', (tester) async {
     final store = await installFakes();
     fakeHost();
@@ -178,7 +180,7 @@ void main() {
     expect(ran.where((c) => c.startsWith('rm -rf')), isEmpty, reason: 'asked first');
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await tester.pumpAndSettle();
-    expect(ran.any((c) => c.startsWith('rm -rf') && c.endsWith('/plugins/beta')), isTrue);
+    expect(ran.any((c) => c.startsWith('rm -rf') && c.contains('/plugins/beta ') && c.contains('secrets/beta')), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -213,6 +215,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(ran.where((c) => c.contains('git merge --ff-only $fresh')), hasLength(1), reason: 'the commit that was shown');
     expect(ran.where((c) => c.contains('git pull')), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+void secretTests() {
+  testWidgets('a plugin with a secret: the field saves over stdin, never shows the value back, and Clear removes it', (tester) async {
+    final store = await installFakes();
+    final cmds = <String>[];
+    final inputs = <String>[];
+    var saved = false;
+    final listing = '@@/p/sec\n${jsonEncode({
+          'id': 'sec',
+          'name': 'Sec',
+          'secret': {'label': 'Sec token', 'help': 'Read-only token'},
+          'tabs': [
+            {'id': 't', 'title': 'T', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+          ],
+        })}\n';
+    SshExec.debugConnect = (h) async {
+      late SshExec ssh;
+      ssh = SshExec.fake((c) async {
+        cmds.add(c);
+        if (ssh.fakeInput != null) inputs.add(ssh.fakeInput!);
+        if (c.contains('@@')) return listing;
+        if (c.contains('pocketrig-saved')) {
+          saved = true;
+          return 'pocketrig-saved';
+        }
+        if (c.contains('rm -f')) saved = false;
+        if (c.contains('pocketrig-yes')) return saved ? 'pocketrig-yes' : '';
+        return '';
+      });
+      return ssh;
+    };
+    addTearDown(() => SshExec.debugConnect = null);
+    for (final h in store.all.skip(1)) {
+      h.enabled = false;
+      addTearDown(() => h.enabled = true);
+    }
+    pluginStore.clear();
+    await tester.binding.setSurfaceSize(const Size(500, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen())));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Sec').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Sec token'), findsOneWidget);
+    expect(find.text('Read-only token'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'tok-123-SECRET');
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(cmds.where((c) => c.contains('SECRET')), isEmpty, reason: 'the value is never in a command');
+    expect(inputs, ['tok-123-SECRET']);
+    expect(cmds.any((c) => c.contains('umask 077') && c.contains('.config/pocketrig/secrets/sec') && c.contains('mv ')), isTrue);
+    expect(find.text('Saved on ${store.active!.name}'), findsOneWidget);
+    expect(find.textContaining('SECRET'), findsNothing, reason: 'the value is not shown back');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+
+    await tester.tap(find.text('Clear'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Not set'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

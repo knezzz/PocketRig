@@ -129,6 +129,9 @@ void main() {
     expect(go('javascript:alert(1)'), PluginNav.block);
     expect(go('file:///etc/passwd'), PluginNav.block);
     expect(go('about:blank'), PluginNav.allow);
-    expect(go('http://100.64.0.7:19432/x', stay: false), PluginNav.block, reason: 'html pages do not navigate');
+    expect(go('http://100.64.0.7:19432/x', stay: false), PluginNav.browser, reason: 'an html page\'s http link opens in the browser');
+    expect(go('https://example.com/', stay: false), PluginNav.browser);
+    expect(go('javascript:alert(1)', stay: false), PluginNav.block);
+    expect(go('file:///etc/passwd', stay: false), PluginNav.block);
   });
 }

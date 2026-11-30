@@ -36,6 +36,18 @@ class PluginTab {
   final String? url;
 }
 
+/// A value the person types once in Settings (a token): the app writes it to a file on the host and the plugin reads it.
+class PluginSecret {
+  const PluginSecret(this.label, this.help);
+  final String label, help;
+}
+
+/// Where a plugin's secret lives on its host. The id is re-checked: it is part of a path the app writes and deletes.
+String pluginSecretPath(String id) {
+  if (!_idPattern.hasMatch(id) || id.contains('..')) throw ArgumentError('Not a plugin id: $id');
+  return '~/.config/pocketrig/secrets/$id';
+}
+
 class Plugin {
   Plugin({
     required this.id,
@@ -46,9 +58,13 @@ class Plugin {
     this.tabs = const [],
     this.problem,
     this.git = false,
+    this.secret,
   });
   final String id, dir, name, description, version;
   final List<PluginTab> tabs;
+
+  /// One optional secret, entered in Settings > Plugins.
+  final PluginSecret? secret;
 
   /// Installed from a git URL (its folder is a clone): Update fetches, asks, then fast-forwards.
   final bool git;
@@ -59,7 +75,7 @@ class Plugin {
   String get title => name.isEmpty ? id : name;
 
   Plugin withGit() =>
-      Plugin(id: id, dir: dir, name: name, description: description, version: version, tabs: tabs, problem: problem, git: true);
+      Plugin(id: id, dir: dir, name: name, description: description, version: version, tabs: tabs, problem: problem, git: true, secret: secret);
 }
 
 final _idPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
@@ -107,7 +123,16 @@ Plugin parsePlugin(String dir, String text, {bool checkFolder = true}) {
     tabs.add(PluginTab(id: tid, title: title.trim(), on: on, render: render, run: run, url: url));
   }
   String s(Object? v) => v is String ? v : '';
-  return Plugin(id: id, dir: dir, name: name.trim(), description: s(j['description']), version: s(j['version']), tabs: tabs);
+  PluginSecret? secret;
+  final sj = j['secret'];
+  if (sj is Map) {
+    final label = s(sj['label']).trim();
+    secret = PluginSecret(label.isEmpty ? 'Secret' : label, s(sj['help']).trim());
+  } else if (sj != null) {
+    return broken('secret is not an object');
+  }
+  return Plugin(
+      id: id, dir: dir, name: name.trim(), description: s(j['description']), version: s(j['version']), tabs: tabs, secret: secret);
 }
 
 /// The listing [pluginListCommand] prints: `@@<folder>` then that folder's plugin.json, for each plugin.
@@ -183,7 +208,11 @@ String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env,
     {String? locateTranscript, int timeout = pluginTimeoutSeconds}) {
   // A folder the app lists as ~/x is a path on the host: expand it there, as the chat's other commands do (shellDir).
   const paths = {'PR_PROJECT', 'PR_CWD', 'PR_TRANSCRIPT'};
-  final exports = [for (final e in env.entries) 'export ${e.key}=${paths.contains(e.key) ? shellDir(e.value) : shQuote(e.value)}'].join('; ');
+  final exports = [
+    for (final e in env.entries) 'export ${e.key}=${paths.contains(e.key) ? shellDir(e.value) : shQuote(e.value)}',
+    // The path only: the plugin reads the file itself.
+    if (plugin.secret != null) 'export PR_SECRET_FILE=${shellDir(pluginSecretPath(plugin.id))}',
+  ].join('; ');
   final run = shQuote(tab.run ?? 'true');
   return 'sh -c ${shQuote('''
 # kt SIGNAL PID: the signal to PID's descendants, then PID.

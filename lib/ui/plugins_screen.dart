@@ -112,6 +112,7 @@ class _HostPluginsState extends State<_HostPlugins> {
               else
                 SelectableText(pluginSummary(p), style: mono(ctx)),
               const SizedBox(height: 16),
+              if (p.secret != null && !p.broken) ...[_SecretField(host: host, plugin: p), const SizedBox(height: 16)],
               if (p.git || canCatalog) ...[
                 OutlinedButton(onPressed: () => Navigator.pop(ctx, 'update'), style: sheetAction, child: Text(p.git ? 'Check for update…' : 'Update from the app')),
                 const SizedBox(height: 8),
@@ -352,4 +353,88 @@ class _GitUrlSheetState extends State<_GitUrlSheet> {
           FilledButton(onPressed: _go, style: sheetAction, child: const Text('Clone and review')),
         ]),
       );
+}
+
+/// The plugin's secret: typed here, written to the host, never shown again (only whether one is saved).
+class _SecretField extends StatefulWidget {
+  const _SecretField({required this.host, required this.plugin});
+  final Host host;
+  final Plugin plugin;
+
+  @override
+  State<_SecretField> createState() => _SecretFieldState();
+}
+
+class _SecretFieldState extends State<_SecretField> {
+  final _text = TextEditingController();
+  bool? _saved;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    hasPluginSecret(widget.host, widget.plugin).then((v) => mounted ? setState(() => _saved = v) : null, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() op, bool saved) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await op();
+      if (mounted) setState(() => _saved = saved);
+      _text.clear();
+    } catch (e) {
+      if (mounted) setState(() => _error = e is OpenRigException ? e.message : 'Could not reach ${widget.host.name}.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final secret = widget.plugin.secret!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+        textField: true,
+        label: secret.label,
+        onTap: () {},
+        child: TextField(
+          controller: _text,
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: secret.label,
+            helperText: secret.help.isEmpty ? null : secret.help,
+            helperMaxLines: 3,
+            hintText: _saved == true ? 'Saved. Type to replace.' : null,
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: Text(_error ?? (_saved == true ? 'Saved on ${widget.host.name}' : _saved == false ? 'Not set' : ''),
+              style: TextStyle(fontSize: 12, color: _error != null ? k.removed : k.muted)),
+        ),
+        if (_saved == true)
+          TextButton(onPressed: _busy ? null : () => _run(() => clearPluginSecret(widget.host, widget.plugin), false), child: const Text('Clear')),
+        FilledButton(
+          onPressed: _busy || _text.text.trim().isEmpty ? null : () => _run(() => savePluginSecret(widget.host, widget.plugin, _text.text), true),
+          child: const Text('Save'),
+        ),
+      ]),
+    ]);
+  }
 }

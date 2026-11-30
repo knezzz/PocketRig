@@ -7,7 +7,7 @@ import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'host_setup.dart' show uploadCommands;
 import 'plugins.dart';
-import 'projects.dart' show shQuote;
+import 'projects.dart' show shQuote, shellDir;
 
 // Installing is copying a folder onto the host: from the app's bundled catalog, from a git URL (cloned aside, shown, then moved
 // in only after the person confirms), or by dropping it there. Nothing here runs a plugin.
@@ -168,8 +168,25 @@ Future<void> applyGitUpdate(GitUpdate u) => SshExec.use(u.host, (ssh) async {
 /// Deletes [p]'s folder on [host]. The id is checked to be one plain name first: it is part of a `rm -rf`.
 Future<void> removePlugin(Host host, Plugin p) => SshExec.use(host, (ssh) async {
       _checkId(p.id);
-      await ssh.run('rm -rf -- $_base/${p.id}');
+      await ssh.run('rm -rf -- $_base/${p.id} ${shellDir(pluginSecretPath(p.id))}');
     });
+
+/// Writes [value] as [p]'s secret on [host]: dir 700, file 600, created under umask 077 and moved into place. The value travels on
+/// stdin; the command holds only the path.
+Future<void> savePluginSecret(Host host, Plugin p, String value) => SshExec.use(host, (ssh) async {
+      final path = shellDir(pluginSecretPath(p.id));
+      final out = await ssh.runWithInput(
+          'sh -c ${shQuote('umask 077; mkdir -p "\$(dirname $path)" && chmod 700 "\$(dirname $path)" && cat >$path.tmp && mv $path.tmp $path && echo pocketrig-saved')}',
+          value.trim());
+      if (!out.contains('pocketrig-saved')) throw OpenRigException('Could not save the ${p.secret?.label ?? 'secret'} on ${host.name}.');
+    });
+
+Future<void> clearPluginSecret(Host host, Plugin p) =>
+    SshExec.use(host, (ssh) => ssh.run('rm -f ${shellDir(pluginSecretPath(p.id))}'));
+
+/// Whether [p]'s secret file exists on [host]. Never reads it.
+Future<bool> hasPluginSecret(Host host, Plugin p) => SshExec.use(host,
+    (ssh) async => (await ssh.run('[ -s ${shellDir(pluginSecretPath(p.id))} ] && echo pocketrig-yes; true')).contains('pocketrig-yes'));
 
 void _checkId(String id) {
   if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$').hasMatch(id) || id.contains('..')) throw OpenRigException('Not a plugin id: $id');

@@ -1,0 +1,9 @@
+{
+  "id": "artifacts",
+  "name": "Artifacts",
+  "description": "Documents the agent wrote (Markdown, text, HTML) and pages Claude published.",
+  "version": "1",
+  "tabs": [
+    { "id": "list", "title": "Artifacts", "on": ["agent", "rig"], "render": "files", "run": "node artifacts.mjs" }
+  ]
+}

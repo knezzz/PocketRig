@@ -1,0 +1,82 @@
+# Pocket Rig plugins
+
+A plugin adds tabs to Pocket Rig screens. It is a **folder on the host** with a `plugin.json`. The app cannot download
+code: it runs your command on the host over SSH and renders what the command prints.
+
+```
+~/.config/pocketrig/plugins/<id>/
+  plugin.json
+  anything.mjs      # whatever the tabs run
+```
+
+First-party plugins live in this repo under `plugins/<id>/` (`artifacts`, `plannotator`, `caliber`).
+
+## plugin.json
+
+```json
+{
+  "id": "artifacts",
+  "name": "Artifacts",
+  "description": "Documents the agent wrote and pages Claude published.",
+  "version": "1",
+  "tabs": [
+    { "id": "list", "title": "Artifacts", "on": ["agent", "rig"], "render": "files", "run": "node artifacts.mjs" }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Folder name and identity. Lowercase letters, digits, `-`. A host cannot have two plugins with one id. |
+| `name`, `description`, `version` | Shown in Settings › Plugins and on the install confirmation. |
+| `tabs[].id` | Unique within the plugin. |
+| `tabs[].title` | The tab's label. Keep it short. |
+| `tabs[].on` | Any of `agent` (the agent's panels, opened from chat), `rig`, `project`, `host`. |
+| `tabs[].render` | `markdown`, `html`, `files` or `url` (below). |
+| `tabs[].run` | Shell command, run over SSH as `cd <plugin dir> && <run>`. |
+| `tabs[].url` | For `render: "url"` without `run`: the page, e.g. `"http://{address}:19432/"`. |
+
+## What `run` gets
+
+- **Environment** (unset values are empty, all shell-quoted): `PR_HOST` (host name), `PR_SCREEN`
+  (`agent|rig|project|host`), `PR_RIG`, `PR_PROJECT` (project path), `PR_CWD` (the agent's working directory),
+  `PR_SESSION` (seat session name or loose-agent id), `PR_TRANSCRIPT` (the agent's transcript path, when the app knows it).
+- **Limits:** 20 s timeout, 256 KB of output.
+- **Result:** exit code 0 and stdout is rendered. Empty stdout shows "Nothing here yet". Exit code other than 0 shows
+  the last lines of stderr as the error, so put the reason there ("No plan review is open").
+- Use Node 22 with no dependencies (like `host/watcher`), or any command the host has.
+
+## Renders
+
+| `render` | stdout is | The app shows |
+|---|---|---|
+| `markdown` | Markdown | The app's Markdown view. |
+| `html` | An HTML page | The page, like the file viewer shows one; it cannot navigate away. |
+| `files` | JSON: `[{"path":"/abs/file","title":"…"}, {"url":"https://…","title":"…"}]` | Cards. A `path` opens in the file viewer (read over SSH), a `url` opens in the browser. `title` is optional. |
+| `url` | The page's address on the first line, or no `run` and the tab's `url` | A web view. Navigation stays on that origin; other links open in the browser. `{address}` is the host's Tailscale address. |
+
+## Test a tab on your Mac
+
+Run the tab's command the way the app does, with the same variables:
+
+```sh
+cd plugins/artifacts
+PR_HOST=mini PR_SCREEN=agent PR_CWD=$PWD PR_TRANSCRIPT=$HOME/.claude/projects/<project>/<session>.jsonl sh -c 'node artifacts.mjs'
+```
+
+Check the output matches the render (`… | node -e 'JSON.parse(require("fs").readFileSync(0))'` for `files`), that an
+empty case prints nothing, and that a failure exits non-zero with a reason on stderr. Each first-party script also has
+`--self-test` where there is logic to check.
+
+## Install
+
+- **Drop the folder** into `~/.config/pocketrig/plugins/` on the host. The app finds it on the next refresh.
+- **Git URL:** the app runs `git clone --depth 1 <url> ~/.config/pocketrig/plugins/<id>`, after showing the tabs and `run`
+  commands for you to confirm. Keep `plugin.json` at the repository root.
+- **Built-in catalog:** the first-party plugins in this folder.
+
+A plugin's `run` commands run on the host as you. Read them before you install one.
+
+## Not possible (yet)
+
+Code inside the app, buttons that call back into the app, and a public registry.

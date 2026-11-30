@@ -50,7 +50,7 @@ class Plugin {
   final String id, dir, name, description, version;
   final List<PluginTab> tabs;
 
-  /// Installed from a git URL (its folder is a clone): Update is a `git pull`.
+  /// Installed from a git URL (its folder is a clone): Update fetches, asks, then fast-forwards.
   final bool git;
 
   /// Why the manifest is unusable: the plugin shows as broken in settings and adds no tabs.
@@ -167,30 +167,47 @@ Map<String, String> pluginEnv(
     };
 
 /// The command that runs [tab] in [plugin]'s folder with [env], and prints its exit code, the tail of its stderr (base64, one
-/// line), then its stdout capped at [pluginOutputCap]. Every value is single-quoted: a project path or a session name from the
-/// host is data, never a command. The timeout uses `timeout`/`gtimeout` when the host has one; the app also gives up on its side.
+/// line), then its stdout. Every value is single-quoted: a project path or a session name from the host is data, never a
+/// command. The script limits the plugin itself, with nothing the host must have installed: the command runs as its own
+/// process group, and a watchdog kills the group after [timeout] seconds (exit code 124); its stdout goes through a pipe that
+/// stops at [pluginOutputCap], so a flood ends the writer instead of filling a file; its stderr file is size-limited. The app
+/// also gives up on its side.
 ///
 /// [locateTranscript] is a shell snippet that prints the agent's log path (the chat's `locateLogScript`): it fills PR_TRANSCRIPT
 /// on the host when the app does not know the path.
-String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env, {String? locateTranscript}) {
+String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env,
+    {String? locateTranscript, int timeout = pluginTimeoutSeconds}) {
   // A folder the app lists as ~/x is a path on the host: expand it there, as the chat's other commands do (shellDir).
   const paths = {'PR_PROJECT', 'PR_CWD', 'PR_TRANSCRIPT'};
   final exports = [for (final e in env.entries) 'export ${e.key}=${paths.contains(e.key) ? shellDir(e.value) : shQuote(e.value)}'].join('; ');
   final run = shQuote(tab.run ?? 'true');
   return 'sh -c ${shQuote('''
 d=\$(mktemp -d) || exit 1
+mkfifo "\$d/f" || exit 1
+set -m
+head -c $pluginOutputCap <"\$d/f" >"\$d/o" &
+hd=\$!
 (
+  ulimit -f 4096 2>/dev/null
   cd ${shQuote(plugin.dir)} || exit 127
   $exports
   ${locateTranscript == null ? '' : '[ -n "\$PR_TRANSCRIPT" ] || export PR_TRANSCRIPT=\$( $locateTranscript )'}
-  T=\$(command -v timeout || command -v gtimeout)
-  if [ -n "\$T" ]; then "\$T" $pluginTimeoutSeconds sh -c $run; else sh -c $run; fi
-) >"\$d/o" 2>"\$d/e" </dev/null
+  exec sh -c $run
+) >"\$d/f" 2>"\$d/e" </dev/null &
+pid=\$!
+( sleep $timeout; : >"\$d/t"; kill -TERM -- -\$pid; sleep 1; kill -KILL -- -\$pid ) >/dev/null 2>&1 </dev/null &
+wd=\$!
+wait \$pid
 c=\$?
+kill \$wd >/dev/null 2>&1
+wait \$hd 2>/dev/null
+[ -e "\$d/t" ] && c=124
+# A writer stopped by the full pipe (SIGPIPE, or EPIPE where SIGPIPE is ignored) was not wrong: its output is cut at the cap.
+[ \$c != 124 ] && [ "\$(wc -c <"\$d/o")" -ge $pluginOutputCap ] && c=0
 echo \$c
 tail -c 1500 "\$d/e" | base64 | tr -d '\\n'
 echo
-head -c $pluginOutputCap "\$d/o"
+cat "\$d/o"
 rm -rf "\$d"''')}';
 }
 
@@ -213,7 +230,7 @@ PluginOutput parsePluginOutput(String raw) {
     err = utf8.decode(base64.decode(raw.substring(nl1 + 1, nl2).trim()), allowMalformed: true).trim();
   } catch (_) {}
   if (code == 0) return PluginOutput(text: raw.substring(nl2 + 1));
-  if (code == 124 && err.isEmpty) return const PluginOutput(error: 'Timed out after $pluginTimeoutSeconds s.');
+  if (code == 124) return const PluginOutput(error: 'Timed out after $pluginTimeoutSeconds s.');
   return PluginOutput(error: err.isEmpty ? 'Exited with code $code.' : err);
 }
 

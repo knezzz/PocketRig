@@ -129,6 +129,37 @@ void main() {
       expect(odd.text, 'a\n\n\nb');
     });
 
+    test('a command that sleeps is killed after the timeout, with what it started; a flood is cut at the cap and the writer stops', () async {
+      Future<(PluginOutput, Duration)> go(String cmd, {int timeout = 20}) async {
+        const base = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown);
+        final tab = PluginTab(id: base.id, title: base.title, on: base.on, render: base.render, run: cmd);
+        final t0 = DateTime.now();
+        final r = await Process.run('sh', ['-c', pluginRunCommand(plugin, tab, {}, timeout: timeout)]);
+        return (parsePluginOutput(r.stdout as String), DateTime.now().difference(t0));
+      }
+
+      final (slow, took) = await go('sleep 60', timeout: 1);
+      expect(slow.error, contains('Timed out'));
+      expect(took, lessThan(const Duration(seconds: 8)), reason: 'not 60 s: the script kills it itself, no timeout binary needed');
+
+      // The child's own child (a node a script started) is killed with it, not left running.
+      final pidFile = File('${tmp.path}/grandchild.pid');
+      final (_, took2) = await go('sleep 300 & echo \$! > grandchild.pid; wait', timeout: 1);
+      expect(took2, lessThan(const Duration(seconds: 8)));
+      final pid = pidFile.readAsStringSync().trim();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect((await Process.run('kill', ['-0', pid])).exitCode, isNot(0), reason: 'the grandchild is gone');
+
+      final (flood, took3) = await go('yes');
+      expect(flood.ok, isTrue, reason: flood.error);
+      expect(flood.text.length, pluginOutputCap);
+      expect(took3, lessThan(const Duration(seconds: 8)), reason: 'yes never ends by itself: the full pipe stopped it');
+
+      final (errFlood, took4) = await go('yes >&2');
+      expect(errFlood.ok, isFalse);
+      expect(took4, lessThan(const Duration(seconds: 8)), reason: 'stderr is size-limited too');
+    });
+
     test('a host that cannot connect is an error in the tab, not an exception', () async {
       final saved = SshExec.debugConnect;
       addTearDown(() => SshExec.debugConnect = saved);

@@ -45,21 +45,28 @@ class Plugin {
     this.version = '',
     this.tabs = const [],
     this.problem,
+    this.git = false,
   });
   final String id, dir, name, description, version;
   final List<PluginTab> tabs;
+
+  /// Installed from a git URL (its folder is a clone): Update is a `git pull`.
+  final bool git;
 
   /// Why the manifest is unusable: the plugin shows as broken in settings and adds no tabs.
   final String? problem;
   bool get broken => problem != null;
   String get title => name.isEmpty ? id : name;
+
+  Plugin withGit() =>
+      Plugin(id: id, dir: dir, name: name, description: description, version: version, tabs: tabs, problem: problem, git: true);
 }
 
 final _idPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
 
 /// Reads one `plugin.json`. [folder] is the plugin's folder name, which must be its id. A bad manifest gives a broken plugin
 /// that says why, never an exception: a plugin someone dropped on the host must not crash the app.
-Plugin parsePlugin(String dir, String text) {
+Plugin parsePlugin(String dir, String text, {bool checkFolder = true}) {
   final folder = dir.split('/').where((s) => s.isNotEmpty).lastOrNull ?? dir;
   Plugin broken(String why) => Plugin(id: folder, dir: dir, problem: why);
   Object? j;
@@ -71,7 +78,7 @@ Plugin parsePlugin(String dir, String text) {
   if (j is! Map) return broken('plugin.json is not an object');
   final id = j['id'];
   if (id is! String || !_idPattern.hasMatch(id)) return broken('id is missing or not a plain name');
-  if (id != folder) return broken('id "$id" is not the folder name "$folder"');
+  if (checkFolder && id != folder) return broken('id "$id" is not the folder name "$folder"');
   final name = j['name'];
   if (name is! String || name.trim().isEmpty) return broken('name is missing');
   final raw = j['tabs'];
@@ -107,16 +114,23 @@ Plugin parsePlugin(String dir, String text) {
 List<Plugin> parsePluginListing(String out) {
   final plugins = <Plugin>[];
   String? dir;
+  var git = false;
   final body = StringBuffer();
   void flush() {
-    if (dir != null) plugins.add(parsePlugin(dir, body.toString()));
+    if (dir != null) {
+      final p = parsePlugin(dir, body.toString());
+      plugins.add(git ? p.withGit() : p);
+    }
     body.clear();
+    git = false;
   }
 
   for (final line in const LineSplitter().convert(out)) {
     if (line.startsWith('@@')) {
       flush();
       dir = line.substring(2).trim();
+    } else if (dir != null && line == '##git') {
+      git = true;
     } else if (dir != null) {
       body.writeln(line);
     }
@@ -128,7 +142,7 @@ List<Plugin> parsePluginListing(String out) {
 /// Prints every `plugins/*/plugin.json` on the host. A folder with no manifest is not a plugin and is skipped.
 String pluginListCommand() => 'sh -c ${shQuote('''
 for f in ${shellDir(pluginsDir)}/*/plugin.json; do
-  [ -f "\$f" ] && { printf '@@%s\\n' "\${f%/plugin.json}"; head -c 65536 "\$f"; printf '\\n'; }
+  [ -f "\$f" ] && { printf '@@%s\\n' "\${f%/plugin.json}"; [ -d "\${f%/plugin.json}/.git" ] && printf '##git\\n'; head -c 65536 "\$f"; printf '\\n'; }
 done
 true''')}';
 

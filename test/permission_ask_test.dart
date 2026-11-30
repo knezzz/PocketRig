@@ -203,15 +203,26 @@ void main() {
     expect(shown.partial, isTrue);
   });
 
-  test('a reason the hook cut at 160 characters is the call it starts: one line only, and said to be partial otherwise', () {
+  test('a reason the hook cut at 160 characters is shown as the start: no call that merely begins with it takes it over', () {
     final head = 'echo ${'x' * 155}'; // 160 characters
     expect(head.length, 160);
     final seat = Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: 'Bash: $head');
     expect(PermissionAsk.from(seat).detail, '$head${PermissionAsk.more}', reason: 'cut by length: partial');
     Map<String, Object?> call(String c) => {'type': 'tool_use', 'id': 'x', 'name': 'Bash', 'input': {'command': c}};
-    expect(askOf(seat, PendingAsk.fromLines([_log([call('$head and then more')])])).detail, '$head and then more', reason: 'a one-line call that starts with it');
-    expect(askOf(seat, PendingAsk.fromLines([_log([call('$head\nsecond line')])])).detail, '$head${PermissionAsk.more}',
-        reason: 'a multi-line call is not taken for it');
+    // An earlier one-line call that shares the first 160 characters has another tail: its text is not shown for this ask.
+    final shown = askOf(seat, PendingAsk.fromLines([_log([call('$head and then more')])]));
+    expect(shown.detail, '$head${PermissionAsk.more}');
+    expect(shown.detail, isNot(contains('and then more')));
+    expect(askOf(seat, PendingAsk.fromLines([_log([call('$head\nsecond line')])])).detail, '$head${PermissionAsk.more}');
+  });
+
+  test('a final parenthesis belongs to a "Tool: text" reason, and closes a "Tool(text)" one', () {
+    PermissionAsk of(String reason) => PermissionAsk.from(Seat(rigId: 'r', logicalId: 'a', needsInput: true, needsInputReason: reason));
+    expect(of(r'Bash: echo $(date)').detail, r'echo $(date)');
+    expect(of(r'Bash: (cd /w && ls)').detail, '(cd /w && ls)');
+    expect(of('Bash(npm test)').detail, 'npm test');
+    expect(of('Edit(lib/a.dart)').detail, 'lib/a.dart');
+    expect(of(r'Bash(echo $(date))').detail, r'echo $(date)', reason: 'the call form closes with its own parenthesis only');
   });
 
   test('the inbox card says to open the terminal for a permission_prompt the feed has not described, not the log\'s earlier call', () {

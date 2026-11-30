@@ -102,15 +102,13 @@ PermissionAsk askOf(Seat seat, PendingAsk? pending) {
   final cmd = pending?.command;
   if (call == null || cmd == null || !ask.isPermission) return ask;
   // The log lags a sync behind: its newest unfinished call is this reason's only when it is that command. The hook cuts the reason
-  // at its first line and at 160 characters, so the call is the reason's when it equals it, or when the reason was cut by length
-  // and the call is one line that starts with it. A multi-line call that merely starts with the reason's first line may be an
-  // earlier script: the reason stands, marked as the start of a longer command.
+  // at its first line and at 160 characters, so the call is the reason's only when it equals it. A longer call that merely starts
+  // with the reason (an earlier one sharing its first 160 characters, or its first line) may be another: the reason stands,
+  // marked as the start of a longer command.
   if (ask.tool != call.name) return ask;
-  final raw = ask.rawDetail, one = !cmd.contains('\n');
-  if (cmd.trim() == raw || (ask.partial && raw.length >= 160 && one && cmd.startsWith(raw))) {
-    return PermissionAsk(tool: call.name, detail: cmd);
-  }
-  if (!one && cmd.split('\n').first.trim() == raw) return ask.asPartial();
+  final raw = ask.rawDetail;
+  if (cmd.trim() == raw) return PermissionAsk(tool: call.name, detail: cmd);
+  if (cmd.startsWith(raw)) return ask.asPartial();
   return ask;
 }
 

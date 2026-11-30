@@ -114,7 +114,9 @@ class PermissionAsk {
   /// A tool call waiting for Allow / Always / Deny, rather than a question.
   final bool isPermission;
 
-  static final _toolLine = RegExp(r'^([A-Z][A-Za-z]+)(?:\(|:\s*)(.*?)\)?$', dotAll: true);
+  // `Bash(npm test)` closes its parenthesis; `Bash: echo $(date)` is plain text after the colon, its last ')' part of it.
+  static final _toolCall = RegExp(r'^([A-Z][A-Za-z]+)\((.*)\)$', dotAll: true);
+  static final _toolLine = RegExp(r'^([A-Z][A-Za-z]+):\s*(.*)$', dotAll: true);
 
   factory PermissionAsk.from(Seat seat) {
     final r = seat.needsInputReason?.trim();
@@ -131,7 +133,7 @@ class PermissionAsk {
       case 'idle_prompt':
         return PermissionAsk(detail: 'Waiting for your input');
     }
-    final m = _toolLine.firstMatch(r);
+    final m = _toolCall.firstMatch(r) ?? _toolLine.firstMatch(r);
     if (m != null && m.group(2)!.trim().isNotEmpty) {
       final a = PermissionAsk(tool: m.group(1), detail: m.group(2)!.trim());
       return a.detail.length >= 160 ? a.asPartial() : a; // the hook cuts the reason at 160 characters

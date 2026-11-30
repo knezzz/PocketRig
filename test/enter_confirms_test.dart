@@ -18,7 +18,7 @@ class _Result<T> {
 }
 
 void main() {
-  Future<_Result<T>> open<T>(WidgetTester tester, Future<T> Function(BuildContext) ask, {bool desktop = true}) async {
+  Future<_Result<T>> open<T>(WidgetTester tester, Future<T> Function(BuildContext) ask, {bool desktop = true, bool settle = true}) async {
     isDesktop = desktop;
     addTearDown(() => isDesktop = false);
     final r = _Result<T>();
@@ -32,11 +32,17 @@ void main() {
                         }),
                     child: const Text('open'))))));
     await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump(); // the sheet has just been added
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     return r;
   }
 
   Future<void> enter(WidgetTester tester) async {
+    await tester.pump(EnterConfirms.enterDelay); // a sheet takes no Enter in its first moments
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
   }
@@ -58,8 +64,18 @@ void main() {
       expect(r.value, isFalse);
     });
 
+    testWidgets('an Enter typed ahead for something else, as the sheet arrives, does not confirm it', (tester) async {
+      final r = await open(tester, ask, settle: false); // it has only just appeared
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(r.done, isFalse, reason: 'the first moments take no Enter');
+      await enter(tester);
+      expect(r.value, isTrue, reason: 'a press after that confirms');
+    });
+
     testWidgets('a held Enter (key repeats) that opened it does not confirm it; a fresh press does', (tester) async {
       final r = await open(tester, ask);
+      await tester.pump(EnterConfirms.enterDelay);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);

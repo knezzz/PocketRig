@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -15,25 +16,49 @@ import 'usage_strip.dart' show contextColor, contextWeight;
 import 'theme.dart';
 
 /// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
-/// counts (a held Enter that opened the sheet repeats as key repeats, which must not confirm it), and only while nothing in
-/// the sheet has the focus: a focused button or text field keeps its own Enter. The phone is unchanged.
-class EnterConfirms extends StatelessWidget {
+/// counts (a held Enter that opened the sheet repeats as key repeats, which must not confirm it), only while nothing in the sheet
+/// has the focus (a focused button or text field keeps its own Enter), and not in the first [enterDelay]: a sheet that arrives
+/// after an async step must not take the Enter someone typed ahead for something else. The phone is unchanged.
+class EnterConfirms extends StatefulWidget {
   const EnterConfirms({super.key, required this.onEnter, required this.child});
   final VoidCallback onEnter;
   final Widget child;
 
+  static const enterDelay = Duration(milliseconds: 400);
+
+  @override
+  State<EnterConfirms> createState() => _EnterConfirmsState();
+}
+
+class _EnterConfirmsState extends State<EnterConfirms> {
+  bool _armed = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(EnterConfirms.enterDelay, () => _armed = true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => !isDesktop
-      ? child
+      ? widget.child
       : Focus(
           autofocus: true,
           onKeyEvent: (node, e) {
             if (!node.hasPrimaryFocus || e is! KeyDownEvent) return KeyEventResult.ignored;
             if (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
-            onEnter();
+            if (!_armed) return KeyEventResult.handled; // too soon: eaten, so it does nothing at all
+            widget.onEnter();
             return KeyEventResult.handled;
           },
-          child: child,
+          child: widget.child,
         );
 }
 

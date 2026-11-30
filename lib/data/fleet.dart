@@ -458,13 +458,13 @@ class HostFeed extends ChangeNotifier {
         for (final s in r.seats)
           if (asksWithDialog(s)) s.sessionName!
     ];
-    // A permission prompt names no tool in the daemon's word. The terminal's own prompt is the authority (the log lags a chat
-    // sync behind, so its newest unfinished call may be an earlier one): read the screen, and use the log's exact command only
-    // when it is the call on that screen. Read in the same call as the dialog check.
+    // A permission prompt names no tool in the daemon's word. The log has the whole call but lags a chat sync behind, so its
+    // newest unfinished call may be an earlier one; the screen is current but can be steered by the agent's own output. A Claude
+    // seat shows the log's call only when the screen shows that same call. Another agent has no log: no detail for it.
     final asking2 = [
       for (final r in rigs)
         for (final s in r.seats)
-          if (s.needsInputReason == 'permission_prompt' && s.daemonAsks && s.sessionName != null) s
+          if (s.needsInputReason == 'permission_prompt' && s.daemonAsks && s.isClaude && s.sessionName != null) s
     ];
     final asks = <String, (PermissionAsk, DateTime?)>{};
     var clear = <String>{};
@@ -477,12 +477,16 @@ class HostFeed extends ChangeNotifier {
         for (final s in asking2) {
           final a = PermissionAsk.fromScreen(scrolls[s.sessionName!] ?? '');
           if (a == null) continue;
+          // A detail shows only when the log's own whole call is the one on the screen: the screen's text alone can be steered by
+          // what the agent printed (a heredoc line that reads like a header), so it is never shown by itself. Until the log
+          // catches up the row says to open the terminal.
           PermissionAsk? log;
           try {
             log = PermissionAsk.fromLog(await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const []);
           } catch (_) {}
-          final exact = log != null && a.matchesLog(log);
-          asks[s.sessionName!] = (exact ? PermissionAsk(tool: log.tool, detail: log.detail, permission: true, always: a.always) : a, s.waitingSince);
+          if (log != null && a.matchesLog(log)) {
+            asks[s.sessionName!] = (PermissionAsk(tool: log.tool, detail: log.detail, permission: true, always: a.always), s.waitingSince);
+          }
         }
       } catch (e) {
         logInfo('screen check: $e');

@@ -156,9 +156,9 @@ class PermissionAsk {
         if (m != null && !RegExp(r'^this\b').hasMatch(m.group(1)!)) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
       }
     }
-    // The header that opens the request: Claude's (`Bash command`, `Edit file`…) or Codex's question above its command. Without
+    // The header that opens the request: Claude's (`Bash command`, `Edit file`…) (a Codex prompt has none: it gets no detail). Without
     // one the request may have scrolled off, and a partial command must never pass for the whole: no ask.
-    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Overwrite|Read|Update) file|Fetch|Tool use|Would you like to run the following command\?)$');
+    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Overwrite|Read|Update) file|Fetch|Tool use)$');
     var q = choice - 1;
     while (q >= 0 && lines[q].isEmpty) {
       q--;
@@ -186,7 +186,7 @@ class PermissionAsk {
     final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
     if (body.isEmpty) return null;
     final tool = switch (lines[h].split(' ').first) {
-      'Bash' || 'Would' => 'Bash',
+      'Bash' => 'Bash',
       // An MCP tool's own label ("github - delete_repository"), so the question names it.
       'Tool' => body.first.replaceFirst(RegExp(r'\s*\(.*$'), ''),
       'Edit' || 'Update' => 'Edit',

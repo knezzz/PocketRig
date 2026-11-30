@@ -137,9 +137,10 @@ header{margin-bottom:10px}h1{margin:0;font-size:15px;font-weight:600}
 .links{display:flex;gap:12px;margin-top:6px;font-size:12px}
 h2{margin:14px 0 6px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:6px}
-.col{flex:1 1 0;min-width:260px}.col.empty{flex:0 0 auto;min-width:120px}
+.col{flex:1 1 0;min-width:200px}.col.empty{flex:0 0 auto;min-width:120px}
 .ch{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid var(--border);background:var(--fill);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .cs{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.card .row{flex-wrap:wrap}.row>*:last-child{margin-left:auto}.cs .tech .row>span:first-child{white-space:normal}
 .tag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
 @media (max-width:600px){.col{flex:0 0 280px}.col.empty{flex:0 0 auto}}
 .card{border:1px solid var(--border);background:var(--ground);padding:10px}.card.sm{padding:8px 10px}.card.sm .meta{margin-top:2px}
@@ -165,6 +166,7 @@ summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spaci
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
 #sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:11px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
 #sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
+#sheet .th{border-left:2px solid var(--border);padding-left:10px;margin:8px 0}#sheet .au{font:600 11px var(--mono);color:var(--muted)}
 #sheet button{margin-top:8px;padding:8px 16px;border:1px solid var(--border);background:var(--fill);color:var(--ink);font:600 12px var(--mono);cursor:pointer}
 .work{margin-top:8px;border-top:1px solid var(--divider)}.wh{padding-top:6px;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .rl{margin-top:6px;font-size:12px}.dot{display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--faint)}.dot.on{background:var(--added)}
@@ -292,6 +294,7 @@ if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li
 if(d.note)sh.appendChild(el('p','',d.note));
 d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
 if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':''));if(/^https?:\\/\\//.test(d.link)){var a=el('a','',' Open in Caliber');a.href=d.link;c.appendChild(a)}sh.appendChild(c)}
+if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');t.comments.forEach(function(m){b.appendChild(el('div','au',m.author+(m.at?' · '+m.at:'')));b.appendChild(el('p','',m.body));if(m.more&&/^https?:\\/\\//.test(d.link)){var l=el('a','','more in Caliber');l.href=d.link;b.appendChild(l)}});sh.appendChild(b)});if(d.discussion.resolved)sh.appendChild(el('div','st','+'+d.discussion.resolved+' resolved'))}
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
@@ -343,7 +346,7 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
   const tiles = acs.map(([n, text, subs]) => {
     const id = `${fm.key}|${n}`;
     const c = status?.threads?.[fm.key]?.[n] ?? 0;
-    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], note: verdict[n]?.note ?? '', comments: c, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
+    data[id] = { n, state: STATE[state(n)], text, subs, findings: flagged[n] ?? [], note: verdict[n]?.note ?? '', comments: c, discussion: status?.discussion?.[fm.key]?.[n] ?? null, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
     const tip = `${n} · ${STATE[state(n)]}${c ? ` · ${plural(c, 'open comment')}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
     return `<button type="button" class="tile ${state(n)}${stale ? ' stale' : ''}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
@@ -404,6 +407,25 @@ export function criterionThreads(reply) {
   const out = {};
   for (const t of Array.isArray(reply?.threads) ? reply.threads : []) {
     if (t?.kind === 'criterion' && t.status === 'open' && /^AC-\d+$/.test(t.criterion ?? '')) out[t.criterion] = (out[t.criterion] ?? 0) + 1;
+  }
+  return out;
+}
+
+/**
+ * Per AC, its open criterion threads with their comments (author, date, body capped at 1500 characters) and the count of resolved
+ * ones. Bodies are data: they only ever reach the page as text, inside the escaped sheet blob.
+ */
+export function criterionDiscussion(reply) {
+  const out = {};
+  const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+  for (const t of Array.isArray(reply?.threads) ? reply.threads : []) {
+    if (t?.kind !== 'criterion' || !/^AC-\d+$/.test(t.criterion ?? '')) continue;
+    const d = (out[t.criterion] ??= { open: [], resolved: 0 });
+    if (t.status === 'resolved') d.resolved++;
+    else if (t.status === 'open' && d.open.length < 10) {
+      d.open.push({ comments: (Array.isArray(t.comments) ? t.comments : []).slice(0, 20).map((c) => ({
+        author: str(c?.author, 80), at: str(c?.created_at, 10), body: str(c?.body, 1500), more: typeof c?.body === 'string' && c.body.length > 1500 })) });
+    }
   }
   return out;
 }
@@ -474,7 +496,9 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
     await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '4' } });
     await rpc('notifications/initialized', {}, true);
     const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
-    const threads = Object.fromEntries(await Promise.all(commentKeys.map(async (k) => [k, criterionThreads(await tool('list_comments', { key: k }))])));
+    const replies = await Promise.all(commentKeys.map(async (k) => [k, await tool('list_comments', { key: k })]));
+    const threads = Object.fromEntries(replies.map(([k, r]) => [k, criterionThreads(r)]));
+    const discussion = Object.fromEntries(replies.map(([k, r]) => [k, criterionDiscussion(r)]));
     const checkOf = async (b) => {
       const reply = await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base });
       const cs = reply?.change;
@@ -487,7 +511,7 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
       const pr = cs?.change?.pr_number;
       chk = { ...checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null), sha: check.sha };
     }
-    return { specs, threads, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
+    return { specs, threads, discussion, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
 }
 
@@ -695,8 +719,9 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
         return reply(text({ key: a.key, kind: 'prd', title: 'T', version: 3, approved_by: 'SECRET-NAME', ...d, url: `${R}/${a.key}`, content: '---\ncaliber: 1 SECRET-CONTENT' }));
       }
       if (body.params.name === 'list_comments') return reply(text({ key: a.key, version: 3, open_threads: 4, threads: [
-        { id: '1', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ body: 'COMMENT-BODY' }] },
-        { id: '2', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ body: 'COMMENT-BODY' }] },
+        { id: '1', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ author: 'Ana', created_at: '2026-11-29T10:00:00Z', body: 'COMMENT-BODY </script><img src=x onerror=alert(1)>' }] },
+        { id: '2', kind: 'criterion', status: 'open', criterion: 'AC-81', comments: [{ author: 'Bo', created_at: '2026-11-30T09:00:00Z', body: 'x'.repeat(2000) }] },
+        { id: '6', kind: 'criterion', status: 'resolved', criterion: 'AC-81', comments: [{ author: 'Cy', body: 'RESOLVED-BODY' }] },
         { id: '3', kind: 'criterion', status: 'resolved', criterion: 'AC-24', comments: [] },
         { id: '4', kind: 'text', status: 'open', criterion: null, comments: [] },
         { id: '5', kind: 'criterion', status: 'open', criterion: 'AC-2', comments: [] }] }));
@@ -720,7 +745,14 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     out = render({ dir, branch: 'feature/pop-ups', status: got });
     has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Not started or unknown · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Orange corner');
-    lacks(out, 'COMMENT-BODY');
+    // comments reach the page only as escaped data inside the sheet blob
+    const noBlob = out.replace(/<script type="application\/json"[\s\S]*?<\/script>/, '');
+    lacks(noBlob, 'COMMENT-BODY', 'Ana', 'RESOLVED-BODY', 'onerror');
+    has(out, 'COMMENT-BODY \\u003c/script\\u003e\\u003cimg', '"author":"Ana","at":"2026-11-29"', '"more":true', '"resolved":1');
+    lacks(out, '<img', 'RESOLVED-BODY', 'x'.repeat(1600)); // capped at 1500, resolved bodies not kept
+    eq(out.split('</script>').length, 3);
+    eq(out.split('id="sheet"').length, 2); // one sheet per page, tiles in several cards each have their own AC
+    has(out, 'data-id="pop-ups|AC-1"', 'data-id="catalogues|AC-24"', '"pop-ups|AC-81":{', '"catalogues|AC-24":{');
     has(out, '"comments":2', '"link":"https://app.caliberhq.io/projects/multipluscard/define/pop-ups"');
     eq(wants({ dir, branch: 'x', screen: 'project' }).commentKeys, ['catalogues', 'pop-ups']); // PRDs with ACs, not tech specs
     eq((await serverStatus({ slug: 's', keys: [], commentKeys: ['x'] }, async () => ({ status: 500, text: '' }))), null); // failure: no markers

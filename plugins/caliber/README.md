@@ -1,4 +1,4 @@
-# Caliber plugin (v11, read-only)
+# Caliber plugin (v12, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -7,7 +7,7 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   verified) when the server data is there, else by spec status (draft, in review, approved); each header shows its count
   and the line above says which. Every PRD, brief and plan is a card (kind tag on the non-PRD ones; tech specs stay inside
   their PRD's card). Within a column: running rig first, then open PR, then title. Empty columns are a thin header. Wide
-  panel: columns share the width (min 260px, scrolling sideways when they don't fit); phone: ~280px columns in a sideways
+  panel: columns share the width (min 200px, card rows wrap; scrolls sideways only below that); phone: ~280px columns in a sideways
   scroll with the next column's edge showing. A rig working on a PRD shows under its title: state dot, rig, "2 of 3
   running" (or stopped), branch, PR link; no rig, no line.
 - **Project and agent screens:** each PRD as a card: title, status chip (draft / in review / approved), key, version,
@@ -26,8 +26,7 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   tooltip is `AC-n · state · start of the text`; a tap opens a bottom sheet (Close, backdrop tap or Escape closes) with the
   status and Caliber's note, full text, sub-items and open finding titles. With a token, a tile with open comment threads on that AC
   (`list_comments`: `kind` criterion, `status` open; resolved and text threads do not count) gets an orange corner marker
-  (with the count when more than 1), and the sheet shows the count with a link to the spec. Comment bodies are never read or
-  shown. The sheet is built with `textContent` from a JSON blob whose `< > &` are escaped.
+  (with the count when more than 1), and the sheet shows the count with a link to the spec. The sheet also lists that AC's open criterion threads with each comment's author, date and body (capped at 1500 characters, then "more in Caliber"), and "+n resolved"; bodies are data from Caliber, only ever set as text. The sheet is built with `textContent` from a JSON blob whose `< > &` are escaped.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the
   branch name, `feature/<key>` decisive) from `git for-each-ref refs/heads` and `git worktree list --porcelain`: branch,
   worktree folder, last commit age, a Caliber assure link, and the rigs running there. Rigs come from

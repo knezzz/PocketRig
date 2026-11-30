@@ -341,6 +341,9 @@ class PluginStore extends ChangeNotifier {
     }
   }
 
+  /// Tells every screen showing plugin tabs that on/off or order changed.
+  void changed() => notifyListeners();
+
   /// Shows [plugins] as found on [host], for tests.
   @visibleForTesting
   void seed(Host host, List<Plugin> plugins) {
@@ -359,3 +362,9 @@ class PluginStore extends ChangeNotifier {
 }
 
 final pluginStore = PluginStore();
+
+/// What a plugin will do, in words for the confirm: each tab with where it shows, how, and the command it runs on the host.
+String pluginSummary(Plugin p) => [
+      for (final t in p.tabs)
+        '${t.title} · ${t.on.map((s) => s.name).join(', ')} · ${t.render.name}\n  ${t.run != null ? 'runs: ${t.run}' : 'opens: ${t.url}'}',
+    ].join('\n');

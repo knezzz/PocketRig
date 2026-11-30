@@ -171,7 +171,7 @@ function card(prd, techs, status, { expanded = false } = {}) {
   const meta = [fm.key && `<span class="key">${esc(fm.key)}</span>`, fm.version && `<span>v${esc(fm.version)}</span>`,
     Number.isFinite(st.open_threads) && `<span>${plural(st.open_threads, 'open comment')}</span>`,
     check?.label && `<span>Check: ${esc(check.label)}</span>`,
-    Number.isFinite(check?.open) && `<span>${plural(check.open, 'open finding')}</span>`].filter(Boolean).join('');
+    Number.isFinite(check?.open) && !String(check.label ?? '').includes(String(check.open)) && `<span>${plural(check.open, 'open finding')}</span>`].filter(Boolean).join('');
   const idx = STEPS.indexOf(st.delivery);
   const named = acs.map((a) => a[0]).filter((n) => flagged[n]);
   const techRows = techs.map((t) => {
@@ -493,6 +493,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
     has(out, 'Check: Checked, 2 open findings', '3 open findings', 'ACs with open findings: AC-2, AC-81', 'Open finding: Overlay text does not meet AC-2');
     lacks(out, 'AC-24');
+    eq(render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: { ...got, check: { label: 'Checked, 2 open findings', open: 2 } } }).split('2 open findings').length, 2); // said once
     lacks(out, 'SECRET-CONTENT', 'SECRET-NAME', 'EVIDENCE-SNIPPET', 'lib/secret', 'DESCRIPTION-TEXT', 'covered');
     eq(render({ dir, branch: 'x', status: { ...got, skipped: 4 } }).includes('4 specs left out'), true);
 

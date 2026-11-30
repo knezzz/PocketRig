@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// Plain text tabs on a hairline, the selected one in ink with an underline: the rig page's views and the agent
-/// panel's Info / Files / Images / Artifacts. Scrolls sideways when the tabs don't fit.
+/// panel's Info / Files / Images. Scrolls sideways when the tabs don't fit.
 class TabStrip<T> extends StatelessWidget {
   const TabStrip({
     super.key,

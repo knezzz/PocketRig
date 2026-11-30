@@ -78,15 +78,15 @@ class ChatLines extends Table {
   IntColumn get size => integer()();
 }
 
-/// An image, video, file or artifact a chat made or mentions.
+/// An image, video or file a chat made or mentions.
 class ChatMedia extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get chatId => integer()();
 
-  /// `image | video | file | artifact`.
+  /// `image | video | file`.
   TextColumn get kind => text()();
 
-  /// The host path, or an artifact's claude.ai URL ('pending:<toolId>' until it is known).
+  /// The host path.
   TextColumn get ref => text()();
   TextColumn get name => text().nullable()();
   TextColumn get toolId => text().nullable()();
@@ -321,16 +321,6 @@ class ChatCache extends _$ChatCache {
     if (failed.isNotEmpty) {
       await (delete(chatMedia)..where((m) => m.chatId.equals(chatId) & m.toolId.isIn(failed))).go();
     }
-    for (final e in index.artifactUrls.entries) {
-      await customStatement(
-        "UPDATE OR IGNORE chat_media SET ref = ? WHERE chat_id = ? AND kind = 'artifact' AND tool_id = ? AND ref LIKE 'pending:%'",
-        [e.value, chatId, e.key],
-      );
-      await customStatement(
-        "DELETE FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND tool_id = ? AND ref LIKE 'pending:%'",
-        [chatId, e.key],
-      );
-    }
   }
 
   static int _bytes(String s) => utf8.encode(s).length;
@@ -442,7 +432,7 @@ class ChatCache extends _$ChatCache {
     return customSelect(
       'SELECT m.kind AS kind, m.ref AS ref, m.name AS name, MAX(m.touched_at) AS at, c.chat_key AS chat_key '
       'FROM chat_media m JOIN chats c ON c.id = m.chat_id '
-      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' "
+      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' AND m.kind != 'artifact' "
       'GROUP BY m.kind, m.ref ORDER BY at DESC',
       variables: [Variable<String>(hostId), Variable<int>(prefix.length), Variable<String>(prefix)],
       readsFrom: {chats, chatMedia},

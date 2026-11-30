@@ -173,10 +173,6 @@ void main() {
         RigMedia('file', '/w/c.dart', null, now, key),
         RigMedia('image', '/w/b.png', null, now, key),
         RigMedia('image', '/w/a.png', null, now, key),
-        RigMedia('file', '/w/notes.md', null, now, key),
-        RigMedia('file', '/w/report.html', null, now, key),
-        // Written after any dock was opened: "new" the second time the dock shows.
-        RigMedia('file', '/w/fresh.md', null, now.add(const Duration(hours: 1)), key),
       ]);
       // Thumbnails stay placeholders: no host to download from.
       SshExec.debugConnect = (_) async => throw StateError('no route to host');
@@ -188,31 +184,7 @@ void main() {
     testWidgets('a tile shows how many images and files', (tester) async {
       await pump(tester, Center(child: AgentMediaCounts(seat: seatFromFixture('r-conveyor', 'lead'))));
       expect(find.bySemanticsLabel('2 images'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget, reason: 'a .md or .html is not a code edit');
-      expect(find.bySemanticsLabel('3 artifacts'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('Artifacts shows cards with their kind, marks what is new on a second look, and a tap opens the viewer',
-        (tester) async {
-      await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('Document'), findsNWidgets(2));
-      expect(find.text('Page'), findsOneWidget);
-      expect(find.textContaining('new'), findsNothing, reason: 'the first look has no earlier one to compare with');
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(MaterialApp(
-          home: phone(await installFakes(), Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))])))));
-      await tester.pump();
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('1 new'), findsOneWidget);
-      expect(find.text('Document · new'), findsOneWidget);
-
-      await tester.tap(find.text('report.html'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(ArtifactViewer), findsOneWidget);
+      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -227,7 +199,7 @@ void main() {
       expect(focus.hasFocus, isTrue);
       final live = tester.state(find.byType(_Live));
       final mainRight = tester.getTopRight(find.byType(_Live)).dx;
-      for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Artifacts 3', 'report.html', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
+      for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
         await tester.tap(find.text(tab));
         await tester.pump();
         await tester.tap(find.text(item));
@@ -394,13 +366,13 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the dock is tabs: Info first, then Files, Images and Artifacts with their counts; it drags wider and hides',
+    testWidgets('the dock is tabs: Info first, then Files and Images with their counts; it drags wider and hides',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      for (final t in ['Info', 'Files 1', 'Images 2', 'Artifacts 3']) {
+      for (final t in ['Info', 'Files 1', 'Images 2']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(find.text('Running here'.toUpperCase()), findsOneWidget, reason: 'Info is the first tab');
@@ -409,10 +381,6 @@ void main() {
       await tester.tap(find.text('Files 1'));
       await tester.pump();
       expect(find.text('c.dart'), findsOneWidget);
-      expect(find.text('notes.md'), findsNothing, reason: 'a Markdown file shows in Artifacts only, not also in Files');
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('notes.md'), findsOneWidget, reason: 'a card in the Artifacts grid');
 
       // The dock's left edge drags it wider; the width is kept.
       final left = tester.getTopLeft(find.byType(AgentPanelDock));
@@ -523,9 +491,6 @@ void main() {
         await tester.tap(find.bySemanticsLabel('2 images & videos'));
         await tester.pump();
         expect(agentDockTab.value, DockTab.images);
-        await tester.tap(find.bySemanticsLabel('3 artifacts'));
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.artifacts);
         expect(find.byType(BottomSheet), findsNothing, reason: 'the dock is the way in, not the sheet');
         await tester.pumpWidget(const SizedBox.shrink());
       });
@@ -601,12 +566,11 @@ void main() {
     expect(PanelLayout.fromJson({'order': ['images'], 'folded': ['files'], 'known': ['images']}).open, isTrue);
   });
 
-  test('artifacts are the documents and pages; File edits keeps code', () {
+  test('Files lists every file the agent wrote, documents and pages too', () {
     final t = DateTime(2026);
     RigMedia f(String path) => RigMedia('file', path, null, t, 'k');
-    final all = [f('/w/a.md'), f('/w/b.html'), f('/w/c.dart'), f('/w/d.txt'), f('/w/e.png'), RigMedia('image', '/w/i.png', null, t, 'k')];
-    expect(artifactsOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/d.txt']);
-    expect(filesOf(all).map((m) => m.ref), ['/w/c.dart', '/w/e.png']);
+    final all = [f('/w/a.md'), f('/w/b.html'), f('/w/c.dart'), RigMedia('image', '/w/i.png', null, t, 'k')];
+    expect(filesOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/c.dart']);
   });
 
   testWidgets('the Terminal | Chat switch tells which one shows and fires only for the other side', (tester) async {

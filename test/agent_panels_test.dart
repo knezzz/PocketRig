@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
+import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/models.dart' show Seat;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
@@ -366,6 +367,52 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    /// A plugin on the active host with a Markdown tab on the agent screen, found already.
+    Plugin caliber() => parsePlugin('/p/caliber', jsonEncode({
+          'id': 'caliber',
+          'name': 'Caliber',
+          'tabs': [
+            {'id': 'progress', 'title': 'Progress', 'on': ['agent'], 'render': 'markdown', 'run': 'caliber status'},
+            {'id': 'rigonly', 'title': 'Rig only', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+          ],
+        }));
+
+    testWidgets('the dock lists a plugin\'s tab after Images, runs it when opened, and drops it when the plugin is off', (tester) async {
+      tester.view.physicalSize = const Size(1000, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(pluginStore.clear);
+      await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
+      final host = AppScope.read(tester.element(find.byType(AgentPanelDock))).active!;
+      final commands = <String>[];
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+            commands.add(c);
+            return '0\n${base64.encode(utf8.encode(''))}\n# 3 of 5 done';
+          });
+      pluginStore.seed(host, [caliber()]);
+      await tester.pump();
+      expect(find.text('Progress'), findsOneWidget);
+      expect(find.text('Rig only'), findsNothing, reason: 'a rig tab is not an agent tab');
+      expect(commands, isEmpty, reason: 'nothing runs until its tab is opened');
+      final tabs = [for (final t in ['Info', 'Files 1', 'Images 2', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+      expect(tabs, [...tabs]..sort(), reason: 'plugin tabs follow the built-in ones');
+
+      await tester.tap(find.text('Progress'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('3 of 5 done'), findsOneWidget);
+      expect(commands.where((c) => c.contains('caliber status')), hasLength(1));
+      expect(commands.single, contains('PR_SESSION='));
+
+      addTearDown(() => host.pluginsOff = {}); // the fixture's host is shared by later tests
+      host.pluginsOff = {'caliber'};
+      pluginStore.seed(host, [caliber()]);
+      await tester.pump();
+      expect(find.text('Progress'), findsNothing);
+      expect(find.text('Running here'.toUpperCase()), findsOneWidget, reason: 'its open tab falls back to Info');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('the dock is tabs: Info first, then Files and Images with their counts; it drags wider and hides',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 2000);
@@ -553,6 +600,28 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsOneWidget);
         expect(agentDockTab.value, DockTab.info);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('the phone\'s sheet ends with the same plugin tabs and runs one when it is opened', (tester) async {
+        addTearDown(pluginStore.clear);
+        await pump(tester, Column(children: [const Spacer(), PanelsStrip(seat: lead)]));
+        final host = AppScope.read(tester.element(find.byType(PanelsStrip))).active!;
+        pluginStore.seed(host, [caliber()]);
+        final commands = <String>[];
+        SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+              commands.add(c);
+              return '0\n${base64.encode(utf8.encode(''))}\nall green';
+            });
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pumpAndSettle();
+        final tabs = [for (final t in ['Files 1', 'Images 2', 'Subagents 0', 'Shells 0', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+        expect(tabs, [...tabs]..sort(), reason: 'built-in tabs, then plugins');
+        expect(commands.where((c) => c.contains('caliber status')), isEmpty, reason: 'nothing runs until its tab is opened');
+        await tester.tap(find.text('Progress'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('all green'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     });

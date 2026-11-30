@@ -155,7 +155,10 @@ Map<String, String> pluginEnv(
 /// The command that runs [tab] in [plugin]'s folder with [env], and prints its exit code, the tail of its stderr (base64, one
 /// line), then its stdout capped at [pluginOutputCap]. Every value is single-quoted: a project path or a session name from the
 /// host is data, never a command. The timeout uses `timeout`/`gtimeout` when the host has one; the app also gives up on its side.
-String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env) {
+///
+/// [locateTranscript] is a shell snippet that prints the agent's log path (the chat's `locateLogScript`): it fills PR_TRANSCRIPT
+/// on the host when the app does not know the path.
+String pluginRunCommand(Plugin plugin, PluginTab tab, Map<String, String> env, {String? locateTranscript}) {
   final exports = [for (final e in env.entries) 'export ${e.key}=${shQuote(e.value)}'].join('; ');
   final run = shQuote(tab.run ?? 'true');
   return 'sh -c ${shQuote('''
@@ -163,6 +166,7 @@ d=\$(mktemp -d) || exit 1
 (
   cd ${shQuote(plugin.dir)} || exit 127
   $exports
+  ${locateTranscript == null ? '' : '[ -n "\$PR_TRANSCRIPT" ] || export PR_TRANSCRIPT=\$( $locateTranscript )'}
   T=\$(command -v timeout || command -v gtimeout)
   if [ -n "\$T" ]; then "\$T" $pluginTimeoutSeconds sh -c $run; else sh -c $run; fi
 ) >"\$d/o" 2>"\$d/e" </dev/null
@@ -198,9 +202,10 @@ PluginOutput parsePluginOutput(String raw) {
 }
 
 /// Runs [tab] over [ssh]. A failed connection or a hang comes back as an error, not an exception.
-Future<PluginOutput> runPluginTab(SshExec ssh, Plugin plugin, PluginTab tab, Map<String, String> env) async {
+Future<PluginOutput> runPluginTab(SshExec ssh, Plugin plugin, PluginTab tab, Map<String, String> env,
+    {String? locateTranscript}) async {
   try {
-    final raw = await ssh.run(pluginRunCommand(plugin, tab, env)).timeout(const Duration(seconds: pluginTimeoutSeconds + 10));
+    final raw = await ssh.run(pluginRunCommand(plugin, tab, env, locateTranscript: locateTranscript)).timeout(const Duration(seconds: pluginTimeoutSeconds + 10));
     return parsePluginOutput(raw);
   } catch (e) {
     return PluginOutput(error: '$e');
@@ -318,6 +323,14 @@ class PluginStore extends ChangeNotifier {
       _loading.remove(host.id);
       notifyListeners();
     }
+  }
+
+  /// Shows [plugins] as found on [host], for tests.
+  @visibleForTesting
+  void seed(Host host, List<Plugin> plugins) {
+    _plugins[host.id] = plugins;
+    _errors.remove(host.id);
+    notifyListeners();
   }
 
   /// Forgets what was found, for tests.

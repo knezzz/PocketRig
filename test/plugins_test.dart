@@ -92,6 +92,18 @@ void main() {
       expect(File('${tmp.path}/pwned').existsSync(), isFalse, reason: 'a value is data, never a command');
     });
 
+    test('PR_TRANSCRIPT is found on the host when the app does not know it, and never overwritten when it does', () async {
+      const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.agent}, render: PluginRender.markdown, run: r'printf "%s" "$PR_TRANSCRIPT"');
+      Future<String> go(String known) async {
+        final env = pluginEnv(host, PluginScreen.agent, transcript: known);
+        final r = await Process.run('sh', ['-c', pluginRunCommand(plugin, tab, env, locateTranscript: 'printf "%s\\n" /found/it.jsonl')]);
+        return parsePluginOutput(r.stdout as String).text;
+      }
+
+      expect(await go(''), '/found/it.jsonl');
+      expect(await go('/known.jsonl'), '/known.jsonl');
+    });
+
     test('a failing command shows its stderr, a timeout or empty failure says so, success keeps stdout', () async {
       final bad = await run('echo partial; echo "boom: no caliber" >&2; exit 3', {});
       expect(bad.ok, isFalse);

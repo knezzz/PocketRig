@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/chat_cache.dart';
 import '../data/fleet.dart' show HostFeed;
+import '../data/plugins.dart';
+import '../main.dart';
 import '../models.dart';
 import '../data/host_store.dart' show isDesktop;
 import 'agent_panels.dart' show DockTab, openDockTab, PanelFiles, PanelImages, filesOf, isPanelMedia, seatMedia;
@@ -10,6 +12,7 @@ import 'subagent_open.dart';
 import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import 'chat/session_pills.dart';
+import 'plugin_tab.dart';
 import 'status_shape.dart';
 import 'tab_strip.dart';
 import 'theme.dart';
@@ -85,60 +88,88 @@ class _PanelsStripState extends State<PanelsStrip> {
   }
 }
 
-/// The panels as a bottom sheet with a tab each: Files (the file edits) and Images.
+/// The panels as a bottom sheet with a tab each: Files, Images, Subagents, Shells, then the host's plugin tabs.
 Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all) {
   final files = filesOf(all);
   final images = [for (final m in all) if (isPanelMedia(m)) m];
   final nav = Navigator.of(context);
   final feed = panelFeed(context);
   var tab = 0;
+  final host = AppScope.read(context).active;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheet) => StatefulBuilder(
-      builder: (sheet, setTab) => SizedBox(
-        height: MediaQuery.sizeOf(sheet).height * 0.6,
-        child: Column(children: [
-          ListenableBuilder(
-            listenable: feed ?? ValueNotifier(0),
-            builder: (context, _) => TabStrip<int>(
-              values: const [0, 1, 2, 3],
-              labels: ['Files ${files.length}', 'Images ${images.length}', 'Subagents ${subagentsIn(feed, seat).length}', 'Shells ${shellCountIn(feed, seat)}'],
-              selected: tab,
-              onChanged: (i) => setTab(() => tab = i),
-              semanticLabel: 'Agent panels',
-            ),
-          ),
-          Expanded(
-            child: IndexedStack(index: tab, children: [
-              PanelFiles(files: files, cwd: seat.cwd, onOpen: (m) {
-                Navigator.pop(sheet);
-                nav.push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: m.ref)));
-              }),
-              PanelImages(images: images, onOpen: (m) {
-                Navigator.pop(sheet);
-                final paths = [for (final i in images) i.ref];
-                nav.push(MaterialPageRoute<void>(
-                    builder: (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: seat)));
-              }),
+      builder: (sheet, setTab) => ListenableBuilder(
+        listenable: pluginStore,
+        // The sheet's built-in tabs, then the host's plugin tabs: one list, as in the Mac's dock.
+        builder: (context, _) {
+          final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.agent);
+          const builtin = 4;
+          if (tab >= builtin + plugins.length) tab = 0; // a plugin turned off while its tab was open
+          final plugin = tab >= builtin && host != null ? plugins[tab - builtin] : null;
+          return SizedBox(
+            height: MediaQuery.sizeOf(sheet).height * 0.6,
+            child: Column(children: [
               ListenableBuilder(
                 listenable: feed ?? ValueNotifier(0),
-                builder: (context, _) => SingleChildScrollView(
-                  child: SubagentsList(
-                    parent: seat,
-                    subagents: subagentsIn(feed, seat),
-                    onOpen: (sub) {
-                      Navigator.pop(sheet);
-                      nav.push(MaterialPageRoute<void>(builder: (_) => subagentScreen(seat, sub)));
-                    },
-                  ),
+                builder: (context, _) => TabStrip<int>(
+                  values: [for (var i = 0; i < builtin + plugins.length; i++) i],
+                  labels: [
+                    'Files ${files.length}',
+                    'Images ${images.length}',
+                    'Subagents ${subagentsIn(feed, seat).length}',
+                    'Shells ${shellCountIn(feed, seat)}',
+                    for (final p in plugins) p.title,
+                  ],
+                  selected: tab,
+                  onChanged: (i) => setTab(() => tab = i),
+                  semanticLabel: 'Agent panels',
                 ),
               ),
-              SingleChildScrollView(child: ShellsList(seat: seat, padding: const EdgeInsets.all(12))),
+              Expanded(
+                child: plugin != null
+                    ? PluginTabView(
+                        key: ValueKey('${chatKey(seat)}|${plugin.key}'),
+                        host: host!,
+                        item: plugin,
+                        env: agentPluginEnv(host, seat),
+                        locateTranscript: agentLocateTranscript(seat),
+                        onOpenFile: (_, path) {
+                          Navigator.pop(sheet);
+                          nav.push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: path)));
+                        })
+                    : IndexedStack(index: tab, children: [
+                        PanelFiles(files: files, cwd: seat.cwd, onOpen: (m) {
+                          Navigator.pop(sheet);
+                          nav.push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: m.ref)));
+                        }),
+                        PanelImages(images: images, onOpen: (m) {
+                          Navigator.pop(sheet);
+                          final paths = [for (final i in images) i.ref];
+                          nav.push(MaterialPageRoute<void>(
+                              builder: (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: seat)));
+                        }),
+                        ListenableBuilder(
+                          listenable: feed ?? ValueNotifier(0),
+                          builder: (context, _) => SingleChildScrollView(
+                            child: SubagentsList(
+                              parent: seat,
+                              subagents: subagentsIn(feed, seat),
+                              onOpen: (sub) {
+                                Navigator.pop(sheet);
+                                nav.push(MaterialPageRoute<void>(builder: (_) => subagentScreen(seat, sub)));
+                              },
+                            ),
+                          ),
+                        ),
+                        SingleChildScrollView(child: ShellsList(seat: seat, padding: const EdgeInsets.all(12))),
+                      ]),
+              ),
             ]),
-          ),
-        ]),
+          );
+        },
       ),
     ),
   );

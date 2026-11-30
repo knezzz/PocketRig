@@ -9,17 +9,35 @@ import '../data/chat_cache.dart';
 import '../main.dart';
 import '../models.dart';
 import 'agent_panels_live.dart';
+import '../data/plugins.dart';
 import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
 import 'kit.dart' show OptionRow, SectionLabel, panelRouteName;
+import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'tab_strip.dart';
 import 'theme.dart';
 
-/// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made.
-enum DockTab { info, files, images }
+/// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made, then the tabs of the
+/// host's plugins ([DockTab.plugin]).
+@immutable
+class DockTab {
+  const DockTab._(this.id);
+  final String id;
+  static const info = DockTab._('info'), files = DockTab._('files'), images = DockTab._('images');
+  static const builtins = [info, files, images];
+
+  /// A plugin's tab, by its `pluginId/tabId` key.
+  factory DockTab.plugin(String key) => DockTab._('plugin:$key');
+
+  @override
+  bool operator ==(Object other) => other is DockTab && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
 
 /// Whether the dock is open and how wide. One layout for every agent, kept in a small file like the other app settings.
 @immutable
@@ -415,23 +433,43 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 builder: (context, snap) {
                   final all = snap.data ?? const <RigMedia>[];
                   final files = filesOf(all), images = all.where(isPanelMedia).toList();
-                  return ValueListenableBuilder<DockTab>(valueListenable: agentDockTab, builder: (context, tab, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    TabStrip<DockTab>(
-                      values: DockTab.values,
-                      labels: ['Info', 'Files ${files.length}', 'Images ${images.length}'],
-                      selected: tab,
-                      onChanged: (t) => agentDockTab.value = t,
-                      semanticLabel: 'Agent panels',
-                    ),
-                    Expanded(
-                      child: switch (tab) {
-                        DockTab.info => _info(context, k, feed),
-                        DockTab.files => PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files)),
-                        DockTab.images => PanelImages(
-                            images: images, dense: true, heroWidth: layout.width - 16, onOpen: (m) => _open(context, m, images)),
-                      },
-                    ),
-                  ]));
+                  final host = AppScope.read(context).active;
+                  return ListenableBuilder(
+                    listenable: pluginStore,
+                    builder: (context, _) {
+                      final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.agent);
+                      final tabs = [...DockTab.builtins, for (final p in plugins) DockTab.plugin(p.key)];
+                      return ValueListenableBuilder<DockTab>(valueListenable: agentDockTab, builder: (context, shown, _) {
+                        // A plugin turned off or removed while its tab was open: back to Info.
+                        final tab = tabs.contains(shown) ? shown : DockTab.info;
+                        final plugin = tab.id.startsWith('plugin:') ? plugins[tabs.indexOf(tab) - DockTab.builtins.length] : null;
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          TabStrip<DockTab>(
+                            values: tabs,
+                            labels: ['Info', 'Files ${files.length}', 'Images ${images.length}', for (final p in plugins) p.title],
+                            selected: tab,
+                            onChanged: (t) => agentDockTab.value = t,
+                            semanticLabel: 'Agent panels',
+                          ),
+                          Expanded(
+                            child: plugin != null && host != null
+                                ? PluginTabView(
+                                    key: ValueKey('${chatKey(widget.seat)}|${plugin.key}'),
+                                    host: host,
+                                    item: plugin,
+                                    env: agentPluginEnv(host, widget.seat),
+                                    locateTranscript: agentLocateTranscript(widget.seat))
+                                : tab == DockTab.files
+                                    ? PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files))
+                                    : tab == DockTab.images
+                                        ? PanelImages(
+                                            images: images, dense: true, heroWidth: layout.width - 16, onOpen: (m) => _open(context, m, images))
+                                        : _info(context, k, feed),
+                          ),
+                        ]);
+                      });
+                    },
+                  );
                 },
               ),
             ),

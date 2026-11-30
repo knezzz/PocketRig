@@ -4,6 +4,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../chat/session_log.dart' show locateLogScript;
+import '../data/fleet.dart' show fleet;
 import '../data/plugins.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
@@ -96,10 +98,13 @@ class _PluginWebViewState extends State<_PluginWebView> {
 /// command shows its stderr and a Retry; nothing printed says "Nothing here yet". Opens a file in the dock's main area or, with
 /// [onOpenFile], where the caller says (the phone's sheet closes itself first).
 class PluginTabView extends StatefulWidget {
-  const PluginTabView({super.key, required this.host, required this.item, required this.env, this.onOpenFile});
+  const PluginTabView({super.key, required this.host, required this.item, required this.env, this.locateTranscript, this.onOpenFile});
   final Host host;
   final PluginTabRef item;
   final Map<String, String> env;
+
+  /// A host-side snippet that prints the agent's log path, for PR_TRANSCRIPT when [env] has none.
+  final String? locateTranscript;
   final void Function(BuildContext context, String path)? onOpenFile;
 
   @override
@@ -126,7 +131,7 @@ class _PluginTabViewState extends State<PluginTabView> {
     // A url tab with no command is the page itself: nothing to run.
     _run = tab.run == null
         ? Future.value(const PluginOutput())
-        : SshExec.use(widget.host, (ssh) => runPluginTab(ssh, widget.item.plugin, tab, widget.env))
+        : SshExec.use(widget.host, (ssh) => runPluginTab(ssh, widget.item.plugin, tab, widget.env, locateTranscript: widget.locateTranscript))
             .catchError((Object e) => PluginOutput(error: '$e'));
   }
 
@@ -203,3 +208,15 @@ class _PluginTabViewState extends State<PluginTabView> {
     return ListView(children: [PanelEmpty(said.isEmpty || widget.item.tab.render != PluginRender.url ? 'Nothing here yet' : said)]);
   }
 }
+
+/// What an agent's plugin tabs are told: its rig, its project folder (the one its rig or its cwd is listed under), cwd, session
+/// and log. A log the daemon did not report is found on the host by the chat's own locator (see [agentLocateTranscript]).
+Map<String, String> agentPluginEnv(Host host, Seat seat) {
+  final feed = fleet.feedFor(host);
+  final rig = seat.rigId.isEmpty ? null : feed.rigs.where((r) => r.rig.id == seat.rigId).firstOrNull?.rig.name;
+  final project = seat.rigId.isEmpty ? null : feed.projects.where((p) => p.rigs.any((r) => r.rig.id == seat.rigId)).firstOrNull?.path;
+  return pluginEnv(host, PluginScreen.agent,
+      rig: rig, project: project ?? seat.cwd, cwd: seat.cwd, session: seat.sessionName ?? seat.resumeToken, transcript: seat.transcriptPath);
+}
+
+String? agentLocateTranscript(Seat seat) => seat.transcriptPath == null && seat.isClaude ? locateLogScript(seat) : null;

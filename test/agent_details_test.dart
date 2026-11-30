@@ -201,7 +201,7 @@ void main() {
     // It asks: the one answer bar.
     expect(find.byType(AnswerBar), findsOneWidget);
     expect(find.text('Always'), findsOneWidget);
-    expect(find.text('Always allows “npm run”'), findsOneWidget);
+    expect(find.textContaining('Always allows'), findsNothing, reason: 'no guessed scope');
     expect(find.text('npm run test'), findsOneWidget);
     expect(find.text('Rate limit login'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('86%'), 200, scrollable: sheet);

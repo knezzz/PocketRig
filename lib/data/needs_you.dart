@@ -85,9 +85,16 @@ String? toolCallTarget(ToolCall c) {
 /// sends codes (`permission_prompt`, `selection_prompt`, `idle_prompt`);
 /// older daemons and the hook sent `Bash: npm test` or free text.
 class PermissionAsk {
-  PermissionAsk({this.tool, required this.detail, bool? permission}) : isPermission = permission ?? tool != null;
+  PermissionAsk({this.tool, required this.detail, bool? permission, this.always, this.why}) : isPermission = permission ?? tool != null;
   final String? tool;
   final String detail;
+
+  /// What the terminal's own second option says "Always" covers (`git push:*`), read from its screen; null when not read:
+  /// never guessed.
+  final String? always;
+
+  /// The call's own reason (a Bash call's description), when the log gave one: the screen shows it under the command.
+  final String? why;
 
   /// A tool call waiting for Allow / Always / Deny, rather than a question.
   final bool isPermission;
@@ -102,7 +109,7 @@ class PermissionAsk {
       case 'permission_prompt':
         // The feed read what it waits on from the log or the terminal; without either, say so shortly.
         final d = seat.askDetail;
-        if (d != null && d.isNotEmpty) return PermissionAsk(tool: seat.askTool, detail: d, permission: true);
+        if (d != null && d.isNotEmpty) return PermissionAsk(tool: seat.askTool, detail: d, permission: true, always: seat.askAlways);
         return PermissionAsk(detail: 'Needs approval, open its terminal', permission: true);
       case 'selection_prompt':
         return PermissionAsk(detail: 'Asked you to pick an option');
@@ -120,31 +127,68 @@ class PermissionAsk {
     if (lines.isEmpty) return null;
     final c = (ChatTranscript()..addAll(lines)).items.whereType<ToolCall>().lastOrNull;
     final d = c == null || c.done || c.name == 'AskUserQuestion' ? null : toolCallTarget(c);
-    return d == null ? null : PermissionAsk(tool: c!.name, detail: d, permission: true);
+    final why = switch (c?.input['description']) { final String v when v.trim().isNotEmpty => v.trim(), _ => null };
+    return d == null ? null : PermissionAsk(tool: c!.name, detail: d, permission: true, why: why);
   }
 
-  /// What a terminal's permission dialog asks, from its visible [screen]: the lines above the numbered choices, minus the
-  /// question itself (`Do you want to proceed?`), box lines and blanks. A `Bash command` header names the tool. Null when
-  /// no dialog or nothing above it. Works for Claude's dialog and, loosely, for another agent's.
+  /// What a terminal's permission dialog asks, from its visible [screen]. Claude's dialog has a header (`Bash command`,
+  /// `Edit file`), then the request, then the question (`Do you want to proceed?`) and numbered choices; another agent's
+  /// has the request above its question. A command is kept whole (every line down to the question, its description line
+  /// included, so nothing is cut), a file tool gives the line under its header. [always] is what option 2 says it covers.
+  /// Null when no dialog shows or nothing is above it.
   static PermissionAsk? fromScreen(String screen) {
     final lines = [for (final l in screen.split('\n')) l.replaceAll(RegExp(r'[│╭╮╰╯─┌┐└┘├┤]'), '').trim()];
     final choice = lines.indexWhere((l) => RegExp(r'^(?:[❯›>]\s*)?1\.\s+\S').hasMatch(l));
     if (choice <= 0) return null;
-    // The paragraphs just above the choices (blank-line separated), nearest last; the question's own paragraph goes.
-    final paras = <List<String>>[[]];
-    for (final l in lines.sublist(0, choice).reversed.take(14)) {
-      if (l.isEmpty) {
-        if (paras.last.isNotEmpty) paras.add([]);
-      } else {
-        paras.last.insert(0, l);
+    // Option 2's own words: "Yes, and don't ask again for git push:* in /path" covers "git push:*".
+    String? always;
+    final two = choice + 1 < lines.length ? RegExp(r'^(?:[❯›>]\s*)?2\.\s+(.*)$').firstMatch(lines[choice + 1])?.group(1) : null;
+    final m = two == null ? null : RegExp(r"don't ask again for (.+?)(?:\s+in\s+\S+)?$").firstMatch(two);
+    if (m != null) always = m.group(1)!.replaceFirst(RegExp(r'\s+commands?$'), '');
+    var q = choice - 1;
+    while (q >= 0 && lines[q].isEmpty) {
+      q--;
+    }
+    if (q < 0) return null;
+    final hasQuestion = lines[q].endsWith('?');
+    final end = hasQuestion ? q : q + 1; // exclusive
+    // Claude's header, nearest above.
+    final header = RegExp(r'^(Bash command|(Edit|Write|Create|Read|Update) file|Fetch)$');
+    var h = -1;
+    for (var i = end - 1; i >= 0 && i >= end - 60; i--) {
+      if (header.hasMatch(lines[i])) {
+        h = i;
+        break;
       }
     }
-    final above = [for (final p in paras.reversed) if (p.isNotEmpty && !(p.length == 1 && p.first.endsWith('?'))) p];
-    if (above.isEmpty) return null;
-    final body = above.last;
-    final head = above.length > 1 ? above[above.length - 2] : const <String>[];
-    final tool = head.isEmpty ? null : RegExp(r'^(Bash|Edit|Write|Read|WebFetch|MultiEdit|NotebookEdit)\b').firstMatch(head.first)?.group(1);
-    return PermissionAsk(tool: tool, detail: body.first.replaceFirst(RegExp(r'^[\$>]\s+'), ''), permission: true);
+    if (h >= 0) {
+      final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
+      if (body.isEmpty) return null;
+      final tool = switch (lines[h].split(' ').first) { 'Bash' => 'Bash', 'Edit' || 'Update' => 'Edit', 'Write' || 'Create' => 'Write', 'Read' => 'Read', _ => 'WebFetch' };
+      return PermissionAsk(tool: tool, detail: tool == 'Bash' ? body.join('\n') : body.first, permission: true, always: always);
+    }
+    // No header (another agent's prompt): the paragraph just above the question.
+    final para = <String>[];
+    var i = end - 1;
+    while (i >= 0 && lines[i].isEmpty) {
+      i--;
+    }
+    for (; i >= 0 && lines[i].isNotEmpty; i--) {
+      para.insert(0, lines[i]);
+    }
+    if (para.isEmpty) return null;
+    return PermissionAsk(detail: [for (final l in para) l.replaceFirst(RegExp(r'^[\$>]\s+'), '')].join('\n'), permission: true, always: always);
+  }
+
+  /// Whether this ask (read from the screen) is the call [log] names: the same tool, and the log's command or file is what the
+  /// screen shows (whitespace aside; the command alone, or with its description line). The log lags the screen by a sync, so a call that is not on
+  /// the screen is an earlier one.
+  bool matchesLog(PermissionAsk log) {
+    String n(String x) => x.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (tool != null && tool != log.tool) return false;
+    final screen = n(detail), call = n(log.detail);
+    if (tool == 'Bash' || log.tool == 'Bash') return screen == call || (log.why != null && screen == n('$call ${log.why}'));
+    return screen.isNotEmpty && (call == screen || call.endsWith('/$screen'));
   }
 
   String question(String seat) => switch (tool) {
@@ -155,14 +199,8 @@ class PermissionAsk {
         final t => 'Allow $seat to use $t?',
       };
 
-  /// What "Always allow" covers for a command: its first two words
-  /// (`npm run`), which is how Claude Code scopes Bash rules.
-  String? get alwaysScope {
-    if (tool != 'Bash') return null;
-    final words = detail.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return null;
-    return words.take(words.length > 1 ? 2 : 1).join(' ');
-  }
+  /// What "Always allow" covers, as the terminal's own option 2 says it; null when that was not read (never a guess).
+  String? get alwaysScope => always;
 }
 
 /// One seat that needs you, with everything the banner names:

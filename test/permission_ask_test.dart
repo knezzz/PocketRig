@@ -29,6 +29,22 @@ class _Cache extends ChatCache {
   Future<List<String>> lastLines(String hostId, String key, int n) async => lines;
 }
 
+/// Claude's Bash dialog as the pane shows it: [body] under the header, option 2 as [opt2].
+String claudeBash(List<String> body, {String opt2 = "Yes, and don't ask again for npm run:* in /w"}) => [
+      ' Some earlier output',
+      '',
+      '╭──────────────────────────────────────────────╮',
+      '│ Bash command',
+      '│',
+      for (final l in body) '│   $l',
+      '│',
+      '│ Do you want to proceed?',
+      '│ ❯ 1. Yes',
+      '│   2. $opt2',
+      '│   3. No, and tell Claude what to do instead',
+      '╰──────────────────────────────────────────────╯',
+    ].join('\n');
+
 void main() {
   const bash = {'type': 'tool_use', 'id': 't1', 'name': 'Bash', 'input': {'command': 'npm run test:integration', 'description': 'Run the suite'}};
 
@@ -41,34 +57,58 @@ void main() {
     expect(PermissionAsk.fromLog(const []), isNull);
   });
 
-  test('from a terminal prompt: Claude\'s Bash dialog and another agent\'s command prompt', () {
-    final claude = PermissionAsk.fromScreen('''
- Some earlier output
+  test('from a terminal prompt: Claude\'s Bash dialog whole, with what option 2 says Always covers', () {
+    final a = PermissionAsk.fromScreen(claudeBash(['npm run test:integration', 'Run the suite']))!;
+    expect(a.tool, 'Bash');
+    expect(a.detail, 'npm run test:integration\nRun the suite', reason: 'every line down to the question, nothing cut');
+    expect(a.alwaysScope, 'npm run:*', reason: 'option 2\'s own words');
+    final two = PermissionAsk.fromScreen(claudeBash(['git add -A &&', 'git push --force origin main', 'Push everything'],
+        opt2: "Yes, and don't ask again for git push commands in /w"))!;
+    expect(two.detail.split('\n').first, 'git add -A &&');
+    expect(two.detail, contains('git push --force origin main'), reason: 'the second line is not lost');
+    expect(two.alwaysScope, 'git push', reason: 'read from option 2, not the first two words (git add)');
+    expect(PermissionAsk.fromScreen(claudeBash(['ls'], opt2: 'Yes, allow all edits during this session (shift+tab)'))!.alwaysScope, isNull,
+        reason: 'no scope in option 2: none shown, never a guess');
+  });
 
-╭──────────────────────────────────────────────╮
-│ Bash command                                 │
-│                                              │
-│   npm run test:integration                   │
-│   Run the suite                              │
-│                                              │
-│ Do you want to proceed?                      │
-│ ❯ 1. Yes                                     │
-│   2. Yes, and don't ask again for npm run    │
-│   3. No, and tell Claude what to do instead  │
-╰──────────────────────────────────────────────╯
-''')!;
-    expect((claude.tool, claude.detail), ('Bash', 'npm run test:integration'));
-    final codex = PermissionAsk.fromScreen('''
-  Would you like to run the following command?
+  test('from a terminal prompt: an Edit dialog gives the file under its header, not a diff line', () {
+    final a = PermissionAsk.fromScreen([
+      '╭────────────────────────────────────────────╮',
+      '│ Edit file',
+      '│ lib/second.dart',
+      '│ ╭────────────────────────────────────────╮',
+      '│ │ 12 - old line',
+      '│ │ 12 + new line',
+      '│ ╰────────────────────────────────────────╯',
+      '│ Do you want to make this edit to second.dart?',
+      '│ ❯ 1. Yes',
+      '│   2. Yes, allow all edits during this session (shift+tab)',
+      '╰────────────────────────────────────────────╯',
+    ].join('\n'))!;
+    expect((a.tool, a.detail), ('Edit', 'lib/second.dart'));
+    expect(a.question('lead'), 'Allow lead to edit this file?');
+  });
 
-  \$ git push origin main
-
-› 1. Yes, proceed (y)
-  2. No, and tell Codex what to do differently (esc)
-''')!;
-    expect((codex.tool, codex.detail, codex.isPermission), (null, 'git push origin main', true));
+  test('from a terminal prompt: another agent\'s command prompt, and no dialog', () {
+    final codex = PermissionAsk.fromScreen([
+      '  Would you like to run the following command?',
+      '',
+      r'  $ git push origin main',
+      '',
+      '› 1. Yes, proceed (y)',
+      '  2. No, and tell Codex what to do differently (esc)',
+    ].join('\n'))!;
+    expect((codex.tool, codex.detail, codex.isPermission, codex.alwaysScope), (null, 'git push origin main', true, null));
     expect(PermissionAsk.fromScreen('just a shell prompt\n\$ '), isNull);
     expect(PermissionAsk.fromScreen(''), isNull);
+  });
+
+  test('a log call stands for the screen only when it is that call: a stale shorter or earlier one does not', () {
+    final screen = PermissionAsk.fromScreen(claudeBash(['ls && rm -rf build', 'Clean']))!;
+    expect(screen.matchesLog(PermissionAsk(tool: 'Bash', detail: 'ls && rm -rf build', why: 'Clean')), isTrue);
+    expect(screen.matchesLog(PermissionAsk(tool: 'Bash', detail: 'ls')), isFalse, reason: 'the previous call, still unfinished in a lagging log');
+    expect(screen.matchesLog(PermissionAsk(tool: 'Bash', detail: 'npm test')), isFalse);
+    expect(screen.matchesLog(PermissionAsk(tool: 'Edit', detail: 'lib/a.dart')), isFalse);
   });
 
   test('a permission_prompt seat with no log and no screen says to open its terminal, shortly', () {
@@ -79,12 +119,15 @@ void main() {
     s.askTool = 'Bash';
     s.askDetail = 'ls';
     expect(PermissionAsk.from(s).question('lead'), 'Allow lead to run this command?');
+    expect(PermissionAsk.from(s).alwaysScope, isNull, reason: 'no guess from the first words');
   });
 
-  Future<Seat> leadAfterRefresh(WidgetTester tester, List<String> log, {String Function(String cmd)? screen}) async {
+  Host? host;
+
+  Future<Seat> leadAfterRefresh(WidgetTester tester, List<String> log, {required String screen}) async {
     final store = await installFakes();
     final shell = SshExec.debugConnect!;
-    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('capture-pane') && screen != null ? screen(cmd) : (await shell(h)).run(cmd));
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('capture-pane') ? screen : (await shell(h)).run(cmd));
     chatCache = _Cache(log);
     addTearDown(() => chatCache = null);
     OpenRigClient.factory = (h) {
@@ -109,27 +152,54 @@ void main() {
             return http.Response(jsonEncode(edit(jsonDecode(res.body))), 200);
           }));
     };
-    store.active!.privateKeyPem = 'test-key'; // the feed reads a screen only on a host it can reach
-    final feed = fleet.feedFor(store.active!);
+    host = store.active!..privateKeyPem = 'test-key'; // the feed reads a screen only on a host it can reach
+    final feed = fleet.feedFor(host!);
     await tester.runAsync(() => feed.refresh());
     return feed.rigs.firstWhere((r) => r.rig.id == 'r-conveyor').seats.firstWhere((s) => s.logicalId == 'lead');
   }
 
-  testWidgets('the feed reads a permission_prompt seat\'s pending Bash call from its log, so every row says the command', (tester) async {
-    final lead = await leadAfterRefresh(tester, [_log([bash])]);
+  String screenOf(List<String> body, {String opt2 = "Yes, and don't ask again for npm run:* in /w"}) =>
+      '@@screen\tlead@conveyor\n${claudeBash(body, opt2: opt2)}';
+
+  testWidgets('the feed shows the command on the terminal\'s screen, and the Always its option 2 says', (tester) async {
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: screenOf(['npm run test:integration', 'Run the suite']));
     expect(lead.needsInputReason, 'permission_prompt');
     final ask = PermissionAsk.from(lead);
     expect(ask.question('lead'), 'Allow lead to run this command?');
-    expect(ask.detail, 'npm run test:integration');
-    expect(ask.alwaysScope, 'npm run', reason: 'Always allow is scoped the way the terminal does');
+    expect(ask.detail, 'npm run test:integration', reason: 'the log\'s exact command, as it is the call on the screen');
+    expect(ask.alwaysScope, 'npm run:*');
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('with no pending call in the log, the feed reads the terminal\'s prompt', (tester) async {
-    final lead = await leadAfterRefresh(tester, const [],
-        screen: (_) => '@@screen\tlead@conveyor\nBash command\n\n  make release\n\nDo you want to proceed?\n❯ 1. Yes\n  2. No\n');
+  testWidgets('a log a sync behind (the earlier call, unfinished) does not name the request: the screen does, whole', (tester) async {
+    const earlier = {'type': 'tool_use', 'id': 't0', 'name': 'Bash', 'input': {'command': 'ls'}};
+    final lead = await leadAfterRefresh(tester, [_log([earlier])],
+        screen: screenOf(['git add -A &&', 'git push --force origin main'], opt2: "Yes, and don't ask again for git push commands in /w"));
     final ask = PermissionAsk.from(lead);
-    expect((ask.tool, ask.detail), ('Bash', 'make release'));
+    expect(ask.detail, 'git add -A &&\ngit push --force origin main');
+    expect(ask.alwaysScope, 'git push');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('with no dialog on the screen the seat says to open its terminal, never the log\'s earlier call', (tester) async {
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: '@@screen\tlead@conveyor\n');
+    expect(PermissionAsk.from(lead).detail, 'Needs approval, open its terminal');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a second prompt in the same session shows none of the first prompt\'s command until it is read', (tester) async {
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: screenOf(['npm run test:integration']));
+    expect(PermissionAsk.from(lead).detail, 'npm run test:integration');
+    // A poll brings the seat with a newer needs-input time: the feed has not read that prompt.
+    final next = Seat(
+        rigId: lead.rigId,
+        logicalId: 'lead',
+        sessionName: lead.sessionName,
+        needsInput: true,
+        needsInputReason: 'permission_prompt',
+        waitingSince: DateTime.now());
+    fleet.feedFor(host!).applyShells([next]);
+    expect(PermissionAsk.from(next).detail, 'Needs approval, open its terminal');
     await tester.pumpWidget(const SizedBox());
   });
 }

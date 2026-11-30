@@ -95,6 +95,8 @@ class PendingAsk {
 /// menu is up.
 PermissionAsk askOf(Seat seat, PendingAsk? pending) {
   final ask = PermissionAsk.from(seat);
+  // The feed read the screen, the authority: the log can lag a sync behind and show the call before.
+  if (seat.askDetail != null) return ask;
   final call = pending?.call;
   final cmd = pending?.command;
   if (call == null || cmd == null || !ask.isPermission) return ask;

@@ -434,9 +434,12 @@ class HostFeed extends ChangeNotifier {
       s.jobs = j == null ? const [] : AgentJob.waitingOn(j, working: s.activity == 'working');
       s.waitingSubagents = s.activity == 'working' ? 0 : subagentsOf(s).length;
       s.screenClear = _noDialog.contains(s.sessionName);
+      // Only for the prompt it was read for: a second prompt in the same session (a newer needs-input time) shows none until read.
       final a = _asks[s.sessionName];
-      s.askTool = a?.tool;
-      s.askDetail = a?.detail;
+      final fresh = a != null && a.$2 == s.waitingSince;
+      s.askTool = fresh ? a.$1.tool : null;
+      s.askDetail = fresh ? a.$1.detail : null;
+      s.askAlways = fresh ? a.$1.always : null;
     }
   }
 
@@ -444,7 +447,7 @@ class HostFeed extends ChangeNotifier {
   Set<String> _noDialog = const {};
 
   /// What each session's permission prompt waits on, from its log or its terminal's prompt, by session name.
-  Map<String, PermissionAsk> _asks = const {};
+  Map<String, (PermissionAsk, DateTime?)> _asks = const {};
 
   /// Reads the screen of each Claude seat the daemon says is asking; one SSH call, and only when one is. Any
   /// failure leaves the daemon's word standing.
@@ -455,34 +458,31 @@ class HostFeed extends ChangeNotifier {
         for (final s in r.seats)
           if (asksWithDialog(s)) s.sessionName!
     ];
-    // A permission prompt names no tool in the daemon's word: read it from the agent's log (the call with no result), else
-    // from its terminal's prompt (a Codex agent has no log), so every row says the real request.
-    final asks = <String, PermissionAsk>{};
-    final needScreen = <String>[];
-    for (final r in rigs) {
-      for (final s in r.seats) {
-        if (s.needsInputReason != 'permission_prompt' || !s.daemonAsks || s.sessionName == null) continue;
-        PermissionAsk? a;
-        try {
-          a = PermissionAsk.fromLog(await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const []);
-        } catch (_) {}
-        if (a != null) {
-          asks[s.sessionName!] = a;
-        } else {
-          needScreen.add(s.sessionName!);
-        }
-      }
-    }
+    // A permission prompt names no tool in the daemon's word. The terminal's own prompt is the authority (the log lags a chat
+    // sync behind, so its newest unfinished call may be an earlier one): read the screen, and use the log's exact command only
+    // when it is the call on that screen. Read in the same call as the dialog check.
+    final asking2 = [
+      for (final r in rigs)
+        for (final s in r.seats)
+          if (s.needsInputReason == 'permission_prompt' && s.daemonAsks && s.sessionName != null) s
+    ];
+    final asks = <String, (PermissionAsk, DateTime?)>{};
     var clear = <String>{};
-    final read = {...asking, ...needScreen}.toList();
+    final read = {...asking, for (final s in asking2) s.sessionName!}.toList();
     if (read.isNotEmpty && (host.isLocal || host.privateKeyPem != null)) {
       try {
         final out = await SshExec.use(host, (ssh) => ssh.runLogin(screensScript(read)));
         clear = sessionsWithoutDialog(out).intersection(asking.toSet());
         final screens = screensBySession(out);
-        for (final n in needScreen) {
-          final a = PermissionAsk.fromScreen(screens[n] ?? '');
-          if (a != null) asks[n] = a;
+        for (final s in asking2) {
+          final a = PermissionAsk.fromScreen(screens[s.sessionName!] ?? '');
+          if (a == null) continue;
+          PermissionAsk? log;
+          try {
+            log = PermissionAsk.fromLog(await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const []);
+          } catch (_) {}
+          final exact = log != null && a.matchesLog(log);
+          asks[s.sessionName!] = (exact ? PermissionAsk(tool: log.tool, detail: log.detail, permission: true, always: a.always) : a, s.waitingSince);
         }
       } catch (e) {
         logInfo('screen check: $e');

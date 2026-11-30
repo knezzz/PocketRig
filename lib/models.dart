@@ -366,7 +366,7 @@ class Seat {
 
   /// The tool and its command or file that a permission prompt waits on, read by the feed from the agent's log, else from its
   /// terminal's prompt (see `PermissionAsk.from`). Null when neither says.
-  String? askTool, askDetail;
+  String? askTool, askDetail, askAlways;
 
   /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer.
   bool get needsInput => daemonAsks && !screenClear;

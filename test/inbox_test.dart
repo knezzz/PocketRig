@@ -25,7 +25,7 @@ void main() {
     expect(find.textContaining('wants to run a command', findRichText: true), findsOneWidget);
     expect(find.text('npm run test:integration'), findsOneWidget);
     expect(find.text('Always'), findsOneWidget);
-    expect(find.text('Always allows “npm run”'), findsOneWidget, reason: 'what Always covers, under the buttons');
+    expect(find.textContaining('Always allows'), findsNothing, reason: 'no scope is guessed: only a screen\'s option 2 names one');
     expect(find.text('Allow once'), findsWidgets);
     expect(find.text('Deny & tell it instead…'), findsWidgets);
     expect(find.text('Open in chat ›'), findsWidgets);

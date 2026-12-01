@@ -144,12 +144,12 @@ body{margin:0;background:var(--ground);color:var(--ink);font:13px/1.4 var(--sans
 a{color:var(--accent);text-decoration:none}a:active{text-decoration:underline}
 .mono{font-family:var(--mono)}
 .cb{container-type:inline-size;padding:16px 0 20px}
-.hd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:0 16px 14px}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:0 20px 14px}
 .hd h1{font-size:15px;font-weight:600;margin:0}.hd h1 .mono{font-size:13px;font-weight:600;color:var(--muted)}
 .hd nav{display:flex;gap:16px;font-size:13px}
-.note{margin:0 0 12px;padding:0 16px;color:var(--muted)}
-.foot{padding:14px 16px 0;font-size:12px;color:var(--muted);margin:0}
-.sl{display:flex;justify-content:space-between;align-items:center;height:32px;margin:0;padding:0 16px;background:var(--head);border-block:1px solid var(--border);
+.note{margin:0 0 12px;padding:0 20px;color:var(--muted)}
+.foot{padding:14px 20px 0;font-size:12px;color:var(--muted);margin:0}
+.sl{display:flex;justify-content:space-between;align-items:center;height:32px;margin:0;padding:0 20px;background:var(--head);border-block:1px solid var(--border);
 font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .grp+.grp{margin-top:18px}
 .row{border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))}
@@ -158,7 +158,7 @@ font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var
 .row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181);--amber:light-dark(#8A6200,#E5C07B)}
 .row[class*=" w-"] .cap{--amber:light-dark(#8A6200,#E5C07B)}
 .row>summary{position:relative;list-style:none}.row>summary::-webkit-details-marker{display:none}
-.main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 16px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold work work"}
+.main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 20px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold work work"}
 .fold{grid-area:fold;position:relative;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;font-size:10px}
 button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content:"▼"}
 .title{grid-area:title;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -181,11 +181,11 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .status,.prog{justify-self:start}
 .score{display:block;font:12px var(--mono);color:var(--muted)}.score b{color:var(--removedT);font-weight:500}
 .work{justify-content:flex-end;text-align:right}.meta .st{display:none}
-.cols{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;column-gap:12px;padding:0 16px 0 4px;height:26px;align-items:center;
+.cols{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;column-gap:12px;padding:0 20px 0 4px;height:26px;align-items:center;
 font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--divider)}
 .cols span:first-child{grid-column:2}.cols span:last-child{text-align:right}}
 @container (max-width:819px){.cols{display:none}}
-.more{padding:0 16px 8px 32px;display:grid;grid-template-columns:minmax(0,1fr)}.crit{min-width:0}
+.more{padding:0 20px 8px 32px;display:grid;grid-template-columns:minmax(0,1fr)}.crit{min-width:0}
 .sub{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;border-top:1px solid var(--divider);font-size:13px}
 .sub:first-child{border-top:0}
 .sub .k{font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;flex:none;width:64px}
@@ -208,7 +208,7 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 .cm.old{background:var(--muted)}
 .legend{font-size:12px;color:var(--muted);padding-bottom:6px}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:20px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
 #sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:12px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
 #sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
 #sheet .th{border-left:2px solid var(--border);padding-left:10px;margin:8px 0}#sheet .au{font:600 11px var(--mono);color:var(--muted)}
@@ -1383,7 +1383,7 @@ function renderAs(opts) {
   const group = (label, rows, head = '') => `<section class="grp"><h2 class="sl"><span>${esc(label)}</span><span>${rows.length}</span></h2>${head}${rows.join('')}</section>`;
   if (focused(screen)) {
     if (m.match.prd) {
-      out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${rowOf(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true, branch, plans: plansOf(m.match.prd) })}`;
+      out += `${rowOf(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true, branch, plans: plansOf(m.match.prd) })}`;
     } else {
       out += `<p class="note">No PRD matches rig <span class="mono">${esc(rig || 'this rig')}</span>${m.match.tie.length > 1 ? ' clearly' : ''}.</p>`;
       if (prds.length) out += group('PRDs', prds.map((i) => rowOf(i, [], status, data, { flat: true })));
@@ -1640,7 +1640,8 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Corner = open comments', 'class="bar"', 'Status fetched', 'covered');
     eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
-    has(out, 'Matched on', '<details class="row" open>', 'technical specification');
+    has(out, '<details class="row" open>', 'technical specification');
+    lacks(out, 'Matched on');
     lacks(out, 'Catalogues');
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'team' });
     has(out, 'No PRD matches rig <span class="mono">team</span>', '<span>PRDs</span>', 'Catalogues');
@@ -1800,7 +1801,8 @@ detached
     const wtBranch = git(join(dir, 'wt'), 'branch', '--show-current');
     eq(wtBranch, 'feature/pop-ups');
     out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' });
-    has(out, 'Matched on', 'feature/pop-ups', '<details class="row" open>', 'technical specification');
+    has(out, 'feature/pop-ups', '<details class="row" open>', 'technical specification');
+    lacks(out, 'Matched on'); // the Branch link says it
     lacks(out, 'Catalogues', '<span class="k">Work');
     eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).keys, ['pop-ups', 'pop-ups-tech']);
     eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).check.branch, 'feature/pop-ups');
@@ -1911,7 +1913,7 @@ detached
     has(out, '<span class="score"><span class="amb">1 missing · 1 unclear</span></span>', '<span class="st">· <span class="amb">1 missing · 1 unclear</span></span>', '<span class="n">3 met</span> · <span class="n">1 missing</span> · <span class="n">1 unclear</span> · <span class="n">score 60</span>');
     lacks(out, 'violated</span> · <span class="n">1 missing', '0 violated', '0 elsewhere');
     has(agent(conformanceOf(conf({ verdicts: { met: 6, violated: 0, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [], elsewhere: [], score: 100 }))), '<span class="score">100</span>');
-    has(CSS, '@container (min-width:820px)', '.meta .st{display:none}');
+    has(CSS, 'padding:0 20px 14px', 'padding:0 20px;background:var(--head)', '@container (min-width:820px)', '.meta .st{display:none}');
     rmSync(join(dir, '.caliber', 'specs', 'five.md'));
 
     // list: one section per spec status without server data, per delivery status with it; empty sections left out; order; narrow/wide layout

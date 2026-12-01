@@ -20,7 +20,7 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   branch (first, never wraps), age and PR (the rig is in the row above), the PR's check label ("Checked", same wording as the rig
   screen) with the Caliber link, then only the non-zero counts and the score ("24 met · 3 violated · 2 missing · 1 unclear ·
   score 75"; "independent" is said, "reported" is the default and left out); the acceptance criteria are the last fold. Rig and agent screens: the one matched PRD is the same row, unfolded,
-  with no border. Page head: title at the left, Project and Branch links at the right.
+  with no border and no "Matched on" line (the Branch link and the WORK row say it). Page edge gutter 20px. Page head: title at the left, Project and Branch links at the right.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
   and agent screens). Each AC has three separate states, shown side by side and never merged: its **verdict** (tile colour),
   its **comments** (corner marker) and the **spec level** (row: status incl. superseded/archived, "v5, approved v4"

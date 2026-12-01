@@ -67,6 +67,18 @@ void main() {
     expect(close.screen, 'FakeSettingsScreen');
     expect(uxLog.screen, 'Projects');
   });
+
+  testWidgets('a screen in a nested panel navigator, pushed under the shell\'s route name, is logged by its widget', (tester) async {
+    final panel = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+        home: Navigator(
+            key: panel,
+            observers: [UxRouteObserver()],
+            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const SizedBox()))));
+    panel.currentState!.push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'panel'), builder: (_) => const FakeSettingsScreen()));
+    await tester.pumpAndSettle();
+    expect(uxLog.events.lastWhere((e) => e.kind == 'open').screen, 'FakeSettingsScreen');
+  });
 }
 
 class FakeSettingsScreen extends StatelessWidget {

@@ -222,8 +222,8 @@ class _RigsHomeState extends State<RigsHome> {
                 );
                 if (!wide) return PageColumn(child: list);
                 return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  // The cards in a column of at most 640, the Inbox in its own column of 380 at the right edge.
-                  Expanded(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: list))),
+                  // The cards take the width the Inbox leaves; the Inbox is its own column of 380 at the right edge.
+                  Expanded(child: list),
                   VerticalDivider(width: 1, color: k.border),
                   const SizedBox(width: inboxColumnWidth, child: RecentScreen(column: true)),
                 ]);
@@ -382,17 +382,16 @@ class _RigsHomeState extends State<RigsHome> {
               if (folded && feed.error == null) Padding(padding: const EdgeInsets.only(right: 8), child: HostActiveCount(host)),
               IconButton(
                 tooltip: 'Actions for ${host.name}',
-                visualDensity: VisualDensity.compact,
                 splashRadius: 16,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => showHostActions(context, host),
                 icon: Icon(Icons.more_horiz, size: 18, color: k.muted),
               ),
               IconButton(
                 tooltip: folded ? 'Unfold ${host.name}' : 'Fold ${host.name}',
-                visualDensity: VisualDensity.compact,
                 splashRadius: 16, // the hover circle stays on the chevron, off the count
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                // the chevron's button ends on the cards' right edge
+                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => fleet.toggleHost(host.id),
                 icon: FoldChevron(!folded),
               ),

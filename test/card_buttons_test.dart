@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/answer_bar.dart';
@@ -33,18 +34,31 @@ void main() {
     }
   });
 
-  testWidgets('permission buttons: narrow, they share the width 2:2:3 and Allow once stays one filled line (320 and 480)',
+  testWidgets('permission buttons: narrow, they share the width 3:4:6 by their labels and Allow once stays the widest, one filled line (320 and 480)',
       (tester) async {
     for (final width in [320.0, 480.0]) {
       await pumpIn(tester, width, bar());
       final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
       final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
       final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-      expect(deny.width, closeTo(always.width, 0.01), reason: '$width');
-      expect(allow.width / deny.width, closeTo(1.5, 0.05), reason: 'Allow once gets the extra width');
+      expect(always.width / deny.width, closeTo(4 / 3, 0.05), reason: '$width');
+      expect(allow.width, greaterThan(always.width), reason: 'Allow once is the widest');
       expect(allow.right, closeTo(width, 0.01));
       expect(tester.getSize(find.text('Allow once')).height, lessThan(24), reason: 'one line, not wrapped to an outline-looking block');
       expect({deny.top, always.top, allow.top}, hasLength(1), reason: 'one row');
+    }
+  });
+
+  testWidgets('no label is cut in the Inbox column\'s card (about 340 wide, the bar 284), with the ⋯, on the Mac and on touch', (tester) async {
+    for (final (desktop, width) in [(true, 284.0), (true, 340.0), (false, 312.0)]) {
+      isDesktop = desktop;
+      addTearDown(() => isDesktop = false);
+      await pumpIn(tester, width, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, onAllowAuto: () {}, alwaysScope: 'npm run'));
+      for (final label in ['Deny', 'Always', 'Allow once']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(label));
+        expect(p.didExceedMaxLines, isFalse, reason: '$label at $width (${desktop ? 'Mac' : 'touch'})');
+        expect(tester.getSize(find.text(label)).width, lessThanOrEqualTo(tester.getSize(find.ancestor(of: find.text(label), matching: find.byType(Material)).first).width));
+      }
     }
   });
 
@@ -75,7 +89,7 @@ void main() {
     await pumpIn(tester, 360, bar());
     final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
     final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-    expect(deny.width, greaterThan(90));
+    expect(deny.width, greaterThan(70));
     expect(allow.right, 360);
     expect(deny.left, 0);
   });

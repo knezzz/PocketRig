@@ -58,7 +58,7 @@ class AnswerBar extends StatelessWidget {
     Widget outlined(String label, VoidCallback? on) => OutlinedButton(
           onPressed: busy ? null : on,
           style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             textStyle: text,
             side: BorderSide(color: k.border),
           ).merge(compact ? compactAction : size),
@@ -66,7 +66,7 @@ class AnswerBar extends StatelessWidget {
         );
     final allow = FilledButton(
       onPressed: busy ? null : onAllow,
-      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text)
+      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), textStyle: text)
           .merge(compact ? compactAction : size),
       child: Text(compact ? 'Allow' : 'Allow once', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
     );
@@ -85,9 +85,10 @@ class AnswerBar extends StatelessWidget {
     final side = mouse ? 32.0 : 48.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        // Narrow (a phone's card): the three share the width, 2:2:3, so 'Allow once' has the room to stay one filled line.
+        // Narrow (a phone's card, the Inbox column): the three share the width 3:4:6, about their labels' lengths, so none is cut
+        // ('Always' was at 2:2:3 in the 340dp column) and 'Allow once' stays the widest, one filled line.
         // Wide: Deny and Always keep their size at the left, Allow once at the right edge, none stretched.
-        Expanded(child: ButtonRow(leftFlex: 2, rightFlex: 3, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow)),
+        Expanded(child: ButtonRow(leftFlexes: const [3, 4], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow)),
         if (more.isNotEmpty) ...[
           const SizedBox(width: 8),
           _MoreMenu(rows: more, askKey: askKey, side: side),
@@ -110,10 +111,13 @@ class AnswerBar extends StatelessWidget {
 /// [rightFlex] times as wide); on a wide one they keep their size (140 and 160) and hug the edges: the others at the left, the
 /// one that goes ahead at the right, not stretched across the card.
 class ButtonRow extends StatelessWidget {
-  const ButtonRow({super.key, required this.left, required this.right, this.leftFlex = 1, this.rightFlex = 1});
+  const ButtonRow({super.key, required this.left, required this.right, this.leftFlex = 1, this.leftFlexes, this.rightFlex = 1});
   final List<Widget> left;
   final Widget right;
   final int leftFlex;
+
+  /// A flex for each of [left], when they are not equal (the narrow card sizes them by their labels).
+  final List<int>? leftFlexes;
   final int rightFlex;
 
   /// Wider than this a card is not a phone's.
@@ -123,8 +127,8 @@ class ButtonRow extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final spread = box.maxWidth <= wide;
         return Row(children: [
-          for (final b in left) ...[
-            if (spread) Expanded(flex: leftFlex, child: b) else SizedBox(width: 140, child: b),
+          for (final (i, b) in left.indexed) ...[
+            if (spread) Expanded(flex: leftFlexes != null && i < leftFlexes!.length ? leftFlexes![i] : leftFlex, child: b) else SizedBox(width: 140, child: b),
             const SizedBox(width: 8),
           ],
           if (spread) Expanded(flex: rightFlex, child: right) else ...[const Spacer(), SizedBox(width: 160, child: right)],
@@ -185,7 +189,10 @@ class _MoreMenuState extends State<_MoreMenu> {
   Widget build(BuildContext context) => IconButton(
         tooltip: 'More ways to answer',
         onPressed: _open,
-        style: IconButton.styleFrom(minimumSize: Size(widget.side, widget.side), tapTargetSize: MaterialTapTargetSize.padded),
+        // With a mouse the box is the drawn 32 (it pads out to 48 only for a finger), so it takes no more of a narrow card.
+        style: IconButton.styleFrom(
+            minimumSize: Size(widget.side, widget.side),
+            tapTargetSize: widget.side < 48 ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded),
         icon: const Icon(Icons.more_horiz, size: 20),
       );
 }

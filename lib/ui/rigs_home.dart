@@ -410,8 +410,11 @@ class _RigsHomeState extends State<RigsHome> {
             ]),
           ),
         ),
-      if (feed.error != null && !folded)
-        Padding(
+      // Always in the list, so the cards' Reveal below keeps its place (and its State) when the host folds or unfolds; the
+      // row folds in and out with them.
+      Reveal(
+        open: feed.error != null && !folded,
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             Expanded(
@@ -420,6 +423,7 @@ class _RigsHomeState extends State<RigsHome> {
             TextButton(onPressed: feed.refresh, child: const Text('Retry')),
           ]),
         ),
+      ),
       Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final p in ordered) ..._project(context, host, p),
       ])),

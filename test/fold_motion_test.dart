@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/chat/transcript.dart' show ToolCall;
@@ -117,5 +122,48 @@ void main() {
     expect(height(), inExclusiveRange(0, full), reason: 'folding: part way');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('a.dart'), findsNothing);
+  });
+
+  testWidgets('an offline host\'s fold keeps the same Reveal State when it unfolds, and its offline row and cards grow over frames', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnInbox = false;
+    // homelab cannot be reached; macbook answers (an empty daemon).
+    OpenRigClient.factory = (h) => OpenRigClient(h,
+        httpClient: MockClient((req) async {
+          if (h.id == homelab.id) throw Exception('connection refused');
+          return http.Response(req.url.path.startsWith('/api/discovery') ? jsonEncode({'sessions': []}) : '[]', 200);
+        }),
+        eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final cards = find.byKey(const ValueKey('rigs-cards'));
+    final row = find.descendant(of: cards, matching: find.textContaining('homelab is offline'));
+    // homelab is the offline host: its section is [header, offline row, cards], the same widgets folded or not.
+    Iterable<State> states() => find.descendant(of: cards, matching: find.byType(Reveal)).evaluate().map((e) => (e as StatefulElement).state);
+    final before = states().toList();
+    expect(row, findsOneWidget);
+    await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Fold homelab')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(row, findsNothing, reason: 'folded: the row folded away');
+    await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final rowHeight = tester.getSize(find.ancestor(of: row, matching: find.byType(Reveal)).first).height;
+    expect(rowHeight, greaterThan(0), reason: 'unfolding: part open 50 ms in');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getSize(find.ancestor(of: row, matching: find.byType(Reveal)).first).height, greaterThan(rowHeight), reason: 'then whole');
+    final after = states().toList();
+    expect(after.length, before.length);
+    for (var i = 0; i < before.length; i++) {
+      expect(identical(after[i], before[i]), isTrue, reason: 'Reveal $i is the same State after the unfold');
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -91,7 +91,7 @@ void main() {
     final title = tester.getTopLeft(find.descendant(of: find.byType(PageHeader), matching: find.textContaining('conveyor')).first).dy;
     expect(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dy, lessThan(title + 40), reason: 'in the bar, level with the title');
     // The line under the title runs across the page: it is its own row, not squeezed beside the buttons.
-    expect(tester.getTopLeft(find.text('4 agents')).dy, greaterThan(title + 20), reason: 'a row under the title');
+    expect(tester.getTopLeft(find.text('feat/409-retry')).dy, greaterThan(title + 20), reason: 'a row under the title');
     // The Danger zone is in the page column, like the header and the content.
     await toDangerZone(tester);
     const column = (1280 - 880) / 2;

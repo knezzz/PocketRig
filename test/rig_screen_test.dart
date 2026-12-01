@@ -103,8 +103,8 @@ void main() {
       expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
     }
     expect(find.text('All 4'), findsNothing, reason: 'no status filter chips');
-    // The header's one line: project · host · worktree · agents; the four actions are tiles under it on a phone.
-    expect(find.text('4 agents'), findsOneWidget);
+    // The header's one line: project · host · worktree; the four actions are tiles under it on a phone.
+    expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing, reason: 'the line has no agent count');
     expect(find.text('feat/409-retry'), findsOneWidget, reason: 'the branch chip (git is known) takes the worktree chip\'s place');
     for (final a in ['New', 'Message all', 'Room', 'Reminders']) {
       expect(find.bySemanticsLabel(a), findsOneWidget, reason: a);

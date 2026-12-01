@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
@@ -76,6 +77,9 @@ void main() {
 
   testWidgets('bad characters, an existing branch and an existing folder (also fix/a-b vs fix-a-b) are refused in place',
       (tester) async {
+    tester.view.physicalSize = const Size(360, 800); // a narrow sheet: the long message has to wrap
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await openSheet(tester, homelab);
     FilledButton create() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Create'));
     expect(create().onPressed, isNull, reason: 'no name yet');
@@ -89,6 +93,10 @@ void main() {
     await type(tester, 'flaky/ci');
     expect(find.textContaining('.claude/worktrees/flaky-ci already exists (flaky/ci and flaky-ci make the same folder)'), findsOneWidget);
     expect(create().onPressed, isNull);
+    // The long collision message wraps (up to 3 lines) instead of ending in an ellipsis on one.
+    final long = tester.renderObject<RenderParagraph>(find.textContaining('make the same folder'));
+    expect(long.didExceedMaxLines, isFalse, reason: 'the whole message shows');
+    expect(long.size.height, greaterThan(14 * 1.2 * 1.5), reason: 'it wrapped onto more than one line in the narrow sheet');
     await type(tester, 'fix/ok');
     expect(find.textContaining('already exists'), findsNothing);
     expect(create().onPressed, isNotNull);

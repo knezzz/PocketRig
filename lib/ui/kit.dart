@@ -416,9 +416,15 @@ class SectionLabel extends StatelessWidget {
   final Widget? trailing;
   final Widget? leading;
   final double? height;
+
+  /// Every section header row is at least this tall, with a link or not: a link in it can then be tapped 32dp high (its tap area
+  /// reaches past its text, but never past the row it sits in). The text is centred in it, so the 8dp that used to sit under the
+  /// label is now the row's own.
+  static const minHeight = 32.0;
+
   @override
   Widget build(BuildContext context) {
-    final row = Row(crossAxisAlignment: height == null && trailing == null ? CrossAxisAlignment.end : CrossAxisAlignment.center, children: [
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (leading != null) ...[leading!, const SizedBox(width: 8)],
       Expanded(
         child: Semantics(
@@ -428,7 +434,9 @@ class SectionLabel extends StatelessWidget {
       ),
       if (trailing != null) ...[const SizedBox(width: 8), trailing!],
     ]);
-    return Padding(padding: const EdgeInsets.only(bottom: 8), child: height == null ? row : SizedBox(height: height, child: row));
+    return height == null
+        ? ConstrainedBox(constraints: const BoxConstraints(minHeight: minHeight), child: row)
+        : Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: height, child: row));
   }
 }
 

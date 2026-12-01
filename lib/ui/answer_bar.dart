@@ -63,7 +63,7 @@ class AnswerBar extends StatelessWidget {
       onPressed: busy ? null : onAllow,
       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text)
           .merge(compact ? compactAction : size),
-      child: Text(compact ? 'Allow' : 'Allow once'),
+      child: Text(compact ? 'Allow' : 'Allow once', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
     );
     if (compact) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -80,10 +80,9 @@ class AnswerBar extends StatelessWidget {
     final side = mouse ? 32.0 : 48.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        Expanded(child: outlined('Deny', onDeny)),
-        if (onAlways != null) ...[const SizedBox(width: 8), Expanded(child: outlined('Always', onAlways))],
-        const SizedBox(width: 8),
-        Expanded(child: allow),
+        // Narrow (a phone's card): the three share the width, 2:2:3, so 'Allow once' has the room to stay one filled line.
+        // Wide: Deny and Always keep their size at the left, Allow once at the right edge, none stretched.
+        Expanded(child: ButtonRow(leftFlex: 2, rightFlex: 3, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow)),
         if (more.isNotEmpty) ...[
           const SizedBox(width: 8),
           IconButton(
@@ -111,9 +110,10 @@ class AnswerBar extends StatelessWidget {
 /// [rightFlex] times as wide); on a wide one they keep their size (140 and 160) and hug the edges: the others at the left, the
 /// one that goes ahead at the right, not stretched across the card.
 class ButtonRow extends StatelessWidget {
-  const ButtonRow({super.key, required this.left, required this.right, this.rightFlex = 1});
+  const ButtonRow({super.key, required this.left, required this.right, this.leftFlex = 1, this.rightFlex = 1});
   final List<Widget> left;
   final Widget right;
+  final int leftFlex;
   final int rightFlex;
 
   /// Wider than this a card is not a phone's.
@@ -124,7 +124,7 @@ class ButtonRow extends StatelessWidget {
         final spread = box.maxWidth <= wide;
         return Row(children: [
           for (final b in left) ...[
-            if (spread) Expanded(child: b) else SizedBox(width: 140, child: b),
+            if (spread) Expanded(flex: leftFlex, child: b) else SizedBox(width: 140, child: b),
             const SizedBox(width: 8),
           ],
           if (spread) Expanded(flex: rightFlex, child: right) else ...[const Spacer(), SizedBox(width: 160, child: right)],

@@ -6,7 +6,7 @@ import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
 
 void main() {
-  testWidgets('Deny, Always and Allow once are three equal buttons in one row, 48 tall on touch; Always says what it covers under them',
+  testWidgets('Deny, Always and Allow once are one row, 48 tall on touch (Allow once the widest, 2:2:3); Always says what it covers under them',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -20,8 +20,8 @@ void main() {
     expect(always.left, lessThan(allow.left));
     expect(deny.top, allow.top);
     expect(always.top, allow.top, reason: 'one row');
-    expect(deny.width, closeTo(allow.width, 1), reason: 'equal');
-    expect(always.width, closeTo(allow.width, 1), reason: 'equal');
+    expect(deny.width, closeTo(always.width, 1), reason: 'equal');
+    expect(allow.width, greaterThan(always.width), reason: 'Allow once has the extra width');
     expect(allow.height, 48);
     final scope = find.text('Always allows “npm run test:integration”');
     expect(scope, findsOneWidget, reason: 'the whole pattern, not cut');

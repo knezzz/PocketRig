@@ -1424,7 +1424,7 @@ class Chevron extends StatelessWidget {
 /// The › on a row is this wide and ends this far from the row's right edge, whatever the row's own padding: every
 /// › on a screen forms one straight column.
 const double tileArrowWidth = 18;
-const double tileArrowInset = 8;
+const double tileArrowInset = 16;
 
 /// The fold chevron's smallest and largest side. Change here to resize every [OpenTile] chevron.
 const double tileFoldMin = 44;

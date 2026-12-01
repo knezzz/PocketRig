@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart';
@@ -27,6 +28,21 @@ void main() {
     expect(deny.left, 0);
     expect(always.left, 148);
     expect(allow.right, 900, reason: 'Allow once hugs the right edge');
+  });
+
+  testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {
+    for (final (desktop, h) in [(true, 32.0), (false, 48.0)]) {
+      isDesktop = desktop;
+      addTearDown(() => isDesktop = false);
+      await pumpIn(tester, 320, bar());
+      // The button's drawn box (its tap area pads out to 48 on touch regardless).
+      Rect drawn(Finder button) => tester.getRect(find.descendant(of: button, matching: find.byType(InkWell)).first);
+      final deny = drawn(find.widgetWithText(OutlinedButton, 'Deny'));
+      final always = drawn(find.widgetWithText(OutlinedButton, 'Always'));
+      final allow = drawn(find.widgetWithText(FilledButton, 'Allow once'));
+      expect([deny.height, always.height, allow.height], [h, h, h]);
+      expect({deny.top, always.top, allow.top}, hasLength(1), reason: 'one row');
+    }
   });
 
   testWidgets('on a phone-width card the three buttons still share the width', (tester) async {

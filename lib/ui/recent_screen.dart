@@ -25,6 +25,7 @@ import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'rig/rig_chat.dart';
 import 'status_shape.dart';
+import 'link_button.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
 
@@ -444,15 +445,7 @@ class _RecentScreenState extends State<RecentScreen> {
       _ => 'needs you',
     };
     final target = attentionTarget(f.rigs, i);
-    Widget link(String label, VoidCallback on) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            foregroundColor: k.ink,
-            textStyle: const TextStyle(
-                fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-          child: Text(label),
-        );
+    Widget link(String label, VoidCallback on) => LinkButton(label, onPressed: on);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Panel(

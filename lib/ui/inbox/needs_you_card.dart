@@ -9,6 +9,7 @@ import '../status_shape.dart';
 import '../usage_strip.dart' show compactsSoon, contextColor, contextWeight;
 import '../permission_card.dart';
 import '../kit.dart' show AgentRow, sectionLabelStyle;
+import '../link_button.dart';
 import '../theme.dart';
 import 'answering.dart';
 import 'question_carousel.dart';
@@ -382,18 +383,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
   }
 
   Widget _links(BuildContext context) {
-    final k = Tokens.of(context);
-    Widget link(String label, VoidCallback? on, {bool quiet = false}) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            foregroundColor: quiet ? k.muted : k.ink,
-            textStyle: TextStyle(
-                fontFamily: fontSans,
-                fontSize: 12, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
-          ).merge(compactAction),
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        );
+    Widget link(String label, VoidCallback? on, {bool quiet = false}) => LinkButton(label, onPressed: on, quiet: quiet);
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       if (widget.onTerminal != null) link('Terminal', widget.onTerminal),
       if (widget.onTerminal != null && widget.onChat != null) const SizedBox(width: 10),

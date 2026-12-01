@@ -187,8 +187,9 @@ class _RigsHomeState extends State<RigsHome> {
                 if (store.hosts.length > 1)
                   Tooltip(
                     message: 'Show rigs of',
-                    child: PillButton(
-                      '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
+                    child: OutlinedButton(
+                      style: compactAction,
+                      child: Text('${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),
                       onPressed: () => showActionRows(context, 'Show rigs of', (
                         items: [
                           (_host == null ? Icons.check : Icons.dns_outlined, 'All hosts', null, () => setState(() => _host = null)),

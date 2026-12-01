@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'kit.dart' show navMouse;
+import 'link_button.dart';
 import 'theme.dart';
 
 /// The one way to answer a permission request, the same on every screen (Inbox, chat, details, banner): three equal
-/// buttons, Deny · Always · Allow once (filled), 36 tall with a mouse and 48 on touch; the scope of Always under them;
+/// buttons, Deny · Always · Allow once (filled), 32 tall with a mouse and 48 on touch; the scope of Always under them;
 /// then one row of small text actions ("Deny & tell it instead…", "Allow & switch to auto", and the caller's [extras]
+/// The touch height of a button in a row (not full width, so [sheetAction]'s infinite minimum width does not fit).
+const _touchAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
+
 /// such as Terminal and Open in chat). A null callback hides that answer.
 class AnswerBar extends StatelessWidget {
   const AnswerBar({
@@ -44,7 +48,7 @@ class AnswerBar extends StatelessWidget {
     final k = Tokens.of(context);
     final text = TextStyle(fontFamily: fontSans, fontSize: compact ? 13 : 14, fontWeight: FontWeight.w600);
     final mouse = navMouse();
-    final size = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, mouse ? 36 : 48)));
+    final size = mouse ? compactAction : _touchAction;
     Widget outlined(String label, VoidCallback? on) => OutlinedButton(
           onPressed: busy ? null : on,
           style: OutlinedButton.styleFrom(
@@ -82,7 +86,7 @@ class AnswerBar extends StatelessWidget {
       if (links.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Wrap(spacing: 12, children: [for (final (label, on) in links) _Link(label, busy ? null : on)]),
+          child: Wrap(spacing: 12, children: [for (final (label, on) in links) LinkButton(label, quiet: true, onPressed: busy ? null : on)]),
         ),
     ]);
   }
@@ -111,20 +115,4 @@ class ButtonRow extends StatelessWidget {
           if (spread) Expanded(flex: rightFlex, child: right) else ...[const Spacer(), SizedBox(width: 160, child: right)],
         ]);
       });
-}
-
-class _Link extends StatelessWidget {
-  const _Link(this.label, this.onTap);
-  final String label;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          foregroundColor: Tokens.of(context).muted,
-          textStyle: const TextStyle(
-              fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w500, decoration: TextDecoration.underline)).merge(compactAction),
-        child: Text(label),
-      );
 }

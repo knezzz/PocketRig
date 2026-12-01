@@ -16,6 +16,7 @@ import '../chat/media_view.dart';
 import '../common.dart';
 import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
+import '../link_button.dart';
 import '../theme.dart';
 import '../status_shape.dart';
 import 'seats_tab.dart';
@@ -280,16 +281,7 @@ class _Link extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: Tokens.of(context).ink,
-          textStyle: const TextStyle(
-              fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-        child: Text(label),
-      );
+  Widget build(BuildContext context) => LinkButton(label, onPressed: onTap);
 }
 
 /// Recent activity: the last three events, the rest behind "Show all".

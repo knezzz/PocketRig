@@ -27,6 +27,8 @@ void main() {
     await tester.pumpWidget(host(false));
     expect(find.text('body'), findsNothing);
     await tester.pumpWidget(host(true));
+    await tester.pump();
+    await tester.pump(); // the clock starts two frames after an open
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.getSize(find.byType(Reveal)).height, inExclusiveRange(0, 100), reason: 'half way');
     await tester.pump(kMotion);
@@ -56,6 +58,8 @@ void main() {
   testWidgets('control: without reduced motion the same change is still part way after 50 ms', (tester) async {
     await tester.pumpWidget(revealHost(false, false));
     await tester.pumpWidget(revealHost(true, false));
+    await tester.pump();
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.getSize(find.byType(Reveal)).height, inExclusiveRange(0, 100));
   });

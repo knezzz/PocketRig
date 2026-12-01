@@ -161,26 +161,33 @@ class _ToolGroupState extends State<ToolGroup> {
       ),
     );
     final hasToggle = calls.length > 1 && finished > 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: AnimatedSize(
-        duration: motionOf(context),
-        curve: kEaseOut,
-        alignment: Alignment.topCenter,
-        child: Material(
-          color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (hasToggle && running.isEmpty) toggle,
+    Widget rows(List<ToolCall> list, {bool first = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < list.length; i++) ...[
+            if (i > 0 || !first) Divider(color: k.divider),
+            ToolRow(list[i], key: ValueKey(list[i].id), fetchFull: widget.fetchFull),
+          ],
+        ]);
+    // All done: the count, and the calls fold open under it in a Reveal (its clock starts after the heavy frame; AnimatedSize's
+    // runs from the frame the rows are built, and a long one ate the 200 ms). Still running: the AnimatedSize as before.
+    final doneFold = hasToggle && running.isEmpty;
+    final body = doneFold
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [toggle, Reveal(open: _open, child: rows(calls, first: false))])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0 || (hasToggle && running.isEmpty)) Divider(color: k.divider),
+              if (i > 0) Divider(color: k.divider),
               ToolRow(shown[i], key: ValueKey(shown[i].id), fetchFull: widget.fetchFull),
             ],
             if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), toggle],
-          ]),
-        ),
-      ),
+          ]);
+    final card = Material(
+      color: k.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+      clipBehavior: Clip.antiAlias,
+      child: body,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: doneFold ? card : AnimatedSize(duration: motionOf(context), curve: kEaseOut, alignment: Alignment.topCenter, child: card),
     );
   }
 }

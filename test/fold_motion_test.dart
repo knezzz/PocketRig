@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
-import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/chat/transcript.dart' show ToolCall;
+import 'package:pocket_rig/ui/chat/message_views.dart' show ToolGroup;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/reveal.dart';
 
@@ -36,8 +37,12 @@ void main() {
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsNothing);
     await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')));
     await tester.pump();
-    expect(height(tester, cards), 0, reason: 'opening: the cards are built a frame before they grow, at no height');
-    await tester.pump();
+    expect(height(tester, cards), 0, reason: 'opening: the cards are built before they grow, at no height');
+    // A heavy open costs a long frame and a late one behind it (75 ms and 60 ms in the demo app): their time is not the fold's.
+    await tester.pump(const Duration(milliseconds: 70));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(height(tester, cards), 0, reason: 'the clock has not run yet: a long frame does not eat the 200 ms');
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 100));
     expect(height(tester, cards), inExclusiveRange(0, full), reason: 'opening: part way, not in one frame');
     await tester.pump(const Duration(milliseconds: 150));
@@ -62,6 +67,8 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing);
     await tester.tap(find.descendant(of: sidebar, matching: find.byTooltip('app collapsed')));
     await tester.pump();
+    await tester.pump();
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(height(tester, sidebar), inExclusiveRange(0, full), reason: 'opening: part way, not in one frame');
     await tester.pump(const Duration(milliseconds: 150));
@@ -84,5 +91,31 @@ void main() {
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsOneWidget, reason: 'back on the first frame');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a finished tool group (\'5 tool calls\') opens and folds through Reveal: a late frame is not spent, part open mid-way both ways', (tester) async {
+    ToolCall read(String f) => ToolCall(f, null, id: f, name: 'Read', input: {'file_path': f})..result = 'b';
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [ToolGroup([for (final f in 'abcde'.split('')) read('$f.dart')])]))));
+    double height() => tester.getSize(find.descendant(of: find.byType(ToolGroup), matching: find.byType(Reveal)).first).height;
+    await tester.tap(find.text('5 tool calls'));
+    await tester.pump();
+    expect(find.text('a.dart'), findsOneWidget, reason: 'built before it grows');
+    expect(height(), 0);
+    await tester.pump(const Duration(milliseconds: 70)); // a long frame behind the build
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(height(), 0, reason: 'its time is not spent out of the 200 ms');
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 60));
+    final mid = height();
+    expect(mid, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 300));
+    final full = height();
+    expect(mid, lessThan(full));
+    await tester.tap(find.text('5 tool calls'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(height(), inExclusiveRange(0, full), reason: 'folding: part way');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('a.dart'), findsNothing);
   });
 }

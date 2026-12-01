@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// [child] opening and closing in size instead of popping in and out: [kMotion] on [kEaseOut], none with reduced motion.
-/// Closed, the child is not built at all. The child stays through the closing, so it folds away rather than vanishes. Opening, it is
-/// built a frame before it grows (at zero size): a heavy child's first build then runs before the clock starts, and the grow is not
-/// eaten by it.
+/// Closed, the child is not built at all. The child stays through the closing, so it folds away rather than vanishes.
+/// Opening, the child is built at zero height first and the clock starts two frames later: a frame's time stamp is its vsync, so
+/// the long frame a big child costs (a host's cards: 75 ms measured) and the late one after it would otherwise be spent out of the
+/// 200 ms, and the curve (front-loaded) shows its first 90% in one step. Closing needs none of this.
 /// [axis] is the way it grows; [alignment] the edge it stays pinned to (a right-hand dock: centerRight).
-class Reveal extends StatelessWidget {
+class Reveal extends StatefulWidget {
   const Reveal({super.key, required this.open, required this.child, this.axis = Axis.vertical, this.alignment = Alignment.topLeft});
   final bool open;
   final Widget child;
@@ -15,23 +16,70 @@ class Reveal extends StatelessWidget {
   final Alignment alignment;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(end: open ? 1 : 0),
-        duration: motionOf(context),
-        curve: kEaseOut,
-        child: child,
-        builder: (context, v, child) => v == 0 && !open
-            ? const SizedBox.shrink()
-            : ClipRect(
-                // Not clipped at rest: a child may draw outside its box (a drag handle on the edge).
-                clipBehavior: v == 1 ? Clip.none : Clip.hardEdge,
-                child: Align(
-                  alignment: alignment,
-                  widthFactor: axis == Axis.horizontal ? v : null,
-                  heightFactor: axis == Axis.vertical ? v : null,
-                  child: child,
-                ),
-              ),
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: kMotion);
+  late double _from = widget.open ? 1 : 0, _to = _from;
+  int _gen = 0;
+
+  /// 0..1: where it is now, along [_from] to [_to] on the curve.
+  double get _v => _c.value >= 1 ? _to : _from + (_to - _from) * kEaseOut.transform(_c.value);
+
+  @override
+  void didUpdateWidget(Reveal old) {
+    super.didUpdateWidget(old);
+    if (old.open == widget.open) return;
+    final gen = ++_gen;
+    final now = _v;
+    _c.stop();
+    _from = now;
+    _to = widget.open ? 1 : 0;
+    final d = motionOf(context);
+    _c.duration = d;
+    if (d == Duration.zero) {
+      _c.value = 1;
+    } else if (!widget.open || now > 0) {
+      _c.forward(from: 0);
+    } else {
+      // Opening from closed: wait out the heavy frame and the late one behind it, then run.
+      _c.value = 0;
+      final binding = WidgetsBinding.instance;
+      binding.addPostFrameCallback((_) {
+        binding.addPostFrameCallback((_) {
+          if (mounted && gen == _gen) _c.forward(from: 0);
+        });
+        binding.scheduleFrame();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (context, child) {
+          final v = _v;
+          return v == 0 && !widget.open
+              ? const SizedBox.shrink()
+              : ClipRect(
+                  // Not clipped at rest: a child may draw outside its box (a drag handle on the edge).
+                  clipBehavior: v == 1 ? Clip.none : Clip.hardEdge,
+                  child: Align(
+                    alignment: widget.alignment,
+                    widthFactor: widget.axis == Axis.horizontal ? v : null,
+                    heightFactor: widget.axis == Axis.vertical ? v : null,
+                    child: child,
+                  ),
+                );
+        },
       );
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/link_button.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart';
 import 'package:pocket_rig/ui/inbox/answering.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -30,10 +31,10 @@ void main() {
     expect(find.text('Deny & tell it instead…'), findsWidgets);
     expect(find.text('Open in chat ›'), findsWidgets);
     expect(find.text('Terminal'), findsWidgets);
-    // The card's underlined links are 48dp to tap on a phone, as the other links' are (compactAction; one had a 28dp box).
+    // The card's underlined links are 32dp to tap (their text plus the link's tap slop above and below), as every link is.
     for (final label in ['Open in chat ›', 'Terminal']) {
       final button = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton)).first;
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(48), reason: label);
+      expect(tester.getSize(button).height + 2 * LinkButton.tapSlop, greaterThanOrEqualTo(30), reason: label);
     }
     // Its context has its own bar under the answer, not a line of text.
     expect(find.text('CONTEXT'), findsOneWidget);

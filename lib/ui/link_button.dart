@@ -1,27 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'theme.dart';
 
 /// The app's text link: 12dp, underlined, ink and semibold, or [quiet] (muted, medium) for the one that is not the way on.
-/// The compact 32dp size (its tap area pads out to 48). Used for "Terminal", "Open in chat ›", "Show all" and the like.
+/// It is laid out as its text, with no side padding, so it sits on the edge it aligns to and a section header with a link is no
+/// taller than one without; its tap area reaches [tapSlop] above and below the text (32dp in all). Used for "Terminal", "Open in
+/// chat ›", "Show all" and the like.
 class LinkButton extends StatelessWidget {
   const LinkButton(this.label, {super.key, required this.onPressed, this.quiet = false});
   final String label;
   final VoidCallback? onPressed;
   final bool quiet;
 
+  /// How far the tap area reaches past the text, up and down (the row around it must be that tall).
+  static const tapSlop = 8.0;
+
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        foregroundColor: quiet ? k.muted : k.ink,
-        textStyle: TextStyle(
-            fontFamily: fontSans, fontSize: 12, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
-      ).merge(compactAction),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    return _TapSlop(
+      slop: tapSlop,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+          foregroundColor: quiet ? k.muted : k.ink,
+          textStyle: TextStyle(
+              fontFamily: fontSans, fontSize: 12, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
+        ),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
     );
+  }
+}
+
+/// Takes taps up to [slop] above and below its child and hands them to it, without making the child any taller in layout.
+class _TapSlop extends SingleChildRenderObjectWidget {
+  const _TapSlop({required this.slop, required super.child});
+  final double slop;
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTapSlop(slop);
+  @override
+  void updateRenderObject(BuildContext context, _RenderTapSlop renderObject) => renderObject.slop = slop;
+}
+
+class _RenderTapSlop extends RenderProxyBox {
+  _RenderTapSlop(this.slop);
+  double slop;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (position.dx < 0 || position.dx >= size.width || position.dy < -slop || position.dy >= size.height + slop) return false;
+    final inside = Offset(position.dx, position.dy.clamp(0, size.height - 0.01));
+    if (child?.hitTest(result, position: inside) ?? false) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }

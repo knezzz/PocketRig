@@ -14,7 +14,7 @@ import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine, debugUsageClock;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, FoldChevron, Segmented, labelFor;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/rigs_home.dart';

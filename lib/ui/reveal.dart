@@ -21,7 +21,7 @@ class Reveal extends StatefulWidget {
   /// The most one frame can advance an open or close; null: the frame's whole time (debug builds and tests, where frames are fake
   /// or slow for other reasons).
   @visibleForTesting
-  static Duration? frameStepCap = kDebugMode ? null : const Duration(milliseconds: 24);
+  static Duration? frameStepCap = kDebugMode ? null : const Duration(milliseconds: 40);
 
   @override
   State<Reveal> createState() => _RevealState();

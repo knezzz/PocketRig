@@ -41,10 +41,17 @@ void main() {
     expect(height(tester, cards), inExclusiveRange(0, full), reason: 'closing: part way');
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsNothing);
+    // The heavy-build path on the real widgets: a 70 ms frame and another 70 ms frame move the open no further than the cap point.
+    Reveal.frameStepCap = const Duration(milliseconds: 40);
+    addTearDown(() => Reveal.frameStepCap = null);
     await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')));
     await tester.pump();
     expect(height(tester, cards), 0, reason: 'opening: the cards are built before they grow, at no height');
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 70)); // the clock starts here: time zero
+    await tester.pump(const Duration(milliseconds: 70)); // a stalled frame: 40 ms of the 200, not 70
+    final stalled = height(tester, cards);
+    expect(stalled, inExclusiveRange(0, full * kEaseOut.transform(40 / 200) + 1), reason: 'no further than the cap point: $stalled');
+    Reveal.frameStepCap = null;
     await tester.pump(const Duration(milliseconds: 100));
     expect(height(tester, cards), inExclusiveRange(0, full), reason: 'opening: part way, not in one frame');
     await tester.pump(const Duration(milliseconds: 150));
@@ -99,16 +106,29 @@ void main() {
     ToolCall read(String f) => ToolCall(f, null, id: f, name: 'Read', input: {'file_path': f})..result = 'b';
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [ToolGroup([for (final f in 'abcde'.split('')) read('$f.dart')])]))));
     double height() => tester.getSize(find.descendant(of: find.byType(ToolGroup), matching: find.byType(Reveal)).first).height;
+    // The whole height first, to know the cap point against.
+    await tester.tap(find.text('5 tool calls'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final full = height();
+    await tester.tap(find.text('5 tool calls'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('a.dart'), findsNothing);
+    Reveal.frameStepCap = const Duration(milliseconds: 40);
+    addTearDown(() => Reveal.frameStepCap = null);
     await tester.tap(find.text('5 tool calls'));
     await tester.pump();
     expect(find.text('a.dart'), findsOneWidget, reason: 'built before it grows');
     expect(height(), 0);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 70)); // the clock starts: time zero
+    await tester.pump(const Duration(milliseconds: 70)); // a stalled frame: 40 ms of the 200, not 70
     final mid = height();
-    expect(mid, greaterThan(0));
+    expect(mid, inExclusiveRange(0, full * kEaseOut.transform(40 / 200) + 1), reason: 'no further than the cap point: $mid');
+    Reveal.frameStepCap = null;
     await tester.pump(const Duration(milliseconds: 300));
-    final full = height();
+    expect(height(), full);
     expect(mid, lessThan(full));
     await tester.tap(find.text('5 tool calls'));
     await tester.pump();
@@ -239,7 +259,7 @@ void main() {
   });
 
   testWidgets('Reveal: a slow first build or a stall does not advance the open: one frame moves the clock at most frameStepCap', (tester) async {
-    Reveal.frameStepCap = const Duration(milliseconds: 24);
+    Reveal.frameStepCap = const Duration(milliseconds: 40);
     addTearDown(() => Reveal.frameStepCap = null);
     Widget host(bool open) => MaterialApp(home: Scaffold(body: Reveal(open: open, child: const SizedBox(height: 100, child: Text('body')))));
     await tester.pumpWidget(host(false));
@@ -249,9 +269,9 @@ void main() {
     expect(tester.getSize(find.byType(Reveal)).height, 0, reason: 'the first tick is time zero, however late the frame');
     await tester.pump(const Duration(milliseconds: 150)); // a stall: 150 ms between two frames
     final h = tester.getSize(find.byType(Reveal)).height;
-    expect(h, closeTo(100 * kEaseOut.transform(24 / 200), 1), reason: 'moved by 24 ms of the 200, not 150: $h');
+    expect(h, closeTo(100 * kEaseOut.transform(40 / 200), 1), reason: 'moved by 40 ms of the 200, not 150: $h');
     for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 50));
     }
     expect(tester.getSize(find.byType(Reveal)).height, 100, reason: 'and it gets there');
   });

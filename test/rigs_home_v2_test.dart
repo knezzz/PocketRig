@@ -236,7 +236,7 @@ void main() {
     // scratch needs you: always a row. codex-fix is idle and old: folded.
     expect(find.descendant(of: card, matching: find.text('scratch')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.text('codex-fix')), findsNothing);
-    final line = find.descendant(of: card, matching: find.text('+1 idle agents'));
+    final line = find.descendant(of: card, matching: find.text('+1 idle agents')).hitTestable(); // another project's, below, is built too
     expect(line, findsOneWidget);
     await tester.tap(line);
     await tester.pump();

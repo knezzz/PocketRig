@@ -186,10 +186,12 @@ void main() {
     // Tap a folded tool row to expand it.
     await tester.tap(find.textContaining('Run tests'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('\$ flutter test'), findsOneWidget);
     // A tap on the output folds it again.
     await tester.tap(find.textContaining('\$ flutter test'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('\$ flutter test'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -250,6 +252,7 @@ void main() {
 
     await tester.tap(find.text('a.dart'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('body of a.dart'), findsOneWidget);
 
     await tester.tap(find.text('4 tool calls'));
@@ -265,6 +268,7 @@ void main() {
     expect(find.textContaining('tool calls'), findsNothing);
     await tester.tap(find.text('e.dart'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('body of e.dart'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

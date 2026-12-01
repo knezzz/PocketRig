@@ -7,6 +7,7 @@ import '../common.dart';
 import '../info_bar.dart';
 import '../kit.dart' show DashedBorder, Panel, RowTile;
 import '../thinking_dots.dart';
+import '../reveal.dart';
 import '../theme.dart';
 import 'code_view.dart';
 import 'media_view.dart';
@@ -292,18 +293,23 @@ class _ToolRowState extends State<ToolRow> {
         onTap: _toggle,
         child: _ToolSummary(c),
       ),
-      if (_open && _fetching) const LinearProgressIndicator(minHeight: 2),
-      if (_open && body.isNotEmpty)
-        // A tap anywhere on the output folds it; a long press selects text.
-        GestureDetector(
-          onTap: _toggle,
-          child: Container(
-            color: k.termBg,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: SelectableText(body,
-                onTap: _toggle, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.5)),
-          ),
-        ),
+      Reveal(
+        open: _open && (_fetching || body.isNotEmpty),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_fetching) const LinearProgressIndicator(minHeight: 2),
+          if (body.isNotEmpty)
+            // A tap anywhere on the output folds it; a long press selects text.
+            GestureDetector(
+              onTap: _toggle,
+              child: Container(
+                color: k.termBg,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: SelectableText(body,
+                    onTap: _toggle, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.5)),
+              ),
+            ),
+        ]),
+      ),
     ]);
   }
 

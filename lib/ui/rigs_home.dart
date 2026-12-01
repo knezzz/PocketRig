@@ -30,6 +30,7 @@ import 'rig/seats_tab.dart' show seatTask;
 import 'chat_screen.dart' show seatScreen;
 import 'shells_screen.dart';
 import 'status_shape.dart';
+import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import 'tiles_screen.dart' show rigHome;
@@ -411,8 +412,9 @@ class _RigsHomeState extends State<RigsHome> {
             TextButton(onPressed: feed.refresh, child: const Text('Retry')),
           ]),
         ),
-      if (!folded)
+      Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final p in ordered) ..._project(context, host, p),
+      ])),
     ];
   }
 

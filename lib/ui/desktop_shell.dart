@@ -38,6 +38,7 @@ import 'shells_screen.dart';
 import 'host_color.dart';
 import 'status_shape.dart';
 import 'subagent_open.dart';
+import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import '../data/usage_rings.dart' show usageNow;
@@ -379,10 +380,14 @@ class _AppShellState extends State<AppShell> {
           drawerEnableOpenDragGesture: !_history.canGoBack,
           body: Stack(children: [
             Row(children: [
-            if (wide && !_collapsed) ...[
-              SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
-              VerticalDivider(width: 1, color: k.border),
-            ],
+            Reveal(
+              open: wide && !_collapsed,
+              axis: Axis.horizontal,
+              child: Row(children: [
+                SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
+                VerticalDivider(width: 1, color: k.border),
+              ]),
+            ),
             Expanded(
               // The menu button for the panel's root screen: opens the drawer, or unfolds the sidebar.
               child: wide && !_collapsed
@@ -812,8 +817,8 @@ class _HostSection extends StatelessWidget {
               ),
             ),
           ),
-          if (!folded) ..._usageRows(context, host),
-          if (!folded) ...[
+          Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ..._usageRows(context, host),
           if (projects.isEmpty)
             _Row(
                 label: feed.error != null ? 'Can\'t load projects.' : feed.loaded ? 'No projects yet.' : 'Loading…',
@@ -840,7 +845,7 @@ class _HostSection extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 80),
                     child: Text('host offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted))),
             onTap: feed.error != null ? null : onAdd),
-          ],
+          ])),
         ]);
       },
     );

@@ -67,4 +67,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => pageBody(alignment: Alignment.topLeft, const SizedBox.expand(key: Key('body'))))));
     expect(tester.getTopLeft(find.byKey(const Key('body'))).dx, 0);
   });
+
+  testWidgets('the header\'s last icon button ends its glyph on the 20 gutter, the body\'s right edge', (tester) async {
+    tester.view.physicalSize = const Size(1000, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: PageHeader(title: 'T', actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.add))]))));
+    await tester.pump();
+    expect(tester.getRect(find.byIcon(Icons.add)).right, closeTo(1000 - 20, 1));
+  });
 }

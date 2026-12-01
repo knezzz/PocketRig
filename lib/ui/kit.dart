@@ -289,11 +289,13 @@ class PageHeader extends StatelessWidget {
                   ]),
                 ),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
-                ...actions,
+                for (final (i, a) in actions.indexed)
+                  // An icon button's glyph sits 12 inside its 48 tap box: the last one is moved out so the glyph, not the box, ends on the gutter.
+                  i == actions.length - 1 && a is IconButton ? Transform.translate(offset: const Offset(12, 0), child: a) : a,
               ]),
             ),
             if (bottom != null) ...[
-              SizedBox(height: large ? 12 : 14),
+              const SizedBox(height: 12),
               bottom!,
             ],
           ]),
@@ -426,7 +428,7 @@ class SectionLabel extends StatelessWidget {
       ),
       if (trailing != null) trailing!,
     ]);
-    return Padding(padding: const EdgeInsets.only(bottom: 10), child: height == null ? row : SizedBox(height: height, child: row));
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: height == null ? row : SizedBox(height: height, child: row));
   }
 }
 
@@ -656,7 +658,7 @@ class BorderedList extends StatelessWidget {
         if (header != null)
           stripHeader
               ? Container(
-                  color: k.headerFill, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: header)
+                  color: k.headerFill, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: header)
               : header!,
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0 || (header != null && stripHeader)) Divider(color: k.divider),
@@ -669,7 +671,7 @@ class BorderedList extends StatelessWidget {
 
 /// A plain hairline card.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.onTap, this.borderColor});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.borderColor});
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
@@ -950,7 +952,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
-    const pad = EdgeInsets.symmetric(horizontal: 14);
+    const pad = EdgeInsets.symmetric(horizontal: 12);
     final text = Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600));
     return filled
         ? FilledButton(
@@ -996,7 +998,7 @@ class RowTile extends StatelessWidget {
     this.openLabel,
     this.arrow = false,
     this.reserveFold = false,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
   }) : assert(title != null || child != null);
   final Widget? leading;
   final String? title;
@@ -1294,7 +1296,7 @@ class AgentRow extends StatelessWidget {
             Expanded(
               child: RowTile(
                 minHeight: 56,
-                padding: EdgeInsets.fromLTRB(14 + indent, 8, 4, 8),
+                padding: EdgeInsets.fromLTRB(12 + indent, 8, 4, 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1313,7 +1315,7 @@ class AgentRow extends StatelessWidget {
                         if (action != null) action!,
                         if (meter != null) meter,
                         if (expanded != null) Padding(
-                          padding: const EdgeInsets.only(left: 8, right: 10),
+                          padding: const EdgeInsets.only(left: 8, right: 8),
                           child: Icon(expanded! ? Icons.expand_less : Icons.expand_more, size: 18, color: k.muted),
                         ),
                       ]),

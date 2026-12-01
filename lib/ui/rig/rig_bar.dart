@@ -48,8 +48,8 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
   showActionRows(context, rig.name, (items: [...own, ...rows.items], danger: rows.danger));
 }
 
-/// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Message all] [Room] [Reminders]
-/// [Rig details] and the ⋯ with the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
+/// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Rig details] and the ⋯, whose menu has
+/// Message all, Room and Reminders above the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
 /// options. [onRigPage]: this is the rig page, so Rig details is shown selected. [onDeleted] lets the view leave when the rig goes.
 List<Widget> rigBarActions(
   BuildContext context, {
@@ -63,7 +63,17 @@ List<Widget> rigBarActions(
   final set = rigActionSet(context, rig, seats);
   void more() {
     if (wide) {
-      showActionRows(context, rig.name, rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted));
+      // New and Rig details are on the bar; Message all, Room and Reminders are the first rows here.
+      final rows = rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted);
+      showActionRows(context, rig.name, (
+        items: [
+          (Icons.campaign_outlined, 'Message all', null, set.onMessageAll),
+          (Icons.forum_outlined, 'Room', null, set.onRoom),
+          (Icons.notifications_none, 'Reminders', null, set.onReminders),
+          ...rows.items,
+        ],
+        danger: rows.danger,
+      ));
     } else {
       showRigSheet(context, rig, seats, projectName: projectName, onRigPage: onRigPage, onDeleted: onDeleted);
     }

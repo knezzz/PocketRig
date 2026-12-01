@@ -84,9 +84,21 @@ void main() {
 
   testWidgets('a wide page has the actions as header buttons, not tiles', (tester) async {
     await _open(tester, const Size(1280, 800));
-    for (final a in ['New', 'Message all', 'Room', 'Reminders']) {
+    for (final a in ['New', 'Rig details']) {
       expect(find.widgetWithText(OutlinedButton, a).evaluate().length + find.widgetWithText(FilledButton, a).evaluate().length, 1, reason: a);
     }
+    for (final a in ['Message all', 'Room', 'Reminders']) {
+      expect(find.widgetWithText(OutlinedButton, a), findsNothing, reason: '$a is in the ⋯ menu, not on the bar');
+    }
+    await tester.tap(find.byTooltip('Rig options'));
+    await tester.pumpAndSettle();
+    final menu = [for (final t in ['Message all', 'Room', 'Reminders', 'Rename…']) tester.getTopLeft(find.text(t).last).dy];
+    expect([...menu]..sort(), menu, reason: 'Message all, Room, Reminders first, then the rig\'s options');
+    await tester.tap(find.text('Reminders').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(RemindersScreen), findsOneWidget, reason: 'the menu row has the bar button\'s callback');
+    Navigator.of(tester.element(find.byType(RemindersScreen))).pop();
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'New'), findsOneWidget, reason: 'New is the filled one');
     final title = tester.getTopLeft(find.descendant(of: find.byType(PageHeader), matching: find.textContaining('conveyor')).first).dy;
     expect(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dy, lessThan(title + 40), reason: 'in the bar, level with the title');
@@ -107,8 +119,8 @@ void main() {
     expect(find.text('Tiles'), findsNothing, reason: 'Rig details toggles; there is no Tiles button');
     final details = find.descendant(of: find.byType(RigScreen), matching: find.widgetWithText(OutlinedButton, 'Rig details'));
     expect(details, findsOneWidget);
-    expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Reminders')).dx),
-        reason: 'right after Reminders');
+    expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dx),
+        reason: 'right after New');
     await _close(tester);
   });
 
@@ -141,10 +153,11 @@ void main() {
       expect(on(from), findsNothing, reason: 'replaced, not stacked');
     }
 
-    // The same fixed row on every rig view: the same six controls, in this order, the same widths.
+    // The same fixed row on every rig view: New and Rig details, then the ⋯, in this order, the same widths; Message all, Room and
+    // Reminders are in the ⋯ menu.
     List<Rect> row() {
       final rects = <Rect>[];
-      for (final label in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) {
+      for (final label in ['New', 'Rig details']) {
         final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
             ? find.widgetWithText(OutlinedButton, label)
             : find.widgetWithText(FilledButton, label);

@@ -106,8 +106,9 @@ void main() {
     // The header's one line: project · host · worktree; the four actions are tiles under it on a phone.
     expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing, reason: 'the line has no agent count');
     expect(find.text('feat/409-retry'), findsOneWidget, reason: 'the branch chip (git is known) takes the worktree chip\'s place');
-    for (final a in ['New', 'Message all', 'Room', 'Reminders']) {
-      expect(find.bySemanticsLabel(a), findsOneWidget, reason: a);
+    expect(find.bySemanticsLabel('New'), findsOneWidget);
+    for (final a in ['Message all', 'Room', 'Reminders']) {
+      expect(find.bySemanticsLabel(a), findsNothing, reason: '$a is in the ⋯ menu');
     }
     expect(find.text('Rig tools'), findsNothing, reason: 'the old tools list is gone: its three are header actions');
     expect(find.text('Shell here'), findsNothing, reason: 'no bottom bar: Shell here and Snapshot are in the ⋯ list');
@@ -159,7 +160,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('on a stopped rig Message all is off (no seat to type into); New, Room and Reminders stay', (tester) async {
+  testWidgets('on a stopped rig Message all is off (no seat to type into); Room and Reminders stay (in the ⋯ menu)', (tester) async {
     final store = await installFakes();
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(MaterialApp(
@@ -167,7 +168,10 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    bool enabled(String label) => tester.getSemantics(find.bySemanticsLabel(label)).flagsCollection.isEnabled == Tristate.isTrue;
+    await tester.tap(find.byTooltip('Rig options'));
+    await tester.pumpAndSettle();
+    bool enabled(String label) =>
+        tester.widget<InkWell>(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).onTap != null;
     expect(enabled('Message all'), isFalse);
     expect(enabled('Room'), isTrue);
     expect(enabled('Reminders'), isTrue);

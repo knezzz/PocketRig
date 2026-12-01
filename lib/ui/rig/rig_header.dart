@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app_icon.dart';
 import '../../models.dart';
 
 import 'rig_host.dart' show RigHost, RigHostState, RigMode;
@@ -15,7 +14,7 @@ class RigActionSet {
   final VoidCallback? onReminders;
 }
 
-/// The Mac's header buttons: [+ New] [Message all] [Room] [Reminders], 36dp tall.
+/// The Mac's header button, 36dp tall: [+ New]. Message all, Room and Reminders are in the ⋯ menu.
 List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions) {
   final k = Tokens.of(context);
   Widget button(String label, Widget icon, VoidCallback? on, {bool filled = false}) {
@@ -38,9 +37,6 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions) {
 
   return [
     button('New', const Icon(Icons.add), actions.onNew, filled: true),
-    button('Message all', const AppIcon(AppIconKind.broadcast), actions.onMessageAll),
-    button('Room', const AppIcon(AppIconKind.room), actions.onRoom),
-    button('Reminders', const Icon(Icons.notifications_none), actions.onReminders),
   ];
 }
 

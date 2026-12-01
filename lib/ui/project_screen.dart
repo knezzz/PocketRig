@@ -943,7 +943,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       host: activeHost,
                       item: plugin,
                       env: projectPluginEnv(activeHost, _absPath ?? widget.path))
-                  : pageBody(SafeArea(
+                  : pageBody(alignment: Alignment.topLeft, SafeArea(
                 top: false,
                 child: RefreshIndicator(
                 onRefresh: () async {

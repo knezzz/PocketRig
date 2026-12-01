@@ -66,7 +66,7 @@ void main() {
     }
   });
 
-  testWidgets('Project on a wide window that is not a Mac: the header title and the body share one left edge (the centred column)',
+  testWidgets('Project on a wide window that is not a Mac: the header (at the left, the rig details header) and the body share one left edge',
       (tester) async {
     final store = await installFakes();
     isDesktop = false;

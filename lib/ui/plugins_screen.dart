@@ -22,12 +22,12 @@ class PluginsScreen extends StatelessWidget {
       body: Column(children: [
         const PageHeader(title: 'Plugins'),
         Expanded(
-          child: PageColumn(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
+          child: pageBody(
+            ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
               Text('A plugin is a folder on the host with a plugin.json. Its tabs run the commands in it on the host, as you.',
-                  style: TextStyle(fontSize: 12, color: Tokens.of(context).muted)),
+                  style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
-              if (hosts.isEmpty) Text('Add a host first.', style: TextStyle(color: Tokens.of(context).muted)),
+              if (hosts.isEmpty) Text('Add a host first.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Tokens.of(context).muted)),
               for (final h in hosts) _HostPlugins(key: ValueKey(h.id), host: h),
             ]),
           ),
@@ -232,33 +232,34 @@ class _HostPluginsState extends State<_HostPlugins> {
           final error = pluginStore.errorOf(host);
           final loading = pluginStore.isLoading(host);
           return Padding(
-            padding: const EdgeInsets.only(bottom: 22),
+            padding: const EdgeInsets.only(bottom: 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SectionLabel(host.name,
-                  trailing: loading || _busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : IconButton(tooltip: 'Look again on ${host.name}', onPressed: () => pluginStore.refresh(host), icon: const Icon(Icons.refresh, size: 20))),
+                  // One slot size for the spinner and the button, so the row does not change height.
+                  trailing: SizedBox.square(
+                      dimension: 44,
+                      child: Center(
+                          child: loading || _busy
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : IconButton(tooltip: 'Look again on ${host.name}', onPressed: () => pluginStore.refresh(host), icon: const Icon(Icons.refresh, size: 20))))),
               if (error != null)
                 ErrorBanner('Could not read plugins on ${host.name}: $error',
                     margin: const EdgeInsets.only(bottom: 8), action: 'Retry', onAction: () => pluginStore.refresh(host)),
               BorderedList(children: [
                 for (final p in plugins)
                   RowTile(
-                    minHeight: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     onTap: () => _details(p),
                     trailing: p.broken ? null : Switch(value: !host.pluginsOff.contains(p.id), onChanged: (v) => _toggle(p, v)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(p.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                      Text(p.broken ? 'Unusable: ${p.problem}' : p.description.isEmpty ? '${p.tabs.length} tabs' : p.description,
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.broken ? k.removed : k.muted)),
-                    ]),
+                    title: p.title,
+                    meta: p.broken ? 'Unusable: ${p.problem}' : p.description.isEmpty ? '${p.tabs.length} tabs' : p.description,
+                    metaColor: p.broken ? k.removed : null,
                   ),
                 if (plugins.isEmpty && !loading && error == null)
                   Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     child: Text('No plugins yet. Drop a folder into ~/.config/pocketrig/plugins/ on ${host.name}, or install one.',
-                        style: TextStyle(fontSize: 13, color: k.muted)),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: k.muted)),
                   ),
                 OptionRow(title: const Text('Install from the catalog'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromCatalog),
                 OptionRow(title: const Text('Install from a git URL'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromGit),
@@ -293,10 +294,10 @@ class _OrderList extends StatelessWidget {
               Material(
                 key: ValueKey('${screen.name}|${t.key}'),
                 color: Colors.transparent,
-                child: ListTile(
-                  dense: true,
-                  title: Text(t.title),
-                  subtitle: Text(t.plugin.title),
+                child: RowTile(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  title: t.title,
+                  meta: t.plugin.title,
                   trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle)),
                 ),
               ),

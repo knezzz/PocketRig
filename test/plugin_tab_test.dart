@@ -45,6 +45,26 @@ void main() {
     expect(find.text('3 of 5 done'), findsOneWidget);
   });
 
+  testWidgets('a tab you come back to shows what it printed at once, and refreshes under it (no spinner)', (tester) async {
+    final item = ref(PluginRender.markdown, run: 'again');
+    await show(tester, item, (_) => framed('first answer'));
+    expect(find.text('first answer'), findsOneWidget);
+    final slow = Completer<String>();
+    SshExec.debugConnect = (_) async => SshExec.fake((c) => slow.future);
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(body: PluginTabView(key: UniqueKey(), host: host, item: item, env: const {})),
+    ));
+    await tester.pump();
+    expect(find.text('first answer'), findsOneWidget, reason: 'the last output while it runs again');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    slow.complete(framed('second answer'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('second answer'), findsOneWidget);
+    expect(find.text('first answer'), findsNothing);
+  });
+
   testWidgets('the command gets the screen\'s environment', (tester) async {
     final cmds = await show(tester, ref(PluginRender.markdown), (_) => framed('x'),
         env: pluginEnv(host, PluginScreen.agent, project: '/w/it\'s', session: 'lead@r'));

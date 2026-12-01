@@ -89,6 +89,8 @@ void main() {
     expect(find.text('Alpha does things.'), findsOneWidget);
     expect(find.textContaining('Unusable: plugin.json is not valid JSON'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2), reason: 'a switch for each usable plugin only');
+    expect(tester.getRect(find.byTooltip('Look again on ${store.active!.name}')).height, lessThanOrEqualTo(44), reason: 'the refresh button sits in the slot the spinner uses');
+    expect(find.byType(ListTile), findsNothing, reason: 'rows are RowTiles');
 
     final host = store.active!;
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['alpha/t', 'beta/t']);

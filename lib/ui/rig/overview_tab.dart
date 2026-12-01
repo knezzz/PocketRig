@@ -167,7 +167,8 @@ class RigBody extends StatelessWidget {
           else
             BorderedList(children: [for (final q in take == null ? open : open.take(take)) QueueRow(q)]),
         ];
-    final usage = [
+    // Nothing to show until the rig has used tokens: no panel of zeros.
+    final usage = tokensIn + tokensOut == 0 ? <Widget>[] : [
       const SectionLabel('Usage'),
       Panel(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -219,7 +220,7 @@ class RigBody extends StatelessWidget {
       ),
     ];
     // Under the agents on a phone; a right column beside them on a wide page: Work, Activity and Usage.
-    final aside = [...workSection(take: 5), _gap, _Activity(events: events, names: names), _gap, ...usage];
+    final aside = [...workSection(take: 5), _gap, _Activity(events: events, names: names), if (usage.isNotEmpty) ...[_gap, ...usage]];
 
     Widget scroll(List<Widget> children) => RefreshIndicator(
           onRefresh: onRefresh,

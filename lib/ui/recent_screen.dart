@@ -330,7 +330,7 @@ class _RecentScreenState extends State<RecentScreen> {
           return Column(children: [
             if (widget.column)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Row(children: [
                   Text('INBOX · $waiting', style: mono(context, size: 12, color: k.muted).copyWith(fontWeight: FontWeight.w600, letterSpacing: 1)),
                   const Spacer(),

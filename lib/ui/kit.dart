@@ -217,7 +217,7 @@ class PageHeader extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
       // sit on the body's edges; narrower, the same 20.
-      final wide = inColumn && box.maxWidth > pageColumnWidth;
+      final wide = inColumn && !isDesktop && box.maxWidth > pageColumnWidth;
       final side = wide ? 0.0 : 20.0;
       return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide);
     });

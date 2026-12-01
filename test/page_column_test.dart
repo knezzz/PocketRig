@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/page_column.dart';
@@ -49,5 +50,18 @@ void main() {
     expect(offset(), greaterThan(0), reason: 'a wheel turn at the far left moved the list');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a page body is the whole pane on the Mac and a PageColumn on the phone', (tester) async {
+    tester.view.physicalSize = const Size(1280, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() => isDesktop = false);
+    for (final desktop in [true, false]) {
+      isDesktop = desktop;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => pageBody(const SizedBox.expand(key: Key('body'))))));
+      expect(tester.getSize(find.byKey(const Key('body'))).width, desktop ? 1280 : pageColumnWidth);
+      expect(find.byType(PageColumn), desktop ? findsNothing : findsOneWidget);
+    }
   });
 }

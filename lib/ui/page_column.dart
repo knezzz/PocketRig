@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../data/host_store.dart' show isDesktop;
+
 /// The widest a page body gets on a big window; headers and tab strips stay full width.
 const pageColumnWidth = 880.0;
 
@@ -47,3 +49,6 @@ class PageColumn extends StatelessWidget {
         ),
       );
 }
+
+/// A page's body: the whole pane to the gutter on the Mac, a [PageColumn] on the phone (and in a narrow test window).
+Widget pageBody(Widget child) => isDesktop ? child : PageColumn(child: child);

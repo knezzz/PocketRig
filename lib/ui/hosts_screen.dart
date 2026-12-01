@@ -103,7 +103,7 @@ class _HostsScreenState extends State<HostsScreen> {
                       ),
                     ),
                   ])
-                : PageColumn(child: list),
+                : pageBody(list),
           ),
         ]),
       );

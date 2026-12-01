@@ -1,4 +1,4 @@
-# Caliber plugin (v15, read-only)
+# Caliber plugin (v16)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -59,19 +59,59 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
 
 Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.caliber/specs/`): "Not a Caliber project".
 
+## Reading and discussing a spec (v16)
+
+In the app (which gives the page its `act` path) a tap on a row's title, a TECH or PLAN row, or **Open in PRD** in an AC's
+sheet opens that spec in the tab, over the list; ‹ Back or Escape returns. Without the app's path (an older app) the same taps
+open Caliber in the browser, as before.
+
+- **Tabs:** the family as tabs: PRD, its tech specs, then the plans of those (`kind: plan`, parent the tech spec or the PRD).
+  Plans are now PLAN rows inside their PRD on the list, not rows of their own.
+- **Head:** kind, key, version ("v5, approved v4" when ahead), status pill, description; Delivery (5-step bar, status, its
+  version, who and when, the delivery note); Parent ("written against v2, now v3" in amber when the parent moved on); PRs
+  (number, state, check, title, link); Related specs (tap to open); Tags; Source ("Caliber, latest text" with the time, or
+  "Local file" and why). Contents: the h1-h3 outline with open-thread counts, tap to jump.
+- **Text:** the latest text from `read_spec` (its draft when there is one), else `.caliber/specs/<key>.md`. Markdown is parsed
+  on the host side code (`mdParse`, sent to the page) into a tree and built with `textContent` only: headings, paragraphs,
+  lists (nested), tables, code, quotes, rules, bold, italic, code spans, links (http(s) only, they open in the browser).
+- **Threads where they belong:** `list_comments(state="all")`: a criterion thread under its AC, a section or text thread under
+  the heading it names (exact, or without the section number), its quote shown. Open ones are expanded; resolved ones fold
+  into "n resolved". The rest (the whole spec's, and those whose section or AC is no longer in the text) are in Discussion
+  at the top. A thread shows author, "agent" when posted through MCP, date, body, "outdated · vN", and a link to it in Caliber.
+- **Comment:** "+ Comment" beside every heading and AC, and "+ Comment on the spec" (`add_comment` with anchor section,
+  criterion or spec). **Reply** under each open thread (`reply_comment`). **Resolve** takes two taps, the second is the
+  person's confirmation (`resolve_comment` with `user_confirmed: true`). After each, the threads are read again and drawn
+  in place; the scroll position and any unsent drafts stay. Caliber's error text is shown under the box when it refuses.
+  Comments are posted as the token's owner, marked as an agent (MCP).
+- **Without a token** the text is the local file, no threads, and the page says to add one. **Caliber unreachable:** the
+  local file, and "Comments need Caliber".
+- **Size:** a doc's answer is kept under 240 KB (the tab cap is 256 KB): resolved bodies shrink first, then open ones, then
+  the text is cut with a note. A project page over 240 KB (the multipluscard repo with 16 PRDs and 1,218 ACs printed 840 KB,
+  which the app cut off) is drawn compact: tile tooltips without the AC text and the sheet's text replaced by **Open in
+  PRD**; if still too big, without the AC grids and a note. Small projects get the full page as before.
+
+### The `act` requests
+
+`node caliber.mjs act` with `PR_ACTION` and `PR_ARGS`. `doc {key}` → the doc JSON; `comment {key, body, anchor}`,
+`reply {key, thread_id, body}`, `resolve {key, thread_id}` → `{key, threads}`. Keys must be plain (`[\w.-]`), thread ids
+`[\w-]{1,64}`, bodies 1-10 000 characters, an anchor that is not a valid section or `AC-n` becomes the whole spec. Failure:
+exit 1 with Caliber's words or one of ours on stderr, never a transport error's text.
+
 ## Server access
 
 The person adds a Caliber project token (Connect tab in Caliber) in Settings > Plugins > Caliber (manifest `secret`). The
 app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
-- The token can do more than read, so the guard is in code: `send()` refuses any request not in a frozen allowlist:
-  `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`, `list_comments`. The
-  self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`, `check`, comment tools and others are refused.
+- The token can do more than read and comment, so the guard is in code: `send()` refuses any request not in a frozen
+  allowlist: `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`,
+  `list_comments`; on the `act` path only, also `add_comment`, `reply_comment` and `resolve_comment`. The tab itself never
+  opens the comment path, nor does `act doc`. The self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`,
+  `set_spec_status`, `check`, `fix`, `file_bug`, attachments and the comment tools outside `act` are refused.
 - Calls carry `project=<slug>`: `read_spec(key)` per PRD and tech spec shown (in parallel, at most 12; the page says how
   many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` (also once per matched branch on the project screen) then, when it has a
   PR, `list_findings(pr_number, status="counts_as_open", kind="code")`. Only status, delivery, open_threads and url of
-  a spec, the check label, and finding titles and AC numbers are kept. Spec `content`, evidence, paths, descriptions and
-  comment bodies are never shown.
+  a spec, the check label, and finding titles and AC numbers are kept on the list page. Evidence and paths are never shown.
+  The spec text, descriptions and comment bodies appear only in the document viewer, as text.
 - Missing or empty token: the local page plus "Add a Caliber token in Settings > Plugins > Caliber". Readable by group or
   others: not used, and the page says so.
 - 10 s budget. Any failure: "Caliber unreachable"; error text is never printed, so the token cannot leak. Exit 0.
@@ -92,11 +132,16 @@ Every value from the files and the server is HTML-escaped; only `http(s)` links 
 
 Words of the rig name and branch (lowercase, stop words like `app`, `rig`, `feature`, `fix`, `main` dropped) are compared
 with a PRD's key and title, and its tech specs' keys and titles. A word matches a plural or short form (`catalogue` ~
-`catalogues`). A text matches when the rig's words cover all of it (`home-screen` covers `home`) or share two words, so
+`catalogues`), and in words of 6 letters or more a typo of one letter changed, added or dropped (`challanges` ~ `challenges`;
+swapped letters are two and do not). A text matches when the rig's words cover all of it (`home-screen` covers `home`) or share two words, so
 `simple-design-review` does not match `design-system` on "design" alone. A `feature/<key>` branch is decisive. Exactly one
 PRD must match; a tie or none lists the PRDs.
 
 ## Not verified
+- v16's comment actions have not been sent to the real server: the self-test drives them against a fake, and the viewer was
+  checked in Chrome with real local specs and a real recorded `list_comments` reply behind a stand-in for the app. Posting
+  writes to the team's real spec, so try it first on a spec you own.
+- The `PocketRig` JavaScript channel was tested in widget tests with a stand-in web view, not on a device.
 
 - Never run against the real server: the replies in the self-test are recorded from the answers file, not fetched.
   Whether the `project` argument and the head_sha/base_branch form of `get_check_status` are accepted as written is untested.

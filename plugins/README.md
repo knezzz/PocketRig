@@ -13,8 +13,9 @@ First-party plugins live in this repo under `plugins/<id>/`:
 
 - `artifacts`: documents the agent wrote and pages Claude published, from `PR_TRANSCRIPT`.
 - `plannotator`: the plan review Plannotator has open on the host, over Tailscale.
-- `caliber`: the repo's Caliber project as a page styled like the app: one list of PRDs by status, each a row (status, delivery, score, rig and PR) that unfolds to tech specs, work, check and ACs;
-  on a rig, the one PRD it matches; on a project, the branches, rigs and PRs working on each PRD. Local files; open comments and progress with the plugin's Caliber token (read tools only).
+- `caliber`: the repo's Caliber project as a page styled like the app: one list of PRDs by status, each a row (status, delivery, score, rig and PR) that unfolds to tech specs, plans, work, check and ACs;
+  on a rig, the one PRD it matches; on a project, the branches, rigs and PRs working on each PRD. A tap opens the PRD, tech spec or plan in the tab, with its
+  state and its comment threads where they are anchored; comment, reply and resolve from there (`act`). Local files; Caliber data with the plugin's token.
 
 ## plugin.json
 
@@ -40,6 +41,7 @@ First-party plugins live in this repo under `plugins/<id>/`:
 | `tabs[].render` | `markdown`, `html`, `files` or `url` (below). |
 | `tabs[].run` | Shell command, run over SSH as `cd <plugin dir> && <run>`. |
 | `tabs[].url` | For `render: "url"` without `run`: the page, e.g. `"http://{address}:19432/"`. |
+| `tabs[].act` | For `render: "html"`, optional: a shell command the page can ask the app to run (below). |
 
 ## What `run` gets
 
@@ -65,6 +67,25 @@ First-party plugins live in this repo under `plugins/<id>/`:
 | `files` | JSON: `[{"path":"/abs/file","title":"…"}, {"url":"https://…","title":"…"}]` | Cards. A `path` opens in the file viewer (read over SSH), a `url` opens in the browser. `title` is optional. |
 | `url` | The page's address on the first line, or no `run` and the tab's `url` | A web view. Navigation stays on that origin; other links open in the browser. `{address}` is the host's Tailscale address. |
 
+## Requests from the page (`act`)
+
+An html tab with `act` can ask the app to run that command and get what it prints, without reloading: to load more than fits
+in 256 KB, or to do something the person asked for on the page (post a comment).
+
+```js
+// in the page; window.PocketRig exists only when the tab has `act`
+window.pocketRigReply = (r) => { /* r = {id, ok: true, text} or {id, ok: false, error} */ };
+window.PocketRig.postMessage(JSON.stringify({ id: 'r1', action: 'comment', args: { key: 'pop-ups', body: 'Why?' } }));
+```
+
+- The app runs `cd <plugin dir> && <act>` over SSH with the tab's environment plus `PR_ACTION` (the action, a plain name:
+  lowercase letters, digits, `.`, `_`, `-`) and `PR_ARGS` (the args object as JSON, at most 32 KB). Same frame and limits as
+  `run`: 20 s, 256 KB, `PR_SECRET_FILE`.
+- Exit 0: stdout goes back as `text`. Otherwise the last lines of stderr go back as `error`. Every request with an id gets one
+  answer; at most 4 run at once, more are answered "Busy, try again."
+- The page asks; the plugin decides. Check `PR_ACTION` and every argument in the command, and only do what that page's
+  buttons offer: the request comes from the page, not from the person.
+
 ## Test a tab on your Mac
 
 Run the tab's command the way the app does, with the same variables:
@@ -89,4 +110,4 @@ A plugin's `run` commands run on the host as you. Read them before you install o
 
 ## Not possible (yet)
 
-Code inside the app, buttons that call back into the app, and a public registry.
+Code inside the app, and a public registry.

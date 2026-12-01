@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -35,9 +37,49 @@ PluginNav pluginNavigation(Uri? page, String request, {required bool stayOnOrigi
 /// A plugin's page: [html] shown as it is, or [url] loaded. Tests replace [pluginWebBuilder]: a web view needs a platform.
 @immutable
 class PluginWeb {
-  const PluginWeb({this.html, this.url});
+  const PluginWeb({this.html, this.url, this.onAction});
   final String? html;
   final Uri? url;
+
+  /// Set for an html tab with an `act` command: the page's `PocketRig.postMessage` requests run through it (see [PluginAction]).
+  final Future<PluginOutput> Function(PluginAction action)? onAction;
+}
+
+/// Requests a page may have running at once; more are answered "busy" at once, so a page in a loop cannot queue SSH commands.
+const pluginActionsInFlight = 4;
+
+/// Runs one page request with [run] and returns the JavaScript that answers it. [inFlight] counts the requests still running.
+@visibleForTesting
+Future<String?> answerPluginMessage(String message, Future<PluginOutput> Function(PluginAction) run, ValueNotifier<int> inFlight) async {
+  final action = parsePluginAction(message);
+  if (action == null) {
+    // A request the app does not run still gets an answer when it has an id, so the page never waits forever.
+    final id = _idOf(message);
+    return id == null ? null : pluginActionReply(id, const PluginOutput(error: 'The app did not understand the request.'));
+  }
+  if (inFlight.value >= pluginActionsInFlight) return pluginActionReply(action.id, const PluginOutput(error: 'Busy, try again.'));
+  inFlight.value++;
+  try {
+    PluginOutput out;
+    try {
+      out = await run(action);
+    } catch (e) {
+      out = PluginOutput(error: '$e');
+    }
+    return pluginActionReply(action.id, out);
+  } finally {
+    inFlight.value--;
+  }
+}
+
+String? _idOf(String message) {
+  try {
+    final j = jsonDecode(message);
+    final id = j is Map ? j['id'] : null;
+    return id is String && id.isNotEmpty && id.length <= 64 ? id : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 @visibleForTesting
@@ -53,6 +95,20 @@ class _PluginWebView extends StatefulWidget {
 
 class _PluginWebViewState extends State<_PluginWebView> {
   WebViewController? _c;
+  final _inFlight = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _inFlight.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onMessage(String message) async {
+    final run = widget.web.onAction;
+    if (run == null) return;
+    final js = await answerPluginMessage(message, run, _inFlight);
+    if (js != null && mounted) await _c?.runJavaScript(js).catchError((Object _) {});
+  }
 
   @override
   void didChangeDependencies() {
@@ -81,6 +137,7 @@ class _PluginWebViewState extends State<_PluginWebView> {
           }
         },
       ));
+    if (widget.web.onAction != null) c.addJavaScriptChannel('PocketRig', onMessageReceived: (m) => _onMessage(m.message));
     if (page != null) {
       c.loadRequest(page);
     } else {
@@ -140,6 +197,11 @@ class _PluginTabViewState extends State<PluginTabView> {
     await _run;
   }
 
+  /// A request from the page: the tab's `act` on the same host with the same environment.
+  Future<PluginOutput> _act(PluginAction action) =>
+      SshExec.use(widget.host, (ssh) => runPluginAction(ssh, widget.item.plugin, widget.item.tab, widget.env, action))
+          .catchError((Object e) => PluginOutput(error: '$e'));
+
   void _open(String path) => widget.onOpenFile != null
       ? widget.onOpenFile!(context, path)
       : PanelPreviewHost.open(context, (_) => ArtifactViewer(path: path));
@@ -167,7 +229,7 @@ class _PluginTabViewState extends State<PluginTabView> {
         if (page != null) return pluginWebBuilder(context, PluginWeb(url: page));
         return _empty(text);
       case PluginRender.html:
-        return text.trim().isEmpty ? _empty(text) : pluginWebBuilder(context, PluginWeb(html: text));
+        return text.trim().isEmpty ? _empty(text) : pluginWebBuilder(context, PluginWeb(html: text, onAction: tab.act == null ? null : _act));
       case PluginRender.markdown:
         if (text.trim().isEmpty) return _empty(text);
         return RefreshIndicator(

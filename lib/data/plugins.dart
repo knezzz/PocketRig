@@ -24,7 +24,7 @@ const pluginOutputCap = 256 * 1024;
 
 @immutable
 class PluginTab {
-  const PluginTab({required this.id, required this.title, required this.on, required this.render, this.run, this.url});
+  const PluginTab({required this.id, required this.title, required this.on, required this.render, this.run, this.url, this.act});
   final String id, title;
   final Set<PluginScreen> on;
   final PluginRender render;
@@ -34,6 +34,48 @@ class PluginTab {
 
   /// For [PluginRender.url]: the page, with `{address}` for the host's address. Without [run] this is the whole tab.
   final String? url;
+
+  /// For [PluginRender.html]: a shell command the page can ask the app to run (see [PluginAction]), in the plugin's folder with
+  /// the tab's environment plus `PR_ACTION` and `PR_ARGS`. What it prints goes back to the page. Null: the page cannot ask.
+  final String? act;
+}
+
+/// Most bytes of `PR_ARGS` a page may send: a comment is at most 10 000 characters, and an environment value is not a file.
+const pluginActionArgsCap = 32 * 1024;
+
+/// A page's request to run its tab's [PluginTab.act]: `{"id": "…", "action": "<plain name>", "args": {…}}` posted to the
+/// `PocketRig` channel. [args] is the JSON text of the object, passed on as `PR_ARGS`.
+@immutable
+class PluginAction {
+  const PluginAction(this.id, this.name, this.args);
+  final String id, name, args;
+}
+
+/// A page's message, or null when it is not a request the app runs: not JSON, no id, a name that is not plain, args that are
+/// not an object or too long. The page is the plugin's own, but it is still checked: the name and args reach a shell.
+PluginAction? parsePluginAction(String message) {
+  if (message.length > pluginActionArgsCap + 1024) return null;
+  Object? j;
+  try {
+    j = jsonDecode(message);
+  } catch (_) {
+    return null;
+  }
+  if (j is! Map) return null;
+  final id = j['id'], name = j['action'], args = j['args'] ?? const {};
+  if (id is! String || id.isEmpty || id.length > 64) return null;
+  if (name is! String || !_idPattern.hasMatch(name)) return null;
+  if (args is! Map) return null;
+  final text = jsonEncode(args);
+  if (utf8.encode(text).length > pluginActionArgsCap) return null;
+  return PluginAction(id, name, text);
+}
+
+/// The JavaScript that hands [out] back to the page: `window.pocketRigReply({id, ok, text | error})`, when the page defines it.
+/// jsonEncode's output is a JavaScript literal, so nothing in [out] runs.
+String pluginActionReply(String id, PluginOutput out) {
+  final reply = jsonEncode({'id': id, 'ok': out.ok, if (out.ok) 'text': out.text else 'error': out.error});
+  return 'window.pocketRigReply && window.pocketRigReply($reply);';
 }
 
 /// A value the person types once in Settings (a token): the app writes it to a file on the host and the plugin reads it.
@@ -120,7 +162,10 @@ Plugin parsePlugin(String dir, String text, {bool checkFolder = true}) {
     final run = t['run'] is String && (t['run'] as String).trim().isNotEmpty ? t['run'] as String : null;
     final url = t['url'] is String && (t['url'] as String).trim().isNotEmpty ? t['url'] as String : null;
     if (run == null && !(render == PluginRender.url && url != null)) return broken('tab "$tid": run is missing');
-    tabs.add(PluginTab(id: tid, title: title.trim(), on: on, render: render, run: run, url: url));
+    final act = t['act'] is String && (t['act'] as String).trim().isNotEmpty ? t['act'] as String : null;
+    if (t['act'] != null && act == null) return broken('tab "$tid": act is not a command');
+    if (act != null && render != PluginRender.html) return broken('tab "$tid": act is only for html tabs');
+    tabs.add(PluginTab(id: tid, title: title.trim(), on: on, render: render, run: run, url: url, act: act));
   }
   String s(Object? v) => v is String ? v : '';
   PluginSecret? secret;
@@ -253,6 +298,15 @@ base64 <"\$d/e" | tr -d '\\n'
 echo
 cat "\$d/o"
 rm -rf "\$d"''')}';
+}
+
+/// Runs [action] with [tab]'s `act` over [ssh]: the tab's command frame (folder, PATH, limits, secret) with `PR_ACTION` and
+/// `PR_ARGS` added to [env]. A tab with no `act` is an error, never its `run`.
+Future<PluginOutput> runPluginAction(SshExec ssh, Plugin plugin, PluginTab tab, Map<String, String> env, PluginAction action) {
+  final act = tab.act;
+  if (act == null) return Future.value(const PluginOutput(error: 'This tab takes no actions.'));
+  final asAct = PluginTab(id: tab.id, title: tab.title, on: tab.on, render: tab.render, run: act);
+  return runPluginTab(ssh, plugin, asAct, {...env, 'PR_ACTION': action.name, 'PR_ARGS': action.args});
 }
 
 /// What a tab printed, or why it failed. [text] is stdout; [error] is set when the command failed (its stderr's last lines).
@@ -427,5 +481,6 @@ final pluginStore = PluginStore();
 /// What a plugin will do, in words for the confirm: each tab with where it shows, how, and the command it runs on the host.
 String pluginSummary(Plugin p) => [
       for (final t in p.tabs)
-        '${t.title} · ${t.on.map((s) => s.name).join(', ')} · ${t.render.name}\n  ${t.run != null ? 'runs: ${t.run}' : 'opens: ${t.url}'}',
+        '${t.title} · ${t.on.map((s) => s.name).join(', ')} · ${t.render.name}\n  ${t.run != null ? 'runs: ${t.run}' : 'opens: ${t.url}'}'
+            '${t.act != null ? '\n  on request from its page: ${t.act}' : ''}',
     ].join('\n');

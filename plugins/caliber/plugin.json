@@ -1,10 +1,10 @@
 {
   "id": "caliber",
   "name": "Caliber",
-  "description": "The repo's Caliber project: each PRD with status, tech specs, acceptance criteria and links. On a rig, the one PRD it matches. Read-only, from local files.",
-  "version": "5",
-  "secret": { "label": "Caliber token", "help": "Project token from the Connect tab in Caliber. Only read tools are ever called." },
+  "description": "The repo's Caliber project: each PRD with status, tech specs, plans, acceptance criteria and links; open any of them to read it and its comments, and comment, reply or resolve. On a rig, the one PRD it matches.",
+  "version": "6",
+  "secret": { "label": "Caliber token", "help": "Project token from the Connect tab in Caliber. Used to read specs and checks, and to post the comments, replies and resolves you make in the tab. Nothing else is ever sent." },
   "tabs": [
-    { "id": "specs", "title": "Caliber", "on": ["project", "agent", "rig"], "render": "html", "run": "node caliber.mjs" }
+    { "id": "specs", "title": "Caliber", "on": ["project", "agent", "rig"], "render": "html", "run": "node caliber.mjs", "act": "node caliber.mjs act" }
   ]
 }

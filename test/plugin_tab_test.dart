@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -133,5 +134,74 @@ void main() {
     expect(go('https://example.com/', stay: false), PluginNav.browser);
     expect(go('javascript:alert(1)', stay: false), PluginNav.block);
     expect(go('file:///etc/passwd', stay: false), PluginNav.block);
+  });
+
+  testWidgets('html with act: the page gets a request path that runs act on the host with the screen\'s values', (tester) async {
+    PluginWeb? seen;
+    const tab = PluginTab(id: 't', title: 'T', on: {PluginScreen.project}, render: PluginRender.html, run: 'node p.mjs', act: 'node p.mjs act');
+    final item = PluginTabRef(Plugin(id: 'demo', dir: '/p/demo', tabs: [tab]), tab);
+    final commands = <String>[];
+    SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+          commands.add(c);
+          return framed(c.contains('node p.mjs act') ? '{"threads":[]}' : '<p>page</p>');
+        });
+    addTearDown(() => SshExec.debugConnect = null);
+    pluginWebBuilder = (_, web) {
+      seen = web;
+      return const Text('WEB');
+    };
+    addTearDown(() => pluginWebBuilder = (context, web) => const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(body: PluginTabView(host: host, item: item, env: pluginEnv(host, PluginScreen.project, project: '/w'))),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(seen?.onAction, isNotNull);
+    final out = await tester.runAsync(() => seen!.onAction!(parsePluginAction('{"id":"r1","action":"doc","args":{"key":"k"}}')!));
+    expect(out!.text, '{"threads":[]}');
+    expect(commands.last, contains('PR_ACTION='));
+    expect(commands.last, contains('PR_ARGS='));
+    expect(commands.last, contains('PR_PROJECT='));
+  });
+
+  testWidgets('html without act: no request path', (tester) async {
+    PluginWeb? seen;
+    SshExec.debugConnect = (_) async => SshExec.fake((c) async => framed('<p>x</p>'));
+    addTearDown(() => SshExec.debugConnect = null);
+    pluginWebBuilder = (_, web) {
+      seen = web;
+      return const Text('WEB');
+    };
+    addTearDown(() => pluginWebBuilder = (context, web) => const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PluginTabView(host: host, item: ref(PluginRender.html), env: const {}))));
+    await tester.pump();
+    await tester.pump();
+    expect(seen?.html, '<p>x</p>');
+    expect(seen?.onAction, isNull);
+  });
+
+  test('a page message: answered with the output; nonsense with an id is told so; past the limit is busy', () async {
+    final inFlight = ValueNotifier(0);
+    final ok = await answerPluginMessage('{"id":"a","action":"doc"}', (a) async => PluginOutput(text: 'got ${a.name}'), inFlight);
+    expect(ok, contains('"id":"a","ok":true,"text":"got doc"'));
+    expect(await answerPluginMessage('{"id":"b","action":"rm -rf"}', (a) async => throw StateError('ran'), inFlight),
+        contains('"id":"b","ok":false,"error":"The app did not understand the request."'));
+    expect(await answerPluginMessage('junk', (a) async => throw StateError('ran'), inFlight), isNull);
+    expect(await answerPluginMessage('{"id":"c","action":"doc"}', (a) async => throw StateError('boom'), inFlight), contains('"ok":false'));
+    expect(inFlight.value, 0);
+    final gate = Completer<void>();
+    final running = [
+      for (var i = 0; i < pluginActionsInFlight; i++)
+        answerPluginMessage('{"id":"r$i","action":"doc"}', (a) async {
+          await gate.future;
+          return const PluginOutput(text: 'x');
+        }, inFlight)
+    ];
+    expect(inFlight.value, pluginActionsInFlight);
+    expect(await answerPluginMessage('{"id":"z","action":"doc"}', (a) async => const PluginOutput(), inFlight), contains('Busy, try again.'));
+    gate.complete();
+    await Future.wait(running);
+    expect(inFlight.value, 0);
   });
 }

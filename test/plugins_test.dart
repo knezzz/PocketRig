@@ -91,6 +91,66 @@ void main() {
     });
   });
 
+  group('page requests (act)', () {
+    test('act is an html tab\'s command; elsewhere or not a command the plugin is broken', () {
+      final ok = parsePlugin('/p/demo', _manifest(tabs: [_tab(render: 'html')..['act'] = 'node x.mjs act']));
+      expect(ok.broken, isFalse, reason: ok.problem);
+      expect(ok.tabs.single.act, 'node x.mjs act');
+      expect(parsePlugin('/p/demo', _manifest(tabs: [_tab()])).tabs.single.act, isNull);
+      expect(parsePlugin('/p/demo', _manifest(tabs: [_tab(render: 'markdown')..['act'] = 'x'])).problem, 'tab "main": act is only for html tabs');
+      expect(parsePlugin('/p/demo', _manifest(tabs: [_tab(render: 'html')..['act'] = 3])).problem, 'tab "main": act is not a command');
+      expect(pluginSummary(ok), contains('on request from its page: node x.mjs act'));
+    });
+
+    test('a page message is a request only with an id, a plain name and an object of args under the cap', () {
+      final a = parsePluginAction('{"id":"r1","action":"comment","args":{"key":"k","body":"hi"}}')!;
+      expect([a.id, a.name, jsonDecode(a.args)], ['r1', 'comment', {'key': 'k', 'body': 'hi'}]);
+      expect(parsePluginAction('{"id":"r1","action":"doc"}')!.args, '{}');
+      for (final bad in [
+        'not json',
+        '[]',
+        '{"action":"doc"}',
+        '{"id":"","action":"doc"}',
+        '{"id":"r1","action":"Doc; rm -rf ~"}',
+        '{"id":"r1","action":"doc","args":[1]}',
+        '{"id":"r1","action":"doc","args":"x"}',
+        jsonEncode({'id': 'r1', 'action': 'doc', 'args': {'b': 'x' * (pluginActionArgsCap + 1)}}),
+        jsonEncode({'id': 'x' * 65, 'action': 'doc'}),
+      ]) {
+        expect(parsePluginAction(bad), isNull, reason: bad);
+      }
+    });
+
+    test('the reply is a JavaScript call with the output as data', () {
+      const evil = '</script>"); alert(1); ("';
+      final js = pluginActionReply('r1', const PluginOutput(text: evil));
+      expect(js, startsWith('window.pocketRigReply && window.pocketRigReply({'));
+      expect(js, endsWith('});'));
+      final arg = js.substring(js.indexOf('(', js.indexOf('&&')) + 1, js.length - 2);
+      expect(jsonDecode(arg), {'id': 'r1', 'ok': true, 'text': evil});
+      expect(jsonDecode(pluginActionReply('r2', const PluginOutput(error: 'No'))
+          .replaceFirst('window.pocketRigReply && window.pocketRigReply(', '')
+          .replaceFirst(RegExp(r'\);$'), '')), {'id': 'r2', 'ok': false, 'error': 'No'});
+    });
+
+    test('runs the tab\'s act, never its run, with PR_ACTION and PR_ARGS beside the screen\'s values', () async {
+      final tmp = Directory.systemTemp.createTempSync('pr-act');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      const tab = PluginTab(
+          id: 't', title: 'T', on: {PluginScreen.project}, render: PluginRender.html, run: 'echo RUN', act: r'printf "%s|%s|%s" "$PR_ACTION" "$PR_ARGS" "$PR_SCREEN"');
+      final plugin = Plugin(id: 'demo', dir: tmp.path, tabs: const [tab]);
+      final action = parsePluginAction(jsonEncode({'id': 'r', 'action': 'reply', 'args': {'body': "it's \$(touch pwned) `x`"}}))!;
+      final out = await runPluginAction(
+          SshExec.fake((c) async => (await Process.run('sh', ['-c', c])).stdout as String), plugin, tab, pluginEnv(host, PluginScreen.project), action);
+      expect(out.ok, isTrue, reason: out.error);
+      expect(out.text, 'reply|{"body":"it\'s \$(touch pwned) `x`"}|project');
+      expect(File('${tmp.path}/pwned').existsSync(), isFalse);
+      const noAct = PluginTab(id: 't', title: 'T', on: {PluginScreen.project}, render: PluginRender.html, run: 'echo RUN');
+      final none = await runPluginAction(SshExec.fake((c) async => throw StateError('not run')), plugin, noAct, const {}, action);
+      expect(none.error, 'This tab takes no actions.');
+    });
+  });
+
   group('running a tab', () {
     final tmp = Directory.systemTemp.createTempSync('pr-plugin');
     tearDownAll(() => tmp.deleteSync(recursive: true));

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/project_files.dart' show ProjectFilesScreen;
 import 'package:pocket_rig/ui/project_screen.dart';
@@ -30,26 +31,29 @@ Future<void> _open(WidgetTester tester, {String path = app, bool loose = false})
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// The page's own vertical list (the tab strip above it scrolls sideways).
+final _list = find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first;
+
 Future<void> _close(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 5));
 }
 
 Future<void> _tab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text(label)));
+  await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text(label)));
   await tester.pump();
 }
 
 /// Scrolls the project's one list until [f] is built and on screen.
 Future<void> _show(WidgetTester tester, Finder f) async {
-  await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(f, 200, scrollable: _list);
   await tester.pump();
 }
 
 void main() {
   testWidgets('each tab shows its own section and bottom bar', (tester) async {
     await _open(tester);
-    expect(find.byType(Segmented<int>), findsOneWidget);
+    expect(find.byType(TabStrip<int>), findsOneWidget);
     expect(find.textContaining('2 worktrees'), findsOneWidget, reason: 'the header counts the worktrees');
     // Overview: needs you, and Files as one row; no sections of the other tabs.
     expect(find.text('NEEDS YOU · 2'), findsOneWidget);
@@ -74,11 +78,11 @@ void main() {
     await _show(tester, find.text('Worktrees ›'));
     await tester.tap(find.text('Worktrees ›'));
     await tester.pump();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000)); // the list keeps its offset
+    await tester.drag(_list, const Offset(0, 3000)); // the list keeps its offset
     await tester.pump();
     expect(find.text('BY WORKTREE'), findsOneWidget, reason: 'the Code jump opens the Worktrees tab');
     await _tab(tester, 'Overview');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.drag(_list, const Offset(0, 2000));
     await tester.pump();
     await tester.tap(find.text('All agents ›'));
     await tester.pump();

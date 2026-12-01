@@ -81,6 +81,7 @@ List<Widget> rigBarActions(
 
   return [
     if (wide) ...[
+      // New, Rig details and the ⋯ are the bar on every view; Message all, Room and Reminders are in the ⋯ menu.
       ...rigHeaderButtons(context, set),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage),
     ],
@@ -115,8 +116,9 @@ class RigBar extends StatelessWidget {
       titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
       title: rigTitle(context, rig),
       showBack: showBack,
-      // The same line as the rig page's, under the title.
-      bottom: RigSubLine(rig: rig, seats: seats, projectName: projectName),
+      dense: true,
+      // The same line as the rig page's, right under the title.
+      subtitle: RigSubLine(rig: rig, seats: seats, projectName: projectName, tight: true),
       actions: rigBarActions(context,
           rig: rig, seats: seats, projectName: projectName, wide: true, onDeleted: () => Navigator.of(context).maybePop()),
     );

@@ -68,11 +68,11 @@ void main() {
     expect(find.byType(TerminalScreen), findsOneWidget);
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(RigChatPager), findsOneWidget, reason: 'round $i: the chat');
-      await tester.tap(find.bySemanticsLabel('Terminal').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to terminal').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(TerminalScreen), findsOneWidget, reason: 'round $i: the terminal');
@@ -80,7 +80,7 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets('phone: chips under the terminal count files, images and artifacts and opens a sheet with a tab each; it is hidden when all are empty',
+  testWidgets('phone: chips under the terminal count files and images and opens a sheet with a tab each; it is hidden when all are empty',
       (tester) async {
     agentPanelsFile = () async => null;
     final now = DateTime.now();
@@ -89,11 +89,10 @@ void main() {
       RigMedia('file', '/w/c.dart', null, now, key),
       RigMedia('image', '/w/b.png', null, now, key),
       RigMedia('image', '/w/a.png', null, now, key),
-      RigMedia('file', '/w/notes.md', null, now, key),
     ]);
     addTearDown(() => chatCache = null);
     await _pump(tester, ChatScreen(rigName: 'conveyor', seat: lead));
-    expect(find.byType(SessionPill), findsNWidgets(3), reason: 'the chat\'s chips, one per kind');
+    expect(find.byType(SessionPill), findsNWidgets(2), reason: 'the chat\'s chips, one per kind');
     expect(find.text('1 file'), findsOneWidget);
     expect(tester.getRect(find.byType(PanelsStrip)).bottom - tester.getRect(find.byType(SessionPills)).bottom, 8,
         reason: 'the Terminal\'s chips stand 8 above its keys, which are the same fill');
@@ -103,11 +102,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Files 1'), findsOneWidget);
     expect(find.text('Images 2'), findsOneWidget);
-    expect(find.text('Artifacts 1'), findsOneWidget);
+    expect(find.text('Artifacts 1'), findsNothing);
     expect(find.text('c.dart'), findsOneWidget, reason: 'the Files tab first');
-    await tester.tap(find.text('Artifacts 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('notes.md'), findsOneWidget);
     await _end(tester);
 
     final first = chatCache;
@@ -141,17 +137,17 @@ void main() {
             reason: where);
       }
 
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(RigChatPager), findsOneWidget);
       quiet(find.byType(RigChatPager), 'terminal to chat');
-      await tester.tap(find.bySemanticsLabel('Terminal').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to terminal').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(TerminalScreen), findsOneWidget);
       quiet(find.byType(TerminalScreen), 'chat to terminal');
-      await tester.tap(find.bySemanticsLabel('Chat').first, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Switch to chat').first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(RigChatPager), findsOneWidget);

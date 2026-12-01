@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-/// A published artifact's link, in an Artifact tool result or the text around it.
-final artifactUrl = RegExp(r'https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+');
-
 /// Claude Code's session log (`~/.claude/projects/<slug>/<session>.jsonl`)
 /// turned into chat items. One JSON object per line; an assistant turn is
 /// spread over several lines that share `message.id`, one content block per
@@ -180,18 +177,6 @@ class ChatTranscript {
   }
 
   static final _prUrl = RegExp(r'https://github\.com/[\w.-]+/[\w.-]+/pull/\d+');
-
-  /// Pages the Artifact tool published: the file it sent, and its claude.ai link.
-  List<(String file, Uri url)> get publishedArtifacts {
-    final out = <String, String>{};
-    for (final c in items.whereType<ToolCall>()) {
-      final url = c.name == 'Artifact' && !c.isError ? artifactUrl.firstMatch(c.result ?? '')?.group(0) : null;
-      if (url == null) continue;
-      out.remove(url);
-      out[url] = (c.input['file_path'] as String?)?.split('/').last ?? 'Artifact';
-    }
-    return [for (final e in out.entries) (e.value, Uri.parse(e.key))];
-  }
 
   /// Pull requests this session opened with `gh pr create`, from the link it printed.
   List<Uri> get openedPrs => {

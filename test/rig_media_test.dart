@@ -67,15 +67,13 @@ void main() {
     await open(tester, [
       m('file', '/w/docs/retry-design.md', null),
       m('image', '/w/shots/after.png', null),
-      m('artifact', 'https://claude.ai/artifact/abc', 'Retry report'),
     ]);
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
 
     expect(cache.asked, 'h1/r-conveyor');
     expect(find.text('after.png'), findsOneWidget);
-    expect(find.text('Retry report'), findsOneWidget);
-    final y = [for (final t in ['retry-design.md', 'after.png', 'Retry report']) tester.getTopLeft(find.text(t)).dy];
+    final y = [for (final t in ['retry-design.md', 'after.png']) tester.getTopLeft(find.text(t)).dy];
     expect(y, [...y]..sort());
 
     await tester.ensureVisible(find.text('retry-design.md'));

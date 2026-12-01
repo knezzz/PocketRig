@@ -382,6 +382,35 @@ class SshExec {
     return utf8.decode(out, allowMalformed: true);
   }
 
+  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. Not logged: the log shows only [command].
+  /// Tests read what a fake was given from [fakeInput].
+  Future<String> runWithInput(String command, String input) async {
+    if (_fake != null) {
+      fakeInput = input;
+      return _fake(command);
+    }
+    return SshLog.instance.track(_host!, command, () => _watched(() async {
+          if (_local) {
+            final p = await Process.start(Platform.environment['SHELL'] ?? '/bin/zsh', ['-c', command]);
+            unawaited(p.stderr.drain<void>());
+            p.stdin.write(input);
+            await p.stdin.close();
+            final out = await p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
+            await p.exitCode;
+            return out;
+          }
+          final session = await _client!.execute(command);
+          unawaited(session.stderr.drain<void>());
+          session.stdin.add(utf8.encode(input));
+          await session.stdin.close();
+          final out = await session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join();
+          return out;
+        }), show: (s) => s);
+  }
+
+  @visibleForTesting
+  String? fakeInput;
+
   /// Runs [command] in the user's login shell, for PATH from the login files
   /// (Homebrew's git, gh and tmux on macOS). It isn't interactive, so anything
   /// added to PATH only in .zshrc is missing, so Homebrew's folders are

@@ -28,13 +28,13 @@ void main() {
     tester.view.physicalSize = const Size(390, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    const labels = ['Files 3', 'Images 12', 'Artifacts 2', 'Subagents 0', 'Shells 0'];
+    const labels = ['Files 3', 'Images 12', 'Subagents 0', 'Shells 0'];
     await tester.pumpWidget(MaterialApp(
       theme: buildTheme(Tokens.light, Brightness.light),
       home: Scaffold(
         body: Padding(
           padding: const EdgeInsets.all(12),
-          child: Segmented<int>(values: const [0, 1, 2, 3, 4], labels: labels, selected: 0, onChanged: (_) {}),
+          child: Segmented<int>(values: const [0, 1, 2, 3], labels: labels, selected: 0, onChanged: (_) {}),
         ),
       ),
     ));

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// Plain text tabs on a hairline, the selected one in ink with an underline: the rig page's views and the agent
-/// panel's Info / Files / Images / Artifacts. Scrolls sideways when the tabs don't fit.
+/// panel's Info / Files / Images. Scrolls sideways when the tabs don't fit.
 class TabStrip<T> extends StatefulWidget {
   const TabStrip({
     super.key,
@@ -13,6 +13,7 @@ class TabStrip<T> extends StatefulWidget {
     required this.onChanged,
     this.semanticLabel,
     this.flush = false,
+    this.hairline = true,
   });
 
   final List<T> values;
@@ -23,6 +24,9 @@ class TabStrip<T> extends StatefulWidget {
 
   /// The first tab has no padding before its label, so the label (and its underline) start at the page's margin.
   final bool flush;
+
+  /// False under a [PageHeader.endsWithTabs]: the header's border is the line.
+  final bool hairline;
 
   static const height = 40.0;
 
@@ -109,7 +113,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
       label: widget.semanticLabel,
       container: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
+        decoration: BoxDecoration(border: widget.hairline ? Border(bottom: BorderSide(color: k.divider)) : null),
         child: SizedBox(
           height: TabStrip.height,
           child: Stack(children: [

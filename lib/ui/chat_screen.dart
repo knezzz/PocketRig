@@ -758,7 +758,7 @@ class _ChatPageState extends State<ChatPage> {
         Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
         if (_sessionPills() case final pills?) pills
         // The agent's files and images, a tap from the sheet or the Mac's dock (nothing when it has none). Not under the pills: they say the same.
-        else PanelsStrip(seat: _seat),
+        else if (!isDesktop) PanelsStrip(seat: _seat), // the Mac's dock has these tabs
         canRestartInTmux(_seat)
               ? RestartBar(onRestart: () => confirmRestartInTmux(context, _seat))
               : permission

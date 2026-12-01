@@ -169,6 +169,8 @@ class PageHeader extends StatelessWidget {
     this.titleIcon,
     this.large = false,
     this.compact = false,
+    this.dense = false,
+    this.endsWithTabs = false,
     this.back,
     this.inColumn = false,
     this.showBack = true,
@@ -190,6 +192,12 @@ class PageHeader extends StatelessWidget {
   /// 16 px title (chat and terminal, where the bar carries more).
   final bool compact;
 
+  /// A short bar for a desktop view that sits over another header (the rig's, over an agent's): 16 px title, 36dp row, little padding.
+  final bool dense;
+
+  /// [bottom] ends with a [TabStrip] (hairline off): no padding under it, so its underline sits on the header's border.
+  final bool endsWithTabs;
+
   /// Overrides the back button; null shows it when the route can pop.
   final VoidCallback? back;
 
@@ -208,7 +216,7 @@ class PageHeader extends StatelessWidget {
     final panelRoot = isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName;
     final canPop = showBack && (back != null || (!large && !panelRoot && Navigator.of(context).canPop()));
     final menu = canPop ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
-    final titleStyle = large ? t.displaySmall : (compact ? t.titleMedium : t.headlineSmall);
+    final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     return LayoutBuilder(builder: (context, box) {
@@ -227,7 +235,7 @@ class PageHeader extends StatelessWidget {
       color: k.ground,
       child: Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(side, (large ? 12 : 4) + topGap, side, large ? 12 : (compact ? 8 : 12)),
+        padding: EdgeInsets.fromLTRB(side, (large ? 12 : (dense ? 0 : 4)) + topGap, side, endsWithTabs ? 0 : large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
         child: SafeArea(
           bottom: false,
           child: _headerColumn(
@@ -237,7 +245,7 @@ class PageHeader extends StatelessWidget {
             // an action (the Projects +) is there.
             ConstrainedBox(
               // On the Mac every page's title row is 48dp, so the titles sit at one y whatever buttons share the line.
-              constraints: BoxConstraints(minHeight: large || isDesktop ? 48 : 0),
+              constraints: BoxConstraints(minHeight: dense ? 36 : (large || isDesktop ? 48 : 0)),
               child: Row(children: [
                 if (menu != null)
                   ValueListenableBuilder<int>(

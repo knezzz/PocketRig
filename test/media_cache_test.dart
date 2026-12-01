@@ -78,7 +78,7 @@ void main() {
   });
 
   group('media index', () {
-    test('files written, images mentioned and artifacts published are indexed from full lines', () async {
+    test('files written and images mentioned are indexed from full lines; an Artifact call is not', () async {
       final c = memory();
       addTearDown(c.close);
       await c.restart('h', 'r1/lead', '/a');
@@ -90,23 +90,11 @@ void main() {
         toolResult('a', 'Published https://claude.ai/artifact/abc-123', at: t1),
       ]);
       final got = {for (final m in await media(c)) m.kind: m};
-      expect(got.keys, containsAll(['file', 'image', 'video', 'artifact']));
+      expect(got.keys, containsAll(['file', 'image', 'video']));
+      expect(got.keys, isNot(contains('artifact')), reason: 'Artifacts is a plugin now');
       expect(got['file']!.ref, '/w/notes.md');
       expect(got['image']!.ref, '/w/out/chart.png');
       expect(got['video']!.ref, '/w/clip.mp4');
-      expect(got['artifact']!.ref, 'https://claude.ai/artifact/abc-123');
-      expect(got['artifact']!.name, 'page.html');
-      expect((await media(c)).first.kind, 'artifact', reason: 'newest touch first');
-    });
-
-    test('an artifact whose result arrives in a later batch still gets its link', () async {
-      final c = memory();
-      addTearDown(c.close);
-      await c.restart('h', 'r1/lead', '/a');
-      await c.append('h', 'r1/lead', '/a', 0, 1, false, [toolUse('a', 'Artifact', {'file_path': '/w/p.html'})]);
-      expect(await media(c), isEmpty, reason: 'no link yet');
-      await c.append('h', 'r1/lead', '/a', 1, 2, false, [toolResult('a', 'https://claude.ai/artifact/zzz')]);
-      expect((await media(c)).single.ref, 'https://claude.ai/artifact/zzz');
     });
 
     test('a failed call is not listed, even when its error arrives in a later batch', () async {

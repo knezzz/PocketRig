@@ -1,8 +1,7 @@
 import 'transcript.dart';
 
-/// One image, video, file or artifact a chat made or mentions.
-/// [kind] is `image | video | file | artifact`; [ref] is the host path, or the
-/// claude.ai URL for an artifact ('' until its result arrives). [at] is the
+/// One image, video or file a chat made or mentions.
+/// [kind] is `image | video | file`; [ref] is the host path. [at] is the
 /// log line's time in ms since epoch.
 typedef MediaHit = ({String kind, String ref, String? name, String? toolId, int at});
 
@@ -11,7 +10,6 @@ typedef MediaHit = ({String kind, String ref, String? name, String? toolId, int 
 typedef LogIndex = ({
   List<MediaHit> hits,
   Set<String> errorIds,
-  Map<String, String> artifactUrls,
 });
 
 /// Reads media out of the full lines, before they are slimmed, so clipping
@@ -19,7 +17,6 @@ typedef LogIndex = ({
 LogIndex indexLogLines(List<String> lines) {
   final hits = <MediaHit>[];
   final errorIds = <String>{};
-  final artifactUrls = <String, String>{};
   for (final line in lines) {
     // A line whose fields have unexpected types is skipped, not fatal to the batch.
     try {
@@ -49,9 +46,6 @@ LogIndex indexLogLines(List<String> lines) {
             if (call.writtenPath case final p?) {
               if (!isImagePath(p) && !isVideoPath(p)) add('file', p, toolId: id);
             }
-            if (call.name == 'Artifact') {
-              add('artifact', '', name: (input['file_path'] as String?)?.split('/').last ?? 'Artifact', toolId: id);
-            }
             for (final s in toolInputStrings(input)) {
               addMedia(s, id);
             }
@@ -62,22 +56,19 @@ LogIndex indexLogLines(List<String> lines) {
               if (id != null) errorIds.add(id);
               continue;
             }
-            final url = artifactUrl.firstMatch(text)?.group(0);
-            if (id != null && url != null) artifactUrls[id] = url;
             // Like prose, not a tool's own: output (ls, git status) lists files the agent never looked at.
             addMedia(text, null);
         }
       }
     } catch (_) {}
   }
-  return (hits: hits, errorIds: errorIds, artifactUrls: artifactUrls);
+  return (hits: hits, errorIds: errorIds);
 }
 
 /// [a] then [b], as if their lines had been indexed together.
 LogIndex mergeLogIndex(LogIndex a, LogIndex b) => (
       hits: [...a.hits, ...b.hits],
       errorIds: {...a.errorIds, ...b.errorIds},
-      artifactUrls: {...a.artifactUrls, ...b.artifactUrls},
     );
 
 /// For `compute`: slim the lines for storage and index the media in them.

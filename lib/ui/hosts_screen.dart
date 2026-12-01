@@ -163,10 +163,10 @@ class _AppSection extends StatelessWidget {
   const _AppSection();
 
   /// One pick-one sheet for each setting here: [title], the options as (value, label), the current one checked.
-  Future<T?> _pick<T>(BuildContext context, String title, T current, List<(T, String)> options) => showModalBottomSheet<T>(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => OptionSheet<T>(title: title, current: current, options: [for (final (v, l) in options) (v, l, null)]),
+  Future<T?> _pick<T>(BuildContext context, String title, T current, List<(T, String)> options) => showDialogOrSheet<T>(
+        context,
+        dialogTop: 20,
+        child: OptionSheet<T>(title: title, current: current, options: [for (final (v, l) in options) (v, l, null)]),
       );
 
   Future<void> _pickAppearance(BuildContext context) async {

@@ -156,6 +156,26 @@ void main() {
       expect(bar.value, isNull);
     });
 
+    testWidgets('the send guard: a dialog on the Mac; the barrier is Cancel (it never sends), Send anyway sends, Enter takes the filled choice',
+        (tester) async {
+      final seat = seatFromFixture('r-conveyor', 'lead');
+      final no = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(no.value, SendGuard.cancel, reason: 'dismissing never sends');
+
+      final send = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      await tester.tap(find.text('Send anyway'));
+      await tester.pumpAndSettle();
+      expect(send.value, SendGuard.send);
+
+      final enterIt = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      await enter(tester);
+      expect(enterIt.value, SendGuard.answer, reason: 'Enter takes the filled choice, which never sends');
+    });
+
     testWidgets('the phone keeps the sheet', (tester) async {
       await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'), desktop: false);
       expect(find.byType(BottomSheet), findsOneWidget);

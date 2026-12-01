@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/ui/project_actions.dart' show newWorktree;
+import 'package:pocket_rig/ui/theme.dart' show kDialogWidth;
 import 'package:pocket_rig/data/new_worktree.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -165,5 +168,35 @@ void main() {
     expect(page.name, 'fix-new-thing', reason: 'its own page, by the folder name');
     expect(page.host, homelab);
     await close(tester);
+  });
+
+  testWidgets('on the Mac New worktree is the 520 dialog, not a bottom sheet; dismissing it creates nothing', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
+    addTearDown(() => SshExec.debugConnect = null);
+    var changed = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: phone(
+            store,
+            Builder(
+                builder: (context) => Scaffold(
+                    body: Center(child: FilledButton(onPressed: () => newWorktree(context, homelab, app, () => changed++), child: const Text('open'))))),
+            root: true)));
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(NewWorktreeSheet), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, kDialogWidth);
+    await tester.tapAt(const Offset(5, 5)); // the barrier
+    await tester.pumpAndSettle();
+    expect(find.byType(NewWorktreeSheet), findsNothing);
+    expect(changed, 0, reason: 'dismissed: nothing was created');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

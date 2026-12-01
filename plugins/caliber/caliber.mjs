@@ -179,7 +179,7 @@ a{color:var(--accent);text-decoration:none}a:active{text-decoration:underline}
 font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .grp+.grp{margin-top:18px}
 .row{border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))}
-.row.w-met{--wash:var(--added)}.row.w-violated{--wash:var(--removed)}.row.w-partial{--wash:var(--amber)}
+.row.w-met{--wash:var(--added)}.row.w-violated{--wash:var(--removed)}.row.w-partial{--wash:var(--amber)}.row.w-blue{--wash:var(--blue)}
 /* small text on a washed ground: one step stronger, so accent / red / green text stays at 4.5:1 or more (checked on all three washes, both themes) */
 .row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181);--amber:light-dark(#8A6200,#E5C07B)}
 .row[class*=" w-"] .cap{--amber:light-dark(#8A6200,#E5C07B)}
@@ -425,6 +425,8 @@ const verdictCountsRow = (c) => [nz(c.verdicts.met, 'met'), nz(c.verdicts.violat
 /** The check's state in words, for the score cell and the phone's meta line: red when any AC is violated, amber when any is missing or unclear. */
 const stateText = (c) => (!c ? null : c.verdicts.violated ? { cls: 'bad', text: `${c.verdicts.violated} violated` } : c.verdicts.missing + c.verdicts.unclear ? { cls: 'amb', text: [c.verdicts.missing && `${c.verdicts.missing} missing`, c.verdicts.unclear && `${c.verdicts.unclear} unclear`].filter(Boolean).join(' · ') } : null);
 /** The row's wash, like a terminal's: red when any AC is violated, amber when any is missing or unclear, green when all are met; none when unchecked. */
+/** Without a check: the spec's delivery, in_progress amber, implemented and deployed blue, verified green, not started plain. */
+const deliveryWash = (d) => ({ in_progress: ' w-partial', implemented: ' w-blue', deployed: ' w-blue', verified: ' w-met' })[d] ?? '';
 const washOf = (c) => (!c ? '' : c.verdicts.violated > 0 ? ' w-violated' : c.verdicts.missing + c.verdicts.unclear > 0 ? ' w-partial' : ' w-met');
 
 /**
@@ -503,7 +505,7 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
   const remote = item.remote ? ' · <span class="remote">not in the repo yet</span>' : '';
   const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${remote}${ss ? ` <span class="st">· <span class="${ss.cls}">${ss.text}</span></span>` : ''}`;
-  return `<details class="row${washOf(c)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${acs.length && !expanded ? `<span class="mini" aria-hidden="true">${mini.join('')}</span>` : ''}<span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
+  return `<details class="row${washOf(c) || deliveryWash(st.delivery)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${acs.length && !expanded ? `<span class="mini" aria-hidden="true">${mini.join('')}</span>` : ''}<span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
 }
 
 /** The document viewer's code, for pages the app gives its bridge (window.PocketRig); without it the page is as before. */
@@ -2148,7 +2150,19 @@ detached
     lacks(out, 'class="row w-'); // fallback from findings: plain
     has(agent(c1), 'class="row w-violated" open'); has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 0, unclear: 0, elsewhere: 3 }, unmet: [], elsewhere: [] }))), 'class="row w-met" open');
     has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 1, unclear: 0, elsewhere: 0 }, unmet: [{ id: 'AC-3', status: 'missing' }], elsewhere: [] }))), 'class="row w-partial" open');
-    has(CSS, 'color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))');
+    has(CSS, 'color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))', '.row.w-blue{--wash:var(--blue)}');
+    // no check: washed by delivery (the check wins when there is one)
+    const byDelivery = (d, extra = {}) => agent(null, { specs: { five: { status: 'approved', version: 4, approved_version: 4, delivery: d } }, ...extra });
+    for (const [d, w] of [['not_started', ''], ['in_progress', ' w-partial'], ['implemented', ' w-blue'], ['deployed', ' w-blue'], ['verified', ' w-met']]) {
+      out = byDelivery(d);
+      if (w) has(out, `class="row${w}" open`); else lacks(out, 'class="row w-');
+    }
+    lacks(agent(null), 'class="row w-'); // no delivery known, no check: plain
+    has(agent(c1, { specs: { five: { delivery: 'verified' } } }), 'class="row w-violated" open'); // check says violated, delivery says verified: the check wins
+    has(agent(conformanceOf(conf({ verdicts: { met: 6, violated: 0, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [], elsewhere: [] })), { specs: { five: { delivery: 'in_progress' } } }), 'class="row w-met" open'); // all met, delivery in progress: the check wins
+    has(agent(conformanceOf(conf({ state: 'missing' })), { specs: { five: { delivery: 'implemented' } } }), 'class="row w-blue" open'); // a check with no usable verdicts is no check
+    out = render({ dir, branch: 'x', status: { specs: { 'pop-ups': { delivery: 'verified' }, catalogues: { delivery: 'in_progress' } } } });
+    has(out, 'class="row w-met"', 'class="row w-partial"');
     // state in words next to the colour: red rows "N violated" (score cell, phone meta), amber rows "N missing · M unclear" (no score), green rows the score; blanks, not dashes
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
     has(out, '<span class="score">50 · <span class="bad">1 violated</span></span>', '<span class="st">· <span class="bad">1 violated</span></span>');

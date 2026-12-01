@@ -14,7 +14,7 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   link is stretched over the row); the chevron only folds it. Briefs and plans are the same row without a fold.
 - **Wash:** a row (and its unfolded body) is washed by its check, like a terminal by its state: the state colour at 8% over
   the ground; red when any AC is violated, amber when any is missing or unclear, green when all are met, plain when
-  unchecked or only worked out from findings; stale verdicts still tint. On a wash the small accent, red and green text takes
+  stale verdicts still tint. A row with no usable check is washed by its delivery instead: not started plain, in progress amber, implemented and deployed blue, verified green (the check always wins when there is one). On a wash the small accent, red and green text takes
   a stronger step so it stays at 4.5:1 or more.
 - **Unfolded:** TECH, WORK and CHECK rows from one left edge, hairlines only: tech doc and its status, per branch the
   branch (first, never wraps), age and PR (the rig is in the row above), the PR's check label ("Checked", same wording as the rig

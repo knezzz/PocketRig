@@ -30,6 +30,7 @@ import 'rig/seats_tab.dart' show seatTask;
 import 'chat_screen.dart' show seatScreen;
 import 'shells_screen.dart';
 import 'status_shape.dart';
+import 'action_rows.dart' show showActionRows;
 import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
@@ -184,20 +185,18 @@ class _RigsHomeState extends State<RigsHome> {
               title: 'Rigs',
               actions: [
                 if (store.hosts.length > 1)
-                  PopupMenuButton<String?>(
-                    tooltip: 'Show rigs of',
-                    initialValue: _host,
-                    onSelected: (v) => setState(() => _host = v),
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: null, child: Text('All hosts')),
-                      for (final h in store.hosts) PopupMenuItem(value: h.id, child: Text(h.name)),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-                      child: Text(
-                          '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
-                          style: mono(context, size: 12, color: k.muted)),
+                  Tooltip(
+                    message: 'Show rigs of',
+                    child: PillButton(
+                      '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
+                      onPressed: () => showActionRows(context, 'Show rigs of', (
+                        items: [
+                          (_host == null ? Icons.check : Icons.dns_outlined, 'All hosts', null, () => setState(() => _host = null)),
+                          for (final h in store.hosts)
+                            (_host == h.id ? Icons.check : Icons.dns_outlined, h.name, null, () => setState(() => _host = h.id)),
+                        ],
+                        danger: const [],
+                      )),
                     ),
                   ),
                 IconButton(tooltip: 'New…', onPressed: () => showNew(context), icon: const Icon(Icons.add)),

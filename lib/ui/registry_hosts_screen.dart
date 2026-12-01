@@ -120,7 +120,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
   }
 
   Future<void> _form({RegistryHost? edit}) async {
-    final r = await showDialog<_Entry>(context: context, builder: (_) => _EntryDialog(edit: edit));
+    final r = await showDialogOrSheet<_Entry>(context, child: _EntryDialog(edit: edit));
     if (r == null) return;
     await _do(() => edit == null
         ? _rig.add(
@@ -138,7 +138,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
   /// Starts pairing and returns at once: it waits for approval in the
   /// background, and a toast says how it went, here or wherever you are.
   Future<void> _pair() async {
-    final r = await showDialog<(String, String)>(context: context, builder: (_) => const _PairDialog());
+    final r = await showDialogOrSheet<(String, String)>(context, child: const _PairDialog());
     if (r == null || !mounted) return;
     final (address, id) = r;
     final messenger = ScaffoldMessenger.of(context);
@@ -169,14 +169,15 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
   Future<void> _doctor(RegistryHost h) async {
     final out = await _runDoctor(h);
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (c) => EnterConfirms(
-        onEnter: () => Navigator.pop(c),
-        child: AlertDialog(
-          title: Text('Doctor: ${h.id}'),
-          content: SingleChildScrollView(child: SelectableText(out, style: mono(context, size: 12))),
-          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+    await showDialogOrSheet<void>(
+      context,
+      maxHeight: 640,
+      child: EnterConfirms(
+        onEnter: () => Navigator.pop(context),
+        child: _FormSheet(
+          title: 'Doctor: ${h.id}',
+          cancel: 'Close',
+          children: [SelectableText(out, style: mono(context, size: 12))],
         ),
       ),
     );
@@ -244,7 +245,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
                 Panel(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -368,10 +369,13 @@ class _EntryDialogState extends State<_EntryDialog> {
   Widget build(BuildContext context) {
     final editing = widget.edit != null;
     final ssh = _transport == 'ssh';
-    return AlertDialog(
-      title: Text(editing ? 'Edit ${widget.edit!.id}' : 'Add a host'),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+    return ListenableBuilder(
+      listenable: _id,
+      builder: (context, _) => _FormSheet(
+        title: editing ? 'Edit ${widget.edit!.id}' : 'Add a host',
+        action: editing ? 'Save' : 'Add',
+        onAction: _id.text.trim().isEmpty ? null : _submit,
+        children: [
           if (!editing)
             SegmentedButton<String>(
               segments: const [ButtonSegment(value: 'ssh', label: Text('SSH')), ButtonSegment(value: 'http', label: Text('HTTP'))],
@@ -388,18 +392,8 @@ class _EntryDialogState extends State<_EntryDialog> {
             ],
           ],
           _field(_notes, 'Notes (optional)'),
-        ]),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ListenableBuilder(
-          listenable: _id,
-          builder: (context, _) => TextButton(
-            onPressed: _id.text.trim().isEmpty ? null : _submit,
-            child: Text(editing ? 'Save' : 'Add'),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -427,29 +421,55 @@ class _PairDialogState extends State<_PairDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Pair with a host'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: _addr,
-            autocorrect: false,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Address', hintText: 'host:7433 or http://host:7433'),
-            onSubmitted: (_) => _submit(),
-          ),
-          TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),
-          const SizedBox(height: 8),
-          const Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: 12)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ListenableBuilder(
-            listenable: _addr,
-            builder: (context, _) => TextButton(
-              onPressed: _addr.text.trim().isEmpty ? null : _submit,
-              child: const Text('Pair'),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _addr,
+        builder: (context, _) => _FormSheet(
+          title: 'Pair with a host',
+          action: 'Pair',
+          onAction: _addr.text.trim().isEmpty ? null : _submit,
+          children: [
+            TextField(
+              controller: _addr,
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'Address', hintText: 'host:7433 or http://host:7433'),
+              onSubmitted: (_) => _submit(),
             ),
+            TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),
+            const SizedBox(height: 8),
+            const Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: 12)),
+          ],
+        ),
+      );
+}
+
+/// The form look of every sheet and Mac dialog: a title, the [children], the filled [action] (greyed while [onAction] is null;
+/// none for a read-only one) and Cancel under it. 48-high buttons, 20 gutter, clear of the keyboard.
+class _FormSheet extends StatelessWidget {
+  const _FormSheet({required this.title, required this.children, this.action, this.onAction, this.cancel = 'Cancel'});
+  final String title;
+  final List<Widget> children;
+  final String? action;
+  final VoidCallback? onAction;
+  final String cancel;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              ...children,
+              const SizedBox(height: 16),
+              if (action != null) ...[
+                FilledButton(onPressed: onAction, style: sheetAction, child: Text(action!)),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton(onPressed: () => Navigator.pop(context), style: sheetAction, child: Text(cancel)),
+            ]),
           ),
-        ],
+        ),
       );
 }

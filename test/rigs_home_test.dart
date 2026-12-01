@@ -123,4 +123,26 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('the host filter is the kit pill; it opens the app menu and narrows the Rigs home to one host', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnInbox = false;
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final home = find.byKey(const ValueKey('rigs-cards'));
+    final pill = find.widgetWithText(OutlinedButton, 'All hosts ▾');
+    expect(pill, findsOneWidget);
+    expect(find.descendant(of: home, matching: find.text('HOMELAB')), findsOneWidget);
+    await tester.tap(pill);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('homelab').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(OutlinedButton, 'homelab ▾'), findsOneWidget, reason: 'the pill names the host now shown');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

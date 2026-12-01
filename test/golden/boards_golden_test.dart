@@ -283,7 +283,7 @@ void main() {
       addTearDown(t.view.resetViewInsets);
       await t.pump(const Duration(seconds: 1));
     });
-    // The Mac: the same sheet as a 520dp dialog, and the Location menu with its hairline above Choose another folder….
+    // The Mac: the same sheet as a 520dp dialog (its Location menu is the app's desktop menu: new_sheet_test).
     _board('1d_new_mac', '1d · New, Mac dialog', () {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
@@ -348,21 +348,6 @@ void main() {
     typedBoard('1d_new_path_transport', '1d · New, typed path, host unreachable', '~/code/foo', unreachable: true);
     typedBoard('1d_new_path_nogit', '1d · New, typed path, not a git repository', '/srv/x');
     typedBoard('1d_new_path_keyboard', '1d · New, typed path, keyboard up', '~/code/missing', keyboard: true);
-    _board('1d_new_mac_location', '1d · New, Mac, the Location menu', () {
-      isDesktop = true;
-      addTearDown(() => isDesktop = false);
-      SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
-      addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
-    }, root: true, width: 1280, height: 760, after: (t) async {
-      await t.tap(find.byTooltip('New…').first);
-      await t.pump(const Duration(seconds: 1));
-      await t.pump(const Duration(seconds: 1));
-      await t.tap(find.byTooltip('Location').first);
-      // The Mac menu opens after the frame (an overlay of its own), then settles.
-      await t.pump();
-      await t.pump(const Duration(seconds: 1));
-    });
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
       showLoose = true;
       return const RigsHome();

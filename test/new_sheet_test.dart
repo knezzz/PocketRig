@@ -160,7 +160,7 @@ void main() {
     await tester.tap(find.byTooltip('Location'));
     await tester.pumpAndSettle();
     expect(find.text('Choose another folder…'), findsOneWidget);
-    expect(find.byType(PopupMenuDivider), findsOneWidget, reason: 'a hairline above it');
+    expect(find.text('Type a path…'), findsOneWidget, reason: 'the typed path is the row above it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -18,6 +18,7 @@ const STEPS = ['not_started', 'in_progress', 'implemented', 'deployed', 'verifie
 const MAX_SPECS = 12; // read_spec fallbacks per page (only for specs get_project did not list)
 const MAX_COMMENTS = 40; // list_comments per page, PRDs first
 const MAX_BRANCHES = 6; // branch checks per page
+const PR_PHASE_STARTS_BEFORE = 5000; // ms into the page's 10 s: later than this the PR lookups are not started
 const MAX_PR_CHECKS = 8; // PRDs without a branch check that are looked up through their PRs per page (read_spec + get_check_status each)
 
 const git = (dir, ...args) => {
@@ -703,6 +704,7 @@ export function checkStatus(statusReply, findingsReply) {
  */
 export async function serverStatus({ slug, keys, check, branches = [], commentKeys = [], prKeys = [] }, post) {
   try {
+    const t0 = Date.now();
     const tool = await connect(post, slug);
     // every spec's status, version and delivery in one call; read_spec only for a spec it does not list
     const { specs, catalog, prs } = projectSpecs(await tool('get_project', { specs: true }));
@@ -726,18 +728,24 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
     const checks = {};
     const keep = (e, sha, k) => { const key = e.conformance?.spec_key || k; if (key && e.conformance && rankCheck(e) > (checks[key] ? rankCheck(checks[key]) : -1)) checks[key] = { ...e, sha }; };
     for (const b of branches) keep(brs[b.name], b.sha);
-    const todo = prKeys.filter((k) => !checks[k]);
-    const live = (k) => (['in_progress', 'implemented', 'deployed', 'verified'].includes(specs[k]?.delivery) ? 0 : 1);
-    todo.sort((a, b) => live(a) - live(b));
-    await Promise.all(todo.slice(0, MAX_PR_CHECKS).map(async (k) => {
-      const pr = prs[k] ?? bestPr((await readSpec(k))?.pull_requests);
-      if (pr) keep(entryOf(await tool('get_check_status', { pr_number: pr.number })), '', k);
-    }));
     let chk = null;
     if (check) {
       const cs = await tool('get_check_status', { head_branch: check.branch, head_sha: check.sha, base_branch: check.base });
       const pr = cs?.change?.pr_number;
       chk = { ...checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null), sha: check.sha };
+    }
+    // strictly additive and last: the PR lookups run after every older call has its answer, each failure is its own (an error, an odd
+    // reply, a slow server) and only costs that PRD its PR check; none may remove what the calls above found
+    const todo = prKeys.filter((k) => !checks[k]);
+    const live = (k) => (['in_progress', 'implemented', 'deployed', 'verified'].includes(specs[k]?.delivery) ? 0 : 1);
+    todo.sort((a, b) => live(a) - live(b));
+    if (Date.now() - t0 < PR_PHASE_STARTS_BEFORE) {
+      await Promise.all(todo.slice(0, MAX_PR_CHECKS).map(async (k) => {
+        try {
+          const pr = prs[k] ?? bestPr((await readSpec(k))?.pull_requests);
+          if (pr) keep(entryOf(await tool('get_check_status', { pr_number: pr.number })), '', k);
+        } catch { /* this PRD stays as the older calls left it */ }
+      }));
     }
     return { specs, catalog, threads, discussion, check: chk, branches: brs, checks, checkSkipped: todo.slice(MAX_PR_CHECKS), fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
@@ -2214,6 +2222,28 @@ detached
     eq(docCalls.find((c) => c[0] === 'get_check_status')[1], { pr_number: 9 });
     eq((await docOf(load({ dir, branch: 'x' }), 'pop-ups', async (n, a) => (n === 'get_check_status' ? {} : docTool(n, a)))).check, { line: 'No Caliber check for this PRD yet', v: null });
     eq([bestPr({ pull_requests: [{ number: 7, state: 'merged' }, { number: 12, state: 'merged' }, { number: 9, state: 'closed' }] })?.number, bestPr([{ number: 3, state: 'open' }, { number: 2, state: 'open' }])?.number, bestPr(null)], [12, 3, null]);
+
+    // the PR path is strictly additive: every PR call failing (error, odd reply, throw) leaves the branch and rig results as without it
+    const base = { slug: 's', keys: ['pop-ups'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'bbb', base: 'main' }, branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] };
+    const okTool = (body, a, name) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text(name === 'get_project' ? { specs: [{ key: 'pop-ups', kind: 'prd', status: 'approved', delivery_status: 'implemented' }, { key: 'catalogues', kind: 'prd', pull_requests: 'odd' }] } : name === 'get_check_status' ? { change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }, 'pop-ups') } : name === 'list_findings' ? { findings: [] } : { threads: [] }) }) });
+    const strip = (s) => JSON.stringify({ ...s, checks: undefined, checkSkipped: undefined, fetched_at: undefined });
+    const plain = await serverStatus(base, async (body) => okTool(body, body.params?.arguments ?? {}, body.params?.name));
+    const brokenPr = (how) => async (body) => {
+      const a = body.params?.arguments ?? {};
+      if (body.method === 'tools/call' && ((body.params.name === 'get_check_status' && a.pr_number) || (body.params.name === 'read_spec' && a.key === 'catalogues'))) {
+        if (how === 'throw') throw new Error('Bearer secret');
+        if (how === 'error') return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32602, message: 'bad pr_number' } }) };
+        return { status: 500, text: 'oops' };
+      }
+      return okTool(body, a, body.params?.name);
+    };
+    for (const how of ['throw', 'error', 'http']) {
+      const s = await serverStatus({ ...base, prKeys: ['pop-ups', 'catalogues', 'q9'] }, brokenPr(how));
+      eq(s !== null && strip(s) === strip(plain), true); // the old results come through unchanged
+      eq(s.checks['pop-ups'].conformance.spec_key, 'pop-ups'); // and the branch's check is still the spec's
+    }
+    const slow = await serverStatus({ ...base, prKeys: ['catalogues'] }, async (body) => { if (body.params?.name === 'read_spec') await new Promise((r) => setTimeout(r, 30)); return okTool(body, body.params?.arguments ?? {}, body.params?.name); });
+    eq(strip(slow), strip(plain));
 
     // a PRD whose only check comes through a PR (no local branch), and the call cap
     const reqs = [];

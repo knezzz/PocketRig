@@ -25,15 +25,24 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   int _gen = 0;
   final _childKey = GlobalKey();
 
-  /// The factor the box is laid out at for progress [v]. A child taller than the window grows over the window's height, not its
-  /// own: at 0.34 of a 1600 px host list the first frame already filled the screen, and the open read as one frame (measured in
-  /// the release app: video frames and the box's size per frame). At rest (v == 1) it is the whole child.
+  /// The factor the box is laid out at for progress [v]. A child taller than the room it has on screen (from its top to the bottom of
+  /// the list it scrolls in, else the window) grows over that room, not over its own height: the eased steps then land on screen.
+  /// Measured in the release app (video frames and the box's size per frame): a 1600 px host list in a 337 px room, 0.34 of it
+  /// was 541 px, the first frame filled the screen and the open read as one frame. At rest (v == 1) it is the whole child.
   double _factor(double v) {
     if (v >= 1 || widget.axis != Axis.vertical) return v;
     final ro = _childKey.currentContext?.findRenderObject();
     final natural = ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
     final window = MediaQuery.sizeOf(context).height;
-    return window > 0 && natural > window ? v * window / natural : v;
+    if (window <= 0 || natural <= 0) return v;
+    var bottom = window;
+    if (Scrollable.maybeOf(context)?.context.findRenderObject() case final RenderBox list when list.hasSize && list.attached) {
+      bottom = list.localToGlobal(Offset(0, list.size.height)).dy;
+    }
+    final self = context.findRenderObject();
+    final top = self is RenderBox && self.hasSize && self.attached ? self.localToGlobal(Offset.zero).dy : 0.0;
+    final room = (bottom - top).clamp(120.0, window);
+    return natural > room ? v * room / natural : v;
   }
 
   /// 0..1: where it is now, along [_from] to [_to] on the curve.

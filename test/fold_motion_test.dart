@@ -219,4 +219,28 @@ void main() {
     expect([for (final h in hs) if (h > 0 && h < 600) h].length, greaterThanOrEqualTo(2), reason: 'two or more frames part way on screen: $hs');
     expect(hs.last, 3000, reason: 'and the whole child at rest');
   });
+
+  testWidgets('Reveal: a child under a header partway down a short viewport grows over the room below its top, so the steps land on screen', (tester) async {
+    // The Rigs home: only ~337 px is visible below the host header; 0.34 of the list was 72% of that on the first step.
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Widget host(bool open) => MaterialApp(
+        home: Scaffold(
+            body: Column(children: [
+          const SizedBox(height: 200),
+          Expanded(child: ListView(children: [Reveal(open: open, child: const SizedBox(height: 3000, child: Text('tall')))])),
+        ])));
+    await tester.pumpWidget(host(false));
+    await tester.pumpWidget(host(true));
+    await tester.pump();
+    await tester.pump();
+    final seen = <double>[];
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      seen.add(tester.getSize(find.byType(Reveal)).height.clamp(0, 400).toDouble()); // the room: 600 - 200
+    }
+    expect(seen.where((h) => h > 0 && h < 400).length, greaterThanOrEqualTo(6), reason: 'six or more frames part way on screen: $seen');
+    expect(seen.firstWhere((h) => h > 0), lessThan(400 * .45), reason: 'a first step well short of the room: $seen');
+  });
 }

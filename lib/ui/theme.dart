@@ -78,7 +78,7 @@ class Tokens extends ThemeExtension<Tokens> {
   /// Secondary text (#616161).
   final Color muted;
 
-  /// Chevrons, dashed outlines, gone rows (light #626875: 4.5:1 on every ground; dark #858B97).
+  /// Chevrons, dashed outlines, gone rows (light #626875: 4.5:1 on every ground; dark #959CA8: 4.5:1 on ground, fill and surface).
   final Color faint;
 
   /// Card and input outlines (#D9D9D9).
@@ -157,7 +157,7 @@ class Tokens extends ThemeExtension<Tokens> {
     ink: Color(0xFFDCE0E5),
     ground: Color(0xFF282C33),
     muted: Color(0xFFA9AFBC),
-    faint: Color(0xFF858B97),
+    faint: Color(0xFF959CA8),
     border: Color(0xFF3B414D),
     divider: Color(0xFF30353E),
     fill: Color(0xFF2F343E),

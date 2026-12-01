@@ -173,6 +173,7 @@ class PageHeader extends StatelessWidget {
     this.large = false,
     this.compact = false,
     this.dense = false,
+    this.endsWithTabs = false,
     this.back,
     this.inColumn = false,
     this.showBack = true,
@@ -196,6 +197,9 @@ class PageHeader extends StatelessWidget {
 
   /// A short bar for a desktop view that sits over another header (the rig's, over an agent's): 16 px title, 36dp row, little padding.
   final bool dense;
+
+  /// [bottom] ends with a [TabStrip] (hairline off): no padding under it, so its underline sits on the header's border.
+  final bool endsWithTabs;
 
   /// Overrides the back button; null shows it when the route can pop.
   final VoidCallback? back;
@@ -234,7 +238,7 @@ class PageHeader extends StatelessWidget {
       color: k.ground,
       child: Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(side, (large ? 12 : (dense ? 0 : 4)) + topGap, side, large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
+        padding: EdgeInsets.fromLTRB(side, (large ? 12 : (dense ? 0 : 4)) + topGap, side, endsWithTabs ? 0 : large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
         child: SafeArea(
           bottom: false,
           child: _headerColumn(

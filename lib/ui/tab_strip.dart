@@ -13,6 +13,7 @@ class TabStrip<T> extends StatelessWidget {
     required this.onChanged,
     this.semanticLabel,
     this.flush = false,
+    this.hairline = true,
   });
 
   final List<T> values;
@@ -24,6 +25,9 @@ class TabStrip<T> extends StatelessWidget {
   /// The first tab has no padding before its label, so the label (and its underline) start at the page's margin.
   final bool flush;
 
+  /// False under a [PageHeader.endsWithTabs]: the header's border is the line.
+  final bool hairline;
+
   static const height = 40.0;
 
   @override
@@ -33,7 +37,7 @@ class TabStrip<T> extends StatelessWidget {
       label: semanticLabel,
       container: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
+        decoration: BoxDecoration(border: hairline ? Border(bottom: BorderSide(color: k.divider)) : null),
         child: SizedBox(
           height: height,
           child: ListView(scrollDirection: Axis.horizontal, children: [

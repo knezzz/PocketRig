@@ -931,8 +931,10 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   onChanged: (i) => setState(() => _tab = i),
                   semanticLabel: 'Project views',
                   flush: true,
+                  hairline: false,
                 ),
               ]),
+              endsWithTabs: true,
             ),
             Expanded(
               child: plugin != null && activeHost != null

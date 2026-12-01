@@ -327,8 +327,10 @@ class _RigScreenState extends State<RigScreen> with Polling {
           }),
           semanticLabel: 'Rig views',
           flush: true,
+          hairline: false,
         ),
       ]),
+      endsWithTabs: true,
     );
     return Scaffold(
       body: Column(children: [

@@ -2,7 +2,7 @@
   "id": "caliber",
   "name": "Caliber",
   "description": "The repo's Caliber project: each PRD with status, tech specs, acceptance criteria and links. On a rig, the one PRD it matches. Read-only, from local files.",
-  "version": "3",
+  "version": "4",
   "secret": { "label": "Caliber token", "help": "Project token from the Connect tab in Caliber. Only read tools are ever called." },
   "tabs": [
     { "id": "specs", "title": "Caliber", "on": ["project", "agent", "rig"], "render": "html", "run": "node caliber.mjs" }

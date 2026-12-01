@@ -1,22 +1,28 @@
-# Caliber plugin (v13, read-only)
+# Caliber plugin (v14, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
 
-- **Project screen:** a board. Columns by the PRDs' delivery status (not started, in progress, implemented, deployed,
-  verified) when the server data is there, else by spec status (draft, in review, approved); each header shows its count
-  and the line above says which. Every PRD, brief and plan is a card (kind tag on the non-PRD ones; tech specs stay inside
-  their PRD's card). Within a column: running rig first, then open PR, then title. Empty columns are a thin header. Wide
-  panel: columns share the width (min 200px, card rows wrap; scrolls sideways only below that); phone: ~280px columns in a sideways
-  scroll with the next column's edge showing. A rig working on a PRD shows under its title: state dot, rig, "2 of 3
-  running" (or stopped), branch, PR link; no rig, no line.
-- **Project and agent screens:** each PRD as a card: title, status chip (draft / in review / approved), key, version,
-  an Open link to its portal page, its tech specs (parent = that PRD) under it with status and link, and its
-  acceptance criteria (`AC-n`) in a collapsed section. Briefs, plans and tech specs without a PRD follow in short lists.
-  Header links: the project and the current branch's assure page.
+- **Project screen:** one list (the designer's mock), not a board. A section per delivery status (not started, in progress,
+  implemented, deployed, verified) when the server data is there, else per spec status (draft, in review, approved; an
+  unknown status gets its own); empty sections are left out. Each section head is a mono-caps strip with its count at the
+  right edge. Within a section: running rig first, then open PR, then title.
+- **One row per spec:** fold chevron, title, under it key, version and open comments (accent), status pill (approved green
+  outline, in review ink outline, draft filled), delivery bar with "2/5" (title attribute: delivery is the whole spec's),
+  score with a red "N violated", and the rig and PR at the right edge. At a container width of 720px or more it is a table
+  with a mono column head; narrower it is two lines plus a work line. The whole row opens the spec in Caliber (the title's
+  link is stretched over the row); the chevron only folds it. Briefs and plans are the same row without a fold.
+- **Wash:** a row (and its unfolded body) is washed by its check, like a terminal by its state: the state colour at 8% over
+  the ground; red when any AC is violated, amber when any is missing or unclear, green when all are met, plain when
+  unchecked or only worked out from findings; stale verdicts still tint. On a wash the small accent, red and green text takes
+  a stronger step so it stays at 4.5:1 or more.
+- **Unfolded:** TECH, WORK and CHECK rows from one left edge, hairlines only: tech doc and its status, per branch the rigs
+  ("2 of 3 running"), branch (never wraps), age and PR, the PR's check label with the Caliber link, the verdict counts and
+  score; the acceptance criteria are the last fold. Rig and agent screens: the one matched PRD is the same row, unfolded,
+  with no border. Page head: title at the left, Project and Branch links at the right.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
   and agent screens). Each AC has three separate states, shown side by side and never merged: its **verdict** (tile colour),
-  its **comments** (corner marker) and the **spec level** (card header: status incl. superseded/archived, "v5, approved v4"
+  its **comments** (corner marker) and the **spec level** (row: status incl. superseded/archived, "v5, approved v4"
   when the version is ahead of the approved one, and the delivery status labelled as the whole spec's, since it is not proof
   per AC). Verdicts come from `get_check_status` → `checks.conformance`, read by `state` first: `done`, `low` (line says
   "below the minimum <min>"), `stale`, `waived`, `not_required` with verdicts are used; `missing` ("Not checked against the
@@ -94,7 +100,7 @@ PRD must match; a tie or none lists the PRDs.
 - Never run against the real server: the replies in the self-test are recorded from the answers file, not fetched.
   Whether the `project` argument and the head_sha/base_branch form of `get_check_status` are accepted as written is untested.
 - The rig screen's branch is that of `PR_CWD` (the app should pass the first agent's cwd there).
-- The app's html tab blocks `http(s)` link taps, so Open links do not open until the app hands them to the browser.
+- The app's html tab blocks `http(s)` link taps, so links do not open until the app hands them to the browser.
 
 ## Test
 

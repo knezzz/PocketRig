@@ -121,59 +121,86 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const link = (href, text) => (/^https?:\/\//.test(href ?? '') ? `<a href="${esc(href)}">${esc(text)}</a>` : '');
 
 // Colours are the app's Tokens (lib/ui/theme.dart) as light-dark(light, dark); the app sets the scheme for html tabs.
+// The list is the designer's mock (.cb block). Muted is the lowest text tone: --faint is not used for text.
 const CSS = `
 :root{--ink:light-dark(#383A42,#DCE0E5);--ground:light-dark(#FAFAFA,#282C33);--muted:light-dark(#5C6370,#A9AFBC);
---faint:light-dark(#626875,#858B97);--border:light-dark(#DCDCDD,#3B414D);--divider:light-dark(#E8E8E9,#30353E);
---fill:light-dark(#EAEAEB,#2F343E);--accent:light-dark(#B4581E,#D9915B);--added:light-dark(#34804A,#A1C181);
---amber:light-dark(#946A00,#E5C07B);--blue:light-dark(#2F6DB5,#7FAEF0);--kill:light-dark(#C62828,#D67A7F);
+--border:light-dark(#DCDCDD,#3B414D);--divider:light-dark(#E8E8E9,#30353E);--head:light-dark(#EBEBEC,#2F343E);--fill:light-dark(#EAEAEB,#2F343E);
+--accent:light-dark(#B4581E,#D9915B);--added:light-dark(#34804A,#A1C181);--removed:light-dark(#C2475A,#D07277);
+--removedT:light-dark(#C2475A,#DC878C);--cell:light-dark(#FAFAFA,#1B1E23);--amber:light-dark(#946A00,#E5C07B);--blue:light-dark(#2F6DB5,#7FAEF0);
 --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box;border-radius:0}
-body{margin:0;padding:16px;background:var(--ground);color:var(--ink);font:13px/1.45 var(--sans);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:13px/1.4 var(--sans);-webkit-text-size-adjust:100%}
 a{color:var(--accent);text-decoration:none}a:active{text-decoration:underline}
-.mono,.key,.chip,.k{font-family:var(--mono)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.row>*:first-child{min-width:0;overflow-wrap:anywhere}.row>*:last-child{flex:none;text-align:right}
-header{margin-bottom:10px}h1{margin:0;font-size:15px;font-weight:600}
-.links{display:flex;gap:12px;margin-top:6px;font-size:12px}
-h2{margin:14px 0 6px;font:600 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:6px}
-.col{flex:1 1 0;min-width:200px}.col.empty{flex:0 0 auto;min-width:120px}
-.ch{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid var(--border);background:var(--fill);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.cs{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.card .row{flex-wrap:wrap}.row>*:last-child{margin-left:auto}.cs .tech .row>span:first-child{white-space:normal}
-.tag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
-@media (max-width:600px){.col{flex:0 0 280px}.col.empty{flex:0 0 auto}}
-.card{border:1px solid var(--border);background:var(--ground);padding:10px}.card.sm{padding:8px 10px}.card.sm .meta{margin-top:2px}
-.title{font-weight:600;font-size:14px}
-.meta{margin-top:4px;font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
-.chip{display:inline-block;padding:1px 6px;border:1px solid currentColor;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.chip.in_review,.chip.in_progress{color:var(--amber)}.chip.approved,.chip.done,.chip.delivered{color:var(--added)}
-.steps{display:flex;gap:2px;margin-top:8px}.steps i{flex:1;height:6px;background:var(--fill);border:1px solid var(--border)}.steps i.on{background:var(--added);border-color:var(--added)}
-.cap{margin-top:4px;font-size:11px;color:var(--muted)}.cap.warn{color:var(--amber)}
-.tech{margin-top:8px;border-top:1px solid var(--divider)}
-.tech .row{padding:6px 0 0 10px;font-size:12px}.tech .row>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tech .row .k{font-size:11px;color:var(--muted);margin-left:8px}
-details{margin-top:8px;border-top:1px solid var(--divider);padding-top:6px}
-summary{cursor:pointer;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.tile{position:relative;min-width:40px;height:40px;padding:0 6px;border:1px solid var(--border);background:var(--fill);color:var(--muted);font:600 12px var(--mono);cursor:pointer}
-.tile.met{background:var(--added);border-color:var(--added);color:var(--ground)}.tile.violated{background:var(--kill);border-color:var(--kill);color:var(--ground)}
-.tile.missing{background:var(--fill);border:2px solid var(--kill);color:var(--ink)}.tile.probable{background:transparent;border:2px dashed var(--kill);color:var(--ink)}
-.tile.unclear{background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--amber) 40%,transparent) 6px 8px),var(--fill);border:2px solid var(--amber);color:var(--ink)}
-.tile.elsewhere{background:var(--blue);border-color:var(--blue);color:var(--ground)}
-.cm{position:absolute;top:-4px;right:-4px;min-width:10px;height:10px;padding:0 2px;background:var(--accent);border:1px solid var(--ground);color:var(--ground);font:700 8px/8px var(--mono);font-style:normal}
-.cm.old{background:var(--faint)}
-.legend{margin-top:8px;font-size:11px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+.cb{container-type:inline-size;padding:16px 0 20px}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:0 16px 14px}
+.hd h1{font-size:15px;font-weight:600;margin:0}.hd h1 .mono{font-size:13px;font-weight:600;color:var(--muted)}
+.hd nav{display:flex;gap:16px;font-size:13px}
+.note{margin:0 0 12px;padding:0 16px;color:var(--muted)}
+.foot{padding:14px 16px 0;font-size:12px;color:var(--muted);margin:0}
+.sl{display:flex;justify-content:space-between;align-items:center;height:32px;margin:0;padding:0 16px;background:var(--head);border-block:1px solid var(--border);
+font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.grp+.grp{margin-top:18px}
+.row{border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))}
+.row.w-met{--wash:var(--added)}.row.w-violated{--wash:var(--removed)}.row.w-partial{--wash:var(--amber)}
+/* small text on a washed ground: one step stronger, so accent / red / green text stays at 4.5:1 or more (checked on all three washes, both themes) */
+.row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181)}
+.row>summary{position:relative;list-style:none}.row>summary::-webkit-details-marker{display:none}
+.main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 16px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold work work"}
+.fold{grid-area:fold;position:relative;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;font-size:10px}
+button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content:"▼"}
+.title{grid-area:title;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title a{color:var(--ink)}.title a::after{content:"";position:absolute;inset:0}
+.meta{grid-area:meta;font:12px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta .kind{font-weight:600;letter-spacing:.8px;margin-right:6px;text-transform:uppercase}.meta .cmt{color:var(--accent)}
+.status{grid-area:status;justify-self:end}
+.prog{grid-area:prog;justify-self:end;display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--muted)}
+.work{grid-area:work;display:flex;justify-content:space-between;gap:12px;font:12px var(--mono);color:var(--muted);margin-top:2px}
+.work:empty,.work .nowork{display:none}.work a{position:relative;z-index:1}
+.score{display:none}
+.bar{display:flex;gap:2px}.bar i{width:16px;height:4px;background:var(--border)}.bar i.on{background:var(--added)}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;font:600 11px/1 var(--sans);letter-spacing:.2px;white-space:nowrap;text-transform:uppercase}
+.p-done{color:var(--added);box-shadow:inset 0 0 0 1px var(--added)}.p-out{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.p-light{color:var(--ink);background:var(--fill)}
+.rig::before{content:"";display:inline-block;width:7px;height:7px;background:var(--added);margin-right:6px}.rig.off::before{background:var(--border)}
+.pr{color:var(--accent);margin-left:auto}
+@container (min-width:720px){
+.main{grid-template-columns:28px minmax(0,1fr) 104px 132px 128px 232px;grid-template-areas:"fold title status prog score work" "fold meta status prog score work"}
+.status,.prog,.score,.work{align-self:center;grid-row:1 / span 2;margin:0}
+.status,.prog{justify-self:start}
+.score{display:block;font:12px var(--mono);color:var(--muted)}.score b{color:var(--removedT);font-weight:500}
+.work{justify-content:flex-end;text-align:right}.work .nowork{display:inline}
+.cols{display:grid;grid-template-columns:28px minmax(0,1fr) 104px 132px 128px 232px;column-gap:12px;padding:0 16px 0 4px;height:26px;align-items:center;
+font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--divider)}
+.cols span:first-child{grid-column:2}.cols span:last-child{text-align:right}}
+@container (max-width:719px){.cols{display:none}}
+.more{padding:0 16px 8px 32px;display:grid;grid-template-columns:minmax(0,1fr)}.crit{min-width:0}
+.sub{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;border-top:1px solid var(--divider);font-size:13px}
+.sub:first-child{border-top:0}
+.sub .k{font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;flex:none;width:64px}
+.sub .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sub .v.wrap{white-space:normal;font:12px var(--mono);color:var(--muted);padding:6px 0}
+.sub .v a{color:var(--ink)}
+.sub .r{flex:none;display:flex;gap:12px;align-items:center;font:12px var(--mono);color:var(--muted)}.sub .r a{color:var(--accent)}
+.bad{color:var(--removedT);font-weight:500}
+.crit{border-top:1px solid var(--divider)}
+.crit>summary{display:flex;justify-content:space-between;align-items:center;height:34px;cursor:pointer;list-style:none;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
+.crit>summary::-webkit-details-marker{display:none}.crit>summary::after{content:"▶";font-size:10px}.crit[open]>summary::after{content:"▼"}
+.cap{font-size:12px;color:var(--muted);padding:2px 0}.cap.warn{color:var(--amber)}
+.grid{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 8px}
+.tile{position:relative;min-width:40px;height:36px;padding:0 6px;border:0;background:var(--fill);box-shadow:inset 0 0 0 1px var(--border);color:var(--muted);font:500 12px var(--mono);cursor:pointer}
+.tile.met{background:var(--added);box-shadow:none;color:var(--cell)}.tile.violated{background:var(--removed);box-shadow:none;color:var(--cell)}
+.tile.missing{background:none;box-shadow:inset 0 0 0 2px var(--removed);color:var(--ink)}
+.tile.probable{background:none;box-shadow:none;border:2px dashed var(--removed);color:var(--ink)}
+.tile.unclear{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--amber) 55%,transparent) 0 2px,transparent 2px 5px),var(--fill);box-shadow:inset 0 0 0 2px var(--amber);color:var(--ink)}
+.tile.elsewhere{background:var(--blue);box-shadow:none;color:var(--cell)}
+.cm{position:absolute;top:0;right:0;min-width:10px;height:10px;padding:0 2px;background:var(--accent);color:var(--cell);font:700 8px/10px var(--mono);font-style:normal}
+.cm.old{background:var(--muted)}
+.legend{font-size:12px;color:var(--muted);padding-bottom:6px}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:16px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
-#sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:11px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
+#sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:12px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
 #sheet ul{margin:0 0 8px;padding-left:18px;color:var(--muted)}#sheet .f{color:var(--amber);font-size:12px;margin:0 0 4px}
 #sheet .th{border-left:2px solid var(--border);padding-left:10px;margin:8px 0}#sheet .au{font:600 11px var(--mono);color:var(--muted)}
 #sheet button{margin-top:8px;padding:8px 16px;border:1px solid var(--border);background:var(--fill);color:var(--ink);font:600 12px var(--mono);cursor:pointer}
-.work{margin-top:8px;border-top:1px solid var(--divider)}.wh{padding-top:6px;font:600 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-.rl{margin-top:6px;font-size:12px}.dot{display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--faint)}.dot.on{background:var(--added)}
-.wk{padding-top:6px;font-size:12px}.wk .k{font-size:11px;color:var(--muted);margin-left:8px}.wk .row>span:last-child{display:flex;gap:10px}
-.line{padding:6px 0;border-bottom:1px solid var(--divider)}
-.note{color:var(--muted);margin:0 0 10px}.foot{margin-top:16px;font-size:11px;color:var(--faint)}
 `;
 
 const page = (body) => `<!doctype html>
@@ -181,7 +208,6 @@ const page = (body) => `<!doctype html>
 <body>${body}</body></html>
 `;
 
-const chip = (status) => (status ? `<span class="chip ${esc(status.replace(/\W/g, '_'))}">${esc(status.replace(/_/g, ' '))}</span>` : '');
 const STATE = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably violated (from findings)', none: 'Unknown' };
 const COLOUR = { met: 'green = met', violated: 'red = violated', missing: 'grey with red outline = missing', unclear: 'amber hatch = unclear', elsewhere: 'blue = in another PR', probable: 'red dashed outline = probably violated', none: 'plain = unknown' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -256,28 +282,30 @@ export const prUrl = (repo, n) => (/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') && Numb
 /** Board order: a running rig on the spec's branch first (2), then an open PR (1). */
 export const rank = (key, work, status) => (work?.[key] ?? []).reduce((r, b) => Math.max(r, (b.rigs.some((x) => x.running) ? 2 : 0) + (status?.branches?.[b.name]?.state === 'open' && status.branches[b.name].pr ? 1 : 0)), 0);
 
-/** The rigs working on a PRD, one line each under its title: state dot, rig, "2 of 3 running" (or stopped), branch, PR. */
-function rigLines(work, status) {
-  const lines = (work ?? []).flatMap((b) => b.rigs.map((r) => {
-    const pr = status?.branches?.[b.name];
-    const url = prUrl(pr?.repo, pr?.pr);
-    return `<div class="row rl"><span><i class="dot${r.running ? ' on' : ''}"></i><span class="mono">${esc(r.rig)}</span> · ${r.running ? `${r.running} of ${r.agents} running` : 'stopped'} · <span class="key">${esc(b.name)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}</span></div>`;
-  }));
-  return lines.slice(0, 3).join('');
+/** A rig and a PR for the row's right edge: the running rig first, the open PR first. */
+function rowWork(work, status) {
+  const list = work ?? [];
+  const rig = list.flatMap((b) => b.rigs).sort((a, b) => b.running - a.running)[0];
+  const pr = list.map((b) => status?.branches?.[b.name]).filter((x) => prUrl(x?.repo, x?.pr)).sort((a, b) => (b.state === 'open') - (a.state === 'open'))[0];
+  const html = `${rig ? `<span class="rig${rig.running ? '' : ' off'}">${esc(rig.rig)}</span>` : ''}${pr ? link(prUrl(pr.repo, pr.pr), `PR #${pr.pr}`).replace('<a ', '<a class="pr" ') : ''}`;
+  return `<span class="work">${html || '<span class="nowork">—</span>'}</span>`;
 }
 
-/** The Work block of one PRD: its branches with worktree, age, PR and check (when fetched), Caliber link, and rigs. */
-function workBlock(work, status, slug, now) {
+/** WORK and CHECK rows of one PRD (project screen): per branch the rigs, age and PR; the Caliber link goes with the check. */
+function workRows(work, status, slug, now) {
   if (!work?.length) return '';
-  const rows = work.map((b) => {
+  const assure = (pr, name) => (slug ? link(`${PORTAL}/projects/${slug}/assure/${pr?.pr ? `pr/${pr.pr}` : `branch/${encodeURI(name)}`}`, 'Caliber') : '');
+  const rows = work.map((b, i) => {
     const pr = status?.branches?.[b.name];
     const url = prUrl(pr?.repo, pr?.pr);
-    const assure = slug ? link(`${PORTAL}/projects/${slug}/assure/${pr?.pr ? `pr/${pr.pr}` : `branch/${encodeURI(b.name)}`}`, 'Caliber') : '';
-    const where = [b.path && basename(b.path), ago(b.ts, now)].filter(Boolean).join(' · ');
-    const check = pr?.label ? `<div class="cap">Check: ${esc(pr.label)}${pr.state ? ` · ${esc(pr.state)}` : ''}</div>` : '';
-    return `<div class="wk"><div class="row"><span><span class="key">${esc(b.name)}</span><span class="k">${esc(where)}</span></span><span>${url ? link(url, `PR #${pr.pr}`) : ''}${assure}</span></div>${check}</div>`;
-  }).join('');
-  return `<div class="work"><div class="wh">Work</div>${rows}</div>`;
+    const rigs = b.rigs.map((r) => `<span class="rig${r.running ? '' : ' off'}">${esc(r.rig)}</span> ${r.running ? `${r.running} of ${r.agents} running` : 'stopped'}`).join(', ');
+    return `<div class="sub"><span class="k">${i ? '' : 'Work'}</span><span class="v mono" title="${esc(b.path ? basename(b.path) : '')}">${rigs ? `${rigs} · ` : ''}${esc(b.name)}</span><span class="r"><span>${esc(ago(b.ts, now))}</span>${url ? link(url, `PR #${pr.pr}`) : assure(pr, b.name)}</span></div>`;
+  });
+  const checks = work.filter((b) => status?.branches?.[b.name]?.label).map((b, i) => {
+    const pr = status.branches[b.name];
+    return `<div class="sub"><span class="k">${i ? '' : 'Check'}</span><span class="v">${work.length > 1 ? `${esc(b.name)}: ` : ''}${esc(pr.label)}${pr.state ? ` · ${esc(pr.state)}` : ''}</span><span class="r">${pr.pr ? assure(pr, b.name) : ''}</span></div>`;
+  });
+  return rows.join('') + checks.join('');
 }
 
 /** The AC sheet: a JSON blob of escaped-by-construction data (< > & written as \u escapes) and the script that shows it with textContent only. */
@@ -311,12 +339,10 @@ function sourceLine(c, movedOn) {
     not_applicable: 'No spec to check, nothing per AC', not_linked: 'No spec linked' }[c.state] ?? (c.usable ? base : 'No check verdicts');
   return line + (movedOn && c.state !== 'stale' ? `, from ${sha}, branch moved on` : '');
 }
-const verdictCounts = (c) => `<div class="cap">${c.verdicts.met} met · ${c.verdicts.violated} violated · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear · ${c.verdicts.elsewhere} elsewhere${c.score != null ? ` · score ${c.score}` : ''}${c.independence ? ` · ${c.independence === 'reported' ? 'reported' : 'independent'}` : ''}</div>`;
-/** Above the grid: the source/state line (warned when it needs care), the counts (usable verdicts only), count mismatch, out of scope. */
-function verdictBlock(c, movedOn, mismatch, counts = true) {
+/** Above the grid: the source/state line (warned when it needs care), count mismatch, out of scope. */
+function verdictBlock(c, movedOn, mismatch) {
   const warn = movedOn || ['low', 'stale', 'waived', 'missing', 'other_repository', 'not_linked'].includes(c.state);
   return `<div class="cap${warn ? ' warn' : ''}">${esc(sourceLine(c, movedOn))}</div>`
-    + (counts && c.usable ? verdictCounts(c) : '')
     + (mismatch ? '<div class="cap warn">AC list differs from the checked one</div>' : '')
     + (c.outOfScope.length ? `<div class="cap">Out of scope (${c.outOfScope.length}): ${esc(c.outOfScope.join('; '))}</div>` : '');
 }
@@ -332,28 +358,29 @@ function conformanceFor(prd, status, work, expanded) {
 }
 const sameCommit = (a, b) => !a || !b || a.startsWith(b) || b.startsWith(a);
 
-/** One PRD: spec-level header (status, version vs approved, delivery), check, tech specs, and the AC grid: verdict (tile colour) and comments (corner) side by side. */
-function card(prd, techs, status, data, { expanded = false, work = null, slug = null, now } = {}) {
-  const { fm, body } = prd;
+const pill = (status) => { const s = status || 'draft'; return `<span class="pill ${s === 'approved' ? 'p-done' : s === 'in_review' ? 'p-out' : 'p-light'}">${esc(s.replace(/_/g, ' '))}</span>`; };
+const verdictCountsRow = (c) => `${c.verdicts.met} met · <span class="${c.verdicts.violated ? 'bad' : ''}">${c.verdicts.violated} violated</span> · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear · ${c.verdicts.elsewhere} elsewhere${c.score != null ? ` · score ${c.score}` : ''}${c.independence ? ` · ${c.independence === 'reported' ? 'reported' : 'independent'}` : ''}`;
+/** The row's wash, like a terminal's: red when any AC is violated, amber when any is missing or unclear, green when all are met; none when unchecked. */
+const washOf = (c) => (!c ? '' : c.verdicts.violated > 0 ? ' w-violated' : c.verdicts.missing + c.verdicts.unclear > 0 ? ' w-partial' : ' w-met');
+
+/**
+ * One row per spec (the designer's list): fold, title, key/version/comments, status, delivery, score, rig and PR; unfolded, the TECH,
+ * WORK and CHECK rows and the AC grid (verdict = tile colour, comments = corner, spec level = this row). `flat` has no unfolded part.
+ */
+function rowOf(item, techs, status, data, { expanded = false, flat = false, work = null, slug = null, now, branch = '' } = {}) {
+  const { fm, body } = item;
+  const isPrd = fm.kind === 'prd';
   const st = status?.specs?.[fm.key] ?? {};
   const check = expanded ? status?.check : null;
-  const acs = criteria(body);
+  const acs = isPrd ? criteria(body) : [];
   const flagged = check?.acs ?? {};
   const version = st.version ?? fm.version;
   const vtxt = Number.isInteger(st.version) && Number.isInteger(st.approved_version) && st.version > st.approved_version ? `v${st.version}, approved v${st.approved_version}` : version ? `v${version}` : '';
-  const meta = [fm.key && `<span class="key">${esc(fm.key)}</span>`, vtxt && `<span>${esc(vtxt)}</span>`,
-    Number.isFinite(st.open_threads) && `<span>${plural(st.open_threads, 'open comment')}</span>`,
-    prUrl(check?.repo, check?.pr) && `<span>${link(prUrl(check.repo, check.pr), `PR #${check.pr}`)}</span>`,
-    check?.label && `<span>Check: ${esc(check.label)}</span>`,
-    Number.isFinite(check?.open) && !String(check.label ?? '').includes(String(check.open)) && `<span>${plural(check.open, 'open finding')}</span>`].filter(Boolean).join('');
+  const url = st.url ?? fm.resource;
   const idx = STEPS.indexOf(st.delivery);
   const named = acs.map((a) => a[0]).filter((n) => flagged[n]);
-  const techRows = techs.map((t) => {
-    const s = status?.specs?.[t.fm.key] ?? {};
-    return `<div class="row"><span>${esc(t.fm.title || t.fm.key)}<span class="k">${esc(t.fm.key)}${Number.isFinite(s.open_threads) ? ` · ${s.open_threads} open` : ''}</span></span><span>${chip(s.status ?? t.fm.status)} ${link(s.url ?? t.fm.resource, 'Open')}</span></div>`;
-  }).join('');
   // verdict: Caliber's per-AC check when its state allows, else open conformance findings naming the AC ("probably"), else unknown
-  const conf = conformanceFor(prd, status, work, expanded);
+  const conf = isPrd ? conformanceFor(item, status, work, expanded) : null;
   const usable = !!conf?.c.usable;
   const noPerAc = !!conf && ['other_repository', 'not_applicable'].includes(conf.c.state);
   const movedOn = usable && !sameCommit(conf.sha, conf.c.head_sha);
@@ -370,24 +397,41 @@ function card(prd, techs, status, data, { expanded = false, work = null, slug = 
     const disc = status?.discussion?.[fm.key]?.[n] ?? null;
     const old = !!disc?.open.length && disc.open.every((t) => t.outdated);
     const stateText = `${STATE[v]}${usable && movedOn ? `, from ${conf.c.head_sha.slice(0, 7)}` : ''}`;
-    data[id] = { n, state: stateText, text, subs, findings: flagged[n] ?? [], note: (unmetBy[n] ?? elseBy[n])?.note ?? '', comments: c, discussion: disc, link: /^https?:\/\//.test(st.url ?? fm.resource ?? '') ? (st.url ?? fm.resource) : '' };
+    data[id] = { n, state: stateText, text, subs, findings: flagged[n] ?? [], note: (unmetBy[n] ?? elseBy[n])?.note ?? '', comments: c, discussion: disc, link: /^https?:\/\//.test(url ?? '') ? url : '' };
     const tip = `${n} · ${stateText}${c ? ` · ${plural(c, 'open comment')}${old ? ' (outdated)' : ''}` : ''} · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`;
     return `<button type="button" class="tile ${v}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm${old ? ' old' : ''}">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
   const source = usable ? sourceLine(conf.c, movedOn) : conf && noPerAc ? sourceLine(conf.c, false) : named.length ? 'Worked out from findings' : 'No per-AC check data';
   const legend = `${esc(source)}. ${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => COLOUR[k]).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
-  return `<section class="card">
-<div class="row"><span class="title">${esc(fm.title || fm.key)}</span><span>${chip(st.status ?? fm.status)} ${link(st.url ?? fm.resource, 'Open')}</span></div>
-${rigLines(work, status)}
-<div class="meta">${meta}</div>
-${idx >= 0 ? `<div class="steps">${STEPS.map((_, i) => `<i${idx > 0 && i <= idx ? ' class="on"' : ''}></i>`).join('')}</div><div class="cap">Delivery (whole spec): ${esc(st.delivery.replace(/_/g, ' '))}${idx > 0 ? ` (${idx + 1} of ${STEPS.length})` : ''}</div>` : ''}
-${usable && !expanded ? verdictCounts(conf.c) : ''}
-${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}
-${techs.length ? `<div class="tech">${techRows}</div>` : ''}
-${workBlock(work, status, slug, now)}
-${acs.length ? `<details${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total !== acs.length, expanded) : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : ''}
-</section>`;
+
+  // unfolded: one left edge, hairlines only
+  const techRows = techs.map((t, i) => {
+    const s = status?.specs?.[t.fm.key] ?? {};
+    const title = t.fm.title || t.fm.key;
+    return `<div class="sub"><span class="k">${i ? '' : 'Tech'}</span><span class="v">${link(s.url ?? t.fm.resource, title) || esc(title)}</span><span class="r">${Number.isFinite(s.open_threads) ? `<span>${s.open_threads} open</span>` : ''}${pill(s.status ?? t.fm.status)}</span></div>`;
+  }).join('');
+  const prLink = prUrl(check?.repo, check?.pr) ? link(prUrl(check.repo, check.pr), `PR #${check.pr}`) : '';
+  const checkText = [check?.label && esc(check.label), Number.isFinite(check?.open) && !String(check?.label ?? '').includes(String(check.open)) && plural(check.open, 'open finding')].filter(Boolean).join(' · ');
+  const checkRows = expanded
+    ? (prLink ? `<div class="sub"><span class="k">Work</span><span class="v mono">${esc(branch)}</span><span class="r">${prLink}</span></div>` : '') + (checkText ? `<div class="sub"><span class="k">Check</span><span class="v">${checkText}</span></div>` : '')
+    : workRows(work, status, slug, now);
+  const counts = usable && conf ? `<div class="sub"><span class="k">${checkRows.includes('>Check<') ? '' : 'Check'}</span><span class="v wrap">${verdictCountsRow(conf.c)}</span></div>` : '';
+  const crit = acs.length ? `<details class="crit"${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total !== acs.length) : ''}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : '';
+  const more = flat ? '' : techRows + checkRows + counts + crit;
+
+  const s = st.status ?? fm.status;
+  const d = idx > 0 ? idx + 1 : 0;
+  const prog = idx >= 0 ? `<span class="prog" title="Delivery (whole spec): ${esc(st.delivery.replace(/_/g, ' '))}"><span class="bar">${STEPS.map((_, i) => `<i${i < d ? ' class="on"' : ''}></i>`).join('')}</span>${d}/${STEPS.length}</span>` : '<span class="prog">—</span>';
+  const c = usable ? conf.c : null;
+  const score = c && (c.score != null || c.verdicts.violated) ? `<span class="score">${c.score ?? ''}${c.score != null && c.verdicts.violated ? ' · ' : ''}${c.verdicts.violated ? `<span class="bad">${c.verdicts.violated} violated</span>` : ''}</span>` : '<span class="score">—</span>';
+  const title = fm.title || fm.key;
+  const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
+  const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}`;
+  return `<details class="row${washOf(c)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${link(url, title).replace('<a ', '<a class="t" ') || esc(title)}</span><span class="meta">${meta}</span><span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
 }
+
+/** The fold chevron toggles its row; a click anywhere else on the row follows the title's link (stretched over the row). */
+const FOLD = `<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.fold');if(!b)return;e.preventDefault();var d=b.closest('details');if(d)d.open=!d.open})</script>`;
 
 // ---- the Caliber server: read tools only ------------------------------------------------------------------------
 
@@ -619,18 +663,17 @@ export function render(opts) {
   const work = screen === 'project' && opts.gathered ? workOf(opts.gathered, prds, techs) : {};
   const now = opts.now;
   const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
-  let out = `<header><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1>${links.length ? `<div class="links">${links.join('')}</div>` : ''}</header>`;
+  let out = `<div class="hd"><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1><nav>${links.join('')}</nav></div>`;
   if (!slug) out += '<p class="note">Linked to Caliber, but no project slug found in the block or <span class="mono">git config caliber.project</span>.</p>';
   if (!specs.length) out += '<p class="note">No specs in <span class="mono">.caliber/specs/</span> yet. Run <span class="mono">/caliber:setup</span> or <span class="mono">update_specs</span> on the host.</p>';
 
-  const compact = (list) => list.map((s) => `<div class="line row"><span>${esc(s.fm.title || s.fm.key)}<span class="k" style="margin-left:8px;color:var(--muted)">${esc(s.fm.key)}</span></span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div>`).join('');
-  const smallCard = (s) => `<section class="card sm"><div class="row"><span class="title" style="font-size:13px">${esc(s.fm.title || s.fm.key)}</span><span>${chip(s.fm.status)} ${link(s.fm.resource, 'Open')}</span></div><div class="meta"><span class="tag">${esc(String(s.fm.kind ?? '').replace(/_/g, ' '))}</span><span class="key">${esc(s.fm.key)}</span>${s.fm.version ? `<span>v${esc(s.fm.version)}</span>` : ''}</div></section>`;
+  const group = (label, rows, head = '') => `<section class="grp"><h2 class="sl"><span>${esc(label)}</span><span>${rows.length}</span></h2>${head}${rows.join('')}</section>`;
   if (focused(screen)) {
     if (m.match.prd) {
-      out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${card(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true })}`;
+      out += `<p class="note">Matched on <span class="mono">${esc(m.match.hits.join(', '))}</span></p>${rowOf(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true, branch })}`;
     } else {
       out += `<p class="note">No PRD matches rig <span class="mono">${esc(rig || 'this rig')}</span>${m.match.tie.length > 1 ? ' clearly' : ''}.</p>`;
-      if (prds.length) out += `<h2>PRDs</h2>${compact(prds)}`;
+      if (prds.length) out += group('PRDs', prds.map((i) => rowOf(i, [], status, data, { flat: true })));
     }
   } else {
     const items = [...prds, ...others];
@@ -638,18 +681,23 @@ export function render(opts) {
     const colOf = (i) => (live ? (status.specs[i.fm.key]?.delivery ?? 'not_started') : (status?.specs?.[i.fm.key]?.status ?? i.fm.status) || 'draft');
     const base = live ? STEPS : ['draft', 'in_review', 'approved'];
     const cols = [...base, ...new Set(items.map(colOf).filter((c) => !base.includes(c)))];
-    const cardOf = (i) => (i.fm.kind === 'prd' ? card(i, techsOf(i), status, data, { work: work[i.fm.key], slug, now }) : smallCard(i));
-    out += `<p class="note">Board by ${live ? 'delivery status' : 'spec status'}</p><div class="board">${cols.map((c) => {
+    const rowFor = (i) => rowOf(i, i.fm.kind === 'prd' ? techsOf(i) : [], status, data, { work: work[i.fm.key], slug, now, flat: i.fm.kind !== 'prd' });
+    const head = '<div class="cols"><span>PRD</span><span>Status</span><span>Delivery</span><span>Score</span><span>Work</span></div>';
+    let first = true; // groups with nothing in them are left out
+    out += cols.map((c) => {
       const mine = items.filter((i) => colOf(i) === c).sort((x, y) => rank(y.fm.key, work, status) - rank(x.fm.key, work, status) || String(x.fm.title || x.fm.key).localeCompare(String(y.fm.title || y.fm.key)));
-      return `<div class="col${mine.length ? '' : ' empty'}"><div class="ch"><span>${esc(c.replace(/_/g, ' '))}</span><span>${mine.length}</span></div>${mine.length ? `<div class="cs">${mine.map(cardOf).join('')}</div>` : ''}</div>`;
-    }).join('')}</div>`;
+      if (!mine.length) return '';
+      const h = first ? head : '';
+      first = false;
+      return group(c.replace(/_/g, ' '), mine.map(rowFor), h);
+    }).join('');
   }
   const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber',
     perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
   else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; ${status.skipped} specs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
-  return page(out + sheet(data));
+  return page(`<div class="cb">${out}</div>${sheet(data)}${FOLD}`);
 }
 
 // ---- self-test --------------------------------------------------------------------------------------------------
@@ -732,15 +780,15 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     spec('brief.md', '---\nkey: q4-cleanup\nkind: brief\ntitle: Q4 cleanup\nstatus: draft\n---\n');
 
     let out = render({ dir, branch: 'feature/pop-ups' });
-    has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="chip in_review"',
-      'Pop-ups — technical specification', 'class="tag">brief<', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details><summary>');
-    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Corner = open comments', 'class="steps"', 'Status fetched', 'covered');
+    has(out, '· <span class="mono">multipluscard</span>', '/projects/multipluscard/assure/branch/feature/pop-ups', 'Pop-ups &lt;b&gt;x&lt;/b&gt;', 'class="pill p-out">in review<',
+      'Pop-ups — technical specification', 'class="kind">brief<', 'Q4 cleanup', 'It can be &lt;dismissed&gt; &amp; more:', 'sub item', '<details class="crit"><summary>');
+    lacks(out, '<b>x</b>', 'AC-9', 'javascript:', 'class="cm"', 'Corner = open comments', 'class="bar"', 'Status fetched', 'covered');
     eq(out.indexOf('pop-ups|AC-81') > out.indexOf('pop-ups|AC-2'), true);
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'popups' });
-    has(out, 'Matched on', '<details open>', 'technical specification');
+    has(out, 'Matched on', '<details class="row" open>', 'technical specification');
     lacks(out, 'Catalogues');
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'team' });
-    has(out, 'No PRD matches rig <span class="mono">team</span>', '<h2>PRDs</h2>', 'Catalogues');
+    has(out, 'No PRD matches rig <span class="mono">team</span>', '<span>PRDs</span>', 'Catalogues');
     eq(wants({ dir, branch: 'x', screen: 'rig', rig: 'popups' }).keys, ['pop-ups', 'pop-ups-tech']);
     eq(wants({ dir, branch: 'x', screen: 'rig', rig: 'team' }).keys, []);
     eq(wants({ dir, branch: 'x' }).keys, ['catalogues', 'pop-ups', 'pop-ups-tech']);
@@ -790,7 +838,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     lacks(noBlob, 'COMMENT-BODY', 'Ana', 'RESOLVED-BODY', 'onerror');
     has(out, 'COMMENT-BODY \\u003c/script\\u003e\\u003cimg', '"author":"Ana","at":"2026-11-29"', '"more":true', '"resolved":1');
     lacks(out, '<img', 'RESOLVED-BODY', 'x'.repeat(1600)); // capped at 1500, resolved bodies not kept
-    eq(out.split('</script>').length, 3);
+    eq(out.split('</script>').length, 4); // blob, sheet code, fold code
     eq(out.split('id="sheet"').length, 2); // one sheet per page, tiles in several cards each have their own AC
     has(out, 'data-id="pop-ups|AC-1"', 'data-id="catalogues|AC-24"', '"pop-ups|AC-81":{', '"catalogues|AC-24":{');
     has(out, '"comments":2', '"link":"https://app.caliberhq.io/projects/multipluscard/define/pop-ups"');
@@ -800,9 +848,10 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
 
     // pages with the server data (project screen, rig screen) never show spec content, evidence, paths or descriptions
     out = render({ dir, branch: 'feature/pop-ups', status: got });
-    has(out, '3 open comments', 'Delivery (whole spec): in progress (2 of 5)', 'class="steps"', '<i class="on"></i>', 'Status fetched');
+    has(out, '<span class="cmt">3 comments</span>', 'title="Delivery (whole spec): in progress"', '</span>2/5</span>', '<i class="on"></i>', 'Status fetched');
+    lacks(out, 'Delivery: ', '(2 of 5)', '>Open<', 'class="board"', 'Board by');
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
-    has(out, 'Check: Checked, 2 open findings', '3 open findings', 'ACs with open findings: AC-2, AC-81', 'Overlay text does not meet AC-2');
+    has(out, '<span class="k">Check</span><span class="v">Checked, 2 open findings · 3 open findings', 'ACs with open findings: AC-2, AC-81', 'Overlay text does not meet AC-2');
     lacks(out, 'AC-24');
     eq(render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: { ...got, check: { label: 'Checked, 2 open findings', open: 2 } } }).split('2 open findings').length, 2); // said once
     lacks(out, 'SECRET-CONTENT', 'SECRET-NAME', 'EVIDENCE-SNIPPET', 'lib/secret', 'DESCRIPTION-TEXT', 'covered');
@@ -860,11 +909,11 @@ detached
     eq(ago(1000, 1000 + 120), '2m ago');
     const g = { worktrees: wt, refs, nodes };
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000 + 7200 });
-    has(out, 'class="wh">Work', 'feature/pop-ups', 'home-screen · 2h ago', '<span class="mono">popups-rig</span> · 2 of 3 running', 'class="dot on"', '/assure/branch/feature/pop-ups');
+    has(out, '<span class="k">Work</span>', 'title="home-screen"', '<span>2h ago</span>', '<span class="rig">popups-rig</span> 2 of 3 running · feature/pop-ups', '<span class="work"><span class="rig">popups-rig</span></span>', '/assure/branch/feature/pop-ups');
     lacks(out, 'PR #');
-    eq(out.split('class="row rl"').length, 2); // only the PRD with a rig gets a rig line
-    has(render({ dir, branch: 'x', gathered: { ...g, nodes: nodes.map((n) => ({ ...n, sessionStatus: 'stopped' })) } }), '<span class="mono">popups-rig</span> · stopped', '<i class="dot"></i>');
-    eq(render({ dir, branch: 'x', screen: 'rig', rig: 'popups', gathered: g }).includes('class="wh"'), false); // rig screen unchanged
+    eq(out.split('class="rig"').length, 3); // only the PRD with a rig: its row and its Work line
+    has(render({ dir, branch: 'x', gathered: { ...g, nodes: nodes.map((n) => ({ ...n, sessionStatus: 'stopped' })) } }), '<span class="rig off">popups-rig</span> stopped');
+    eq(render({ dir, branch: 'x', screen: 'rig', rig: 'popups', gathered: g }).includes('<span class="k">Work'), false); // rig screen unchanged
     const wantW = wants({ dir, branch: 'x', screen: 'project', gathered: g });
     eq(wantW.branches.map((b) => [b.name, b.sha]), [['feature/pop-ups', 'bbb'], ['catalogues-fix', 'ddd']]);
     const prFake = async (body) => {
@@ -878,7 +927,7 @@ detached
     const withPr = await serverStatus({ slug: 'multipluscard', keys: [], branches: wantW.branches }, prFake);
     eq(withPr.branches['feature/pop-ups'], { conformance: null, pr: 40, state: 'open', repo: 'infinum/flutter-multi-plus-card', label: 'Passed' });
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: withPr });
-    has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'Check: Passed · open', 'Check: Not checked');
+    has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'class="v">Passed · open<', 'class="v">Not checked · open<');
     out = render({ dir, branch: 'x', gathered: g, status: { ...withPr, skippedBranches: 3 } });
     has(out, '3 left out');
 
@@ -896,12 +945,12 @@ detached
     const wtBranch = git(join(dir, 'wt'), 'branch', '--show-current');
     eq(wtBranch, 'feature/pop-ups');
     out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' });
-    has(out, 'Matched on', 'feature/pop-ups', '<details open>', 'technical specification');
-    lacks(out, 'Catalogues', 'class="wh"');
+    has(out, 'Matched on', 'feature/pop-ups', '<details class="row" open>', 'technical specification');
+    lacks(out, 'Catalogues', '<span class="k">Work');
     eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).keys, ['pop-ups', 'pop-ups-tech']);
     eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).check.branch, 'feature/pop-ups');
     out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team', status: got });
-    has(out, '>PR #98</a>', 'Check: Checked, 2 open findings', 'ACs with open findings');
+    has(out, '>PR #98</a>', 'class="v">Checked, 2 open findings', 'ACs with open findings');
     has(render({ dir: repo, branch: 'main', screen: 'agent', rig: 'team' }), 'No PRD matches rig <span class="mono">team</span>', 'Catalogues'); // main checkout: no match, compact list
     eq(render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'project' }).includes('Catalogues'), true); // project keeps all
 
@@ -928,7 +977,7 @@ detached
     // five verdicts side by side
     out = agent(c1);
     tile(out, 1, 'met'); tile(out, 2, 'violated'); tile(out, 3, 'missing'); tile(out, 4, 'unclear'); tile(out, 5, 'elsewhere'); tile(out, 6, 'met');
-    has(out, '2 met · 1 violated · 1 missing · 1 unclear · 1 elsewhere · score 50 · reported', 'Caliber check at e1ff000, done',
+    has(out, '2 met · <span class="bad">1 violated</span> · 1 missing · 1 unclear · 1 elsewhere · score 50 · reported', 'Caliber check at e1ff000, done',
       'green = met; red = violated; grey with red outline = missing; amber hatch = unclear; blue = in another PR', 'Done in PR 41.', 'In another PR', 'Hard block allows a campaign.', 'Needs a device.', 'Out of scope (1): Adds a debug overlay');
     lacks(out, 'plain = unknown', 'red dashed outline', 'lib/secret', 'branch moved on', 'differs');
     has(agent(conformanceOf(conf({ independence: 'independent' }))), '· independent');
@@ -964,8 +1013,8 @@ detached
     tile(out, 3, 'probable'); tile(out, 1, 'none'); has(out, 'Worked out from findings');
     // spec level: superseded status, version vs approved version, delivery labelled as the whole spec
     out = agent(null, { specs: { five: { status: 'superseded', version: 5, approved_version: 4, delivery: 'implemented' } } });
-    has(out, 'class="chip superseded"', 'v5, approved v4', 'Delivery (whole spec): implemented');
-    has(agent(null, { specs: { five: { version: 4, approved_version: 4 } } }), '<span>v4</span>');
+    has(out, 'class="pill p-light">superseded<', 'v5, approved v4', 'title="Delivery (whole spec): implemented"');
+    has(agent(null, { specs: { five: { version: 4, approved_version: 4 } } }), 'five v4<');
     // comments: outdated thread marker, resolved only shows nothing on the tile, '+n resolved' in the sheet
     const disc = criterionDiscussion({ threads: [
       { kind: 'criterion', status: 'open', criterion: 'AC-1', outdated: true, comments: [{ author: 'A', body: 'old', created_at: '2026-11-01T00:00:00Z' }] },
@@ -987,24 +1036,41 @@ detached
     has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' }, 'pop-ups')) } } } }), 'class="tile met"');
     const viaServer = await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] }, async (body) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text({ change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }) }) }) }));
     eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.elsewhere, 1);
+
+    // the wash: red when any AC is violated, amber when any is missing or unclear, green when all met, none when unchecked or fallback only
+    const washOfC = (v) => washOf({ verdicts: { met: 1, violated: 0, missing: 0, unclear: 0, elsewhere: 0, ...v } });
+    eq([washOfC({}), washOfC({ violated: 1 }), washOfC({ missing: 1 }), washOfC({ unclear: 1 }), washOfC({ violated: 1, missing: 1 }), washOfC({ elsewhere: 2 }), washOf(null)], [' w-met', ' w-violated', ' w-partial', ' w-partial', ' w-violated', ' w-met', '']);
+    out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
+    has(out, 'class="row w-violated"'); // pop-ups: its branch check has a violated AC (stale head still tints)
+    lacks(render({ dir, branch: 'x' }), 'class="row w-');
+    out = agent(null, { acs: { 'AC-3': ['Cover problem AC-3'] } });
+    lacks(out, 'class="row w-'); // fallback from findings: plain
+    has(agent(c1), 'class="row w-violated" open'); has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 0, unclear: 0, elsewhere: 3 }, unmet: [], elsewhere: [] }))), 'class="row w-met" open');
+    has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 1, unclear: 0, elsewhere: 0 }, unmet: [{ id: 'AC-3', status: 'missing' }], elsewhere: [] }))), 'class="row w-partial" open');
+    has(CSS, 'color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))');
     rmSync(join(dir, '.caliber', 'specs', 'five.md'));
 
-    // board: columns by spec status without server data, by delivery with it; counts, order, empty columns
-    const colsOf = (o) => [...o.matchAll(/<div class="col( empty)?"><div class="ch"><span>([^<]*)<\/span><span>(\d+)<\/span>/g)].map((m) => `${m[2]}:${m[3]}`);
+    // list: one section per spec status without server data, per delivery status with it; empty sections left out; order; narrow/wide layout
+    const secsOf = (o) => [...o.matchAll(/<h2 class="sl"><span>([^<]*)<\/span><span>(\d+)<\/span>/g)].map((m) => `${m[1]}:${m[2]}`);
     out = render({ dir, branch: 'x' });
-    has(out, 'Board by spec status');
-    eq(colsOf(out), ['draft:1', 'in review:1', 'approved:1']);
-    eq(out.indexOf('Q4 cleanup') < out.indexOf('Pop-ups &lt;b&gt;') && out.indexOf('Pop-ups &lt;b&gt;') < out.indexOf('Catalogues'), true); // left to right
-    eq(out.split('Pop-ups — technical specification').length, 2); // the tech spec is inside its PRD card, not a card of its own
+    eq(secsOf(out), ['draft:1', 'in review:1', 'approved:1']);
+    eq(out.indexOf('Q4 cleanup') < out.indexOf('Pop-ups &lt;b&gt;') && out.indexOf('Pop-ups &lt;b&gt;') < out.indexOf('Catalogues'), true); // top to bottom
+    eq(out.split('Pop-ups — technical specification').length, 2); // the tech spec is a TECH row inside its PRD, not a row of its own
+    lacks(out, 'class="board"', 'class="col"', 'class="col "', 'Board by', '>Open<', 'Delivery:');
+    eq(out.split('class="cols"').length, 2); // one column head, under the first group
+    has(out, '@container (min-width:720px)', '@container (max-width:719px)', 'border-radius:0');
     const live = { specs: { 'pop-ups': { delivery: 'in_progress' }, catalogues: { delivery: 'implemented' } } };
     out = render({ dir, branch: 'x', status: live });
-    has(out, 'Board by delivery status', '<div class="col empty"><div class="ch"><span>deployed</span><span>0</span></div></div>');
-    eq(colsOf(out), ['not started:1', 'in progress:1', 'implemented:1', 'deployed:0', 'verified:0']); // the brief has no delivery: not started
-    eq(colsOf(render({ dir, branch: 'x', status: { specs: { 'pop-ups': { status: 'weird' } } } })).includes('weird:1'), true); // an unknown status gets a column
+    eq(secsOf(out), ['not started:1', 'in progress:1', 'implemented:1']); // the brief has no delivery: not started; deployed and verified are empty and skipped
+    lacks(out, 'deployed', '>verified<');
+    eq(secsOf(render({ dir, branch: 'x', status: { specs: { 'pop-ups': { status: 'weird' } } } })).includes('weird:1'), true); // an unknown status gets a section
+    // the row: link on the title only (stretched over the row), chevron folds, no per-row Open link
+    has(out, '<a class="t" href="https://app.caliberhq.io/projects/multipluscard/define/pop-ups">', '<button type="button" class="fold"', '<span class="pill p-done">approved<');
+    lacks(render({ dir, branch: 'x' }), '<a class="t" href="javascript');
     const wk = { a: [{ name: 'b1', rigs: [{ running: 1 }] }], b: [{ name: 'b2', rigs: [] }], c: [{ name: 'b3', rigs: [{ running: 0 }] }] };
     const bs = { branches: { b1: { state: 'merged', pr: 1 }, b2: { state: 'open', pr: 2 }, b3: { state: 'open', pr: null } } };
     eq([rank('a', wk, bs), rank('b', wk, bs), rank('c', wk, bs), rank('none', wk, bs)], [2, 1, 0, 0]); // running rig, then open PR
-    eq(render({ dir, branch: 'x', screen: 'agent', rig: 'popups' }).includes('class="board"'), false); // agent screen unchanged
+    eq(render({ dir, branch: 'x', screen: 'agent', rig: 'popups' }).includes('class="grp"'), false); // the agent screen is one row, no group heads
 
     // token file: missing, loose mode, empty, ok
     eq(readToken(join(dir, 'none')), { note: 'missing' });
@@ -1038,6 +1104,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const status = ask ? await serverStatus(w, httpPost(t.token)) : null;
     if (status) Object.assign(status, { skipped: w.skipped, skippedBranches: w.skippedBranches });
     const note = t.token ? (ask && !status ? 'unreachable' : '') : t.note;
-    console.log(render({ ...opts, status, note }) ?? page('<p class="note">Not a Caliber project</p>'));
+    console.log(render({ ...opts, status, note }) ?? page('<div class="cb"><p class="note">Not a Caliber project</p></div>'));
   }
 }

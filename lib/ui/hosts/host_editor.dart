@@ -195,10 +195,10 @@ class _HostEditorState extends State<HostEditor> {
     if (!_sshReady) return;
     final host = _build();
     final ok = await confirmSheet(context,
-        title: 'Restart the daemon?',
+        title: 'Restart daemon?',
         body: 'Runs rig daemon stop, then rig daemon start on ${host.name}. '
             'The app loses the daemon for a few seconds.',
-        action: 'Restart',
+        action: 'Restart daemon',
         destructive: false);
     if (!ok || !mounted) return;
     setState(() {
@@ -603,7 +603,6 @@ class _HostEditorState extends State<HostEditor> {
     return Scaffold(
       body: Column(children: [
         PageHeader(
-          overline: 'Settings',
           title: title,
           subtitle: Semantics(
             liveRegion: true,
@@ -625,7 +624,7 @@ class _HostEditorState extends State<HostEditor> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               // ── Enabled ── (This Mac stays on, and a host not saved yet is on.)
               if (widget.host != null && !(isDesktop && widget.host!.isLocal)) ...[
@@ -841,7 +840,7 @@ class _HostEditorState extends State<HostEditor> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: k.removed,
                     side: BorderSide(color: k.removed)).merge(sheetAction),
-                  child: const Text('Remove host from this device…'),
+                  child: const Text('Remove from list…'),
                 ),
               ],
             ],

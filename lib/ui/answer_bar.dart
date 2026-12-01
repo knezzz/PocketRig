@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'action_rows.dart' show showActionRows;
 import 'kit.dart' show navMouse;
 import 'link_button.dart';
 import 'theme.dart';
 
-/// The one way to answer a permission request, the same on every screen (Inbox, chat, details, banner): three equal
-/// buttons, Deny · Always · Allow once (filled), 32 tall with a mouse and 48 on touch; the scope of Always under them;
-/// then one row of small text actions ("Deny & tell it instead…", "Allow & switch to auto", and the caller's [extras]
 /// The touch height of a button in a row (not full width, so [sheetAction]'s infinite minimum width does not fit).
 const _touchAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
 
-/// such as Terminal and Open in chat). A null callback hides that answer.
+/// The one way to answer a permission request, the same on every screen (Inbox, chat, details, banner): Deny · Always · Allow
+/// once (filled) in three equal widths across the row, 32 tall with a mouse and 48 on touch, and a ⋯ at its right end for the
+/// ways around it ("Allow & switch to auto" and the caller's [extras], such as Terminal and Open in chat); under them the scope
+/// of Always and "Deny & tell it instead…", the second way to answer. A null callback hides that answer.
 class AnswerBar extends StatelessWidget {
   const AnswerBar({
     super.key,
@@ -71,22 +72,36 @@ class AnswerBar extends StatelessWidget {
         allow,
       ]);
     }
-    final links = [
-      if (onDenyWithNote != null) ('Deny & tell it instead…', onDenyWithNote),
-      if (onAllowAuto != null) ('Allow & switch to auto', onAllowAuto),
-      ...extras,
+    final more = [
+      if (onAllowAuto != null) (Icons.bolt_outlined, 'Allow & switch to auto', null, busy ? null : onAllowAuto),
+      for (final (label, on) in extras)
+        (label == 'Terminal' ? Icons.terminal_outlined : Icons.chat_bubble_outline, label.replaceAll(' ›', ''), null, busy ? null : on),
     ];
+    final side = mouse ? 32.0 : 48.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      ButtonRow(left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow),
-      if (onAlways != null && alwaysScope != null)
+      Row(children: [
+        Expanded(child: outlined('Deny', onDeny)),
+        if (onAlways != null) ...[const SizedBox(width: 8), Expanded(child: outlined('Always', onAlways))],
+        const SizedBox(width: 8),
+        Expanded(child: allow),
+        if (more.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'More ways to answer',
+            onPressed: () => showActionRows(context, null, (items: more, danger: const [])),
+            style: IconButton.styleFrom(minimumSize: Size(side, side), tapTargetSize: MaterialTapTargetSize.padded),
+            icon: const Icon(Icons.more_horiz, size: 20),
+          ),
+        ],
+      ]),
+      if ((onAlways != null && alwaysScope != null) || onDenyWithNote != null)
         Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: 12, color: k.muted)),
-        ),
-      if (links.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Wrap(spacing: 12, children: [for (final (label, on) in links) LinkButton(label, quiet: true, onPressed: busy ? null : on)]),
+          padding: const EdgeInsets.only(top: 12),
+          child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (onAlways != null && alwaysScope != null)
+              Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: 12, color: k.muted)),
+            if (onDenyWithNote != null) LinkButton('Deny & tell it instead…', onPressed: busy ? null : onDenyWithNote),
+          ]),
         ),
     ]);
   }

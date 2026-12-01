@@ -46,11 +46,10 @@ void main() {
     expect(more, findsWidgets, reason: 'the rest are one line each');
     expect(find.text('CONTEXT'), findsOneWidget, reason: 'only the open one shows its context bar');
     expect(find.text('Allow once'), findsOneWidget, reason: 'and its answer');
-    // The answer's small actions and Terminal / Open in chat are one set (it wraps on a phone), not two stacked rows.
-    final actions = find.ancestor(of: find.text('Allow & switch to auto'), matching: find.byType(Wrap));
-    expect(find.descendant(of: actions, matching: find.text('Terminal')), findsOneWidget);
-    expect(find.descendant(of: actions, matching: find.text('Open in chat ›')), findsOneWidget);
+    // The ways around the answer (switch to auto, Terminal, Open in chat) are behind its ⋯; 'Deny & tell it instead…' is a link, once.
     expect(find.text('Deny & tell it instead…'), findsOneWidget, reason: 'it is in the answer\'s link row, once');
+    expect(find.byTooltip('More ways to answer'), findsOneWidget);
+    expect(find.text('Open in chat ›'), findsNothing, reason: 'in the menu, not on the card');
     final collapsed = more.evaluate().length;
     // A screen reader hears the row: who, what, where, how long it has waited, and open or not.
     final handle = tester.ensureSemantics();

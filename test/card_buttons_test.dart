@@ -19,15 +19,16 @@ Future<void> pumpIn(WidgetTester tester, double width, Widget child) async {
 void main() {
   Widget bar() => AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {});
 
-  testWidgets('permission buttons keep their size on a wide card: Deny and Always at the left, Allow once at the right edge', (tester) async {
+  testWidgets('permission buttons are three equal widths across the card, Allow once last (the filled one)', (tester) async {
     await pumpIn(tester, 900, bar());
     final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
     final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
     final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-    expect([deny.width, always.width, allow.width], [140, 140, 160]);
+    expect(deny.width, closeTo(always.width, 0.01));
+    expect(always.width, closeTo(allow.width, 0.01));
     expect(deny.left, 0);
-    expect(always.left, 148);
-    expect(allow.right, 900, reason: 'Allow once hugs the right edge');
+    expect(always.left, greaterThan(deny.right));
+    expect(allow.right, 900, reason: 'the three fill the row to the card\'s edge');
   });
 
   testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {

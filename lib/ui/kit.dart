@@ -426,7 +426,7 @@ class SectionLabel extends StatelessWidget {
           child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
         ),
       ),
-      if (trailing != null) trailing!,
+      if (trailing != null) ...[const SizedBox(width: 8), trailing!],
     ]);
     return Padding(padding: const EdgeInsets.only(bottom: 8), child: height == null ? row : SizedBox(height: height, child: row));
   }

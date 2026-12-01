@@ -35,13 +35,18 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     final natural = ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
     final window = MediaQuery.sizeOf(context).height;
     if (window <= 0 || natural <= 0) return v;
-    var bottom = window;
-    if (Scrollable.maybeOf(context)?.context.findRenderObject() case final RenderBox list when list.hasSize && list.attached) {
-      bottom = list.localToGlobal(Offset(0, list.size.height)).dy;
+    var room = window;
+    try {
+      var bottom = window;
+      if (Scrollable.maybeOf(context)?.context.findRenderObject() case final RenderBox list when list.hasSize && list.attached) {
+        bottom = list.localToGlobal(Offset(0, list.size.height)).dy;
+      }
+      final self = context.findRenderObject();
+      final top = self is RenderBox && self.hasSize && self.attached ? self.localToGlobal(Offset.zero).dy : 0.0;
+      room = (bottom - top).clamp(120.0, window);
+    } catch (_) {
+      // shortcut: an ancestor not laid out yet (a page transition) has no position; the window stands in until it has.
     }
-    final self = context.findRenderObject();
-    final top = self is RenderBox && self.hasSize && self.attached ? self.localToGlobal(Offset.zero).dy : 0.0;
-    final room = (bottom - top).clamp(120.0, window);
     return natural > room ? v * room / natural : v;
   }
 

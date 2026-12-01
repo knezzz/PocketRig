@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show pickCustomColour;
+import 'package:pocket_rig/ui/theme.dart' show kDialogWidth;
 import 'package:pocket_rig/ui/kit.dart' show showDialogOrSheet;
 
 void main() {
@@ -13,13 +14,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the Mac gets one square Dialog of at most maxWidth; a phone gets a drag-handle sheet that keeps clear of the notch', (tester) async {
+  testWidgets('the Mac gets one square Dialog, kDialogWidth wide; a phone gets a drag-handle sheet that keeps clear of the notch', (tester) async {
     isDesktop = true;
     addTearDown(() => isDesktop = false);
-    await open(tester, (c) => showDialogOrSheet<void>(c, child: const SizedBox(key: ValueKey('body'), width: double.infinity, height: 100), maxWidth: 400));
+    await open(tester, (c) => showDialogOrSheet<void>(c, child: const SizedBox(key: ValueKey('body'), width: double.infinity, height: 100)));
     final dialog = tester.widget<Dialog>(find.byType(Dialog));
     expect(dialog.shape, isA<RoundedRectangleBorder>().having((s) => s.borderRadius, 'square', BorderRadius.zero));
-    expect(tester.getSize(find.byKey(const ValueKey('body'))).width, 400, reason: 'at most the max width');
+    expect(tester.getSize(find.byKey(const ValueKey('body'))).width, kDialogWidth, reason: 'the one dialog width');
     expect(find.byType(BottomSheet), findsNothing);
     Navigator.of(tester.element(find.byType(Dialog))).pop();
     await tester.pumpAndSettle();

@@ -22,7 +22,7 @@ void main() {
       expect(tester.getSize(find.byType(PageHeader)).width, width);
       // Hosts and settings has its title at the pane's edge (after the back button this test's route shows).
       expect(tester.getTopLeft(find.text(name)).dx,
-          lessThanOrEqualTo(60),
+          lessThanOrEqualTo(72),
           reason: 'the title is at the pane edge');
       expect(tester.getSize(find.descendant(of: find.byType(PageColumn), matching: find.byType(ListView)).first).width, body);
       await tester.pumpWidget(const SizedBox());

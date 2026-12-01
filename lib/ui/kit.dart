@@ -216,9 +216,9 @@ class PageHeader extends StatelessWidget {
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     return LayoutBuilder(builder: (context, box) {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
-      // sit on the body's edges; narrower, the header is as it always was.
+      // sit on the body's edges; narrower, the same 20.
       final wide = inColumn && box.maxWidth > pageColumnWidth;
-      final side = wide ? 0.0 : (large ? 20.0 : 12.0);
+      final side = wide ? 0.0 : 20.0;
       return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide);
     });
   }
@@ -295,7 +295,7 @@ class PageHeader extends StatelessWidget {
             ),
             if (bottom != null) ...[
               SizedBox(height: large ? 12 : 14),
-              Padding(padding: EdgeInsets.symmetric(horizontal: large || wide ? 0 : 8), child: bottom!),
+              bottom!,
             ],
           ]),
           ),

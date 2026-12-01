@@ -17,6 +17,7 @@ import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
+import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/rigs_home.dart';
 
 import 'desktop_test.dart' show pumpDesktop;
@@ -120,6 +121,38 @@ void main() {
     await tester.tap(find.textContaining('agents need you'));
     await tester.pump();
     expect(inboxRequests.value, before + 1, reason: 'Answer › asks the shell for the Inbox');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('wide: the Inbox column is there only while something needs you; without it the cards take the whole width', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnInbox = false;
+    await pumpDesktop(tester, store);
+    final feed = fleet.feedFor(homelab);
+    for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final inbox = find.descendant(of: find.byType(RigsHome), matching: find.textContaining('INBOX · '));
+    final cards = find.byKey(const ValueKey('rigs-cards'));
+    final home = tester.getRect(find.byType(RigsHome));
+    expect(inbox, findsOneWidget, reason: 'agents need you: the column');
+    expect(tester.getRect(cards).right, lessThan(home.right - 300), reason: 'the cards stop at the column');
+    // Nothing needs you: no agent or structured question.
+    feed.rigs = const [];
+    feed.loose = const [];
+    feed.attention = const [];
+    feed.setCoreAsks(1);
+    feed.setCoreAsks(0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(inbox, findsNothing, reason: 'nothing needs you: no column');
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.byType(RecentScreen)), findsNothing);
+    expect(tester.getRect(cards).right, home.right, reason: 'the cards take the width');
+    feed.setCoreAsks(2);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.byType(RecentScreen)), findsOneWidget, reason: 'something does: it is back');
+    expect(tester.getRect(cards).right, lessThan(home.right - 300));
+    feed.setCoreAsks(0);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

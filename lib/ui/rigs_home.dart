@@ -221,6 +221,8 @@ class _RigsHomeState extends State<RigsHome> {
                   ),
                 );
                 if (!wide) return PageColumn(child: list);
+                // Nothing needs you: no Inbox column, the cards take the width; it comes back with the first thing that does.
+                if (needs == 0) return list;
                 return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // The cards take the width the Inbox leaves; the Inbox is its own column of 380 at the right edge.
                   Expanded(child: list),

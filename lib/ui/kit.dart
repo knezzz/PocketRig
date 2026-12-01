@@ -62,10 +62,9 @@ class _EnterConfirmsState extends State<EnterConfirms> {
         );
 }
 
-/// Asks before something that can't be undone, in a bottom sheet like the
-/// other sheets (with no [action] it just tells, with a close button). True
-/// only when [action] is tapped; [extra] sits under the
-/// body (a checkbox) and can rebuild itself through its setter.
+/// Asks before something that can't be undone: the Mac's 520 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
+/// no [action] it just tells, with a close button). True only when [action] is tapped (or Enter, after [EnterConfirms.enterDelay]);
+/// Escape, the barrier and a swipe are Cancel. [extra] sits under the body (a checkbox) and can rebuild itself through its setter.
 Future<bool> confirmSheet(
   BuildContext context, {
   required String title,
@@ -75,11 +74,10 @@ Future<bool> confirmSheet(
   bool destructive = true,
   Widget Function(BuildContext, StateSetter)? extra,
 }) async =>
-    await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
+    await showDialogOrSheet<bool>(
+      context,
+      dialogTop: 20,
+      child: StatefulBuilder(
         builder: (ctx, setSheet) => EnterConfirms(
           onEnter: () => Navigator.pop(ctx, action != null),
           child: SafeArea(
@@ -1687,11 +1685,10 @@ Future<String?> inputSheet(
   bool code = false,
   TextCapitalization capitalization = TextCapitalization.none,
 }) =>
-    showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _InputSheet(title, initial, hint, helper, action, cancel, lines, code, capitalization),
+    showDialogOrSheet<String>(
+      context,
+      dialogTop: 20,
+      child: _InputSheet(title, initial, hint, helper, action, cancel, lines, code, capitalization),
     );
 
 class _InputSheet extends StatefulWidget {

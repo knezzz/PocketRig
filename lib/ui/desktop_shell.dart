@@ -852,6 +852,26 @@ class _HostSection extends StatelessWidget {
   }
 }
 
+/// A project's rows in a [Reveal] that opens unless [view] is collapsed. [builder] gets the view to list: the last open one while the
+/// rows fold away, since a collapsed view lists nothing.
+class _KeptView extends StatefulWidget {
+  const _KeptView({required this.view, required this.builder});
+  final RigView view;
+  final Widget Function(RigView shown) builder;
+  @override
+  State<_KeptView> createState() => _KeptViewState();
+}
+
+class _KeptViewState extends State<_KeptView> {
+  RigView _shown = RigView.all;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.view != RigView.collapsed) _shown = widget.view;
+    return Reveal(open: widget.view != RigView.collapsed, child: widget.builder(_shown));
+  }
+}
+
 /// A project: its row (fold chevron, folder, bold name, the working · waiting tally), then its rigs (the ones that need you
 /// first), then the agents and shells running in it outside a rig, level with the rigs: an agent outside a rig is the one
 /// that sits directly under the project. Subagents and shells nest under the agent that started them.
@@ -951,10 +971,15 @@ class _ProjectGroup extends StatelessWidget {
         onMore: more,
         moreButton: false,
       ),
-      if (hasKids && view != RigView.collapsed)
-        for (final g in groups)
-          ..._worktreeLevel(context, g, view, rigActive, isLooseActive, anyActive),
-      if (hasKids && view == RigView.active && !anyActive) _noActive(context, 1),
+      if (hasKids)
+        // The rows fold and unfold in Reveal; folding away they keep the view they had (collapsed itself lists nothing).
+        _KeptView(
+          view: view,
+          builder: (shown) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final g in groups) ..._worktreeLevel(context, g, shown, rigActive, isLooseActive, anyActive),
+            if (shown == RigView.active && !anyActive) _noActive(context, 1),
+          ]),
+        ),
     ]);
   }
 

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// [child] opening and closing in size instead of popping in and out: [kMotion] on [kEaseOut], none with reduced motion.
-/// Closed, the child is not built at all. The child stays through the closing, so it folds away rather than vanishes.
+/// Closed, the child is not built at all. The child stays through the closing, so it folds away rather than vanishes. Opening, it is
+/// built a frame before it grows (at zero size): a heavy child's first build then runs before the clock starts, and the grow is not
+/// eaten by it.
 /// [axis] is the way it grows; [alignment] the edge it stays pinned to (a right-hand dock: centerRight).
 class Reveal extends StatelessWidget {
   const Reveal({super.key, required this.open, required this.child, this.axis = Axis.vertical, this.alignment = Alignment.topLeft});
@@ -18,7 +20,7 @@ class Reveal extends StatelessWidget {
         duration: motionOf(context),
         curve: kEaseOut,
         child: child,
-        builder: (context, v, child) => v == 0
+        builder: (context, v, child) => v == 0 && !open
             ? const SizedBox.shrink()
             : ClipRect(
                 // Not clipped at rest: a child may draw outside its box (a drag handle on the edge).

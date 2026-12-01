@@ -1315,7 +1315,7 @@ class AgentRow extends StatelessWidget {
                         if (action != null) action!,
                         if (meter != null) meter,
                         if (expanded != null) Padding(
-                          padding: const EdgeInsets.only(left: 8, right: 8),
+                          padding: const EdgeInsets.only(left: 8, right: 12), // 4 + 12: the glyph ends 16 in, as a RowTile's
                           child: Icon(expanded! ? Icons.expand_less : Icons.expand_more, size: 18, color: k.muted),
                         ),
                       ]),

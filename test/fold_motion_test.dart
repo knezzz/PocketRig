@@ -200,4 +200,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('Reveal: a child taller than the window grows over the window\'s height, so the open is not one frame', (tester) async {
+    // The host list in the release demo is ~1600 px in an 800 px window: 0.34 of it (the first frame) already filled the screen.
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Widget host(bool open) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Reveal(open: open, child: const SizedBox(height: 3000, child: Text('tall'))))));
+    await tester.pumpWidget(host(false));
+    await tester.pumpWidget(host(true));
+    await tester.pump();
+    await tester.pump();
+    final hs = <double>[];
+    for (var i = 0; i < 14; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      hs.add(tester.getSize(find.byType(Reveal)).height);
+    }
+    expect([for (final h in hs) if (h > 0 && h < 600) h].length, greaterThanOrEqualTo(2), reason: 'two or more frames part way on screen: $hs');
+    expect(hs.last, 3000, reason: 'and the whole child at rest');
+  });
 }

@@ -23,6 +23,18 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: kMotion);
   late double _from = widget.open ? 1 : 0, _to = _from;
   int _gen = 0;
+  final _childKey = GlobalKey();
+
+  /// The factor the box is laid out at for progress [v]. A child taller than the window grows over the window's height, not its
+  /// own: at 0.34 of a 1600 px host list the first frame already filled the screen, and the open read as one frame (measured in
+  /// the release app: video frames and the box's size per frame). At rest (v == 1) it is the whole child.
+  double _factor(double v) {
+    if (v >= 1 || widget.axis != Axis.vertical) return v;
+    final ro = _childKey.currentContext?.findRenderObject();
+    final natural = ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
+    final window = MediaQuery.sizeOf(context).height;
+    return natural > window ? v * window / natural : v;
+  }
 
   /// 0..1: where it is now, along [_from] to [_to] on the curve.
   double get _v => _c.value >= 1 ? _to : _from + (_to - _from) * kEaseOut.transform(_c.value);
@@ -64,7 +76,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _c,
-        child: widget.child,
+        child: KeyedSubtree(key: _childKey, child: widget.child),
         builder: (context, child) {
           final v = _v;
           return v == 0 && !widget.open
@@ -75,7 +87,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
                   child: Align(
                     alignment: widget.alignment,
                     widthFactor: widget.axis == Axis.horizontal ? v : null,
-                    heightFactor: widget.axis == Axis.vertical ? v : null,
+                    heightFactor: widget.axis == Axis.vertical ? _factor(v) : null,
                     child: child,
                   ),
                 );

@@ -163,7 +163,7 @@ class _ToolGroupState extends State<ToolGroup> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
+        duration: motionOf(context),
         curve: kEaseOut,
         alignment: Alignment.topCenter,
         child: Material(
@@ -415,7 +415,7 @@ class Appear extends StatefulWidget {
 
 class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   // A new message, tens a day: under 300ms, on the app's ease-out.
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  late final _c = AnimationController(vsync: this, duration: kMotion);
   late final _grow = CurvedAnimation(parent: _c, curve: kEaseOut);
   late final _fade = CurvedAnimation(parent: _c, curve: const Interval(0.2, 1, curve: kEaseOut));
 
@@ -593,7 +593,7 @@ class WorkingLine extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: motionOf(context),
               switchInCurve: kEaseOut,
               switchOutCurve: kEaseOut,
               layoutBuilder: (current, previous) =>

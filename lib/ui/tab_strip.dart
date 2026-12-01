@@ -37,14 +37,14 @@ class TabStrip<T> extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (var i = 0; i < values.length; i++) _tab(k, labels[i], values[i] == selected, () => onChanged(values[i]), flush: flush && i == 0),
+            for (var i = 0; i < values.length; i++) _tab(context, k, labels[i], values[i] == selected, () => onChanged(values[i]), flush: flush && i == 0),
           ]),
         ),
       ),
     );
   }
 
-  Widget _tab(Tokens k, String label, bool on, VoidCallback tap, {bool flush = false}) => Semantics(
+  Widget _tab(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, {bool flush = false}) => Semantics(
         selected: on,
         button: true,
         inMutuallyExclusiveGroup: true,
@@ -54,7 +54,7 @@ class TabStrip<T> extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: tap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motionOf(context, kMotionFlip),
             curve: kEaseOut,
             padding: EdgeInsets.only(left: flush ? 0 : 14, right: 14),
             alignment: Alignment.center,

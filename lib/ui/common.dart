@@ -316,7 +316,7 @@ class _ToastState extends State<_Toast> {
                 onDismissed: (_) => widget.onGone(),
                 child: TweenAnimationBuilder<Offset>(
                   tween: Tween(begin: const Offset(0, -1), end: Offset.zero),
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : kMotion,
                   curve: kEaseOut,
                   builder: (context, o, child) => FractionalTranslation(translation: o, child: child),
                   child: widget.child,

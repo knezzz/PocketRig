@@ -91,10 +91,10 @@ class AgentViewSwitch extends StatelessWidget {
 Route<T> agentViewRoute<T>(BuildContext context, WidgetBuilder builder) {
   final still = MediaQuery.disableAnimationsOf(context);
   return PageRouteBuilder<T>(
-    transitionDuration: still ? Duration.zero : const Duration(milliseconds: 150),
-    reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 150),
+    transitionDuration: still ? Duration.zero : kMotion,
+    reverseTransitionDuration: still ? Duration.zero : kMotionOut,
     pageBuilder: (context, _, __) => builder(context),
-    transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+    transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: CurvedAnimation(parent: animation, curve: kEaseOut, reverseCurve: kEaseOut.flipped), child: child),
   );
 }
 

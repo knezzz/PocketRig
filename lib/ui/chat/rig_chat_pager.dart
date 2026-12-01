@@ -144,7 +144,7 @@ class _RigChatPagerState extends State<RigChatPager> {
     }
     final i = _pages.indexWhere((p) => p.logicalId == s.logicalId);
     if (i >= 0) {
-      _controller.animateToPage(i, duration: const Duration(milliseconds: 280), curve: kEaseOut);
+      _controller.animateToPage(i, duration: motionOf(context), curve: kEaseOut);
     }
   }
 

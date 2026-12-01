@@ -109,7 +109,7 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 for (var i = 0; i < n; i++)
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: motionOf(context),
                     curve: kEaseOut,
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     width: i == _at ? 18 : 6,

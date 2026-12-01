@@ -166,4 +166,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('an online host folds and unfolds while its feed ticks: the cards keep one Reveal State and open over frames, cold first close too', (tester) async {
+    await load(tester);
+    final cards = find.byKey(const ValueKey('rigs-cards'));
+    final feed = fleet.feedFor(homelab);
+    State home() => (find.descendant(of: cards, matching: find.byType(Reveal)).evaluate().first as StatefulElement).state;
+    final state = home();
+    double height() => tester.getSize(find.ancestor(of: find.descendant(of: cards, matching: find.text('conveyor')), matching: find.byType(Reveal)).first).height;
+    final full = height();
+    Future<List<double>> frames(String tip) async {
+      await tester.tap(find.descendant(of: cards, matching: find.byTooltip(tip)));
+      final hs = <double>[];
+      for (var i = 0; i < 16; i++) {
+        if (i.isEven) {
+          feed.setCoreAsks(i % 4 == 0 ? 1 : 0); // the live feed ticks (a rebuild of the list) through the open
+          feed.refresh(scan: true);
+        }
+        await tester.pump(const Duration(milliseconds: 16));
+        final f = find.descendant(of: cards, matching: find.text('conveyor'));
+        hs.add(f.evaluate().isEmpty ? 0 : height());
+      }
+      expect(identical(home(), state), isTrue, reason: '$tip: the same Reveal State after the ticks');
+      return hs;
+    }
+
+    final close = await frames('Fold homelab');
+    expect(close[1], inExclusiveRange(0, full), reason: 'the first close is part way after two frames, not gone: $close');
+    final open = await frames('Unfold homelab');
+    expect(open.where((h) => h > 0 && h < full).length, greaterThanOrEqualTo(5), reason: 'the open takes several frames: $open');
+    expect(open.last, full);
+    feed.setCoreAsks(0);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

@@ -28,13 +28,26 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   per AC). Verdicts come from `get_check_status` → `checks.conformance`, read by `state` first: `done`, `low` (line says
   "below the minimum <min>"), `stale`, `waived`, `not_required` with verdicts are used; `missing` ("Not checked against the
   spec"), `other_repository`, `not_applicable` (nothing per AC) and `not_linked` are not. Colours: met green (an AC in the spec
-  that is neither in `unmet` nor `elsewhere`), violated red, missing grey with a red outline, unclear amber hatch, elsewhere
+  that is neither in `unmet` nor `elsewhere`, and only when the check judged every AC: Caliber names the unmet ones only, so
+  after a check of 2 of 76 the other 74 are plain "not checked", not green), violated red, missing grey with a red outline, unclear amber hatch, elsewhere
   blue ("in another PR"), unknown plain. Counts line (with elsewhere, score and reported/independent), "Out of scope" summaries
   (never paths), and a note when the verdicts are for an older head ("from <sha7>, branch moved on"; colours kept). Without
   usable verdicts, an AC named by an open conformance finding is outlined red dashed ("probably violated, worked out from
   findings"); everything else is plain. Delivery never colours a tile. The legend names the source and only the colours
-  present. Rig and agent screens use their branch's check; the project screen the check of the PRD's branch whose `spec_key` is
-  that PRD (open PR first, then newest). `verify_spec` is never called (it writes). Not done: the `since=` criteria diff
+  present. Every view uses every check that counts toward the PRD: its deliverable's PRs (`get_deliverable`, merged ones
+  too, whose branches are usually gone), plus on the rig and agent screens their branch's own check (first), and on the
+  project screen local branches not among them. So an AC has the same colour on the project row (mini strip and grid), the
+  rig and agent screens, the sheet and the reading view (which takes it from the page's tiles, or, on a page without
+  grids, asks the plugin to work it out the same way: `act doc` with `checks`).
+  A check counts when its `spec_key` (or the reply's `spec_set.key`) is the PRD or one of its tech specs and plans: Caliber
+  checks a tech spec's PR against the PRD's criteria. Per AC the first check with a verdict wins (checks with verdicts
+  first, open PR first, then newest), "in another PR" only when no check has a verdict. The row's state, wash and score
+  cell are Caliber's coverage (`criteria` of the deliverable: "36 of 79 met", red with "N not met"), the numbers its
+  deliverable page shows, once it has counted something (met or not met above 0); before that (a branch Caliber has not
+  linked: "0 of 103") and on a rig whose own branch check has verdicts, the checks' state is. Tiles keep each check's
+  detail; coverage is totals only, never which ACs, so when its met count differs from the tiles' the grid says so
+  ("The checks here mark 63 met; Caliber counts 44"). The PR lookups are strictly additive: they run last, each failure in
+  its own try, and only start within the first 5 s of the 10 s fetch, so one failing call never blanks the page. `verify_spec` is never called (it writes). Not done: the `since=` criteria diff
   ("changed since checked"), because the version the code was checked against is not known.
   Comments: `list_comments(state="all")` once per PRD; an AC with open criterion threads gets a corner marker (count when more than
   1; grey when all are outdated), "resolved only" shows nothing on the tile and "+n resolved" in the sheet. A tile's tooltip is
@@ -48,10 +61,17 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   as rig name, agent count, running or stopped. No `rig` CLI or a failure: no rig lines, nothing else. With a token,
   each branch's `get_check_status` adds "PR #n" (link to github.com/<repo>/pull/n), the check label and state, and the
   assure link goes to the PR; at most 6 branches are checked and the page says how many were left out.
-- **Rig and agent screens:** only the one PRD the rig name and the branch match (on the agent screen the branch is the agent's own: git in `PR_CWD`, so a worktree agent has its own), plus that branch's check, PR link and findings. Only the one PRD the rig matches, with its ACs open. The match scores the rig name (`PR_RIG`) and the
-  project folder's branch against each PRD's key and title (lowercase word tokens; `app`, `rig`, `feature` and similar
-  are ignored; `pop-ups` also matches `popups`); a tech spec's match counts for its parent. A tie or no hit shows
-  "No PRD matches rig …" and lists the PRDs compactly.
+- **Rig and agent screens:** the PRD pinned for the rig, else the one the rig name (`PR_RIG`) and the branch match (on
+  the agent screen the branch is the agent's own: git in `PR_CWD`, so a worktree agent has its own), with its ACs open,
+  plus that branch's check, PR link and findings. Matching (below) is by name first, then fuzzy on the specs' text, and
+  also against PRDs only Caliber has (their text is fetched with `read_spec` for the ACs). Below it, folded, the other
+  PRDs with a **Pin** button each (open when the match was a fuzzy guess). No match: "No PRD matches rig …" and every PRD
+  with its Caliber status, closest first, each with Pin.
+- **Pins:** Pin (with the app's bridge; `act pin` with `{key}`, an empty key unpins; rig and agent screens only, a PRD of
+  this repo only) saves the PRD for this rig in `~/.config/pocketrig/caliber-pins.json`, keyed by the repo (its main
+  checkout, so all worktrees share it) and the rig name (the branch when there is no rig). A pin wins over any match. The
+  page moves the row to the top at once (DOM only, no HTML is written); pull down to refresh and the pinned PRD is drawn as
+  the rig's. The file is outside the plugin folder, so installs and updates never touch it.
 - **From the server** (with a token): per spec, status, open comments (`open_threads`) and the portal link; the PRD's
   delivery status as a 5-step bar (not started, in progress, implemented, deployed, verified). On the rig screen also the
   branch's check state, the open code findings, and the ACs named by open `conformance` findings, marked on the AC with
@@ -129,12 +149,12 @@ The person adds a Caliber project token (Connect tab in Caliber) in Settings > P
 app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
 - The token can do more than read and comment, so the guard is in code: `send()` refuses any request not in a frozen
-  allowlist: `initialize`, `notifications/initialized`, and `tools/call` of `read_spec`, `get_check_status`, `list_findings`,
-  `list_comments`; on the `act` path only, also `add_comment`, `reply_comment` and `resolve_comment`. The tab itself never
+  allowlist: `initialize`, `notifications/initialized`, and `tools/call` of `get_project`, `read_spec`, `get_check_status`,
+  `list_findings`, `list_comments`, `get_deliverable`; on the `act` path only, also `add_comment`, `reply_comment` and `resolve_comment`. The tab itself never
   opens the comment path, nor does `act doc`. The self-test checks that `save_spec`, `approve_spec`, `set_delivery_status`,
   `set_spec_status`, `check`, `fix`, `file_bug`, attachments and the comment tools outside `act` are refused.
 - Calls carry `project=<slug>`: `read_spec(key)` per PRD and tech spec shown (in parallel, at most 12; the page says how
-  many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` (also once per matched branch on the project screen) then, when it has a
+  many were left out), and on the rig screen `get_check_status(head_branch, head_sha, base_branch)` (also once per matched branch on the project screen; `get_deliverable(key)` per PRD shown (all on the project screen and in the rig's no-match list, the matched one on the rig and agent screens) and `get_check_status(pr_number, repo)` for its PRs, at most 40, round-robin over the PRDs, open then newest merged; `read_spec` for a matched PRD only Caliber has) then, when it has a
   PR, `list_findings(pr_number, status="counts_as_open", kind="code")`. Only status, delivery, open_threads and url of
   a spec, the check label, and finding titles and AC numbers are kept on the list page. Evidence and paths are never shown.
   The spec text, descriptions and comment bodies appear only in the document viewer, as text.
@@ -161,7 +181,15 @@ with a PRD's key and title, and its tech specs' keys and titles. A word matches 
 `catalogues`), and in words of 6 letters or more a typo of one letter changed, added or dropped (`challanges` ~ `challenges`;
 swapped letters are two and do not). A text matches when the rig's words cover all of it (`home-screen` covers `home`) or share two words, so
 `simple-design-review` does not match `design-system` on "design" alone. A `feature/<key>` branch is decisive. Exactly one
-PRD must match; a tie or none lists the PRDs.
+PRD must match.
+
+When none (or several) does, a fuzzy pass (rig and agent screens only; the project screen's branch list keeps the strict
+rules) scores each PRD family's text, PRD and tech specs, on the rig's words: a word of 5+ letters also stands for words
+sharing its first max(5, length - 3) letters (`notif` → `notification`), rarer words weigh more (tf-idf) and the count is
+per 1,000 words. Words like `fix`, `tests`, `design`, `chore` are dropped. The best is the guess when it scores 3+ and at
+least twice the next ("Best guess for rig …, from the specs' text (impersonation)"); otherwise the PRDs are listed to pin,
+closest first. On multipluscard: `fix/impersonation` → Impersonation (a PRD only Caliber has; Test Mode without the
+catalog); `fix/failing-tests` and `chore/flutter-3-50-upgrade` → no guess.
 
 ## Not verified
 - v16's comment actions have not been sent to the real server: the self-test drives them against a fake, and the viewer was

@@ -113,12 +113,11 @@ Future<bool> confirmSheet(
     false;
 
 /// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a square
-/// Dialog at most [maxWidth] (and [maxHeight]) wide, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
+/// Dialog [kDialogWidth] wide, at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
 /// and keeps clear of the notch. [fullHeight] makes the sheet as tall as it can be (a browser); the Mac's dialog keeps [maxHeight].
 Future<T?> showDialogOrSheet<T>(
   BuildContext context, {
   required Widget child,
-  double maxWidth = 560,
   double? maxHeight,
   double dialogTop = 0,
   bool fullHeight = false,
@@ -130,7 +129,7 @@ Future<T?> showDialogOrSheet<T>(
         shape: const RoundedRectangleBorder(),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight ?? double.infinity),
+          constraints: BoxConstraints(maxWidth: kDialogWidth, maxHeight: maxHeight ?? double.infinity),
           child: dialogTop == 0 ? child : Padding(padding: EdgeInsets.only(top: dialogTop), child: child),
         ),
       ),

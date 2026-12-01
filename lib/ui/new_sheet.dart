@@ -66,7 +66,7 @@ Future<String> createWorktree(Host host, String project, String branch) async {
 Future<void> showNew(BuildContext context, {NewKind kind = NewKind.agent, Host? host, String? path, String? typed}) async {
   // A dialog sits in the root navigator, above the screen's own AppScope: hand the sheet the store it needs.
   final sheet = AppScope(store: AppScope.read(context), child: NewSheet(kind: kind, host: host, path: path, typed: typed));
-  final choice = await showDialogOrSheet<NewChoice>(context, child: sheet, maxWidth: 520);
+  final choice = await showDialogOrSheet<NewChoice>(context, child: sheet);
   if (choice == null || !context.mounted) return;
   await _start(context, choice);
 }

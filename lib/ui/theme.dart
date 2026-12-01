@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 /// The app's one motion curve: a strong ease-out. It starts fast, so a change answers at once, and settles gently.
 const kEaseOut = Cubic(0.23, 1, 0.32, 1);
 
+/// The one width of a dialog on the Mac (the palette, New, the folder browser, the colour picker); their corners are square.
+const kDialogWidth = 520.0;
+
 /// The app's motion lengths: 200ms in, 150ms out (what leaves goes faster than what arrives), 120ms for a state flip (a tab's
 /// underline, a segment's fill). All on [kEaseOut]. [motionOf] is zero when the system asks for no animation.
 const kMotion = Duration(milliseconds: 200);
@@ -366,7 +369,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       dragHandleColor: k.border,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius))),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: rounded),
+    dialogTheme: DialogThemeData(backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: const RoundedRectangleBorder()),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
       contentTextStyle: s(13, FontWeight.w400, color: k.onInk),

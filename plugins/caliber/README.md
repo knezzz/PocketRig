@@ -1,4 +1,4 @@
-# Caliber plugin (v18)
+# Caliber plugin (v20)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -84,6 +84,20 @@ Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.cali
   selected text quoted at the top ("> …"), because `add_comment` anchors to a section, a criterion or the spec, not a text
   range. Such quotes are shown and highlighted like Caliber's own text threads. "Comment on the spec" stays in the
   discussion box.
+
+## One check per spec, on every view (v20)
+
+Every view (project rows, mini and full grid, rig and agent screens, the AC sheet, the reading view) takes an AC's verdict from the
+same place: one check per PRD (`status.checks`), and `acVerdicts` turns it into met / violated / missing / unclear / elsewhere.
+The check comes from the PRD's local branches (as before) and, for a PRD no branch covers, from its newest open PR, else its
+newest merged one (`get_project` or `read_spec` for the PR list, then `get_check_status(pr_number)`). The rig and agent screens
+use their own branch's check first (its head is known), then this one. A check with usable verdicts beats one without.
+
+A page makes at most 8 PR lookups (2 calls each: `read_spec` unless `get_project` listed the PRs, then `get_check_status`),
+PRDs with a delivery in progress first; the rest say "Not looked up" and the footer counts them. Besides those it makes
+`get_project` (1), `read_spec` for specs `get_project` lacks (up to 12), `list_comments` (up to 40) and branch checks (up to 6).
+A PRD with no check says "No Caliber check for this PRD yet" above its grid. The reading view colours each AC's left edge with the
+page's verdict (or looks the PR up itself) and shows the check line.
 
 ## Reading and discussing a spec (v16)
 

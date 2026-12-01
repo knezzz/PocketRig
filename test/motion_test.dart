@@ -38,6 +38,28 @@ void main() {
     expect(find.text('body'), findsNothing);
   });
 
+  Widget revealHost(bool open, bool reduce) => MediaQuery(
+      data: MediaQueryData(disableAnimations: reduce),
+      child: MaterialApp(home: Scaffold(body: Reveal(open: open, child: const SizedBox(height: 100, child: Text('body'))))));
+
+  testWidgets('reduced motion: Reveal snaps open and shut on the first frame', (tester) async {
+    await tester.pumpWidget(revealHost(false, true));
+    expect(find.text('body'), findsNothing);
+    await tester.pumpWidget(revealHost(true, true));
+    expect(find.text('body'), findsOneWidget);
+    expect(tester.getSize(find.byType(Reveal)).height, 100, reason: 'full size with no pump of time');
+    await tester.pumpWidget(revealHost(false, true));
+    expect(find.text('body'), findsNothing, reason: 'gone at once');
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('control: without reduced motion the same change is still part way after 50 ms', (tester) async {
+    await tester.pumpWidget(revealHost(false, false));
+    await tester.pumpWidget(revealHost(true, false));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getSize(find.byType(Reveal)).height, inExclusiveRange(0, 100));
+  });
+
   testWidgets('FadeOnChange fades its child in when the value changes, not at first build, and keeps its state', (tester) async {
     Widget host(int v) => MaterialApp(home: FadeOnChange(value: v, child: const _Counter()));
     double opacity() => tester.widget<FadeTransition>(find.descendant(of: find.byType(FadeOnChange), matching: find.byType(FadeTransition)).first).opacity.value;

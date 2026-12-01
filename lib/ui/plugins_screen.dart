@@ -176,6 +176,7 @@ class _HostPluginsState extends State<_HostPlugins> {
     final open = [for (final c in _catalog ?? const <CatalogPlugin>[]) if (!installed.contains(c.id)) c];
     final pick = await showDialogOrSheet<CatalogPlugin?>(
       context,
+      dialogTop: 20,
       child: OptionSheet<CatalogPlugin?>(
         title: 'Built-in plugins',
         note: open.isEmpty ? (_catalog == null || _catalog!.isEmpty ? 'No built-in plugins in this build.' : 'All of them are already on ${host.name}.') : null,

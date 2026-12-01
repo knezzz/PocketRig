@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore;
+import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -128,6 +128,19 @@ void main() {
     expect(ran.any((c) => c.contains('mkdir -p') && c.contains('plugins/caliber')), isTrue);
     expect(ran.any((c) => c.contains('mv -f') && c.contains('plugin.json')), isTrue);
     expect(ran.last, contains('plugin.json'), reason: 'looks at the host again after installing');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('catalog on the Mac: the dialog\'s title is 20 from the top and the left, as the git URL dialog\'s', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await open(tester, catalog: true);
+    await tester.tap(find.text('Install from the catalog'));
+    await tester.pumpAndSettle();
+    final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
+    final title = tester.getTopLeft(find.text('Built-in plugins'));
+    expect(title.dy - dialog.top, 20 + (tester.getRect(find.text('Built-in plugins')).top - title.dy));
+    expect(title.dx - dialog.left, 20);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

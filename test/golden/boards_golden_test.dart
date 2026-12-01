@@ -359,6 +359,8 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
       await t.tap(find.byTooltip('Location').first);
+      // The Mac menu opens after the frame (an overlay of its own), then settles.
+      await t.pump();
       await t.pump(const Duration(seconds: 1));
     });
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
@@ -642,7 +644,7 @@ class _CheckRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
             const SectionLabel('Health'),
             BorderedList(children: [
               const CheckRow(CheckState.ok, 'Daemon', detail: 'direct · :7433', layout: CheckLayout.tile),

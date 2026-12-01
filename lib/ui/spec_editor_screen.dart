@@ -322,7 +322,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final form = ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                       children: [
                         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
                         if (narrow) // the wide layout shows it beside the YAML

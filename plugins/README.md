@@ -11,7 +11,7 @@ code: it runs your command on the host over SSH and renders what the command pri
 
 First-party plugins live in this repo under `plugins/<id>/`:
 
-- `artifacts`: documents the agent wrote and pages Claude published, from `PR_TRANSCRIPT`.
+- `artifacts`: the artifact links Claude published, from `PR_TRANSCRIPT`.
 - `plannotator`: the plan review Plannotator has open on the host, over Tailscale.
 - `caliber`: the repo's Caliber project as a page styled like the app: one list of PRDs by status, each a row (status, delivery, score, rig and PR) that unfolds to tech specs, plans, work, check and ACs;
   on a rig, the one PRD it matches; on a project, the branches, rigs and PRs working on each PRD. A tap opens the PRD, tech spec or plan in the tab, with its

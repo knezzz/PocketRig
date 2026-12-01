@@ -1,27 +1,22 @@
-// Artifacts tab: the documents an agent wrote and the pages Claude published, from its session transcript.
+// Artifacts tab: the claude.ai artifact links Claude published in this session, from its transcript.
 // Reads PR_TRANSCRIPT (Claude Code session JSONL), prints the `files` JSON, newest first. Node 22, no dependencies.
 //   node artifacts.mjs              run as the tab (env PR_TRANSCRIPT)
 //   node artifacts.mjs --self-test  check against a generated sample transcript
-import { createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const DOC_EXT = new Set(['.md', '.markdown', '.mdx', '.txt', '.html', '.htm']);
-const WRITERS = new Set(['Write', 'Edit', 'MultiEdit']);
 // Same pattern as lib/chat/transcript.dart `artifactUrl`.
 const ARTIFACT_URL = /https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9-]+/;
 
 const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b?.text ?? '').join('\n') : '');
 
-/** Cards for one transcript, newest touch first. `exists` is injectable for the self-test. */
-export async function artifactCards(transcript, exists = existsSync) {
+/** One card per published artifact URL, newest first; a republish moves its card to the front. */
+export async function artifactCards(transcript) {
   const calls = new Map(); // tool_use id -> { name, input }
-  const touched = new Map(); // key -> { card, seq }; a later touch moves the card to the front
-  let seq = 0;
-  const touch = (key, card) => { touched.delete(key); touched.set(key, { card, seq: seq++ }); };
-
+  const cards = new Map(); // url -> card; deleting and re-adding moves it last
   const lines = createInterface({ input: createReadStream(transcript), crlfDelay: Infinity });
   for await (const line of lines) {
     let j;
@@ -33,18 +28,15 @@ export async function artifactCards(transcript, exists = existsSync) {
       if (b?.type === 'tool_use') calls.set(b.id, { name: b.name, input: b.input ?? {} });
       else if (b?.type === 'tool_result' && b.is_error !== true) {
         const call = calls.get(b.tool_use_id);
-        if (!call) continue;
-        if (WRITERS.has(call.name)) {
-          const p = call.input.file_path;
-          if (typeof p === 'string' && DOC_EXT.has(extname(p).toLowerCase())) touch(p, { path: p, title: basename(p) });
-        } else if (call.name === 'Artifact') {
-          const url = ARTIFACT_URL.exec(resultText(b.content))?.[0];
-          if (url) touch(url, { url, title: basename(call.input.file_path ?? '') || 'Artifact' });
-        }
+        if (call?.name !== 'Artifact') continue;
+        const url = ARTIFACT_URL.exec(resultText(b.content))?.[0];
+        if (!url) continue;
+        cards.delete(url);
+        cards.set(url, { url, title: basename(call.input.file_path ?? '') || 'Artifact' });
       }
     }
   }
-  return [...touched.values()].sort((a, b) => b.seq - a.seq).map((t) => t.card).filter((c) => c.url || exists(c.path));
+  return [...cards.values()].reverse();
 }
 
 async function selfTest() {
@@ -52,19 +44,21 @@ async function selfTest() {
   try {
     const use = (id, name, input) => ({ message: { content: [{ type: 'tool_use', id, name, input }] } });
     const res = (id, content, is_error = false) => ({ message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
+    const pub = (id, path, url, err) => [use(id, 'Artifact', { file_path: path }), res(id, [{ type: 'text', text: err ? 'denied' : `Published ${url}` }], !!err)];
     const rows = [
-      use('1', 'Write', { file_path: '/p/plan.md' }), res('1', 'ok'),
-      use('2', 'Write', { file_path: '/p/main.dart' }), res('2', 'ok'), // not a document
-      use('3', 'Artifact', { file_path: '/tmp/report.html' }), res('3', [{ type: 'text', text: 'Published https://claude.ai/code/artifact/ab-12' }]),
-      use('4', 'Edit', { file_path: '/p/plan.md' }), res('4', 'ok'), // touched again: moves to the front
-      use('5', 'Write', { file_path: '/p/gone.md' }), res('5', 'ok'), // no longer on disk
-      use('6', 'Write', { file_path: '/p/failed.md' }), res('6', 'denied', true), // failed write
-      { isSidechain: true, ...use('7', 'Write', { file_path: '/p/sub.md' }) }, { isSidechain: true, ...res('7', 'ok') },
-    ];
+      use('1', 'Write', { file_path: '/p/plan.md' }), res('1', 'ok'), // written documents are not listed
+      use('2', 'Edit', { file_path: '/p/page.html' }), res('2', 'ok'),
+      ...pub('3', '/tmp/report.html', 'https://claude.ai/code/artifact/ab-12'),
+      ...pub('4', '/tmp/second.html', 'https://claude.ai/artifact/cd-34'),
+      ...pub('5', '/tmp/report.html', 'https://claude.ai/code/artifact/ab-12'), // republished: moves to the front, once
+      ...pub('6', '/tmp/failed.html', 'https://claude.ai/code/artifact/ee-56', true), // failed publish: skipped
+      use('7', 'Artifact', { action: 'list' }), res('7', 'no link here'), // no URL: skipped
+      { isSidechain: true, ...use('8', 'Artifact', { file_path: '/tmp/sub.html' }) }, { isSidechain: true, ...res('8', 'https://claude.ai/artifact/ff-78') },
+    ].flat();
     const file = join(dir, 't.jsonl');
     writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\nnot json\n');
-    const got = await artifactCards(file, (p) => p !== '/p/gone.md');
-    const want = [{ path: '/p/plan.md', title: 'plan.md' }, { url: 'https://claude.ai/code/artifact/ab-12', title: 'report.html' }];
+    const got = await artifactCards(file);
+    const want = [{ url: 'https://claude.ai/code/artifact/ab-12', title: 'report.html' }, { url: 'https://claude.ai/artifact/cd-34', title: 'second.html' }];
     if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}`);
     console.log('artifacts self-test ok');
   } finally {

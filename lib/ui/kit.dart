@@ -13,6 +13,7 @@ import 'status_shape.dart';
 import 'page_column.dart' show pageColumnWidth;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
+import 'link_button.dart' show TapSlop;
 import 'theme.dart';
 
 /// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
@@ -419,8 +420,9 @@ class SectionLabel extends StatelessWidget {
 
   /// Every section header row is at least this tall, with a link or not: a link in it can then be tapped 32dp high (its tap area
   /// reaches past its text, but never past the row it sits in). The text is centred in it, so the 8dp that used to sit under the
-  /// label is now the row's own.
-  static const minHeight = 32.0;
+  /// label is now the row's own. The row is laid out [pull] shorter and drawn that much up into the gap above it (taps there still
+  /// reach it), so the gap above a header is what it was.
+  static const minHeight = 32.0, pull = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +437,11 @@ class SectionLabel extends StatelessWidget {
       if (trailing != null) ...[const SizedBox(width: 8), trailing!],
     ]);
     return height == null
-        ? ConstrainedBox(constraints: const BoxConstraints(minHeight: minHeight), child: row)
+        ? TapSlop(
+            top: pull,
+            child: SizedBox(
+                height: minHeight - pull,
+                child: OverflowBox(alignment: Alignment.bottomCenter, minHeight: minHeight, maxHeight: minHeight, child: row)))
         : Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: height, child: row));
   }
 }
@@ -607,12 +613,12 @@ class KillBar extends StatelessWidget {
 /// buttons pinned at the bottom. A null action disables its row. The pick runs after the sheet has closed, and only
 /// if [context] is still mounted.
 Future<void> showActionSheet(BuildContext context, String? title, List<(IconData, String, String?, VoidCallback?)> items,
-    {List<(String, IconData, VoidCallback)> danger = const []}) async {
+    {List<(String, IconData, VoidCallback)> danger = const [], Listenable? closeWhen}) async {
   final pick = await showModalBottomSheet<VoidCallback>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (ctx) => SingleChildScrollView(
+    builder: (ctx) => _CloseWhen(closeWhen, child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (title != null)
         Padding(
@@ -631,11 +637,41 @@ Future<void> showActionSheet(BuildContext context, String? title, List<(IconData
         const SafeArea(top: false, child: SizedBox.shrink())
       else
         KillBar([for (final (label, icon, action) in danger) (label, icon, () => Navigator.pop(ctx, action))]),
-    ])),
+    ]))),
   );
   // The screen may have gone while the sheet was open: then the row has nothing to act on.
   if (!context.mounted) return;
   pick?.call();
+}
+
+/// Closes the sheet it is in (answering nothing) when [listenable] fires: a menu that belongs to a card goes with its ask.
+class _CloseWhen extends StatefulWidget {
+  const _CloseWhen(this.listenable, {required this.child});
+  final Listenable? listenable;
+  final Widget child;
+  @override
+  State<_CloseWhen> createState() => _CloseWhenState();
+}
+
+class _CloseWhenState extends State<_CloseWhen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable?.addListener(_close);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable?.removeListener(_close);
+    super.dispose();
+  }
+
+  void _close() {
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Rows inside one hairline card, separated by lighter rules.

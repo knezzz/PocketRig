@@ -21,8 +21,9 @@ class LinkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return _TapSlop(
-      slop: tapSlop(),
+    return TapSlop(
+      top: tapSlop(),
+      bottom: tapSlop(),
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
@@ -40,23 +41,29 @@ class LinkButton extends StatelessWidget {
   }
 }
 
-/// Takes taps up to [slop] above and below its child and hands them to it, without making the child any taller in layout.
-class _TapSlop extends SingleChildRenderObjectWidget {
-  const _TapSlop({required this.slop, required super.child});
-  final double slop;
+/// Takes taps up to [top] above and [bottom] below its child and hands them to it, without making the child any taller in layout.
+/// (Only where the parent passes the tap on: a row's own bounds still bound it, but a child that is no taller than its slot still
+/// gets what lies above and below it in the parent.)
+class TapSlop extends SingleChildRenderObjectWidget {
+  const TapSlop({super.key, this.top = 0, this.bottom = 0, required super.child});
+  final double top, bottom;
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderTapSlop(slop);
+  RenderObject createRenderObject(BuildContext context) => _RenderTapSlop(top, bottom);
   @override
-  void updateRenderObject(BuildContext context, _RenderTapSlop renderObject) => renderObject.slop = slop;
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) {
+    (renderObject as _RenderTapSlop)
+      ..top = top
+      ..bottom = bottom;
+  }
 }
 
 class _RenderTapSlop extends RenderProxyBox {
-  _RenderTapSlop(this.slop);
-  double slop;
+  _RenderTapSlop(this.top, this.bottom);
+  double top, bottom;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (position.dx < 0 || position.dx >= size.width || position.dy < -slop || position.dy >= size.height + slop) return false;
+    if (position.dx < 0 || position.dx >= size.width || position.dy < -top || position.dy >= size.height + bottom) return false;
     final inside = Offset(position.dx, position.dy.clamp(0, size.height - 0.01));
     if (child?.hitTest(result, position: inside) ?? false) {
       result.add(BoxHitTestEntry(this, position));

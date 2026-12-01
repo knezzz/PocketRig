@@ -271,6 +271,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           onAllow: () => _run(() => answerSeatOn(context, host, s, SeatAnswer.allowOnce)),
           onDenyWithNote: () => _run(() => denyWithNoteOn(context, host, s)),
           onAllowAuto: auto ? () => _run(() => allowAndAutoOn(context, host, s)) : null,
+          askKey: (ask.tool, ask.detail, s.waitingSince),
           extras: [
             if (widget.onTerminal != null) ('Terminal', widget.onTerminal),
             if (widget.onChat != null) ('Open in chat ›', widget.onChat),

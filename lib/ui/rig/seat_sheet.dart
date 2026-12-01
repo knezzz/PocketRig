@@ -767,6 +767,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
           onAllow: () => _run(() => _answer(SeatAnswer.allowOnce, 'Allowed once')),
           onDenyWithNote: () => _run(_denyWithNote),
           onAllowAuto: _s.isClaude ? () => _run(_allowAuto) : null,
+          askKey: (ask.tool, ask.detail, _s.waitingSince),
         ),
       );
     }

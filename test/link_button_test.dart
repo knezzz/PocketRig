@@ -28,27 +28,28 @@ void main() {
     expect(taps, 3, reason: 'past the slop it is not the link\'s');
   });
 
-  testWidgets('a section header is at least 32 tall, with a link or not, and its link is tapped across that whole height on touch',
-      (tester) async {
+  testWidgets('a section header row is 32 to tap (24 in layout, drawn 8 up into the gap above), with a link or not', (tester) async {
     var taps = 0;
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
         home: Scaffold(
-            body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionLabel('Queue', trailing: LinkButton('Show all', onPressed: () => taps++)),
-          const SectionLabel('Activity'),
-        ]))));
-    final withLink = tester.getRect(find.widgetWithText(Row, 'QUEUE').first);
-    final plain = tester.getRect(find.text('ACTIVITY'));
-    expect(find.byType(SectionLabel), findsNWidgets(2));
-    expect(tester.getSize(find.byType(SectionLabel).first).height, greaterThanOrEqualTo(32));
-    expect(tester.getSize(find.byType(SectionLabel).last).height, tester.getSize(find.byType(SectionLabel).first).height,
-        reason: 'the same height with or without a link');
-    final row = tester.getRect(find.byType(SectionLabel).first);
-    await tester.tapAt(Offset(tester.getCenter(find.byType(LinkButton)).dx, row.top + 1));
-    await tester.tapAt(Offset(tester.getCenter(find.byType(LinkButton)).dx, row.bottom - 1));
-    expect(taps, 2, reason: 'the link\'s hit box fills the 32dp row');
-    expect(withLink.height, greaterThan(0));
-    expect(plain.height, greaterThan(0));
+            body: Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const SizedBox(height: 20), // what lies above a header (the gap the 8 is drawn up into)
+                  SectionLabel('Queue', trailing: LinkButton('Show all', onPressed: () => taps++)),
+                  const SectionLabel('Activity'),
+                ])))));
+    final first = tester.getRect(find.byType(SectionLabel).first);
+    final last = tester.getRect(find.byType(SectionLabel).last);
+    expect(first.height, SectionLabel.minHeight - SectionLabel.pull, reason: 'the gap above is what it was');
+    expect(last.height, first.height, reason: 'the same height with or without a link');
+    final x = tester.getCenter(find.byType(LinkButton)).dx;
+    await tester.tapAt(Offset(x, first.top - 7)); // the 8 drawn up into the gap above
+    await tester.tapAt(Offset(x, first.bottom - 1));
+    await tester.tapAt(Offset(x, first.center.dy));
+    expect(taps, 3, reason: 'the link\'s hit box is the 32dp row');
+    await tester.tapAt(Offset(x, first.top - 12));
+    expect(taps, 3, reason: 'above the row it is not the link\'s');
   });
 }

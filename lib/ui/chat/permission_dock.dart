@@ -63,6 +63,7 @@ class PermissionDock extends StatelessWidget {
       alwaysScope: ask.alwaysScope,
       onDenyWithNote: onDenyWithNote,
       onAllowAuto: onAllowAuto,
+      askKey: (ask.tool, ask.detail, question),
     );
     final card = PermissionCard(
       who: who,

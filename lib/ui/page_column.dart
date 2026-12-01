@@ -51,4 +51,5 @@ class PageColumn extends StatelessWidget {
 }
 
 /// A page's body: the whole pane to the gutter on the Mac, a [PageColumn] on the phone (and in a narrow test window).
-Widget pageBody(Widget child) => isDesktop ? child : PageColumn(child: child);
+Widget pageBody(Widget child, {Alignment alignment = Alignment.topCenter}) =>
+    isDesktop ? child : PageColumn(alignment: alignment, child: child);

@@ -63,5 +63,8 @@ void main() {
       expect(tester.getSize(find.byKey(const Key('body'))).width, desktop ? 1280 : pageColumnWidth);
       expect(find.byType(PageColumn), desktop ? findsNothing : findsOneWidget);
     }
+    // A page whose header is at the left keeps its body there on a wide window that is not a Mac.
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => pageBody(alignment: Alignment.topLeft, const SizedBox.expand(key: Key('body'))))));
+    expect(tester.getTopLeft(find.byKey(const Key('body'))).dx, 0);
   });
 }

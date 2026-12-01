@@ -366,7 +366,11 @@ void main() {
       return const RigsHome();
     }, root: true, width: 1280, height: 900);
     _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
-    _board('15_project_wide', '15 · Project, 1280 wide', () => const ProjectScreen(path: app), root: true, width: 1280, height: 720);
+    _board('15_project_wide', '15 · Project, 1280 wide', () {
+      isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
+      addTearDown(() => isDesktop = false);
+      return const ProjectScreen(path: app);
+    }, root: true, width: 1280, height: 720);
     _board(
       '1b_spec',
       '1b · Rig spec',

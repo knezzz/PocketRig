@@ -1147,7 +1147,7 @@ function docClient() {
 
 const DOC_CSS = `
 .doc{position:fixed;inset:0;z-index:10;overflow:auto;background:var(--ground);-webkit-overflow-scrolling:touch}
-.dbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;background:var(--head);border-bottom:1px solid var(--border)}
+.dbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;height:44px;padding:0 20px;background:var(--head);border-bottom:1px solid var(--border)}
 .dback,.dbtn,.cbtn,.dtab,.tocitem,.linkish{font:600 12px var(--mono);color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
 .dback{height:44px;color:var(--accent)}.dtitle{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dext{font:12px var(--mono);white-space:nowrap}
@@ -1155,8 +1155,8 @@ const DOC_CSS = `
 .dbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--cell)}.dbtn:disabled{opacity:.5}
 .dtabs{position:sticky;top:44px;z-index:2;display:flex;overflow-x:auto;background:var(--ground);border-bottom:1px solid var(--border)}
 .dtab{height:36px;padding:0 14px;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent}.dtab.on{color:var(--ink);border-bottom-color:var(--accent)}
-.dbody{max-width:860px;margin:0 auto;padding:12px 16px 48px}
-.dnote{padding:16px;color:var(--muted)}.bad{color:var(--removedT)}.warn{color:var(--amber)}.muted{color:var(--muted)}
+.dbody{max-width:860px;margin:0 auto;padding:12px 20px 48px}
+.dnote{padding:20px;color:var(--muted)}.bad{color:var(--removedT)}.warn{color:var(--amber)}.muted{color:var(--muted)}
 .dmeta{overflow-wrap:anywhere;padding-bottom:12px;border-bottom:1px solid var(--divider)}
 .drow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}.dkind{font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .ddesc{margin:8px 0 4px;color:var(--muted)}

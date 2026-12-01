@@ -55,10 +55,10 @@ extension _ChatSend on _ChatPageState {
   /// Switches the running session's model with Claude Code's `/model`.
   Future<void> _pickModel() async {
     final current = _pickedModel ?? _transcript.model ?? _seat.model;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => OptionSheet(
+    final picked = await showDialogOrSheet<String>(
+      context,
+      dialogTop: 20,
+      child: OptionSheet(
         title: 'Model',
         note: 'Switches this session with /model. The conversation carries on.',
         options: claudeModels,
@@ -75,10 +75,10 @@ extension _ChatSend on _ChatPageState {
 
   /// Sets how hard the session thinks, with Claude Code's `/effort`.
   Future<void> _pickEffort() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => OptionSheet(
+    final picked = await showDialogOrSheet<String>(
+      context,
+      dialogTop: 20,
+      child: OptionSheet(
         title: 'Effort',
         note: 'How long Claude thinks before answering. Sent to this session as /effort.',
         options: claudeEfforts,
@@ -98,20 +98,22 @@ extension _ChatSend on _ChatPageState {
   Future<void> _attach() async {
     final host = AppScope.read(context).active;
     if (host == null) return;
-    final type = await showModalBottomSheet<FileType>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          OptionRow(
-              leading: const Icon(Icons.photo_outlined),
-              title: const Text('Photos'),
-              onTap: () => Navigator.of(ctx).pop(FileType.image)),
-          OptionRow(
-              leading: const Icon(Icons.insert_drive_file_outlined),
-              title: const Text('Files'),
-              onTap: () => Navigator.of(ctx).pop(FileType.any)),
-        ]),
+    final type = await showDialogOrSheet<FileType>(
+      context,
+      dialogTop: 20,
+      child: Builder(
+        builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            OptionRow(
+                leading: const Icon(Icons.photo_outlined),
+                title: const Text('Photos'),
+                onTap: () => Navigator.of(ctx).pop(FileType.image)),
+            OptionRow(
+                leading: const Icon(Icons.insert_drive_file_outlined),
+                title: const Text('Files'),
+                onTap: () => Navigator.of(ctx).pop(FileType.any)),
+          ]),
+        ),
       ),
     );
     if (type == null) return;

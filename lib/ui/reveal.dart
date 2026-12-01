@@ -1,12 +1,15 @@
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 import 'theme.dart';
 
 /// [child] opening and closing in size instead of popping in and out: [kMotion] on [kEaseOut], none with reduced motion.
 /// Closed, the child is not built at all. The child stays through the closing, so it folds away rather than vanishes.
-/// Opening, the child is built at zero height first and the clock starts two frames later: a frame's time stamp is its vsync, so
-/// the long frame a big child costs (a host's cards: 75 ms measured) and the late one after it would otherwise be spent out of the
-/// 200 ms, and the curve (front-loaded) shows its first 90% in one step. Closing needs none of this.
+/// Opening, the child is built at zero height first and the clock starts once that frame has drawn it (a post-frame callback), so a
+/// big child's first build (a host's cards: 75 ms measured) is not spent out of the 200 ms. A frame's time stamp is its vsync, so a
+/// stall in the frames after it would still be: the clock therefore never advances more than [frameStepCap] in one frame (release
+/// and profile builds; the curve and the duration are the app's), and a janky open runs long instead of snapping.
 /// [axis] is the way it grows; [alignment] the edge it stays pinned to (a right-hand dock: centerRight).
 class Reveal extends StatefulWidget {
   const Reveal({super.key, required this.open, required this.child, this.axis = Axis.vertical, this.alignment = Alignment.topLeft});
@@ -15,13 +18,21 @@ class Reveal extends StatefulWidget {
   final Axis axis;
   final Alignment alignment;
 
+  /// The most one frame can advance an open or close; null: the frame's whole time (debug builds and tests, where frames are fake
+  /// or slow for other reasons).
+  @visibleForTesting
+  static Duration? frameStepCap = kDebugMode ? null : const Duration(milliseconds: 24);
+
   @override
   State<Reveal> createState() => _RevealState();
 }
 
 class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: kMotion);
+  /// Progress 0..1 along [_from] to [_to]; [_ticker] moves it by [_step] each frame.
+  final _p = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker(_tick);
   late double _from = widget.open ? 1 : 0, _to = _from;
+  Duration _duration = kMotion, _last = Duration.zero, _spent = Duration.zero;
   int _gen = 0;
   final _childKey = GlobalKey();
 
@@ -51,7 +62,27 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   }
 
   /// 0..1: where it is now, along [_from] to [_to] on the curve.
-  double get _v => _c.value >= 1 ? _to : _from + (_to - _from) * kEaseOut.transform(_c.value);
+  double get _v => _p.value >= 1 ? _to : _from + (_to - _from) * kEaseOut.transform(_p.value);
+
+  void _tick(Duration elapsed) {
+    final dt = elapsed - _last;
+    _last = elapsed;
+    final cap = Reveal.frameStepCap;
+    _spent += cap != null && dt > cap ? cap : dt;
+    if (_spent >= _duration) {
+      _ticker.stop();
+      _p.value = 1;
+    } else {
+      _p.value = _spent.inMicroseconds / _duration.inMicroseconds;
+    }
+  }
+
+  void _run() {
+    _ticker.stop();
+    _last = _spent = Duration.zero;
+    _p.value = 0;
+    _ticker.start();
+  }
 
   @override
   void didUpdateWidget(Reveal old) {
@@ -59,37 +90,33 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     if (old.open == widget.open) return;
     final gen = ++_gen;
     final now = _v;
-    _c.stop();
+    _ticker.stop();
     _from = now;
     _to = widget.open ? 1 : 0;
-    final d = motionOf(context);
-    _c.duration = d;
-    if (d == Duration.zero) {
-      _c.value = 1;
+    _duration = motionOf(context);
+    if (_duration == Duration.zero) {
+      _p.value = 1;
     } else if (!widget.open || now > 0) {
-      _c.forward(from: 0);
+      _run();
     } else {
-      // Opening from closed: wait out the heavy frame and the late one behind it, then run.
-      _c.value = 0;
-      final binding = WidgetsBinding.instance;
-      binding.addPostFrameCallback((_) {
-        binding.addPostFrameCallback((_) {
-          if (mounted && gen == _gen) _c.forward(from: 0);
-        });
-        binding.scheduleFrame();
+      // Opening from closed: this frame builds, lays out and paints the child at zero height; the clock starts after it.
+      _p.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && gen == _gen) _run();
       });
     }
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _p.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
+        animation: _p,
         child: KeyedSubtree(key: _childKey, child: widget.child),
         builder: (context, child) {
           final v = _v;

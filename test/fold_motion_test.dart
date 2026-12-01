@@ -10,6 +10,7 @@ import 'package:pocket_rig/chat/transcript.dart' show ToolCall;
 import 'package:pocket_rig/ui/chat/message_views.dart' show ToolGroup;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/reveal.dart';
+import 'package:pocket_rig/ui/theme.dart' show kEaseOut;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -43,11 +44,7 @@ void main() {
     await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')));
     await tester.pump();
     expect(height(tester, cards), 0, reason: 'opening: the cards are built before they grow, at no height');
-    // A heavy open costs a long frame and a late one behind it (75 ms and 60 ms in the demo app): their time is not the fold's.
-    await tester.pump(const Duration(milliseconds: 70));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(height(tester, cards), 0, reason: 'the clock has not run yet: a long frame does not eat the 200 ms');
-    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(height(tester, cards), inExclusiveRange(0, full), reason: 'opening: part way, not in one frame');
     await tester.pump(const Duration(milliseconds: 150));
@@ -98,7 +95,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a finished tool group (\'5 tool calls\') opens and folds through Reveal: a late frame is not spent, part open mid-way both ways', (tester) async {
+  testWidgets('a finished tool group (\'5 tool calls\') opens and folds through Reveal: part open mid-way both ways', (tester) async {
     ToolCall read(String f) => ToolCall(f, null, id: f, name: 'Read', input: {'file_path': f})..result = 'b';
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [ToolGroup([for (final f in 'abcde'.split('')) read('$f.dart')])]))));
     double height() => tester.getSize(find.descendant(of: find.byType(ToolGroup), matching: find.byType(Reveal)).first).height;
@@ -106,10 +103,7 @@ void main() {
     await tester.pump();
     expect(find.text('a.dart'), findsOneWidget, reason: 'built before it grows');
     expect(height(), 0);
-    await tester.pump(const Duration(milliseconds: 70)); // a long frame behind the build
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(height(), 0, reason: 'its time is not spent out of the 200 ms');
-    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final mid = height();
     expect(mid, greaterThan(0));
@@ -242,5 +236,23 @@ void main() {
     }
     expect(seen.where((h) => h > 0 && h < 400).length, greaterThanOrEqualTo(6), reason: 'six or more frames part way on screen: $seen');
     expect(seen.firstWhere((h) => h > 0), lessThan(400 * .45), reason: 'a first step well short of the room: $seen');
+  });
+
+  testWidgets('Reveal: a slow first build or a stall does not advance the open: one frame moves the clock at most frameStepCap', (tester) async {
+    Reveal.frameStepCap = const Duration(milliseconds: 24);
+    addTearDown(() => Reveal.frameStepCap = null);
+    Widget host(bool open) => MaterialApp(home: Scaffold(body: Reveal(open: open, child: const SizedBox(height: 100, child: Text('body')))));
+    await tester.pumpWidget(host(false));
+    await tester.pumpWidget(host(true)); // the child is built here, at no height
+    expect(tester.getSize(find.byType(Reveal)).height, 0);
+    await tester.pump(const Duration(milliseconds: 90)); // the clock starts after the frame that drew the child: a slow build is not on it
+    expect(tester.getSize(find.byType(Reveal)).height, 0, reason: 'the first tick is time zero, however late the frame');
+    await tester.pump(const Duration(milliseconds: 150)); // a stall: 150 ms between two frames
+    final h = tester.getSize(find.byType(Reveal)).height;
+    expect(h, closeTo(100 * kEaseOut.transform(24 / 200), 1), reason: 'moved by 24 ms of the 200, not 150: $h');
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(tester.getSize(find.byType(Reveal)).height, 100, reason: 'and it gets there');
   });
 }

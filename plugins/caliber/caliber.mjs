@@ -15,7 +15,8 @@ const MCP = `${PORTAL}/mcp`;
 const BLOCK = /<!--\s*caliber:start[^>]*-->([\s\S]*?)<!--\s*caliber:end\s*-->/;
 const STOP = new Set(['app', 'rig', 'feature', 'feat', 'fix', 'the', 'and', 'for', 'of', 'to', 'in', 'a', 'main', 'master', 'wip', 'new', 'v1', 'v2', 'tech', 'technical', 'spec', 'specification']);
 const STEPS = ['not_started', 'in_progress', 'implemented', 'deployed', 'verified'];
-const MAX_SPECS = 12; // server reads per page, inside the 10 s budget
+const MAX_SPECS = 12; // read_spec fallbacks per page (only for specs get_project did not list)
+const MAX_COMMENTS = 40; // list_comments per page, PRDs first
 const MAX_BRANCHES = 6; // branch checks per page
 
 const git = (dir, ...args) => {
@@ -60,6 +61,31 @@ export function criteria(body) {
     if (cur && at > indent) cur[2].push(line.trim().replace(/^[-*]\s+/, '').replace(/\*+/g, ''));
     else cur = null;
   }
+  return out;
+}
+
+/**
+ * Per AC, the section it is under (the nearest heading above it) and its own markdown (the line after the marker and its
+ * deeper lines, dedented), for the sheet and the grid's section labels. Same lines as criteria(). → {'AC-1': {sec, md}}
+ */
+export function acDetails(body) {
+  const out = {};
+  let sec = '', cur = null, indent = 0;
+  for (const line of String(body).split(/\r?\n/)) {
+    const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+    const at = /^\s*/.exec(line)[0].length;
+    const m = /^[\s>#*-]*\**(AC-\d+)\**[\s:.)–—-]*(.*)$/.exec(line);
+    if (m && !h) {
+      cur = null;
+      if (!out[m[1]]) { cur = out[m[1]] = { sec, md: [m[2].trim()] }; indent = at; }
+      continue;
+    }
+    if (h) { sec = h[1].replace(/[*`_]/g, '').trim(); cur = null; continue; }
+    if (!line.trim()) { if (cur) cur.md.push(''); continue; }
+    if (cur && at > indent) cur.md.push(line.slice(Math.min(at, indent + 2)));
+    else cur = null;
+  }
+  for (const k of Object.keys(out)) out[k].md = out[k].md.join('\n').trim().slice(0, 6000);
   return out;
 }
 
@@ -158,13 +184,13 @@ font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var
 .row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181);--amber:light-dark(#8A6200,#E5C07B)}
 .row[class*=" w-"] .cap{--amber:light-dark(#8A6200,#E5C07B)}
 .row>summary{position:relative;list-style:none}.row>summary::-webkit-details-marker{display:none}
-.main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 20px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold work work"}
+.main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 20px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold mini mini" "fold work work"}
 .fold{grid-area:fold;position:relative;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;font-size:10px}
 button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content:"▼"}
 .title{grid-area:title;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .title a{color:var(--ink)}.title a::after{content:"";position:absolute;inset:0}
 .meta{grid-area:meta;font:12px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meta .kind{font-weight:600;letter-spacing:.8px;margin-right:6px;text-transform:uppercase}.meta .cmt{color:var(--accent)}
+.meta .kind{font-weight:600;letter-spacing:.8px;margin-right:6px;text-transform:uppercase}.meta .cmt{color:var(--accent)}.meta .remote{font-style:italic}
 .status{grid-area:status;justify-self:end}
 .prog{grid-area:prog;justify-self:end;display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--muted)}
 .work{grid-area:work;display:flex;justify-content:space-between;gap:12px;font:12px var(--mono);color:var(--muted);margin-top:2px}
@@ -176,8 +202,8 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .rig::before{content:"";display:inline-block;width:7px;height:7px;background:var(--added);margin-right:6px}.rig.off::before{background:var(--border)}
 .pr{color:var(--accent);margin-left:auto}
 @container (min-width:820px){
-.main{grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;grid-template-areas:"fold title status prog score work" "fold meta status prog score work"}
-.status,.prog,.score,.work{align-self:center;grid-row:1 / span 2;margin:0}
+.main{grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;grid-template-areas:"fold title status prog score work" "fold meta status prog score work" "fold mini status prog score work"}
+.status,.prog,.score,.work{align-self:center;grid-row:1 / span 3;margin:0}
 .status,.prog{justify-self:start}
 .score{display:block;font:12px var(--mono);color:var(--muted)}.score b{color:var(--removedT);font-weight:500}
 .work{justify-content:flex-end;text-align:right}.meta .st{display:none}
@@ -198,6 +224,16 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 .crit>summary::-webkit-details-marker{display:none}.crit>summary::after{content:"▶";font-size:10px}.crit[open]>summary::after{content:"▼"}
 .cap{font-size:12px;color:var(--muted);padding:2px 0}.cap.warn{color:var(--amber)}
 .grid{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 8px}
+.gsec{flex-basis:100%;font:600 10px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsec:first-child{padding-top:0}
+/* the collapsed row's mini grid: one square per AC, the tile's colours */
+.mini{grid-area:mini;display:flex;flex-wrap:wrap;gap:2px;padding:4px 0 2px;max-width:460px}
+.mini i{width:6px;height:6px;background:var(--border)}
+.mini i.met{background:var(--added)}.mini i.violated{background:var(--removed)}.mini i.elsewhere{background:var(--blue)}
+.mini i.missing,.mini i.probable{background:none;box-shadow:inset 0 0 0 1.5px var(--removed)}.mini i.unclear{background:var(--amber)}
+.row[open] .mini{display:none}
+#sheet .sec{font:600 10px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:2px 0 6px}
+#sheet .acmd p{margin:0 0 6px}#sheet .acmd ul,#sheet .acmd ol{margin:0 0 8px;padding-left:18px}#sheet .acmd code{font:12px var(--mono);background:var(--fill);padding:0 3px}
 .tile{position:relative;min-width:40px;height:36px;padding:0 6px;border:0;background:var(--fill);box-shadow:inset 0 0 0 1px var(--border);color:var(--muted);font:500 12px var(--mono);cursor:pointer}
 .tile.met{background:var(--added);box-shadow:none;color:var(--cell)}.tile.violated{background:var(--removed);box-shadow:none;color:var(--cell)}
 .tile.missing{background:none;box-shadow:inset 0 0 0 2px var(--removed);color:var(--ink)}
@@ -331,7 +367,11 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function close(){bd.className='';sh.className='';sh.textContent=''}
 function show(id){var t=document.querySelector('.tile[data-id="'+id.split('"').join('')+'"]'),d=D[id]||{n:id.split('|')[1],state:t?(t.title.split(' · ')[1]||''):'',findings:[],subs:[],note:'',comments:0,link:''};
 d.subs=d.subs||[];d.findings=d.findings||[];sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));
-sh.appendChild(el('p',d.text==null?'st':'',d.text==null?'Too many criteria to list here: Open in PRD reads it with its comments.':d.text));
+if(d.sec)sh.appendChild(el('div','sec',d.sec));
+var md=d.md&&window.mdParse&&window.mdDom?window.mdDom(window.mdParse(d.md)):null;
+if(md){var box=el('div','acmd');box.appendChild(md);sh.appendChild(box);d.subs=[]}
+else if(d.text==null&&window.caliberAcText){var ph=el('p','st','Loading the criterion…');sh.appendChild(ph);window.caliberAcText(id.split('|')[0],d.n).then(function(a){if(!a){ph.textContent='Not found in the latest text: Open in PRD.';return}var b=el('div','acmd');if(a.sec)b.appendChild(el('div','sec',a.sec));b.appendChild(window.mdDom(window.mdParse(a.md)));ph.replaceWith(b)},function(e){ph.textContent=String(e)})}
+else sh.appendChild(el('p',d.text==null?'st':'',d.text==null?'Too many criteria to list here: Open in PRD reads it with its comments.':d.text));
 if(d.subs.length){var u=el('ul');d.subs.forEach(function(s){u.appendChild(el('li','',s))});sh.appendChild(u)}
 if(d.note)sh.appendChild(el('p','',d.note));
 d.findings.forEach(function(f){sh.appendChild(el('div','f','Open finding: '+f))});
@@ -413,6 +453,9 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const total = usable ? Object.values(conf.c.verdicts).reduce((a, b) => a + b, 0) : 0;
   const verdictOf = (n) => (usable ? (unmetBy[n]?.status ?? (elseBy[n] ? 'elsewhere' : 'met')) : !noPerAc && flagged[n] ? 'probable' : 'none');
   const present = new Set();
+  const det = isPrd ? acDetails(body) : {};
+  let lastSec = null;
+  const mini = [];
   const tiles = acs.map(([n, text, subs]) => {
     const id = `${fm.key}|${n}`;
     const v = verdictOf(n);
@@ -423,10 +466,14 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
     const stateText = `${STATE[v]}${usable && movedOn ? `, from ${conf.c.head_sha.slice(0, 7)}` : ''}`;
     const extra = { findings: flagged[n] ?? [], note: (unmetBy[n] ?? elseBy[n])?.note ?? '', comments: c, link: /^https?:\/\//.test(url ?? '') ? url : '' };
     // compact (a project too big for one page): no AC text here, the PRD viewer has it; sheet data only where there is more than the state
-    if (!compact) data[id] = { n, state: stateText, text, subs, ...extra, discussion: disc };
+    if (!compact) data[id] = { n, state: stateText, text, subs, md: det[n]?.md ?? '', sec: det[n]?.sec ?? '', ...extra, discussion: disc };
     else if (extra.note || extra.findings.length || c) data[id] = { n, state: stateText, ...extra };
     const tip = `${n} · ${stateText}${c ? ` · ${plural(c, 'open comment')}${old ? ' (outdated)' : ''}` : ''}${compact ? '' : ` · ${text.length > 120 ? `${text.slice(0, 120)}…` : text}`}`;
-    return `<button type="button" class="tile ${v}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm${old ? ' old' : ''}">${c > 1 ? c : ''}</i>` : ''}</button>`;
+    mini.push(v === 'none' ? '<i></i>' : `<i class="${v}"></i>`);
+    const sec = det[n]?.sec ?? '';
+    const label = sec !== lastSec && sec ? `<span class="gsec">${esc(sec)}</span>` : '';
+    lastSec = sec;
+    return `${label}<button type="button" class="tile ${v}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm${old ? ' old' : ''}">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
   const source = usable ? sourceLine(conf.c, movedOn) : conf && noPerAc ? sourceLine(conf.c, false) : named.length ? 'Worked out from findings' : 'No per-AC check data';
   const legend = `${usable || noPerAc ? '' : `${esc(source)}. `}${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => COLOUR[k]).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
@@ -454,12 +501,13 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const score = `<span class="score">${ss ? `${ss.cls === 'bad' && c.score != null ? `${c.score} · ` : ''}<span class="${ss.cls}">${ss.text}</span>` : c?.score ?? ''}</span>`;
   const title = fm.title || fm.key;
   const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
-  const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${ss ? ` <span class="st">· <span class="${ss.cls}">${ss.text}</span></span>` : ''}`;
-  return `<details class="row${washOf(c)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span><span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
+  const remote = item.remote ? ' · <span class="remote">not in the repo yet</span>' : '';
+  const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${remote}${ss ? ` <span class="st">· <span class="${ss.cls}">${ss.text}</span></span>` : ''}`;
+  return `<details class="row${washOf(c)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${acs.length && !expanded ? `<span class="mini" aria-hidden="true">${mini.join('')}</span>` : ''}<span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
 }
 
 /** The document viewer's code, for pages the app gives its bridge (window.PocketRig); without it the page is as before. */
-const DOC_SCRIPT = `<script>var mdParse=${mdParse.toString()};(${docClient.toString()})();</script>`;
+const DOC_SCRIPT = `<script>var mdParse=${mdParse.toString()};var mdDom=${mdDom.toString()};var acDetails=${acDetails.toString()};(${docClient.toString()})();</script>`;
 
 /** The fold chevron toggles its row; a click anywhere else on the row follows the title's link (stretched over the row). */
 const FOLD = `<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.fold');if(!b)return;e.preventDefault();var d=b.closest('details');if(d)d.open=!d.open})</script>`;
@@ -472,7 +520,7 @@ const FOLD = `<script>document.addEventListener('click',function(e){var b=e.targ
  * comment and tapped Post, Reply or Resolve. Approving, saving specs, delivery and checks are never sent.
  */
 const METHODS = Object.freeze(['initialize', 'notifications/initialized']);
-const READ_TOOLS = Object.freeze(['read_spec', 'get_check_status', 'list_findings', 'list_comments']);
+const READ_TOOLS = Object.freeze(['get_project', 'read_spec', 'get_check_status', 'list_findings', 'list_comments']);
 const COMMENT_TOOLS = Object.freeze(['add_comment', 'reply_comment', 'resolve_comment']);
 export const allowed = (method, params, comments = false) => METHODS.includes(method)
   || (method === 'tools/call' && (READ_TOOLS.includes(params?.name) || (comments && COMMENT_TOOLS.includes(params?.name))));
@@ -496,7 +544,7 @@ async function connect(post, slug, comments = false) {
     if (r.status >= 400) throw new Error('http');
     return note ? null : rpcBody(r.text);
   };
-  await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '6' } });
+  await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'pocketrig-caliber', version: '8' } });
   await rpc('notifications/initialized', {}, true);
   return async (name, args) => {
     const res = await rpc('tools/call', { name, arguments: { project: slug, ...args } });
@@ -634,8 +682,15 @@ export function checkStatus(statusReply, findingsReply) {
 export async function serverStatus({ slug, keys, check, branches = [], commentKeys = [] }, post) {
   try {
     const tool = await connect(post, slug);
-    const specs = Object.fromEntries((await Promise.all(keys.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))).filter(([, s]) => Object.keys(s).length));
+    // every spec's status, version and delivery in one call; read_spec only for a spec it does not list
+    const { specs, catalog } = projectSpecs(await tool('get_project', { specs: true }));
+    const missing = keys.filter((k) => !specs[k]).slice(0, MAX_SPECS);
+    for (const [k, st] of await Promise.all(missing.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))) if (Object.keys(st).length) specs[k] = st;
     const replies = await Promise.all(commentKeys.map(async (k) => [k, await tool('list_comments', { key: k, state: 'all' })]));
+    for (const [k, r] of replies) {
+      if (!Array.isArray(r?.threads)) continue;
+      (specs[k] ??= {}).open_threads = r.threads.filter((t) => t?.status === 'open').length;
+    }
     const threads = Object.fromEntries(replies.map(([k, r]) => [k, criterionThreads(r)]));
     const discussion = Object.fromEntries(replies.map(([k, r]) => [k, criterionDiscussion(r)]));
     const checkOf = async (b) => {
@@ -650,8 +705,38 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
       const pr = cs?.change?.pr_number;
       chk = { ...checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null), sha: check.sha };
     }
-    return { specs, threads, discussion, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
+    return { specs, catalog, threads, discussion, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
+}
+
+/**
+ * A get_project(specs=true) reply → per key the status the page shows, and the catalog of every spec Caliber has (so a spec
+ * that is not in .caliber/specs yet still gets a row). Links come from the reply's spec_url template, http(s) only.
+ */
+export function projectSpecs(reply) {
+  const list = Array.isArray(reply?.specs) ? reply.specs.filter((x) => typeof x?.key === 'string' && /^[\w.-]{1,100}$/.test(x.key)) : [];
+  const tpl = typeof reply?.spec_url === 'string' && /^https?:\/\//.test(reply.spec_url) && reply.spec_url.includes('{key}') ? reply.spec_url : null;
+  const url = (k) => (tpl ? tpl.replace('{key}', encodeURIComponent(k)) : undefined);
+  const specs = Object.fromEntries(list.map((x) => [x.key, specStatus({ ...x, url: typeof x.url === 'string' ? x.url : url(x.key) })]));
+  const catalog = list.map((x) => ({ key: x.key, kind: str(x.kind, 30), title: str(x.title, 300), status: str(x.status, 30), version: Number.isInteger(x.version) ? x.version : null, resource: url(x.key) ?? '' }));
+  return { specs, catalog };
+}
+
+/**
+ * Local specs plus those only Caliber has (from get_project's catalog), as load() items. A server-only spec has no body and
+ * `remote: true`; its parent is guessed from the key (`<prd>-tech`, `<prd>-plan` under `<prd>-tech` when there is one).
+ */
+export function withCatalog(specs, catalog) {
+  if (!Array.isArray(catalog) || !catalog.length) return specs;
+  const have = new Set(specs.map((s) => s.fm.key));
+  const all = [...have, ...catalog.map((c) => c.key)];
+  const extra = catalog.filter((c) => !have.has(c.key)).map((c) => {
+    const base = c.key.replace(/-(tech|plan)$/, '');
+    const parent = c.kind === 'tech_spec' && all.includes(base) && base !== c.key ? base
+      : c.kind === 'plan' ? (all.includes(`${base}-tech`) ? `${base}-tech` : all.includes(base) && base !== c.key ? base : '') : '';
+    return { fm: { key: c.key, kind: c.kind, title: c.title || c.key, status: c.status, version: c.version == null ? '' : String(c.version), parent, resource: c.resource }, body: '', remote: true };
+  });
+  return [...specs, ...extra];
 }
 
 /** The real transport: POST to the Caliber MCP endpoint with the bearer token, 10 s for the whole exchange. */
@@ -803,16 +888,59 @@ export function mdParse(src) {
 }
 
 /**
- * The page's document viewer, run in the page (sent as its source text, with mdParse beside it). Only when the app gives the
- * page its `PocketRig` channel: a tap on a spec opens it here instead of Caliber, with its PRD / tech / plan tabs, its state, and
- * its threads where they are anchored; Post, Reply and Resolve go through the app to the plugin's `act`. Everything from the
- * spec or Caliber is set with textContent; links only when http(s).
+ * mdParse's tree → DOM nodes, text only (textContent, http(s) links). Self-contained: sent to the page as its source. `hook(block,
+ * element)` (optional) sees each block element as it is made, for the viewer to anchor threads.
+ */
+export function mdDom(tree, hook) {
+  function el(t, c) { var e = document.createElement(t); if (c) e.className = c; return e; }
+  function inline(c, into) {
+    c.forEach(function (x) {
+      if (typeof x === 'string') into.appendChild(document.createTextNode(x));
+      else if (x.t === 'code') { var k = el('code'); k.textContent = x.x; into.appendChild(k); }
+      else if (x.t === 'a') { var a = el('a'); if (/^https?:\/\//i.test(x.href)) a.href = x.href; inline(x.c, a); into.appendChild(a); }
+      else { var e = el(x.t === 'b' ? 'strong' : 'em'); inline(x.c, e); into.appendChild(e); }
+    });
+    return into;
+  }
+  function blocks(list, into) {
+    list.forEach(function (b) {
+      var e;
+      if (b.t === 'h') { e = el('h' + Math.min(b.n + 1, 6), 'mh'); inline(b.c, e); }
+      else if (b.t === 'p') e = inline(b.c, el('p'));
+      else if (b.t === 'code') { e = el('pre'); e.textContent = b.x; }
+      else if (b.t === 'hr') e = el('hr');
+      else if (b.t === 'quote') { e = el('blockquote'); blocks(b.c, e); }
+      else if (b.t === 'table') {
+        e = el('div', 'tw');
+        var tb = el('table'), th = el('thead'), tr = el('tr'), tbody = el('tbody');
+        b.head.forEach(function (c) { tr.appendChild(inline(c, el('th'))); });
+        th.appendChild(tr); tb.appendChild(th);
+        b.rows.forEach(function (r) { var row = el('tr'); r.forEach(function (c) { row.appendChild(inline(c, el('td'))); }); tbody.appendChild(row); });
+        tb.appendChild(tbody); e.appendChild(tb);
+      } else if (b.t === 'ul' || b.t === 'ol') {
+        e = el(b.t);
+        b.items.forEach(function (it) { var li = el('li'); blocks(it, li); e.appendChild(li); if (hook) hook({ t: 'li', item: it }, li); });
+      }
+      if (!e) return;
+      into.appendChild(e);
+      if (hook) hook(b, e);
+    });
+    return into;
+  }
+  return blocks(tree, document.createDocumentFragment());
+}
+
+/**
+ * The page's document viewer, run in the page (sent as its source text, with mdParse and mdDom beside it). Only when the app gives
+ * the page its `PocketRig` channel: a tap on a spec opens it here instead of Caliber, with its PRD / tech / plan tabs, its state,
+ * and its threads beside the text they are about (in the margin when there is room). Select text to comment on it; Reply and
+ * Resolve under each thread. Everything from the spec or Caliber is set with textContent; links only when http(s).
  */
 function docClient() {
   var B = window.PocketRig;
   if (!B) return;
   document.documentElement.classList.add('bridge');
-  var seq = 0, wait = {}, cache = {}, drafts = {}, view = null, cur = null;
+  var seq = 0, wait = {}, cache = {}, drafts = {}, view = null, cur = null, pop = null, sheetEl = null;
   window.pocketRigReply = function (r) {
     var w = wait[r.id]; if (!w) return; delete wait[r.id]; clearTimeout(w.t);
     if (r.ok) { try { w.ok(JSON.parse(r.text)); } catch (e) { w.no('The plugin gave an answer the page could not read.'); } } else w.no(r.error || 'Failed');
@@ -825,29 +953,35 @@ function docClient() {
     });
   }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function btn(c, x, f) { var b = el('button', c, x); b.type = 'button'; b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); f(b); }; return b; }
+  function btn(c, x, f) { var b = el('button', c, x); b.type = 'button'; b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); f(b, e); }; return b; }
   function lnk(href, x, c) { var a = el('a', c || '', x); if (/^https?:\/\//i.test(href || '')) a.href = href; return a; }
   function words(s) { return String(s || '').replace(/_/g, ' '); }
   function norm(s) { return String(s || '').toLowerCase().replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim(); }
   function bare(s) { return norm(s).replace(/^[\d.]+\s+/, ''); }
   function plain(c) { return c.map(function (x) { return typeof x === 'string' ? x : x.x != null ? x.x : plain(x.c); }).join(''); }
-  function inline(c, into) {
-    c.forEach(function (x) {
-      if (typeof x === 'string') into.appendChild(document.createTextNode(x));
-      else if (x.t === 'code') into.appendChild(el('code', '', x.x));
-      else if (x.t === 'a') { var a = lnk(x.href, null); inline(x.c, a); into.appendChild(a); }
-      else { var e = el(x.t === 'b' ? 'strong' : 'em'); inline(x.c, e); into.appendChild(e); }
-    });
-    return into;
-  }
-  var KIND = { prd: 'PRD', tech_spec: 'Tech', plan: 'Plan', brief: 'Brief' };
+  var KIND = { prd: 'PRD', tech_spec: 'Tech spec', plan: 'Plan', brief: 'Brief' };
   var STEPS = ['not_started', 'in_progress', 'implemented', 'deployed', 'verified'];
 
-  function close() { if (view) { view.remove(); view = null; cur = null; document.body.style.overflow = ''; } }
-  document.addEventListener('keydown', function (e) { var sh = document.getElementById('sheet'); if (e.key === 'Escape' && view && !(sh && sh.classList.contains('on'))) close(); });
+  /** A comment we posted from a selection starts with the quote as "> " lines: split it back out. */
+  function splitQuote(body) {
+    var m = /^((?:> ?[^\n]*\n?)+)\n*([\s\S]*)$/.exec(body || '');
+    return m ? { quote: m[1].replace(/^> ?/gm, '').trim(), rest: m[2] } : { quote: '', rest: body || '' };
+  }
+  function quoteOf(t) { return t.quote || (t.comments && t.comments[0] ? splitQuote(t.comments[0].body).quote : ''); }
+
+  function close() { hidePop(); closeSheet(); if (view) { view.remove(); view = null; cur = null; document.body.style.overflow = ''; } }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !view) return;
+    if (sheetEl) { closeSheet(); return; }
+    var sh = document.getElementById('sheet'); if (!(sh && sh.classList.contains('on'))) close();
+  });
 
   function open(key, focus) {
-    if (!view) { view = el('div', 'doc'); view.setAttribute('role', 'dialog'); document.body.appendChild(view); document.body.style.overflow = 'hidden'; }
+    if (!view) {
+      view = el('div', 'doc'); view.setAttribute('role', 'dialog'); document.body.appendChild(view); document.body.style.overflow = 'hidden';
+      view.addEventListener('scroll', hidePop);
+    }
+    hidePop(); closeSheet();
     cur = { key: key, focus: focus || null };
     if (cache[key]) { draw(cache[key]); return; }
     view.textContent = '';
@@ -856,16 +990,21 @@ function docClient() {
     ask('doc', { key: key }).then(function (d) { cache[key] = d; if (cur && cur.key === key) draw(d); }, function (err) {
       if (!cur || cur.key !== key) return;
       view.textContent = ''; view.appendChild(bar(null));
-      var p = el('p', 'dnote bad', String(err)); view.appendChild(p);
-      view.appendChild(btn('dbtn', 'Retry', function () { open(key, focus); }));
+      view.appendChild(el('p', 'dnote bad', String(err)));
+      var r = el('div', 'dnote'); r.appendChild(btn('dbtn', 'Retry', function () { open(key, focus); })); view.appendChild(r);
     });
   }
   window.caliberOpen = open;
+  /** One AC's markdown and section, from the spec as the viewer loads it (latest text): for the sheet when the page left it out. */
+  window.caliberAcText = function (key, n) {
+    return (cache[key] ? Promise.resolve(cache[key]) : ask('doc', { key: key }).then(function (d) { cache[key] = d; return d; }))
+      .then(function (d) { return acDetails(d.markdown || '')[n] || null; });
+  };
 
   function bar(d) {
     var b = el('div', 'dbar');
     b.appendChild(btn('dback', '‹ Back', close));
-    b.appendChild(el('span', 'dtitle', d ? d.title || d.key : ''));
+    b.appendChild(el('span', 'dtitle', d ? (KIND[d.kind] || words(d.kind)) + ' · ' + d.key : ''));
     if (d) {
       b.appendChild(btn('dbtn small', 'Contents', function () { var t = view.querySelector('.toc'); if (t) { t.open = !t.open; if (t.open) t.scrollIntoView({ block: 'start' }); } }));
       if (d.url) b.appendChild(lnk(d.url, 'Caliber ↗', 'dext'));
@@ -873,138 +1012,138 @@ function docClient() {
     return b;
   }
 
-  function counts(threads) {
-    var o = 0, r = 0; (threads || []).forEach(function (t) { if (t.status === 'resolved') r++; else o++; }); return { open: o, resolved: r };
-  }
+  function counts(threads) { var o = 0, r = 0; (threads || []).forEach(function (t) { if (t.status === 'resolved') r++; else o++; }); return { open: o, resolved: r }; }
 
   function draw(d) {
     var keepTop = view.scrollTop, same = view.getAttribute('data-key') === d.key;
+    hidePop();
     view.textContent = ''; view.setAttribute('data-key', d.key);
     view.appendChild(bar(d));
-    // the family: PRD, its tech specs and their plans, one tab each
     if (d.family && d.family.length > 1) {
       var tabs = el('div', 'dtabs');
       d.family.forEach(function (f) {
-        var t = btn('dtab' + (f.key === d.key ? ' on' : ''), (KIND[f.kind] || words(f.kind)) + (d.family.filter(function (g) { return g.kind === f.kind; }).length > 1 ? ' · ' + f.key : ''), function () { if (f.key !== d.key) open(f.key); });
+        var many = d.family.filter(function (g) { return g.kind === f.kind; }).length > 1;
+        var t = btn('dtab' + (f.key === d.key ? ' on' : ''), (KIND[f.kind] || words(f.kind)) + (many ? ' · ' + f.key : ''), function () { if (f.key !== d.key) open(f.key); });
         t.title = f.title || f.key;
         tabs.appendChild(t);
       });
       view.appendChild(tabs);
     }
-    var body = el('div', 'dbody');
-    view.appendChild(body);
-    body.appendChild(meta(d));
-    var threads = d.threads || [];
-    var placed = {};
-    // the document, with each heading and AC able to hold its threads
+    var page = el('article', 'dpage');
+    view.appendChild(page);
+    page.appendChild(el('h1', 'dh1', d.title || d.key));
+    page.appendChild(meta(d));
+    var threads = d.threads || [], placed = {};
     var toc = el('details', 'toc'); toc.appendChild(el('summary', '', 'Contents'));
     var tocList = el('div', 'toclist'); toc.appendChild(tocList);
-    var tree = mdParse(d.markdown || '');
-    var firstH1 = true;
-    var md = el('div', 'md');
-    function anchorFor(kind, label, args, into, sectionName) {
-      var mine = threads.filter(function (t, i) {
-        if (placed[i]) return false;
-        var hit = kind === 'criterion' ? t.criterion === label
-          : (t.kind === 'section' || t.kind === 'text') && !t.criterion && t.section && (norm(t.section) === norm(sectionName) || bare(t.section) === bare(sectionName));
-        if (hit) placed[i] = true;
-        return hit;
-      });
+
+    // threads for one anchor: open ones as notes, resolved folded; a count chip on the anchor
+    function notesFor(match) {
+      var mine = threads.filter(function (t, i) { if (placed[i] || !match(t)) return false; placed[i] = true; return true; });
+      if (!mine.length) return null;
       var open = mine.filter(function (t) { return t.status !== 'resolved'; });
+      var notes = el('aside', 'notes');
+      open.forEach(function (t) { notes.appendChild(threadCard(t, d)); });
       var res = mine.length - open.length;
-      var slot = el('div', 'slot');
-      var b = btn('cbtn' + (open.length ? ' has' : ''), open.length ? '💬 ' + open.length : '+ Comment', function () { toggleComposer(slot, args, label); });
-      b.title = 'Comment on ' + label;
-      if (!d.canComment) b.style.display = open.length ? '' : 'none';
-      open.forEach(function (t) { slot.appendChild(threadCard(t, d)); });
       if (res) {
         var r = el('details', 'resd'); r.appendChild(el('summary', '', res + ' resolved'));
         mine.filter(function (t) { return t.status === 'resolved'; }).forEach(function (t) { r.appendChild(threadCard(t, d)); });
-        slot.appendChild(r);
+        notes.appendChild(r);
       }
-      var did = drafts[draftKey(args)];
-      if (did != null) toggleComposer(slot, args, label);
-      return { button: b, slot: slot };
+      return { el: notes, open: open.length, threads: mine };
     }
-    function blocks(list, into, depth) {
-      list.forEach(function (b) {
-        if (b.t === 'h') {
-          var skip = b.n === 1 && firstH1 && norm(b.s) === norm(d.title);
-          if (b.n === 1) firstH1 = false;
-          if (skip) return;
-          var h = el('h' + Math.min(b.n + 1, 6), 'mh'); inline(b.c, h);
-          var a = anchorFor('section', b.s, { kind: 'section', section: b.s }, into, b.s);
-          var row = el('div', 'hrow'); row.appendChild(h); row.appendChild(a.button);
-          into.appendChild(row); into.appendChild(a.slot);
-          if (b.n <= 3) {
-            var item = btn('tocitem l' + b.n, b.s, function () { h.scrollIntoView({ block: 'start' }); toc.open = false; });
-            var n = a.slot.querySelectorAll(':scope > .th').length;
-            if (n) item.appendChild(el('span', 'tocn', ' 💬' + n));
-            tocList.appendChild(item);
-          }
-        } else if (b.t === 'p') into.appendChild(inline(b.c, el('p')));
-        else if (b.t === 'code') into.appendChild(el('pre', '', b.x));
-        else if (b.t === 'hr') into.appendChild(el('hr'));
-        else if (b.t === 'quote') { var q = el('blockquote'); blocks(b.c, q, depth); into.appendChild(q); }
-        else if (b.t === 'table') {
-          var wrap = el('div', 'tw'), tb = el('table'), tr = el('tr');
-          b.head.forEach(function (c) { tr.appendChild(inline(c, el('th'))); });
-          var th = el('thead'); th.appendChild(tr); tb.appendChild(th);
-          var tbody = el('tbody');
-          b.rows.forEach(function (r) { var row = el('tr'); r.forEach(function (c) { row.appendChild(inline(c, el('td'))); }); tbody.appendChild(row); });
-          tb.appendChild(tbody); wrap.appendChild(tb); into.appendChild(wrap);
-        } else if (b.t === 'ul' || b.t === 'ol') {
-          var l = el(b.t);
-          b.items.forEach(function (it) {
-            var li = el('li');
-            var first = it[0], ac = first && first.t === 'p' ? /^(AC-\d+)\b/.exec(plain(first.c)) : null;
-            blocks(it, li, depth + 1);
-            if (ac && d.kind === 'prd') {
-              li.className = 'ac'; li.id = 'ac-' + ac[1];
-              var a = anchorFor('criterion', ac[1], { kind: 'criterion', criterion: ac[1] }, li, '');
-              li.insertBefore(a.button, li.firstChild);
-              li.appendChild(a.slot);
-            }
-            l.appendChild(li);
-          });
-          into.appendChild(l);
-        }
-      });
-    }
-    blocks(tree, md, 0);
-    if (tocList.childNodes.length > 2) body.appendChild(toc);
+    var md = el('div', 'md');
+    var firstH1 = true, sections = [];
+    var frag = mdDom(mdParse(d.markdown || ''), function (b, e) {
+      if (b.t === 'h') {
+        var skip = b.n === 1 && firstH1 && norm(b.s) === norm(d.title);
+        if (b.n === 1) firstH1 = false;
+        if (skip) { e.setAttribute('data-skip', '1'); return; }
+        e.setAttribute('data-sec', b.s);
+        sections.push({ el: e, name: b.s, level: b.n });
+      } else if (b.t === 'li' && d.kind === 'prd') {
+        var first = b.item[0], ac = first && first.t === 'p' ? /^(AC-\d+)\b/.exec(plain(first.c)) : null;
+        if (ac) { e.className = 'ac'; e.id = 'ac-' + ac[1]; e.setAttribute('data-ac', ac[1]); }
+      }
+    });
+    md.appendChild(frag);
+    [].slice.call(md.querySelectorAll('[data-skip]')).forEach(function (h) { h.remove(); });
+    // anchor threads: ACs first, then sections; notes go after the anchor element
+    [].slice.call(md.querySelectorAll('li.ac')).forEach(function (li) {
+      var id = li.getAttribute('data-ac');
+      var n = notesFor(function (t) { return t.criterion === id; });
+      if (n) { li.insertBefore(n.el, li.firstChild); li.classList.add('has'); }
+    });
+    sections.forEach(function (s) {
+      var n = notesFor(function (t) { return !t.criterion && t.section && (norm(t.section) === norm(s.name) || bare(t.section) === bare(s.name)); });
+      if (n) { s.el.parentNode.insertBefore(n.el, s.el.nextSibling); s.el.appendChild(el('span', 'hcount', '💬 ' + n.open)); }
+      s.threads = n ? n.threads : [];
+      if (s.level <= 3) {
+        var item = btn('tocitem l' + s.level, s.name, function () { s.el.scrollIntoView({ block: 'start' }); toc.open = false; });
+        if (n && n.open) item.appendChild(el('span', 'tocn', ' 💬' + n.open));
+        tocList.appendChild(item);
+      }
+    });
+    if (tocList.childNodes.length > 2) page.appendChild(toc);
+
     // the whole spec's threads, and those whose section or AC is no longer in this text
     var top = el('section', 'disc');
     var hd = el('div', 'dhd');
     var c = counts(threads);
-    hd.appendChild(el('span', '', 'Discussion · ' + c.open + ' open' + (c.resolved ? ', ' + c.resolved + ' resolved' : '')));
-    var specArgs = { kind: 'spec' };
-    var specSlot = el('div', 'slot');
-    if (d.canComment) hd.appendChild(btn('cbtn', '+ Comment on the spec', function () { toggleComposer(specSlot, specArgs, 'the whole spec'); }));
-    top.appendChild(hd); top.appendChild(specSlot);
+    hd.appendChild(el('span', '', c.open + ' open comment' + (c.open === 1 ? '' : 's') + (c.resolved ? ' · ' + c.resolved + ' resolved' : '')));
+    if (d.canComment) hd.appendChild(btn('dbtn small', 'Comment on the spec', function () { compose({ kind: 'spec' }, 'the whole spec', ''); }));
+    top.appendChild(hd);
     var rest = threads.filter(function (t, i) { return !placed[i]; });
-    rest.filter(function (t) { return t.status !== 'resolved'; }).forEach(function (t) { specSlot.appendChild(threadCard(t, d, true)); });
+    rest.filter(function (t) { return t.status !== 'resolved'; }).forEach(function (t) { top.appendChild(threadCard(t, d, true)); });
     var rres = rest.filter(function (t) { return t.status === 'resolved'; });
-    if (rres.length) { var rd = el('details', 'resd'); rd.appendChild(el('summary', '', rres.length + ' resolved')); rres.forEach(function (t) { rd.appendChild(threadCard(t, d, true)); }); specSlot.appendChild(rd); }
-    if (drafts[draftKey(specArgs)] != null) toggleComposer(specSlot, specArgs, 'the whole spec');
-    if (!d.canComment) top.appendChild(el('p', 'dnote', d.commentNote || 'Add a Caliber token in Settings > Plugins > Caliber to see and leave comments.'));
-    body.appendChild(top);
-    body.appendChild(md);
+    if (rres.length) { var rd = el('details', 'resd'); rd.appendChild(el('summary', '', rres.length + ' resolved')); rres.forEach(function (t) { rd.appendChild(threadCard(t, d, true)); }); top.appendChild(rd); }
+    if (d.canComment) top.appendChild(el('p', 'hint', 'Select any text to comment on it.'));
+    else top.appendChild(el('p', 'hint', d.commentNote || 'Add a Caliber token in Settings > Plugins > Caliber to see and leave comments.'));
+    page.appendChild(top);
+    page.appendChild(md);
+    highlight(md, sections, threads);
     if (same) view.scrollTop = keepTop;
     else if (cur && cur.focus) { var f = view.querySelector('#ac-' + cur.focus); if (f) { f.classList.add('focus'); f.scrollIntoView({ block: 'center' }); } cur.focus = null; }
     else view.scrollTop = 0;
+    if (d.canComment) md.setAttribute('data-select', '1');
+  }
+
+  /** Marks the quoted text of each thread in its section (the first match within one text node), linked to its note. */
+  function highlight(md, sections, threads) {
+    threads.forEach(function (t) {
+      var q = quoteOf(t); if (!q || q.length < 3) return;
+      var scope = t.criterion ? md.querySelector('#ac-' + t.criterion) : null;
+      var nodes = [];
+      if (!scope && t.section) {
+        var s = sections.filter(function (x) { return norm(x.name) === norm(t.section) || bare(x.name) === bare(t.section); })[0];
+        if (s) { for (var n = s.el.nextSibling; n && !(n.matches && n.matches('.mh') && +n.tagName[1] <= +s.el.tagName[1]); n = n.nextSibling) nodes.push(n); }
+      }
+      if (!nodes.length) nodes = [scope || md];
+      var re = new RegExp(q.trim().slice(0, 200).split(/\s+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s+'));
+      for (var i = 0; i < nodes.length; i++) {
+        var w = document.createTreeWalker(nodes[i], NodeFilter.SHOW_TEXT, null), tn;
+        while ((tn = w.nextNode())) {
+          if (tn.parentNode.closest && tn.parentNode.closest('.notes,mark')) continue;
+          var hit = re.exec(tn.nodeValue);
+          if (!hit) continue;
+          var r = document.createRange(); r.setStart(tn, hit.index); r.setEnd(tn, hit.index + hit[0].length);
+          var mk = el('mark', 'hl' + (t.status === 'resolved' ? ' res' : '')); r.surroundContents(mk);
+          mk.title = 'Comment: ' + ((t.comments[0] && t.comments[0].author) || '');
+          mk.onclick = function () { var card = view.querySelector('[data-thread="' + t.id + '"]'); if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('flash'); setTimeout(function () { card.classList.remove('flash'); }, 1200); } };
+          return;
+        }
+      }
+    });
   }
 
   function meta(d) {
     var m = el('div', 'dmeta');
     var l1 = el('div', 'drow');
-    l1.appendChild(el('span', 'dkind', KIND[d.kind] || words(d.kind)));
-    l1.appendChild(el('span', 'mono', d.key));
-    var v = d.version ? 'v' + d.version : '';
-    if (d.approved_version && d.version && d.version > d.approved_version) v += ', approved v' + d.approved_version;
-    if (v) l1.appendChild(el('span', 'mono muted', v));
     var s = d.status || 'draft';
     l1.appendChild(el('span', 'pill ' + (s === 'approved' ? 'p-done' : s === 'in_review' ? 'p-out' : 'p-light'), words(s)));
+    var v = d.version ? 'v' + d.version : '';
+    if (d.approved_version && d.version && d.version > d.approved_version) v += ' · approved v' + d.approved_version;
+    if (v) l1.appendChild(el('span', 'mono muted', v));
     m.appendChild(l1);
     if (d.description) m.appendChild(el('p', 'ddesc', d.description));
     var rows = el('div', 'dkv');
@@ -1025,7 +1164,7 @@ function docClient() {
     }
     if (d.prs && d.prs.length) {
       var pl = el('span');
-      d.prs.forEach(function (p, i) {
+      d.prs.forEach(function (p) {
         var r = el('div');
         r.appendChild(lnk(p.url, '#' + p.number)); r.appendChild(document.createTextNode(' ' + words(p.state) + (p.check ? ' · check ' + words(p.check) : '') + ' · '));
         r.appendChild(el('span', 'muted', p.title || ''));
@@ -1050,34 +1189,71 @@ function docClient() {
 
   function draftKey(args) { return cur ? cur.key + '|' + (args.thread_id || args.kind + ':' + (args.criterion || args.section || '')) : ''; }
 
-  function toggleComposer(slot, args, label) {
-    var have = slot.querySelector(':scope > .comp');
-    if (have) { if (drafts[draftKey(args)] == null) have.remove(); return; }
-    var d = cache[cur.key];
-    if (!d || !d.canComment) return;
-    var k = draftKey(args);
-    var box = el('div', 'comp');
-    box.appendChild(el('div', 'au', 'New comment on ' + label));
-    var ta = el('textarea'); ta.rows = 3; ta.maxLength = 10000; ta.placeholder = 'Write a comment'; ta.value = drafts[k] || '';
+  // ---- select to comment ----
+  function hidePop() { if (pop) { pop.remove(); pop = null; } }
+  /** The anchor for a range: its AC when inside one, else the nearest heading above it, else the whole spec. */
+  function anchorOf(range) {
+    var n = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentNode;
+    var ac = n.closest && n.closest('li.ac');
+    if (ac) return { args: { kind: 'criterion', criterion: ac.getAttribute('data-ac') }, label: ac.getAttribute('data-ac') };
+    var hs = [].slice.call(view.querySelectorAll('.md [data-sec]')), best = null;
+    hs.forEach(function (h) { if (h === n || h.contains(n) || (h.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)) best = h; });
+    if (best) return { args: { kind: 'section', section: best.getAttribute('data-sec') }, label: '§ ' + best.getAttribute('data-sec') };
+    return { args: { kind: 'spec' }, label: 'the whole spec' };
+  }
+  var selT = null;
+  document.addEventListener('selectionchange', function () { clearTimeout(selT); selT = setTimeout(onSelect, 180); });
+  function onSelect() {
+    if (!view || sheetEl) return;
+    var md = view.querySelector('.md[data-select]');
+    var sel = window.getSelection();
+    if (!md || !sel || sel.isCollapsed || !sel.rangeCount) { hidePop(); return; }
+    var range = sel.getRangeAt(0);
+    if (!md.contains(range.commonAncestorContainer) || (range.commonAncestorContainer.parentNode && range.commonAncestorContainer.parentNode.closest && range.commonAncestorContainer.parentNode.closest('.notes'))) { hidePop(); return; }
+    var text = sel.toString().replace(/\s+/g, ' ').trim();
+    if (text.length < 2) { hidePop(); return; }
+    var a = anchorOf(range), rect = range.getBoundingClientRect(), vr = view.getBoundingClientRect();
+    hidePop();
+    pop = btn('selpop', 'Comment', function () { var q = text.slice(0, 600); hidePop(); compose(a.args, a.label, q); });
+    pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pop.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    view.appendChild(pop);
+    var top = rect.bottom - vr.top + view.scrollTop + 10, left = Math.max(8, Math.min(rect.left - vr.left + rect.width / 2 - 44, vr.width - 104));
+    pop.style.top = top + 'px'; pop.style.left = left + 'px';
+  }
+
+  // ---- the compose panel: new comments from a selection or for the whole spec ----
+  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+  function compose(args, label, quote) {
+    var d = cache[cur.key]; if (!d || !d.canComment) return;
+    closeSheet();
+    var k = draftKey(args) + '|' + quote.slice(0, 40);
+    var box = el('div', 'csheet');
+    var head = el('div', 'chead');
+    head.appendChild(el('span', '', 'Comment on ' + label));
+    head.appendChild(btn('dback', 'Cancel', function () { delete drafts[k]; closeSheet(); }));
+    box.appendChild(head);
+    if (quote) box.appendChild(el('blockquote', 'cquote', quote));
+    var ta = el('textarea'); ta.rows = 4; ta.maxLength = 9000; ta.placeholder = 'Write a comment'; ta.value = drafts[k] || '';
     ta.oninput = function () { drafts[k] = ta.value; };
-    drafts[k] = ta.value;
     box.appendChild(ta);
-    var msg = el('div', 'cmsg');
-    var row = el('div', 'crow');
+    var msg = el('div', 'cmsg'), row = el('div', 'crow');
     var post = btn('dbtn primary', 'Post', function () {
       var text = ta.value.trim(); if (!text) { msg.textContent = 'Write something first.'; return; }
-      post.disabled = true; msg.textContent = 'Posting…';
-      ask('comment', { key: cur.key, body: text, anchor: args }).then(function (r) { delete drafts[k]; update(r); }, function (e) { post.disabled = false; msg.textContent = String(e); msg.className = 'cmsg bad'; });
+      var body = (quote ? quote.split(/\n/).map(function (l) { return '> ' + l; }).join('\n') + '\n\n' : '') + text;
+      post.disabled = true; msg.className = 'cmsg'; msg.textContent = 'Posting…';
+      ask('comment', { key: cur.key, body: body, anchor: args }).then(function (r) { delete drafts[k]; closeSheet(); update(r); }, function (e) { post.disabled = false; msg.textContent = String(e); msg.className = 'cmsg bad'; });
     });
     row.appendChild(post);
-    row.appendChild(btn('dbtn', 'Cancel', function () { delete drafts[k]; box.remove(); }));
+    if (quote) row.appendChild(el('span', 'hint', 'Posted on ' + label + ', with the selected text quoted.'));
     box.appendChild(row); box.appendChild(msg);
-    slot.insertBefore(box, slot.firstChild);
+    view.appendChild(box); sheetEl = box;
     ta.focus();
   }
 
   function threadCard(t, d, showAnchor) {
     var c = el('div', 'th' + (t.status === 'resolved' ? ' res' : '') + (t.outdated ? ' old' : ''));
+    c.setAttribute('data-thread', t.id);
     var h = el('div', 'thh');
     var where = t.criterion || (t.section ? '§ ' + t.section : t.kind === 'spec' ? 'Whole spec' : '');
     if (showAnchor && where) h.appendChild(el('span', 'mono', where));
@@ -1085,17 +1261,18 @@ function docClient() {
     if (t.status === 'resolved') h.appendChild(el('span', 'tag', 'resolved'));
     if (t.url) h.appendChild(lnk(t.url, '↗', 'dext'));
     if (h.childNodes.length) c.appendChild(h);
-    if (t.quote) c.appendChild(el('div', 'quote', '“' + t.quote + '”'));
-    (t.comments || []).forEach(function (m) {
-      c.appendChild(el('div', 'au', [m.author || 'Someone', m.via === 'mcp' ? 'agent' : '', (m.at || '').slice(0, 10)].filter(Boolean).join(' · ')));
-      c.appendChild(el('p', 'cb2', m.body || ''));
+    var q = quoteOf(t);
+    if (q) c.appendChild(el('div', 'quote', '“' + q + '”'));
+    (t.comments || []).forEach(function (m, i) {
+      var au = el('div', 'au');
+      au.appendChild(el('b', '', m.author || 'Someone'));
+      au.appendChild(document.createTextNode([m.via === 'mcp' ? ' · agent' : '', m.at ? ' · ' + m.at.slice(0, 10) : ''].join('')));
+      c.appendChild(au);
+      c.appendChild(el('p', 'cb2', i === 0 && !t.quote ? splitQuote(m.body).rest : m.body || ''));
     });
-    if (t.more) c.appendChild(el('div', 'muted', '+' + t.more + ' more in Caliber'));
     if (t.status !== 'resolved' && d.canComment) {
       var acts = el('div', 'crow'), msg = el('div', 'cmsg');
-      var args = { thread_id: t.id };
-      var k = draftKey(args);
-      var replyBox = null;
+      var args = { thread_id: t.id }, k = draftKey(args), replyBox = null;
       function showReply() {
         if (replyBox) return;
         replyBox = el('div', 'comp');
@@ -1113,8 +1290,8 @@ function docClient() {
         c.insertBefore(replyBox, acts);
         ta.focus();
       }
-      acts.appendChild(btn('dbtn', 'Reply', showReply));
-      var res = btn('dbtn', 'Resolve', function () {
+      acts.appendChild(btn('dbtn small', 'Reply', showReply));
+      var res = btn('dbtn small', 'Resolve', function () {
         if (res.getAttribute('data-sure') !== '1') { res.setAttribute('data-sure', '1'); res.textContent = 'Tap again to resolve'; msg.textContent = 'Resolving closes this thread for everyone.'; msg.className = 'cmsg'; return; }
         res.disabled = true; msg.textContent = 'Resolving…';
         ask('resolve', { key: cur.key, thread_id: t.id }).then(update, function (e) { res.disabled = false; msg.textContent = String(e); msg.className = 'cmsg bad'; });
@@ -1147,48 +1324,71 @@ function docClient() {
 
 const DOC_CSS = `
 .doc{position:fixed;inset:0;z-index:10;overflow:auto;background:var(--ground);-webkit-overflow-scrolling:touch}
-.dbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;height:44px;padding:0 20px;background:var(--head);border-bottom:1px solid var(--border)}
-.dback,.dbtn,.cbtn,.dtab,.tocitem,.linkish{font:600 12px var(--mono);color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
-.dback{height:44px;color:var(--accent)}.dtitle{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;height:44px;padding:0 20px;background:var(--head);border-bottom:1px solid var(--border)}
+.dback,.dbtn,.dtab,.tocitem,.linkish,.selpop{font:600 12px var(--mono);color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+.dback{height:44px;color:var(--accent)}.dtitle{flex:1;min-width:0;font:12px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dext{font:12px var(--mono);white-space:nowrap}
-.dbtn{height:32px;padding:0 12px;border:1px solid var(--border);background:var(--fill)}.dbtn.small{height:28px;padding:0 8px}
+.dbtn{height:32px;padding:0 12px;border:1px solid var(--border);background:var(--fill)}.dbtn.small{height:28px;padding:0 8px;font-weight:500}
 .dbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--cell)}.dbtn:disabled{opacity:.5}
-.dtabs{position:sticky;top:44px;z-index:2;display:flex;overflow-x:auto;background:var(--ground);border-bottom:1px solid var(--border)}
-.dtab{height:36px;padding:0 14px;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent}.dtab.on{color:var(--ink);border-bottom-color:var(--accent)}
-.dbody{max-width:860px;margin:0 auto;padding:12px 20px 48px}
+.dtabs{position:sticky;top:44px;z-index:3;display:flex;overflow-x:auto;background:var(--ground);border-bottom:1px solid var(--border);padding:0 max(4px,calc((100% - 720px)/2 - 12px))}
+.dtab{height:38px;padding:0 14px;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent}.dtab.on{color:var(--ink);border-bottom-color:var(--accent)}
+.dpage{max-width:720px;margin:0 auto;padding:22px 20px 96px;overflow-wrap:break-word}
+.dh1{font:600 26px/1.25 var(--sans);letter-spacing:-.2px;margin:0 0 10px}
 .dnote{padding:20px;color:var(--muted)}.bad{color:var(--removedT)}.warn{color:var(--amber)}.muted{color:var(--muted)}
-.dmeta{overflow-wrap:anywhere;padding-bottom:12px;border-bottom:1px solid var(--divider)}
-.drow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}.dkind{font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.ddesc{margin:8px 0 4px;color:var(--muted)}
-.dkv{margin-top:8px}.kvr{display:flex;gap:12px;padding:4px 0;font-size:12px}.kvr .k{flex:none;width:72px;font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.dmeta{padding-bottom:14px}
+.drow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}
+.ddesc{margin:10px 0 4px;color:var(--muted);font-size:15px;line-height:1.5}
+.dkv{margin-top:10px;border-top:1px solid var(--divider)}.kvr{display:flex;gap:12px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--divider)}
+.kvr .k{flex:none;width:76px;font:600 10px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding-top:3px}
 .kvr .v{flex:1;min-width:0}.kvr .bar{display:inline-flex;vertical-align:middle}
-.linkish{color:var(--accent);font-weight:500}
-.toc{margin:10px 0;border:1px solid var(--divider)}.toc>summary{padding:8px 10px;cursor:pointer;font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.toclist{display:flex;flex-direction:column;padding:0 10px 8px}.tocitem{text-align:left;font:13px var(--sans);padding:5px 0}.tocitem.l3{padding-left:14px;color:var(--muted)}.tocn{color:var(--accent);font-family:var(--mono);font-size:11px}
-.disc{margin:12px 0;padding:10px 0;border-block:1px solid var(--divider)}
+.linkish{color:var(--accent);font:500 13px var(--sans)}
+.toc{margin:14px 0;border:1px solid var(--divider)}.toc>summary{padding:8px 10px;cursor:pointer;font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.toclist{display:flex;flex-direction:column;padding:0 10px 8px}.tocitem{text-align:left;font:14px var(--sans);padding:5px 0}.tocitem.l3{padding-left:14px;color:var(--muted)}.tocn{color:var(--accent);font-family:var(--mono);font-size:11px}
+.disc{margin:14px 0 8px;padding:12px 14px;background:var(--fill)}
 .dhd{display:flex;justify-content:space-between;align-items:center;gap:12px;font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.cbtn{flex:none;height:28px;padding:0 8px;color:var(--muted);font-weight:500;opacity:.8}.cbtn.has{color:var(--accent);opacity:1;font-weight:700}
-.hrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.md{font-size:14px;line-height:1.55;overflow-wrap:anywhere}.md p{margin:0 0 10px}.md .mh{margin:22px 0 8px;line-height:1.3}
-.md h2.mh{font-size:18px}.md h3.mh{font-size:16px}.md h4.mh,.md h5.mh,.md h6.mh{font-size:14px}
-.md code{font:12px var(--mono);background:var(--fill);padding:1px 4px}
-.md pre{font:12px/1.45 var(--mono);background:var(--fill);padding:10px;overflow-x:auto;white-space:pre}
-.md ul,.md ol{margin:0 0 10px;padding-left:22px}.md li>p{margin:0 0 4px}
-.md blockquote{margin:0 0 10px;padding-left:12px;border-left:3px solid var(--border);color:var(--muted)}
-.md hr{border:0;border-top:1px solid var(--divider);margin:16px 0}
-.tw{overflow-x:auto;margin:0 0 12px}.md table{border-collapse:collapse;font-size:13px}.md th,.md td{border:1px solid var(--divider);padding:5px 8px;text-align:left;vertical-align:top}.md th{background:var(--head)}
-.md li.ac{list-style:none;margin-left:-22px;padding:6px 0 6px 8px;border-left:3px solid transparent}.md li.ac>.cbtn{float:right;margin-left:8px}
+.disc .hint{margin:8px 0 0}.hint{font-size:12px;color:var(--muted)}
+.md{font:15px/1.65 var(--sans);overflow-wrap:break-word;-webkit-user-select:text;user-select:text}
+.md p{margin:0 0 12px}.md .mh{line-height:1.3;margin:30px 0 10px;scroll-margin-top:96px}
+.md h2.mh{font-size:21px;padding-top:14px;border-top:1px solid var(--divider)}.md h3.mh{font-size:17px}.md h4.mh,.md h5.mh,.md h6.mh{font-size:15px}
+.hcount{margin-left:8px;font:600 11px var(--mono);color:var(--accent);vertical-align:middle}
+.md code{font:13px var(--mono);background:var(--fill);padding:1px 4px}
+.md pre{font:12px/1.5 var(--mono);background:var(--fill);padding:12px;overflow-x:auto;white-space:pre}
+.md ul,.md ol{margin:0 0 12px;padding-left:22px}.md li{margin:2px 0}.md li>p{margin:0 0 4px}
+.md blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:3px solid var(--border);color:var(--muted)}
+.md hr{border:0;border-top:1px solid var(--divider);margin:20px 0}
+.tw{overflow-x:auto;margin:0 0 14px}.md table{border-collapse:collapse;font-size:13px;line-height:1.45}.md th,.md td{border-bottom:1px solid var(--divider);padding:7px 10px;text-align:left;vertical-align:top}
+.md th{font:600 11px var(--mono);letter-spacing:.4px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)}
+/* acceptance criteria: a hanging mono label, a hairline between them */
+.md li.ac{list-style:none;margin:0 0 0 -22px;padding:8px 0 8px 12px;border-left:3px solid transparent;border-bottom:1px solid var(--divider)}
+.md li.ac>p:first-of-type>strong:first-child{display:inline-block;font:600 11px var(--mono);letter-spacing:.3px;color:var(--muted);background:var(--fill);padding:1px 6px;margin-right:6px;vertical-align:1px}
+.md li.ac.has{border-left-color:var(--accent);display:flex;flex-direction:column}.md li.ac.has>.notes{order:9}
 .md li.ac.focus{border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--ground))}
-.slot:empty{display:none}.slot{margin:4px 0 10px}
-.th{margin:6px 0;padding:8px 10px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--ground))}
-.th.res,.th.old{border-left-color:var(--border);background:var(--fill)}
+mark.hl{background:color-mix(in srgb,var(--amber) 28%,transparent);color:inherit;cursor:pointer;border-bottom:2px solid var(--amber)}mark.hl.res{background:none;border-bottom-style:dotted}
+/* threads: notes under their anchor; in the margin when the page is wide enough */
+.notes{margin:4px 0 14px}
+.th{margin:6px 0;padding:8px 12px;background:var(--ground);box-shadow:inset 3px 0 0 var(--accent),0 0 0 1px var(--divider);font-size:13px;line-height:1.45;transition:box-shadow .3s}
+.th.res,.th.old{box-shadow:inset 3px 0 0 var(--border),0 0 0 1px var(--divider)}.th.flash{box-shadow:inset 3px 0 0 var(--accent),0 0 0 2px var(--accent)}
 .thh{display:flex;gap:8px;align-items:center;font-size:11px;margin-bottom:4px}.thh .dext{margin-left:auto}
 .tag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.6px;color:var(--muted);box-shadow:inset 0 0 0 1px var(--border);padding:1px 5px}
-.quote{font-style:italic;color:var(--muted);margin-bottom:4px}
-.th .au,.comp .au{font:600 11px var(--mono);color:var(--muted);margin-top:6px}.cb2{margin:2px 0 0;white-space:pre-wrap;font-size:13px}
+.quote{font-style:italic;color:var(--muted);margin:0 0 4px;padding-left:8px;border-left:2px solid var(--amber)}
+.th .au{font:11px var(--mono);color:var(--muted);margin-top:8px}.th .au:first-of-type{margin-top:0}.th .au b{color:var(--ink);font-weight:600}
+.cb2{margin:2px 0 0;white-space:pre-wrap}
 .resd>summary{cursor:pointer;font:12px var(--mono);color:var(--muted);padding:4px 0}
-.comp{margin:6px 0;padding:8px 0}.comp textarea{display:block;width:100%;min-height:64px;padding:8px;font:14px/1.4 var(--sans);color:var(--ink);background:var(--cell);border:1px solid var(--border);resize:vertical}
-.crow{display:flex;gap:8px;margin-top:8px}.cmsg{font-size:12px;color:var(--muted);margin-top:4px}.cmsg:empty{display:none}
+.comp{margin:6px 0}.comp textarea,.csheet textarea{display:block;width:100%;min-height:64px;padding:8px;font:14px/1.45 var(--sans);color:var(--ink);background:var(--cell);border:1px solid var(--border);resize:vertical}
+.crow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}.cmsg{font-size:12px;color:var(--muted);margin-top:4px}.cmsg:empty{display:none}
+@media (min-width:1120px){
+.md li.ac.has{display:list-item}
+.dpage{max-width:1100px;padding-right:380px;position:relative}
+.dpage>.md,.dpage>.dmeta,.dpage>.toc,.dpage>.disc,.dpage>.dh1{max-width:720px}
+.md .notes{float:right;clear:right;width:330px;margin:0 -370px 10px 0;position:relative}
+.md li.ac .notes{margin-right:-370px}
+}
+/* select to comment, and the compose panel */
+.selpop{position:absolute;z-index:4;height:32px;padding:0 14px;background:var(--ink);color:var(--ground);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.csheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-height:70vh;overflow:auto;padding:12px 20px 16px;background:var(--ground);border-top:1px solid var(--border);box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+.csheet>*{max-width:720px;margin-left:auto;margin-right:auto}
+.chead{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--mono);color:var(--muted)}.chead .dback{height:32px}
+.cquote{margin:6px auto 8px;padding:4px 0 4px 10px;border-left:3px solid var(--amber);color:var(--muted);font-style:italic;max-height:6.5em;overflow:auto}
 #sheet .open-doc{display:none}.bridge #sheet .open-doc{display:inline-block;margin-right:8px}
 `;
 
@@ -1242,7 +1442,9 @@ export async function docOf(m, key, tool, note = '') {
   let d = null, threads = [], sourceNote = note;
   if (tool) {
     try {
-      const [r, c] = await Promise.all([tool('read_spec', { key }), tool('list_comments', { key, state: 'all' })]);
+      const [r, c, proj] = await Promise.all([tool('read_spec', { key }), tool('list_comments', { key, state: 'all' }), tool('get_project', { specs: true }).catch(() => null)]);
+      const cat = projectSpecs(proj).catalog;
+      if (cat.length) fam.splice(0, fam.length, ...familyOf(withCatalog(m.specs, cat), key));
       if (r && typeof r.content === 'string') d = r;
       threads = threadsOf(c);
       if (!d) sourceNote = 'Caliber did not return the text';
@@ -1314,12 +1516,12 @@ class NoToken extends Error { constructor(note) { super(note); this.note = note;
 const focused = (screen) => screen === 'rig' || screen === 'agent';
 
 /** What the repo has locally, or null when it is not linked to Caliber. `screen` is PR_SCREEN; `rig` the rig's name. */
-export function load({ dir, branch, screen = 'project', rig = '' }) {
+export function load({ dir, branch, screen = 'project', rig = '', catalog = null }) {
   const top = git(dir, 'rev-parse', '--show-toplevel') || dir;
   const block = ['CLAUDE.md', 'AGENTS.md'].map((f) => join(top, f)).filter(existsSync)
     .map((f) => BLOCK.exec(readFileSync(f, 'utf8'))?.[1]).find(Boolean) ?? null;
   const specDir = join(top, '.caliber', 'specs');
-  const specs = existsSync(specDir)
+  let specs = existsSync(specDir)
     ? readdirSync(specDir).filter((f) => f.endsWith('.md') && f !== 'index.md').sort().flatMap((f) => {
         const text = readFileSync(join(specDir, f), 'utf8');
         const fm = frontmatter(text);
@@ -1327,6 +1529,7 @@ export function load({ dir, branch, screen = 'project', rig = '' }) {
       })
     : [];
   if (!block && !git(top, 'config', '--local', 'caliber.project') && !specs.length) return null;
+  specs = withCatalog(specs, catalog);
   const prds = specs.filter((s) => s.fm.kind === 'prd');
   const techs = specs.filter((s) => s.fm.kind === 'tech_spec');
   return { top, specs, prds, techs, slug: projectSlug(top, block, specs), match: focused(screen) ? matchPrd(prds, techs, { rig, branch }) : null };
@@ -1341,9 +1544,10 @@ export function wants(opts) {
   const fam = (p) => familyOf(m.specs, p.fm.key).map((f) => m.specs.find((s) => s.fm.key === f.key));
   const shown = m.match ? (m.match.prd ? fam(m.match.prd) : []) : m.prds.flatMap(fam);
   const keys = shown.map((s) => s.fm.key).filter(Boolean);
-  const commentKeys = shown.filter((s) => s.fm.kind === 'prd' && s.fm.key && criteria(s.body).length).map((s) => s.fm.key).slice(0, MAX_SPECS);
+  const byKind = [...shown.filter((s) => s.fm.kind === 'prd'), ...shown.filter((s) => s.fm.kind !== 'prd')].map((s) => s.fm.key).filter(Boolean);
+  const commentKeys = byKind.slice(0, MAX_COMMENTS);
   const sha = m.match?.prd ? git(m.top, 'rev-parse', 'HEAD') : '';
-  return { slug: m.slug, keys: keys.slice(0, MAX_SPECS), commentKeys, skipped: Math.max(0, keys.length - MAX_SPECS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
+  return { slug: m.slug, keys, commentKeys, skipped: Math.max(0, byKind.length - MAX_COMMENTS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
     branches: all.slice(0, MAX_BRANCHES), skippedBranches: Math.max(0, all.length - MAX_BRANCHES) };
 }
 
@@ -1364,7 +1568,7 @@ export function render(opts) {
 /** The tab's HTML, or null when not linked. `status` is serverStatus's result (plus `skipped`); `note` says why it is absent. */
 function renderAs(opts) {
   const { branch, screen = 'project', rig = '', status = null, note = '', compact = false, grids = true } = opts;
-  const m = load(opts);
+  const m = load({ ...opts, catalog: status?.catalog });
   if (!m) return null;
   const { slug, specs, prds, techs } = m;
   const techsOf = (p) => techs.filter((t) => t.fm.parent === p.fm.key);
@@ -1409,7 +1613,7 @@ function renderAs(opts) {
     perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
-  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; ${status.skipped} specs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
+  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; comment counts for ${status.skipped} specs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
   if (!grids) out += '<p class="foot">Too many acceptance criteria to show here: open a PRD to read them.</p>';
   return page(`<div class="cb">${out}</div>${sheet(data, compact && grids)}${FOLD}${DOC_SCRIPT}`);
 }
@@ -1418,6 +1622,7 @@ function renderAs(opts) {
 
 /** The document viewer and the page's requests: markdown, the page script, rows that open docs, doc, comment, reply, resolve. */
 async function docTests(dir, has, lacks, eq) {
+  const secsOf2 = (o) => [...o.matchAll(/<h2 class="sl"><span>([^<]*)<\/span><span>(\d+)<\/span>/g)].map((m) => `${m[1]}:${m[2]}`);
   // markdown → tree
   const t = mdParse('# Title\n\nSome **bold** and *it* and `co|de` [x](https://a.b/c) [y](javascript:alert(1)) https://e.x/y.\n\n## 4.1 Part\n- **AC-1** First\n  - sub one\n  - sub two\n- **AC-2** Second\n\n1. one\n2. two\n\n| A | B |\n|---|---|\n| `a|b` | c \\| d |\n\n> quoted\n\n```\n<script>x</script>\n```\n---\nsnake_case_word and 2 * 3 * 4');
   eq(t.map((b) => b.t), ['h', 'p', 'h', 'ul', 'ol', 'table', 'quote', 'code', 'hr', 'p']);
@@ -1522,6 +1727,44 @@ async function docTests(dir, has, lacks, eq) {
   eq([d.source, d.canComment], ['local', false]);
 
   rmSync(join(dir, '.caliber', 'specs', 'pop-ups-plan.md'));
+
+  // AC details: its section and its own markdown; the grid's section labels, the row's mini grid, the sheet's formatted text
+  const det = acDetails('# T\n## 4.1 The **catalogue**\n- **AC-1** Shows `code` and [x](https://a.b):\n  - sub one\n\n    more\n- **AC-2** Two.\n### Exits\n- **AC-3** Three.\nSee AC-1 in prose.');
+  eq(det['AC-1'], { sec: '4.1 The catalogue', md: 'Shows `code` and [x](https://a.b):\n- sub one\n\n  more' });
+  eq([det['AC-2'].sec, det['AC-3'].sec, det['AC-3'].md], ['4.1 The catalogue', 'Exits', 'Three.']);
+  eq(Object.keys(det), ['AC-1', 'AC-2', 'AC-3']);
+  writeFileSync(join(dir, '.caliber', 'specs', 'sec.md'), '---\nkey: sec\nkind: prd\ntitle: Sec\nstatus: draft\n---\n## Part A\n- **AC-1** One `x`.\n- **AC-2** Two.\n## Part B\n- **AC-3** Three.\n');
+  out = render({ dir, branch: 'x' });
+  has(out, '<span class="gsec">Part A</span><button type="button" class="tile none" data-id="sec|AC-1"', '<span class="gsec">Part B</span><button type="button" class="tile none" data-id="sec|AC-3"');
+  has(out, '<span class="mini" aria-hidden="true"><i></i><i></i><i></i></span>', '"md":"One `x`.","sec":"Part A"');
+  has(render({ dir, branch: 'x', screen: 'rig', rig: 'sec' }), 'class="row" open', 'data-id="sec|AC-1"'); lacks(render({ dir, branch: 'x', screen: 'rig', rig: 'sec' }), 'class="mini"'); // open row: the full grid, no mini
+  rmSync(join(dir, '.caliber', 'specs', 'sec.md'));
+  has(DOC_SCRIPT, 'var mdDom=function mdDom(');
+
+  // statuses from get_project for every spec, and the specs only Caliber has get rows
+  const proj = { spec_url: `${R}/{key}`, specs: [
+    { key: 'pop-ups', kind: 'prd', title: 'Pop-ups', status: 'approved', version: 4, approved_version: 4, delivery_status: 'implemented' },
+    { key: 'catalogues', kind: 'prd', title: 'Catalogues', status: 'in_review', version: 6, approved_version: 5 },
+    { key: 'impersonation', kind: 'prd', title: 'Impersonation', status: 'in_review', version: 9 },
+    { key: 'impersonation-tech', kind: 'tech_spec', title: 'Impersonation tech', status: 'approved', version: 6, delivery_status: 'implemented' },
+    { key: 'bad key"><x', kind: 'prd' }] };
+  const ps = projectSpecs(proj);
+  eq(ps.specs['pop-ups'], { status: 'approved', delivery: 'implemented', version: 4, approved_version: 4, url: `${R}/pop-ups` });
+  eq(ps.catalog.map((c) => c.key), ['pop-ups', 'catalogues', 'impersonation', 'impersonation-tech']);
+  eq(projectSpecs({ spec_url: 'javascript:{key}', specs: [{ key: 'a' }] }).specs.a.url, undefined);
+  const merged = withCatalog(load({ dir, branch: 'x' }).specs, ps.catalog);
+  eq(merged.filter((x) => x.remote).map((x) => [x.fm.key, x.fm.parent]), [['impersonation', ''], ['impersonation-tech', 'impersonation']]);
+  out = render({ dir, branch: 'x', status: { specs: ps.specs, catalog: ps.catalog } });
+  eq(secsOf2(out), ['not started:3', 'implemented:1']); // delivery for every spec: catalogues has none, so not started; brief too
+  has(out, '>Impersonation<', 'not in the repo yet', '<span class="k">Tech</span><span class="v"><a data-key="impersonation-tech"');
+  has(out, 'catalogues v6, approved v5');
+  const sp = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: [] }, async (body) => {
+    const reply = (result) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });
+    if (body.params?.name === 'get_project') return reply({ structuredContent: proj });
+    if (body.params?.name === 'read_spec') return reply({ structuredContent: { status: 'draft', url: `${R}/pop-ups-tech` } });
+    return reply({ structuredContent: {} });
+  });
+  eq([sp.specs['pop-ups'].status, sp.specs['pop-ups-tech'].status, sp.catalog.length], ['approved', 'draft', 4]); // read_spec only for what get_project lacked
 
   // a big project stays under the tab's cap: compact first (no AC text in the page), then without grids
   const bigDir = join(dir, 'big');
@@ -1675,7 +1918,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
         { id: '3', kind: 'code', category: 'conformance', title: 'Other PRD problem AC-24', path: 'lib/o.dart' }] }));
     };
     const got = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'e1ff', base: 'main' } }, fake);
-    eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 3, version: 3, url: `${R}/pop-ups` });
+    eq(got.specs['pop-ups'], { status: 'in_review', delivery: 'in_progress', open_threads: 4, version: 3, url: `${R}/pop-ups` }); // open count from the threads themselves
     eq(got.check, { label: 'Checked, 2 open findings', pr: 98, repo: 'x/y', conformance: null, open: 3, acs: { 'AC-2': ['Overlay text does not meet AC-2'], 'AC-81': ['Overlay text does not meet AC-2'], 'AC-24': ['Other PRD problem AC-24'] }, sha: 'e1ff' });
     eq(got.threads, { 'pop-ups': { 'AC-81': 2, 'AC-2': 1 } });
     eq(calls.filter((c) => c[0] === 'list_comments').length, 1);
@@ -1683,7 +1926,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     eq(calls.filter(Array.isArray).every((c) => c[1].project === 'multipluscard'), true);
     eq(calls.find((c) => c[0] === 'list_findings')[1], { project: 'multipluscard', pr_number: 98, status: 'counts_as_open', kind: 'code' });
     eq(calls.find((c) => c[0] === 'get_check_status')[1], { project: 'multipluscard', head_branch: 'feature/pop-ups', head_sha: 'e1ff', base_branch: 'main' });
-    eq(calls.every((c) => typeof c === 'string' ? ['initialize', 'notifications/initialized'].includes(c) : ['read_spec', 'get_check_status', 'list_findings', 'list_comments'].includes(c[0])), true);
+    eq(calls.every((c) => typeof c === 'string' ? ['initialize', 'notifications/initialized'].includes(c) : ['get_project', 'read_spec', 'get_check_status', 'list_findings', 'list_comments'].includes(c[0])), true);
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => { throw new Error('Bearer secret-token'); }), null);
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => ({ status: 401, text: '' })), null);
 
@@ -1698,20 +1941,20 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     eq(out.split('id="sheet"').length, 2); // one sheet per page, tiles in several cards each have their own AC
     has(out, 'data-id="pop-ups|AC-1"', 'data-id="catalogues|AC-24"', '"pop-ups|AC-81":{', '"catalogues|AC-24":{');
     has(out, '"comments":2', '"link":"https://app.caliberhq.io/projects/multipluscard/define/pop-ups"');
-    eq(wants({ dir, branch: 'x', screen: 'project' }).commentKeys, ['catalogues', 'pop-ups']); // PRDs with ACs, not tech specs
+    eq(wants({ dir, branch: 'x', screen: 'project' }).commentKeys, ['catalogues', 'pop-ups', 'pop-ups-tech']); // PRDs first, then the rest, for their comment counts
     eq((await serverStatus({ slug: 's', keys: [], commentKeys: ['x'] }, async () => ({ status: 500, text: '' }))), null); // failure: no markers
     eq(render({ dir, branch: 'x', status: null }).includes('class="cm"'), false);
 
     // pages with the server data (project screen, rig screen) never show spec content, evidence, paths or descriptions
     out = render({ dir, branch: 'feature/pop-ups', status: got });
-    has(out, '<span class="cmt">3 comments</span>', 'title="Delivery (whole spec): in progress"', '</span>2/5</span>', '<i class="on"></i>', 'Status fetched');
+    has(out, '<span class="cmt">4 comments</span>', 'title="Delivery (whole spec): in progress"', '</span>2/5</span>', '<i class="on"></i>', 'Status fetched');
     lacks(out, 'Delivery: ', '(2 of 5)', '>Open<', 'class="board"', 'Board by');
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
     has(out, '<span class="k">Check</span><span class="v">Checked, 2 open findings · 3 open findings', 'ACs with open findings: AC-2, AC-81', 'Overlay text does not meet AC-2');
     lacks(out, 'AC-24');
     eq(render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: { ...got, check: { label: 'Checked, 2 open findings', open: 2 } } }).split('2 open findings').length, 2); // said once
     lacks(out, 'SECRET-CONTENT', 'SECRET-NAME', 'EVIDENCE-SNIPPET', 'lib/secret', 'DESCRIPTION-TEXT', 'covered');
-    eq(render({ dir, branch: 'x', status: { ...got, skipped: 4 } }).includes('4 specs left out'), true);
+    eq(render({ dir, branch: 'x', status: { ...got, skipped: 4 } }).includes('comment counts for 4 specs left out'), true);
 
     // AC tile states and the sheet (escaping)
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });

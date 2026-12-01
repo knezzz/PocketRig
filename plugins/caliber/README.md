@@ -1,4 +1,4 @@
-# Caliber plugin (v16)
+# Caliber plugin (v18)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -58,6 +58,32 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   the finding's title. Caliber has no per-AC coverage, so nothing is called "covered".
 
 Nothing linked (no `caliber:start` block, no `caliber.project` config, no `.caliber/specs/`): "Not a Caliber project".
+
+## v18: statuses, the mini grid, criteria, the reading view
+
+- **Statuses come from Caliber, all of them.** One `get_project(specs=true)` gives every spec's status, version, approved
+  version and delivery. Before, `read_spec` was called for the first 12 specs only and the rest showed the local file's
+  frontmatter, which drifts: on multipluscard 9 of 28 local statuses were wrong (Banners, Catalogues and Log-in shown in
+  review though approved; Account Sharing, Profile & Settings, Store Locator and Test Mode shown approved though a newer
+  version is in review), delivery was missing past the 12th, and the board put those under "not started". `read_spec` is
+  now only a fallback for a spec `get_project` does not list. Open comment counts come from `list_comments` (up to 40 specs,
+  PRDs first), counted from the threads themselves.
+- **Specs only Caliber has** (not synced to `.caliber/specs` yet: 8 on multipluscard, e.g. Impersonation, Onboarding
+  tooltips, Challenges tech) get rows too, marked "not in the repo yet"; a `<prd>-tech` / `-plan` key is placed under its
+  PRD. They open in the viewer from Caliber.
+- **Mini grid:** a collapsed PRD row shows one 6px square per AC in the tile colours, under the meta line.
+- **Criteria:** the extraction was checked against all 16 multipluscard PRDs: every `- **AC-n**` definition is found (1,233),
+  nothing else is taken, cross-references to other PRDs are left out. The display was the problem: on a compact page the
+  sheet had no text at all, and elsewhere it was stripped of formatting. Now the sheet shows the AC's section and its text
+  formatted (bold, code, links, sub-items); on a compact page it loads the AC from the latest text through `act`. The full
+  grid has the section names as labels between the tiles.
+- **Reading view:** a 720px reading column with the title as a heading, 15px text, sections with hairlines, ACs as items with
+  a mono label, quiet tables. Threads sit under their AC or heading; at 1120px and wider they are margin notes beside it.
+  The text a thread quotes is highlighted (tap it to find the note). No more "+ Comment" on every heading: **select text and
+  tap Comment**. The comment goes on the AC the selection is in, else the section above it, else the whole spec, with the
+  selected text quoted at the top ("> …"), because `add_comment` anchors to a section, a criterion or the spec, not a text
+  range. Such quotes are shown and highlighted like Caliber's own text threads. "Comment on the spec" stays in the
+  discussion box.
 
 ## Reading and discussing a spec (v16)
 

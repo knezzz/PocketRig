@@ -147,14 +147,14 @@ class _CoreAskCardState extends State<CoreAskCard> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             color: done ? k.surface : Color.alphaBlend(k.accent.withValues(alpha: .10), k.surface),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Text.rich(TextSpan(children: [
               TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: 12, color: k.muted)),
             ]), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (ask.body.isNotEmpty && q?.text != ask.body)
                 Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: 13, color: k.muted))),

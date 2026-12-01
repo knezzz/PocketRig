@@ -137,6 +137,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     Widget header() => AgentRow(
           name: name,
           status: status,
+          indent: 4, // the card's body is 16 in, so the row's icon is
           runtime: loose?.runtime ?? s.runtime,
           extra: open ? widget.where : rig,
           task: open ? '${permission ? 'Permission' : 'Question'} · ${permission || detail.isEmpty ? wants : detail}' : summary,
@@ -169,7 +170,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
             if (open) ...[
               Padding(
                 // The links row is drawn 11dp up (below), so its own space under it is not added to the padding.
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (questions == null) ...[
                     if (permission) ...[_label(context, wants), const SizedBox(height: 6), PermissionCode(command)] else _code(context, ask.detail, isMono: false),
@@ -185,7 +186,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               if (widget.pending?.recent case final lines? when lines.isNotEmpty) ...[
                 Divider(height: 1, color: k.border),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     _label(context, 'Recent output'),
                     const SizedBox(height: 6),
@@ -200,7 +201,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               if (s.contextUsedPercent case final c?) ...[
                 Divider(height: 1, color: k.border),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Row(children: [
                     Text('CONTEXT', style: mono(context, size: 10, color: k.muted).copyWith(letterSpacing: 0.5)),
                     const SizedBox(width: 12),

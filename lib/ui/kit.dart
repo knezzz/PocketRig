@@ -13,7 +13,6 @@ import 'status_shape.dart';
 import 'page_column.dart' show pageColumnWidth;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
-import 'link_button.dart' show TapSlop;
 import 'theme.dart';
 
 /// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
@@ -420,9 +419,8 @@ class SectionLabel extends StatelessWidget {
 
   /// Every section header row is at least this tall, with a link or not: a link in it can then be tapped 32dp high (its tap area
   /// reaches past its text, but never past the row it sits in). The text is centred in it, so the 8dp that used to sit under the
-  /// label is now the row's own. The row is laid out [pull] shorter and drawn that much up into the gap above it (taps there still
-  /// reach it), so the gap above a header is what it was.
-  static const minHeight = 32.0, pull = 8.0;
+  /// label is now the row's own, and the gap above a header is 8 bigger than it was.
+  static const minHeight = 32.0;
 
   @override
   Widget build(BuildContext context) {
@@ -437,11 +435,7 @@ class SectionLabel extends StatelessWidget {
       if (trailing != null) ...[const SizedBox(width: 8), trailing!],
     ]);
     return height == null
-        ? TapSlop(
-            top: pull,
-            child: SizedBox(
-                height: minHeight - pull,
-                child: OverflowBox(alignment: Alignment.bottomCenter, minHeight: minHeight, maxHeight: minHeight, child: row)))
+        ? ConstrainedBox(constraints: const BoxConstraints(minHeight: minHeight), child: row)
         : Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: height, child: row));
   }
 }

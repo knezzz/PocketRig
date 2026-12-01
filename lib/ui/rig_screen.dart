@@ -33,6 +33,7 @@ import 'rig/seat_sheet.dart';
 import 'spec_editor_screen.dart';
 import 'desktop_shell.dart' show dropPanelRoutes, showsInPanel;
 import 'needs_you_banner.dart' show inboxRequests;
+import 'reveal.dart';
 import 'tab_strip.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
@@ -326,7 +327,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
             top: false,
             bottom: false, // the bar under it takes the inset
             // The graph uses the window's width (up to 1600), the other tabs the usual column.
-            child: PageColumn(alignment: Alignment.topLeft, maxWidth: wide ? double.infinity : (tab == _RigTab.graph ? 1600 : pageColumnWidth), child: IndexedStack(index: tabs.indexOf(tab), children: [
+            child: PageColumn(alignment: Alignment.topLeft, maxWidth: wide ? double.infinity : (tab == _RigTab.graph ? 1600 : pageColumnWidth), child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [
             for (final t in tabs)
               if (t == _RigTab.progress)
                 ProgressBody(rig: _rig, active: tab == _RigTab.progress, wide: wide)
@@ -362,7 +363,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
                               : ('Stop rig…', Icons.stop_circle_outlined, () => stopRig(context, _rig, _seats)))
                       : null,
                 ),
-          ])),
+          ]))),
           );
           }),
         ),

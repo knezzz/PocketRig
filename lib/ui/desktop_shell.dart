@@ -23,7 +23,7 @@ import 'project_actions.dart' show openShell, removeFolder, showProjectActions, 
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -1505,10 +1505,9 @@ class _Row extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(kRadius),
                                           onTap: onFold,
                                           child: Center(
-                                            child: AnimatedRotation(
-                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }, // right, slanted (active only), down
-                                                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-                                                child: Icon(Icons.chevron_right, size: 16, color: k.muted)),
+                                            child: FoldChevron(view! != RigView.collapsed,
+                                                size: 16,
+                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
                                           ),
                                         ),
                                       ),

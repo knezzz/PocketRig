@@ -32,3 +32,33 @@ class Reveal extends StatelessWidget {
               ),
       );
 }
+
+/// [child] fading in ([kMotionFlip], [kEaseOut]) each time [value] changes: a tab's body after a tap. The child stays mounted and
+/// keeps its state (an IndexedStack's other tabs); only its opacity runs. None at first build, none with reduced motion.
+class FadeOnChange extends StatefulWidget {
+  const FadeOnChange({super.key, required this.value, required this.child});
+  final Object? value;
+  final Widget child;
+  @override
+  State<FadeOnChange> createState() => _FadeOnChangeState();
+}
+
+class _FadeOnChangeState extends State<FadeOnChange> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: kMotionFlip, value: 1);
+  late final _fade = CurvedAnimation(parent: _c, curve: kEaseOut);
+
+  @override
+  void didUpdateWidget(FadeOnChange old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _fade, child: widget.child);
+}

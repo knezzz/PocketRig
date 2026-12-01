@@ -394,10 +394,7 @@ class _RigsHomeState extends State<RigsHome> {
                 splashRadius: 16, // the hover circle stays on the chevron, off the count
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => fleet.toggleHost(host.id),
-                icon: AnimatedRotation(
-                    turns: folded ? 0 : 0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.chevron_right, size: 18, color: k.muted)),
+                icon: FoldChevron(!folded),
               ),
             ]),
           ),

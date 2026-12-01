@@ -37,4 +37,31 @@ void main() {
     await tester.pump(kMotion);
     expect(find.text('body'), findsNothing);
   });
+
+  testWidgets('FadeOnChange fades its child in when the value changes, not at first build, and keeps its state', (tester) async {
+    Widget host(int v) => MaterialApp(home: FadeOnChange(value: v, child: const _Counter()));
+    double opacity() => tester.widget<FadeTransition>(find.descendant(of: find.byType(FadeOnChange), matching: find.byType(FadeTransition)).first).opacity.value;
+    await tester.pumpWidget(host(0));
+    expect(opacity(), 1);
+    await tester.tap(find.byType(_Counter));
+    await tester.pump();
+    await tester.pumpWidget(host(1));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(opacity(), lessThan(1));
+    await tester.pump(kMotionFlip);
+    expect(opacity(), 1);
+    expect(find.text('1'), findsOneWidget, reason: 'the child is not rebuilt from scratch');
+  });
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter();
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  var n = 0;
+  @override
+  Widget build(BuildContext context) => GestureDetector(onTap: () => setState(() => n++), child: Text('$n'));
 }

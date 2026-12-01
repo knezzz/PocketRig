@@ -381,7 +381,7 @@ class Segmented<T> extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: tap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motionOf(context, kMotionFlip),
             curve: kEaseOut,
             height: compact ? 30 : 34,
             padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
@@ -1429,15 +1429,17 @@ const double tileArrowInset = 8;
 const double tileFoldMin = 44;
 const double tileFoldMax = 56;
 
-/// The chevron that turns a quarter when [open].
+/// The chevron that turns a quarter when [open], or to [turns] when a fold has more than two states (the sidebar's rig fold).
+/// The one fold chevron: [kMotion] on [kEaseOut], none with reduced motion.
 class FoldChevron extends StatelessWidget {
-  const FoldChevron(this.open, {super.key, this.size = 18});
+  const FoldChevron(this.open, {super.key, this.size = 18, this.turns});
   final bool open;
   final double size;
+  final double? turns;
   @override
   Widget build(BuildContext context) => AnimatedRotation(
-        turns: open ? 0.25 : 0,
-        duration: const Duration(milliseconds: 180),
+        turns: turns ?? (open ? 0.25 : 0),
+        duration: motionOf(context),
         curve: kEaseOut,
         child: Icon(Icons.chevron_right, size: size, color: Tokens.of(context).muted),
       );

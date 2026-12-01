@@ -31,8 +31,8 @@ void main() {
       expect(find.descendant(of: header, matching: find.text('lead')), findsOneWidget);
       expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the agent icon: logo in the state colour');
       expect(find.descendant(of: find.byType(StatusIcon), matching: find.byType(StatusShape)), findsNothing, reason: 'no dot on the agent icon');
-      expect(find.descendant(of: header, matching: find.text('Terminal')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('Chat')), findsOneWidget);
+      // One button: the other view's name.
+      expect(find.descendant(of: header, matching: find.text(screen is ChatScreen ? 'Switch to terminal' : 'Switch to chat')), findsOneWidget);
       if (seat.contextUsedPercent != null) {
         expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsOneWidget, reason: 'the phone row');
       }
@@ -41,7 +41,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('on a wide window the header is one row: the name sits level with Terminal | Chat', (tester) async {
+  testWidgets('on a wide window the header is one row: the name sits level with Switch to terminal', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final store = await installFakes();
@@ -52,7 +52,7 @@ void main() {
     }
     final header = find.byType(AgentHeader);
     final name = tester.getCenter(find.descendant(of: header, matching: find.text('lead')));
-    final terminal = tester.getCenter(find.descendant(of: header, matching: find.text('Terminal')));
+    final terminal = tester.getCenter(find.descendant(of: header, matching: find.text('Switch to terminal')));
     expect((name.dy - terminal.dy).abs(), lessThan(6), reason: 'one row, not stacked lines');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

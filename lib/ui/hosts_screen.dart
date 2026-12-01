@@ -16,6 +16,7 @@ import 'theme.dart';
 import 'usage_strip.dart';
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
+import 'plugins_screen.dart';
 import 'hosts/host_state_tile.dart';
 export 'hosts/host_editor.dart' show HostEditor;
 export 'hosts/host_state_tile.dart' show HostReach, HostStateTile, hostLastSeen;
@@ -198,6 +199,8 @@ class _AppSection extends StatelessWidget {
     return Section('App', children: [
       if (chatCache != null) _ChatCacheRow(chatCache!),
       _SettingRow(label: 'Pinned folders', value: '$pinned'),
+      _SettingRow(
+          label: 'Plugins', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PluginsScreen()))),
       ValueListenableBuilder(
         valueListenable: appearance,
         builder: (context, mode, _) =>

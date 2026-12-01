@@ -244,7 +244,7 @@ void main() {
     }
     expect(find.text('lead'), findsWidgets);
     expect(find.text('app › conveyor'), findsOneWidget, reason: 'the path only: the switch already says terminal');
-    expect(find.text('Chat'), findsOneWidget, reason: 'the Terminal | Chat switch');
+    expect(find.text('Switch to chat'), findsOneWidget, reason: 'the switch');
     expect(find.byTooltip('Seat options'), findsOneWidget);
     expect(find.byType(PermissionCard), findsNothing, reason: 'answers are in chat, the Inbox and the banner');
     expect(find.byType(AnswerBar), findsNothing);

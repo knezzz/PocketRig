@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'kit.dart' show navMouse;
 import '../data/needs_you.dart' show needsYouAlerts;
 import '../models.dart' show Seat;
 import 'theme.dart';
@@ -28,61 +27,43 @@ AgentViews agentViews(Seat? seat) {
   );
 }
 
-/// The Terminal | Chat switch in an agent screen's header (desktop and phone share it). [onChanged] fires only when the
-/// other side is tapped; the screen does the going there.
+/// The button in an agent screen's header that goes to the agent's other view: "Switch to chat" on the terminal, "Switch to
+/// terminal" on the chat (desktop and phone share it). [onChanged] gets the view to go to; the screen does the going there.
 class AgentViewSwitch extends StatelessWidget {
   const AgentViewSwitch({super.key, required this.showing, required this.onChanged, this.views = const AgentViews()});
   final AgentView showing;
 
-  /// A view that is not there is dimmed, with its reason as a tooltip, and doesn't go anywhere. Never hidden.
+  /// The other view, when it is not there: the button is dimmed with its reason as a tooltip, and doesn't go anywhere. Never hidden.
   final AgentViews views;
   final ValueChanged<AgentView> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    // 28dp inside the pill with a mouse; a finger gets a 44dp tap height.
-    final h = navMouse() ? 28.0 : 44.0;
-    Widget tab(AgentView v, String label) {
-      final on = v == showing;
-      final why = on ? null : views.whyNot(v);
-      final go = on || why != null ? null : () => onChanged(v);
-      final tab = Semantics(
-        button: true,
-        selected: on,
-        enabled: why == null,
-        label: why == null ? label : '$label, unavailable: $why',
-        // The tab on show is a button that goes nowhere; only a missing view has no action.
-        onTap: why != null ? null : (on ? () {} : go),
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: go,
-          child: Container(
-            height: h,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? k.border : Colors.transparent, borderRadius: BorderRadius.circular(4)),
-            child: Text(label,
-                style: TextStyle(fontSize: 12, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : (why != null ? k.faint : k.muted))),
-          ),
-        ),
-      );
-      return why == null
-          ? tab
-          : MouseRegion(cursor: SystemMouseCursors.forbidden, child: Tooltip(message: why, triggerMode: TooltipTriggerMode.tap, child: tab));
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-          color: k.ground, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(6)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        tab(AgentView.terminal, 'Terminal'),
-        const SizedBox(width: 2),
-        tab(AgentView.chat, 'Chat'),
-      ]),
+    final to = showing == AgentView.terminal ? AgentView.chat : AgentView.terminal;
+    final label = 'Switch to ${to == AgentView.chat ? 'chat' : 'terminal'}';
+    final why = views.whyNot(to);
+    final go = why != null ? null : () => onChanged(to);
+    final button = Semantics(
+      button: true,
+      enabled: why == null,
+      label: why == null ? label : '$label, unavailable: $why',
+      onTap: go,
+      excludeSemantics: true,
+      child: OutlinedButton(
+        onPressed: go,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          textStyle: const TextStyle(fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600),
+          foregroundColor: k.ink,
+          side: BorderSide(color: k.border),
+        ).merge(compactAction),
+        child: Text(label),
+      ),
     );
+    return why == null
+        ? button
+        : MouseRegion(cursor: SystemMouseCursors.forbidden, child: Tooltip(message: why, triggerMode: TooltipTriggerMode.tap, child: button));
   }
 }
 

@@ -21,6 +21,7 @@ import '../common.dart';
 import '../host_color.dart';
 import 'colour_picker.dart';
 import '../kit.dart';
+import '../plugin_tab.dart' show HostPluginTabs;
 import '../switch_row.dart';
 import '../ssh_log_screen.dart';
 import '../status_shape.dart';
@@ -787,6 +788,9 @@ class _HostEditorState extends State<HostEditor> {
               if (_topic.text.trim().isNotEmpty && _topic.text.trim() != (widget.host?.ntfyTopic ?? ''))
                 note('The watcher on the host needs the new topic: Save, then Reinstall watcher & hooks.'),
               gap,
+
+              // ── Plugins ──
+              if (widget.host != null) HostPluginTabs(host: widget.host!),
 
               // ── Host tools ──
               const SectionLabel('Host tools'),

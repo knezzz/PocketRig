@@ -18,7 +18,6 @@ import '../terminal/transport.dart';
 import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'agent_panels_sheet.dart' show PanelsStrip;
 import 'agent_panels.dart' show AgentMediaCounts, AgentInfoButton, PanelPreviewHost;
 import 'common.dart' show toast;
 import 'file_drop.dart';
@@ -494,8 +493,6 @@ class _TileState extends State<_Tile> {
                 ]);
               }),
             ),
-            // The enlarged tile: the chips the phone has, each opening its dock tab. Not on the small tiles (their header counts).
-            if (widget.big) PanelsStrip(seat: widget.seat),
           ]),
         ),
       ),

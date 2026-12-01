@@ -18,6 +18,7 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/models.dart' show Host, Project, Seat;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
+import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
@@ -25,7 +26,8 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel, Segmented;
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
@@ -82,7 +84,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 /// Switches the project's tab in both the light and the dark scenario.
 Future<void> _tabs(WidgetTester tester, String label) async {
-  final tabs = find.descendant(of: find.byType(Segmented<int>), matching: find.text(label));
+  final tabs = find.descendant(of: find.byType(TabStrip<int>), matching: find.text(label));
   for (var i = 0; i < tabs.evaluate().length; i++) {
     await tester.tap(tabs.at(i));
   }
@@ -453,6 +455,12 @@ void main() {
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
+    // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
+    _board('3a_rig_agent_wide', '3a · Rig bar over an agent, Mac', () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      return RigChatPager(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'));
+    }, root: true, width: 1280, height: 640);
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

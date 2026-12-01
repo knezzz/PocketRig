@@ -160,7 +160,7 @@ class RigBody extends StatelessWidget {
 
     // Work: the open queue (a few on the Agents tab, all of it on the Work tab), with the link to queue and handoffs.
     List<Widget> workSection({int? take}) => [
-          SectionLabel('Work · ${open.length} open', trailing: _Link('Queue & handoffs', onWork)),
+          SectionLabel('Work · ${open.length} open', trailing: SectionLink('Queue & handoffs', onWork)),
           if (open.isEmpty)
             Panel(child: Text('Nothing queued.', style: TextStyle(color: k.muted, fontSize: 13)))
           else
@@ -275,8 +275,8 @@ class RigBody extends StatelessWidget {
 }
 
 /// The underlined link at the end of a section label ("Queue & handoffs").
-class _Link extends StatelessWidget {
-  const _Link(this.label, this.onTap);
+class SectionLink extends StatelessWidget {
+  const SectionLink(this.label, this.onTap, {super.key});
   final String label;
   final VoidCallback? onTap;
   @override
@@ -311,7 +311,7 @@ class _ActivityState extends State<_Activity> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionLabel('Activity',
           trailing: events.length > 3
-              ? _Link(_all ? 'Show less' : 'Show all ${events.length}', () => setState(() => _all = !_all))
+              ? SectionLink(_all ? 'Show less' : 'Show all ${events.length}', () => setState(() => _all = !_all))
               : null),
       if (events.isEmpty)
         Panel(child: Text('No events yet.', style: TextStyle(color: k.muted, fontSize: 13)))
@@ -587,7 +587,7 @@ class PrChip extends StatelessWidget {
   }
 }
 
-/// What this rig's chats made (files, images, videos, artifacts) that is saved on the phone, newest first.
+/// What this rig's chats made (files, images, videos) that is saved on the phone, newest first.
 /// Only what was cached: a chat never opened or synced adds nothing. Hidden when there is none.
 class RigMediaSection extends StatefulWidget {
   const RigMediaSection({super.key, required this.rigId});
@@ -650,8 +650,6 @@ class _RigMediaSectionState extends State<RigMediaSection> {
 
   void _open(RigMedia m) {
     switch (m.kind) {
-      case 'artifact':
-        launchUrl(Uri.parse(m.ref), mode: LaunchMode.externalApplication);
       case 'image' || 'video':
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MediaViewer(paths: [m.ref])));
       default:
@@ -686,7 +684,6 @@ class _RigMediaSectionState extends State<RigMediaSection> {
                     switch (m.kind) {
                       'image' => Icons.image_outlined,
                       'video' => Icons.movie_outlined,
-                      'artifact' => Icons.web_asset,
                       _ => Icons.description_outlined,
                     },
                     size: 20),

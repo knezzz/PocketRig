@@ -36,7 +36,11 @@ class Host {
     Map<String, String>? rigNames,
     this.color,
     this.enabled = true,
-  })  : pinnedFolders = pinnedFolders ?? [],
+    Set<String>? pluginsOff,
+    Map<String, List<String>>? pluginOrder,
+  })  : pluginsOff = pluginsOff ?? {},
+        pluginOrder = pluginOrder ?? {},
+        pinnedFolders = pinnedFolders ?? [],
         agentNames = agentNames ?? {},
         specFolders = specFolders ?? {},
         rigNames = rigNames ?? {},
@@ -107,6 +111,12 @@ class Host {
   /// rig: its name is part of every seat's address.
   Map<String, String> rigNames;
 
+  /// Plugins switched off on this host, by plugin id. Installed, but their tabs are hidden.
+  Set<String> pluginsOff;
+
+  /// Per screen (`agent`, `rig`, `project`, `host`), the order of plugin tabs as `pluginId/tabId`. Tabs not listed follow.
+  Map<String, List<String>> pluginOrder;
+
   /// [rig]'s name in the app, or its own.
   String rigLabel(String rig) => rigNames[rig] ?? rig;
 
@@ -143,6 +153,8 @@ class Host {
         'rigNames': rigNames,
         'color': color,
         'enabled': enabled,
+        'pluginsOff': pluginsOff.toList(),
+        'pluginOrder': pluginOrder,
       };
 
   factory Host.fromJson(Map<String, Object?> j) => Host(
@@ -166,6 +178,13 @@ class Host {
         rigNames: _strMap(j['rigNames']),
         color: j['color'] is int ? j['color'] as int : null,
         enabled: j['enabled'] != false,
+        pluginsOff: j['pluginsOff'] is List ? (j['pluginsOff'] as List).whereType<String>().toSet() : null,
+        pluginOrder: j['pluginOrder'] is Map
+            ? {
+                for (final e in (j['pluginOrder'] as Map).entries)
+                  if (e.value is List) '${e.key}': (e.value as List).whereType<String>().toList()
+              }
+            : null,
       );
 
   static Map<String, String>? _strMap(Object? m) =>

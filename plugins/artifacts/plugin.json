@@ -1,0 +1,9 @@
+{
+  "id": "artifacts",
+  "name": "Artifacts",
+  "description": "The claude.ai artifact links Claude published in this session, newest first.",
+  "version": "2",
+  "tabs": [
+    { "id": "list", "title": "Artifacts", "on": ["agent"], "render": "files", "run": "node artifacts.mjs" }
+  ]
+}

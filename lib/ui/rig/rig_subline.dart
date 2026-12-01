@@ -15,10 +15,13 @@ import '../worktree_chip.dart';
 /// project · host · [branch chip ↑↓ · N changed · PR #n state ↗ ● checks a/b] · N agents. Left-aligned and wrapping. The branch
 /// is the checkout of the rig's primary folder, read once per rig ([RigGit]); with no git reading the worktree chip stays.
 class RigSubLine extends StatefulWidget {
-  const RigSubLine({super.key, required this.rig, required this.seats, required this.projectName});
+  const RigSubLine({super.key, required this.rig, required this.seats, required this.projectName, this.tight = false});
   final Rig rig;
   final List<Seat> seats;
   final String projectName;
+
+  /// No padding: it sits right under a title (the Mac's rig bar), not above a tab strip.
+  final bool tight;
 
   @override
   State<RigSubLine> createState() => _RigSubLineState();
@@ -53,18 +56,15 @@ class _RigSubLineState extends State<RigSubLine> {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final host = AppScope.of(context).active;
     final cwd = RigWithSeats(widget.rig, widget.seats).primaryCwd;
     // Agents that are up, as the Rigs home tally and the tiles count them, so the line reads the same in every view.
     final agents = widget.seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     final renamed = host?.rigNames[widget.rig.name] != null;
-    final muted = mono(context, size: 12, color: k.muted);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-      child: ValueListenableBuilder<GitStatus?>(
+    final muted = headerSubLineStyle(context);
+    return ValueListenableBuilder<GitStatus?>(
         valueListenable: _feed ?? ValueNotifier<GitStatus?>(null),
-        builder: (context, git, _) => Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        builder: (context, git, _) => HeaderSubLine(tight: widget.tight, children: [
           Text([widget.projectName, if (renamed) widget.rig.name].join(' · '), style: muted),
           if (host != null) hostOverline(host, muted),
           if (git != null && git.branch != null)
@@ -74,10 +74,24 @@ class _RigSubLineState extends State<RigSubLine> {
           Text('$agents ${agents == 1 ? 'agent' : 'agents'}', style: muted),
           if (widget.rig.status != 'running') RigStatusLine(widget.rig),
         ]),
-      ),
     );
   }
 }
+
+/// The muted line under a page title in the header (the rig's, the project's): left-aligned, wrapping, 12 mono.
+class HeaderSubLine extends StatelessWidget {
+  const HeaderSubLine({super.key, required this.children, this.tight = false});
+  final List<Widget> children;
+  final bool tight;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: tight ? EdgeInsets.zero : const EdgeInsets.fromLTRB(4, 0, 0, 12),
+        child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: children),
+      );
+}
+
+TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: 12, color: Tokens.of(context).muted);
 
 /// The branch and what is on it: the chip, ↑↓, N changed (these open the folder status sheet), then the PR with its checks
 /// as one unit (it opens the PR in the browser). No PR is not an error: nothing is said.

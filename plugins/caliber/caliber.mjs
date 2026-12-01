@@ -144,7 +144,8 @@ font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var
 .row{border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))}
 .row.w-met{--wash:var(--added)}.row.w-violated{--wash:var(--removed)}.row.w-partial{--wash:var(--amber)}
 /* small text on a washed ground: one step stronger, so accent / red / green text stays at 4.5:1 or more (checked on all three washes, both themes) */
-.row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181)}
+.row[class*=" w-"] :is(.meta,.work,.sub,.score,.status){--accent:light-dark(#9E4C16,#D9915B);--removedT:light-dark(#B03A4E,#E3969B);--added:light-dark(#2D7142,#A1C181);--amber:light-dark(#8A6200,#E5C07B)}
+.row[class*=" w-"] .cap{--amber:light-dark(#8A6200,#E5C07B)}
 .row>summary{position:relative;list-style:none}.row>summary::-webkit-details-marker{display:none}
 .main{display:grid;align-items:center;column-gap:12px;min-height:44px;padding:6px 16px 6px 4px;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"fold title status" "fold meta prog" "fold work work"}
 .fold{grid-area:fold;position:relative;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;font-size:10px}
@@ -156,23 +157,23 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .status{grid-area:status;justify-self:end}
 .prog{grid-area:prog;justify-self:end;display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--muted)}
 .work{grid-area:work;display:flex;justify-content:space-between;gap:12px;font:12px var(--mono);color:var(--muted);margin-top:2px}
-.work:empty,.work .nowork{display:none}.work a{position:relative;z-index:1}
+.work:empty{display:none}.work a{position:relative;z-index:1}
 .score{display:none}
 .bar{display:flex;gap:2px}.bar i{width:16px;height:4px;background:var(--border)}.bar i.on{background:var(--added)}
 .pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;font:600 11px/1 var(--sans);letter-spacing:.2px;white-space:nowrap;text-transform:uppercase}
 .p-done{color:var(--added);box-shadow:inset 0 0 0 1px var(--added)}.p-out{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.p-light{color:var(--ink);background:var(--fill)}
 .rig::before{content:"";display:inline-block;width:7px;height:7px;background:var(--added);margin-right:6px}.rig.off::before{background:var(--border)}
 .pr{color:var(--accent);margin-left:auto}
-@container (min-width:720px){
-.main{grid-template-columns:28px minmax(0,1fr) 104px 132px 128px 232px;grid-template-areas:"fold title status prog score work" "fold meta status prog score work"}
+@container (min-width:820px){
+.main{grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;grid-template-areas:"fold title status prog score work" "fold meta status prog score work"}
 .status,.prog,.score,.work{align-self:center;grid-row:1 / span 2;margin:0}
 .status,.prog{justify-self:start}
 .score{display:block;font:12px var(--mono);color:var(--muted)}.score b{color:var(--removedT);font-weight:500}
-.work{justify-content:flex-end;text-align:right}.work .nowork{display:inline}
-.cols{display:grid;grid-template-columns:28px minmax(0,1fr) 104px 132px 128px 232px;column-gap:12px;padding:0 16px 0 4px;height:26px;align-items:center;
+.work{justify-content:flex-end;text-align:right}.meta .st{display:none}
+.cols{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 124px 168px 196px;column-gap:12px;padding:0 16px 0 4px;height:26px;align-items:center;
 font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--divider)}
 .cols span:first-child{grid-column:2}.cols span:last-child{text-align:right}}
-@container (max-width:719px){.cols{display:none}}
+@container (max-width:819px){.cols{display:none}}
 .more{padding:0 16px 8px 32px;display:grid;grid-template-columns:minmax(0,1fr)}.crit{min-width:0}
 .sub{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;border-top:1px solid var(--divider);font-size:13px}
 .sub:first-child{border-top:0}
@@ -180,7 +181,7 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 .sub .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sub .v.wrap{white-space:normal;font:12px var(--mono);color:var(--muted);padding:6px 0}
 .sub .v a{color:var(--ink)}
 .sub .r{flex:none;display:flex;gap:12px;align-items:center;font:12px var(--mono);color:var(--muted)}.sub .r a{color:var(--accent)}
-.bad{color:var(--removedT);font-weight:500}
+.bad{color:var(--removedT);font-weight:500}.amb{color:var(--amber);font-weight:500}.n{white-space:nowrap}
 .crit{border-top:1px solid var(--divider)}
 .crit>summary{display:flex;justify-content:space-between;align-items:center;height:34px;cursor:pointer;list-style:none;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
 .crit>summary::-webkit-details-marker{display:none}.crit>summary::after{content:"▶";font-size:10px}.crit[open]>summary::after{content:"▼"}
@@ -288,7 +289,7 @@ function rowWork(work, status) {
   const rig = list.flatMap((b) => b.rigs).sort((a, b) => b.running - a.running)[0];
   const pr = list.map((b) => status?.branches?.[b.name]).filter((x) => prUrl(x?.repo, x?.pr)).sort((a, b) => (b.state === 'open') - (a.state === 'open'))[0];
   const html = `${rig ? `<span class="rig${rig.running ? '' : ' off'}">${esc(rig.rig)}</span>` : ''}${pr ? link(prUrl(pr.repo, pr.pr), `PR #${pr.pr}`).replace('<a ', '<a class="pr" ') : ''}`;
-  return `<span class="work">${html || '<span class="nowork">—</span>'}</span>`;
+  return `<span class="work">${html}</span>`;
 }
 
 /** WORK and CHECK rows of one PRD (project screen): per branch the rigs, age and PR; the Caliber link goes with the check. */
@@ -298,12 +299,11 @@ function workRows(work, status, slug, now) {
   const rows = work.map((b, i) => {
     const pr = status?.branches?.[b.name];
     const url = prUrl(pr?.repo, pr?.pr);
-    const rigs = b.rigs.map((r) => `<span class="rig${r.running ? '' : ' off'}">${esc(r.rig)}</span> ${r.running ? `${r.running} of ${r.agents} running` : 'stopped'}`).join(', ');
-    return `<div class="sub"><span class="k">${i ? '' : 'Work'}</span><span class="v mono" title="${esc(b.path ? basename(b.path) : '')}">${rigs ? `${rigs} · ` : ''}${esc(b.name)}</span><span class="r"><span>${esc(ago(b.ts, now))}</span>${url ? link(url, `PR #${pr.pr}`) : assure(pr, b.name)}</span></div>`;
+    return `<div class="sub"><span class="k">${i ? '' : 'Work'}</span><span class="v mono" title="${esc(b.path ? basename(b.path) : '')}">${esc(b.name)}</span><span class="r"><span>${esc(ago(b.ts, now))}</span>${url ? link(url, `PR #${pr.pr}`) : assure(pr, b.name)}</span></div>`;
   });
   const checks = work.filter((b) => status?.branches?.[b.name]?.label).map((b, i) => {
     const pr = status.branches[b.name];
-    return `<div class="sub"><span class="k">${i ? '' : 'Check'}</span><span class="v">${work.length > 1 ? `${esc(b.name)}: ` : ''}${esc(pr.label)}${pr.state ? ` · ${esc(pr.state)}` : ''}</span><span class="r">${pr.pr ? assure(pr, b.name) : ''}</span></div>`;
+    return `<div class="sub"><span class="k">${i ? '' : 'Check'}</span><span class="v">${work.length > 1 ? `${esc(b.name)}: ` : ''}${esc(pr.label)}</span><span class="r">${pr.pr ? assure(pr, b.name) : ''}</span></div>`;
   });
   return rows.join('') + checks.join('');
 }
@@ -359,7 +359,12 @@ function conformanceFor(prd, status, work, expanded) {
 const sameCommit = (a, b) => !a || !b || a.startsWith(b) || b.startsWith(a);
 
 const pill = (status) => { const s = status || 'draft'; return `<span class="pill ${s === 'approved' ? 'p-done' : s === 'in_review' ? 'p-out' : 'p-light'}">${esc(s.replace(/_/g, ' '))}</span>`; };
-const verdictCountsRow = (c) => `${c.verdicts.met} met · <span class="${c.verdicts.violated ? 'bad' : ''}">${c.verdicts.violated} violated</span> · ${c.verdicts.missing} missing · ${c.verdicts.unclear} unclear · ${c.verdicts.elsewhere} elsewhere${c.score != null ? ` · score ${c.score}` : ''}${c.independence ? ` · ${c.independence === 'reported' ? 'reported' : 'independent'}` : ''}`;
+const nz = (n, w, cls = '') => (n ? `<span class="n${cls ? ` ${cls}` : ''}">${n} ${w}</span>` : '');
+/** Non-zero counts only, each item on one line; "reported" is the default and left out, "independent" is said. */
+const verdictCountsRow = (c) => [nz(c.verdicts.met, 'met'), nz(c.verdicts.violated, 'violated', 'bad'), nz(c.verdicts.missing, 'missing'), nz(c.verdicts.unclear, 'unclear'), nz(c.verdicts.elsewhere, 'elsewhere'),
+  c.score != null && `<span class="n">score ${c.score}</span>`, c.independence && c.independence !== 'reported' && '<span class="n">independent</span>'].filter(Boolean).join(' · ');
+/** The check's state in words, for the score cell and the phone's meta line: red when any AC is violated, amber when any is missing or unclear. */
+const stateText = (c) => (!c ? null : c.verdicts.violated ? { cls: 'bad', text: `${c.verdicts.violated} violated` } : c.verdicts.missing + c.verdicts.unclear ? { cls: 'amb', text: [c.verdicts.missing && `${c.verdicts.missing} missing`, c.verdicts.unclear && `${c.verdicts.unclear} unclear`].filter(Boolean).join(' · ') } : null);
 /** The row's wash, like a terminal's: red when any AC is violated, amber when any is missing or unclear, green when all are met; none when unchecked. */
 const washOf = (c) => (!c ? '' : c.verdicts.violated > 0 ? ' w-violated' : c.verdicts.missing + c.verdicts.unclear > 0 ? ' w-partial' : ' w-met');
 
@@ -421,12 +426,13 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
 
   const s = st.status ?? fm.status;
   const d = idx > 0 ? idx + 1 : 0;
-  const prog = idx >= 0 ? `<span class="prog" title="Delivery (whole spec): ${esc(st.delivery.replace(/_/g, ' '))}"><span class="bar">${STEPS.map((_, i) => `<i${i < d ? ' class="on"' : ''}></i>`).join('')}</span>${d}/${STEPS.length}</span>` : '<span class="prog">—</span>';
+  const prog = idx >= 0 ? `<span class="prog" title="Delivery (whole spec): ${esc(st.delivery.replace(/_/g, ' '))}"><span class="bar">${STEPS.map((_, i) => `<i${i < d ? ' class="on"' : ''}></i>`).join('')}</span>${d}/${STEPS.length}</span>` : '<span class="prog"></span>';
   const c = usable ? conf.c : null;
-  const score = c && (c.score != null || c.verdicts.violated) ? `<span class="score">${c.score ?? ''}${c.score != null && c.verdicts.violated ? ' · ' : ''}${c.verdicts.violated ? `<span class="bad">${c.verdicts.violated} violated</span>` : ''}</span>` : '<span class="score">—</span>';
+  const ss = stateText(c);
+  const score = `<span class="score">${ss ? `${ss.cls === 'bad' && c.score != null ? `${c.score} · ` : ''}<span class="${ss.cls}">${ss.text}</span>` : c?.score ?? ''}</span>`;
   const title = fm.title || fm.key;
   const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
-  const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}`;
+  const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${ss ? ` <span class="st">· <span class="${ss.cls}">${ss.text}</span></span>` : ''}`;
   return `<details class="row${washOf(c)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${link(url, title).replace('<a ', '<a class="t" ') || esc(title)}</span><span class="meta">${meta}</span><span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
 }
 
@@ -909,10 +915,10 @@ detached
     eq(ago(1000, 1000 + 120), '2m ago');
     const g = { worktrees: wt, refs, nodes };
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000 + 7200 });
-    has(out, '<span class="k">Work</span>', 'title="home-screen"', '<span>2h ago</span>', '<span class="rig">popups-rig</span> 2 of 3 running · feature/pop-ups', '<span class="work"><span class="rig">popups-rig</span></span>', '/assure/branch/feature/pop-ups');
+    has(out, '<span class="k">Work</span>', 'title="home-screen"', '<span>2h ago</span>', 'class="v mono" title="home-screen">feature/pop-ups<', '<span class="work"><span class="rig">popups-rig</span></span>', '/assure/branch/feature/pop-ups');
     lacks(out, 'PR #');
-    eq(out.split('class="rig"').length, 3); // only the PRD with a rig: its row and its Work line
-    has(render({ dir, branch: 'x', gathered: { ...g, nodes: nodes.map((n) => ({ ...n, sessionStatus: 'stopped' })) } }), '<span class="rig off">popups-rig</span> stopped');
+    eq(out.split('class="rig"').length, 2); // only the PRD with a rig, in its row (not repeated in the Work row)
+    has(render({ dir, branch: 'x', gathered: { ...g, nodes: nodes.map((n) => ({ ...n, sessionStatus: 'stopped' })) } }), '<span class="work"><span class="rig off">popups-rig</span>');
     eq(render({ dir, branch: 'x', screen: 'rig', rig: 'popups', gathered: g }).includes('<span class="k">Work'), false); // rig screen unchanged
     const wantW = wants({ dir, branch: 'x', screen: 'project', gathered: g });
     eq(wantW.branches.map((b) => [b.name, b.sha]), [['feature/pop-ups', 'bbb'], ['catalogues-fix', 'ddd']]);
@@ -927,7 +933,7 @@ detached
     const withPr = await serverStatus({ slug: 'multipluscard', keys: [], branches: wantW.branches }, prFake);
     eq(withPr.branches['feature/pop-ups'], { conformance: null, pr: 40, state: 'open', repo: 'infinum/flutter-multi-plus-card', label: 'Passed' });
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: withPr });
-    has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'class="v">Passed · open<', 'class="v">Not checked · open<');
+    has(out, '<a href="https://github.com/infinum/flutter-multi-plus-card/pull/40">PR #40</a>', '/assure/pr/40', 'class="v">Passed<', 'class="v">Not checked<');
     out = render({ dir, branch: 'x', gathered: g, status: { ...withPr, skippedBranches: 3 } });
     has(out, '3 left out');
 
@@ -977,10 +983,10 @@ detached
     // five verdicts side by side
     out = agent(c1);
     tile(out, 1, 'met'); tile(out, 2, 'violated'); tile(out, 3, 'missing'); tile(out, 4, 'unclear'); tile(out, 5, 'elsewhere'); tile(out, 6, 'met');
-    has(out, '2 met · <span class="bad">1 violated</span> · 1 missing · 1 unclear · 1 elsewhere · score 50 · reported', 'Caliber check at e1ff000, done',
+    has(out, '<span class="n">2 met</span> · <span class="n bad">1 violated</span> · <span class="n">1 missing</span> · <span class="n">1 unclear</span> · <span class="n">1 elsewhere</span> · <span class="n">score 50</span>', 'Caliber check at e1ff000, done',
       'green = met; red = violated; grey with red outline = missing; amber hatch = unclear; blue = in another PR', 'Done in PR 41.', 'In another PR', 'Hard block allows a campaign.', 'Needs a device.', 'Out of scope (1): Adds a debug overlay');
-    lacks(out, 'plain = unknown', 'red dashed outline', 'lib/secret', 'branch moved on', 'differs');
-    has(agent(conformanceOf(conf({ independence: 'independent' }))), '· independent');
+    lacks(out, 'reported', 'plain = unknown', 'red dashed outline', 'lib/secret', 'branch moved on', 'differs');
+    has(agent(conformanceOf(conf({ independence: 'independent' }))), '· <span class="n">independent</span>');
     // each state
     out = agent(conformanceOf(conf({ state: 'low', min: 80 })));
     has(out, 'below the minimum 80'); tile(out, 2, 'violated');
@@ -1048,6 +1054,15 @@ detached
     has(agent(c1), 'class="row w-violated" open'); has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 0, unclear: 0, elsewhere: 3 }, unmet: [], elsewhere: [] }))), 'class="row w-met" open');
     has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 1, unclear: 0, elsewhere: 0 }, unmet: [{ id: 'AC-3', status: 'missing' }], elsewhere: [] }))), 'class="row w-partial" open');
     has(CSS, 'color-mix(in srgb,var(--wash,transparent) 8%,var(--ground))');
+    // state in words next to the colour: red rows "N violated" (score cell, phone meta), amber rows "N missing · M unclear" (no score), green rows the score; blanks, not dashes
+    out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
+    has(out, '<span class="score">50 · <span class="bad">1 violated</span></span>', '<span class="st">· <span class="bad">1 violated</span></span>');
+    lacks(out, '>—<', 'nowork');
+    out = agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 1, unclear: 1, elsewhere: 0 }, unmet: [{ id: 'AC-3', status: 'missing' }, { id: 'AC-4', status: 'unclear' }], elsewhere: [], score: 60 })));
+    has(out, '<span class="score"><span class="amb">1 missing · 1 unclear</span></span>', '<span class="st">· <span class="amb">1 missing · 1 unclear</span></span>', '<span class="n">3 met</span> · <span class="n">1 missing</span> · <span class="n">1 unclear</span> · <span class="n">score 60</span>');
+    lacks(out, 'violated</span> · <span class="n">1 missing', '0 violated', '0 elsewhere');
+    has(agent(conformanceOf(conf({ verdicts: { met: 6, violated: 0, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [], elsewhere: [], score: 100 }))), '<span class="score">100</span>');
+    has(CSS, '@container (min-width:820px)', '.meta .st{display:none}');
     rmSync(join(dir, '.caliber', 'specs', 'five.md'));
 
     // list: one section per spec status without server data, per delivery status with it; empty sections left out; order; narrow/wide layout
@@ -1058,7 +1073,7 @@ detached
     eq(out.split('Pop-ups — technical specification').length, 2); // the tech spec is a TECH row inside its PRD, not a row of its own
     lacks(out, 'class="board"', 'class="col"', 'class="col "', 'Board by', '>Open<', 'Delivery:');
     eq(out.split('class="cols"').length, 2); // one column head, under the first group
-    has(out, '@container (min-width:720px)', '@container (max-width:719px)', 'border-radius:0');
+    has(out, '@container (min-width:820px)', '@container (max-width:819px)', 'border-radius:0');
     const live = { specs: { 'pop-ups': { delivery: 'in_progress' }, catalogues: { delivery: 'implemented' } } };
     out = render({ dir, branch: 'x', status: live });
     eq(secsOf(out), ['not started:1', 'in progress:1', 'implemented:1']); // the brief has no delivery: not started; deployed and verified are empty and skipped

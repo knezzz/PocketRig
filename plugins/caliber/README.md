@@ -1,4 +1,4 @@
-# Caliber plugin (v14, read-only)
+# Caliber plugin (v15, read-only)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -9,16 +9,17 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   right edge. Within a section: running rig first, then open PR, then title.
 - **One row per spec:** fold chevron, title, under it key, version and open comments (accent), status pill (approved green
   outline, in review ink outline, draft filled), delivery bar with "2/5" (title attribute: delivery is the whole spec's),
-  score with a red "N violated", and the rig and PR at the right edge. At a container width of 720px or more it is a table
-  with a mono column head; narrower it is two lines plus a work line. The whole row opens the spec in Caliber (the title's
+  score with a red "N violated" (amber "2 missing · 1 unclear" when none is violated; green rows show the score), and the rig and PR at the right edge; empty cells stay blank. At a container width of 820px or more (720 was too tight for the score column) it is a table
+  with a mono column head; narrower it is two lines plus a work line, the state text moves onto the meta line ("pop-ups v3 · 3 comments · 3 violated") because the score column is gone. The whole row opens the spec in Caliber (the title's
   link is stretched over the row); the chevron only folds it. Briefs and plans are the same row without a fold.
 - **Wash:** a row (and its unfolded body) is washed by its check, like a terminal by its state: the state colour at 8% over
   the ground; red when any AC is violated, amber when any is missing or unclear, green when all are met, plain when
   unchecked or only worked out from findings; stale verdicts still tint. On a wash the small accent, red and green text takes
   a stronger step so it stays at 4.5:1 or more.
-- **Unfolded:** TECH, WORK and CHECK rows from one left edge, hairlines only: tech doc and its status, per branch the rigs
-  ("2 of 3 running"), branch (never wraps), age and PR, the PR's check label with the Caliber link, the verdict counts and
-  score; the acceptance criteria are the last fold. Rig and agent screens: the one matched PRD is the same row, unfolded,
+- **Unfolded:** TECH, WORK and CHECK rows from one left edge, hairlines only: tech doc and its status, per branch the
+  branch (first, never wraps), age and PR (the rig is in the row above), the PR's check label ("Checked", same wording as the rig
+  screen) with the Caliber link, then only the non-zero counts and the score ("24 met · 3 violated · 2 missing · 1 unclear ·
+  score 75"; "independent" is said, "reported" is the default and left out); the acceptance criteria are the last fold. Rig and agent screens: the one matched PRD is the same row, unfolded,
   with no border. Page head: title at the left, Project and Branch links at the right.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
   and agent screens). Each AC has three separate states, shown side by side and never merged: its **verdict** (tile colour),

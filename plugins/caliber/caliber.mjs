@@ -18,8 +18,6 @@ const STEPS = ['not_started', 'in_progress', 'implemented', 'deployed', 'verifie
 const MAX_SPECS = 12; // read_spec fallbacks per page (only for specs get_project did not list)
 const MAX_COMMENTS = 40; // list_comments per page, PRDs first
 const MAX_BRANCHES = 6; // branch checks per page
-const PR_PHASE_STARTS_BEFORE = 5000; // ms into the page's 10 s: later than this the PR lookups are not started
-const MAX_PR_CHECKS = 8; // PRDs without a branch check that are looked up through their PRs per page (read_spec + get_check_status each)
 
 const git = (dir, ...args) => {
   const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
@@ -357,13 +355,10 @@ function workRows(work, status, slug, now) {
   return rows.join('') + checks.join('');
 }
 
-/** JSON for a script tag: < > & and line separators as \u escapes. */
-const jsonIn = (o) => JSON.stringify(o).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-
 /** The AC sheet: a JSON blob of escaped-by-construction data (< > & written as \u escapes) and the script that shows it with textContent only. */
 export function sheet(data, always = false) {
   if (!Object.keys(data).length && !always) return '';
-  const json = jsonIn(data);
+  const json = JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   return `<div id="bd"></div><div id="sheet" role="dialog" aria-modal="true"></div>
 <script type="application/json" id="acd">${json}</script>
 <script>
@@ -406,12 +401,14 @@ function verdictBlock(c, movedOn, mismatch) {
     + (c.outOfScope.length ? `<div class="cap">Out of scope (${c.outOfScope.length}): ${esc(c.outOfScope.join('; '))}</div>` : '');
 }
 
-/** A PRD's check, the same on every view: the rig/agent branch's own check (its head is known), else the one per spec the server step found (branches, then PRs). A check with verdicts beats one without. */
-function conformanceFor(prd, status, expanded) {
+/** The conformance data for a PRD and the head it should be compared with: the rig/agent branch's check, or on the project screen the PRD's branches' (open PR first, then newest). */
+function conformanceFor(prd, status, work, expanded) {
   const key = prd.fm.key;
-  const ok = (c) => c && (c.spec_key === key || (!c.spec_key && !c.usable)); // a state with no spec (not_linked, not_applicable) belongs to the one PRD it was asked for
-  const found = [expanded && status?.check ? { c: status.check.conformance, sha: status.check.sha } : null, status?.checks?.[key] ? { c: status.checks[key].conformance, sha: status.checks[key].sha } : null].filter((x) => x && ok(x.c));
-  return found.find((x) => x.c.usable) ?? found[0] ?? null;
+  const ok = (c) => c && (c.spec_key === key || (!c.spec_key && !c.usable)); // a state with no spec (not_linked, not_applicable) belongs to the one PRD on the rig/agent screen
+  if (expanded) return ok(status?.check?.conformance) ? { c: status.check.conformance, sha: status.check.sha } : null;
+  const hits = (work ?? []).map((b) => ({ b, r: status?.branches?.[b.name] })).filter((x) => ok(x.r?.conformance) && x.r.conformance.spec_key === key);
+  hits.sort((a, b) => (b.r.state === 'open') - (a.r.state === 'open'));
+  return hits[0] ? { c: hits[0].r.conformance, sha: hits[0].b.sha } : null;
 }
 const sameCommit = (a, b) => !a || !b || a.startsWith(b) || b.startsWith(a);
 
@@ -436,7 +433,7 @@ const washOf = (c) => (!c ? '' : c.verdicts.violated > 0 ? ' w-violated' : c.ver
  * One row per spec (the designer's list): fold, title, key/version/comments, status, delivery, score, rig and PR; unfolded, the TECH,
  * WORK and CHECK rows and the AC grid (verdict = tile colour, comments = corner, spec level = this row). `flat` has no unfolded part.
  */
-function rowOf(item, techs, status, data, { seen = null, expanded = false, flat = false, work = null, slug = null, now, branch = '', plans = [], compact = false, grids = true } = {}) {
+function rowOf(item, techs, status, data, { expanded = false, flat = false, work = null, slug = null, now, branch = '', plans = [], compact = false, grids = true } = {}) {
   const { fm, body } = item;
   const isPrd = fm.kind === 'prd';
   const st = status?.specs?.[fm.key] ?? {};
@@ -449,17 +446,14 @@ function rowOf(item, techs, status, data, { seen = null, expanded = false, flat 
   const idx = STEPS.indexOf(st.delivery);
   const named = acs.map((a) => a[0]).filter((n) => flagged[n]);
   // verdict: Caliber's per-AC check when its state allows, else open conformance findings naming the AC ("probably"), else unknown
-  const conf = isPrd ? conformanceFor(item, status, expanded) : null;
+  const conf = isPrd ? conformanceFor(item, status, work, expanded) : null;
   const usable = !!conf?.c.usable;
   const noPerAc = !!conf && ['other_repository', 'not_applicable'].includes(conf.c.state);
   const movedOn = usable && !sameCommit(conf.sha, conf.c.head_sha);
   const unmetBy = usable ? Object.fromEntries(conf.c.unmet.map((u) => [u.id, u])) : {};
   const elseBy = usable ? Object.fromEntries(conf.c.elsewhere.map((u) => [u.id, u])) : {};
   const total = usable ? Object.values(conf.c.verdicts).reduce((a, b) => a + b, 0) : 0;
-  const vmap = acVerdicts(usable ? conf.c : null, acs.map((a) => a[0]));
-  const verdictOf = (n) => (usable ? vmap[n] : !noPerAc && flagged[n] ? 'probable' : 'none');
-  const why = status?.checkSkipped?.includes(fm.key) ? `Not looked up: a page checks at most ${MAX_PR_CHECKS} PRDs through their PRs` : 'No Caliber check for this PRD yet';
-  if (seen && isPrd) seen[fm.key] = { line: conf ? sourceLine(conf.c, movedOn) : why, v: vmap };
+  const verdictOf = (n) => (usable ? (unmetBy[n]?.status ?? (elseBy[n] ? 'elsewhere' : 'met')) : !noPerAc && flagged[n] ? 'probable' : 'none');
   const present = new Set();
   const det = isPrd ? acDetails(body) : {};
   let lastSec = null;
@@ -483,7 +477,8 @@ function rowOf(item, techs, status, data, { seen = null, expanded = false, flat 
     lastSec = sec;
     return `${label}<button type="button" class="tile ${v}" data-id="${esc(id)}" title="${esc(tip)}">${esc(n.slice(3))}${c ? `<i class="cm${old ? ' old' : ''}">${c > 1 ? c : ''}</i>` : ''}</button>`;
   }).join('');
-  const legend = `${!usable && !noPerAc && named.length ? 'Worked out from findings. ' : ''}${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => COLOUR[k]).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
+  const source = usable ? sourceLine(conf.c, movedOn) : conf && noPerAc ? sourceLine(conf.c, false) : named.length ? 'Worked out from findings' : 'No per-AC check data';
+  const legend = `${usable || noPerAc ? '' : `${esc(source)}. `}${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => COLOUR[k]).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
 
   // unfolded: one left edge, hairlines only
   const famRow = (t, label) => {
@@ -497,7 +492,7 @@ function rowOf(item, techs, status, data, { seen = null, expanded = false, flat 
     ? (prLink ? `<div class="sub"><span class="k">Work</span><span class="v mono">${esc(branch)}</span><span class="r">${prLink}</span></div>` : '') + (checkText ? `<div class="sub"><span class="k">Check</span><span class="v">${checkText}</span></div>` : '')
     : workRows(work, status, slug, now);
   const counts = usable && conf ? `<div class="sub"><span class="k">${checkRows.includes('>Check<') ? '' : 'Check'}</span><span class="v wrap">${verdictCountsRow(conf.c)}</span></div>` : '';
-  const crit = acs.length && grids ? `<details class="crit"${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total !== acs.length) : status && !named.length ? `<div class="cap">${esc(why)}</div>` : ''}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : '';
+  const crit = acs.length && grids ? `<details class="crit"${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total !== acs.length) : ''}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : '';
   const more = flat ? '' : techRows + checkRows + counts + crit;
 
   const s = st.status ?? fm.status;
@@ -510,7 +505,7 @@ function rowOf(item, techs, status, data, { seen = null, expanded = false, flat 
   const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
   const remote = item.remote ? ' · <span class="remote">not in the repo yet</span>' : '';
   const meta = `${isPrd ? '' : `<span class="kind">${esc(String(fm.kind ?? '').replace(/_/g, ' '))}</span>`}${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${remote}${ss ? ` <span class="st">· <span class="${ss.cls}">${ss.text}</span></span>` : ''}`;
-  return `<details class="row${washOf(c) || deliveryWash(st.delivery)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${acs.length && !expanded ? `<span class="mini" aria-hidden="true"${conf || !status ? '' : ` title="${esc(why)}"`}>${mini.join('')}</span>` : ''}<span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
+  return `<details class="row${washOf(c) || deliveryWash(st.delivery)}"${expanded ? ' open' : ''}><summary><div class="main">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${acs.length && !expanded ? `<span class="mini" aria-hidden="true">${mini.join('')}</span>` : ''}<span class="status">${pill(s)}</span>${prog}${score}${rowWork(work, status)}</div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
 }
 
 /** The document viewer's code, for pages the app gives its bridge (window.PocketRig); without it the page is as before. */
@@ -662,22 +657,6 @@ export function conformanceOf(reply) {
   };
 }
 
-/** A spec's newest open PR, else its newest merged one (read_spec's or get_project's pull_requests); null without. */
-export function bestPr(list) {
-  const a = (Array.isArray(list?.pull_requests) ? list.pull_requests : Array.isArray(list) ? list : []).filter((p) => Number.isInteger(p?.number));
-  const newest = (s) => a.filter((p) => p.state === s).sort((x, y) => y.number - x.number)[0];
-  return newest('open') ?? newest('merged') ?? null;
-}
-/** Which of two checks of one spec wins: one with usable verdicts, then an open PR, then a merged one; a tie keeps the first. */
-export const rankCheck = (e) => (e?.conformance?.usable ? 4 : 0) + (e?.state === 'open' ? 2 : e?.state === 'merged' ? 1 : 0);
-/** Each AC's verdict from a check, for every list of AC ids: the one place that decides it (tiles, sheet and reading view). null when the check has no usable verdicts. */
-export function acVerdicts(c, ids) {
-  if (!c?.usable) return null;
-  const un = Object.fromEntries(c.unmet.map((u) => [u.id, u.status]));
-  const el = new Set(c.elsewhere.map((u) => u.id));
-  return Object.fromEntries(ids.map((n) => [n, un[n] ?? (el.has(n) ? 'elsewhere' : 'met')]));
-}
-
 /** The check state and open code findings: label, PR, count, and per AC the titles of open conformance findings naming it. */
 export function checkStatus(statusReply, findingsReply) {
   const ch = statusReply?.change;
@@ -702,16 +681,13 @@ export function checkStatus(statusReply, findingsReply) {
  * then list_findings when it has a PR). Every call carries project=<slug>. Any failure → null: no error text leaves,
  * so no token can. `post(body)` returns {status, text}; the real one is httpPost.
  */
-export async function serverStatus({ slug, keys, check, branches = [], commentKeys = [], prKeys = [] }, post) {
+export async function serverStatus({ slug, keys, check, branches = [], commentKeys = [] }, post) {
   try {
-    const t0 = Date.now();
     const tool = await connect(post, slug);
     // every spec's status, version and delivery in one call; read_spec only for a spec it does not list
-    const { specs, catalog, prs } = projectSpecs(await tool('get_project', { specs: true }));
-    const read = {};
-    const readSpec = (k) => (read[k] ??= tool('read_spec', { key: k }));
+    const { specs, catalog } = projectSpecs(await tool('get_project', { specs: true }));
     const missing = keys.filter((k) => !specs[k]).slice(0, MAX_SPECS);
-    for (const [k, st] of await Promise.all(missing.map(async (k) => [k, specStatus(await readSpec(k))]))) if (Object.keys(st).length) specs[k] = st;
+    for (const [k, st] of await Promise.all(missing.map(async (k) => [k, specStatus(await tool('read_spec', { key: k }))]))) if (Object.keys(st).length) specs[k] = st;
     const replies = await Promise.all(commentKeys.map(async (k) => [k, await tool('list_comments', { key: k, state: 'all' })]));
     for (const [k, r] of replies) {
       if (!Array.isArray(r?.threads)) continue;
@@ -719,35 +695,19 @@ export async function serverStatus({ slug, keys, check, branches = [], commentKe
     }
     const threads = Object.fromEntries(replies.map(([k, r]) => [k, criterionThreads(r)]));
     const discussion = Object.fromEntries(replies.map(([k, r]) => [k, criterionDiscussion(r)]));
-    const entryOf = (reply) => {
+    const checkOf = async (b) => {
+      const reply = await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base });
       const cs = reply?.change;
-      return { conformance: conformanceOf(reply), pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null };
+      return [b.name, { conformance: conformanceOf(reply), pr: Number.isInteger(cs?.pr_number) ? cs.pr_number : null, state: typeof cs?.state === 'string' ? cs.state : null, repo: typeof cs?.repo === 'string' ? cs.repo : null, label: typeof cs?.display?.label === 'string' ? cs.display.label : null }];
     };
-    const brs = Object.fromEntries(await Promise.all(branches.map(async (b) => [b.name, entryOf(await tool('get_check_status', { head_branch: b.name, head_sha: b.sha, base_branch: b.base }))])));
-    // one check per spec, whatever found it: its branches (newest first) and, for a PRD no branch covers, its newest open PR else newest merged
-    const checks = {};
-    const keep = (e, sha, k) => { const key = e.conformance?.spec_key || k; if (key && e.conformance && rankCheck(e) > (checks[key] ? rankCheck(checks[key]) : -1)) checks[key] = { ...e, sha }; };
-    for (const b of branches) keep(brs[b.name], b.sha);
+    const brs = Object.fromEntries(await Promise.all(branches.map(checkOf)));
     let chk = null;
     if (check) {
       const cs = await tool('get_check_status', { head_branch: check.branch, head_sha: check.sha, base_branch: check.base });
       const pr = cs?.change?.pr_number;
       chk = { ...checkStatus(cs, pr ? await tool('list_findings', { pr_number: pr, status: 'counts_as_open', kind: 'code' }) : null), sha: check.sha };
     }
-    // strictly additive and last: the PR lookups run after every older call has its answer, each failure is its own (an error, an odd
-    // reply, a slow server) and only costs that PRD its PR check; none may remove what the calls above found
-    const todo = prKeys.filter((k) => !checks[k]);
-    const live = (k) => (['in_progress', 'implemented', 'deployed', 'verified'].includes(specs[k]?.delivery) ? 0 : 1);
-    todo.sort((a, b) => live(a) - live(b));
-    if (Date.now() - t0 < PR_PHASE_STARTS_BEFORE) {
-      await Promise.all(todo.slice(0, MAX_PR_CHECKS).map(async (k) => {
-        try {
-          const pr = prs[k] ?? bestPr((await readSpec(k))?.pull_requests);
-          if (pr) keep(entryOf(await tool('get_check_status', { pr_number: pr.number })), '', k);
-        } catch { /* this PRD stays as the older calls left it */ }
-      }));
-    }
-    return { specs, catalog, threads, discussion, check: chk, branches: brs, checks, checkSkipped: todo.slice(MAX_PR_CHECKS), fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
+    return { specs, catalog, threads, discussion, check: chk, branches: brs, fetched_at: new Date().toISOString().slice(0, 16) + 'Z' };
   } catch { return null; }
 }
 
@@ -761,8 +721,7 @@ export function projectSpecs(reply) {
   const url = (k) => (tpl ? tpl.replace('{key}', encodeURIComponent(k)) : undefined);
   const specs = Object.fromEntries(list.map((x) => [x.key, specStatus({ ...x, url: typeof x.url === 'string' ? x.url : url(x.key) })]));
   const catalog = list.map((x) => ({ key: x.key, kind: str(x.kind, 30), title: str(x.title, 300), status: str(x.status, 30), version: Number.isInteger(x.version) ? x.version : null, resource: url(x.key) ?? '' }));
-  const prs = Object.fromEntries(list.flatMap((x) => { const p = bestPr(x.pull_requests); return p ? [[x.key, p]] : []; }));
-  return { specs, catalog, prs };
+  return { specs, catalog };
 }
 
 /**
@@ -1037,8 +996,6 @@ function docClient() {
       var r = el('div', 'dnote'); r.appendChild(btn('dbtn', 'Retry', function () { open(key, focus); })); view.appendChild(r);
     });
   }
-  /** The check the page drew for this PRD (its line and each AC's verdict), so the reading view shows what the list showed. */
-  function pageCheck(key) { try { var s = document.getElementById('chk'); return s ? JSON.parse(s.textContent)[key] || null : null; } catch (e) { return null; } }
   window.caliberOpen = open;
   /** One AC's markdown and section, from the spec as the viewer loads it (latest text): for the sheet when the page left it out. */
   window.caliberAcText = function (key, n) {
@@ -1097,7 +1054,6 @@ function docClient() {
       }
       return { el: notes, open: open.length, threads: mine };
     }
-    var pk = pageCheck(d.key), ck = [pk, d.check].filter(function (x) { return x && x.v; })[0] || pk || d.check || null;
     var md = el('div', 'md');
     var firstH1 = true, sections = [];
     var frag = mdDom(mdParse(d.markdown || ''), function (b, e) {
@@ -1109,7 +1065,7 @@ function docClient() {
         sections.push({ el: e, name: b.s, level: b.n });
       } else if (b.t === 'li' && d.kind === 'prd') {
         var first = b.item[0], ac = first && first.t === 'p' ? /^(AC-\d+)\b/.exec(plain(first.c)) : null;
-        if (ac) { var vd = ck && ck.v ? ck.v[ac[1]] : ''; e.className = 'ac' + (vd ? ' v-' + vd : ''); if (vd) e.title = ac[1] + ' · ' + (vd === 'elsewhere' ? 'In another PR' : vd.charAt(0).toUpperCase() + vd.slice(1)); e.id = 'ac-' + ac[1]; e.setAttribute('data-ac', ac[1]); }
+        if (ac) { e.className = 'ac'; e.id = 'ac-' + ac[1]; e.setAttribute('data-ac', ac[1]); }
       }
     });
     md.appendChild(frag);
@@ -1143,7 +1099,6 @@ function docClient() {
     rest.filter(function (t) { return t.status !== 'resolved'; }).forEach(function (t) { top.appendChild(threadCard(t, d, true)); });
     var rres = rest.filter(function (t) { return t.status === 'resolved'; });
     if (rres.length) { var rd = el('details', 'resd'); rd.appendChild(el('summary', '', rres.length + ' resolved')); rres.forEach(function (t) { rd.appendChild(threadCard(t, d, true)); }); top.appendChild(rd); }
-    if (ck && d.kind === 'prd') top.appendChild(el('p', 'hint', ck.line));
     if (d.canComment) top.appendChild(el('p', 'hint', 'Select any text to comment on it.'));
     else top.appendChild(el('p', 'hint', d.commentNote || 'Add a Caliber token in Settings > Plugins > Caliber to see and leave comments.'));
     page.appendChild(top);
@@ -1409,7 +1364,6 @@ const DOC_CSS = `
 .md li.ac{list-style:none;margin:0 0 0 -22px;padding:8px 0 8px 12px;border-left:3px solid transparent;border-bottom:1px solid var(--divider)}
 .md li.ac>p:first-of-type>strong:first-child{display:inline-block;font:600 11px var(--mono);letter-spacing:.3px;color:var(--muted);background:var(--fill);padding:1px 6px;margin-right:6px;vertical-align:1px}
 .md li.ac.has{border-left-color:var(--accent);display:flex;flex-direction:column}.md li.ac.has>.notes{order:9}
-.md li.ac.v-met{border-left-color:var(--added)}.md li.ac.v-violated{border-left-color:var(--removed)}.md li.ac.v-missing{border-left-color:var(--removed);border-left-style:dashed}.md li.ac.v-unclear{border-left-color:var(--amber)}.md li.ac.v-elsewhere{border-left-color:var(--blue)}
 .md li.ac.focus{border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--ground))}
 mark.hl{background:color-mix(in srgb,var(--amber) 28%,transparent);color:inherit;cursor:pointer;border-bottom:2px solid var(--amber)}mark.hl.res{background:none;border-bottom-style:dotted}
 /* threads: notes under their anchor; in the margin when the page is wide enough */
@@ -1487,15 +1441,13 @@ const stripFront = (text) => String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n-
 export async function docOf(m, key, tool, note = '') {
   const local = m.specs.find((s) => s.fm.key === key);
   const fam = familyOf(m.specs, key);
-  let d = null, threads = [], sourceNote = note, chk = null;
+  let d = null, threads = [], sourceNote = note;
   if (tool) {
     try {
       const [r, c, proj] = await Promise.all([tool('read_spec', { key }), tool('list_comments', { key, state: 'all' }), tool('get_project', { specs: true }).catch(() => null)]);
       const cat = projectSpecs(proj).catalog;
       if (cat.length) fam.splice(0, fam.length, ...familyOf(withCatalog(m.specs, cat), key));
       if (r && typeof r.content === 'string') d = r;
-      const pr = bestPr(r?.pull_requests);
-      if (pr) chk = conformanceOf(await tool('get_check_status', { pr_number: pr.number }).catch(() => null));
       threads = threadsOf(c);
       if (!d) sourceNote = 'Caliber did not return the text';
     } catch { sourceNote = 'Caliber unreachable'; }
@@ -1519,10 +1471,6 @@ export async function docOf(m, key, tool, note = '') {
     markdown: stripFront(d ? d.content : local.body).slice(0, 400_000), threads,
     canComment: !!tool && !sourceNote,
   };
-  if (tool && d && doc.kind === 'prd') { // the same verdicts the list shows, from the PRD's newest open (else merged) PR
-    const ok = chk && (chk.spec_key === key || (!chk.spec_key && !chk.usable));
-    doc.check = ok ? { line: sourceLine(chk, false), v: acVerdicts(chk, Object.keys(acDetails(doc.markdown))) } : { line: 'No Caliber check for this PRD yet', v: null };
-  }
   if (!tool) doc.commentNote = note === 'perms' ? 'The Caliber token file is readable by others, so it is not used. Run chmod 600 on it.' : 'Add a Caliber token in Settings > Plugins > Caliber to see and leave comments.';
   else if (sourceNote) doc.commentNote = 'Comments need Caliber, which did not answer. Try again later.';
   return fitDoc(doc);
@@ -1601,8 +1549,7 @@ export function wants(opts) {
   const byKind = [...shown.filter((s) => s.fm.kind === 'prd'), ...shown.filter((s) => s.fm.kind !== 'prd')].map((s) => s.fm.key).filter(Boolean);
   const commentKeys = byKind.slice(0, MAX_COMMENTS);
   const sha = m.match?.prd ? git(m.top, 'rev-parse', 'HEAD') : '';
-  const prKeys = shown.filter((s) => s.fm.kind === 'prd').map((s) => s.fm.key).filter(Boolean);
-  return { slug: m.slug, keys, commentKeys, prKeys, skipped: Math.max(0, byKind.length - MAX_COMMENTS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
+  return { slug: m.slug, keys, commentKeys, skipped: Math.max(0, byKind.length - MAX_COMMENTS), check: sha && opts.branch ? { branch: opts.branch, sha, base } : null,
     branches: all.slice(0, MAX_BRANCHES), skippedBranches: Math.max(0, all.length - MAX_BRANCHES) };
 }
 
@@ -1632,7 +1579,6 @@ function renderAs(opts) {
   const others = specs.filter((s) => s.fm.kind !== 'prd' && !underPrd(s));
 
   const data = {};
-  const seen = {}; // per PRD: the check line and each AC's verdict, for the reading view
   const work = screen === 'project' && opts.gathered ? workOf(opts.gathered, prds, techs) : {};
   const now = opts.now;
   const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
@@ -1643,10 +1589,10 @@ function renderAs(opts) {
   const group = (label, rows, head = '') => `<section class="grp"><h2 class="sl"><span>${esc(label)}</span><span>${rows.length}</span></h2>${head}${rows.join('')}</section>`;
   if (focused(screen)) {
     if (m.match.prd) {
-      out += `${rowOf(m.match.prd, techsOf(m.match.prd), status, data, { seen, expanded: true, branch, plans: plansOf(m.match.prd) })}`;
+      out += `${rowOf(m.match.prd, techsOf(m.match.prd), status, data, { expanded: true, branch, plans: plansOf(m.match.prd) })}`;
     } else {
       out += `<p class="note">No PRD matches rig <span class="mono">${esc(rig || 'this rig')}</span>${m.match.tie.length > 1 ? ' clearly' : ''}.</p>`;
-      if (prds.length) out += group('PRDs', prds.map((i) => rowOf(i, [], status, data, { seen, flat: true })));
+      if (prds.length) out += group('PRDs', prds.map((i) => rowOf(i, [], status, data, { flat: true })));
     }
   } else {
     const items = [...prds, ...others];
@@ -1654,7 +1600,7 @@ function renderAs(opts) {
     const colOf = (i) => (live ? (status.specs[i.fm.key]?.delivery ?? 'not_started') : (status?.specs?.[i.fm.key]?.status ?? i.fm.status) || 'draft');
     const base = live ? STEPS : ['draft', 'in_review', 'approved'];
     const cols = [...base, ...new Set(items.map(colOf).filter((c) => !base.includes(c)))];
-    const rowFor = (i) => rowOf(i, i.fm.kind === 'prd' ? techsOf(i) : [], status, data, { seen, work: work[i.fm.key], slug, now, flat: i.fm.kind !== 'prd', plans: i.fm.kind === 'prd' ? plansOf(i) : [], compact, grids });
+    const rowFor = (i) => rowOf(i, i.fm.kind === 'prd' ? techsOf(i) : [], status, data, { work: work[i.fm.key], slug, now, flat: i.fm.kind !== 'prd', plans: i.fm.kind === 'prd' ? plansOf(i) : [], compact, grids });
     const head = '<div class="cols"><span>PRD</span><span>Status</span><span>Delivery</span><span>Score</span><span>Work</span></div>';
     let first = true; // groups with nothing in them are left out
     out += cols.map((c) => {
@@ -1669,9 +1615,9 @@ function renderAs(opts) {
     perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it',
     unreachable: 'Caliber unreachable' };
   if (notes[note]) out += `<p class="foot">${notes[note]}</p>`;
-  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; comment counts for ${status.skipped} specs left out` : ''}${status.checkSkipped?.length ? `; PR checks for ${status.checkSkipped.length} PRDs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
+  else if (status?.fetched_at) out += `<p class="foot">Status fetched ${esc(status.fetched_at)}${status.skipped ? `; comment counts for ${status.skipped} specs left out` : ''}${status.skippedBranches ? `; PR status for ${Object.keys(status.branches ?? {}).length} branches, ${status.skippedBranches} left out` : ''}</p>`;
   if (!grids) out += '<p class="foot">Too many acceptance criteria to show here: open a PRD to read them.</p>';
-  return page(`<div class="cb">${out}</div>${sheet(data, compact && grids)}<script type="application/json" id="chk">${jsonIn(seen)}</script>${FOLD}${DOC_SCRIPT}`);
+  return page(`<div class="cb">${out}</div>${sheet(data, compact && grids)}${FOLD}${DOC_SCRIPT}`);
 }
 
 // ---- self-test ----------------------------------------------------------------------------------------------
@@ -1945,8 +1891,6 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     out = render({ dir, branch: 'x', screen: 'rig', rig: 'team' });
     has(out, 'No PRD matches rig <span class="mono">team</span>', '<span>PRDs</span>', 'Catalogues');
     eq(wants({ dir, branch: 'x', screen: 'rig', rig: 'popups' }).keys, ['pop-ups', 'pop-ups-tech']);
-    eq(wants({ dir, branch: 'x', screen: 'rig', rig: 'popups' }).prKeys, ['pop-ups']);
-    eq(wants({ dir, branch: 'x' }).prKeys, ['catalogues', 'pop-ups']);
     eq(wants({ dir, branch: 'x', screen: 'rig', rig: 'team' }).keys, []);
     eq(wants({ dir, branch: 'x' }).keys, ['catalogues', 'pop-ups', 'pop-ups-tech']);
 
@@ -1995,7 +1939,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     lacks(noBlob, 'COMMENT-BODY', 'Ana', 'RESOLVED-BODY', 'onerror');
     has(out, 'COMMENT-BODY \\u003c/script\\u003e\\u003cimg', '"author":"Ana","at":"2026-11-29"', '"more":true', '"resolved":1');
     lacks(out, '<img', 'RESOLVED-BODY', 'x'.repeat(1600)); // capped at 1500, resolved bodies not kept
-    eq(out.split('</script>').length, 6); // blob, sheet code, checks blob, fold code, document viewer
+    eq(out.split('</script>').length, 5); // blob, sheet code, fold code, document viewer
     eq(out.split('id="sheet"').length, 2); // one sheet per page, tiles in several cards each have their own AC
     has(out, 'data-id="pop-ups|AC-1"', 'data-id="catalogues|AC-24"', '"pop-ups|AC-81":{', '"catalogues|AC-24":{');
     has(out, '"comments":2', '"link":"https://app.caliberhq.io/projects/multipluscard/define/pop-ups"');
@@ -2135,7 +2079,7 @@ detached
     // five verdicts side by side
     out = agent(c1);
     tile(out, 1, 'met'); tile(out, 2, 'violated'); tile(out, 3, 'missing'); tile(out, 4, 'unclear'); tile(out, 5, 'elsewhere'); tile(out, 6, 'met');
-    eq(out.replace(/<script type="application\/json"[\s\S]*?<\/script>/g, '').split('Caliber check at e1ff000, done').length, 2); // said once, above the grid
+    eq(out.split('Caliber check at e1ff000, done').length, 2); // said once, above the grid
     has(out, '<span class="n">2 met</span> · <span class="n bad">1 violated</span> · <span class="n">1 missing</span> · <span class="n">1 unclear</span> · <span class="n">1 elsewhere</span> · <span class="n">score 50</span>', 'Caliber check at e1ff000, done',
       'green = met; red = violated; grey with red outline = missing; amber hatch = unclear; blue = in another PR', 'Done in PR 41.', 'In another PR', 'Hard block allows a campaign.', 'Needs a device.', 'Out of scope (1): Adds a debug overlay');
     lacks(out, 'reported', 'plain = unknown', 'red dashed outline', 'lib/secret', 'branch moved on', 'differs');
@@ -2146,7 +2090,7 @@ detached
     out = agent(conformanceOf(conf({ state: 'stale' })));
     has(out, 'stale (from e1ff000)'); tile(out, 2, 'violated');
     out = agent(conformanceOf(conf({ state: 'missing' })));
-    has(out, 'Not checked against the spec'); lacks(out, 'No Caliber check for this PRD yet'); tile(out, 2, 'none'); // the state says it, once lacks(out, 'class="tile violated"');
+    has(out, 'Not checked against the spec', 'No per-AC check data'); tile(out, 2, 'none'); lacks(out, 'class="tile violated"');
     out = agent(conformanceOf(conf({ state: 'waived' })));
     has(out, 'Waived, old verdicts from e1ff000'); tile(out, 2, 'violated');
     out = agent(conformanceOf(conf({ state: 'waived', verdicts: undefined })));
@@ -2163,7 +2107,7 @@ detached
     has(out, 'from e1ff000, branch moved on'); tile(out, 2, 'violated'); lacks(out, 'class="tile violated stale"', ' stale"');
     has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 1, missing: 1, unclear: 1, elsewhere: 1 } }))), 'AC list differs from the checked one');
     // another spec's verdicts are not this PRD's
-    has(agent(conformanceOf(conf({}, 'catalogues'))), 'No Caliber check for this PRD yet'); 
+    has(agent(conformanceOf(conf({}, 'catalogues'))), 'No per-AC check data'); 
     // no verdicts: delivery implemented is NOT proof, nothing turns green
     out = agent(null, { specs: { five: { delivery: 'implemented', status: 'approved', version: 4, approved_version: 4 } } });
     for (const n of [1, 2, 3, 4, 5, 6]) tile(out, n, 'none');
@@ -2188,90 +2132,13 @@ detached
     has(out, '"outdated":true', '"resolved":2', 'Corner = open comments (grey: outdated)');
     new Function(/<script>([\s\S]*?)<\/script>/.exec(sheet({ 'k|AC-1': { n: 'AC-1', state: 's', text: 't', subs: [], findings: [], note: '', comments: 1, discussion: disc['AC-1'], link: '' } }))[1]); // sheet script with outdated threads parses
     // project screen: the PRD's branch check supplies the verdicts (Work block); open PR first
-    const popC = conformanceOf(conf({ head_sha: 'bbb', verdicts: { met: 1, violated: 1, missing: 0, unclear: 0, elsewhere: 1 }, unmet: [{ id: 'AC-2', status: 'violated', note: 'n' }], elsewhere: [{ id: 'AC-81' }] }, 'pop-ups'));
-    const bst = { branches: { 'feature/pop-ups': { pr: 40, state: 'open', repo: 'a/b', label: 'Passed' } }, checks: { 'pop-ups': { conformance: popC, sha: 'bbb', state: 'open', pr: 40 } } };
+    const bst = { branches: { 'feature/pop-ups': { pr: 40, state: 'open', repo: 'a/b', label: 'Passed', conformance: conformanceOf(conf({ head_sha: 'bbb', verdicts: { met: 1, violated: 1, missing: 0, unclear: 0, elsewhere: 1 }, unmet: [{ id: 'AC-2', status: 'violated', note: 'n' }], elsewhere: [{ id: 'AC-81' }] }, 'pop-ups')) } } };
     out = render({ dir, branch: 'x', gathered: g, now: 1700500000, status: bst });
     has(out, 'class="tile violated" data-id="pop-ups|AC-2"', 'class="tile elsewhere" data-id="pop-ups|AC-81"', 'class="tile met" data-id="pop-ups|AC-1"', 'Caliber check at bbb, done');
     lacks(out, ' stale"');
-    has(render({ dir, branch: 'x', gathered: g, status: { checks: { 'pop-ups': { ...bst.checks['pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' }, 'pop-ups')) } } } }), 'class="tile met"');
+    has(render({ dir, branch: 'x', gathered: g, status: { branches: { 'feature/pop-ups': { ...bst.branches['feature/pop-ups'], conformance: conformanceOf(conf({ head_sha: 'zzz' }, 'pop-ups')) } } } }), 'class="tile met"');
     const viaServer = await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] }, async (body) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text({ change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }) }) }) }));
     eq(viaServer.branches['feature/pop-ups'].conformance.verdicts.elsewhere, 1);
-
-    // round 17: one check per spec, the same AC the same verdict on every view
-    const want = { 'AC-1': 'met', 'AC-2': 'violated', 'AC-81': 'elsewhere' };
-    const verdictIn = (o, n) => new RegExp(`class="tile (\\w+)" data-id="pop-ups\\|${n}"`).exec(o)?.[1];
-    const views = { project: render({ dir, branch: 'x', gathered: g, status: bst }), compact: render({ dir, branch: 'x', gathered: g, status: bst, compact: true }),
-      rig: render({ dir, branch: 'x', screen: 'rig', rig: 'popups', status: { checks: bst.checks } }), agent: render({ dir, branch: 'x', screen: 'agent', rig: 'popups', status: { checks: bst.checks } }) };
-    for (const [name, o] of Object.entries(views)) for (const [n, v] of Object.entries(want)) eq([name, n, verdictIn(o, n)], [name, n, v]);
-    for (const o of [views.project, views.compact]) has(o, '<span class="mini" aria-hidden="true"><i class="met"></i><i class="violated"></i><i class="elsewhere"></i></span>'); // the mini grid is the same sequence
-    has(views.project, '"n":"AC-2","state":"Violated"'); // the sheet's state line
-    const chkOf = (o) => JSON.parse(/<script type="application\/json" id="chk">([\s\S]*?)<\/script>/.exec(o)[1]);
-    for (const o of Object.values(views)) eq(chkOf(o)['pop-ups'].v, want); // what the reading view colours
-    const noGrid = render({ dir, branch: 'x', gathered: g, status: bst, compact: true, grids: false }); // the last-resort compact page: no full grid, the mini grid and the reading view's data stay
-    lacks(noGrid, 'class="tile'); has(noGrid, '<i class="violated"></i>'); eq(chkOf(noGrid)['pop-ups'].v, want);
-    // the reading view: the PRD's newest open PR (else merged) supplies the same verdicts
-    const docCalls = [];
-    const docTool = async (name, args) => {
-      docCalls.push([name, args]);
-      if (name === 'read_spec') return { key: 'pop-ups', kind: 'prd', content: '# Pop-ups\n- **AC-1** A.\n- **AC-2** B.\n- **AC-81** C.', pull_requests: { pull_requests: [{ number: 7, state: 'merged' }, { number: 9, state: 'open' }, { number: 12, state: 'closed' }] } };
-      if (name === 'get_check_status') return { change: { pr_number: args.pr_number, state: 'open' }, ...conf({ head_sha: 'bbb', verdicts: { met: 1, violated: 1, missing: 0, unclear: 0, elsewhere: 1 }, unmet: [{ id: 'AC-2', status: 'violated', note: 'n' }], elsewhere: [{ id: 'AC-81' }] }, 'pop-ups') };
-      return { threads: [] };
-    };
-    const dd = await docOf(load({ dir, branch: 'x' }), 'pop-ups', docTool);
-    eq(dd.check, { line: 'Caliber check at bbb, done', v: want });
-    eq(docCalls.find((c) => c[0] === 'get_check_status')[1], { pr_number: 9 });
-    eq((await docOf(load({ dir, branch: 'x' }), 'pop-ups', async (n, a) => (n === 'get_check_status' ? {} : docTool(n, a)))).check, { line: 'No Caliber check for this PRD yet', v: null });
-    eq([bestPr({ pull_requests: [{ number: 7, state: 'merged' }, { number: 12, state: 'merged' }, { number: 9, state: 'closed' }] })?.number, bestPr([{ number: 3, state: 'open' }, { number: 2, state: 'open' }])?.number, bestPr(null)], [12, 3, null]);
-
-    // the PR path is strictly additive: every PR call failing (error, odd reply, throw) leaves the branch and rig results as without it
-    const base = { slug: 's', keys: ['pop-ups'], commentKeys: ['pop-ups'], check: { branch: 'feature/pop-ups', sha: 'bbb', base: 'main' }, branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }] };
-    const okTool = (body, a, name) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text(name === 'get_project' ? { specs: [{ key: 'pop-ups', kind: 'prd', status: 'approved', delivery_status: 'implemented' }, { key: 'catalogues', kind: 'prd', pull_requests: 'odd' }] } : name === 'get_check_status' ? { change: { repo: 'a/b', pr_number: 40, state: 'open', display: { label: 'L' } }, ...conf({ head_sha: 'bbb' }, 'pop-ups') } : name === 'list_findings' ? { findings: [] } : { threads: [] }) }) });
-    const strip = (s) => JSON.stringify({ ...s, checks: undefined, checkSkipped: undefined, fetched_at: undefined });
-    const plain = await serverStatus(base, async (body) => okTool(body, body.params?.arguments ?? {}, body.params?.name));
-    const brokenPr = (how) => async (body) => {
-      const a = body.params?.arguments ?? {};
-      if (body.method === 'tools/call' && ((body.params.name === 'get_check_status' && a.pr_number) || (body.params.name === 'read_spec' && a.key === 'catalogues'))) {
-        if (how === 'throw') throw new Error('Bearer secret');
-        if (how === 'error') return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, error: { code: -32602, message: 'bad pr_number' } }) };
-        return { status: 500, text: 'oops' };
-      }
-      return okTool(body, a, body.params?.name);
-    };
-    for (const how of ['throw', 'error', 'http']) {
-      const s = await serverStatus({ ...base, prKeys: ['pop-ups', 'catalogues', 'q9'] }, brokenPr(how));
-      eq(s !== null && strip(s) === strip(plain), true); // the old results come through unchanged
-      eq(s.checks['pop-ups'].conformance.spec_key, 'pop-ups'); // and the branch's check is still the spec's
-    }
-    const slow = await serverStatus({ ...base, prKeys: ['catalogues'] }, async (body) => { if (body.params?.name === 'read_spec') await new Promise((r) => setTimeout(r, 30)); return okTool(body, body.params?.arguments ?? {}, body.params?.name); });
-    eq(strip(slow), strip(plain));
-
-    // a PRD whose only check comes through a PR (no local branch), and the call cap
-    const reqs = [];
-    const keyOf = {};
-    const prOnly = (withBranch) => async (body) => {
-      const res = (o) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: text(o) }) });
-      if (body.method !== 'tools/call') return res({});
-      const a = body.params.arguments ?? {};
-      reqs.push([body.params.name, a]);
-      if (body.params.name === 'get_project') return res({ specs: ['pop-ups', ...Array.from({ length: 12 }, (_, i) => `q${i}`)].map((key, i) => ({ key, kind: 'prd', status: 'approved', delivery_status: key === 'pop-ups' ? 'in_progress' : 'not_started', n: i })) });
-      if (body.params.name === 'read_spec') { const i = a.key === 'pop-ups' ? 9 : 100 + Number(a.key.slice(1)); keyOf[i] = a.key; return res({ key: a.key, pull_requests: { pull_requests: a.key === 'pop-ups' ? [{ number: 7, state: 'merged' }, { number: 9, state: 'open' }, { number: 12, state: 'closed' }] : [{ number: i, state: 'merged' }] } }); }
-      if (body.params.name === 'get_check_status') return res(a.head_branch ? { change: { pr_number: 40, state: 'open' }, ...conf({ head_sha: 'bbb' }, 'pop-ups') } : { change: { repo: 'a/b', pr_number: a.pr_number, state: 'open' }, ...conf({ head_sha: 'ccc' }, keyOf[a.pr_number]) });
-      return res({ threads: [] });
-    };
-    const prKeys = ['pop-ups', ...Array.from({ length: 12 }, (_, i) => `q${i}`)];
-    const viaPr = await serverStatus({ slug: 's', keys: [], prKeys }, prOnly(false));
-    eq(viaPr.checks['pop-ups'].pr, 9); // the open one, not the merged 7 or the closed 12
-    eq(reqs.filter((r) => r[0] === 'get_check_status').length, 8); // capped at MAX_PR_CHECKS
-    eq(reqs.length, 17); // get_project, 8 read_spec, 8 get_check_status
-    eq(viaPr.checks['pop-ups'].conformance.spec_key, 'pop-ups'); // pop-ups (delivery in progress) goes first
-    eq(viaPr.checkSkipped.length, 5);
-    eq(reqs.every((r) => ['get_project', 'read_spec', 'get_check_status'].includes(r[0])), true);
-    out = render({ dir, branch: 'x', status: { ...viaPr, specs: {}, fetched_at: '2026-12-01T10:00Z', checkSkipped: ['catalogues'] } });
-    has(out, 'class="tile violated" data-id="pop-ups|AC-2"', 'Caliber check at ccc, done', 'Not looked up: a page checks at most 8 PRDs through their PRs', 'PR checks for 1 PRDs left out');
-    has(render({ dir, branch: 'x', status: { specs: {}, checks: {} } }), 'No Caliber check for this PRD yet'); // said, not silent
-    reqs.length = 0;
-    await serverStatus({ slug: 's', keys: [], branches: [{ name: 'feature/pop-ups', sha: 'bbb', base: 'main' }], prKeys: ['pop-ups'] }, prOnly(true));
-    eq(reqs.map((r) => r[0]), ['get_project', 'get_check_status']); // a branch already found it: no PR lookup
 
     // the wash: red when any AC is violated, amber when any is missing or unclear, green when all met, none when unchecked or fallback only
     const washOfC = (v) => washOf({ verdicts: { met: 1, violated: 0, missing: 0, unclear: 0, elsewhere: 0, ...v } });

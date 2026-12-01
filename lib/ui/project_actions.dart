@@ -92,8 +92,7 @@ Future<void> removeFolder(BuildContext context, Host host, String path, {VoidCal
   if (!await confirmSheet(context,
       title: 'Remove $name from the list?',
       body: 'Nothing runs in it. Only the entry here goes, not the folder; an agent that runs there again brings it back.',
-      action: 'Remove',
-      destructive: false)) {
+      action: 'Remove')) {
     return;
   }
   await store.unpinFolder(host, path);

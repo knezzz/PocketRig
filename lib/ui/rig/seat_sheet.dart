@@ -413,7 +413,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               Expanded(child: _danger('Kill session…', Icons.dangerous_outlined, _kill)),
               const SizedBox(width: 8),
             ],
-            Expanded(child: _danger('Remove from rig…', Icons.delete_outline, _remove)),
+            Expanded(child: _danger('Remove from rig…', Icons.remove_circle_outline, _remove)),
           ]),
         ],
       ],

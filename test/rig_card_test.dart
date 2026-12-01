@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Stop conveyor?'), findsOneWidget);
     expect(find.text('Take a snapshot first'), findsOneWidget);
-    expect(find.text('Snapshot & stop'), findsOneWidget);
+    expect(find.text('Stop rig'), findsOneWidget);
     final box = tester.widget<CheckboxListTile>(find.byType(CheckboxListTile));
     expect(box.value, isTrue, reason: 'snapshot first is on by default');
     await _close(tester);
@@ -229,7 +229,7 @@ void main() {
     await tester.longPress(find.text('conveyor').first);
     await tester.pumpAndSettle();
     expect(find.text('Stop rig…'), findsOneWidget);
-    expect(find.text('Rename label'), findsOneWidget);
+    expect(find.text('Rename…'), findsOneWidget);
     await tester.tapAt(const Offset(200, 20)); // the scrim
     await tester.pumpAndSettle();
 

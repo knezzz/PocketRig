@@ -214,7 +214,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Rig options'));
     await tester.pumpAndSettle();
-    for (final o in ['Rename label', 'Edit spec', 'Snapshot', 'Shell here', 'Stop rig…']) {
+    for (final o in ['Rename…', 'Edit spec', 'Snapshot', 'Shell here', 'Stop rig…']) {
       expect(find.text(o), findsWidgets, reason: o);
     }
     expect(find.text('Delete rig…'), findsNothing, reason: 'a running rig is stopped first');
@@ -229,7 +229,7 @@ void main() {
       expect(inSheet(note), findsOneWidget, reason: note);
     }
     expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
-    expect(find.text('Snapshot & stop'), findsOneWidget);
+    expect(find.text('Stop rig'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await close(tester);

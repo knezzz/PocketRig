@@ -104,7 +104,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('⌘⇧P on a loose agent lists its own list: Rename, Restart/Open and a red Kill agent…', (tester) async {
+  testWidgets('⌘⇧P on a loose agent lists its own list: Rename, Restart/Open and a red Kill session…', (tester) async {
     final store = await installFakes();
     showLoose = true;
     await pumpDesktop(tester, store);
@@ -116,8 +116,8 @@ void main() {
     panelShows.value = seatPanelKey(loose.toSeat());
     await _shortcut(tester);
     expect(_in(find.text('Agent · ${loose.name}')), findsWidgets);
-    expect(_in(find.text('Rename')), findsOneWidget);
-    expect(_in(find.text('Kill agent…')), findsOneWidget);
+    expect(_in(find.text('Rename…')), findsOneWidget);
+    expect(_in(find.text('Kill session…')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -207,7 +207,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
             (Icons.health_and_safety_outlined, 'Run doctor', null, () => _doctor(h)),
             (Icons.edit_outlined, 'Edit', null, () => _form(edit: h)),
           ], danger: [
-            ('Remove…', Icons.delete_outline, () => _remove(h)),
+            ('Remove…', Icons.remove_circle_outline, () => _remove(h)),
           ])),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

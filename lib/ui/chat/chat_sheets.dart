@@ -232,7 +232,7 @@ extension _ChatSheets on _ChatPageState {
     ], danger: [
       if (!_subagent && _seat.nodeId != null && widget.rigName != 'no rig') ...[
         if (_seat.sessionName != null) ('Kill session…', Icons.dangerous_outlined, _killSession),
-        ('Remove from rig…', Icons.delete_outline, _removeSeat),
+        ('Remove from rig…', Icons.remove_circle_outline, _removeSeat),
       ],
     ]));
   }

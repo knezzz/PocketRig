@@ -222,7 +222,7 @@ class RestartBar extends StatelessWidget {
             FilledButton(
               onPressed: onRestart,
               style: sheetAction,
-              child: const Text('Restart in tmux'),
+              child: const Text('Restart in tmux…'),
             ),
           ]),
         ),

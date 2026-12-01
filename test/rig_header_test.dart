@@ -56,8 +56,8 @@ void main() {
     expect(find.bySemanticsLabel('Room'), findsNothing, reason: 'no tiles under the header either');
     await tester.tap(find.byTooltip('Rig options'));
     await tester.pumpAndSettle();
-    final y = {for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rename label']) t: tester.getTopLeft(find.text(t).last).dy};
-    expect(y['New']! < y['Message all']! && y['Message all']! < y['Room']! && y['Room']! < y['Reminders']! && y['Reminders']! < y['Rename label']!, isTrue,
+    final y = {for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rename…']) t: tester.getTopLeft(find.text(t).last).dy};
+    expect(y['New']! < y['Message all']! && y['Message all']! < y['Room']! && y['Room']! < y['Reminders']! && y['Reminders']! < y['Rename…']!, isTrue,
         reason: 'the rig actions first, then the rig\'s options');
     expect(find.text('Rig details'), findsNothing, reason: 'this is the rig page');
     await tester.tap(find.text('Room').last);

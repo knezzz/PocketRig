@@ -161,6 +161,9 @@ class _RigsHomeState extends State<RigsHome> {
   /// One host's id, or null for All hosts.
   String? _host;
 
+  /// The Inbox column has nothing to show (reported by it).
+  bool _inboxEmpty = false;
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -221,13 +224,20 @@ class _RigsHomeState extends State<RigsHome> {
                   ),
                 );
                 if (!wide) return PageColumn(child: list);
-                // Nothing needs you: no Inbox column, the cards take the width; it comes back with the first thing that does.
-                if (needs == 0) return list;
                 return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // The cards take the width the Inbox leaves; the Inbox is its own column of 380 at the right edge.
                   Expanded(child: list),
-                  VerticalDivider(width: 1, color: k.border),
-                  const SizedBox(width: inboxColumnWidth, child: RecentScreen(column: true)),
+                  // An empty Inbox (it would only say 'Nothing needs you') is off the page, kept mounted so it still loads and
+                  // reports when something comes; the cards then take its width.
+                  Offstage(
+                    offstage: _inboxEmpty,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      VerticalDivider(width: 1, color: k.border),
+                      SizedBox(
+                          width: inboxColumnWidth,
+                          child: RecentScreen(column: true, onEmpty: (e) => setState(() => _inboxEmpty = e))),
+                    ]),
+                  ),
                 ]);
               }),
             ),

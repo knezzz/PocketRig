@@ -10,7 +10,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/data/usage_rings.dart';
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show ToastProblem, debugAgoClock, toastProblems;
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine, debugUsageClock;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
@@ -125,7 +125,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('wide: the Inbox column is there only while something needs you; without it the cards take the whole width', (tester) async {
+  testWidgets('wide: the Inbox column is there unless it would be empty (nothing needs you, no problem, no handoff); without it the cards take the whole width', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnInbox = false;
     await pumpDesktop(tester, store);
@@ -145,14 +145,34 @@ void main() {
     feed.setCoreAsks(1);
     feed.setCoreAsks(0);
     await tester.pump(const Duration(seconds: 1));
-    expect(inbox, findsNothing, reason: 'nothing needs you: no column');
+    expect(inbox, findsOneWidget, reason: 'nothing needs you, but it lists handoffs: the column stays');
+    expect(find.text('Handoffs'.toUpperCase()), findsOneWidget);
+    // Nothing at all to show (no handoffs either): the column goes.
+    emptyQueueList = true;
+    addTearDown(() => emptyQueueList = false);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    feed.rigs = const [];
+    feed.loose = const [];
+    feed.attention = const [];
+    feed.setCoreAsks(1);
+    feed.setCoreAsks(0);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(); // the column reports it is empty after its frame
+    expect(inbox, findsNothing, reason: 'it would only say Nothing needs you: no column');
     expect(find.descendant(of: find.byType(RigsHome), matching: find.byType(RecentScreen)), findsNothing);
     expect(tester.getRect(cards).right, home.right, reason: 'the cards take the width');
-    feed.setCoreAsks(2);
+    // Something the column shows comes: a problem the app toasted brings it back.
+    toastProblems.value = [ToastProblem('Could not reach the host', DateTime.now(), null, null)];
+    addTearDown(() => toastProblems.value = const []);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.byType(RecentScreen)), findsOneWidget, reason: 'something does: it is back');
+    await tester.pump();
+    expect(find.text('Could not reach the host'), findsOneWidget, reason: 'nothing visible disappears');
     expect(tester.getRect(cards).right, lessThan(home.right - 300));
-    feed.setCoreAsks(0);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -163,6 +183,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
     }
     int shown() => int.parse(RegExp(r'^(\d+) agents need you').firstMatch(tester.widget<Text>(find.textContaining('agents need you')).data!)!.group(1)!);
     final before = shown();

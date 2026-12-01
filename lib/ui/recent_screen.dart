@@ -32,7 +32,10 @@ import 'terminal_screen.dart';
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false});
+  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+
+  /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
+  final ValueChanged<bool>? onEmpty;
 
   /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
   final bool column;
@@ -48,6 +51,7 @@ class _RecentScreenState extends State<RecentScreen> {
   List<HostFeed> _feeds = const [];
   Listenable _merged = toastProblems;
   Timer? _messages;
+  bool? _reportedEmpty;
 
   /// The newest queue items on each host, by host id.
   final Map<String, List<QueueItem>> _handoffs = {};
@@ -328,6 +332,11 @@ class _RecentScreenState extends State<RecentScreen> {
                   ],
                 ),
               );
+          final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
+          if (widget.onEmpty != null && empty != _reportedEmpty) {
+            _reportedEmpty = empty;
+            WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
+          }
           return Column(children: [
             if (widget.column)
               Padding(
@@ -341,7 +350,7 @@ class _RecentScreenState extends State<RecentScreen> {
             else
               PageHeader(title: waiting == 0 ? 'Inbox' : 'Inbox $waiting'),
             Expanded(
-              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded)
+              child: empty
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
                   : LayoutBuilder(builder: (context, box) {
                 // A phone opens an item in place; a wide window lists them on the left and shows the open one on the right.

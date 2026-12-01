@@ -33,7 +33,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     final ro = _childKey.currentContext?.findRenderObject();
     final natural = ro is RenderBox && ro.hasSize ? ro.size.height : 0.0;
     final window = MediaQuery.sizeOf(context).height;
-    return natural > window ? v * window / natural : v;
+    return window > 0 && natural > window ? v * window / natural : v;
   }
 
   /// 0..1: where it is now, along [_from] to [_to] on the curve.

@@ -918,7 +918,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ),
             ),
             Expanded(
-              child: pageBody(alignment: Alignment.topLeft, SafeArea(
+              child: pageBody(SafeArea(
                 top: false,
                 child: RefreshIndicator(
                 onRefresh: () async {

@@ -5,6 +5,7 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/page_column.dart';
+import 'package:pocket_rig/ui/project_screen.dart';
 
 import 'golden/fixtures.dart';
 
@@ -63,9 +64,30 @@ void main() {
       expect(tester.getSize(find.byKey(const Key('body'))).width, desktop ? 1280 : pageColumnWidth);
       expect(find.byType(PageColumn), desktop ? findsNothing : findsOneWidget);
     }
-    // A page whose header is at the left keeps its body there on a wide window that is not a Mac.
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => pageBody(alignment: Alignment.topLeft, const SizedBox.expand(key: Key('body'))))));
-    expect(tester.getTopLeft(find.byKey(const Key('body'))).dx, 0);
+  });
+
+  testWidgets('Project on a wide window that is not a Mac: the header title and the body share one left edge (the centred column)',
+      (tester) async {
+    final store = await installFakes();
+    isDesktop = false;
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // The header's leftmost control (its back button's box when it has one, else its title).
+    final lefts = [
+      for (final f in [find.byType(IconButton), find.text('app')])
+        for (final e in find.descendant(of: find.byType(PageHeader), matching: f).evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dx,
+    ]..sort();
+    final title = lefts.first;
+    final list = tester.getRect(find.descendant(of: find.byType(PageColumn), matching: find.byType(ListView)).first);
+    expect(list.width, lessThan(1280), reason: 'the body is the column, not the whole window');
+    expect(list.left + 20, closeTo(title, 1), reason: 'the body\'s 20 gutter starts where the header title does');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('the header\'s last icon button ends its glyph on the 20 gutter, the body\'s right edge', (tester) async {

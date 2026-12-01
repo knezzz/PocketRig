@@ -175,6 +175,9 @@ class _PluginTabViewState extends State<PluginTabView> {
   Future<PluginOutput>? _run;
   PluginOutput? _out;
 
+  /// The shown output came from the cache and the command is running again.
+  bool _stale = false;
+
   @override
   void initState() {
     super.initState();
@@ -191,6 +194,7 @@ class _PluginTabViewState extends State<PluginTabView> {
     final tab = widget.item.tab;
     final id = '${widget.host.id}|${widget.item.key}|${widget.env}';
     _out = _last[id];
+    _stale = _out != null;
     // A url tab with no command is the page itself: nothing to run.
     final run = tab.run == null
         ? Future.value(const PluginOutput())
@@ -199,7 +203,12 @@ class _PluginTabViewState extends State<PluginTabView> {
     _run = run;
     run.then((o) {
       _last[id] = o;
-      if (mounted && _run == run) setState(() => _out = o);
+      if (mounted && _run == run) {
+        setState(() {
+          _out = o;
+          _stale = false;
+        });
+      }
     });
   }
 
@@ -221,12 +230,18 @@ class _PluginTabViewState extends State<PluginTabView> {
   Widget build(BuildContext context) {
     final out = _out;
     if (out == null) return const Center(child: CircularProgressIndicator());
-    if (!out.ok) {
-      return ListView(children: [
-        ErrorBanner(out.error!, action: 'Retry', onAction: () => setState(_load)),
-      ]);
-    }
-    return _render(context, out.text);
+    final shown = !out.ok
+        ? ListView(children: [
+            ErrorBanner(out.error!, action: 'Retry', onAction: () => setState(_load)),
+          ])
+        : _render(context, out.text);
+    // Cached output is not the current answer: a thin bar says it is being asked again.
+    return !_stale
+        ? shown
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const LinearProgressIndicator(minHeight: 2),
+            Expanded(child: shown),
+          ]);
   }
 
   Widget _render(BuildContext context, String text) {

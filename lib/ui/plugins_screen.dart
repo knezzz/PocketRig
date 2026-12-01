@@ -195,7 +195,8 @@ class _HostPluginsState extends State<_HostPlugins> {
           hint: 'https://github.com/you/plugin.git',
           helper: problem ??
               '${host.name} clones it, and you see what it would run before anything is installed. plugin.json must be at the repository root.',
-          action: 'Clone and review');
+          action: 'Clone and review',
+          code: true); // a URL: no autocorrect or suggestions
       if (url == null || !mounted) return;
       problem = gitUrlProblem(url);
     } while (problem != null);

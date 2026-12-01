@@ -58,11 +58,13 @@ void main() {
     await tester.pump();
     expect(find.text('first answer'), findsOneWidget, reason: 'the last output while it runs again');
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget, reason: 'cached output says it is being asked again');
     slow.complete(framed('second answer'));
     await tester.pump();
     await tester.pump();
     expect(find.text('second answer'), findsOneWidget);
     expect(find.text('first answer'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing, reason: 'the bar goes with the fresh answer');
   });
 
   testWidgets('the command gets the screen\'s environment', (tester) async {

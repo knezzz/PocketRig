@@ -138,8 +138,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '--upload-pack=x');
     await tester.tap(find.text('Clone and review'));
-    await tester.pump();
-    expect(find.text('That is not a git URL.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('That is not a git URL.'), findsOneWidget, reason: 'the sheet asks again, with the reason');
     expect(ran.where((c) => c.contains('git clone')), isEmpty);
 
     await tester.enterText(find.byType(TextField), 'https://github.com/you/gamma.git');
@@ -170,17 +170,18 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a plugin\'s details show its commands; Remove asks first, then deletes the folder', (tester) async {
+  testWidgets('a plugin\'s details show its commands; Delete asks first, then deletes the folder', (tester) async {
     await open(tester);
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
-    await tester.tap(find.text('Remove…'));
+    await tester.tap(find.text('Delete plugin…'));
     await tester.pumpAndSettle();
-    expect(find.text('Remove Beta?'), findsOneWidget);
+    expect(find.text('Delete Beta?'), findsOneWidget);
+    expect(find.textContaining('files on'), findsOneWidget, reason: 'says its files on the host are deleted');
     expect(ran.where((c) => c.startsWith('rm -rf')), isEmpty, reason: 'asked first');
-    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete plugin'));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.startsWith('rm -rf') && c.contains('/plugins/beta ') && c.contains('secrets/beta')), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());

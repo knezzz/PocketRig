@@ -260,7 +260,7 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 .crit>summary{display:flex;justify-content:space-between;align-items:center;height:34px;cursor:pointer;list-style:none;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
 .crit>summary::-webkit-details-marker{display:none}.crit>summary::after{content:"▶";font-size:10px}.crit[open]>summary::after{content:"▼"}
 .cap{font-size:12px;color:var(--muted);padding:2px 0}.cap.warn{color:var(--amber)}
-.grid{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 8px}
+.grid{display:flex;flex-wrap:wrap;gap:3px;padding:6px 0 8px}
 .gsec{flex-basis:100%;font:600 10px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsec:first-child{padding-top:0}
 /* the collapsed row's mini grid: one square per AC, the tile's colours */
@@ -271,13 +271,14 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 .row[open] .mini{display:none}
 #sheet .sec{font:600 10px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:2px 0 6px}
 #sheet .acmd p{margin:0 0 6px}#sheet .acmd ul,#sheet .acmd ol{margin:0 0 8px;padding-left:18px}#sheet .acmd code{font:12px var(--mono);background:var(--fill);padding:0 3px}
-.tile{position:relative;min-width:40px;height:36px;padding:0 6px;border:0;background:var(--fill);box-shadow:inset 0 0 0 1px var(--border);color:var(--muted);font:500 12px var(--mono);cursor:pointer}
+.tile{position:relative;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:var(--fill);box-shadow:inset 0 0 0 1px var(--border);color:var(--muted);font:500 10.5px var(--mono);cursor:pointer}
+.tile:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tile.met{background:var(--added);box-shadow:none;color:var(--cell)}.tile.violated{background:var(--removed);box-shadow:none;color:var(--cell)}
 .tile.missing{background:none;box-shadow:inset 0 0 0 2px var(--removed);color:var(--ink)}
 .tile.probable{background:none;box-shadow:none;border:2px dashed var(--removed);color:var(--ink)}
 .tile.unclear{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--amber) 55%,transparent) 0 2px,transparent 2px 5px),var(--fill);box-shadow:inset 0 0 0 2px var(--amber);color:var(--ink)}
 .tile.elsewhere{background:var(--blue);box-shadow:none;color:var(--cell)}
-.cm{position:absolute;top:0;right:0;min-width:10px;height:10px;padding:0 2px;background:var(--accent);color:var(--cell);font:700 8px/10px var(--mono);font-style:normal}
+.cm{position:absolute;top:0;right:0;width:6px;height:6px;padding:0;overflow:hidden;background:var(--accent);font:0/0 var(--mono);font-style:normal}
 .cm.old{background:var(--muted)}
 .legend{font-size:12px;color:var(--muted);padding-bottom:6px}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}

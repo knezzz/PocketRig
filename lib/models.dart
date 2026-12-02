@@ -214,7 +214,7 @@ class Rig {
   final int runningCount;
   final int attentionCount;
 
-  /// running | partial | stopped
+  /// running | partial | stopped; 'unknown' when the daemon sent none.
   final String status;
   final String? uptime;
   final String? latestSnapshot;
@@ -225,7 +225,7 @@ class Rig {
         nodeCount: _i(j['nodeCount']),
         runningCount: _i(j['runningCount']),
         attentionCount: _i(j['attentionCount']),
-        status: _s(j['status']) ?? 'stopped',
+        status: _s(j['status']) ?? 'unknown',
         uptime: _s(j['uptime']),
         latestSnapshot: _s(j['latestSnapshot']),
         autoSnapshotEvery: j['periodicSnapshotActive'] == true && _i(j['periodicSnapshotIntervalSeconds']) > 0
@@ -388,14 +388,12 @@ class Seat {
   String? askTool, askDetail, askAlways;
 
   /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer.
-  /// A seat that is stopped asks nothing: the daemon keeps the last "needs input" flag of a seat that was waiting when its rig
-  /// stopped, and nobody can answer it.
-  bool get needsInput => daemonAsks && !screenClear && !_down;
+  /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer, or the session is positively
+  /// gone ([ended]). "Detached" and an intentional stop are not proof: a live seat can carry either.
+  bool get needsInput => daemonAsks && !screenClear && !ended;
 
-  bool get _down =>
-      intentionallyStopped ||
-      lifecycleState == 'detached' ||
-      const {'stopped', 'exited', 'dead', 'missing', 'detached', 'vanished'}.contains(rawSessionStatus);
+  /// The session has ended: the daemon recorded it exited or superseded. The only evidence that nobody can answer it.
+  bool get ended => const {'exited', 'superseded'}.contains(rawSessionStatus);
   final String? permissionMode;
 
   bool get isAgent => runtime != null && runtime != 'terminal';
@@ -407,7 +405,9 @@ class Seat {
   /// One live state for tiles and graph colors.
   SeatState get state {
     if (needsInput) return SeatState.needsYou;
-    if (_down) return SeatState.stopped;
+    if (intentionallyStopped || lifecycleState == 'detached' || ended || rawSessionStatus == 'detached') {
+      return SeatState.stopped;
+    }
     // Working wins: shell means the agent itself is idle, waiting on a shell or monitor it started.
     if (activity == 'working') return SeatState.working;
     if (jobs.isNotEmpty || waitingSubagents > 0) return SeatState.shell;

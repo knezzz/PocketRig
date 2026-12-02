@@ -39,14 +39,11 @@ class NeedsYouItem {
   }
 }
 
-/// Whether the seat that asked is shut down: its rig is stopped, or its own seat is. Nobody is waiting for the answer. An asker
-/// the feed doesn't list at all (a rig that is gone) stays: the daemon still holds the ask, and it opens that seat's terminal.
-bool askerStopped(AttentionItem i, RigWithSeats? rig) {
-  if (rig == null) return false;
-  if (rig.rig.status == 'stopped') return true;
-  final seat = rig.seats.where((s) => s.sessionName == i.asker).firstOrNull;
-  return seat != null && seat.state == SeatState.stopped;
-}
+/// Whether the seat that asked has positively ended (the daemon recorded its session exited or superseded). Never from the rig's
+/// status (a rollup: a rig whose seats are all detached reads stopped) and never from a stop flag: hiding a live ask is the worse
+/// failure. An asker the feed doesn't list (a rig that is gone) stays: it opens that seat's terminal.
+bool askerStopped(AttentionItem i, RigWithSeats? rig) =>
+    rig != null && rig.seats.any((s) => s.sessionName == i.asker && s.ended);
 
 /// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them.
 List<NeedsYouItem> needsYouList(

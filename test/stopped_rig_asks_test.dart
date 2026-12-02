@@ -5,8 +5,9 @@ import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/kit.dart' show NavRow, navFillInset, navSideInset;
 import 'package:pocket_rig/ui/theme.dart';
 
-RigWithSeats _rig(String name, String status, {bool seatStopped = false}) => RigWithSeats(
-      Rig(id: name, name: name, nodeCount: 1, runningCount: status == 'stopped' ? 0 : 1, attentionCount: 0, status: status),
+/// A rig of one waiting seat with [raw] session status; [rigStatus] is the daemon's rollup.
+RigWithSeats _rig(String name, String rigStatus, String raw, {bool stopFlag = false, String? lifecycle}) => RigWithSeats(
+      Rig(id: name, name: name, nodeCount: 1, runningCount: 0, attentionCount: 0, status: rigStatus),
       [
         Seat(
             rigId: name,
@@ -14,30 +15,45 @@ RigWithSeats _rig(String name, String status, {bool seatStopped = false}) => Rig
             sessionName: 'lead@$name',
             runtime: 'claude-code',
             needsInput: true,
-            rawSessionStatus: seatStopped ? 'exited' : 'running',
-            intentionallyStopped: status == 'stopped' || seatStopped),
+            rawSessionStatus: raw,
+            lifecycleState: lifecycle,
+            intentionallyStopped: stopFlag),
       ],
     );
 
 AttentionItem _ask(String asker) => AttentionItem(id: asker, kind: 'action', summary: 'Approve?', asker: asker);
 
+List<String?> _who(List<RigWithSeats> rigs, List<String> askers) => [
+      for (final i in needsYouList(rigs, const [], [for (final a in askers) _ask(a)])) i.seat?.sessionName ?? i.action?.asker
+    ];
+
 void main() {
-  test('a stopped rig or a stopped seat asks nothing: not listed, not counted', () {
-    final rigs = [_rig('live', 'running'), _rig('shut', 'stopped'), _rig('mixed', 'partial', seatStopped: true)];
-    final list = needsYouList(rigs, const [], [_ask('lead@live'), _ask('lead@shut'), _ask('lead@mixed')]);
-    // The running rig's seat and its ask count; the stopped rig's seat and ask, and the stopped seat's ask, do not.
-    expect(list.map((i) => i.seat?.sessionName ?? i.action?.asker), ['lead@live', 'lead@live']);
+  test('an ask hides only on positive evidence: the seat\'s session exited or was superseded', () {
+    final rigs = [_rig('exited', 'stopped', 'exited'), _rig('old', 'stopped', 'superseded'), _rig('live', 'running', 'running')];
+    expect(_who(rigs, ['lead@exited', 'lead@old', 'lead@live']), ['lead@live', 'lead@live']);
+  });
+
+  test('a detached seat that is waiting keeps its ask, and so does an all-detached rig (its rollup reads stopped)', () {
+    final rigs = [_rig('boot', 'stopped', 'detached', lifecycle: 'detached')];
+    expect(_who(rigs, ['lead@boot']), ['lead@boot', 'lead@boot']);
+    expect(rigs.single.seats.single.state, SeatState.needsYou, reason: 'waiting wins over detached');
+  });
+
+  test('a seat with the intentional-stop flag that is still running keeps its ask', () {
+    final rigs = [_rig('stopping', 'running', 'running', stopFlag: true)];
+    expect(_who(rigs, ['lead@stopping']), ['lead@stopping', 'lead@stopping']);
   });
 
   test('a rig the feed does not list keeps its ask (it opens that seat\'s terminal)', () {
     expect(needsYouList(const [], const [], [_ask('lead@gone')]), hasLength(1));
   });
 
-  test('a stopped seat is stopped, not waiting, though the daemon kept its flag', () {
-    final s = _rig('shut', 'stopped').seats.single;
+  test('an exited seat is stopped, not waiting, though the daemon kept its flag; a rig with no status is unknown', () {
+    final s = _rig('shut', 'stopped', 'exited').seats.single;
     expect(s.daemonAsks, isTrue);
     expect(s.needsInput, isFalse);
     expect(s.state, SeatState.stopped);
+    expect(Rig.fromJson(const {'rigId': 'x', 'name': 'x'}).status, 'unknown');
   });
 
   testWidgets('the Inbox count ends at the row\'s right edge, not before an empty column', (tester) async {

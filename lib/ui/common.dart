@@ -312,9 +312,13 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   /// Fades and slides up out of sight, then [done].
   void leave(VoidCallback done) {
     _timer?.cancel();
-    if (_out.isAnimating || _out.value > 0) return;
+    if (_leaving) return;
+    // From this moment it takes no taps: a double click on its action must not run the action twice.
+    setState(() => _leaving = true);
     _out.forward().whenComplete(done);
   }
+
+  bool _leaving = false;
 
   @override
   void didChangeDependencies() {
@@ -346,7 +350,9 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 key: const ValueKey('toast'),
                 direction: DismissDirection.up,
                 onDismissed: (_) => widget.onSwiped(),
-                child: AnimatedBuilder(
+                child: IgnorePointer(
+                    ignoring: _leaving,
+                    child: AnimatedBuilder(
                   animation: _out,
                   // The exit: fading and sliding up, decelerating.
                   builder: (context, child) {
@@ -360,6 +366,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                     builder: (context, o, child) => FractionalTranslation(translation: o, child: child),
                     child: widget.child,
                   ),
+                ),
                 ),
               ),
             ),

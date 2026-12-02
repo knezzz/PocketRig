@@ -96,11 +96,15 @@ class _AnimatedCardsState extends State<AnimatedCards> {
             key: ValueKey(e.key),
             open: e.open,
             outDuration: kMotionOut,
-            child: AnimatedOpacity(
-              opacity: e.open ? 1 : 0,
-              duration: motionOf(context, e.open ? kMotion : kMotionOut),
-              curve: e.open ? kEaseOut : kEaseOut.flipped,
-              child: e.child,
+            // A card that is leaving takes no taps: a second click on its Allow would answer the agent's NEXT prompt.
+            child: IgnorePointer(
+              ignoring: !e.open,
+              child: AnimatedOpacity(
+                opacity: e.open ? 1 : 0,
+                duration: motionOf(context, e.open ? kMotion : kMotionOut),
+                curve: e.open ? kEaseOut : kEaseOut.flipped,
+                child: e.child,
+              ),
             ),
           ),
       ]);

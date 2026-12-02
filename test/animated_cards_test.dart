@@ -68,4 +68,22 @@ void main() {
     await tester.pump();
     expect(find.text('n'), findsNothing);
   });
+
+  testWidgets('a card that is leaving takes no taps (a second click on its Allow would answer the next prompt)', (tester) async {
+    var taps = 0;
+    Widget tappable(String k) => GestureDetector(key: ValueKey('t$k'), behavior: HitTestBehavior.opaque, onTap: () => taps++, child: SizedBox(height: 100, child: Text(k)));
+    Widget h(List<String> keys) => MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: AnimatedCards(cards: [for (final k in keys) (k, tappable(k))]))));
+    await tester.pumpWidget(h(['a', 'x']));
+    await tester.tap(find.text('x'));
+    expect(taps, 1, reason: 'a card on show takes taps');
+    await tester.pumpWidget(h(['a']));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.text('x'), findsOneWidget, reason: 'still on screen, folding');
+    // Where the card still shows (its top: the clip is shrinking), not its centre.
+    await tester.tapAt(tester.getTopLeft(find.text('x')) + const Offset(3, 3));
+    expect(taps, 1, reason: 'a tap during the fold does nothing');
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

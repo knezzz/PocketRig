@@ -187,6 +187,20 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('command palette')), findsNothing);
   });
+
+  testWidgets('the palette keeps clear of the safe area (a notch, the status bar), as showDialog did', (tester) async {
+    await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600), padding: EdgeInsets.only(top: 350)),
+        child: MaterialApp(
+            home: Builder(
+                builder: (c) => Scaffold(
+                    body: TextButton(
+                        onPressed: () => showCommandPalette(c, const [PaletteCommand('Go to', 'Inbox', Icons.inbox_outlined, _noop)]),
+                        child: const Text('open')))))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const ValueKey('command palette'))).dy, greaterThanOrEqualTo(350));
+  });
 }
 
 void _noop() {}

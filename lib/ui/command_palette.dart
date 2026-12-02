@@ -147,7 +147,7 @@ class _PaletteRoute extends RawDialogRoute<PaletteCommand> {
           barrierLabel: barrierLabel,
           barrierColor: Colors.black54,
           transitionDuration: inDuration,
-          pageBuilder: (_, __, ___) => _Palette(commands),
+          pageBuilder: (_, __, ___) => SafeArea(child: _Palette(commands)),
           transitionBuilder: (context, animation, _, child) {
             final eased = CurvedAnimation(parent: animation, curve: kEaseOut, reverseCurve: kEaseOut.flipped);
             return FadeTransition(

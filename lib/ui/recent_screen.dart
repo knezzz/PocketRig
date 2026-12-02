@@ -208,10 +208,14 @@ class _RecentScreenState extends State<RecentScreen> {
 
           // The same list the tab badge counts.
           final entries = <(String, Widget Function(bool expanded, bool selected, VoidCallback? toggle))>[];
+          // hashCode is not unique: the nth item with the same one gets '#n', so two cards never share a key.
+          final attentionSeen = <String, int>{};
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
-                entries.add(('attention|${f.host.id}|${i.hashCode}', (_, __, ___) => _attentionCard(f, i, many)));
+                final base = 'attention|${f.host.id}|${i.hashCode}';
+                final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
+                entries.add((n == 0 ? base : '$base#$n', (_, __, ___) => _attentionCard(f, i, many)));
                 continue;
               }
               final s = item.seat ?? item.loose!.toSeat();

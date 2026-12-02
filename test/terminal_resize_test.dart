@@ -41,6 +41,9 @@ void main() {
     await l.close();
     await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
     expect(resizes, ['90x20'], reason: 'a closed link sends nothing');
+    terminal.resize(60, 20); // a late size change after the close (a dispose, a reconnect) starts no timer either
+    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
+    expect(resizes, ['90x20'], reason: 'nothing after the close');
   });
 }
 

@@ -135,4 +135,20 @@ void main() {
     await tester.pump();
     expect(find.text('Saved'), findsNothing);
   });
+
+  testWidgets('a toast\'s action takes no second press during its exit (a double click must not run it twice)', (tester) async {
+    var ran = 0;
+    await app(tester, (c) => toast(c, 'Relaunch', kind: ToastKind.info, action: 'Relaunch now', onAction: () => ran++));
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Relaunch now'));
+    expect(ran, 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 4)); // leaving, the button still on screen
+    expect(find.text('Relaunch now'), findsOneWidget);
+    await tester.tap(find.text('Relaunch now'), warnIfMissed: false);
+    expect(ran, 1, reason: 'the second press during the exit does nothing');
+    await tester.pump(kMotionOut + const Duration(milliseconds: 100));
+  });
 }

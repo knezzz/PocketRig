@@ -15,13 +15,17 @@ class TerminalLink {
   /// frame would reflow tmux. The last size is sent once the size has held still for [resizeSettle].
   static const resizeSettle = Duration(milliseconds: 80);
   Timer? _resizing;
+  bool _closed = false;
 
   void resizeSoon(int cols, int rows) {
+    // After close (a reconnect, a dispose) a late size change starts nothing.
+    if (_closed) return;
     _resizing?.cancel();
     _resizing = Timer(resizeSettle, () => transport.resize(cols, rows));
   }
 
   Future<void> close() async {
+    _closed = true;
     _resizing?.cancel();
     await output.cancel();
     await transport.close();

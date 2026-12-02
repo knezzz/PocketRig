@@ -272,7 +272,7 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .card>.row .crit{border:0;margin:0}.card>.row .crit>summary{height:auto;padding-bottom:6px;pointer-events:none}.card>.row .crit>summary::after{display:none}.card>.row .crit>summary b{font-size:15px}
 .card>.row .gsec{display:none}
 .card>.row .col h3{display:flex;justify-content:space-between;margin:0 0 6px;font:600 10.5px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-@container (min-width:820px){.card>.row .more{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1.4fr)}.card>.row .col{border-top:0;border-left:1px solid var(--divider)}.card>.row .col:first-child{border-left:0}}
+@container (min-width:820px){.card>.row .more{grid-template-columns:minmax(0,1.3fr) minmax(0,1.35fr) minmax(0,1.4fr)}.card>.row .col{border-top:0;border-left:1px solid var(--divider)}.card>.row .col:first-child{border-left:0}}
 .more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}.crit{min-width:0}
 .more>.crit{margin:0 20px 8px 32px}
 /* the children of a row: 34 high, a rail at the left (a line over the row and an elbow at mid-height) */
@@ -666,13 +666,17 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const metText = byCov ? cov : c ? `${vv.met} of ${acs.length} met` : '';
   const allMet = acs.length > 0 && (byCov ? coverage.met >= coverage.of : !!c && complete && vv.met >= acs.length) && !notMet && !(vv?.missing) && !(vv?.unclear);
   const parts = [notMet && `<span class="bad">${notMet} not met</span>`, vv?.missing && `<span class="bad">${vv.missing} missing</span>`, vv?.unclear && `<span class="amb">${vv.unclear} unclear</span>`].filter(Boolean);
+  const hasPr = !!(conf || check?.pr || check?.label || status?.deliverables?.[fm.key]?.prs?.length || (work ?? []).some((b) => status?.branches?.[b.name]?.pr));
   const sentence = !isPrd || !acs.length || !status ? ''
     : parts.length ? `${parts.join(' · ')}${metText ? ` · <span class="mu">${metText}</span>` : ''}`
       : allMet ? `<span class="ok">All ${acs.length} criteria met</span>`
-        : metText ? `<span class="mu">${metText}</span>` : '<span class="mu">Not checked yet. No pull request has been checked against this spec.</span>';
+        : metText ? `<span class="mu">${metText}</span>`
+          : named.length ? `<span class="bad">${named.length} probably not met</span> · <span class="mu">worked out from open findings</span>`
+            : hasPr ? '<span class="mu">No criterion-level check yet</span>' : '<span class="mu">Not checked yet. No pull request has been checked against this spec.</span>';
   const score = sentence ? `<span class="score">${sentence}</span>` : '';
   const known = byCov || !!c;
-  const crm = isPrd && acs.length && status ? `<span class="crm" title="Criteria${known ? `: ${esc(metText)}` : ': not checked'}">${barOf(vc, acs.length)}${known ? `${byCov ? coverage.met : vv.met}/${byCov ? coverage.of : acs.length} met` : 'Not checked'}</span>` : '';
+  const meter = () => barOf(byCov ? { met: coverage.met, violated: coverage.not_met, none: Math.max(0, coverage.of - coverage.met - coverage.not_met) } : vc, byCov ? coverage.of : acs.length);
+  const crm = isPrd && acs.length && status ? `<span class="crm" title="Criteria${known ? `: ${esc(metText)}` : ': not checked'}">${meter()}${known ? `${byCov ? coverage.met : vv.met}/${byCov ? coverage.of : acs.length} met` : 'Not checked'}</span>` : '';
   const unchecked = usable ? acs.filter(([n]) => verdicts[n].v === 'unchecked').length : 0;
   const partial = unchecked ? `<div class="cap">${conf.list.length === 1 && conf.c.verdicts.met ? `Caliber counts ${conf.c.verdicts.met} met but does not say which, so ${unchecked} show as not checked` : `${unchecked} of ${acs.length} not checked`}</div>` : '';
   // Caliber's coverage gives totals only, never which ACs: when its met count differs from the tiles', say so instead of hiding it
@@ -682,8 +686,8 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   // the criteria block: the header says how many are met (and a bar), the tiles are grouped by the spec's sections, the legend counts each state
   const LGW = { met: 'met', violated: 'not met', missing: 'missing', unclear: 'unclear', elsewhere: 'in another PR', probable: 'probably not met', none: 'not checked' };
   const legendHtml = `${Object.keys(LGW).filter((k) => vc[k]).map((k) => `<span><i class="k ${k}"></i><b>${vc[k]}</b> ${LGW[k]}</span>`).join('')}${coverage?.unclaimed ? `<span><i class="k np"></i><b>${coverage.unclaimed}</b> have no PR yet</span>` : ''}${Object.keys(status?.threads?.[fm.key] ?? {}).length ? '<span>Corner = open comments (grey: outdated)</span>' : ''}`;
-  const critHead = status ? (known ? `Criteria: ${metText}` : 'Criteria: not checked yet') : `Criteria (${acs.length})`;
-  const crit = acs.length && grids ? `<details class="crit"${expanded || !compact ? ' open' : ''}><summary><b>${critHead}</b>${status && known ? barOf(vc, acs.length) : ''}</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total > acs.length) + partial + differs : ''}${rowC?.score != null ? `<div class="cap">Check score ${rowC.score}</div>` : ''}${conf && conf.list.length > 1 ? `<div class="cap">Counted over ${conf.list.length} checks</div>` : ''}${conf?.c.independence && conf.c.independence !== 'reported' ? '<div class="cap">Checked independently</div>' : ''}${usable || noPerAc ? '' : `<div class="cap">${esc(source)}</div>`}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}${status && !known ? '<div class="cap">Nothing has been checked against this spec yet: no pull request is linked. Each square is one criterion; hover or tap for its text.</div>' : ''}<div class="grid">${tiles}</div><div class="legend">${legendHtml}</div></details>` : '';
+  const critHead = status ? (known ? `Criteria: ${metText}` : hasPr ? 'Criteria: no criterion-level check yet' : 'Criteria: not checked yet') : `Criteria (${acs.length})`;
+  const crit = acs.length && grids ? `<details class="crit"${expanded || !compact ? ' open' : ''}><summary><b>${critHead}</b>${status && known ? meter() : ''}</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total > acs.length) + partial + differs : ''}${rowC?.score != null ? `<div class="cap">Caliber score ${rowC.score}</div>` : ''}${conf && conf.list.length > 1 ? `<div class="cap">Counted over ${conf.list.length} checks</div>` : ''}${conf?.c.independence && conf.c.independence !== 'reported' ? '<div class="cap">Checked independently</div>' : ''}${usable || noPerAc ? '' : `<div class="cap">${esc(source)}</div>`}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}${status && !known ? `<div class="cap">${hasPr ? 'No check has judged these criteria yet.' : 'Nothing has been checked against this spec yet: no pull request is linked.'} Each square is one criterion; hover or tap for its text.</div>` : ''}<div class="grid">${tiles}</div><div class="legend">${legendHtml}</div></details>` : '';
   // the PRD's own PRs from Caliber's deliverable (not repeated where a Work row or the rig's check already shows them), open first, then newest
   const shown = new Set(expanded ? [`${check?.repo}#${check?.pr}`] : (work ?? []).map((b) => status?.branches?.[b.name]).filter((x) => x?.pr).map((x) => `${x.repo}#${x.pr}`));
   const prRows = (status?.deliverables?.[fm.key]?.prs ?? []).filter((p) => prUrl(p.repo, p.pr) && !shown.has(`${p.repo}#${p.pr}`))
@@ -2496,18 +2500,18 @@ detached
     out = agent(conformanceOf(conf({ state: 'waived', verdicts: undefined })));
     has(out, 'Waived'); tile(out, 2, 'none');
     out = agent(conformanceOf(conf({ state: 'other_repository' })), { acs: { 'AC-2': ['T'] } });
-    has(out, 'Checked in another repository'); tile(out, 2, 'none'); lacks(out, 'class="tile probable"');
+    has(out, 'Checked in another repository', '<span class="bad">1 probably not met</span>'); tile(out, 2, 'none'); lacks(out, 'class="tile probable"');
     out = agent(conformanceOf(conf({ state: 'not_applicable' })));
     has(out, 'No spec to check, nothing per AC'); tile(out, 2, 'none');
     has(agent(conformanceOf(conf({ state: 'not_required' }))), 'not required for merge');
     out = agent(conformanceOf(conf({ state: 'not_linked', spec_key: '' })), { acs: { 'AC-2': ['Overlay does not meet AC-2'] } }); // fallback from a finding title
-    has(out, 'No spec linked', 'Worked out from findings', '<i class="pb" style="width:', '<span><i class="k probable"></i><b>1</b> probably not met</span>'); tile(out, 2, 'probable'); tile(out, 1, 'none'); lacks(out, 'class="tile met"');
+    has(out, 'No spec linked', 'Worked out from findings', '<span class="score"><span class="bad">1 probably not met</span> · <span class="mu">worked out from open findings</span></span>', 'Criteria: no criterion-level check yet', '<i class="pb" style="width:', '<span><i class="k probable"></i><b>1</b> probably not met</span>'); tile(out, 2, 'probable'); tile(out, 1, 'none'); lacks(out, 'class="tile met"');
     // stale head: same colours, marked from <sha7>; count mismatch
     out = agent(c1, { sha: 'ffff0000' });
     has(out, 'from e1ff000, branch moved on'); tile(out, 2, 'violated'); lacks(out, 'class="tile violated stale"', ' stale"');
     has(agent(conformanceOf(conf({ verdicts: { met: 3, violated: 1, missing: 1, unclear: 1, elsewhere: 1 } }))), 'AC list differs from the checked one');
     // another spec's verdicts are not this PRD's
-    has(agent(conformanceOf(conf({}, 'catalogues'))), 'No criterion-level check yet'); 
+    has(agent(conformanceOf(conf({}, 'catalogues'))), '<span class="mu">No criterion-level check yet</span>', 'Criteria: no criterion-level check yet'); lacks(agent(conformanceOf(conf({}, 'catalogues'))), 'no pull request is linked'); 
     // no verdicts: delivery implemented is NOT proof, nothing turns green
     out = agent(null, { specs: { five: { delivery: 'implemented', status: 'approved', version: 4, approved_version: 4 } } });
     for (const n of [1, 2, 3, 4, 5, 6]) tile(out, n, 'none');
@@ -2590,7 +2594,7 @@ detached
     tile(out, 4, 'unclear');
     // a partial merged check: coverage in the score cell, no green
     out = dl([{ pr: 9, repo: 'a/b', state: 'merged', at: '2026-11-02', conformance: part }], { met: 2, of: 6, not_met: 0, unclaimed: 0 });
-    has(out, '<span class="score"><span class="mu">2 of 6 met</span></span>'); lacks(out, 'class="row w-met"', 'class="tile met"');
+    has(out, '<span class="score"><span class="mu">2 of 6 met</span></span>', '<i class="met" style="width:33.3%"></i><i class="no" style="width:66.7%"></i>'); // the bar is Caliber's coverage lacks(out, 'class="row w-met"', 'class="tile met"');
     // the row follows Caliber's coverage, not one old check: a violated verdict Caliber no longer counts leaves the row amber
     const viol = conformanceOf(conf({ verdicts: { met: 5, violated: 1, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [{ id: 'AC-2', status: 'violated' }], elsewhere: [] }));
     out = dl([{ pr: 9, repo: 'a/b', state: 'merged', at: '2026-11-02', conformance: viol }], { met: 4, of: 6, not_met: 0, unclaimed: 0 });
@@ -2673,7 +2677,7 @@ detached
     has(out, '<span class="score"><span class="bad">1 not met</span> · <span class="mu">1 of 3 met</span></span>', '<span class="crm" title="Criteria: 1 of 3 met"><span class="sb"><i class="met"', '<i class="nm"', '<div class="l2"><span class="score">', '</span><span class="meta">');
     lacks(out, '>—<', 'nowork');
     out = agent(conformanceOf(conf({ verdicts: { met: 3, violated: 0, missing: 1, unclear: 1, elsewhere: 0 }, unmet: [{ id: 'AC-3', status: 'missing' }, { id: 'AC-4', status: 'unclear' }], elsewhere: [], score: 60 })));
-    has(out, '<span class="score"><span class="bad">1 missing</span> · <span class="amb">1 unclear</span> · <span class="mu">3 of 6 met</span></span>', '<i class="mi"', '<i class="un"', '<i class="no" style="width:66.7%"', 'Check score 60', '<span><i class="k missing"></i><b>1</b> missing</span><span><i class="k unclear"></i><b>1</b> unclear</span><span><i class="k none"></i><b>4</b> not checked</span>');
+    has(out, '<span class="score"><span class="bad">1 missing</span> · <span class="amb">1 unclear</span> · <span class="mu">3 of 6 met</span></span>', '<i class="mi"', '<i class="un"', '<i class="no" style="width:66.7%"', 'Caliber score 60', '<span><i class="k missing"></i><b>1</b> missing</span><span><i class="k unclear"></i><b>1</b> unclear</span><span><i class="k none"></i><b>4</b> not checked</span>');
     lacks(out, '<span class="bad">1 not met</span>', '0 not met', '0 elsewhere');
     has(agent(conformanceOf(conf({ verdicts: { met: 6, violated: 0, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [], elsewhere: [], score: 100 }))), '<span class="score"><span class="ok">All 6 criteria met</span></span>');
     has(CSS, 'padding:0 20px 14px', 'padding:0 20px;background:var(--head)', '@container (min-width:820px)', '.score{grid-area:sent');

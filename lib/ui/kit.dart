@@ -848,8 +848,9 @@ class NavRow extends StatelessWidget {
                         ),
                         if (count > 0) ExcludeSemantics(child: Text('$count', style: mono(context, color: k.accent, weight: FontWeight.w600))),
                         if (endLabel != null) Padding(padding: const EdgeInsets.only(left: 6), child: endLabel),
-                        // The trailing column is there on every row (empty when nothing is in it), so the counts end at one x.
-                        SizedBox(
+                        // The trailing column is there on every row that has something in it, so those counts end at one x. A row
+                        // with nothing there (Inbox) has no empty column: its count hugs the row's right edge.
+                        if (onMore != null || trailing != null) SizedBox(
                           width: navTrailW(),
                           child: OverflowBox(
                             minHeight: 0,

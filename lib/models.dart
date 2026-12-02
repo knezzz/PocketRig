@@ -388,7 +388,14 @@ class Seat {
   String? askTool, askDetail, askAlways;
 
   /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer.
-  bool get needsInput => daemonAsks && !screenClear;
+  /// A seat that is stopped asks nothing: the daemon keeps the last "needs input" flag of a seat that was waiting when its rig
+  /// stopped, and nobody can answer it.
+  bool get needsInput => daemonAsks && !screenClear && !_down;
+
+  bool get _down =>
+      intentionallyStopped ||
+      lifecycleState == 'detached' ||
+      const {'stopped', 'exited', 'dead', 'missing', 'detached', 'vanished'}.contains(rawSessionStatus);
   final String? permissionMode;
 
   bool get isAgent => runtime != null && runtime != 'terminal';
@@ -400,10 +407,7 @@ class Seat {
   /// One live state for tiles and graph colors.
   SeatState get state {
     if (needsInput) return SeatState.needsYou;
-    const down = {'stopped', 'exited', 'dead', 'missing', 'detached', 'vanished'};
-    if (intentionallyStopped || lifecycleState == 'detached' || down.contains(rawSessionStatus)) {
-      return SeatState.stopped;
-    }
+    if (_down) return SeatState.stopped;
     // Working wins: shell means the agent itself is idle, waiting on a shell or monitor it started.
     if (activity == 'working') return SeatState.working;
     if (jobs.isNotEmpty || waitingSubagents > 0) return SeatState.shell;

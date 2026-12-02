@@ -169,7 +169,14 @@ class PluginTabView extends StatefulWidget {
 }
 
 class _PluginTabViewState extends State<PluginTabView> {
+  /// What each tab printed last time, so a tab you come back to shows it at once while it runs again under it.
+  static final _last = <String, PluginOutput>{};
+
   Future<PluginOutput>? _run;
+  PluginOutput? _out;
+
+  /// The shown output came from the cache and the command is running again.
+  bool _stale = false;
 
   @override
   void initState() {
@@ -185,11 +192,24 @@ class _PluginTabViewState extends State<PluginTabView> {
 
   void _load() {
     final tab = widget.item.tab;
+    final id = '${widget.host.id}|${widget.item.key}|${widget.env}';
+    _out = _last[id];
+    _stale = _out != null;
     // A url tab with no command is the page itself: nothing to run.
-    _run = tab.run == null
+    final run = tab.run == null
         ? Future.value(const PluginOutput())
         : SshExec.use(widget.host, (ssh) => runPluginTab(ssh, widget.item.plugin, tab, widget.env, locateTranscript: widget.locateTranscript))
             .catchError((Object e) => PluginOutput(error: '$e'));
+    _run = run;
+    run.then((o) {
+      _last[id] = o;
+      if (mounted && _run == run) {
+        setState(() {
+          _out = o;
+          _stale = false;
+        });
+      }
+    });
   }
 
   Future<void> _refresh() async {
@@ -207,34 +227,40 @@ class _PluginTabViewState extends State<PluginTabView> {
       : PanelPreviewHost.open(context, (_) => ArtifactViewer(path: path));
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<PluginOutput>(
-        future: _run,
-        builder: (context, snap) {
-          final out = snap.data;
-          if (out == null) return const Center(child: CircularProgressIndicator());
-          if (!out.ok) {
-            return ListView(children: [
-              ErrorBanner(out.error!, action: 'Retry', onAction: () => setState(_load)),
-            ]);
-          }
-          return _render(context, out.text);
-        },
-      );
+  Widget build(BuildContext context) {
+    final out = _out;
+    if (out == null) return const Center(child: CircularProgressIndicator());
+    final shown = !out.ok
+        ? ListView(children: [
+            ErrorBanner(out.error!, action: 'Retry', onAction: () => setState(_load)),
+          ])
+        : _render(context, out.text);
+    // Cached output is not the current answer: a thin bar says it is being asked again.
+    return !_stale
+        ? shown
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const LinearProgressIndicator(minHeight: 2),
+            Expanded(child: shown),
+          ]);
+  }
 
   Widget _render(BuildContext context, String text) {
     final tab = widget.item.tab;
     switch (tab.render) {
       case PluginRender.url:
         final page = pluginPageUrl(tab, text, widget.host);
-        if (page != null) return pluginWebBuilder(context, PluginWeb(url: page));
+        if (page != null) return KeyedSubtree(key: ValueKey(page), child: pluginWebBuilder(context, PluginWeb(url: page)));
         return _empty(text);
       case PluginRender.html:
-        return text.trim().isEmpty ? _empty(text) : pluginWebBuilder(context, PluginWeb(html: text, onAction: tab.act == null ? null : _act));
+        return text.trim().isEmpty
+            ? _empty(text)
+            // Keyed by what it shows: a refresh that printed something else loads it; the same text leaves the page as it is.
+            : KeyedSubtree(key: ValueKey(text), child: pluginWebBuilder(context, PluginWeb(html: text, onAction: tab.act == null ? null : _act)));
       case PluginRender.markdown:
         if (text.trim().isEmpty) return _empty(text);
         return RefreshIndicator(
           onRefresh: _refresh,
-          child: Markdown(data: text, selectable: true, padding: const EdgeInsets.all(16), onTapLink: (_, href, __) {
+          child: Markdown(data: text, selectable: true, padding: const EdgeInsets.all(20), onTapLink: (_, href, __) {
             final u = href == null ? null : Uri.tryParse(href);
             if (u != null && (u.scheme == 'http' || u.scheme == 'https')) {
               launchUrl(u, mode: LaunchMode.externalApplication).catchError((Object _) => false);
@@ -248,7 +274,8 @@ class _PluginTabViewState extends State<PluginTabView> {
         final k = Tokens.of(context);
         return RefreshIndicator(
           onRefresh: _refresh,
-          child: ListView(children: [
+          child: ListView(padding: const EdgeInsets.all(20), children: [
+            BorderedList(children: [
             for (final f in files)
               OptionRow(
                 leading: Icon(f.url != null ? Icons.open_in_new : Icons.description_outlined, size: 20),
@@ -259,6 +286,7 @@ class _PluginTabViewState extends State<PluginTabView> {
                     ? _open(f.path!)
                     : launchUrl(f.url!, mode: LaunchMode.externalApplication).catchError((Object _) => false),
               ),
+            ]),
           ]),
         );
     }

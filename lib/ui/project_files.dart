@@ -187,7 +187,7 @@ class _ProjectFilesScreenState extends State<ProjectFilesScreen> {
             child: RefreshIndicator(
               onRefresh: () async => _files.currentState?.reload(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                 children: [ProjectFiles(key: _files, path: widget.path)],
               ),
             ),

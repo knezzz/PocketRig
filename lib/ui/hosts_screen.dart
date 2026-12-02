@@ -44,8 +44,7 @@ class _HostsScreenState extends State<HostsScreen> {
       final picked = _selected == _adding ? null : store.all.where((h) => h.id == (_selected ?? store.active?.id)).firstOrNull ?? store.all.firstOrNull;
       final adding = wide && _selected == _adding;
       final list = ListView(
-        // On a wide window the list starts at the header's left edge (its title sits 12 in).
-        padding: EdgeInsets.fromLTRB(wide ? 12 : 20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           if (store.all.isEmpty)
             FirstRunSetup(
@@ -104,7 +103,7 @@ class _HostsScreenState extends State<HostsScreen> {
                       ),
                     ),
                   ])
-                : PageColumn(child: list),
+                : pageBody(list),
           ),
         ]),
       );
@@ -149,8 +148,6 @@ class _SettingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     return RowTile(
-      minHeight: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       onTap: onTap,
       arrow: trailing == null,
       trailing: trailing,
@@ -166,29 +163,21 @@ class _SettingRow extends StatelessWidget {
 class _AppSection extends StatelessWidget {
   const _AppSection();
 
+  /// One pick-one sheet for each setting here: [title], the options as (value, label), the current one checked.
+  Future<T?> _pick<T>(BuildContext context, String title, T current, List<(T, String)> options) => showDialogOrSheet<T>(
+        context,
+        dialogTop: 20,
+        child: OptionSheet<T>(title: title, current: current, options: [for (final (v, l) in options) (v, l, null)]),
+      );
+
   Future<void> _pickAppearance(BuildContext context) async {
-    final picked = await showModalBottomSheet<ThemeMode>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => OptionSheet<ThemeMode>(
-        title: 'Appearance',
-        current: appearance.value,
-        options: [for (final m in const [ThemeMode.system, ThemeMode.light, ThemeMode.dark]) (m, appearanceLabel(m), null)],
-      ),
-    );
+    final picked = await _pick(context, 'Appearance', appearance.value,
+        [for (final m in const [ThemeMode.system, ThemeMode.light, ThemeMode.dark]) (m, appearanceLabel(m))]);
     if (picked != null) await setAppearance(picked);
   }
 
   Future<void> _pickOpenOn(BuildContext context) async {
-    final picked = await showModalBottomSheet<AgentView>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => OptionSheet<AgentView>(
-        title: 'Open agents on',
-        current: openAgentsOn.value,
-        options: [for (final v in AgentView.values) (v, openAgentsOnLabel(v), null)],
-      ),
-    );
+    final picked = await _pick(context, 'Open agents on', openAgentsOn.value, [for (final v in AgentView.values) (v, openAgentsOnLabel(v))]);
     if (picked != null) await setOpenAgentsOn(picked);
   }
 

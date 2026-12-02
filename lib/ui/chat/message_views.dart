@@ -7,6 +7,7 @@ import '../common.dart';
 import '../info_bar.dart';
 import '../kit.dart' show DashedBorder, Panel, RowTile;
 import '../thinking_dots.dart';
+import '../reveal.dart';
 import '../theme.dart';
 import 'code_view.dart';
 import 'media_view.dart';
@@ -160,26 +161,33 @@ class _ToolGroupState extends State<ToolGroup> {
       ),
     );
     final hasToggle = calls.length > 1 && finished > 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: kEaseOut,
-        alignment: Alignment.topCenter,
-        child: Material(
-          color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (hasToggle && running.isEmpty) toggle,
+    Widget rows(List<ToolCall> list, {bool first = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < list.length; i++) ...[
+            if (i > 0 || !first) Divider(color: k.divider),
+            ToolRow(list[i], key: ValueKey(list[i].id), fetchFull: widget.fetchFull),
+          ],
+        ]);
+    // All done: the count, and the calls fold open under it in a Reveal (its clock starts after the heavy frame; AnimatedSize's
+    // runs from the frame the rows are built, and a long one ate the 200 ms). Still running: the AnimatedSize as before.
+    final doneFold = hasToggle && running.isEmpty;
+    final body = doneFold
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [toggle, Reveal(open: _open, child: rows(calls, first: false))])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0 || (hasToggle && running.isEmpty)) Divider(color: k.divider),
+              if (i > 0) Divider(color: k.divider),
               ToolRow(shown[i], key: ValueKey(shown[i].id), fetchFull: widget.fetchFull),
             ],
             if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), toggle],
-          ]),
-        ),
-      ),
+          ]);
+    final card = Material(
+      color: k.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+      clipBehavior: Clip.antiAlias,
+      child: body,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: doneFold ? card : AnimatedSize(duration: motionOf(context), curve: kEaseOut, alignment: Alignment.topCenter, child: card),
     );
   }
 }
@@ -292,18 +300,23 @@ class _ToolRowState extends State<ToolRow> {
         onTap: _toggle,
         child: _ToolSummary(c),
       ),
-      if (_open && _fetching) const LinearProgressIndicator(minHeight: 2),
-      if (_open && body.isNotEmpty)
-        // A tap anywhere on the output folds it; a long press selects text.
-        GestureDetector(
-          onTap: _toggle,
-          child: Container(
-            color: k.termBg,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: SelectableText(body,
-                onTap: _toggle, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.5)),
-          ),
-        ),
+      Reveal(
+        open: _open && (_fetching || body.isNotEmpty),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_fetching) const LinearProgressIndicator(minHeight: 2),
+          if (body.isNotEmpty)
+            // A tap anywhere on the output folds it; a long press selects text.
+            GestureDetector(
+              onTap: _toggle,
+              child: Container(
+                color: k.termBg,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: SelectableText(body,
+                    onTap: _toggle, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.5)),
+              ),
+            ),
+        ]),
+      ),
     ]);
   }
 
@@ -415,7 +428,7 @@ class Appear extends StatefulWidget {
 
 class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   // A new message, tens a day: under 300ms, on the app's ease-out.
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  late final _c = AnimationController(vsync: this, duration: kMotion);
   late final _grow = CurvedAnimation(parent: _c, curve: kEaseOut);
   late final _fade = CurvedAnimation(parent: _c, curve: const Interval(0.2, 1, curve: kEaseOut));
 
@@ -593,7 +606,7 @@ class WorkingLine extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: motionOf(context),
               switchInCurve: kEaseOut,
               switchOutCurve: kEaseOut,
               layoutBuilder: (current, previous) =>

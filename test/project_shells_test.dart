@@ -144,7 +144,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Rename…'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), to);
+      await tester.enterText(find.byType(TextField).last, to); // the input opens as the Mac dialog
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
     }

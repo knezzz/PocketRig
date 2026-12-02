@@ -18,6 +18,7 @@ import 'kit.dart' show OptionRow, SectionLabel, panelRouteName;
 import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'tab_strip.dart';
+import 'reveal.dart';
 import 'theme.dart';
 
 /// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made, then the tabs of the
@@ -421,7 +422,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       builder: (context, _) => ValueListenableBuilder<PanelLayout>(
         valueListenable: agentPanels,
         builder: (context, layout, _) {
-          if (!(widget.shown ?? layout.open)) return const SizedBox.shrink();
+          final open = widget.shown ?? layout.open;
           // A Material, not a colored box: the file rows paint their ink on it.
           final dock = Material(
             color: k.ground,
@@ -475,7 +476,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             ),
           );
           // The left edge drags the dock wider or narrower; the width is saved when the drag ends.
-          return Stack(clipBehavior: Clip.none, children: [
+          return Reveal(open: open, axis: Axis.horizontal, alignment: Alignment.centerRight, child: Stack(clipBehavior: Clip.none, children: [
             dock,
             Positioned(
               left: -3,
@@ -492,7 +493,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 ),
               ),
             ),
-          ]);
+          ]));
         },
       ),
     );

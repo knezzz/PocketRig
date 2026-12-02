@@ -42,7 +42,7 @@ void main() {
         (c) => showRigActions(c, releaseRig, const [], onOpen: () => opened++, view: RigView.active, anyActive: true, onView: chosen.add));
     expect(find.text('Show active only'), findsNothing, reason: 'it is the current view');
     expect(tester.getTopLeft(find.text('Open rig')).dy, lessThan(tester.getTopLeft(find.text('Show all')).dy));
-    expect(tester.getTopLeft(find.text('Fold')).dy, lessThan(tester.getTopLeft(find.text('Rename label')).dy));
+    expect(tester.getTopLeft(find.text('Fold')).dy, lessThan(tester.getTopLeft(find.text('Rename…')).dy));
     await tester.tap(find.text('Fold'));
     await tester.pumpAndSettle();
     expect(opened, 0);

@@ -398,6 +398,9 @@ final progressFiles = <Map<String, Object?>>[
 final queueOverrides = <String, Map<String, Object?>>{};
 final queueAdded = <Map<String, Object?>>[];
 
+/// A test sets this to make /api/queue/list empty (no handoffs); it resets it itself.
+var emptyQueueList = false;
+
 http.Client fakeDaemon(Host host) => MockClient((req) async {
       Object? body;
       var status = 200;
@@ -438,7 +441,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
           body = {...item, ...queueOverrides[id]!};
         }
       } else if (p == '/api/queue/list') {
-        body = const {'conveyor', null}.contains(req.url.queryParameters['rig'])
+        body = !emptyQueueList && const {'conveyor', null}.contains(req.url.queryParameters['rig'])
             ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
             : [];
       } else if (req.method == 'GET' && RegExp(r'^/api/queue/[^/]+$').hasMatch(p)) {

@@ -439,6 +439,7 @@ void main() {
       // The header's Info button closes it from its Info tab.
       setAgentPanels(agentPanels.value.copyWith(open: false));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Files 1'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -455,12 +456,15 @@ void main() {
           Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
         ]));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
       }
 
       Future<void> resize(WidgetTester tester, double width) async {
         tester.view.physicalSize = Size(width, 700);
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
       }
 
       final dock = find.text('Files 1');
@@ -482,16 +486,20 @@ void main() {
         expect(dock, findsNothing);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(dock, findsOneWidget);
         expect(tester.getRect(find.byWidgetPredicate((w) => w is AgentPanelDock && w.shown == true)).right, 700, reason: 'over the content\'s right edge');
         expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(dock, findsNothing, reason: 'the same button closes the peek');
         expect(agentPanels.value.open, isTrue);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await resize(tester, 1200);
         expect(dock, findsOneWidget, reason: 'wide again: the saved open shows it, beside the content');
         expect(agentPanelsPeek.value, isFalse);
@@ -502,6 +510,7 @@ void main() {
         await open(tester, 1200);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(agentPanels.value.open, isFalse);
         await resize(tester, 700);
         await resize(tester, 1200);

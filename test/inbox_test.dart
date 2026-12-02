@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/link_button.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart';
 import 'package:pocket_rig/ui/inbox/answering.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -28,13 +29,18 @@ void main() {
     expect(find.textContaining('Always allows'), findsNothing, reason: 'no scope is guessed: only a screen\'s option 2 names one');
     expect(find.text('Allow once'), findsWidgets);
     expect(find.text('Deny & tell it instead…'), findsWidgets);
-    expect(find.text('Open in chat ›'), findsWidgets);
+    // Terminal, Open in chat and the switch to auto are behind the answer's ⋯, the app's menu.
+    expect(find.byTooltip('More ways to answer'), findsWidgets);
+    expect(find.text('Open in chat'), findsNothing);
+    await tester.tap(find.byTooltip('More ways to answer').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Open in chat'), findsOneWidget);
     expect(find.text('Terminal'), findsWidgets);
-    // The card's underlined links are 48dp to tap on a phone, as the other links' are (compactAction; one had a 28dp box).
-    for (final label in ['Open in chat ›', 'Terminal']) {
-      final button = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton)).first;
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(48), reason: label);
-    }
+    await tester.tapAt(const Offset(5, 5)); // the sheet's barrier closes it
+    await tester.pumpAndSettle();
+    // 'Deny & tell it instead…' is the visible link: 48dp to tap on a phone (its text plus the tap slop above and below).
+    final link = find.ancestor(of: find.text('Deny & tell it instead…').first, matching: find.byType(TextButton)).first;
+    expect(tester.getSize(link).height + 2 * LinkButton.tapSlop(), greaterThanOrEqualTo(48));
     // Its context has its own bar under the answer, not a line of text.
     expect(find.text('CONTEXT'), findsOneWidget);
     expect(find.text('62%'), findsOneWidget);

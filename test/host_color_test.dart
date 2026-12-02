@@ -57,9 +57,10 @@ void main() {
     }
   });
 
-  test('dark faint is 3:1 on ground and on fill', () {
+  test('dark faint is 4.5:1 on ground, fill, header fill and surface', () {
     const k = Tokens.dark;
-    expect(contrastRatio(k.faint, k.ground), greaterThanOrEqualTo(3));
-    expect(contrastRatio(k.faint, k.fill), greaterThanOrEqualTo(3));
+    for (final bg in [k.ground, k.fill, k.headerFill, k.surface]) {
+      expect(contrastRatio(k.faint, bg), greaterThanOrEqualTo(4.5), reason: '$bg');
+    }
   });
 }

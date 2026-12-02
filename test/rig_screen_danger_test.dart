@@ -18,7 +18,7 @@ import 'golden/fixtures.dart';
 void main() {
   for (final size in [const Size(390, 844), const Size(1280, 800)]) {
     for (final (name, label, other, confirm) in [
-      ('conveyor', 'Stop rig…', 'Delete rig…', 'Snapshot & stop'),
+      ('conveyor', 'Stop rig…', 'Delete rig…', 'Stop rig'),
       ('research-team', 'Delete rig…', 'Stop rig…', 'Delete research-team?'),
     ]) {
       testWidgets('the Agents tab ends with the Danger zone: $label, stacked under its text, for $name at $size, tappable, and it asks before it acts; Progress has none; the header ⋯ ends with it too', (tester) async {

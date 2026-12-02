@@ -133,7 +133,7 @@ void main() {
       void quiet(Finder screen, String where) {
         final route = ModalRoute.of(tester.element(screen))!;
         expect(route, isA<PageRouteBuilder<dynamic>>(), reason: where);
-        expect((route as PageRouteBuilder<dynamic>).transitionDuration, still ? Duration.zero : const Duration(milliseconds: 150),
+        expect((route as PageRouteBuilder<dynamic>).transitionDuration, still ? Duration.zero : const Duration(milliseconds: 200),
             reason: where);
       }
 

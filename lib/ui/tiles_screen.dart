@@ -92,7 +92,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
 
   /// Enlarging grows the tile out of its grid cell and shrinking puts it back, over the others as they fade: the
   /// layout jumps to its end at once (the agent's window resizes once) and a transform carries the tile there.
-  late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1)
+  late final _flip = AnimationController(vsync: this, duration: kMotion, value: 1)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) setState(() => _moving = null);
     });

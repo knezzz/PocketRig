@@ -172,11 +172,11 @@ class _PaletteState extends State<_Palette> {
     return Align(
       alignment: const Alignment(0, -0.6),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 460),
+        constraints: const BoxConstraints(maxWidth: kDialogWidth, maxHeight: 460),
         child: Material(
           key: const ValueKey('command palette'),
           color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+          shape: RoundedRectangleBorder(side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
           child: CallbackShortcuts(
             bindings: {

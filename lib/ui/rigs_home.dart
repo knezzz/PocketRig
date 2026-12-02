@@ -30,6 +30,8 @@ import 'rig/seats_tab.dart' show seatTask;
 import 'chat_screen.dart' show seatScreen;
 import 'shells_screen.dart';
 import 'status_shape.dart';
+import 'action_rows.dart' show showActionRows;
+import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import 'tiles_screen.dart' show rigHome;
@@ -159,6 +161,9 @@ class _RigsHomeState extends State<RigsHome> {
   /// One host's id, or null for All hosts.
   String? _host;
 
+  /// The Inbox column has nothing to show (reported by it).
+  bool _inboxEmpty = false;
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -183,20 +188,19 @@ class _RigsHomeState extends State<RigsHome> {
               title: 'Rigs',
               actions: [
                 if (store.hosts.length > 1)
-                  PopupMenuButton<String?>(
-                    tooltip: 'Show rigs of',
-                    initialValue: _host,
-                    onSelected: (v) => setState(() => _host = v),
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: null, child: Text('All hosts')),
-                      for (final h in store.hosts) PopupMenuItem(value: h.id, child: Text(h.name)),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-                      child: Text(
-                          '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
-                          style: mono(context, size: 12, color: k.muted)),
+                  Tooltip(
+                    message: 'Show rigs of',
+                    child: OutlinedButton(
+                      style: compactAction,
+                      child: Text('${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),
+                      onPressed: () => showActionRows(context, 'Show rigs of', (
+                        items: [
+                          (_host == null ? Icons.check : Icons.dns_outlined, 'All hosts', null, () => setState(() => _host = null)),
+                          for (final h in store.hosts)
+                            (_host == h.id ? Icons.check : Icons.dns_outlined, h.name, null, () => setState(() => _host = h.id)),
+                        ],
+                        danger: const [],
+                      )),
                     ),
                   ),
                 IconButton(tooltip: 'New…', onPressed: () => showNew(context), icon: const Icon(Icons.add)),
@@ -221,10 +225,19 @@ class _RigsHomeState extends State<RigsHome> {
                 );
                 if (!wide) return PageColumn(child: list);
                 return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  // The cards in a column of at most 640, the Inbox in its own column of 380 at the right edge.
-                  Expanded(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: list))),
-                  VerticalDivider(width: 1, color: k.border),
-                  const SizedBox(width: inboxColumnWidth, child: RecentScreen(column: true)),
+                  // The cards take the width the Inbox leaves; the Inbox is its own column of 380 at the right edge.
+                  Expanded(child: list),
+                  // An empty Inbox (it would only say 'Nothing needs you') is off the page, kept mounted so it still loads and
+                  // reports when something comes; the cards then take its width.
+                  Offstage(
+                    offstage: _inboxEmpty,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      VerticalDivider(width: 1, color: k.border),
+                      SizedBox(
+                          width: inboxColumnWidth,
+                          child: RecentScreen(column: true, onEmpty: (e) => setState(() => _inboxEmpty = e))),
+                    ]),
+                  ),
                 ]);
               }),
             ),
@@ -381,28 +394,27 @@ class _RigsHomeState extends State<RigsHome> {
               if (folded && feed.error == null) Padding(padding: const EdgeInsets.only(right: 8), child: HostActiveCount(host)),
               IconButton(
                 tooltip: 'Actions for ${host.name}',
-                visualDensity: VisualDensity.compact,
                 splashRadius: 16,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => showHostActions(context, host),
                 icon: Icon(Icons.more_horiz, size: 18, color: k.muted),
               ),
               IconButton(
                 tooltip: folded ? 'Unfold ${host.name}' : 'Fold ${host.name}',
-                visualDensity: VisualDensity.compact,
                 splashRadius: 16, // the hover circle stays on the chevron, off the count
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                // the chevron's button ends on the cards' right edge
+                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: () => fleet.toggleHost(host.id),
-                icon: AnimatedRotation(
-                    turns: folded ? 0 : 0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.chevron_right, size: 18, color: k.muted)),
+                icon: FoldChevron(!folded),
               ),
             ]),
           ),
         ),
-      if (feed.error != null && !folded)
-        Padding(
+      // Always in the list, so the cards' Reveal below keeps its place (and its State) when the host folds or unfolds; the
+      // row folds in and out with them.
+      Reveal(
+        open: feed.error != null && !folded,
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             Expanded(
@@ -411,8 +423,10 @@ class _RigsHomeState extends State<RigsHome> {
             TextButton(onPressed: feed.refresh, child: const Text('Retry')),
           ]),
         ),
-      if (!folded)
+      ),
+      Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final p in ordered) ..._project(context, host, p),
+      ])),
     ];
   }
 

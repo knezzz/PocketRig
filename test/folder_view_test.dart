@@ -66,13 +66,16 @@ void main() {
     expect(find.text('solo'), findsOneWidget);
     await tester.tap(find.byTooltip('bars showing all agents'));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
     expect(find.text('solo'), findsNothing);
     expect(find.byTooltip('bars collapsed'), findsOneWidget);
     await tester.tap(find.byTooltip('bars collapsed'));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
     expect(find.text('all-idle'), findsNothing, reason: 'the second view is active only');
     await tester.tap(find.byTooltip('bars showing active agents'));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
     expect(find.text('all-idle'), findsOneWidget, reason: 'the third is all');
     // No fold slot: the name sits 47dp in (touch: 16 inset, 6 fill inset, 16 icon, 9 gap); the chevron is at the row's right.
     expect(tester.getTopLeft(find.text('bars').first).dx - tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx, 47);

@@ -35,6 +35,11 @@ void main() {
     await _settle(tester);
     expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, homelab.id, reason: 'the active host\'s editor is beside the list');
     expect(find.text('Usage'), findsNothing, reason: 'the usage card is gone from a wide Settings');
+    expect(find.text('Settings'), findsNothing, reason: 'the editor has no overline over the host\'s name');
+    final host = tester.getRect(find.byKey(ValueKey(homelab.id)));
+    expect(host.left, 20, reason: 'the host rows start on the gutter');
+    expect(tester.getTopLeft(find.text('Hosts and settings')).dx, 20, reason: 'the title on the 20 gutter');
+    expect(host.height, greaterThanOrEqualTo(60), reason: 'a host row is a RowTile tall');
     await tester.tap(find.descendant(of: find.byKey(ValueKey(macbook.id)), matching: find.text(macbook.name)));
     await _settle(tester);
     expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, macbook.id, reason: 'selected, not pushed');
@@ -184,7 +189,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Permission requests'), 300, scrollable: _page);
     expect(find.text('Permission requests'), findsOneWidget);
     expect(find.text('From a notification you can allow once or deny. Always-allow stays in the app.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Remove host from this device…'), 300, scrollable: _page);
-    expect(find.text('Remove host from this device…'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Remove from list…'), 300, scrollable: _page);
+    expect(find.text('Remove from list…'), findsOneWidget);
   });
 }

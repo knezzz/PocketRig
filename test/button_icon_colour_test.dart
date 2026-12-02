@@ -14,10 +14,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: buildTheme(k, dark ? Brightness.dark : Brightness.light),
         home: Builder(
-          builder: (c) => Row(children: rigHeaderButtons(c, RigActionSet(onNew: () {}, onMessageAll: () {}, onRoom: () {}, onReminders: () {}))),
+          builder: (c) => Row(children: rigHeaderButtons(c, RigActionSet(onNew: () {}))),
         ),
       ));
-      for (final label in ['New', 'Message all', 'Room', 'Reminders']) {
+      for (final label in ['New']) {
         final button = find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
         final text = DefaultTextStyle.of(tester.element(find.text(label))).style.color;
         final icon = find.descendant(of: button, matching: find.byWidgetPredicate((w) => w is Icon || w is AppIcon));

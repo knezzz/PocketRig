@@ -58,8 +58,6 @@ class _RigSubLineState extends State<RigSubLine> {
   Widget build(BuildContext context) {
     final host = AppScope.of(context).active;
     final cwd = RigWithSeats(widget.rig, widget.seats).primaryCwd;
-    // Agents that are up, as the Rigs home tally and the tiles count them, so the line reads the same in every view.
-    final agents = widget.seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     final renamed = host?.rigNames[widget.rig.name] != null;
     final muted = headerSubLineStyle(context);
     return ValueListenableBuilder<GitStatus?>(
@@ -71,7 +69,6 @@ class _RigSubLineState extends State<RigSubLine> {
             _GitGroup(git)
           else if (cwd != null)
             WorktreeChip(worktreeName(cwd) ?? 'main'),
-          Text('$agents ${agents == 1 ? 'agent' : 'agents'}', style: muted),
           if (widget.rig.status != 'running') RigStatusLine(widget.rig),
         ]),
     );

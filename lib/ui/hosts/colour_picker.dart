@@ -9,7 +9,7 @@ import '../theme.dart';
 /// draws it. A bottom sheet on a phone, a 360dp dialog on the Mac. The colour picked, or null when cancelled.
 Future<Color?> pickCustomColour(BuildContext context, {required Color initial, required String hostName}) {
   final body = CustomColourPicker(initial: initial, hostName: hostName);
-  return showDialogOrSheet<Color>(context, child: body, maxWidth: 360);
+  return showDialogOrSheet<Color>(context, child: body);
 }
 
 /// "B4581E" for [c].

@@ -62,10 +62,9 @@ class _EnterConfirmsState extends State<EnterConfirms> {
         );
 }
 
-/// Asks before something that can't be undone, in a bottom sheet like the
-/// other sheets (with no [action] it just tells, with a close button). True
-/// only when [action] is tapped; [extra] sits under the
-/// body (a checkbox) and can rebuild itself through its setter.
+/// Asks before something that can't be undone: the Mac's 520 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
+/// no [action] it just tells, with a close button). True only when [action] is tapped (or Enter, after [EnterConfirms.enterDelay]);
+/// Escape, the barrier and a swipe are Cancel. [extra] sits under the body (a checkbox) and can rebuild itself through its setter.
 Future<bool> confirmSheet(
   BuildContext context, {
   required String title,
@@ -75,11 +74,10 @@ Future<bool> confirmSheet(
   bool destructive = true,
   Widget Function(BuildContext, StateSetter)? extra,
 }) async =>
-    await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
+    await showDialogOrSheet<bool>(
+      context,
+      dialogTop: 20,
+      child: StatefulBuilder(
         builder: (ctx, setSheet) => EnterConfirms(
           onEnter: () => Navigator.pop(ctx, action != null),
           child: SafeArea(
@@ -113,12 +111,11 @@ Future<bool> confirmSheet(
     false;
 
 /// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a square
-/// Dialog at most [maxWidth] (and [maxHeight]) wide, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
+/// Dialog [kDialogWidth] wide, at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
 /// and keeps clear of the notch. [fullHeight] makes the sheet as tall as it can be (a browser); the Mac's dialog keeps [maxHeight].
 Future<T?> showDialogOrSheet<T>(
   BuildContext context, {
   required Widget child,
-  double maxWidth = 560,
   double? maxHeight,
   double dialogTop = 0,
   bool fullHeight = false,
@@ -130,7 +127,7 @@ Future<T?> showDialogOrSheet<T>(
         shape: const RoundedRectangleBorder(),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight ?? double.infinity),
+          constraints: BoxConstraints(maxWidth: kDialogWidth, maxHeight: maxHeight ?? double.infinity),
           child: dialogTop == 0 ? child : Padding(padding: EdgeInsets.only(top: dialogTop), child: child),
         ),
       ),
@@ -224,9 +221,9 @@ class PageHeader extends StatelessWidget {
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     return LayoutBuilder(builder: (context, box) {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
-      // sit on the body's edges; narrower, the header is as it always was.
-      final wide = inColumn && box.maxWidth > pageColumnWidth;
-      final side = wide ? 0.0 : (large ? 20.0 : 12.0);
+      // sit on the body's edges; narrower, the same 20.
+      final wide = inColumn && !isDesktop && box.maxWidth > pageColumnWidth;
+      final side = wide ? 0.0 : 20.0;
       return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide);
     });
   }
@@ -298,12 +295,14 @@ class PageHeader extends StatelessWidget {
                   ]),
                 ),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
-                ...actions,
+                for (final (i, a) in actions.indexed)
+                  // An icon button's glyph sits 12 inside its 48 tap box: the last one is moved out so the glyph, not the box, ends on the gutter.
+                  i == actions.length - 1 && a is IconButton ? Transform.translate(offset: const Offset(12, 0), child: a) : a,
               ]),
             ),
             if (bottom != null) ...[
-              SizedBox(height: large ? 12 : 14),
-              Padding(padding: EdgeInsets.symmetric(horizontal: large || wide ? 0 : 8), child: bottom!),
+              const SizedBox(height: 12),
+              bottom!,
             ],
           ]),
           ),
@@ -389,7 +388,7 @@ class Segmented<T> extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: tap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motionOf(context, kMotionFlip),
             curve: kEaseOut,
             height: compact ? 30 : 34,
             padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
@@ -423,9 +422,15 @@ class SectionLabel extends StatelessWidget {
   final Widget? trailing;
   final Widget? leading;
   final double? height;
+
+  /// Every section header row is at least this tall, with a link or not: a link in it can then be tapped 32dp high (its tap area
+  /// reaches past its text, but never past the row it sits in). The text is centred in it, so the 8dp that used to sit under the
+  /// label is now the row's own, and the gap above a header is 8 bigger than it was.
+  static const minHeight = 32.0;
+
   @override
   Widget build(BuildContext context) {
-    final row = Row(crossAxisAlignment: height == null && trailing == null ? CrossAxisAlignment.end : CrossAxisAlignment.center, children: [
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (leading != null) ...[leading!, const SizedBox(width: 8)],
       Expanded(
         child: Semantics(
@@ -433,9 +438,11 @@ class SectionLabel extends StatelessWidget {
           child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
         ),
       ),
-      if (trailing != null) trailing!,
+      if (trailing != null) ...[const SizedBox(width: 8), trailing!],
     ]);
-    return Padding(padding: const EdgeInsets.only(bottom: 10), child: height == null ? row : SizedBox(height: height, child: row));
+    return height == null
+        ? ConstrainedBox(constraints: const BoxConstraints(minHeight: minHeight), child: row)
+        : Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(height: height, child: row));
   }
 }
 
@@ -606,12 +613,12 @@ class KillBar extends StatelessWidget {
 /// buttons pinned at the bottom. A null action disables its row. The pick runs after the sheet has closed, and only
 /// if [context] is still mounted.
 Future<void> showActionSheet(BuildContext context, String? title, List<(IconData, String, String?, VoidCallback?)> items,
-    {List<(String, IconData, VoidCallback)> danger = const []}) async {
+    {List<(String, IconData, VoidCallback)> danger = const [], Listenable? closeWhen}) async {
   final pick = await showModalBottomSheet<VoidCallback>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (ctx) => SingleChildScrollView(
+    builder: (ctx) => _CloseWhen(closeWhen, child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (title != null)
         Padding(
@@ -630,11 +637,41 @@ Future<void> showActionSheet(BuildContext context, String? title, List<(IconData
         const SafeArea(top: false, child: SizedBox.shrink())
       else
         KillBar([for (final (label, icon, action) in danger) (label, icon, () => Navigator.pop(ctx, action))]),
-    ])),
+    ]))),
   );
   // The screen may have gone while the sheet was open: then the row has nothing to act on.
   if (!context.mounted) return;
   pick?.call();
+}
+
+/// Closes the sheet it is in (answering nothing) when [listenable] fires: a menu that belongs to a card goes with its ask.
+class _CloseWhen extends StatefulWidget {
+  const _CloseWhen(this.listenable, {required this.child});
+  final Listenable? listenable;
+  final Widget child;
+  @override
+  State<_CloseWhen> createState() => _CloseWhenState();
+}
+
+class _CloseWhenState extends State<_CloseWhen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable?.addListener(_close);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable?.removeListener(_close);
+    super.dispose();
+  }
+
+  void _close() {
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Rows inside one hairline card, separated by lighter rules.
@@ -665,7 +702,7 @@ class BorderedList extends StatelessWidget {
         if (header != null)
           stripHeader
               ? Container(
-                  color: k.headerFill, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: header)
+                  color: k.headerFill, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: header)
               : header!,
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0 || (header != null && stripHeader)) Divider(color: k.divider),
@@ -678,7 +715,7 @@ class BorderedList extends StatelessWidget {
 
 /// A plain hairline card.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.onTap, this.borderColor});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.borderColor});
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
@@ -959,7 +996,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
-    const pad = EdgeInsets.symmetric(horizontal: 14);
+    const pad = EdgeInsets.symmetric(horizontal: 12);
     final text = Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600));
     return filled
         ? FilledButton(
@@ -1005,7 +1042,7 @@ class RowTile extends StatelessWidget {
     this.openLabel,
     this.arrow = false,
     this.reserveFold = false,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
   }) : assert(title != null || child != null);
   final Widget? leading;
   final String? title;
@@ -1303,7 +1340,7 @@ class AgentRow extends StatelessWidget {
             Expanded(
               child: RowTile(
                 minHeight: 56,
-                padding: EdgeInsets.fromLTRB(14 + indent, 8, 4, 8),
+                padding: EdgeInsets.fromLTRB(12 + indent, 8, 4, 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1322,7 +1359,7 @@ class AgentRow extends StatelessWidget {
                         if (action != null) action!,
                         if (meter != null) meter,
                         if (expanded != null) Padding(
-                          padding: const EdgeInsets.only(left: 8, right: 10),
+                          padding: const EdgeInsets.only(left: 8, right: 12), // 4 + 12: the glyph ends 16 in, as a RowTile's
                           child: Icon(expanded! ? Icons.expand_less : Icons.expand_more, size: 18, color: k.muted),
                         ),
                       ]),
@@ -1431,21 +1468,23 @@ class Chevron extends StatelessWidget {
 /// The › on a row is this wide and ends this far from the row's right edge, whatever the row's own padding: every
 /// › on a screen forms one straight column.
 const double tileArrowWidth = 18;
-const double tileArrowInset = 8;
+const double tileArrowInset = 16;
 
 /// The fold chevron's smallest and largest side. Change here to resize every [OpenTile] chevron.
 const double tileFoldMin = 44;
 const double tileFoldMax = 56;
 
-/// The chevron that turns a quarter when [open].
+/// The chevron that turns a quarter when [open], or to [turns] when a fold has more than two states (the sidebar's rig fold).
+/// The one fold chevron: [kMotion] on [kEaseOut], none with reduced motion.
 class FoldChevron extends StatelessWidget {
-  const FoldChevron(this.open, {super.key, this.size = 18});
+  const FoldChevron(this.open, {super.key, this.size = 18, this.turns});
   final bool open;
   final double size;
+  final double? turns;
   @override
   Widget build(BuildContext context) => AnimatedRotation(
-        turns: open ? 0.25 : 0,
-        duration: const Duration(milliseconds: 180),
+        turns: turns ?? (open ? 0.25 : 0),
+        duration: motionOf(context),
         curve: kEaseOut,
         child: Icon(Icons.chevron_right, size: size, color: Tokens.of(context).muted),
       );
@@ -1654,11 +1693,10 @@ Future<String?> inputSheet(
   bool code = false,
   TextCapitalization capitalization = TextCapitalization.none,
 }) =>
-    showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _InputSheet(title, initial, hint, helper, action, cancel, lines, code, capitalization),
+    showDialogOrSheet<String>(
+      context,
+      dialogTop: 20,
+      child: _InputSheet(title, initial, hint, helper, action, cancel, lines, code, capitalization),
     );
 
 class _InputSheet extends StatefulWidget {

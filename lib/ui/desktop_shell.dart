@@ -23,7 +23,7 @@ import 'project_actions.dart' show openShell, removeFolder, showProjectActions, 
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -38,6 +38,7 @@ import 'shells_screen.dart';
 import 'host_color.dart';
 import 'status_shape.dart';
 import 'subagent_open.dart';
+import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import '../data/usage_rings.dart' show usageNow;
@@ -379,10 +380,14 @@ class _AppShellState extends State<AppShell> {
           drawerEnableOpenDragGesture: !_history.canGoBack,
           body: Stack(children: [
             Row(children: [
-            if (wide && !_collapsed) ...[
-              SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
-              VerticalDivider(width: 1, color: k.border),
-            ],
+            Reveal(
+              open: wide && !_collapsed,
+              axis: Axis.horizontal,
+              child: Row(children: [
+                SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
+                VerticalDivider(width: 1, color: k.border),
+              ]),
+            ),
             Expanded(
               // The menu button for the panel's root screen: opens the drawer, or unfolds the sidebar.
               child: wide && !_collapsed
@@ -812,8 +817,8 @@ class _HostSection extends StatelessWidget {
               ),
             ),
           ),
-          if (!folded) ..._usageRows(context, host),
-          if (!folded) ...[
+          Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ..._usageRows(context, host),
           if (projects.isEmpty)
             _Row(
                 label: feed.error != null ? 'Can\'t load projects.' : feed.loaded ? 'No projects yet.' : 'Loading…',
@@ -840,10 +845,30 @@ class _HostSection extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 80),
                     child: Text('host offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted))),
             onTap: feed.error != null ? null : onAdd),
-          ],
+          ])),
         ]);
       },
     );
+  }
+}
+
+/// A project's rows in a [Reveal] that opens unless [view] is collapsed. [builder] gets the view to list: the last open one while the
+/// rows fold away, since a collapsed view lists nothing.
+class _KeptView extends StatefulWidget {
+  const _KeptView({required this.view, required this.builder});
+  final RigView view;
+  final Widget Function(RigView shown) builder;
+  @override
+  State<_KeptView> createState() => _KeptViewState();
+}
+
+class _KeptViewState extends State<_KeptView> {
+  RigView _shown = RigView.all;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.view != RigView.collapsed) _shown = widget.view;
+    return Reveal(open: widget.view != RigView.collapsed, child: widget.builder(_shown));
   }
 }
 
@@ -946,10 +971,15 @@ class _ProjectGroup extends StatelessWidget {
         onMore: more,
         moreButton: false,
       ),
-      if (hasKids && view != RigView.collapsed)
-        for (final g in groups)
-          ..._worktreeLevel(context, g, view, rigActive, isLooseActive, anyActive),
-      if (hasKids && view == RigView.active && !anyActive) _noActive(context, 1),
+      if (hasKids)
+        // The rows fold and unfold in Reveal; folding away they keep the view they had (collapsed itself lists nothing).
+        _KeptView(
+          view: view,
+          builder: (shown) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final g in groups) ..._worktreeLevel(context, g, shown, rigActive, isLooseActive, anyActive),
+            if (shown == RigView.active && !anyActive) _noActive(context, 1),
+          ]),
+        ),
     ]);
   }
 
@@ -1500,10 +1530,9 @@ class _Row extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(kRadius),
                                           onTap: onFold,
                                           child: Center(
-                                            child: AnimatedRotation(
-                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }, // right, slanted (active only), down
-                                                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-                                                child: Icon(Icons.chevron_right, size: 16, color: k.muted)),
+                                            child: FoldChevron(view! != RigView.collapsed,
+                                                size: 16,
+                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
                                           ),
                                         ),
                                       ),

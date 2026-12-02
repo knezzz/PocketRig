@@ -88,7 +88,7 @@ class AgentHeader extends StatelessWidget {
       color: k.ground,
       child: Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(12, (showBack ? 4 : 0) + topGap, 12, showBack ? 8 : 4),
+        padding: EdgeInsets.fromLTRB(20, (showBack ? 4 : 0) + topGap, 20, showBack ? 8 : 4),
         child: SafeArea(
           top: showBack,
           bottom: false,

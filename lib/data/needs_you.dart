@@ -39,26 +39,33 @@ class NeedsYouItem {
   }
 }
 
+/// The rig an asker's session names: after the FIRST '@' (a rig's name may hold one; pod and member may not). Null with no '@'.
+String? askerRig(String? asker) => asker != null && asker.contains('@') ? asker.substring(asker.indexOf('@') + 1) : null;
+
 /// Whether the seat that asked has positively ended (the daemon recorded its session exited or superseded). Never from the rig's
 /// status (a rollup: a rig whose seats are all detached reads stopped) and never from a stop flag: hiding a live ask is the worse
-/// failure. An asker whose rig the feed doesn't list is a deleted rig: hidden, but only once [rigsLoaded] (the host's rig list
-/// has been read and is current: never while a feed is empty, loading, failed or reconnecting). An asker with no '@', or one that
-/// names the kernel or host (a person's address), is not a rig's seat and stays.
+/// failure. [rig] is the asker's rig, among the listed rigs or the archived ones (an archived rig's seats can be alive). An asker
+/// whose rig is in neither is a deleted rig: hidden, but only once [rigsLoaded] (both lists read and current: never while a feed
+/// is empty, loading, failed or reconnecting). An asker with no '@', or one at kernel or host (a person's address), stays.
 bool askerStopped(AttentionItem i, RigWithSeats? rig, {bool rigsLoaded = false}) {
   if (rig != null) return rig.seats.any((s) => s.sessionName == i.asker && s.ended);
-  final name = i.asker?.contains('@') == true ? i.asker!.split('@').last : null;
+  final name = askerRig(i.asker);
   return rigsLoaded && name != null && name.isNotEmpty && name != 'kernel' && name != 'host';
 }
 
-/// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them.
+/// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them. [archived] are the
+/// archived rigs: they only say an asker's rig still exists (their seats never get a card here).
 List<NeedsYouItem> needsYouList(
     Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose, Iterable<AttentionItem> attention,
-    {bool rigsLoaded = false}) {
+    {bool rigsLoaded = false, Iterable<RigWithSeats> archived = const []}) {
   RigWithSeats? named(AttentionItem i) {
-    final asker = i.asker;
-    if (asker == null || !asker.contains('@')) return null;
-    final name = asker.split('@').last;
-    return rigs.where((r) => r.rig.name == name).firstOrNull;
+    final name = askerRig(i.asker);
+    return name == null ? null : rigs.where((r) => r.rig.name == name).firstOrNull;
+  }
+
+  RigWithSeats? archivedNamed(AttentionItem i) {
+    final name = askerRig(i.asker);
+    return name == null ? null : archived.where((r) => r.rig.name == name).firstOrNull;
   }
 
   return [
@@ -68,7 +75,7 @@ List<NeedsYouItem> needsYouList(
     for (final a in loose)
       if (a.waiting) NeedsYouItem.loose(a),
     for (final i in attention)
-      if (i.kind == 'action' && !askerStopped(i, named(i), rigsLoaded: rigsLoaded)) NeedsYouItem.action(i, named(i)),
+      if (i.kind == 'action' && !askerStopped(i, named(i) ?? archivedNamed(i), rigsLoaded: rigsLoaded)) NeedsYouItem.action(i, named(i)),
   ];
 }
 
@@ -83,7 +90,7 @@ List<NeedsYouItem> needsYouList(
       for (final s in r.seats)
         if (s.sessionName == asker) (r.rig.name, s)
   ].firstOrNull;
-  return found ?? (asker.contains('@') ? asker.split('@').last : '', Seat(rigId: '', logicalId: asker.split('@').first, sessionName: asker));
+  return found ?? (askerRig(asker) ?? '', Seat(rigId: '', logicalId: asker.split('@').first, sessionName: asker));
 }
 
 /// The exact command, file or address a tool call wants; null when it has none.

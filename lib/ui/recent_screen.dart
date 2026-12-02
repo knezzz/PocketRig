@@ -9,7 +9,7 @@ import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, attentionTarget;
+import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -442,7 +442,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Widget _attentionCard(HostFeed f, AttentionItem i, bool many) {
     final k = Tokens.of(context);
     final role = i.asker?.split('@').first;
-    final rigName = i.asker != null && i.asker!.contains('@') ? i.asker!.split('@').last : null;
+    final rigName = askerRig(i.asker);
     final where = [
       [if (rigName != null) rigName, if (i.projectRoot case final root?) folderName(root)].join(' › '),
       if (many) f.host.name,

@@ -170,6 +170,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('archived rigs: a live seat keeps its ask, an exited one hides, and an unreadable archive stops the hiding',
+      (tester) async {
+    final store = await installFakes();
+    Map<String, Object?> rig(String id, String name) =>
+        {'rigId': id, 'name': name, 'rigName': name, 'nodeCount': 1, 'runningCount': 0, 'attentionCount': 0, 'status': 'stopped'};
+    Map<String, Object?> node(String id, String name, String status) => {
+          'rigId': id,
+          'rigName': name,
+          'logicalId': 'core.lead',
+          'canonicalSessionName': 'lead@$name',
+          'runtime': 'claude-code',
+          'sessionStatus': status,
+        };
+    archivedFake = [rig('r-live', 'live-archived'), rig('r-dead', 'dead-archived')];
+    archivedNodes = {
+      'r-live': [node('r-live', 'live-archived', 'running')],
+      'r-dead': [node('r-dead', 'dead-archived', 'exited')],
+    };
+    extraAttention = [
+      for (final n in ['live-archived', 'dead-archived', 'deleted-rig'])
+        {'id': n, 'kind': 'action', 'summary': 'From $n', 'asker': 'lead@$n'},
+    ];
+    final feed = fleet.feedFor(homelab);
+    Set<String> asks() => {for (final i in feed.needsYouItems) if (i.action != null) i.action!.id};
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: phone(store, const AppShell()))));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asks(), contains('live-archived'), reason: 'an archived rig with a live waiting seat keeps its ask');
+    expect(asks(), isNot(contains('dead-archived')), reason: 'its seat has exited');
+    expect(asks(), isNot(contains('deleted-rig')), reason: 'in neither list');
+
+    archivedFake = null; // the archive cannot be read: the feed is not settled
+    await feed.refresh();
+    expect(feed.rigsSettled, isFalse);
+    expect(asks(), containsAll(['live-archived', 'dead-archived', 'deleted-rig']), reason: 'nothing vanishes');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
 
 /// A sidebar bar, by its tooltip (name and the states under it): the same words its screen-reader label has.

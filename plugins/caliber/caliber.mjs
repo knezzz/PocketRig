@@ -260,7 +260,7 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .card>.row .more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}
 .card>.row .col{min-width:0;padding:8px 12px 10px;border-top:1px solid var(--divider)}
 .card>.row .col .sub{min-height:28px;padding:0;border:0}.card>.row .col .sub::before,.card>.row .col .sub::after{display:none}
-.card>.row .col .sub .k{min-width:0}.card>.row .col .sub.e .v{padding:0}
+.card>.row .col .sub .k{min-width:0}.card>.row .col .sub.pr{flex-wrap:wrap;row-gap:2px;padding:2px 0}.card>.row .col .sub.pr .v{overflow:visible;flex-wrap:wrap;white-space:normal}.card>.row .col .sub.e .v{padding:0}
 .card>.row .crit{border:0;margin:0}.card>.row .crit>summary{height:auto;padding-bottom:6px;pointer-events:none}.card>.row .crit>summary::after{display:none}.card>.row .crit>summary b{font-size:15px}
 .card>.row .gsec{display:none}
 .card>.row .col h3{display:flex;justify-content:space-between;margin:0 0 6px;font:600 10.5px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}

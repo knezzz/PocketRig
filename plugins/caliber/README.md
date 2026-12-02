@@ -1,4 +1,4 @@
-# Caliber plugin (v18)
+# Caliber plugin (v23)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -7,20 +7,30 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   implemented, deployed, verified) when the server data is there, else per spec status (draft, in review, approved; an
   unknown status gets its own); empty sections are left out. Each section head is a mono-caps strip with its count at the
   right edge. Within a section: running rig first, then open PR, then title.
-- **One row per spec:** fold chevron, title, under it key, version and open comments (accent), status pill (approved green
-  outline, in review ink outline, draft filled), delivery bar with "2/5" (title attribute: delivery is the whole spec's),
-  score with a red "N violated" (amber "2 missing · 1 unclear" when none is violated; green rows show the score), and the rig and PR at the right edge; empty cells stay blank. At a container width of 820px or more (720 was too tight for the score column) it is a table
-  with a mono column head; narrower it is two lines plus a work line, the state text moves onto the meta line ("pop-ups v3 · 3 comments · 3 violated") because the score column is gone. The whole row opens the spec in Caliber (the title's
-  link is stretched over the row); the chevron only folds it. Briefs and plans are the same row without a fold.
+- **One row per spec (the Outline row, 44px, two lines):** fold chevron, a type badge (PRD, Tech spec, Plan, Brief; shape, glyph and
+  word, colour is kept for state), the title, then key, version and open comments (accent; hidden under 560px). Line two is
+  the plain sentence: "3 not met · 2 missing · 1 unclear · 12 of 18 met", "All 9 criteria met", or "Not checked yet. No pull
+  request has been checked against this spec." (Caliber's coverage when it has counted, else the checks' verdicts). At the
+  right: the Progress meter (5 steps and the word: Not started, In progress, Implemented, Deployed, Verified; the "n/5" is
+  in the title), the Criteria meter (a stacked bar over the criteria and "N/M met", or "Not checked") and the status pill
+  (approved green outline, in review ink outline, draft filled). Under 560px the row is badge, title and pill, then the
+  sentence across the width. The rig, when one runs on a matching branch, ends line two at 560px or more. The whole row
+  opens the spec in Caliber (the title's link is stretched over the row); the chevron only folds it. Briefs, plans and tech
+  specs with no PRD are the same row without a fold (key and comments on line two).
 - **Wash:** a row (and its unfolded body) is washed by its check, like a terminal by its state: the state colour at 8% over
   the ground; red when any AC is violated, amber when any is missing or unclear, green when all are met, plain when
   stale verdicts still tint. A row with no usable check is washed by its delivery instead: not started plain, in progress amber, implemented and deployed blue, verified green (the check always wins when there is one). On a wash the small accent, red and green text takes
   a stronger step so it stays at 4.5:1 or more.
-- **Unfolded:** TECH, WORK and CHECK rows from one left edge, hairlines only: tech doc and its status, per branch the
-  branch (first, never wraps), age and PR (the rig is in the row above), the PR's check label ("Checked", same wording as the rig
-  screen) with the Caliber link, then only the non-zero counts and the score ("24 met · 3 violated · 2 missing · 1 unclear ·
-  score 75"; "independent" is said, "reported" is the default and left out); the acceptance criteria are the last fold. Rig and agent screens: the one matched PRD is the same row, unfolded,
-  with no border and no "Matched on" line (the Branch link and the WORK row say it). Page edge gutter 20px. Page head: title at the left, Project and Branch links at the right.
+- **Unfolded (project tab):** children as 34px rows with a rail at the left: Tech spec (badge, title, comments, pill), Plan
+  (under its tech spec), the branch's Work and Check rows, then one row per PR from Caliber's deliverable (not repeated where
+  a Work row shows it): the PR chip, its check label, the merged date. A PR chip is the link to GitHub and **Caliber's own
+  state word** beside it (open green, merged blue, closed red, any other string as sent, grey, cut past 12 characters; no draft
+  or CI runs, they are not in the data). "No tech spec or plan yet" and "No pull requests yet" when there is none. Then the
+  criteria block: "Criteria: 12 of 18 met" with the stacked bar, the check's source line, the tiles grouped by the spec's
+  sections, and a legend (a key square, the count and the word per state present, "No PR covers these yet", and the corner note).
+  Rig and agent screens: the one matched PRD is a **card** (the same header), its body three columns from 820px (Documents,
+  Pull requests with the count, Criteria) and stacked below. Page edge gutter 20px. Page head: title at the left, Project and
+  Branch links at the right.
 - **ACs** are a wrapping grid of square tiles (just the number, file order; folded on the project screen, open on the rig
   and agent screens). Each AC has three separate states, shown side by side and never merged: its **verdict** (tile colour),
   its **comments** (corner marker) and the **spec level** (row: status incl. superseded/archived, "v5, approved v4"
@@ -30,13 +40,13 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   spec"), `other_repository`, `not_applicable` (nothing per AC) and `not_linked` are not. Colours: met green (an AC in the spec
   that is neither in `unmet` nor `elsewhere`, and only when the check judged every AC: Caliber names the unmet ones only, so
   after a check of 2 of 76 the other 74 are plain "not checked", not green), violated red, missing grey with a red outline, unclear amber hatch, elsewhere
-  blue ("in another PR"), unknown plain. Counts line (with elsewhere, score and reported/independent), "Out of scope" summaries
+  blue ("in another PR"), unknown plain. The block's captions ("Counted over N checks", "Checked independently"), "Out of scope" summaries
   (never paths), and a note when the verdicts are for an older head ("from <sha7>, branch moved on"; colours kept). Without
   usable verdicts, an AC named by an open conformance finding is outlined red dashed ("probably violated, worked out from
   findings"); everything else is plain. Delivery never colours a tile. The legend names the source and only the colours
   present. Every view uses every check that counts toward the PRD: its deliverable's PRs (`get_deliverable`, merged ones
   too, whose branches are usually gone), plus on the rig and agent screens their branch's own check (first), and on the
-  project screen local branches not among them. So an AC has the same colour on the project row (mini strip and grid), the
+  project screen local branches not among them. So an AC has the same colour on the project row (criteria bar and tiles), the
   rig and agent screens, the sheet and the reading view (which takes it from the page's tiles, or, on a page without
   grids, asks the plugin to work it out the same way: `act doc` with `checks`).
   A check counts when its `spec_key` (or the reply's `spec_set.key`) is the PRD or one of its tech specs and plans: Caliber
@@ -51,7 +61,8 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   ("changed since checked"), because the version the code was checked against is not known.
   Comments: `list_comments(state="all")` once per PRD; an AC with open criterion threads gets a corner marker (count when more than
   1; grey when all are outdated), "resolved only" shows nothing on the tile and "+n resolved" in the sheet. A tile's tooltip is
-  `AC-n · state · comments · start of the text`; a tap opens a bottom sheet (Close, backdrop or Escape) with the state, Caliber's
+  `AC-n · state · comments · start of the text`; hovering a tile (or the first tap on touch, a second tap opens the sheet) shows a popover
+  from the page's own embedded data (state word, the text, comments, the check's note; "Tap for details" on a compact page); a click opens a bottom sheet (Close, backdrop or Escape) with the state, Caliber's
   note, the full text with sub-items, open finding titles, and the open threads' comments (author, date, body capped at 1500
   characters, "(outdated)" marked). Bodies are data from Caliber, only ever set as text from an escaped JSON blob.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the

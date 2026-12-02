@@ -455,13 +455,15 @@ class _TileState extends State<_Tile> {
     return PanelPreviewHost(seat: widget.big ? widget.seat : null, focus: _focus, child: Listener(
       onPointerDown: _down,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Status.of(widget.seat.state).termBg(k),
-          border: Border.all(
-              color: Status.of(widget.seat.state).edge(k) ?? (widget.focused ? k.ink : k.border),
-              width: widget.focused ? 2 : 1),
-        ),
-        // Square corners: the rough terminal look.
+        decoration: BoxDecoration(color: Status.of(widget.seat.state).termBg(k)),
+        // The border is drawn over the content (a chat tile's ground would hide it otherwise: the terminal is transparent, the chat is
+        // not), square corners: the rough terminal look.
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border.all(
+                color: Status.of(widget.seat.state).edge(k) ?? (widget.focused ? k.ink : k.border), width: widget.focused ? 2 : 1),
+          ),
         child: ClipRect(
           child: Column(children: [
             if (!widget.big) _bar(context),
@@ -499,6 +501,7 @@ class _TileState extends State<_Tile> {
               ),
             ),
           ]),
+        ),
         ),
       ),
       ));

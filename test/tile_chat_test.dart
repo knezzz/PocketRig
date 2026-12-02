@@ -1,5 +1,8 @@
 import 'package:desktop_drop/desktop_drop.dart' show DropTarget;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
@@ -165,6 +168,44 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final box = find.ancestor(of: find.byType(ChatPage), matching: find.byType(ColoredBox)).first;
       expect(tester.widget<ColoredBox>(box).color, k.ground, reason: 'the chat sits on the page ground, so the theme\'s ink reads on it');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('a needs-you chat tile\'s state border shows on all four edges (${dark ? 'dark' : 'light'}), not only where the chat does not cover it', (tester) async {
+      final store = await installFakes();
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      tileViewsFile = () async => null;
+      tileViews.value = const {};
+      debugOpenTerminal = (h, t) async => FakeTerminal('view');
+      final rig = rigFromFixture('r-conveyor');
+      final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+      await tester.binding.setSurfaceSize(const Size(1400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final k = dark ? Tokens.dark : Tokens.light;
+      await tester.pumpWidget(RepaintBoundary(
+          key: const ValueKey('shot'), child: MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark, width: 1400, height: 900))));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Chat').first); // lead: it needs you
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final border = find.ancestor(of: find.byType(ChatPage), matching: find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground)).first;
+      final r = tester.getRect(border);
+      final image = (await tester.runAsync(() async {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('shot')));
+        return boundary.toImage();
+      }))!;
+      final bytes = (await tester.runAsync(() => image.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
+      int at(double x, double y) => (bytes.getUint32((y.toInt() * image.width + x.toInt()) * 4) >> 8) & 0xFFFFFF; // RGB
+      final accent = k.accent.toARGB32() & 0xFFFFFF;
+      final mid = r.center;
+      expect(at(r.left + 0.5, mid.dy), accent, reason: 'left edge');
+      expect(at(r.right - 1.5, mid.dy), accent, reason: 'right edge');
+      expect(at(mid.dx, r.top + 0.5), accent, reason: 'top edge');
+      expect(at(mid.dx, r.bottom - 1.5), accent, reason: 'bottom edge');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     });

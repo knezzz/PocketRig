@@ -10,6 +10,7 @@ import 'package:pocket_rig/ui/chat/composer.dart' show Composer;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
 import 'package:pocket_rig/ui/tile_views.dart';
+import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/tiles_screen.dart';
 import 'package:xterm/xterm.dart';
 
@@ -143,6 +144,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('a chat tile\'s body is the page ground, not the terminal\'s dark background (${dark ? 'dark' : 'light'}): readable text', (tester) async {
+      final store = await installFakes();
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      tileViewsFile = () async => null;
+      tileViews.value = const {};
+      debugOpenTerminal = (h, t) async => FakeTerminal('view');
+      final rig = rigFromFixture('r-conveyor');
+      final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+      await tester.binding.setSurfaceSize(const Size(1400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final k = dark ? Tokens.dark : Tokens.light;
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark)));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Chat').first);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final box = find.ancestor(of: find.byType(ChatPage), matching: find.byType(ColoredBox)).first;
+      expect(tester.widget<ColoredBox>(box).color, k.ground, reason: 'the chat sits on the page ground, so the theme\'s ink reads on it');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 
   testWidgets('a file dropped on a chat tile reaches only the chat: its hidden terminal\'s drop target is off; a terminal tile still takes drops', (tester) async {
     await open(tester);

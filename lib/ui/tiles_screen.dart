@@ -479,14 +479,19 @@ class _TileState extends State<_Tile> {
                     // Offstage leaves on: a file dropped on a chat tile would be pasted into the agent's input unseen).
                     Positioned.fill(child: TickerMode(enabled: !chat, child: ExcludeFocus(excluding: chat, child: Offstage(offstage: chat, child: _terminalBody(context))))),
                     if (chat)
+                      // The page ground, not the terminal's dark one: the chat's ink text is the theme's (light ink on 22,22,22 was 1.4:1).
+                      // The state colour stays on the tile's border.
                       Positioned.fill(
-                        child: ChatPage(
+                        child: ColoredBox(
+                          color: Tokens.of(context).ground,
+                          child: ChatPage(
                           key: ValueKey('tile-chat-${widget.seat.logicalId}'),
                           rigName: widget.rigName,
                           seat: widget.seat,
                           embedded: true,
                           // Small tiles are the reply box alone; the pickers come when the tile is enlarged.
                           pickers: widget.big,
+                        ),
                         ),
                       ),
                   ]);

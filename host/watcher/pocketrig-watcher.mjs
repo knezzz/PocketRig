@@ -296,7 +296,9 @@ export async function attentionAsker(item, get) {
 /** An open item from /api/attention: a question or work blocked on you. */
 export function attentionMessage(cfg, item, seq = askSeq('item', item.id)) {
   const asker = item.asker || '';
-  const [role, rigName] = asker.includes('@') ? asker.split('@') : [asker || null, null];
+  // Cut at the first '@': a rig's name may hold one (pod and member may not).
+  const at = asker.indexOf('@');
+  const [role, rigName] = at >= 0 ? [asker.slice(0, at), asker.slice(at + 1)] : [asker || null, null];
   const project = item.project && item.project.root ? item.project.root.split('/').filter(Boolean).pop() : null;
   const where = contextPath(cfg, { project, rigName, role });
   const blocked = !item.answer || item.answer.verb === 'resolve';

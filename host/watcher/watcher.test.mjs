@@ -668,4 +668,8 @@ test('an ask whose seat stopped waiting is dismissed once; one still waiting is 
 test('asks carry the rig for the phone to group by', () => {
   assert.equal(seatMessage(cfg(), lead).rig, 'conveyor');
   assert.equal(attentionMessage(cfg(), { id: 'i1', asker: 'lead@conveyor', summary: 's', answer: { verb: 'reply' } }).rig, 'conveyor');
+  // A rig's name may hold an '@': the rig is everything after the first one.
+  const odd = attentionMessage(cfg(), { id: 'i2', asker: 'lead@a@b', summary: 's', answer: { verb: 'reply' } });
+  assert.equal(odd.rig, 'a@b');
+  assert.match(odd.title, /^lead /);
 });

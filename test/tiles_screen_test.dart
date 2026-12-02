@@ -442,8 +442,8 @@ void main() {
     final rig = rigFromFixture('r-conveyor');
     final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
     // 1400 and 700: wide tiles; 380 and 330: tiles of about 180 and 155 px (the three-column case), where the toggle and the % make way for the ⋯.
-    // The rig header's subline overflows at these narrow windows (a separate, older matter): overflow reports are not this test's. A bar
-    // that overflowed would push the ⋯ past the tile's edge, which the expectations below catch.
+    // The page header's title row (kit.dart) still overflows at these narrow windows (a separate matter): overflow reports are not this
+    // test's. A bar that overflowed would push the ⋯ past the tile's edge, which the expectations below catch.
     final onError = FlutterError.onError;
     FlutterError.onError = (d) {
       if (!d.toString().contains('RenderFlex overflowed')) onError?.call(d);

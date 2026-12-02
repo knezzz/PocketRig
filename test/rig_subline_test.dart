@@ -54,6 +54,19 @@ void main() {
     expect(find.textContaining('gh'), findsNothing);
   });
 
+  testWidgets('narrow windows: the line shortens (ellipsis) and never overflows, on a phone width too', (tester) async {
+    final long = gitOutput.replaceAll('feat/409-retry', 'feature/409-retry-the-sync-after-reconnect-with-a-long-name');
+    for (final width in [560.0, 400.0, 330.0, 290.0, 240.0, 200.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 700));
+      await open(tester, git: long.replaceFirst('"status":"IN_PROGRESS","conclusion":""', '"status":"COMPLETED","conclusion":"FAILURE"'));
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width wide');
+      expect(find.text('PR #42'), findsOneWidget, reason: 'the PR stays whole at $width');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
+
   testWidgets('a draft PR says draft in the muted colour', (tester) async {
     await open(tester, git: gitOutput.replaceFirst('"state":"OPEN"', '"state":"OPEN","isDraft":true'));
     expect(find.text('draft'), findsOneWidget);

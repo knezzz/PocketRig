@@ -17,32 +17,32 @@ void main() {
     return (resizes, terminal, l);
   }
 
-  test('many size changes in a row (an animation) send one resize, the last, once the size has settled', () async {
-    final (resizes, terminal, l) = await link();
+  testWidgets('many size changes in a row (an animation) send one resize, the last, once the size has settled', (tester) async {
+    final (resizes, terminal, l) = (await tester.runAsync(link))!;
     expect(resizes, hasLength(1), reason: 'the first size goes at once');
     resizes.clear();
     for (var w = 120; w >= 100; w -= 4) {
       terminal.resize(w, 30); // a frame of the animation
-      await Future<void>.delayed(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16)); // the test clock, not the real one: no load can stretch it
     }
     expect(resizes, isEmpty, reason: 'nothing while it is still moving');
-    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
+    await tester.pump(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
     expect(resizes, ['100x30'], reason: 'one resize with the final size: none is lost');
-    await l.close();
+    await tester.runAsync(l.close);
   });
 
-  test('a size change that stays is sent after the settle time, and closing cancels a pending one', () async {
-    final (resizes, terminal, l) = await link();
+  testWidgets('a size change that stays is sent after the settle time, and closing cancels a pending one', (tester) async {
+    final (resizes, terminal, l) = (await tester.runAsync(link))!;
     resizes.clear();
     terminal.resize(90, 20);
-    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
+    await tester.pump(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
     expect(resizes, ['90x20']);
     terminal.resize(70, 20);
-    await l.close();
-    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
+    await tester.runAsync(l.close);
+    await tester.pump(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
     expect(resizes, ['90x20'], reason: 'a closed link sends nothing');
     terminal.resize(60, 20); // a late size change after the close (a dispose, a reconnect) starts no timer either
-    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
+    await tester.pump(TerminalLink.resizeSettle + const Duration(milliseconds: 60));
     expect(resizes, ['90x20'], reason: 'nothing after the close');
   });
 }

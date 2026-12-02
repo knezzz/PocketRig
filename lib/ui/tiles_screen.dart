@@ -318,7 +318,7 @@ class _Tile extends StatefulWidget {
 }
 
 /// The grid tile's bar: 28 high.
-const _barHeight = 28.0;
+const _barHeight = 36.0;
 
 class _TileState extends State<_Tile> {
   final _terminal = Terminal(maxLines: 5000);
@@ -508,7 +508,7 @@ class _TileState extends State<_Tile> {
   }
 
   /// The grid tile's bar (option B): the mark, the name, the rig, the context %, the Terminal | Chat toggle (Claude agents), ⋯; a 2 px
-  /// line along its bottom edge is the context. 28 high, ground, a hairline under it.
+  /// line along its bottom edge is the context. 36 high (4 px above and below the 28 px row), ground, a hairline under it.
   Widget _bar(BuildContext context) {
     final k = Tokens.of(context);
     final seat = widget.seat;
@@ -521,7 +521,7 @@ class _TileState extends State<_Tile> {
       decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
       child: Stack(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 4, 0),
+          padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
           child: Row(children: [
             // The runtime's logo in the state colour: the mark every agent row has.
             SizedBox.square(dimension: 16, child: FittedBox(child: StatusIcon.agent(state, runtime: seat.runtime, compact: true))),
@@ -531,13 +531,17 @@ class _TileState extends State<_Tile> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.accent : k.ink)),
             const SizedBox(width: 8),
-            // The rig shrinks first.
-            Flexible(child: Text(widget.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted))),
-            const Spacer(),
-            if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: k.muted))),
-            // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
-            if (usageLimitLine(seat) case final limit?)
-              Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: limitColor(k)))),
+            // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
+            // Flexible split the space in two and left the rig's unused half as a gap before the right group.
+            Expanded(
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Flexible(child: Text(widget.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted))),
+                if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: k.muted))),
+                // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
+                if (usageLimitLine(seat) case final limit?)
+                  Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: limitColor(k)))),
+              ]),
+            ),
             // Unknown: nothing (no 0%).
             if (pct != null) ...[
               const SizedBox(width: 8),

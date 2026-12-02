@@ -347,7 +347,7 @@ void main() {
     final name = tester.widget<Text>(find.text(working.logicalId));
     expect(name.style?.fontWeight, FontWeight.w600);
     expect(name.style?.fontSize, 13);
-    expect(tester.getSize(find.ancestor(of: find.text(working.logicalId), matching: find.byType(Container)).first).height, 28, reason: 'the bar is 28 high');
+    expect(tester.getSize(find.ancestor(of: find.text(working.logicalId), matching: find.byType(Container)).first).height, 36, reason: 'the bar is 36 high: the 28 px row and 4 px above and below');
 
     Future<void> doubleClick() async {
       final at = tester.getCenter(find.byType(TerminalView).first);
@@ -432,6 +432,30 @@ void main() {
     expect(find.widgetWithText(MenuItemButton, 'Reconnect'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('desktop: on every tile the bar\'s right group (%, toggle, ⋯) sits on the tile\'s right edge, with the 4 px inset and the border', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    debugOpenTerminal = (h, t) async => _Recording(<String>[]);
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    for (final width in [1400.0, 700.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
+      await tester.pump(const Duration(milliseconds: 300));
+      final menus = find.byTooltip(RegExp('Actions for '));
+      expect(menus, findsWidgets);
+      for (final m in menus.evaluate()) {
+        final button = tester.getRect(find.byWidget(m.widget));
+        final tile = tester.getRect(find.ancestor(of: find.byWidget(m.widget), matching: find.byType(ClipRect)).first);
+        expect(tile.right - button.right, closeTo(4, 1), reason: 'the ⋯ ends 4 px inside the tile at $width ($button in $tile)');
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+    addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 }
 

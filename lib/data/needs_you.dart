@@ -41,13 +41,19 @@ class NeedsYouItem {
 
 /// Whether the seat that asked has positively ended (the daemon recorded its session exited or superseded). Never from the rig's
 /// status (a rollup: a rig whose seats are all detached reads stopped) and never from a stop flag: hiding a live ask is the worse
-/// failure. An asker the feed doesn't list (a rig that is gone) stays: it opens that seat's terminal.
-bool askerStopped(AttentionItem i, RigWithSeats? rig) =>
-    rig != null && rig.seats.any((s) => s.sessionName == i.asker && s.ended);
+/// failure. An asker whose rig the feed doesn't list is a deleted rig: hidden, but only once [rigsLoaded] (the host's rig list
+/// has been read and is current: never while a feed is empty, loading, failed or reconnecting). An asker with no '@', or one that
+/// names the kernel or host (a person's address), is not a rig's seat and stays.
+bool askerStopped(AttentionItem i, RigWithSeats? rig, {bool rigsLoaded = false}) {
+  if (rig != null) return rig.seats.any((s) => s.sessionName == i.asker && s.ended);
+  final name = i.asker?.contains('@') == true ? i.asker!.split('@').last : null;
+  return rigsLoaded && name != null && name.isNotEmpty && name != 'kernel' && name != 'host';
+}
 
 /// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them.
 List<NeedsYouItem> needsYouList(
-    Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose, Iterable<AttentionItem> attention) {
+    Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose, Iterable<AttentionItem> attention,
+    {bool rigsLoaded = false}) {
   RigWithSeats? named(AttentionItem i) {
     final asker = i.asker;
     if (asker == null || !asker.contains('@')) return null;
@@ -62,7 +68,7 @@ List<NeedsYouItem> needsYouList(
     for (final a in loose)
       if (a.waiting) NeedsYouItem.loose(a),
     for (final i in attention)
-      if (i.kind == 'action' && !askerStopped(i, named(i))) NeedsYouItem.action(i, named(i)),
+      if (i.kind == 'action' && !askerStopped(i, named(i), rigsLoaded: rigsLoaded)) NeedsYouItem.action(i, named(i)),
   ];
 }
 

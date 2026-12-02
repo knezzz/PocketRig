@@ -44,8 +44,16 @@ void main() {
     expect(_who(rigs, ['lead@stopping']), ['lead@stopping', 'lead@stopping']);
   });
 
-  test('a rig the feed does not list keeps its ask (it opens that seat\'s terminal)', () {
-    expect(needsYouList(const [], const [], [_ask('lead@gone')]), hasLength(1));
+  test('a deleted rig\'s ask hides once the rig list is loaded, and stays while it is not', () {
+    final rigs = [_rig('live', 'running', 'running')];
+    List<String?> who(List<String> askers, {required bool loaded}) => [
+          for (final i in needsYouList(rigs, const [], [for (final a in askers) _ask(a)], rigsLoaded: loaded))
+            i.action?.asker
+        ].whereType<String>().toList();
+    expect(who(['lead@gone'], loaded: true), isEmpty, reason: 'deleted: the loaded list has no such rig');
+    expect(who(['lead@gone'], loaded: false), ['lead@gone'], reason: 'the list is not settled: nothing vanishes');
+    expect(who(['lead@live'], loaded: true), ['lead@live'], reason: 'a listed running rig keeps its ask');
+    expect(who(['lead', 'human@kernel', 'human-x@host'], loaded: true), hasLength(3), reason: 'not a rig\'s seat: stays');
   });
 
   test('an exited seat is stopped, not waiting, though the daemon kept its flag; a rig with no status is unknown', () {

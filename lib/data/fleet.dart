@@ -204,7 +204,11 @@ class HostFeed extends ChangeNotifier {
   bool _disposed = false;
 
   /// What waits on you here (the Inbox's Needs you list); [needsYou] is its length.
-  List<NeedsYouItem> get needsYouItems => needsYouList(rigs, loose, attention);
+  List<NeedsYouItem> get needsYouItems => needsYouList(rigs, loose, attention, rigsLoaded: rigsSettled);
+
+  /// The rig list is a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
+  /// then the last one read), and not empty. Only then does a rig missing from it mean the rig is deleted.
+  bool get rigsSettled => loaded && error == null && rigs.isNotEmpty;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and
@@ -220,7 +224,7 @@ class HostFeed extends ChangeNotifier {
   int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
 
   /// The host's projects, needs-you first.
-  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells);
+  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, rigsSettled);
 
   /// The host's settings changed (name, pins, notify kinds).
   void updateHost(Host h) {

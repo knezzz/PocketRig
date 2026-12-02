@@ -145,6 +145,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a deleted rig\'s ask hides on a loaded feed, and stays while the feed errors or is empty', (tester) async {
+    final store = await installFakes();
+    extraAttention = [
+      {'id': 'g1', 'kind': 'action', 'summary': 'From a deleted rig', 'asker': 'lead@deleted-rig'},
+    ];
+    final feed = fleet.feedFor(homelab);
+    bool ghost() => feed.needsYouItems.any((i) => i.action?.id == 'g1');
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: phone(store, const AppShell()))));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(feed.rigsSettled, isTrue);
+    expect(ghost(), isFalse, reason: 'the rig list is loaded and has no deleted-rig');
+    feed.error = 'reconnecting';
+    expect(ghost(), isTrue, reason: 'a failed or reconnecting feed shows it');
+    feed.error = null;
+    final rigs = feed.rigs;
+    feed.rigs = const [];
+    expect(ghost(), isTrue, reason: 'an empty rig list shows it');
+    feed.rigs = rigs;
+    expect(ghost(), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
 
 /// A sidebar bar, by its tooltip (name and the states under it): the same words its screen-reader label has.

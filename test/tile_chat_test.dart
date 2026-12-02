@@ -1,3 +1,4 @@
+import 'package:desktop_drop/desktop_drop.dart' show DropTarget;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -139,6 +140,45 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(typed, isEmpty, reason: 'enlarging a chat tile leaves no key reaching the hidden terminal');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a file dropped on a chat tile reaches only the chat: its hidden terminal\'s drop target is off; a terminal tile still takes drops', (tester) async {
+    await open(tester);
+    bool holdsTerminal(Element e) {
+      var found = false;
+      void walk(Element c) {
+        if (found) return;
+        if (c.widget is TerminalView) {
+          found = true;
+          return;
+        }
+        c.visitChildren(walk);
+      }
+
+      walk(e);
+      return found;
+    }
+
+    List<Element> terminalTargets() => find.byType(DropTarget, skipOffstage: false).evaluate().where(holdsTerminal).toList();
+    bool enabled(Element e) => (e.widget as DropTarget).enable;
+    final before = terminalTargets();
+    expect(before, isNotEmpty);
+    expect(before.every(enabled), isTrue, reason: 'every terminal tile takes drops');
+    await tester.tap(find.byTooltip('Chat').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final after = terminalTargets();
+    expect(after.where((e) => !enabled(e)), hasLength(1), reason: 'the chat tile\'s terminal does not take the drop');
+    expect(after.where(enabled), hasLength(before.length - 1), reason: 'the others still do');
+    final chatTargets = find.descendant(of: find.byType(ChatPage), matching: find.byType(DropTarget)).evaluate();
+    expect(chatTargets, hasLength(1));
+    expect(chatTargets.every(enabled), isTrue, reason: 'the chat takes it');
+    await tester.tap(find.byTooltip('Terminal').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(terminalTargets().every(enabled), isTrue, reason: 'back on Terminal: every tile takes drops again');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

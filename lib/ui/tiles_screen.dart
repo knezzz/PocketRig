@@ -475,7 +475,9 @@ class _TileState extends State<_Tile> {
                   if (chat && _focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _focus.unfocus());
                   // The terminal stays connected under the chat (one client per agent), so switching back is instant.
                   return Stack(children: [
-                    Positioned.fill(child: ExcludeFocus(excluding: chat, child: Offstage(offstage: chat, child: _terminalBody(context)))),
+                    // Hidden, the terminal takes no keys (ExcludeFocus) and no file drops (its drop target is enabled by TickerMode, which
+                    // Offstage leaves on: a file dropped on a chat tile would be pasted into the agent's input unseen).
+                    Positioned.fill(child: TickerMode(enabled: !chat, child: ExcludeFocus(excluding: chat, child: Offstage(offstage: chat, child: _terminalBody(context))))),
                     if (chat)
                       Positioned.fill(
                         child: ChatPage(

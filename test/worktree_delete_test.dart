@@ -153,7 +153,9 @@ void main() {
     expect(rm, isNot(contains('--force')));
     expect(result.last, isTrue);
 
-    await tester.pump(const Duration(seconds: 5)); // the toast goes
+    await tester.pump(const Duration(seconds: 5)); // the toast starts to go
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // and has gone (its exit)
 
     // Dirty: the files are named, the action is Delete anyway, and only then --force.
     ran.clear();

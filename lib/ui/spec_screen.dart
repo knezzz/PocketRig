@@ -187,7 +187,7 @@ class _GraphState extends State<_Graph> {
           onEdge: (e) => setState(() => _picked = e),
           byId: {
             for (final MapEntry(:key, value: m) in members.entries)
-              key: Seat(rigId: '', logicalId: m.id, runtime: m.runtime, model: m.model, effort: m.effort, rawSessionStatus: 'stopped')
+              key: Seat(rigId: '', logicalId: m.id, runtime: m.runtime, model: m.model, effort: m.effort, rawSessionStatus: 'exited')
           },
           lines: {
             for (final MapEntry(:key, value: m) in members.entries) key: m.role ?? SpecMember.runtimeLabel(m.runtime)

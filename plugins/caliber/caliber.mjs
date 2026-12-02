@@ -296,7 +296,7 @@ const page = (body) => `<!doctype html>
 
 /** The mini strip's class per verdict, one letter each (met, violated, elsewhere, missing, probable, unclear). */
 const MINI = { met: 'm', violated: 'v', elsewhere: 'e', missing: 'x', probable: 'p', unclear: 'u' };
-const STATE = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably violated (from findings)', none: 'Unknown' };
+const STATE = { met: 'Met', violated: 'Not met', missing: 'Missing (not built yet)', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably not met', none: 'Not checked' };
 const COLOUR = { met: 'green = met', violated: 'red = violated', missing: 'grey with red outline = missing', unclear: 'amber hatch = unclear', elsewhere: 'blue = in another PR', probable: 'red dashed outline = probably violated', none: 'plain = unknown' };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -405,7 +405,7 @@ export function sheet(data, always = false) {
 (function(){var D=JSON.parse(document.getElementById('acd').textContent),bd=document.getElementById('bd'),sh=document.getElementById('sheet');
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function close(){bd.className='';sh.className='';sh.textContent=''}
-var TS={met:'Met',violated:'Violated',missing:'Missing (not built)',unclear:'Unclear',elsewhere:'In another PR',probable:'Probably violated (from findings)'};
+var TS={met:'Met',violated:'Not met',missing:'Missing (not built yet)',unclear:'Unclear',elsewhere:'In another PR',probable:'Probably not met'};
 function show(id){var t=document.querySelector('.tile[data-id="'+id.split('"').join('')+'"]'),d=D[id]||{n:id.split('|')[1],state:t&&t.title?(t.title.split(' · ')[1]||''):(TS[t?t.className.split(' ')[1]:'']||'Not checked'),findings:[],subs:[],note:'',comments:0,link:''};
 d.subs=d.subs||[];d.findings=d.findings||[];sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));
 if(d.sec)sh.appendChild(el('div','sec',d.sec));
@@ -1200,7 +1200,7 @@ function docClient() {
    * The AC colours the page already shows for a PRD (its tiles, whichever view drew them) and its row's check line, so the
    * reading view says exactly what the row and sheet say. Without tiles (a grid-less page), the plugin works them out (docOf).
    */
-  var VT = { met: 'Met', violated: 'Violated', missing: 'Missing', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably violated' };
+  var VT = { met: 'Met', violated: 'Not met', missing: 'Missing', unclear: 'Unclear', elsewhere: 'In another PR', probable: 'Probably not met' };
   function pageVerdicts(key) {
     var acs = {};
     [].slice.call(document.querySelectorAll('.tile[data-id]')).forEach(function (t) {
@@ -2248,7 +2248,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     eq(await serverStatus({ slug: 's', keys: ['x'] }, async () => ({ status: 401, text: '' })), null);
 
     out = render({ dir, branch: 'feature/pop-ups', status: got });
-    has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Unknown · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Corner = open comments');
+    has(out, 'data-id="pop-ups|AC-81" title="AC-81 · Not checked · 2 open comments ·', '>81<i class="cm">2</i>', '>2<i class="cm"></i>', 'Corner = open comments');
     // comments reach the page only as escaped data inside the sheet blob
     const noBlob = out.replace(/<script type="application\/json"[\s\S]*?<\/script>/, '');
     lacks(noBlob, 'COMMENT-BODY', 'Ana', 'RESOLVED-BODY', 'onerror');
@@ -2276,7 +2276,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     // AC tile states and the sheet (escaping)
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: got });
     has(out, 'class="tile probable" data-id="pop-ups|AC-2"', 'class="tile probable" data-id="pop-ups|AC-81"', 'class="tile none" data-id="pop-ups|AC-1"'); // finding → red; in_progress → grey
-    has(out, 'title="AC-2 · Probably violated (from findings) · 1 open comment · It can be &lt;dismissed&gt; &amp; more:"');
+    has(out, 'title="AC-2 · Probably not met · 1 open comment · It can be &lt;dismissed&gt; &amp; more:"');
     const done = { specs: { 'pop-ups': { delivery: 'implemented' } }, check: { open: 1, acs: { 'AC-2': ['T'] } } };
     out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: done });
     has(out, 'class="tile none" data-id="pop-ups|AC-1"', 'class="tile probable" data-id="pop-ups|AC-2"');
@@ -2441,9 +2441,9 @@ detached
       { kind: 'criterion', status: 'resolved', criterion: 'AC-3', comments: [] }, { kind: 'criterion', status: 'resolved', criterion: 'AC-3', comments: [] }] });
     const thr = { threads: [{ kind: 'criterion', status: 'open', criterion: 'AC-1' }, { kind: 'criterion', status: 'open', criterion: 'AC-2' }, { kind: 'criterion', status: 'open', criterion: 'AC-2' }, { kind: 'criterion', status: 'resolved', criterion: 'AC-3' }] };
     out = render({ dir, branch: 'feature/five', screen: 'agent', rig: 'x', status: { specs: {}, threads: { five: criterionThreads(thr) }, discussion: { five: disc }, check: { conformance: null } } });
-    has(out, 'data-id="five|AC-1" title="AC-1 · Unknown · 1 open comment (outdated) ·', '<i class="cm old"></i>'); // all outdated: grey marker
+    has(out, 'data-id="five|AC-1" title="AC-1 · Not checked · 1 open comment (outdated) ·', '<i class="cm old"></i>'); // all outdated: grey marker
     has(out, '<i class="cm">2</i>'); // one live thread among two: normal marker with the count
-    lacks(out, 'data-id="five|AC-3" title="AC-3 · Unknown · 1 open'); // resolved only: no marker
+    lacks(out, 'data-id="five|AC-3" title="AC-3 · Not checked · 1 open'); // resolved only: no marker
     eq(out.includes('<i class="cm"></i><'), false);
     has(out, '"outdated":true', '"resolved":2', 'Corner = open comments (grey: outdated)');
     new Function(/<script>([\s\S]*?)<\/script>/.exec(sheet({ 'k|AC-1': { n: 'AC-1', state: 's', text: 't', subs: [], findings: [], note: '', comments: 1, discussion: disc['AC-1'], link: '' } }))[1]); // sheet script with outdated threads parses

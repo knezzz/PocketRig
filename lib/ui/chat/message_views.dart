@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../chat/transcript.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../common.dart';
 import '../info_bar.dart';
 import '../kit.dart' show DashedBorder, Panel, RowTile;
@@ -86,13 +87,14 @@ class UserBubble extends StatelessWidget {
               ),
             if (rest.isNotEmpty)
               Container(
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                // The Mac's tight chat: 4 apart, 8 x 4 inside.
+                margin: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
+                padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
                 child: SelectableText(rest, style: Theme.of(context).textTheme.bodyLarge),
               )
             else
-              const SizedBox(height: 6),
+              SizedBox(height: isDesktop ? 4 : 6),
           ]),
         ),
       )),
@@ -154,9 +156,11 @@ class _ToolGroupState extends State<ToolGroup> {
       onTap: () => setState(() => _open = !_open),
       excludeSemantics: true,
       child: InfoBar(
+        dense: widget.flat,
+        color: widget.flat ? k.fill : null,
         onTap: () => setState(() => _open = !_open),
         trailing: Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 16, color: k.muted),
-        child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.ink), children: [
+        child: Text.rich(TextSpan(style: TextStyle(fontSize: widget.flat ? 12.5 : 13, fontWeight: FontWeight.w600, color: k.ink), children: [
           TextSpan(text: title),
           // Folding must not hide that something failed.
           if (failed > 0) TextSpan(text: ' · $failed failed', style: TextStyle(color: k.removed)),
@@ -164,7 +168,7 @@ class _ToolGroupState extends State<ToolGroup> {
       ),
     );
     final hasToggle = calls.length > 1 && finished > 0;
-    final head = widget.flat ? ColoredBox(color: k.fill, child: toggle) : toggle;
+    final head = toggle;
     Widget rows(List<ToolCall> list, {bool first = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < list.length; i++) ...[
             if (i > 0 || !first) Divider(color: k.divider),

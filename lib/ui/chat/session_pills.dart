@@ -6,8 +6,8 @@ import '../theme.dart';
 /// their edges line up.
 const chatGutter = 20.0;
 
-/// The Mac's chat runs edge to edge (a tile, the enlarged tile, the full chat): only the messages keep a text gutter.
-const chatTextGutter = 12.0;
+/// The Mac's chat runs edge to edge (a tile, the enlarged tile, the full chat): only the messages keep a text gutter (8).
+const chatTextGutter = 8.0;
 
 /// The row of pills over the composer.
 class SessionPills extends StatelessWidget {

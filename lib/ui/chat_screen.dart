@@ -592,7 +592,7 @@ class _ChatPageState extends State<ChatPage> {
       if (written.isNotEmpty) {
         out.add(Padding(
           key: ValueKey('f${group.first.id}'),
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: isDesktop ? const EdgeInsets.only(top: 8, bottom: 4) : const EdgeInsets.symmetric(vertical: 4),
           // Clip.none lets the tiles slide out to the screen edge, past the chat's padding.
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -622,7 +622,7 @@ class _ChatPageState extends State<ChatPage> {
           switch (i) {
             UserMessage(:final text) => UserBubble(text),
             AssistantMessage(:final text) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
                 child: AssistantBody(text),
               ),
             NoteItem(:final text) => NoteLine(text),
@@ -678,7 +678,7 @@ class _ChatPageState extends State<ChatPage> {
       if ((_seat.needsInput || askingNow) && _decision == null)
         Padding(
           key: const ValueKey('waiting'),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 8),
           child: Row(children: [
             const StatusShape(Status.needsYou, size: 10, semantics: false),
             const SizedBox(width: 8),
@@ -744,7 +744,7 @@ class _ChatPageState extends State<ChatPage> {
         reverse: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         // The Mac: edge to edge (the rows carry their own text gutter, a tool group has none); the phone keeps the 20 inset.
-        padding: EdgeInsets.fromLTRB(isDesktop ? 0 : chatGutter, 16, isDesktop ? 0 : chatGutter, 8),
+        padding: EdgeInsets.fromLTRB(isDesktop ? 0 : chatGutter, isDesktop ? 8 : 16, isDesktop ? 0 : chatGutter, isDesktop ? 4 : 8),
         itemCount: inset.length,
         itemBuilder: (_, i) => inset[inset.length - 1 - i],
         // New messages shift every index; follow keys so an open tool group stays open.

@@ -9,7 +9,7 @@ import 'golden/fixtures.dart';
 
 /// The Mac's chat runs edge to edge: no outer margin, full-width rows with hairlines; only the messages keep a text gutter.
 void main() {
-  testWidgets('Mac chat: the tool group is a full-width flat row (hairlines, no radius or side borders), messages keep the 12 text gutter, the composer is a full-width row',
+  testWidgets('Mac chat: the tool group is a full-width flat row (hairlines, no radius or side borders), messages keep the text gutter, the composer is a full-width row',
       (tester) async {
     final store = await installFakes();
     isDesktop = true;
@@ -36,7 +36,7 @@ void main() {
     // A message keeps the text gutter.
     final text = find.descendant(of: find.byType(ChatPage), matching: find.byType(UserBubble));
     if (text.evaluate().isNotEmpty) {
-      expect(tester.getRect(text.first).left - list.left, greaterThanOrEqualTo(12), reason: 'messages are inset by the 12 text gutter');
+      expect(tester.getRect(text.first).left - list.left, greaterThanOrEqualTo(8), reason: 'messages are inset by the 8 text gutter');
     }
     final composer = tester.getRect(find.byType(Composer));
     expect(composer.left, list.left);
@@ -44,4 +44,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final (desktop, pad) in [(true, const EdgeInsets.symmetric(horizontal: 8, vertical: 4)), (false, const EdgeInsets.symmetric(horizontal: 14, vertical: 10))]) {
+    testWidgets('a user bubble\'s padding: ${desktop ? 'Mac 8 x 4' : 'phone 14 x 10'}', (tester) async {
+      isDesktop = desktop;
+      addTearDown(() => isDesktop = false);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: UserBubble('hello'))));
+      final bubble = find.byWidgetPredicate((w) => w is Container && w.padding == pad && w.decoration is BoxDecoration);
+      expect(bubble, findsOneWidget);
+    });
+  }
 }

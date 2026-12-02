@@ -88,7 +88,7 @@ class Composer extends StatelessWidget {
             behavior: HitTestBehavior.translucent,
             onTap: enabled ? onTap : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: EdgeInsets.symmetric(vertical: isDesktop ? 0 : 7),
               child: Material(
                 color: k.surface,
                 shape:
@@ -97,8 +97,8 @@ class Composer extends StatelessWidget {
                   borderRadius: BorderRadius.circular(kRadius),
                   onTap: enabled ? onTap : null,
                   child: Container(
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    height: isDesktop ? 24 : 30,
+                    padding: EdgeInsets.symmetric(horizontal: isDesktop ? 8 : 10),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (icon != null) Icon(icon, size: 16, color: k.ink),
                       if (label.isNotEmpty)
@@ -112,15 +112,17 @@ class Composer extends StatelessWidget {
             ),
           ),
         );
+    // The Mac: a 24 px square on the fill (ink icon), 4 in from the edge; the phone keeps its ink 36.
     final iconButton = IconButton.styleFrom(
-      foregroundColor: k.onInk,
-      backgroundColor: k.ink,
-      disabledBackgroundColor: k.border,
-      disabledForegroundColor: k.ground,
-      fixedSize: const Size(36, 36),
-      minimumSize: const Size(36, 36),
+      foregroundColor: isDesktop ? k.ink : k.onInk,
+      backgroundColor: isDesktop ? k.fill : k.ink,
+      disabledBackgroundColor: isDesktop ? k.fill : k.border,
+      disabledForegroundColor: isDesktop ? k.faint : k.ground,
+      fixedSize: isDesktop ? const Size(24, 24) : const Size(36, 36),
+      minimumSize: isDesktop ? const Size(24, 24) : const Size(36, 36),
+      padding: isDesktop ? EdgeInsets.zero : null,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
-      tapTargetSize: MaterialTapTargetSize.padded,
+      tapTargetSize: isDesktop ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
     );
     return Container(
       // The Mac: a full-width row with a hairline above it, no outer margin and no box round the field (edge to edge, like a
@@ -132,8 +134,8 @@ class Composer extends StatelessWidget {
           padding: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 8, 10, 10),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.fromLTRB(12, 0, 2, 0),
+              constraints: BoxConstraints(minHeight: isDesktop ? 34 : 48),
+              padding: isDesktop ? const EdgeInsets.fromLTRB(8, 0, 4, 0) : const EdgeInsets.fromLTRB(12, 0, 2, 0),
               decoration: isDesktop ? null : BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
@@ -165,7 +167,7 @@ class Composer extends StatelessWidget {
                         focusedBorder: InputBorder.none,
                         disabledBorder: InputBorder.none,
                         filled: false,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        contentPadding: EdgeInsets.symmetric(vertical: isDesktop ? 8 : 14),
                       ),
                     ),
                   ),
@@ -179,7 +181,7 @@ class Composer extends StatelessWidget {
                         tooltip: 'Stop',
                         onPressed: onInterrupt,
                         style: iconButton,
-                        icon: const Icon(Icons.stop_rounded, size: 20),
+                        icon: Icon(Icons.stop_rounded, size: isDesktop ? 16 : 20),
                       );
                     }
                     return IconButton.filled(
@@ -189,7 +191,7 @@ class Composer extends StatelessWidget {
                       icon: sending
                           ? SizedBox(
                               width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: k.onInk))
-                          : const Icon(Icons.arrow_upward, size: 18),
+                          : Icon(Icons.arrow_upward, size: isDesktop ? 16 : 18),
                     );
                   },
                 ),
@@ -204,12 +206,12 @@ class Composer extends StatelessWidget {
                   message: 'Attach photo or file',
                   child: pill('', 'Attach photos or files', sending ? null : onAttach, icon: Icons.add),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: isDesktop ? 8 : 6),
                 pill(model, 'Model: $model${onModel != null ? ', change' : ''}', onModel),
-                const SizedBox(width: 6),
+                SizedBox(width: isDesktop ? 8 : 6),
                 pill('effort ${effort.toLowerCase()}', 'Effort: $effort${onEffort != null ? ', change' : ''}', onEffort),
                 if (mode != null) ...[
-                  const SizedBox(width: 6),
+                  SizedBox(width: isDesktop ? 8 : 6),
                   pill(mode!.toLowerCase(), 'Permission mode: $mode${onMode != null ? ', change' : ''}', onMode),
                 ],
               ]),

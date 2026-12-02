@@ -644,9 +644,9 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const techRows = techs.map(famRow).join('') + plans.map(famRow).join('');
   const prLink = prChip(check?.repo, check?.pr, check?.state);
   const ckOf = (label) => `<span class="ck${/passed/i.test(label ?? '') ? ' ok' : /finding/i.test(label ?? '') ? ' amb' : ''}">${label ? esc(label) : 'No check'}</span>`;
-  const checkText = [check?.label && esc(check.label), Number.isFinite(check?.open) && !String(check?.label ?? '').includes(String(check.open)) && plural(check.open, 'open finding')].filter(Boolean).join(' · ');
+  const checkText = [check?.label, Number.isFinite(check?.open) && !String(check?.label ?? '').includes(String(check.open)) && plural(check.open, 'open finding')].filter(Boolean).join(' · ');
   const checkRows = expanded
-    ? (prLink ? `<div class="sub"><span class="k">Work</span><span class="v mono">${esc(branch)}</span></div><div class="sub pr"><span class="v">${prLink}${ckOf(checkText)}</span></div>` : checkText ? `<div class="sub"><span class="k">Check</span><span class="v">${checkText}</span></div>` : '')
+    ? (prLink ? `<div class="sub"><span class="k">Work</span><span class="v mono">${esc(branch)}</span></div><div class="sub pr"><span class="v">${prLink}${ckOf(checkText)}</span></div>` : checkText ? `<div class="sub"><span class="k">Check</span><span class="v">${esc(checkText)}</span></div>` : '')
     : workRows(work, status, slug, now);
 
   const s = st.status ?? fm.status;
@@ -2451,6 +2451,8 @@ detached
     eq(wants({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team' }).check.branch, 'feature/pop-ups');
     out = render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'agent', rig: 'team', status: got });
     has(out, '>PR #98</a>', 'class="ck amb">Checked, 2 open findings', 'ACs with open findings');
+    out = render({ dir, branch: 'feature/pop-ups', screen: 'rig', rig: 'x', status: { ...got, check: { label: "Don't & <b>stop</b>", pr: 98, repo: 'x/y', state: 'open' } } });
+    has(out, '<span class="ck">Don&#39;t &amp; &lt;b&gt;stop&lt;/b&gt;</span>'); lacks(out, '&amp;#39;', '&amp;amp;', '<b>stop');
     has(render({ dir: repo, branch: 'main', screen: 'agent', rig: 'team' }), 'No PRD matches rig <span class="mono">team</span>', 'Catalogues'); // main checkout: no match, compact list
     eq(render({ dir: join(dir, 'wt'), branch: wtBranch, screen: 'project' }).includes('Catalogues'), true); // project keeps all
 

@@ -39,7 +39,13 @@ void main() {
     expect(y, inInclusiveRange(47, 120), reason: 'at the top, below the safe area');
     await tester.pump(const Duration(milliseconds: 2600));
     expect(find.text('Saved'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200)); // 3 s: the exit starts
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Saved'), findsOneWidget, reason: 'leaving, not gone in a frame');
+    final leaving = tester.widget<Opacity>(find.ancestor(of: find.text('Saved'), matching: find.byType(Opacity)).first).opacity;
+    expect(leaving, inExclusiveRange(0, 1), reason: 'fading out: $leaving');
+    await tester.pump(kMotionOut);
     expect(find.text('Saved'), findsNothing);
   });
 
@@ -53,7 +59,8 @@ void main() {
     expect(find.byTooltip('Dismiss'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 5500));
     expect(find.text("Couldn't send"), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300)); // the exit starts at 6 s
+    await tester.pump(kMotionOut + const Duration(milliseconds: 50));
     expect(find.text("Couldn't send"), findsNothing);
 
     await tester.tap(find.text('go'));
@@ -83,7 +90,9 @@ void main() {
     toast(c, 'Saved', kind: ToastKind.done);
     toast(c, "Couldn't stop conveyor", kind: ToastKind.problem, action: 'Retry', onAction: () => retried++);
     await tester.pump();
-    await tester.pump(const Duration(seconds: 7)); // the toast is gone
+    await tester.pump(const Duration(seconds: 7)); // the toast starts to go
+    await tester.pump();
+    await tester.pump(kMotionOut + const Duration(milliseconds: 50)); // and is gone
     // Under the Needs you cards.
     await tester.scrollUntilVisible(find.text('PROBLEMS · 1'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('PROBLEMS · 1'), findsOneWidget);
@@ -112,6 +121,18 @@ void main() {
     // Closable without taking the action.
     await tester.tap(find.byTooltip('Dismiss'));
     await tester.pump();
+    await tester.pump(kMotionOut + const Duration(milliseconds: 50));
     expect(find.text('Relaunching'), findsNothing);
+  });
+
+  testWidgets('reduced motion: a toast goes at once, with no exit', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await app(tester, (c) => toast(c, 'Saved', kind: ToastKind.done));
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 3100));
+    await tester.pump();
+    expect(find.text('Saved'), findsNothing);
   });
 }

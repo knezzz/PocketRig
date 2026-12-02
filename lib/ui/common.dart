@@ -174,11 +174,25 @@ class ToastProblem {
 /// The last 20 problems toasted, newest first. In memory only: an action's callback can't outlive the app.
 final toastProblems = ValueNotifier<List<ToastProblem>>(const []);
 
+GlobalKey<_ToastState>? _toastState;
+
+/// Takes the toast away at once (a new toast replaces it, a swipe has already moved it).
 void _hideToast() {
   _toast
     ?..remove()
     ..dispose();
   _toast = null;
+  _toastState = null;
+}
+
+/// Ends the toast: it fades and slides up out of sight ([kMotionOut] on [kEaseOut]; at once with reduced motion) before it is removed.
+void _leaveToast() {
+  final entry = _toast, state = _toastState?.currentState;
+  if (entry == null) return;
+  if (state == null || !state.mounted || MediaQuery.disableAnimationsOf(state.context)) return _hideToast();
+  state.leave(() {
+    if (identical(_toast, entry)) _hideToast();
+  });
 }
 
 /// [toast] through a messenger captured before an await, when the widget
@@ -207,14 +221,19 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
   _hideToast();
   late final OverlayEntry entry;
   void close() {
-    if (identical(_toast, entry)) _hideToast();
+    if (identical(_toast, entry)) _leaveToast();
   }
 
+  final stateKey = GlobalKey<_ToastState>();
   entry = OverlayEntry(
     builder: (context) => _Toast(
+      key: stateKey,
       duration: Duration(seconds: problem || action != null ? 6 : 3),
       hold: problem || action != null,
       onGone: close,
+      onSwiped: () {
+        if (identical(_toast, entry)) _hideToast();
+      },
       child: Material(
         color: problem ? k.surface : k.ink,
         elevation: 6,
@@ -265,14 +284,18 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
     ),
   );
   _toast = entry;
+  _toastState = stateKey;
   overlay?.insert(entry);
-  if (overlay == null) _toast = null;
+  if (overlay == null) _hideToast();
 }
 
 /// A toast's place and life: under the status bar, sliding in, gone after [duration] or a swipe up.
 class _Toast extends StatefulWidget {
-  const _Toast({required this.duration, required this.hold, required this.onGone, required this.child});
+  const _Toast({super.key, required this.duration, required this.hold, required this.onGone, required this.onSwiped, required this.child});
   final Duration duration;
+
+  /// The swipe up has already taken it out of sight: remove it, no exit of its own.
+  final VoidCallback onSwiped;
 
   /// With a screen reader on, stays until closed: its action or close button may take longer than [duration] to reach.
   final bool hold;
@@ -282,8 +305,16 @@ class _Toast extends StatefulWidget {
   State<_Toast> createState() => _ToastState();
 }
 
-class _ToastState extends State<_Toast> {
+class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   Timer? _timer;
+  late final AnimationController _out = AnimationController(vsync: this, duration: kMotionOut);
+
+  /// Fades and slides up out of sight, then [done].
+  void leave(VoidCallback done) {
+    _timer?.cancel();
+    if (_out.isAnimating || _out.value > 0) return;
+    _out.forward().whenComplete(done);
+  }
 
   @override
   void didChangeDependencies() {
@@ -296,6 +327,7 @@ class _ToastState extends State<_Toast> {
   @override
   void dispose() {
     _timer?.cancel();
+    _out.dispose();
     super.dispose();
   }
 
@@ -313,13 +345,21 @@ class _ToastState extends State<_Toast> {
               child: Dismissible(
                 key: const ValueKey('toast'),
                 direction: DismissDirection.up,
-                onDismissed: (_) => widget.onGone(),
-                child: TweenAnimationBuilder<Offset>(
-                  tween: Tween(begin: const Offset(0, -1), end: Offset.zero),
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : kMotion,
-                  curve: kEaseOut,
-                  builder: (context, o, child) => FractionalTranslation(translation: o, child: child),
-                  child: widget.child,
+                onDismissed: (_) => widget.onSwiped(),
+                child: AnimatedBuilder(
+                  animation: _out,
+                  // The exit: fading and sliding up, decelerating.
+                  builder: (context, child) {
+                    final t = kEaseOut.transform(_out.value);
+                    return Opacity(opacity: 1 - t, child: FractionalTranslation(translation: Offset(0, -t), child: child));
+                  },
+                  child: TweenAnimationBuilder<Offset>(
+                    tween: Tween(begin: const Offset(0, -1), end: Offset.zero),
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : kMotion,
+                    curve: kEaseOut,
+                    builder: (context, o, child) => FractionalTranslation(translation: o, child: child),
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),

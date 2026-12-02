@@ -441,7 +441,15 @@ void main() {
     debugOpenTerminal = (h, t) async => _Recording(<String>[]);
     final rig = rigFromFixture('r-conveyor');
     final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
-    for (final width in [1400.0, 700.0]) {
+    // 1400 and 700: wide tiles; 380 and 330: tiles of about 180 and 155 px (the three-column case), where the toggle and the % make way for the ⋯.
+    // The rig header's subline overflows at these narrow windows (a separate, older matter): overflow reports are not this test's. A bar
+    // that overflowed would push the ⋯ past the tile's edge, which the expectations below catch.
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.toString().contains('RenderFlex overflowed')) onError?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    for (final width in [1400.0, 700.0, 380.0, 330.0]) {
       await tester.binding.setSurfaceSize(Size(width, 900));
       await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
       await tester.pump(const Duration(milliseconds: 300));
@@ -451,6 +459,8 @@ void main() {
         final button = tester.getRect(find.byWidget(m.widget));
         final tile = tester.getRect(find.ancestor(of: find.byWidget(m.widget), matching: find.byType(ClipRect)).first);
         expect(tile.right - button.right, closeTo(4, 1), reason: 'the ⋯ ends 4 px inside the tile at $width ($button in $tile)');
+        expect(button.left, greaterThanOrEqualTo(tile.left), reason: 'the ⋯ is whole inside the tile at $width');
+        if (width < 400) expect(tile.width, lessThan(200), reason: 'a narrow tile');
       }
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));

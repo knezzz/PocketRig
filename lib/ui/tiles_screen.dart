@@ -516,6 +516,15 @@ class _TileState extends State<_Tile> {
     final pct = seat.contextUsedPercent;
     final claude = seat.isClaude;
     final views = agentViews(seat);
+    return LayoutBuilder(builder: (context, box) {
+    // A narrow tile (3 columns in a small window is about 175 px) drops parts, never the ⋯ (it is the way to Enlarge): the name keeps
+    // 50 px and ellipsizes first, then the % goes, then the toggle (it is in the ⋯ as Open as chat / terminal). Widths: padding 14, mark
+    // and gap 24, name gap 8, ⋯ and its gap 32, toggle and its gap 58, % and its gap 36.
+    var room = box.maxWidth - 14 - 24 - 8 - 32 - 50;
+    final showToggle = claude && room >= 58;
+    if (showToggle) room -= 58;
+    final showPct = pct != null && room >= 36;
+    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 32 - (showToggle ? 58 : 0) - (showPct ? 36 : 0)).clamp(0.0, double.infinity);
     return Container(
       height: _barHeight,
       decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
@@ -526,10 +535,13 @@ class _TileState extends State<_Tile> {
             // The runtime's logo in the state colour: the mark every agent row has.
             SizedBox.square(dimension: 16, child: FittedBox(child: StatusIcon.agent(state, runtime: seat.runtime, compact: true))),
             const SizedBox(width: 8),
-            Text(seat.logicalId,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.accent : k.ink)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: nameRoom),
+              child: Text(seat.logicalId,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.accent : k.ink)),
+            ),
             const SizedBox(width: 8),
             // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
             // Flexible split the space in two and left the rig's unused half as a gap before the right group.
@@ -543,11 +555,11 @@ class _TileState extends State<_Tile> {
               ]),
             ),
             // Unknown: nothing (no 0%).
-            if (pct != null) ...[
+            if (showPct) ...[
               const SizedBox(width: 8),
               Text('${pct.round()}%', style: mono(context, size: 11, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
             ],
-            if (claude) ...[
+            if (showToggle) ...[
               const SizedBox(width: 8),
               ValueListenableBuilder<Map<String, AgentView>>(
                 valueListenable: tileViews,
@@ -581,6 +593,7 @@ class _TileState extends State<_Tile> {
           ),
       ]),
     );
+    });
   }
 
   Widget _terminalBody(BuildContext context) => Builder(builder: (context) {

@@ -250,14 +250,21 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .p-done{color:var(--added);box-shadow:inset 0 0 0 1px var(--added)}.p-out{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.p-light{color:var(--ink);background:var(--fill)}
 .rig::before{content:"";display:inline-block;width:7px;height:7px;background:var(--added);margin-right:6px}.rig.off::before{background:var(--border)}
 .pr{color:var(--accent)}
-@container (max-width:559px){.meta,.prog{display:none}.main.lo .meta{display:block}}
+@container (max-width:559px){
+.main{grid-template-columns:24px auto minmax(0,1fr) auto;grid-template-areas:"fold kind title status" "fold sent sent sent"}
+.main.lo{grid-template-areas:"fold kind title status" "fold meta meta meta"}
+.meta,.prog,.crm{display:none}.main.lo .meta{display:block}}
 /* the rig and agent tabs' PRD card: the row is a bordered card, its parts in three columns from 820 */
-.row[data-card]{margin:0 20px 12px;border:1px solid color-mix(in srgb,var(--wash,var(--border)) 55%,var(--border));background:var(--ground)}
-.row[data-card]>summary .main{padding:4px 12px 4px 4px;background:var(--head)}
-.row[data-card] .more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}
-.row[data-card] .col{min-width:0;padding:8px 12px 10px;border-top:1px solid var(--divider)}
-.row[data-card] .col h3{display:flex;justify-content:space-between;margin:0 0 6px;font:600 10.5px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-@container (min-width:820px){.row[data-card] .more{grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1.4fr)}.row[data-card] .col{border-top:0;border-left:1px solid var(--divider)}.row[data-card] .col:first-child{border-left:0}}
+.card>.row{margin:0 20px 12px;border:1px solid color-mix(in srgb,var(--wash,var(--border)) 55%,var(--border));background:var(--ground)}
+.card>.row>summary .main{padding:4px 12px 4px 4px;background:var(--head)}
+.card>.row .more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}
+.card>.row .col{min-width:0;padding:8px 12px 10px;border-top:1px solid var(--divider)}
+.card>.row .col .sub{min-height:28px;padding:0;border:0}.card>.row .col .sub::before,.card>.row .col .sub::after{display:none}
+.card>.row .col .sub .k{min-width:0}.card>.row .col .sub.e .v{padding:0}
+.card>.row .crit{border:0;margin:0}.card>.row .crit>summary{height:auto;padding-bottom:6px;pointer-events:none}.card>.row .crit>summary::after{display:none}.card>.row .crit>summary b{font-size:15px}
+.card>.row .gsec{display:none}
+.card>.row .col h3{display:flex;justify-content:space-between;margin:0 0 6px;font:600 10.5px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+@container (min-width:820px){.card>.row .more{grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1.4fr)}.card>.row .col{border-top:0;border-left:1px solid var(--divider)}.card>.row .col:first-child{border-left:0}}
 .more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}.crit{min-width:0}
 .more>.crit{margin:0 20px 8px 32px}
 /* the children of a row: 34 high, a rail at the left (a line over the row and an elbow at mid-height) */
@@ -665,12 +672,16 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
     .map((p) => `<div class="sub pr"><span class="v">${prChip(p.repo, p.pr, p.state)}<span class="ck${/passed/i.test(p.label ?? '') ? ' ok' : /finding/i.test(p.label ?? '') ? ' amb' : ''}">${p.label ? esc(p.label) : 'No check'}</span></span><span class="r">${esc(String(p.at ?? '').slice(0, 10))}</span></div>`).join('');
   const noDocs = isPrd && status && !techRows ? '<div class="sub e"><span class="v">No tech spec or plan yet</span></div>' : '';
   const noPrs = isPrd && status && !prRows && !checkRows.includes('class="prc') ? '<div class="sub e"><span class="v">No pull requests yet</span></div>' : '';
-  const more = flat ? '' : techRows + noDocs + checkRows + prRows + noPrs + crit;
+  // the rig and agent tabs' card: the same parts in three columns (Documents, Pull requests, Criteria); the project tab's outline lists them as rows
+  const col = (h, n, body) => `<div class="col"><h3><span>${h}</span>${n == null ? '' : `<span>${n}</span>`}</h3>${body}</div>`;
+  const prCount = (checkRows + prRows).split('class="prc').length - 1;
+  const more = flat ? '' : expanded ? col('Documents', null, techRows + noDocs) + col('Pull requests', prCount, checkRows + prRows + noPrs) + col('Criteria', null, crit) : techRows + noDocs + checkRows + prRows + noPrs + crit;
   const title = fm.title || fm.key;
   const comments = Number.isFinite(st.open_threads) && st.open_threads > 0 ? ` · <span class="cmt">${plural(st.open_threads, 'comment')}</span>` : '';
   const remote = item.remote ? ' · <span class="remote">not in the repo yet</span>' : '';
   const meta = `${esc(fm.key)}${vtxt ? ` ${esc(vtxt)}` : ''}${comments}${remote}`;
-  return `<details class="row${wash || deliveryWash(st.delivery)}"${expanded ? ' open' : ''}><summary><div class="main${isPrd ? '' : ' lo'}">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}${kindBadge(fm.kind)}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${score}${rowWork(work, status)}${prog}${crm}<span class="status">${pin ? pinButton(pin) : ''}${pill(s)}</span></div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
+  const rowHtml = `<details class="row${wash || deliveryWash(st.delivery)}"${expanded ? ' open' : ''}><summary><div class="main${isPrd ? '' : ' lo'}">${more ? '<button type="button" class="fold" aria-label="Fold"></button>' : '<span class="fold"></span>'}${kindBadge(fm.kind)}<span class="title">${titleLink(url, title, fm.key, 't')}</span><span class="meta">${meta}</span>${score}${rowWork(work, status)}${prog}${crm}<span class="status">${pin ? pinButton(pin) : ''}${pill(s)}</span></div></summary>${more ? `<div class="more">${more}</div>` : ''}</details>`;
+  return expanded ? `<div class="card">${rowHtml}</div>` : rowHtml;
 }
 
 /** Pins the PRD to the rig (the page's script asks the plugin, act 'pin'); shown only with the app's bridge. Empty key = unpin. */

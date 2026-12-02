@@ -1,4 +1,4 @@
-# Caliber plugin (v23)
+# Caliber plugin (v24)
 
 An HTML page styled like the app (the app's colours, square corners, mono for keys and chips, light and dark) with what a
 repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`, `agent` and `rig`.
@@ -61,8 +61,8 @@ repo knows of its [Caliber](https://app.caliberhq.io) project. Tabs on `project`
   ("changed since checked"), because the version the code was checked against is not known.
   Comments: `list_comments(state="all")` once per PRD; an AC with open criterion threads gets a corner marker (count when more than
   1; grey when all are outdated), "resolved only" shows nothing on the tile and "+n resolved" in the sheet. A tile's tooltip is
-  `AC-n · state · comments · start of the text`; hovering a tile (or the first tap on touch, a second tap opens the sheet) shows a popover
-  from the page's own embedded data (state word, the text, comments, the check's note; "Tap for details" on a compact page); a click opens a bottom sheet (Close, backdrop or Escape) with the state, Caliber's
+  `AC-n · state · comments · start of the text`; hovering a tile with a mouse shows a popover
+  from the page's own embedded data (state word, the text, comments, the check's note; "Click for details" on a compact page); a click or tap opens a bottom sheet (Close, backdrop or Escape) with the state, Caliber's
   note, the full text with sub-items, open finding titles, and the open threads' comments (author, date, body capped at 1500
   characters, "(outdated)" marked). Bodies are data from Caliber, only ever set as text from an escaped JSON blob.
 - **Work** (project screen): under each PRD, the host's local branches that match it (the rig screen's rules applied to the

@@ -73,7 +73,7 @@ Map<String, Object?> _node(
       'canonicalSessionName': '$id@$rigName',
       'runtime': runtime,
       'cwd': cwd,
-      'sessionStatus': stopped ? 'stopped' : 'running',
+      'sessionStatus': stopped ? 'exited' : 'running',
       'intentionallyStopped': stopped,
       'lifecycleState': needs > 0 ? 'attention_required' : (stopped ? 'detached' : 'running'),
       'resumeToken': 'sess-$id',

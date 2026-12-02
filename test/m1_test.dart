@@ -56,7 +56,7 @@ List<Seat> seats() => [
       Seat.fromJson(node('lead', activity: 'working', ctx: 42)),
       Seat.fromJson(node('impl', needs: 1, ctx: 85.4)),
       Seat.fromJson(node('qa')),
-      Seat.fromJson(node('docs', status: 'stopped')),
+      Seat.fromJson(node('docs', status: 'exited')),
     ];
 
 void main() {

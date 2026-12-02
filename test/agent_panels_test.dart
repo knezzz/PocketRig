@@ -11,7 +11,7 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/agent_panels.dart';
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
-import 'package:pocket_rig/ui/chat/session_pills.dart' show chatGutter;
+import 'package:pocket_rig/ui/chat/session_pills.dart' show chatTextGutter;
 import 'package:pocket_rig/ui/agent_view_switch.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer, groundIfUnstyled, withDarkScheme;
 import 'package:pocket_rig/main.dart' show AppScope;
@@ -539,7 +539,7 @@ void main() {
       testWidgets('with the dock showing, each chip opens its tab; they start at the left gutter', (tester) async {
         await open(tester, 1200);
         final chip = find.bySemanticsLabel('1 file');
-        expect(tester.getRect(chip).left, chatGutter, reason: 'left-aligned, the chat\'s gutter');
+        expect(tester.getRect(chip).left, chatTextGutter, reason: 'left-aligned, the Mac chat\'s text gutter');
         await tester.tap(chip);
         await tester.pump();
         expect(agentDockTab.value, DockTab.files);

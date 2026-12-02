@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/chat/message_views.dart' show ToolGroup, UserBubble;
 import 'package:pocket_rig/ui/chat_screen.dart';
-import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
 
@@ -49,7 +48,7 @@ void main() {
     testWidgets('a user bubble\'s padding: ${desktop ? 'Mac 8 x 4' : 'phone 14 x 10'}', (tester) async {
       isDesktop = desktop;
       addTearDown(() => isDesktop = false);
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: UserBubble('hello'))));
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: UserBubble('hello'))));
       final bubble = find.byWidgetPredicate((w) => w is Container && w.padding == pad && w.decoration is BoxDecoration);
       expect(bubble, findsOneWidget);
     });

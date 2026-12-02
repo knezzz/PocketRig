@@ -352,8 +352,11 @@ class _TileState extends State<_Tile> {
   void didUpdateWidget(_Tile old) {
     super.didUpdateWidget(old);
     // Back from the enlarged view: the typing goes to the tile it came from.
+    // Not on a chat tile: its terminal is hidden, and typing meant for the chat must not reach the agent unseen.
     if (widget.visible && widget.focused && (widget.big != old.big || !old.visible)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_chat) _focus.requestFocus();
+      });
     }
   }
 
@@ -467,9 +470,12 @@ class _TileState extends State<_Tile> {
                 valueListenable: tileViews,
                 builder: (context, _, __) {
                   final chat = _chat;
+                  // The hidden terminal gives up the keyboard: it is only Offstage, which does not exclude focus, so a key meant for the
+                  // chat would reach the agent (it could answer a permission prompt unseen).
+                  if (chat && _focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _focus.unfocus());
                   // The terminal stays connected under the chat (one client per agent), so switching back is instant.
                   return Stack(children: [
-                    Positioned.fill(child: Offstage(offstage: chat, child: _terminalBody(context))),
+                    Positioned.fill(child: ExcludeFocus(excluding: chat, child: Offstage(offstage: chat, child: _terminalBody(context)))),
                     if (chat)
                       Positioned.fill(
                         child: ChatPage(
@@ -577,7 +583,7 @@ class _TileState extends State<_Tile> {
                   _terminal,
                   focusNode: _focus,
                   autoResize: true,
-                  autofocus: widget.big,
+                  autofocus: widget.big && !_chat,
                   theme: TerminalThemes.defaultTheme,
                   backgroundOpacity: 0,
                   textStyle: terminalStyle(size),

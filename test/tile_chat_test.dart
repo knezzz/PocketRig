@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart';
@@ -9,20 +10,19 @@ import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
 import 'package:pocket_rig/ui/tile_views.dart';
 import 'package:pocket_rig/ui/tiles_screen.dart';
-import 'package:pocket_rig/ui/usage_strip.dart' show contextColor;
 import 'package:xterm/xterm.dart';
 
 import 'golden/fixtures.dart';
 
 /// The Mac's tiles, option B: a 28 px bar with the Terminal | Chat toggle for Claude agents, and a chat in the tile.
 void main() {
-  Future<(Seat, Seat?)> open(WidgetTester tester) async {
+  Future<(Seat, Seat?)> open(WidgetTester tester, {List<String>? typed}) async {
     final store = await installFakes();
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     tileViewsFile = () async => null;
     tileViews.value = const {};
-    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    debugOpenTerminal = (h, t) async => typed == null ? FakeTerminal('view') : _Typing(typed);
     final rig = rigFromFixture('r-conveyor');
     final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
     await tester.binding.setSurfaceSize(const Size(1400, 900));
@@ -53,7 +53,7 @@ void main() {
   });
 
   testWidgets('the Chat toggle shows the chat in that tile (the terminal stays connected under it), the choice sticks per agent, the small tile has no pickers', (tester) async {
-    final (claude, _) = await open(tester);
+    await open(tester);
     final terminals = find.byType(TerminalView).evaluate().length;
     await tester.tap(find.byTooltip('Chat').first);
     await tester.pump();
@@ -113,4 +113,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a chat tile\'s hidden terminal never gets the keyboard: not after switching to Chat, not when the chat tile is enlarged', (tester) async {
+    final typed = <String>[];
+    final (claude, _) = await open(tester, typed: typed);
+    // Baseline: a focused terminal tile gets the key.
+    await tester.tapAt(tester.getCenter(find.byType(TerminalView).first));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(typed, isNotEmpty, reason: 'a focused terminal tile receives Enter (the probe is live)');
+    // (a) Focus the terminal, then switch THAT tile to Chat: the key goes nowhere.
+    await tester.tap(find.byTooltip('Chat').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    typed.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(typed, isEmpty, reason: 'switching to Chat leaves no key reaching the hidden terminal');
+    // (b) Enlarge the chat tile (a post-frame refocus and the terminal's autofocus must not take it back).
+    tilesEnlarge('r-conveyor', claude.logicalId);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(typed, isEmpty, reason: 'enlarging a chat tile leaves no key reaching the hidden terminal');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
+class _Typing extends FakeTerminal {
+  _Typing(this.typed) : super('view');
+  final List<String> typed;
+  @override
+  void sendRaw(String data) => typed.add(data);
 }

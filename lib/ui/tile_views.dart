@@ -34,9 +34,14 @@ Future<void> loadTileViews() async {
   } catch (_) {}
 }
 
-Future<void> setTileView(String hostId, String rig, String seat, AgentView v) async {
+/// Writes one after another, so two quick switches cannot land out of order.
+Future<void> _saving = Future.value();
+
+Future<void> setTileView(String hostId, String rig, String seat, AgentView v) {
   tileViews.value = {...tileViews.value, '$hostId|$rig|$seat': v};
-  try {
-    await (await tileViewsFile())?.writeAsString(jsonEncode({for (final e in tileViews.value.entries) e.key: e.value.name}));
-  } catch (_) {}
+  return _saving = _saving.then((_) async {
+    try {
+      await (await tileViewsFile())?.writeAsString(jsonEncode({for (final e in tileViews.value.entries) e.key: e.value.name}));
+    } catch (_) {}
+  });
 }

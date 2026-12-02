@@ -310,6 +310,10 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .legend .k{width:10px;height:10px;display:inline-block;background:var(--fill);box-shadow:inset 0 0 0 1px var(--border)}
 .legend .k.met{background:var(--added);box-shadow:none}.legend .k.violated{background:var(--removed);box-shadow:none}.legend .k.missing{background:none;box-shadow:inset 0 0 0 2px var(--removed)}.legend .k.probable{background:none;box-shadow:none;border:1px dashed var(--removed)}
 .legend .k.unclear{background:repeating-linear-gradient(135deg,var(--amber) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--amber)}.legend .k.elsewhere{background:var(--blue);box-shadow:none}
+#pop{position:fixed;z-index:50;max-width:300px;padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
+#pop b{display:block;font:600 11px var(--mono);letter-spacing:.4px;margin-bottom:2px}#pop .s{font-weight:600}
+#pop .s.met{color:var(--added)}#pop .s.violated,#pop .s.missing,#pop .s.probable{color:var(--removedT)}#pop .s.unclear{color:var(--amber)}#pop .s.elsewhere{color:var(--blue)}#pop .s.none{color:var(--muted)}
+#pop em{display:block;margin-top:4px;font-style:normal;font-size:12px;color:var(--muted)}
 #bd{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none}#bd.on{display:block}
 #sheet{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;padding:20px;background:var(--ground);border-top:1px solid var(--border);display:none}#sheet.on{display:block}
 #sheet h3{margin:0;font:600 14px var(--mono)}#sheet .st{margin:4px 0 10px;font-size:12px;color:var(--muted)}#sheet p{margin:0 0 8px;white-space:pre-wrap}
@@ -455,8 +459,21 @@ if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':'
 if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');if(t.outdated)b.appendChild(el('div','au','(outdated)'));t.comments.forEach(function(m){b.appendChild(el('div','au',m.author+(m.at?' · '+m.at:'')));b.appendChild(el('p','',m.body));if(m.more&&/^https?:\\/\\//.test(d.link)){var l=el('a','','more in Caliber');l.href=d.link;b.appendChild(l)}});sh.appendChild(b)});if(d.discussion.resolved)sh.appendChild(el('div','st','+'+d.discussion.resolved+' resolved'))}
 var o=el('button','open-doc','Open in PRD');o.type='button';o.setAttribute('data-key',id.split('|')[0]);o.setAttribute('data-ac',d.n);sh.appendChild(o);
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
-document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
+var pop=el('div','pop');pop.id='pop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);var popFor=null,popT=0;
+function hidePop(){pop.style.display='none';popFor=null;clearTimeout(popT)}
+function showPop(t){var id=t.getAttribute('data-id'),cls=t.className.split(' ')[1]||'none',d=D[id];pop.textContent='';pop.appendChild(el('b','',id.split('|')[1]||id));
+pop.appendChild(el('span','s '+cls,(d&&d.state)||TS[cls]||'Not checked'));
+pop.appendChild(el('div','',d&&d.text!=null?d.text:'Tap for details'));
+if(d&&d.comments)pop.appendChild(el('em','',d.comments+' open comment'+(d.comments>1?'s':'')+'. Tap again to open them.'));
+if(d&&d.note)pop.appendChild(el('em','',d.note));
+pop.style.display='block';var r=t.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(r.top-h-10<8?r.bottom+10:r.top-h-10)+'px';popFor=t}
+var touch=window.matchMedia&&window.matchMedia('(hover: none)').matches;
+document.addEventListener('mouseover',function(e){if(touch)return;var t=e.target.closest&&e.target.closest('.tile');if(t)showPop(t)});
+document.addEventListener('mouseout',function(e){if(!touch&&e.target.closest&&e.target.closest('.tile'))hidePop()});
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');
+if(t){if(touch&&popFor!==t){hidePop();showPop(t);popT=setTimeout(hidePop,3500);return}hidePop();show(t.getAttribute('data-id'))}else if(e.target===bd)close()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){hidePop();close()}})})();
 </script>`;
 }
 

@@ -128,11 +128,36 @@ bool paletteMatches(PaletteCommand c, String query) {
 
 /// The palette: a filter box over a list; ↑↓ move, ⏎ runs, Esc closes. A command runs after the palette has closed.
 Future<void> showCommandPalette(BuildContext context, List<PaletteCommand> commands) async {
-  final pick = await showDialog<PaletteCommand>(
-    context: context,
-    builder: (_) => _Palette(commands),
-  );
+  // A short fade and a 0.97 > 1 scale, 150 in and 120 out on the app's ease-out: it opens and closes from the keyboard, often, so it is
+  // quicker than a sheet. None with reduced motion.
+  final pick = await Navigator.of(context, rootNavigator: true).push<PaletteCommand>(_PaletteRoute(
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    inDuration: motionOf(context, const Duration(milliseconds: 150)),
+    outDuration: motionOf(context, kMotionFlip),
+    commands: commands,
+  ));
   if (pick != null && context.mounted) pick.run();
+}
+
+/// The palette's route: a dialog that fades and scales in, and out a little faster.
+class _PaletteRoute extends RawDialogRoute<PaletteCommand> {
+  _PaletteRoute({required String barrierLabel, required this.inDuration, required this.outDuration, required List<PaletteCommand> commands})
+      : super(
+          barrierDismissible: true,
+          barrierLabel: barrierLabel,
+          barrierColor: Colors.black54,
+          transitionDuration: inDuration,
+          pageBuilder: (_, __, ___) => _Palette(commands),
+          transitionBuilder: (context, animation, _, child) {
+            final eased = CurvedAnimation(parent: animation, curve: kEaseOut, reverseCurve: kEaseOut.flipped);
+            return FadeTransition(
+                opacity: eased, child: ScaleTransition(scale: Tween<double>(begin: .97, end: 1).animate(eased), child: child));
+          },
+        );
+  final Duration inDuration, outDuration;
+
+  @override
+  Duration get reverseTransitionDuration => outDuration;
 }
 
 class _Palette extends StatefulWidget {

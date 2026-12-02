@@ -576,7 +576,7 @@ class _ChatPageState extends State<ChatPage> {
     final group = <ToolCall>[];
     void flush() {
       if (group.isEmpty) return;
-      out.add(_appear(group.first, ToolGroup(List.of(group), fetchFull: _fetchFull), key: 'g${group.first.id}'));
+      out.add(_appear(group.first, ToolGroup(List.of(group), fetchFull: _fetchFull, flat: isDesktop), key: 'g${group.first.id}'));
       final written = <String>[];
       final changes = <String, (int, int)>{};
       for (final c in group) {
@@ -697,6 +697,13 @@ class _ChatPageState extends State<ChatPage> {
         ),
     ];
 
+    // The Mac: a row that is text keeps the text gutter; a tool group (a full-width row with hairlines) does not.
+    final inset = isDesktop
+        ? [
+            for (final r in rows)
+              r is Appear && r.child is ToolGroup ? r : Padding(key: r.key, padding: const EdgeInsets.symmetric(horizontal: chatTextGutter), child: r)
+          ]
+        : rows;
     Widget body;
     // shortcut: a log with no displayable lines spins until its first message; the status can't tell, since 'live' fires before any bytes.
     if (_starting && _transcript.items.isEmpty) {
@@ -728,17 +735,18 @@ class _ChatPageState extends State<ChatPage> {
       }
       // Built on first lookup, once per build: a scan per child was O(rows) for every visible row.
       late final rowIndex = {
-        for (var i = 0; i < rows.length; i++)
-          if (rows[i].key case final k?) k: rows.length - 1 - i,
+        for (var i = 0; i < inset.length; i++)
+          if (inset[i].key case final k?) k: inset.length - 1 - i,
       };
       body = ListView.builder(
         key: _listKey,
         controller: _scroll,
         reverse: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(chatGutter, 16, chatGutter, 8),
-        itemCount: rows.length,
-        itemBuilder: (_, i) => rows[rows.length - 1 - i],
+        // The Mac: edge to edge (the rows carry their own text gutter, a tool group has none); the phone keeps the 20 inset.
+        padding: EdgeInsets.fromLTRB(isDesktop ? 0 : chatGutter, 16, isDesktop ? 0 : chatGutter, 8),
+        itemCount: inset.length,
+        itemBuilder: (_, i) => inset[inset.length - 1 - i],
         // New messages shift every index; follow keys so an open tool group stays open.
         findChildIndexCallback: (key) => rowIndex[key],
       );

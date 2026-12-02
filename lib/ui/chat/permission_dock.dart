@@ -70,7 +70,9 @@ class PermissionDock extends StatelessWidget {
       ask: ask,
       note: note,
       semanticsLabel: 'Permission request: $question',
-      margin: const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 10),
+      // The Mac: a full-width row (no margin, no radius); the phone keeps its inset card.
+      flat: isDesktop,
+      margin: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 10),
       trailing: mode == null ? null : Text('mode: ${mode!.toLowerCase()}', style: mono(context, size: 11)),
       answer: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bar,

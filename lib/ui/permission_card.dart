@@ -52,6 +52,7 @@ class PermissionCard extends StatelessWidget {
     this.compact = false,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
+    this.flat = false,
   });
   final String who;
   final PermissionAsk ask;
@@ -64,6 +65,9 @@ class PermissionCard extends StatelessWidget {
   final Widget? trailing;
   final bool compact;
   final EdgeInsets margin;
+
+  /// The Mac's chat, edge to edge: full width, no radius and no side borders, a hairline of the accent above and below.
+  final bool flat;
 
   /// What a screen reader says for the card; defaults to the band's line.
   final String? semanticsLabel;
@@ -80,8 +84,8 @@ class PermissionCard extends StatelessWidget {
         margin: margin,
         decoration: BoxDecoration(
           color: k.surface,
-          border: Border.all(color: k.accent),
-          borderRadius: BorderRadius.circular(kRadius),
+          border: flat ? Border(top: BorderSide(color: k.accent), bottom: BorderSide(color: k.accent)) : Border.all(color: k.accent),
+          borderRadius: flat ? null : BorderRadius.circular(kRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -119,11 +119,14 @@ class NoteLine extends StatelessWidget {
 /// card folds to a count. Tap a call for its input and output. A lone call is
 /// just its row.
 class ToolGroup extends StatefulWidget {
-  const ToolGroup(this.calls, {super.key, this.fetchFull});
+  const ToolGroup(this.calls, {super.key, this.fetchFull, this.flat = false});
   final List<ToolCall> calls;
 
   /// Restores a call the cache cut short.
   final Future<void> Function(ToolCall)? fetchFull;
+
+  /// The Mac's chat, edge to edge: a full-width row, the count on the fill, a hairline above and below, no radius or side borders.
+  final bool flat;
   @override
   State<ToolGroup> createState() => _ToolGroupState();
 }
@@ -161,6 +164,7 @@ class _ToolGroupState extends State<ToolGroup> {
       ),
     );
     final hasToggle = calls.length > 1 && finished > 0;
+    final head = widget.flat ? ColoredBox(color: k.fill, child: toggle) : toggle;
     Widget rows(List<ToolCall> list, {bool first = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var i = 0; i < list.length; i++) ...[
             if (i > 0 || !first) Divider(color: k.divider),
@@ -171,20 +175,24 @@ class _ToolGroupState extends State<ToolGroup> {
     // runs from the frame the rows are built, and a long one ate the 200 ms). Still running: the AnimatedSize as before.
     final doneFold = hasToggle && running.isEmpty;
     final body = doneFold
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [toggle, Reveal(open: _open, child: rows(calls, first: false))])
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, Reveal(open: _open, child: rows(calls, first: false))])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < shown.length; i++) ...[
               if (i > 0) Divider(color: k.divider),
               ToolRow(shown[i], key: ValueKey(shown[i].id), fetchFull: widget.fetchFull),
             ],
-            if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), toggle],
+            if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), head],
           ]);
-    final card = Material(
-      color: k.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
-      clipBehavior: Clip.antiAlias,
-      child: body,
-    );
+    final card = widget.flat
+        ? DecoratedBox(
+            decoration: BoxDecoration(color: k.surface, border: Border(top: BorderSide(color: k.divider), bottom: BorderSide(color: k.divider))),
+            child: body)
+        : Material(
+            color: k.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+            clipBehavior: Clip.antiAlias,
+            child: body,
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: doneFold ? card : AnimatedSize(duration: motionOf(context), curve: kEaseOut, alignment: Alignment.topCenter, child: card),

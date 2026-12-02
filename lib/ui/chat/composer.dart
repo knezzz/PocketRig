@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../data/outbox.dart';
 import 'message_views.dart';
-import 'session_pills.dart' show chatGutter;
+import 'session_pills.dart' show chatTextGutter;
 import '../theme.dart';
 
 /// `/model` aliases Claude Code takes: (alias, label, hint).
@@ -123,17 +123,18 @@ class Composer extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.padded,
     );
     return Container(
-      color: k.ground,
+      // The Mac: a full-width row with a hairline above it, no outer margin and no box round the field (edge to edge, like a
+      // terminal); the phone keeps its inset field.
+      decoration: BoxDecoration(color: k.ground, border: isDesktop ? Border(top: BorderSide(color: k.border)) : null),
       child: SafeArea(
         top: false,
         child: Padding(
-          // On the Mac its edges are the transcript's and the cards' (chatGutter); the phone keeps 10.
-          padding: EdgeInsets.fromLTRB(isDesktop ? chatGutter : 10, 8, isDesktop ? chatGutter : 10, 10),
+          padding: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 8, 10, 10),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.fromLTRB(12, 0, 2, 0),
-              decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+              decoration: isDesktop ? null : BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Focus(
@@ -197,6 +198,7 @@ class Composer extends StatelessWidget {
             if (pickers) const SizedBox(height: 8),
             if (pickers) SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: isDesktop ? const EdgeInsets.fromLTRB(chatTextGutter, 0, chatTextGutter, 8) : null,
               child: Row(children: [
                 Tooltip(
                   message: 'Attach photo or file',

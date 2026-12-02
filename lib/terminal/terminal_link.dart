@@ -11,7 +11,18 @@ class TerminalLink {
   final TerminalTransport transport;
   final StreamSubscription<String> output;
 
+  /// The window follows the terminal's size, but not frame by frame: while a panel or the sidebar animates the terminal's width, each
+  /// frame would reflow tmux. The last size is sent once the size has held still for [resizeSettle].
+  static const resizeSettle = Duration(milliseconds: 80);
+  Timer? _resizing;
+
+  void resizeSoon(int cols, int rows) {
+    _resizing?.cancel();
+    _resizing = Timer(resizeSettle, () => transport.resize(cols, rows));
+  }
+
   Future<void> close() async {
+    _resizing?.cancel();
     await output.cancel();
     await transport.close();
   }
@@ -48,11 +59,12 @@ Future<TerminalLink?> connectTerminal(
   terminal.mouseHandler = const MouseWithoutRightButton();
   // The empty answer above is not typing.
   terminal.onOutput = (d) => d.isEmpty ? null : onInput(d);
-  terminal.onResize = (w, h, pw, ph) => t.resize(w, h);
+  late final TerminalLink link;
+  terminal.onResize = (w, h, pw, ph) => link.resizeSoon(w, h);
   final sub = t.output.listen(terminal.write, onDone: () {
     if (alive()) onError('Session closed');
   }, onError: (Object e) {
     if (alive()) onError(e.toString());
   });
-  return TerminalLink(t, sub);
+  return link = TerminalLink(t, sub);
 }

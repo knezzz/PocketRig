@@ -220,7 +220,10 @@ void main() {
 
     tilesEnlarge('r-conveyor', 'lead');
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to chat')));
+    // ⋯ > Open as chat: the agent's own chat screen, over the tiles.
+    await tester.tap(find.byTooltip('Actions for lead'));
+    await settle();
+    await tester.tap(find.text('Open as chat'));
     await settle();
     expect(find.byType(ChatScreen), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Rig details')));
@@ -338,13 +341,13 @@ void main() {
     expect(resizes, hasLength(n), reason: 'each tile reflows its agent\'s window to the tile');
     final sizes = [for (final v in tester.widgetList<TerminalView>(find.byType(TerminalView))) v.textStyle.fontSize];
     expect(sizes, everyElement(12.0), reason: 'tiles use the terminal\'s readable font');
-    expect(find.byType(StatusShape), findsNWidgets(n));
-    // Active agents' names are bold in their status color; idle ones plain.
+    expect(find.byType(StatusIcon), findsNWidgets(n), reason: 'each tile bar has the agent mark, the runtime logo in the state colour');
+    // The bar's name: Inter 13 / 600, in the accent when it needs you, else ink.
     final working = seats.firstWhere((s) => s.state == SeatState.working);
     final name = tester.widget<Text>(find.text(working.logicalId));
-    expect(name.style?.fontWeight, FontWeight.w700);
-    expect(name.style?.color, isNot(Tokens.light.ink));
+    expect(name.style?.fontWeight, FontWeight.w600);
     expect(name.style?.fontSize, 13);
+    expect(tester.getSize(find.ancestor(of: find.text(working.logicalId), matching: find.byType(Container)).first).height, 28, reason: 'the bar is 28 high');
 
     Future<void> doubleClick() async {
       final at = tester.getCenter(find.byType(TerminalView).first);

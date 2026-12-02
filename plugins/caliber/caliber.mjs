@@ -675,7 +675,7 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
             : hasPr ? '<span class="mu">No criterion-level check yet</span>' : '<span class="mu">Not checked yet. No pull request has been checked against this spec.</span>';
   const score = sentence ? `<span class="score">${sentence}</span>` : '';
   const known = byCov || !!c;
-  const meter = () => barOf(byCov ? { met: coverage.met, violated: coverage.not_met, none: Math.max(0, coverage.of - coverage.met - coverage.not_met) } : vc, byCov ? coverage.of : acs.length);
+  const meter = () => { const m = byCov ? Math.min(coverage.of, Math.max(0, coverage.met)) : 0, nm = byCov ? Math.min(coverage.of - m, Math.max(0, coverage.not_met)) : 0; return barOf(byCov ? { met: m, violated: nm, none: coverage.of - m - nm } : vc, byCov ? coverage.of : acs.length); };
   const crm = isPrd && acs.length && status ? `<span class="crm" title="Criteria${known ? `: ${esc(metText)}` : ': not checked'}">${meter()}${known ? `${byCov ? coverage.met : vv.met}/${byCov ? coverage.of : acs.length} met` : 'Not checked'}</span>` : '';
   const unchecked = usable ? acs.filter(([n]) => verdicts[n].v === 'unchecked').length : 0;
   const partial = unchecked ? `<div class="cap">${conf.list.length === 1 && conf.c.verdicts.met ? `Caliber counts ${conf.c.verdicts.met} met but does not say which, so ${unchecked} show as not checked` : `${unchecked} of ${acs.length} not checked`}</div>` : '';
@@ -2594,7 +2594,9 @@ detached
     tile(out, 4, 'unclear');
     // a partial merged check: coverage in the score cell, no green
     out = dl([{ pr: 9, repo: 'a/b', state: 'merged', at: '2026-11-02', conformance: part }], { met: 2, of: 6, not_met: 0, unclaimed: 0 });
-    has(out, '<span class="score"><span class="mu">2 of 6 met</span></span>', '<i class="met" style="width:33.3%"></i><i class="no" style="width:66.7%"></i>'); // the bar is Caliber's coverage lacks(out, 'class="row w-met"', 'class="tile met"');
+    has(out, '<span class="score"><span class="mu">2 of 6 met</span></span>', '<i class="met" style="width:33.3%"></i><i class="no" style="width:66.7%"></i>');
+    // (the bar above is Caliber's coverage)
+    lacks(out, 'class="row w-met"', 'class="tile met"');
     // the row follows Caliber's coverage, not one old check: a violated verdict Caliber no longer counts leaves the row amber
     const viol = conformanceOf(conf({ verdicts: { met: 5, violated: 1, missing: 0, unclear: 0, elsewhere: 0 }, unmet: [{ id: 'AC-2', status: 'violated' }], elsewhere: [] }));
     out = dl([{ pr: 9, repo: 'a/b', state: 'merged', at: '2026-11-02', conformance: viol }], { met: 4, of: 6, not_met: 0, unclaimed: 0 });

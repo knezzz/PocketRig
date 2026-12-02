@@ -151,7 +151,8 @@ class ChatPage extends StatefulWidget {
       this.embedded = false,
       this.active = true,
       this.draft,
-      this.header});
+      this.header,
+      this.pickers = true});
   final String rigName;
   final Seat seat;
 
@@ -178,6 +179,9 @@ class ChatPage extends StatefulWidget {
 
   /// The composer's text, kept by the pager so a draft survives the page being swiped away.
   final TextEditingController? draft;
+
+  /// The composer's pickers row (attach, model, effort, mode): off in a small tile, whose chat is the reply box alone.
+  final bool pickers;
 
   /// Where an [embedded] page tells the pager's header what it shows.
   final ValueNotifier<ChatHeaderInfo?>? header;
@@ -786,6 +790,7 @@ class _ChatPageState extends State<ChatPage> {
             onModel: _seat.isClaude && _seat.sessionName != null ? _pickModel : null,
             onEffort: _seat.isClaude && _seat.sessionName != null ? _pickEffort : null,
             onMode: _loose || _subagent ? null : _openPermissions,
+            pickers: widget.pickers,
           ),
     ];
     if (widget.embedded) return Column(children: content);

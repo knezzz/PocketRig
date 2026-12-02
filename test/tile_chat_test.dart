@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/terminal/transport.dart';
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
+import 'package:pocket_rig/ui/chat/composer.dart' show Composer;
+import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
+import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
+import 'package:pocket_rig/ui/tile_views.dart';
+import 'package:pocket_rig/ui/tiles_screen.dart';
+import 'package:pocket_rig/ui/usage_strip.dart' show contextColor;
+import 'package:xterm/xterm.dart';
+
+import 'golden/fixtures.dart';
+
+/// The Mac's tiles, option B: a 28 px bar with the Terminal | Chat toggle for Claude agents, and a chat in the tile.
+void main() {
+  Future<(Seat, Seat?)> open(WidgetTester tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
+    await tester.pump(const Duration(milliseconds: 300));
+    final tiled = seats.where(TilesScreen.tiled).toList();
+    return (tiled.firstWhere((s) => s.isClaude), tiled.where((s) => !s.isClaude).firstOrNull);
+  }
+
+  testWidgets('a Claude agent\'s tile bar has the Terminal | Chat toggle (the terminal selected), a Codex tile has none; the context is a 2 px line', (tester) async {
+    final (claude, other) = await open(tester);
+    expect(find.byTooltip('Terminal'), findsWidgets);
+    expect(find.byTooltip('Chat'), findsWidgets);
+    final claudeTiles = find.byTooltip('Chat').evaluate().length;
+    final tiled = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)].where(TilesScreen.tiled).toList();
+    expect(claudeTiles, tiled.where((s) => s.isClaude && s.sessionName != null).length, reason: 'one toggle per Claude agent');
+    if (other != null) expect(claudeTiles, lessThan(tiled.length), reason: 'no toggle on ${other.logicalId}');
+    // The % and the line: 2 px, from the left, the percent of the bar, no track.
+    final pct = claude.contextUsedPercent;
+    if (pct != null) {
+      expect(find.text('${pct.round()}%'), findsWidgets);
+      final lines = find.byType(FractionallySizedBox).evaluate().map((e) => e.widget as FractionallySizedBox).where((w) => (w.widthFactor! - pct / 100).abs() < .001);
+      expect(lines, isNotEmpty, reason: 'a line the percent of the bar wide');
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the Chat toggle shows the chat in that tile (the terminal stays connected under it), the choice sticks per agent, the small tile has no pickers', (tester) async {
+    final (claude, _) = await open(tester);
+    final terminals = find.byType(TerminalView).evaluate().length;
+    await tester.tap(find.byTooltip('Chat').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChatPage), findsOneWidget, reason: 'the tile shows its chat');
+    expect(tileViews.value.values, contains(AgentView.chat), reason: 'the choice is kept per agent');
+    expect(find.byType(TerminalView, skipOffstage: false).evaluate().length, terminals, reason: 'every terminal is still there');
+    final composer = find.descendant(of: find.byType(ChatPage), matching: find.byType(Composer));
+    if (composer.evaluate().isNotEmpty) {
+      expect(find.descendant(of: composer, matching: find.text('Default')), findsNothing, reason: 'a small tile is the reply box alone: no pickers');
+    }
+    // Back: the terminal, and the choice with it.
+    await tester.tap(find.byTooltip('Terminal').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ChatPage), findsNothing);
+    expect(tileViews.value.values, isNot(contains(AgentView.chat)));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a double click on the bar enlarges a tile; on a chat body it does not (it selects a word there); the ⋯ has Enlarge and Info', (tester) async {
+    final (claude, _) = await open(tester);
+    await tester.tap(find.byTooltip('Chat').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final chat = find.byType(ChatPage);
+    expect(chat, findsOneWidget);
+    final body = tester.getCenter(chat);
+    await tester.tapAt(body);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(body);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(TerminalView, skipOffstage: false).evaluate().length, greaterThan(1), reason: 'still the grid: a chat body is not a double-click target');
+    // The bar: its name.
+    final bar = tester.getTopLeft(find.text(claude.logicalId).first) + const Offset(2, 4);
+    await tester.tapAt(bar);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(bar);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byTooltip('Shrink'), findsOneWidget, reason: 'enlarged: the header has the Shrink icon');
+    await tester.tap(find.byTooltip('Shrink'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byTooltip('Shrink'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a tile\'s ⋯ has Enlarge and Info first, then the agent\'s list', (tester) async {
+    final (claude, _) = await open(tester);
+    trackMenuAnchor();
+    await tester.tap(find.byTooltip('Actions for ${claude.logicalId}').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Enlarge'), findsOneWidget);
+    expect(find.text('Info'), findsOneWidget);
+    expect(find.text('Agent details'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}

@@ -44,6 +44,7 @@ class Composer extends StatelessWidget {
     this.onModel,
     this.onEffort,
     this.onMode,
+    this.pickers = true,
   });
   final TextEditingController controller;
   final bool sending;
@@ -69,6 +70,9 @@ class Composer extends StatelessWidget {
 
   /// Opens the permission sheet; null leaves the mode read-only.
   final VoidCallback? onMode;
+
+  /// The row of pills under the field (a small tile has the reply box alone).
+  final bool pickers;
 
   @override
   Widget build(BuildContext context) {
@@ -190,8 +194,8 @@ class Composer extends StatelessWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
+            if (pickers) const SizedBox(height: 8),
+            if (pickers) SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
                 Tooltip(

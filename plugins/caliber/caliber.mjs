@@ -258,12 +258,25 @@ button.fold::before{content:"▶"}.row[open]>summary button.fold::before{content
 .row[data-card] .col{min-width:0;padding:8px 12px 10px;border-top:1px solid var(--divider)}
 .row[data-card] .col h3{display:flex;justify-content:space-between;margin:0 0 6px;font:600 10.5px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 @container (min-width:820px){.row[data-card] .more{grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1.4fr)}.row[data-card] .col{border-top:0;border-left:1px solid var(--divider)}.row[data-card] .col:first-child{border-left:0}}
-.more{padding:0 20px 8px 32px;display:grid;grid-template-columns:minmax(0,1fr)}.crit{min-width:0}
-.sub{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;border-top:1px solid var(--divider);font-size:13px}
-.sub:first-child{border-top:0}
-.sub .k{font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;flex:none;width:64px}
+.more{display:grid;grid-template-columns:minmax(0,1fr);padding:0}.crit{min-width:0}
+.more>.crit{margin:0 20px 8px 32px}
+/* the children of a row: 34 high, a rail at the left (a line over the row and an elbow at mid-height) */
+.sub{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;padding:0 20px 0 32px;border-bottom:1px solid var(--divider);font-size:13px}
+.sub::before{content:"";position:absolute;left:20px;top:0;bottom:0;width:1px;background:var(--border)}
+.sub::after{content:"";position:absolute;left:20px;top:50%;width:8px;height:1px;background:var(--border)}
+.sub.l2{padding-left:56px}.sub.l2::before,.sub.l2::after{left:44px}
+.sub.e .v{color:var(--muted);font-size:12.5px}
+.sub .k{font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase;flex:none;min-width:56px}
 .sub .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sub .v.wrap{white-space:normal;font:12px var(--mono);color:var(--muted);padding:6px 0}
-.sub .v a{color:var(--ink)}
+.sub .v a{color:var(--ink);font-weight:500}
+.sub.pr .v{display:flex;align-items:center;gap:10px}
+.ck{font:12px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis}.ck.ok{color:var(--added)}.ck.amb{color:var(--amber)}
+/* a PR as one chip: the link, then Caliber's own state word */
+.prc{display:inline-flex;align-items:center;height:20px;font:12px var(--mono);white-space:nowrap;position:relative;z-index:1;flex:none}
+.prc a{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border);color:var(--ink);font-weight:400}
+.prc a::before{content:"";width:11px;height:11px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='6' r='2.2'/><circle cx='6' cy='18' r='2.2'/><circle cx='18' cy='18' r='2.2'/><path d='M6 8.2v7.6M18 15.8V11a3 3 0 0 0-3-3h-3.5M13.5 5.5L11 8l2.5 2.5'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='6' r='2.2'/><circle cx='6' cy='18' r='2.2'/><circle cx='18' cy='18' r='2.2'/><path d='M6 8.2v7.6M18 15.8V11a3 3 0 0 0-3-3h-3.5M13.5 5.5L11 8l2.5 2.5'/></svg>") center/contain no-repeat}
+.prc .ps{display:inline-flex;align-items:center;height:20px;margin-left:-1px;padding:0 6px;border:1px solid var(--border);color:var(--muted);font:600 10px var(--sans);letter-spacing:.3px;text-transform:uppercase;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.prc.open .ps{color:var(--added);border-color:var(--added)}.prc.merged .ps{background:var(--blue);border-color:var(--blue);color:var(--cell)}.prc.closed .ps{color:var(--removedT);border-color:var(--removedT)}
 .sub .r{flex:none;display:flex;gap:12px;align-items:center;font:12px var(--mono);color:var(--muted)}.sub .r a{color:var(--accent)}
 .bad{color:var(--removedT);font-weight:500}.amb{color:var(--amber);font-weight:500}.n{white-space:nowrap}
 .crit{border-top:1px solid var(--divider)}
@@ -369,6 +382,15 @@ export function ago(ts, now = Date.now() / 1000) {
 /** A PR's GitHub address from get_check_status's change.repo and number; null unless repo is owner/name. */
 export const prUrl = (repo, n) => (/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') && Number.isInteger(n) ? `https://github.com/${repo}/pull/${n}` : null);
 
+/** A PR as one chip: the link ('PR #n') and Caliber's own state word (open, merged, closed, or any other string as sent, cut past 12 characters). */
+export const prChip = (repo, n, state) => {
+  const url = prUrl(repo, n);
+  if (!url) return '';
+  const st = typeof state === 'string' ? state.trim() : '';
+  const cls = ['open', 'merged', 'closed'].includes(st) ? st : st ? 'other' : '';
+  return `<span class="prc${cls ? ` ${cls}` : ''}">${link(url, `PR #${n}`)}${st ? `<span class="ps" title="${esc(st)}">${esc(st.length > 12 ? `${st.slice(0, 11)}…` : st)}</span>` : ''}</span>`;
+};
+
 /** Board order: a running rig on the spec's branch first (2), then an open PR (1). */
 export const rank = (key, work, status) => (work?.[key] ?? []).reduce((r, b) => Math.max(r, (b.rigs.some((x) => x.running) ? 2 : 0) + (status?.branches?.[b.name]?.state === 'open' && status.branches[b.name].pr ? 1 : 0)), 0);
 
@@ -377,7 +399,7 @@ function rowWork(work, status) {
   const list = work ?? [];
   const rig = list.flatMap((b) => b.rigs).sort((a, b) => b.running - a.running)[0];
   const pr = list.map((b) => status?.branches?.[b.name]).filter((x) => prUrl(x?.repo, x?.pr)).sort((a, b) => (b.state === 'open') - (a.state === 'open'))[0];
-  const html = `${rig ? `<span class="rig${rig.running ? '' : ' off'}">${esc(rig.rig)}</span>` : ''}${pr ? link(prUrl(pr.repo, pr.pr), `PR #${pr.pr}`).replace('<a ', '<a class="pr" ') : ''}`;
+  const html = `${rig ? `<span class="rig${rig.running ? '' : ' off'}">${esc(rig.rig)}</span>` : ''}${pr ? prChip(pr.repo, pr.pr, pr.state) : ''}`;
   return `<span class="work">${html}</span>`;
 }
 
@@ -388,7 +410,7 @@ function workRows(work, status, slug, now) {
   const rows = work.map((b, i) => {
     const pr = status?.branches?.[b.name];
     const url = prUrl(pr?.repo, pr?.pr);
-    return `<div class="sub"><span class="k">${i ? '' : 'Work'}</span><span class="v mono" title="${esc(b.path ? basename(b.path) : '')}">${esc(b.name)}</span><span class="r"><span>${esc(ago(b.ts, now))}</span>${url ? link(url, `PR #${pr.pr}`) : assure(pr, b.name)}</span></div>`;
+    return `<div class="sub"><span class="k">${i ? '' : 'Work'}</span><span class="v mono" title="${esc(b.path ? basename(b.path) : '')}">${esc(b.name)}</span><span class="r"><span>${esc(ago(b.ts, now))}</span>${url ? prChip(pr.repo, pr.pr, pr.state) : assure(pr, b.name)}</span></div>`;
   });
   const checks = work.filter((b) => status?.branches?.[b.name]?.label).map((b, i) => {
     const pr = status.branches[b.name];
@@ -587,12 +609,12 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const legend = `${usable || noPerAc ? '' : `${esc(source)}. `}${[...Object.keys(COLOUR)].filter((k) => present.has(k)).map((k) => (k === 'none' && usable ? 'plain = not checked' : COLOUR[k])).join('; ')}.${Object.keys(status?.threads?.[fm.key] ?? {}).length ? ' Corner = open comments (grey: outdated).' : ''}`;
 
   // unfolded: one left edge, hairlines only
-  const famRow = (t, label) => {
+  const famRow = (t) => {
     const s = status?.specs?.[t.fm.key] ?? {};
-    return `<div class="sub"><span class="k">${label}</span><span class="v">${titleLink(s.url ?? t.fm.resource, t.fm.title || t.fm.key, t.fm.key, '')}</span><span class="r">${Number.isFinite(s.open_threads) && s.open_threads ? `<span class="cmt">${plural(s.open_threads, 'comment')}</span>` : ''}${pill(s.status ?? t.fm.status)}</span></div>`;
+    return `<div class="sub${t.fm.kind === 'plan' && t.fm.parent !== fm.key ? ' l2' : ''}"><span class="k">${kindBadge(t.fm.kind)}</span><span class="v">${titleLink(s.url ?? t.fm.resource, t.fm.title || t.fm.key, t.fm.key, '')}</span><span class="r">${Number.isFinite(s.open_threads) && s.open_threads ? `<span class="cmt">${plural(s.open_threads, 'comment')}</span>` : ''}${pill(s.status ?? t.fm.status)}</span></div>`;
   };
-  const techRows = techs.map((t, i) => famRow(t, i ? '' : 'Tech')).join('') + plans.map((t, i) => famRow(t, i ? '' : 'Plan')).join('');
-  const prLink = prUrl(check?.repo, check?.pr) ? link(prUrl(check.repo, check.pr), `PR #${check.pr}`) : '';
+  const techRows = techs.map(famRow).join('') + plans.map(famRow).join('');
+  const prLink = prChip(check?.repo, check?.pr, null);
   const checkText = [check?.label && esc(check.label), Number.isFinite(check?.open) && !String(check?.label ?? '').includes(String(check.open)) && plural(check.open, 'open finding')].filter(Boolean).join(' · ');
   const checkRows = expanded
     ? (prLink ? `<div class="sub"><span class="k">Work</span><span class="v mono">${esc(branch)}</span><span class="r">${prLink}</span></div>` : '') + (checkText ? `<div class="sub"><span class="k">Check</span><span class="v">${checkText}</span></div>` : '')
@@ -607,7 +629,14 @@ function rowOf(item, techs, status, data, { expanded = false, flat = false, work
   const differs = usable && coverage?.of && coverage.of === acs.length && tileMet !== coverage.met
     ? `<div class="cap">The checks here mark ${tileMet} met; Caliber counts ${coverage.met} (it does not say which ACs, so the tiles show each check's verdicts)</div>` : '';
   const crit = acs.length && grids ? `<details class="crit"${expanded ? ' open' : ''}><summary>Acceptance criteria (${acs.length})</summary>${conf ? verdictBlock(conf.c, movedOn, usable && total > acs.length) + partial + differs : ''}${named.length ? `<div class="cap warn">ACs with open findings: ${esc(named.join(', '))}</div>` : ''}<div class="grid">${tiles}</div><div class="legend">${legend}</div></details>` : '';
-  const more = flat ? '' : techRows + checkRows + counts + crit;
+  // the PRD's own PRs from Caliber's deliverable (not repeated where a Work row or the rig's check already shows them), open first, then newest
+  const shown = new Set(expanded ? [`${check?.repo}#${check?.pr}`] : (work ?? []).map((b) => status?.branches?.[b.name]).filter((x) => x?.pr).map((x) => `${x.repo}#${x.pr}`));
+  const prRows = (status?.deliverables?.[fm.key]?.prs ?? []).filter((p) => prUrl(p.repo, p.pr) && !shown.has(`${p.repo}#${p.pr}`))
+    .sort((a, b) => (b.state === 'open') - (a.state === 'open') || String(b.at).localeCompare(String(a.at)))
+    .map((p) => `<div class="sub pr"><span class="v">${prChip(p.repo, p.pr, p.state)}<span class="ck${/passed/i.test(p.label ?? '') ? ' ok' : /finding/i.test(p.label ?? '') ? ' amb' : ''}">${p.label ? esc(p.label) : 'No check'}</span></span><span class="r">${esc(String(p.at ?? '').slice(0, 10))}</span></div>`).join('');
+  const noDocs = isPrd && status && !techRows ? '<div class="sub e"><span class="v">No tech spec or plan yet</span></div>' : '';
+  const noPrs = isPrd && status && !prRows && !checkRows.includes('class="prc') ? '<div class="sub e"><span class="v">No pull requests yet</span></div>' : '';
+  const more = flat ? '' : techRows + noDocs + checkRows + prRows + noPrs + counts + crit;
 
   const s = st.status ?? fm.status;
   const d = idx > 0 ? idx + 1 : 0;
@@ -1949,7 +1978,7 @@ async function docTests(dir, has, lacks, eq) {
   // rows: title, tech and plan rows open the doc; a plan sits under its PRD, not in the list
   writeFileSync(join(dir, '.caliber', 'specs', 'pop-ups-plan.md'), '---\nkey: pop-ups-plan\nkind: plan\ntitle: Pop-ups plan\nstatus: draft\nparent: pop-ups-tech\n---\n# Pop-ups plan\n## Spike\n');
   let out = render({ dir, branch: 'x' });
-  has(out, '<a class="t" data-key="pop-ups" href=', '<a data-key="pop-ups-tech" href=', '<span class="k">Plan</span><span class="v"><a data-key="pop-ups-plan">Pop-ups plan</a>', "el('button','open-doc','Open in PRD')", 'window.PocketRig');
+  has(out, '<a class="t" data-key="pop-ups" href=', '<a data-key="pop-ups-tech" href=', '<span class="k"><span data-k="plan" class="kind">plan</span></span><span class="v"><a data-key="pop-ups-plan">Pop-ups plan</a>', "el('button','open-doc','Open in PRD')", 'window.PocketRig');
   eq(out.split('Pop-ups plan').length, 2); // once, under its PRD
   eq(familyOf(load({ dir, branch: 'x' }).specs, 'pop-ups-plan').map((f) => f.key), ['pop-ups', 'pop-ups-tech', 'pop-ups-plan']);
   eq(familyOf(load({ dir, branch: 'x' }).specs, 'q4-cleanup'), []);
@@ -2055,7 +2084,7 @@ async function docTests(dir, has, lacks, eq) {
   eq(merged.filter((x) => x.remote).map((x) => [x.fm.key, x.fm.parent]), [['impersonation', ''], ['impersonation-tech', 'impersonation']]);
   out = render({ dir, branch: 'x', status: { specs: ps.specs, catalog: ps.catalog } });
   eq(secsOf2(out), ['not started:3', 'implemented:1']); // delivery for every spec: catalogues has none, so not started; brief too
-  has(out, '>Impersonation<', 'not in the repo yet', '<span class="k">Tech</span><span class="v"><a data-key="impersonation-tech"');
+  has(out, '>Impersonation<', 'not in the repo yet', '<span class="k"><span data-k="tech" class="kind">tech spec</span></span><span class="v"><a data-key="impersonation-tech"');
   has(out, 'catalogues v6, approved v5');
   const sp = await serverStatus({ slug: 'multipluscard', keys: ['pop-ups', 'pop-ups-tech'], commentKeys: [] }, async (body) => {
     const reply = (result) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) });

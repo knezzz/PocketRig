@@ -27,10 +27,10 @@ Finder _in(Finder f) => find.descendant(of: _palette, matching: f);
 void main() {
   test('a query matches when every word is in the group, label or detail', () {
     const c = PaletteCommand('Seat · lead', 'Remove from rig…', Icons.delete_outline, _noop);
-    expect(paletteMatches(c, ''), isTrue);
-    expect(paletteMatches(c, 'remove rig'), isTrue);
-    expect(paletteMatches(c, 'LEAD remove'), isTrue);
-    expect(paletteMatches(c, 'remove inbox'), isFalse);
+    expect(paletteScore(c, ''), isNotNull);
+    expect(paletteScore(c, 'remove rig'), isNotNull);
+    expect(paletteScore(c, 'LEAD remove'), isNotNull);
+    expect(paletteScore(c, 'remove inbox'), isNull);
   });
 
   testWidgets('⌘⇧P on a selected seat lists exactly the actions the seat sheet has, and one runs', (tester) async {

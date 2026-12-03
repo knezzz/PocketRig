@@ -1693,8 +1693,7 @@ const TILE = { m: 'met', v: 'violated', x: 'missing', u: 'unclear', e: 'elsewher
 const TILE_NAME = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', none: 'No verdict' };
 const TONE = { ok: 'p-done', warn: 'p-warn', bad: 'p-bad', none: 'p-light' };
 /** The one rule for a pill's colour: its own word, nothing else (a check's result is in the check's own label, not in a state pill). */
-const WORD_TONE = { implemented: 'ok', deployed: 'ok', verified: 'ok', approved: 'ok', in_progress: 'warn', 'in progress': 'warn', in_review: 'warn', 'in review': 'warn',
-  building: 'warn', defining: 'warn', 'awaiting review': 'warn', blocked: 'bad', failed: 'bad', superseded: 'bad', archived: 'bad' };
+const WORD_TONE = { blocked: 'bad', failed: 'bad', defining: 'warn' };
 const pillOf = (text) => (text ? `<span class="pill ${TONE[WORD_TONE[String(text).toLowerCase()]] ?? 'p-light'}">${esc(text)}</span>` : '');
 const spaced = (s) => String(s ?? '').replace(/_/g, ' ');
 
@@ -1704,7 +1703,7 @@ const vStrip = (m) => (m.acStrip ? `<span class="mini" data-k="${esc(m.key)}" ar
 /** "44 of 77 met · 4 not met": Caliber's numbers, the only ones on the page. */
 const vTotalsLine = (m) => {
   const t = m.totals;
-  if (!t || t.of == null) return '<span class="none">No Caliber count yet</span>';
+  if (!t || t.of == null) return '<span class="none">no count</span>';
   return `<b>${t.met ?? 0}</b> of ${t.of} met${t.not_met ? ` · <span class="bad">${t.not_met} not met</span>` : ''}${t.unclaimed ? ` · ${t.unclaimed} unclaimed` : ''}`;
 };
 
@@ -1717,20 +1716,24 @@ const vPrChip = (p) => {
 };
 
 /** The chips under a collapsed card: what is related and where the work is, at a glance. */
-const vChips = (m) => {
+/** The folded card's one meta line of counts: "TECH · 6 rel · 2 PRs ✓ · 1 thread". Links, PR chips and branches are in the open card. */
+const vMeta = (m) => {
+  if (m.totals?.of > 0 && m.totals.met >= m.totals.of) return ''; // fully met: nothing more to say here
   const c = [];
-  for (const k of ['tech_spec', 'plan']) {
-    const s = (m.specs ?? []).find((x) => x.kind === k);
-    if (s) c.push(`<span class="chip kind">${k === 'plan' ? 'Plan' : 'Tech'}</span>`);
+  if ((m.specs ?? []).some((x) => x.kind === 'tech_spec')) c.push('<span class="kind">Tech</span>');
+  if ((m.specs ?? []).some((x) => x.kind === 'plan')) c.push('<span class="kind">Plan</span>');
+  const rel = (m.relations?.items?.length ?? 0) + (m.relations?.more ?? 0);
+  if (rel) c.push(`${rel} rel`);
+  const prs = m.prs?.items ?? [];
+  const nPr = prs.length + (m.prs?.more ?? 0);
+  if (nPr) {
+    const bad = prs.filter((p) => p.check?.tone === 'bad').length;
+    const good = prs.length && prs.every((p) => p.check?.tone === 'ok');
+    c.push(`<span${bad ? ' class="bad"' : ''}>${plural(nPr, 'PR')}${bad ? ` · ${bad} failing` : good ? ' ✓' : ''}</span>`);
   }
-  for (const l of (m.links?.items ?? []).slice(0, 2)) c.push(`<span class="chip">${link(l.url, l.kind || l.title) || esc(l.kind || l.title)}</span>`);
-  if (m.relations?.items?.length) c.push(`<span class="chip">${plural(m.relations.items.length + (m.relations.more ?? 0), 'relation')}</span>`);
-  for (const p of (m.prs?.items ?? []).slice(0, 2)) c.push(vPrChip(p));
-  const rigs = [...new Set((m.branches?.items ?? []).flatMap((b) => b.rigs ?? []))];
-  const live = (m.branches?.items ?? []).some((b) => b.running);
-  if (rigs.length) c.push(`<span class="chip rig${live ? '' : ' off'}">${esc(rigs[0])}${rigs.length > 1 ? ` +${rigs.length - 1}` : ''}</span>`);
-  if (m.threads?.open) c.push(`<span class="chip cmt">${plural(m.threads.open, 'open thread')}</span>`);
-  return c.length ? `<div class="chips">${c.join('')}</div>` : '';
+  if ((m.branches?.items ?? []).some((b) => b.running)) c.push('<span class="rig">rig</span>');
+  if (m.threads?.open) c.push(`<span class="cmt">${plural(m.threads.open, 'thread')}</span>`);
+  return c.length ? `<div class="meta2">${c.join(' · ')}</div>` : '';
 };
 
 const vSub = (k, body) => (body ? `<section class="blk"><h3 class="k">${k}</h3>${body}</section>` : '');
@@ -1772,14 +1775,18 @@ const vErrorsOf = (m) => (m.errors?.length ? `<p class="cap warn">${m.errors.map
 /** One PRD: a card that is a glance when folded and the whole picture when open. */
 function cardOf(m, { open = false, pin = '' } = {}) {
   const d = m.delivery ?? {};
-  const pills = [pillOf(spaced(m.status)), pillOf(spaced(d.status)), m.stage?.label && m.stage.label !== d.status ? pillOf(m.stage.label) : ''].join('');
+  // one pill, only when it differs from the section (delivery) or needs attention
+  const attn = new Set(['building', 'defining', 'blocked', 'failed']);
+  const stage = String(m.stage?.label ?? '').toLowerCase();
+  const pill = attn.has(stage) ? pillOf(m.stage.label) : m.status === 'in_review' || m.status === 'draft' ? pillOf(spaced(m.status)) : '';
   const nxt = m.stage?.next_action ? `<div class="cap">Next: ${esc(m.stage.next_action)}</div>` : '';
+  const note = m.acsNote ? `<div class="cap">${esc(m.acsNote)}</div>` : '';
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
-  return `<details class="row card"${open ? ' open' : ''} data-key="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${link(m.url, m.title || m.key) || esc(m.title || m.key)}</span>${pin ? pinButton(pin) : ''}</div>
-<div class="pills"><span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span>${pills}</div>
-<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}</span></div>${m.acsNote ? `<div class="cap">${esc(m.acsNote)}</div>` : ''}${vChips(m)}</summary>
-<div class="more2">${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
+  const mark = m.acsNote ? '<span class="cap" aria-label="Counts differ from the checks"> ⓘ</span>' : '';
+  return `<details class="row card"${open ? ' open' : ''} data-key="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${link(m.url, m.title || m.key) || esc(m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
+${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${vMeta(m)}</summary>
+<div class="more2">${note}${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
 }
 
 
@@ -1806,12 +1813,13 @@ const VIEW_CSS = `
 .top{display:flex;align-items:center;gap:12px;min-height:30px}.top .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .card>summary>:not(.top){margin-left:40px}
 .card .fold::before{content:"▶"}.card[open]>summary .fold::before{content:"▼"}
-.pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.key{font-size:12px;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.top .key{flex:none;font-size:11px;color:var(--muted)}
 .p-warn{color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.p-bad{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removed)}
-.acs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px}.acs .mini{max-width:100%;padding:0}.card[open] .acs .mini{display:flex}
+.acs{display:flex;align-items:center;gap:10px;margin-top:6px}.acs .mini{display:flex;flex:1 1 60px;min-width:60px;gap:1px;max-width:none;padding:0}.acs .mini i{flex:1 1 0;min-width:1px;height:8px}.acs .mini:empty{height:8px;background:var(--nomet)}.card[open] .acs .mini{display:flex}
+.tot{white-space:nowrap;margin-left:auto}
 .tot{font-size:12px;color:var(--muted)}.tot b{color:var(--ink);font-weight:600}.none{color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:12px var(--mono);color:var(--muted)}.chip a{position:relative;z-index:1}
-.chip.kind{font-weight:600;letter-spacing:.8px;text-transform:uppercase}.chip.cmt{color:var(--accent)}
+.meta2{margin-top:4px;font:12px var(--mono);color:var(--muted)}.meta2 .bad{color:var(--removedT)}.meta2 .cmt{color:var(--accent)}.more2 a{color:var(--ink)}
+:root{--nomet:light-dark(#DCDCDD,#4B5260)}.mini i,.tile.none{background:var(--nomet)}
 .more2{padding:0 20px 12px 44px}
 .cols3{display:grid;gap:0 24px;grid-template-columns:minmax(0,1fr)}
 @container (min-width:820px){.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -1833,7 +1841,9 @@ const acState = (s) => TILE_NAME[s] ?? 'No verdict';
  */
 export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', screen = 'project', rig = '' } = {}, shrink = 0) {
   const slug = ctx.slug;
-  const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
+  const here = focused(screen) ? 'branch' : 'project'; // the page you are on is plain text, the other a link
+  const proj = `${PORTAL}/projects/${slug}`;
+  const links = slug ? [here === 'project' ? '<span>Project</span>' : link(proj, 'Project'), branch && (here === 'branch' ? `<span>Branch ${esc(branch)}</span>` : link(`${proj}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`))].filter(Boolean) : [];
   let out = `<div class="hd"><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1><nav>${links.join('')}</nav></div>`;
   const data = {};
   if (focused(screen)) {

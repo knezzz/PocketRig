@@ -1827,7 +1827,7 @@ const VIEW_CSS = `
 .hd h1{flex:none}.hd nav{min-width:0;justify-content:flex-end}.hd .br{min-width:0;max-width:55cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legend{padding:8px 20px 0;margin:0;font-size:11px}.legend span{white-space:nowrap;margin-right:10px}.legend .sw{display:inline-block;width:8px;height:8px;margin-right:4px;background:var(--nomet)}
 .sw.m{background:var(--added)}.sw.v{background:var(--removed)}.sw.u{background:var(--amber)}.sw.e{background:linear-gradient(var(--blue) 55%,transparent 55%)}
-.tile.elsewhere{box-shadow:inset 0 0 0 2px var(--ground),inset 0 0 0 3px var(--blue);font-style:italic}
+.tile.elsewhere{font-style:italic}
 .acs .mini i.e{background:linear-gradient(var(--blue) 55%,transparent 55%)}.card>summary>.legend{padding:4px 0 0}
 .tile.unclear{background:light-dark(#F7EBC4,#6E5618);box-shadow:inset 0 0 0 1px var(--amber);color:var(--ink)}
 .th2 .au{font:400 12px var(--sans);color:var(--muted)}.th2.done{--muted:light-dark(#80858E,#9AA0AE)}.th2.done .tx{color:var(--muted)}

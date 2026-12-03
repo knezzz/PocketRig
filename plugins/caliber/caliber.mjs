@@ -289,7 +289,7 @@ font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:
 `;
 
 const page = (body) => `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caliber</title><style>${CSS}${DOC_CSS}</style></head>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caliber</title><style>${CSS}${VIEW_CSS}${DOC_CSS}</style></head>
 <body>${body}</body></html>
 `;
 
@@ -1991,6 +1991,190 @@ export function buildPage({ raw = null, m, screen = 'project', work = {}, own = 
   return { models, ctx, pinCandidates };
 }
 
+// ---- the view: HTML from buildPage's models only (no colour logic, no Caliber calls) ----------------------------------
+
+const AC_TILE = { met: 'm', violated: 'v', missing: 'x', unclear: 'u', elsewhere: 'e', unchecked: '-' };
+const TILE = { m: 'met', v: 'violated', x: 'missing', u: 'unclear', e: 'elsewhere', '-': 'none' };
+const TILE_NAME = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', none: 'No verdict' };
+const TONE = { ok: 'p-done', warn: 'p-warn', bad: 'p-bad', none: 'p-light' };
+const pillOf = (text, tone) => (text ? `<span class="pill ${TONE[tone] ?? 'p-light'}">${esc(text)}</span>` : '');
+const spaced = (s) => String(s ?? '').replace(/_/g, ' ');
+
+/** One square per AC, the tile colours (collapsed card). */
+const vStrip = (m) => (m.acStrip ? `<span class="mini" data-k="${esc(m.key)}" aria-hidden="true"></span>` : '');
+
+/** "44 of 77 met · 4 not met": Caliber's numbers, the only ones on the page. */
+const vTotalsLine = (m) => {
+  const t = m.totals;
+  if (!t || t.of == null) return '<span class="none">No Caliber count yet</span>';
+  return `<b>${t.met ?? 0}</b> of ${t.of} met${t.not_met ? ` · <span class="bad">${t.not_met} not met</span>` : ''}${t.unclaimed ? ` · ${t.unclaimed} unclaimed` : ''}`;
+};
+
+/** The AC tiles of an open card: an empty grid, filled by the page script from the AC data (see AC_SCRIPT), so the HTML stays small. */
+const vTilesOf = (m) => (m.acIds?.length ? `<div class="grid" data-k="${esc(m.key)}"></div>` : '');
+
+const vPrChip = (p) => {
+  const t = `#${p.number} ${p.state === 'merged' ? 'merged' : p.state === 'closed' ? 'closed' : 'open'}`;
+  return `<span class="chip">${link(p.url, t) || esc(t)}${p.check?.label ? ` <span class="${p.check.tone === 'bad' ? 'bad' : p.check.tone === 'warn' ? 'amb' : ''}">${esc(p.check.label)}</span>` : ''}</span>`;
+};
+
+/** The chips under a collapsed card: what is related and where the work is, at a glance. */
+const vChips = (m) => {
+  const c = [];
+  for (const k of ['tech_spec', 'plan']) {
+    const s = (m.specs ?? []).find((x) => x.kind === k);
+    if (s) c.push(`<span class="chip kind">${k === 'plan' ? 'Plan' : 'Tech'}</span>`);
+  }
+  for (const l of (m.links?.items ?? []).slice(0, 2)) c.push(`<span class="chip">${link(l.url, l.kind || l.title) || esc(l.kind || l.title)}</span>`);
+  if (m.relations?.items?.length) c.push(`<span class="chip">${plural(m.relations.items.length + (m.relations.more ?? 0), 'relation')}</span>`);
+  for (const p of (m.prs?.items ?? []).slice(0, 2)) c.push(vPrChip(p));
+  const rigs = [...new Set((m.branches?.items ?? []).flatMap((b) => b.rigs ?? []))];
+  const live = (m.branches?.items ?? []).some((b) => b.running);
+  if (rigs.length) c.push(`<span class="chip rig${live ? '' : ' off'}">${esc(rigs[0])}${rigs.length > 1 ? ` +${rigs.length - 1}` : ''}</span>`);
+  if (m.threads?.open) c.push(`<span class="chip cmt">${plural(m.threads.open, 'open thread')}</span>`);
+  return c.length ? `<div class="chips">${c.join('')}</div>` : '';
+};
+
+const vSub = (k, body) => (body ? `<section class="blk"><h3 class="k">${k}</h3>${body}</section>` : '');
+const vMore = (n) => (n ? `<div class="sub"><span class="v cap">and ${n} more in Caliber</span></div>` : '');
+
+const vRelatedOf = (m) => {
+  const rows = [];
+  for (const s of (m.specs ?? []).filter((x) => x.kind !== 'prd')) {
+    rows.push(`<div class="sub"><span class="v">${link(s.url, s.title || s.key) || esc(s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status), 'none') : ''}</span></div>`);
+  }
+  for (const r of m.relations?.items ?? []) {
+    rows.push(`<div class="sub"><span class="v wrap"><b>${esc(spaced(r.connection))}</b> ${esc(r.title || r.key)}${r.note ? `<br><span class="cap">${esc(r.note)}</span>` : ''}</span></div>`);
+  }
+  for (const l of m.links?.items ?? []) rows.push(`<div class="sub"><span class="v">${link(l.url, l.title || l.url) || esc(l.title)}</span><span class="r">${esc(l.kind)}</span></div>`);
+  return vSub('Related', rows.join('') + vMore((m.relations?.more ?? 0) + (m.links?.more ?? 0)));
+};
+
+const workOf2 = (m) => {
+  const rows = [];
+  for (const p of m.prs?.items ?? []) rows.push(`<div class="sub"><span class="v">${link(p.url, `#${p.number} ${p.title}`) || esc(`#${p.number} ${p.title}`)}</span><span class="r">${esc(p.state)}${p.check?.label ? ` · <span class="${p.check.tone === 'bad' ? 'bad' : p.check.tone === 'warn' ? 'amb' : ''}">${esc(p.check.label)}</span>` : ''}</span></div>`);
+  for (const b of m.branches?.items ?? []) rows.push(`<div class="sub"><span class="v mono">${esc(b.name)}${b.worktree ? ' <span class="cap">worktree</span>' : ''}</span><span class="r">${(b.rigs ?? []).map((r) => `<span class="rig${b.running ? '' : ' off'}">${esc(r)}</span>`).join(' ')}</span></div>`);
+  return vSub('Work', rows.join('') + vMore((m.prs?.more ?? 0) + (m.branches?.more ?? 0)));
+};
+
+const vDay = (at) => (/^\d{4}-\d\d-\d\d/.test(at ?? '') ? at.slice(0, 10) : '');
+const vThreadsOf = (m) => {
+  const th = m.threads;
+  if (!th?.items?.length) return vSub('Threads', th && th.total === 0 ? '<div class="sub"><span class="v cap">No threads</span></div>' : '');
+  const rows = th.items.map((t) => {
+    const where = t.anchor?.ac ? t.anchor.ac : t.anchor?.section ? t.anchor.section : 'Spec';
+    const l = t.last ?? {};
+    return `<div class="th2${t.open ? '' : ' done'}"><div class="au">${esc(where)}${t.outdated ? ' (outdated)' : ''} · ${t.count > 1 ? `${t.count} comments · ` : ''}${esc(l.author)}${vDay(l.at) ? ` · ${vDay(l.at)}` : ''}${t.open ? '' : ' · resolved'}${link(t.url, ' · in Caliber')}</div><div class="tx">${esc(l.text)}</div></div>`;
+  }).join('');
+  return vSub(`Threads · ${th.open} open of ${th.total}`, rows + vMore(th.more));
+};
+
+const vErrorsOf = (m) => (m.errors?.length ? `<p class="cap warn">${m.errors.map((e) => esc(e.label)).join(' · ')}</p>` : '');
+
+/** One PRD: a card that is a glance when folded and the whole picture when open. */
+function cardOf(m, { open = false, pin = '' } = {}) {
+  const d = m.delivery ?? {};
+  const pills = [pillOf(spaced(m.status), 'none'), pillOf(spaced(d.status), d.tone), m.stage?.label && m.stage.label !== d.status ? pillOf(m.stage.label, m.stage.tone) : ''].join('');
+  const nxt = m.stage?.next_action ? `<div class="cap">Next: ${esc(m.stage.next_action)}</div>` : '';
+  const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
+  const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
+  return `<details class="row card"${open ? ' open' : ''} data-key="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${link(m.url, m.title || m.key) || esc(m.title || m.key)}</span>${pin ? pinButton(pin) : ''}</div>
+<div class="pills"><span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span>${pills}</div>
+<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}</span></div>${m.acsNote ? `<div class="cap">${esc(m.acsNote)}</div>` : ''}${vChips(m)}</summary>
+<div class="more2">${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
+}
+
+
+/** The project screen: every PRD, grouped by delivery status. */
+function projectView(models, ctx) {
+  const by = new Map(); // the models already come in board order: groups keep it
+  for (const m of models) (by.get(m.group) ?? by.set(m.group, []).get(m.group)).push(m);
+  return [...by].map(([k, rows]) => {
+    return `<section class="grp"><h2 class="sl"><span>${esc(spaced(k))}</span><span>${rows.length}</span></h2>${rows.map((m) => cardOf(m)).join('')}</section>`;
+  }).join('');
+}
+
+/** The rig and agent screens: the matched PRD open, then every other PRD to pin. */
+function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
+  let out = model ? cardOf(model, { open: true }) : '<p class="note">No PRD matches this rig clearly. Pin one to show it here.</p>';
+  if (pinCandidates.length) {
+    out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Not this one? Pin a PRD'}</span><span>${pinCandidates.length}</span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}</div>`).join('')}</details>`;
+  }
+  return out;
+}
+
+const VIEW_CSS = `
+.card>summary{display:block;list-style:none;padding:8px 20px 10px 4px;position:relative}.card>summary::-webkit-details-marker{display:none}
+.top{display:flex;align-items:center;gap:12px;min-height:30px}.top .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.card>summary>:not(.top){margin-left:40px}
+.card .fold::before{content:"▶"}.card[open]>summary .fold::before{content:"▼"}
+.pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.key{font-size:12px;color:var(--muted)}
+.p-warn{color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.p-bad{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removed)}
+.acs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px}.acs .mini{max-width:100%;padding:0}.card[open] .acs .mini{display:flex}
+.tot{font-size:12px;color:var(--muted)}.tot b{color:var(--ink);font-weight:600}.none{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:12px var(--mono);color:var(--muted)}.chip a{position:relative;z-index:1}
+.chip.kind{font-weight:600;letter-spacing:.8px;text-transform:uppercase}.chip.cmt{color:var(--accent)}
+.more2{padding:0 20px 12px 44px}
+.cols3{display:grid;gap:0 24px;grid-template-columns:minmax(0,1fr)}
+@container (min-width:820px){.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.blk{margin-top:10px}.blk .k{margin:0;padding:6px 0;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
+.th2{border-left:2px solid var(--border);padding:2px 0 2px 10px;margin:6px 0}.th2.done{opacity:.6}.th2 .au{font:600 11px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.th2 .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.kind{font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+.sub .v{overflow-wrap:anywhere;white-space:normal}.pick{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;border-bottom:1px solid var(--divider)}.pick .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.row.card{background:var(--ground)}
+.mini i.m{background:var(--added)}.mini i.v{background:var(--removed)}.mini i.e{background:var(--blue)}.mini i.x{background:none;box-shadow:inset 0 0 0 1.5px var(--removed)}.mini i.u{background:var(--amber)}
+`;
+
+/** A model tile's state word, for the sheet. */
+const acState = (s) => TILE_NAME[s] ?? 'No verdict';
+
+/**
+ * The tab's HTML from buildPage's result. `branch` and `screen` come from the page's request. A page too big for the app's
+ * 256 KB cut loses its AC strips first (never the numbers), see PAGE_BUDGET.
+ */
+export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', screen = 'project', rig = '' } = {}, shrink = 0) {
+  const slug = ctx.slug;
+  const links = slug ? [link(`${PORTAL}/projects/${slug}`, 'Project'), branch && link(`${PORTAL}/projects/${slug}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)].filter(Boolean) : [];
+  let out = `<div class="hd"><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1><nav>${links.join('')}</nav></div>`;
+  const data = {};
+  if (focused(screen)) {
+    const who = rig ? `rig <span class="mono">${esc(rig)}</span>` : branch ? `branch <span class="mono">${esc(branch)}</span>` : 'this rig';
+    const m = models[0] ?? null;
+    if (m && ctx.match?.pinned) out += `<p class="note">Pinned to ${who}. ${pinButton('')}</p>`;
+    else if (m && ctx.match?.fuzzy) out += `<p class="note">Best guess for ${who}, from the specs' text (${esc((ctx.match.hits ?? []).join(', '))}). Not it? Pin the right PRD below.</p>`;
+    else if (!m) out += `<p class="note">No PRD matches ${who} clearly, by name or by the specs' text. Pin one to show it here.</p>`;
+    if (m && m.ownCheckCurrent === false) out += '<p class="note">This branch\'s Caliber check is for an older commit than its head.</p>';
+    for (const a of m?.acs ?? []) data[`${m.key}|${a.id}`] = { n: a.id, state: acState(TILE[AC_TILE[a.status]] ?? 'none'), md: a.text, note: a.source ? `From ${a.source}` : a.note || '' };
+    out += rigView(m, ctx, pinCandidates, { pinned: !!ctx.match?.pinned });
+  } else out += projectView(models, ctx);
+  const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber', perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it', unreachable: 'Caliber unreachable' };
+  const foot = [notes[ctx.note], ctx.fetchedAt && !ctx.note ? `Status fetched ${esc(ctx.fetchedAt)}` : '', ctx.leftOut ? `${plural(ctx.leftOut, 'PR check')} left out (time)` : '', ...(ctx.errors ?? []).map((e) => esc(e.label))].filter(Boolean);
+  if (foot.length) out += `<p class="foot">${foot.join(' · ')}</p>`;
+  // per PRD one char per AC (m v x u e -), the ids and the section starts: the script draws strips and tiles from it
+  const acl = {};
+  if (!shrink) for (const m of models) if (m.acIds?.length) acl[m.key] = { ids: m.acIds, s: m.acStrip, sec: (m.acSections ?? []).map((x) => [x.label, x.from]) };
+  const json = JSON.stringify(acl).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return page(`<div class="cb">${out}</div>${sheet(data, true)}<script type="application/json" id="acl">${json}</script>${AC_SCRIPT}${FOLD}${DOC_SCRIPT}`);
+}
+
+/** Draws the AC strips (every card) and tiles (a card when it opens) from #acl, with textContent only. */
+const AC_SCRIPT = `<script>(function(){var L=JSON.parse(document.getElementById('acl').textContent),C={m:'met',v:'violated',x:'missing',u:'unclear',e:'elsewhere','-':'none'},N={met:'Met',violated:'Violated',missing:'Missing (not built)',unclear:'Unclear',elsewhere:'In another PR',none:'No verdict'};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function strips(){[].forEach.call(document.querySelectorAll('.mini[data-k]'),function(m){var a=L[m.getAttribute('data-k')];if(!a)return;for(var i=0;i<a.s.length;i++){var c=a.s.charAt(i);m.appendChild(el('i',C[c]?c:'-'))}})}
+function tiles(d){var g=d.querySelector('.grid[data-k]');if(!g||g.firstChild)return;var k=g.getAttribute('data-k'),a=L[k];if(!a)return;var n=0;
+a.ids.forEach(function(id,i){while(n<a.sec.length&&a.sec[n][1]<=i){if(a.sec[n][1]===i&&a.sec[n][0])g.appendChild(el('span','gsec',a.sec[n][0]));n++}
+var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)})}
+strips();[].forEach.call(document.querySelectorAll('details.card[open]'),tiles);
+document.addEventListener('toggle',function(e){if(e.target.open&&e.target.classList&&e.target.classList.contains('card'))tiles(e.target)},true)})();</script>`;
+
+/** renderModel, and without the AC data when that is still over the app's cut. */
+export function renderFit(built, req) {
+  let out = renderModel(built, req);
+  if (out.length > PAGE_BUDGET) out = renderModel(built, req, 1);
+  return out;
+}
+
 // ---- the page ---------------------------------------------------------------------------------------------------
 
 /** The rig and agent screens show the one PRD their branch and rig name match; the project screen shows them all. */
@@ -2314,6 +2498,31 @@ async function docTests(dir, has, lacks, eq) {
   has(out, 'Too many acceptance criteria to show here'); lacks(out, 'class="tile');
   eq(render({ dir, branch: 'x' }).includes('long criterion'), false);
   has(render({ dir, branch: 'x' }), 'It can be &lt;dismissed&gt;'); // a small project keeps the full page
+}
+
+/** The view: hostile server and file values stay text, links are https only, the AC data is script-safe, the page has no token. */
+function viewTests(eq, has, lacks) {
+  const bad = '<img src=x onerror=alert(1)>';
+  const evil = '</script><script>alert(2)</script><!--';
+  const mk = (key, o = {}) => ({ key, title: bad, status: 'approved', version: 2, url: 'javascript:alert(3)', group: 'in_progress', delivery: { status: 'in_progress', tone: 'ok' }, stage: { label: bad, tone: 'warn', next_action: bad },
+    specs: [{ key: 't', kind: 'tech_spec', title: bad, status: 'approved', url: 'data:text/html,x' }], links: { items: [{ title: bad, url: 'javascript:alert(4)', kind: bad }, { title: 'Figma', url: 'https://www.figma.com/x?a=1&b="2"', kind: 'figma' }], more: 0 },
+    relations: { items: [{ key: 'r', title: bad, connection: 'required_by', note: evil }], more: 0 }, prs: { items: [{ number: 5, title: bad, url: 'javascript:alert(5)', state: 'open', check: { label: bad, tone: 'bad', blocking: 1 } }], more: 0 },
+    branches: { items: [{ name: bad, worktree: 'w', rigs: [bad], running: true }], more: 0 },
+    threads: { open: 1, total: 1, more: 0, items: [{ id: 'i', url: 'javascript:alert(6)', anchor: { ac: bad }, open: true, outdated: false, count: 1, last: { author: bad, at: '2026-12-01T00:00:00Z', text: `${evil} ${bad}` } }] },
+    totals: { met: 1, of: 2, not_met: 0, unclaimed: 0 }, acStrip: 'm-', acIds: ['AC-1', `AC-2${evil}`], acSections: [{ label: evil, from: 0 }], acs: null, acsNote: bad, textSource: 'caliber', errors: [{ label: bad }], ...o });
+  const built = { models: [mk('p1')], ctx: { slug: 's', now: 1, screen: 'project', projectName: 's', leftOut: 0, fetchedAt: bad, note: '', errors: [{ label: bad }], match: null }, pinCandidates: [] };
+  const out = renderFit(built, { branch: bad, screen: 'project' });
+  lacks(out, '<img', '</script><script>alert', 'href="javascript', 'href="data:', '<!--', 'tok_secret');
+  has(out, '&lt;img src=x onerror=alert(1)&gt;', 'href="https://www.figma.com/x?a=1&amp;b=&quot;2&quot;"', 'id="acl"', '\\u003c/script');
+  // a project of 20 PRDs with 100 ACs each: the page is AC data (one char and one id per AC), well under the budget
+  const many = { ...built, models: Array.from({ length: 20 }, (_, i) => mk(`p${i}`, { acIds: Array.from({ length: 100 }, (_, j) => `AC-${j + 1}`), acStrip: 'mvxue-'.repeat(17).slice(0, 100), acSections: [{ label: 'A', from: 0 }] })) };
+  const big = renderFit(many, { branch: '', screen: 'project' });
+  if (big.length > PAGE_BUDGET) throw new Error(`page ${big.length} bytes`);
+  has(big, '"p19":{"ids":["AC-1"');
+  // the rig page: the matched PRD open, the pin list
+  const rg = renderFit({ ...built, ctx: { ...built.ctx, screen: 'rig', match: { key: 'p1', pinned: false, fuzzy: true, hits: [bad] } }, pinCandidates: [{ key: 'q', title: bad }] }, { branch: '', screen: 'rig', rig: bad });
+  lacks(rg, '<img');
+  has(rg, 'Not this one? Pin a PRD', 'data-pin="q"', ' open data-key="p1"');
 }
 
 /**
@@ -3028,6 +3237,7 @@ detached
     has(render({ dir, branch: 'x', note: 'unreachable' }), 'Caliber unreachable');
     await docTests(dir, has, lacks, eq);
     await modelTests(eq, has);
+    viewTests(eq, has, lacks);
     console.log('caliber self-test ok');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -3039,15 +3249,23 @@ async function pageFor(e) {
   // the agent's or the rig's folder (a worktree rig's branch lives there); the project screen's folder otherwise
   const dir = (e.PR_SCREEN === 'project' ? e.PR_PROJECT || e.PR_CWD : e.PR_CWD || e.PR_PROJECT) || process.cwd();
   const top = git(dir, 'rev-parse', '--show-toplevel') || dir;
-  const opts = { dir, branch: git(top, 'branch', '--show-current'), screen: e.PR_SCREEN, rig: e.PR_RIG };
-  if (e.PR_SCREEN === 'project') opts.gathered = gather(top);
-  const t = readToken(process.env.PR_SECRET_FILE, load(opts)?.slug ?? null);
-  const w = t.token ? wants(opts) : null;
-  const ask = w && (w.keys.length || w.branches.length || w.commentKeys.length || w.deliverables.length);
-  const status = ask ? await serverStatus(w, httpPost(t.token)) : null;
-  if (status) Object.assign(status, { skipped: w.skipped, skippedBranches: w.skippedBranches });
-  const note = t.token ? (ask && !status ? 'unreachable' : '') : t.note;
-  return render({ ...opts, status, note }) ?? page('<div class="cb"><p class="note">Not a Caliber project</p></div>');
+  const branch = git(top, 'branch', '--show-current');
+  const screen = e.PR_SCREEN || 'project';
+  const opts = { dir, branch, screen: e.PR_SCREEN, rig: e.PR_RIG };
+  const m0 = load(opts);
+  if (!m0) return page('<div class="cb"><p class="note">Not a Caliber project</p></div>');
+  const t = readToken(process.env.PR_SECRET_FILE, m0.slug);
+  const base = git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '') || 'main';
+  const sha = git(top, 'rev-parse', 'HEAD');
+  const own = focused(screen) && branch && sha ? { name: branch, branch, base, sha, path: top, rigs: [] } : null;
+  const pick = focused(screen)
+    ? (catalog) => { const k = load({ ...opts, catalog })?.match?.prd?.fm.key; return k ? [k] : []; }
+    : (catalog) => catalog.filter((c) => c.kind === 'prd').map((c) => c.key);
+  const [gathered, raw] = await Promise.all([gatherAsync(top), t.token && m0.slug ? fetchProject({ slug: m0.slug, pick, own }, httpPost(t.token)) : null]);
+  const m = load({ ...opts, catalog: projectSpecs(raw?.project).catalog }) ?? m0;
+  const work = workOf(gathered, m.prds, m.techs);
+  const built = buildPage({ raw, m, screen, work, own: own && { ...own, rigs: [] }, note: t.token ? '' : t.note });
+  return renderFit(built, { branch, screen, rig: e.PR_RIG ?? '' });
 }
 
 /**

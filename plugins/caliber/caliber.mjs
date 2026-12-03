@@ -4,7 +4,7 @@
 // Node 22, no dependencies.
 //   node caliber.mjs              run as the tab (env PR_SCREEN, PR_CWD, PR_PROJECT, PR_RIG, PR_SECRET_FILE)
 //   node caliber.mjs --self-test  check against generated fixtures and recorded replies (no network)
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -326,6 +326,23 @@ export function gather(top) {
     const r = spawnSync('rig', ['ps', '--nodes', '-A', '--full', '--json'], { encoding: 'utf8', timeout: 5000, maxBuffer: 32 << 20 });
     if (r.status === 0) nodes = JSON.parse(r.stdout);
   } catch { /* no rig CLI: skip */ }
+  return { worktrees, refs, nodes: Array.isArray(nodes) ? nodes : null };
+}
+
+/**
+ * gather() without blocking: `rig ps` (up to 5 s) runs while the Caliber calls are in flight, so the two overlap inside the
+ * page's 10 s. Same result shape.
+ */
+export async function gatherAsync(top) {
+  const worktrees = parseWorktrees(git(top, 'worktree', 'list', '--porcelain'));
+  const refs = parseRefs(git(top, 'for-each-ref', 'refs/heads', '--format=%(refname:short)\t%(committerdate:unix)\t%(objectname)'));
+  const nodes = await new Promise((done) => {
+    try {
+      execFile('rig', ['ps', '--nodes', '-A', '--full', '--json'], { encoding: 'utf8', timeout: 5000, maxBuffer: 32 << 20 }, (err, stdout) => {
+        try { done(err ? null : JSON.parse(stdout)); } catch { done(null); }
+      });
+    } catch { done(null); } // no rig CLI: skip
+  });
   return { worktrees, refs, nodes: Array.isArray(nodes) ? nodes : null };
 }
 
@@ -1754,6 +1771,226 @@ export async function act(m, name, args, connectTo) {
 /** No usable token: why, for the page. */
 class NoToken extends Error { constructor(note) { super(note); this.note = note; } }
 
+// ---- the model: what every view shows, one object per PRD (docs/caliber/plan.md) ------------------------------------
+
+const MODEL_BUDGET = 7_000; // ms for every Caliber call; node start, local git and drawing the page fit in the rest of the app's 10 s
+const MODEL_PR_CHECKS = 60; // get_check_status calls per page at most (multipluscard has 40 PRs)
+const MODEL_IN_FLIGHT = 14; // calls to Caliber at once: a 57-call burst made some fail
+const CAP = { links: 6, relations: 8, prs: 8, branches: 4, threads: 5 };
+const ERR_LABEL = {
+  connect: 'Caliber unreachable', get_project: 'project list unavailable', read_spec: 'spec text unavailable',
+  get_deliverable: 'delivery, PRs and totals unavailable', list_comments: 'comments unavailable',
+  get_check_status: 'a PR check unavailable', own_check: "this branch's check unavailable",
+};
+const prId = (p) => `${p.repo}#${p.number}`;
+const httpUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+const int = (x) => (Number.isInteger(x) ? x : null);
+const capped = (list, n) => ({ items: list.slice(0, n), more: Math.max(0, list.length - n) });
+
+/** A get_deliverable reply's PRs (every track), each {repo, number, title, url, state, merged_at, check, blocking, spec}. */
+export function deliverablePrs(d) {
+  return (Array.isArray(d?.tracks) ? d.tracks : []).flatMap((t) => (Array.isArray(t?.prs) ? t.prs : []))
+    .filter((p) => Number.isInteger(p?.number) && typeof p?.repo === 'string')
+    .map((p) => ({ repo: p.repo, number: p.number, title: str(p.title, 300), url: httpUrl(p.url) ?? prUrl(p.repo, p.number), state: str(p.state, 30),
+      merged_at: str(p.merged_at, 40), check: str(p.check, 40), blocking: int(p.blocking) ?? 0, spec: str(p.spec, 100) }));
+}
+/** Open PRs first, then the newest merged. */
+const prOrder = (a, b) => (b.state === 'open') - (a.state === 'open') || String(b.merged_at).localeCompare(String(a.merged_at));
+
+/**
+ * Every read the model needs, within `budget` ms: get_project; then per PRD read_spec, get_deliverable and list_comments
+ * together, and as soon as a PRD's deliverable answers, get_check_status for its PRs (open first, then newest merged; a PR
+ * shared by two PRDs is asked once; MODEL_PR_CHECKS at most); the page's own branch alongside. Each call has its own try and
+ * deadline: a failure is {call, key} in `errors` and its field stays null, and nothing here throws. `pick(catalog)` → the
+ * PRD keys to read (those Caliber lists on the project page, the matched one on a rig's). The own branch is asked by name
+ * (head_branch, base_branch) and never with head_sha, which would make Caliber create a check.
+ */
+export async function fetchProject({ slug, pick, own = null }, post, { budget = MODEL_BUDGET } = {}) {
+  const t0 = Date.now();
+  const out = { project: null, specs: {}, deliverables: {}, comments: {}, checks: {}, own: null, errors: [], leftOut: 0, fetchedAt: `${new Date(t0).toISOString().slice(0, 16)}Z` };
+  let tool;
+  let ct;
+  try {
+    tool = await Promise.race([connect(post, slug), new Promise((_, no) => { ct = setTimeout(() => no(new Error('late')), budget); })]);
+  } catch { out.errors.push({ call: 'connect' }); return out; } finally { clearTimeout(ct); }
+  // at most MODEL_IN_FLIGHT calls at once (Caliber drops some of a larger burst), and one retry for a call that fails in the
+  // first half of the budget; `why` is our own word for the failure, never the server's text
+  let busy = 0;
+  const waiting = [];
+  // the queue serves the totals and the AC text first, then the PR checks, then the comments: the budget cuts the last
+  const rankOf = (name) => (name === 'get_deliverable' || name === 'read_spec' || name === 'get_project' ? 0 : name === 'get_check_status' ? 1 : 2);
+  const slot = (rank) => (busy < MODEL_IN_FLIGHT ? (busy++, Promise.resolve()) : new Promise((go) => waiting.push({ go, rank })));
+  const free = () => {
+    if (!waiting.length) { busy--; return; }
+    const i = waiting.reduce((b, w, j) => (w.rank < waiting[b].rank ? j : b), 0);
+    waiting.splice(i, 1)[0].go();
+  };
+  const once = async (name, args) => {
+    await slot(rankOf(name));
+    try {
+      const r = await tool(name, args);
+      if (!r || typeof r !== 'object') throw new Error('empty');
+      return r;
+    } finally { free(); }
+  };
+  const call = async (name, args, key, label = name) => {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('late')), Math.max(0, budget - (Date.now() - t0))); });
+    try {
+      return await Promise.race([once(name, args).catch((e) => (Date.now() - t0 < budget / 2 ? once(name, args) : Promise.reject(e))), late]);
+    } catch (e) {
+      const why = ['late', 'empty', 'http'].includes(e?.message) ? e.message : 'error';
+      if (name !== 'get_check_status' || label === 'own_check') out.errors.push({ call: label, ...(key ? { key } : {}), why });
+      return null;
+    } finally { clearTimeout(timer); }
+  };
+  out.project = await call('get_project', { specs: true });
+  let keys = [];
+  try { keys = [...new Set(pick(projectSpecs(out.project).catalog) ?? [])].filter((k) => /^[\w.-]{1,100}$/.test(k)); } catch { keys = []; }
+  const seen = new Set();
+  const checksOf = (d) => Promise.all(deliverablePrs(d).sort(prOrder).map((p) => {
+    if (seen.has(prId(p))) return null;
+    seen.add(prId(p));
+    if (seen.size > MODEL_PR_CHECKS) return null;
+    return call('get_check_status', { pr_number: p.number, repo: p.repo }, prId(p)).then((r) => { if (r) out.checks[prId(p)] = r; });
+  }));
+  await Promise.all([
+    own?.branch ? call('get_check_status', { head_branch: own.branch, base_branch: own.base || 'main' }, own.branch, 'own_check').then((r) => { out.own = r; }) : null,
+    ...keys.flatMap((k) => [
+      call('get_deliverable', { key: k }, k).then((r) => { out.deliverables[k] = r; return checksOf(r); }),
+      call('read_spec', { key: k }, k).then((r) => { out.specs[k] = r; }),
+      call('list_comments', { key: k, state: 'all' }, k).then((r) => { out.comments[k] = r; }),
+    ]),
+  ]);
+  out.leftOut = seen.size - Object.keys(out.checks).length; // over the cap, late or failed: the page says how many
+  out.ms = Date.now() - t0;
+  return out;
+}
+
+const DELIVERY_TONE = { in_progress: 'warn', implemented: 'ok', deployed: 'ok', verified: 'ok' };
+/** A check's tone from Caliber's display key or the deliverable's check word. */
+const checkTone = (k) => (['passed', 'signed_off'].includes(k) ? 'ok' : ['blocked', 'failed'].includes(k) ? 'bad' : ['pending', 'checking', 'not_checked'].includes(k) ? 'warn' : 'none');
+const AC_CHAR = { met: 'm', violated: 'v', missing: 'x', unclear: 'u', elsewhere: 'e', unchecked: '-' };
+const sentence = (s) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+/** One thread for the list: who, where, the latest words (≤ 280 characters, set as text by the view). */
+function threadItem(t) {
+  const cs = Array.isArray(t?.comments) ? t.comments : [];
+  const last = cs[cs.length - 1];
+  const ac = Number.isInteger(t?.criterion) ? `AC-${t.criterion}` : /^AC-\d+$/.test(t?.criterion ?? '') ? t.criterion : null;
+  return { id: str(t?.id, 100), url: httpUrl(t?.url), anchor: ac ? { ac } : { section: str(t?.section, 200) || str(t?.location_hint, 200) || null },
+    outdated: t?.outdated === true, open: t?.status === 'open', count: cs.length,
+    last: last ? { author: str(last.author, 100), at: str(last.created_at, 40), text: str(last.body, 280) } : null };
+}
+
+/**
+ * The page's data, pure: fetchProject's reply (`raw`, null without a token) and the repo's own state. `m` is load()'s
+ * result, `work` workOf()'s branches per PRD key, `own` the page's own branch {name, sha, path, rigs} on a rig or agent
+ * page. → { models: [one per PRD, in display order], ctx, pinCandidates }.
+ * Numbers come only from get_deliverable.criteria. Per AC: acVerdict over the checks (own branch first, then the PRD's
+ * PRs: with verdicts first, open first, newest first) on Caliber's latest AC list (the local file only when Caliber's
+ * text is missing).
+ */
+export function buildPage({ raw = null, m, screen = 'project', work = {}, own = null, now = Math.floor(Date.now() / 1000), note = '' }) {
+  const { catalog } = projectSpecs(raw?.project);
+  const cat = new Map(catalog.map((c) => [c.key, c]));
+  const local = new Map(m.specs.map((s) => [s.fm.key, s]));
+  const focus = focused(screen) ? m.match?.prd?.fm.key ?? null : null;
+  const allPrds = [...new Set([...catalog.filter((c) => c.kind === 'prd').map((c) => c.key), ...m.prds.map((p) => p.fm.key)])];
+  const keys = focused(screen) ? (focus ? [focus] : []) : allPrds;
+  const titleOf = (k) => str(raw?.specs?.[k]?.title, 300) || cat.get(k)?.title || local.get(k)?.fm.title || k;
+  const ownConf = conformanceOf(raw?.own) ? { ...conformanceOf(raw.own), src: 'this branch' } : null;
+  const ownHead = typeof raw?.own?.change?.head_sha === 'string' ? raw.own.change.head_sha : '';
+
+  const model = (key) => {
+    const s = raw?.specs?.[key] ?? null;
+    const d = raw?.deliverables?.[key] ?? null;
+    const c = raw?.comments?.[key] ?? null;
+    const lf = local.get(key)?.fm ?? {};
+    const family = new Set([key, ...(Array.isArray(d?.specs) ? d.specs.map((x) => x?.key).filter((x) => typeof x === 'string') : [])]);
+    // tech specs and plans: the deliverable's list, else the catalog's and the repo's by key and parent
+    const kids = d?.specs ? [...family].filter((k) => k !== key)
+      : [...new Set([...catalog.map((x) => x.key), ...local.keys()])].filter((k) => k !== key && (k.startsWith(`${key}-`) || local.get(k)?.fm.parent === key));
+    const specs = kids.map((k) => {
+      const x = cat.get(k); const lx = local.get(k)?.fm ?? {};
+      return { key: k, kind: x?.kind || lx.kind || '', title: x?.title || lx.title || k, status: x?.status || lx.status || null, version: x?.version ?? (int(Number(lx.version)) || null), url: httpUrl(x?.resource) ?? httpUrl(lx.resource) };
+    });
+    const delivery = typeof s?.delivery_status === 'string'
+      ? { status: s.delivery_status, version: int(s.delivery_version), note: str(s.delivery_note, 300), by: str(s.delivery_by, 100), at: str(s.delivery_at, 40), tone: DELIVERY_TONE[s.delivery_status] ?? 'none' }
+      : null;
+    const stage = d ? { label: str(d.status, 40), next_action: str(d.next_action?.text, 300) || null,
+      tone: d.stages?.checks?.blocked > 0 ? 'bad' : Array.isArray(d.attention) && d.attention.length ? 'warn' : 'none' } : null;
+    const links = (Array.isArray(s?.links) ? s.links : []).map((l) => ({ title: str(l?.label ?? l?.title, 200) || 'Link', url: httpUrl(l?.url), kind: str(l?.kind, 30) }));
+    const relations = (Array.isArray(s?.relations) ? s.relations : []).filter((r) => typeof r?.key === 'string' && r.connection !== 'child')
+      .map((r) => ({ key: r.key, title: str(r.title, 300) || r.key, connection: str(r.connection, 30), note: str(r.note, 400) || null }));
+    const prList = deliverablePrs(d).sort(prOrder).map((p) => {
+      const disp = raw?.checks?.[prId(p)]?.change?.display;
+      const k = typeof disp?.key === 'string' ? disp.key : p.check;
+      return { repo: p.repo, number: p.number, title: p.title, url: p.url, state: p.state, merged_at: p.merged_at || null, spec: p.spec,
+        check: { label: str(disp?.label, 100) || (p.check ? sentence(p.check) : 'No check'), tone: checkTone(k), blocking: p.blocking } };
+    });
+    const brs = (own && key === focus ? [own] : work[key] ?? []).map((b) => ({ name: b.name, sha: b.sha, worktree: b.path ? basename(b.path) : null,
+      rigs: (b.rigs ?? []).map((r) => r.rig), running: (b.rigs ?? []).some((r) => r.running) }));
+    const threads = (Array.isArray(c?.threads) ? c.threads : []).map(threadItem)
+      .sort((a, b) => b.open - a.open || String(b.last?.at ?? '').localeCompare(String(a.last?.at ?? '')));
+    const cr = d?.criteria && typeof d.criteria === 'object' ? d.criteria : null;
+    const totals = cr ? { met: int(cr.met) ?? 0, of: int(cr.of) ?? 0, not_met: int(cr.not_met) ?? 0, unclaimed: int(cr.unclaimed) ?? 0 } : null;
+
+    // the AC list: Caliber's latest text, else the repo's file
+    const textSource = typeof s?.content === 'string' ? 'caliber' : 'local';
+    const body = textSource === 'caliber' ? stripFront(s.content) : local.get(key)?.body ?? '';
+    const list = criteria(body);
+    const det = acDetails(body);
+    const acIds = list.map((a) => a[0]);
+    const acSections = [];
+    acIds.forEach((id, i) => { const sec = det[id]?.sec ?? ''; if (!acSections.length || acSections[acSections.length - 1].label !== sec) acSections.push({ label: sec, from: i }); });
+
+    // the checks, first first: this branch's (rig/agent page), then the PR checks that count toward this PRD
+    const mine = (x) => x && (family.has(x.spec_key) || family.has(x.set_key));
+    const prConfs = prList.map((p) => ({ p, x: conformanceOf(raw?.checks?.[prId(p)]) })).filter(({ x }) => mine(x))
+      .filter(({ p }) => !(ownConf && raw.own.change?.pr_number === p.number))
+      .sort((a, b) => (b.x.usable - a.x.usable) || prOrder(a.p, b.p))
+      .map(({ p, x }) => ({ ...x, src: `PR #${p.number}` }));
+    const checks = [...(key === focus && ownConf && (mine(ownConf) || !ownConf.spec_key) ? [ownConf] : []), ...prConfs];
+    const verdicts = acIds.map((id) => acVerdict(id, checks, acIds.length));
+    const acStrip = verdicts.map((v) => AC_CHAR[v.v] ?? '-').join('');
+    const tilesMet = verdicts.filter((v) => v.v === 'met').length;
+    const acsNote = !totals ? null
+      : checks.some((x) => x.usable) && tilesMet !== totals.met ? `Checks mark ${tilesMet} met; Caliber counts ${totals.met} (merged PRs only)`
+        : acIds.length && acIds.length !== totals.of ? `Caliber counts ${totals.of} ACs with the tech spec; this PRD lists ${acIds.length}` : null;
+    const acs = key === focus ? list.map(([id, t, sub], i) => ({ id, text: [t, ...sub].join('\n'), status: verdicts[i].v, source: verdicts[i].c?.src ?? null, note: verdicts[i].note || null })) : null;
+
+    const errors = [];
+    for (const e of raw?.errors ?? []) if (e.key === key || (e.call === 'own_check' && key === focus)) if (!errors.some((x) => x.call === e.call)) errors.push({ call: e.call, label: ERR_LABEL[e.call] ?? 'something unavailable' });
+    const status = str(s?.status, 30) || cat.get(key)?.status || lf.status || null;
+    return {
+      key, title: titleOf(key), status, version: int(s?.version) ?? cat.get(key)?.version ?? (int(Number(lf.version)) || null),
+      url: httpUrl(s?.url) ?? httpUrl(cat.get(key)?.resource) ?? httpUrl(lf.resource),
+      group: delivery?.status ?? 'not_started',
+      delivery, stage, specs, links: capped(links, CAP.links), relations: capped(relations, CAP.relations), prs: capped(prList, CAP.prs),
+      branches: capped(brs, CAP.branches),
+      threads: { open: threads.filter((t) => t.open).length, total: threads.length, ...capped(threads, CAP.threads) },
+      totals, acStrip, acIds, acSections, acs, acsNote, textSource, errors,
+      ...(key === focus && ownHead && own?.sha ? { ownCheckCurrent: sameCommit(ownHead, own.sha) } : {}),
+    };
+  };
+
+  // board order: delivery step, then a running rig, then an open PR, then the title
+  const step = (g) => { const i = STEPS.indexOf(g); return i < 0 ? STEPS.length : i; };
+  const weight = (x) => (x.branches.items.some((b) => b.running) ? 2 : 0) + (x.prs.items.some((p) => p.state === 'open') ? 1 : 0);
+  const models = keys.map(model).sort((a, b) => step(a.group) - step(b.group) || weight(b) - weight(a) || a.title.localeCompare(b.title));
+  const pinCandidates = focused(screen) ? allPrds.filter((k) => k !== focus).map((k) => ({ key: k, title: titleOf(k) })).sort((a, b) => a.title.localeCompare(b.title)) : [];
+  const repo = Array.isArray(raw?.project?.project?.repositories) ? str(raw.project.project.repositories[0]?.key, 200) : '';
+  const ctx = {
+    slug: m.slug, repo, now, screen, projectName: str(raw?.project?.project?.name, 200) || m.slug || '',
+    leftOut: raw?.leftOut ?? 0, fetchedAt: raw?.fetchedAt ?? null,
+    note: note || (raw && raw.errors.some((e) => e.call === 'connect') ? 'unreachable' : ''),
+    errors: (raw?.errors ?? []).filter((e) => !e.key && e.call !== 'own_check').map((e) => ({ call: e.call, label: ERR_LABEL[e.call] ?? 'something unavailable' })),
+    match: focused(screen) ? { key: focus, pinned: !!m.match?.pinned, fuzzy: !!m.match?.fuzzy, hits: m.match?.hits ?? [] } : null,
+  };
+  return { models, ctx, pinCandidates };
+}
+
 // ---- the page ---------------------------------------------------------------------------------------------------
 
 /** The rig and agent screens show the one PRD their branch and rig name match; the project screen shows them all. */
@@ -2077,6 +2314,115 @@ async function docTests(dir, has, lacks, eq) {
   has(out, 'Too many acceptance criteria to show here'); lacks(out, 'class="tile');
   eq(render({ dir, branch: 'x' }).includes('long criterion'), false);
   has(render({ dir, branch: 'x' }), 'It can be &lt;dismissed&gt;'); // a small project keeps the full page
+}
+
+/**
+ * The model on made-up data in the shapes Caliber really answers with (recorded 2026-12-03; no client text): fetchProject's
+ * calls, deadline and failures, and buildPage's numbers, AC strip, notes, lists and errors.
+ */
+async function modelTests(eq, has) {
+  const spec = (key, title, acs) => ({ key, title, kind: 'prd', status: 'approved', version: 3, url: `https://cal.example/define/${key}`,
+    delivery_status: 'implemented', delivery_version: 3, delivery_note: 'PR #11', delivery_by: 'Ann', delivery_at: '2026-11-30T10:00:00Z',
+    links: [{ label: 'Design frame', url: 'https://figma.example/f', kind: 'figma' }, { label: 'Bad', url: 'javascript:alert(1)', kind: 'other' }],
+    relations: [{ key: `${key}-tech`, title: 'Tech', connection: 'child' }, { key: 'beta', title: 'Beta', connection: 'required_by', note: 'Beta needs the sign-in.' }],
+    content: `---\nkey: ${key}\n---\n# ${title}\n## Sign in\n${acs.slice(0, 2).map((a) => `- **${a}** Text of ${a}.`).join('\n')}\n## Sign out\n${acs.slice(2).map((a) => `- **${a}** Text of ${a}.`).join('\n')}\n` });
+  const deliv = (key, prs, criteria) => ({ key, status: 'merged', criteria, specs: [{ key, kind: 'prd' }, { key: `${key}-tech`, kind: 'tech_spec' }],
+    next_action: { text: 'Set to implemented' }, attention: [], stages: { checks: { blocked: 0 } },
+    tracks: [{ repo: 'org/app', prs: prs.map(([number, state, merged_at, check]) => ({ repo: 'org/app', number, title: `PR ${number}`, url: `https://github.com/org/app/pull/${number}`, state, check, blocking: 0, merged_at, spec: key })) }] });
+  const check = (spec_key, verdicts, unmet = [], elsewhere = [], label = 'Passed', key = 'passed') => ({ change: { pr_number: 0, display: { key, label } },
+    checks: { conformance: { spec_key, state: 'not_required', verdicts: { met: 0, violated: 0, missing: 0, unclear: 0, elsewhere: 0, ...verdicts }, unmet, elsewhere } } });
+  const comments = { threads: [
+    { id: 't1', kind: 'criterion', status: 'resolved', outdated: false, criterion: 2, section: null, url: 'https://cal.example/t1', comments: [{ author: 'Ann', body: 'old', created_at: '2026-11-01T00:00:00Z' }] },
+    { id: 't2', kind: 'text', status: 'open', outdated: false, criterion: null, section: 'Sign out', url: 'https://cal.example/t2', comments: [{ author: 'Bo', body: 'a', created_at: '2026-11-02T00:00:00Z' }, { author: 'Cy', body: 'x'.repeat(500), created_at: '2026-11-05T00:00:00Z' }] },
+    { id: 't3', kind: 'criterion', status: 'open', outdated: true, criterion: 1, section: null, url: 'javascript:x', comments: [{ author: 'Di', body: 'newer', created_at: '2026-11-09T00:00:00Z' }] },
+  ] };
+  const replies = {
+    get_project: () => ({ project: { name: 'Example', slug: 'ex', repositories: [{ key: 'org/app' }] }, spec_url: 'https://cal.example/define/{key}',
+      specs: [{ key: 'alpha', kind: 'prd', title: 'Alpha', status: 'approved', version: 3 }, { key: 'alpha-tech', kind: 'tech_spec', title: 'Alpha tech', status: 'approved', version: 2 },
+        { key: 'beta', kind: 'prd', title: 'Beta', status: 'draft', version: 1 }] }),
+    read_spec: (a) => (a.key === 'alpha' ? spec('alpha', 'Alpha', ['AC-1', 'AC-2', 'AC-3', 'AC-4']) : spec('beta', 'Beta', ['AC-1', 'AC-2'])),
+    get_deliverable: (a) => (a.key === 'alpha' ? deliv('alpha', [[11, 'merged', '2026-11-20T00:00:00Z', 'passed'], [12, 'open', '', 'pending']], { met: 3, of: 5, not_met: 0, unclaimed: 0 })
+      : deliv('beta', [[11, 'merged', '2026-11-20T00:00:00Z', 'passed']], { met: 0, of: 2, not_met: 0, unclaimed: 0 })),
+    list_comments: (a) => (a.key === 'alpha' ? comments : { threads: [] }),
+    get_check_status: (a) => (a.head_branch ? check('alpha', { met: 2, unclear: 2 }, [{ id: 'AC-3', status: 'unclear' }, { id: 'AC-4', status: 'unclear' }], [], 'Checked', 'checked')
+      : a.pr_number === 11 ? check('alpha-tech', { met: 2, violated: 1, elsewhere: 1 }, [{ id: 'AC-2', status: 'violated', note: 'n' }], [{ id: 'AC-4', note: 'in #12' }])
+        : check('alpha', { met: 1 }, [], [], 'Pending', 'pending')), // #12 judged one AC only: it says nothing per AC
+  };
+  const serve = (handlers, calls, { fail = () => false, slow = () => 0 } = {}) => async (body) => {
+    if (body.method === 'notifications/initialized') return { status: 202, text: '' };
+    if (body.method === 'initialize') return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: {} }) };
+    const { name, arguments: a } = body.params;
+    calls.push([name, a]);
+    if (slow(name, a)) await new Promise((r) => setTimeout(r, slow(name, a)));
+    if (fail(name, a)) return { status: 500, text: 'Bearer secret-token' };
+    return { status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { structuredContent: handlers[name](a) } }) };
+  };
+  const pickAll = (catalog) => catalog.filter((c) => c.kind === 'prd').map((c) => c.key);
+
+  // every call is a read tool, carries the project, and the own branch is asked by name only (head_sha would create a check)
+  let calls = [];
+  const raw = await fetchProject({ slug: 'ex', pick: pickAll, own: { branch: 'feature/alpha', base: 'main', sha: 'abc' } }, serve(replies, calls));
+  eq(calls.every(([n, a]) => READ_TOOLS.includes(n) && a.project === 'ex'), true);
+  eq(calls.filter(([n]) => n === 'get_check_status').map(([, a]) => a).sort((x, y) => String(x.pr_number).localeCompare(String(y.pr_number))),
+    [{ project: 'ex', pr_number: 11, repo: 'org/app' }, { project: 'ex', pr_number: 12, repo: 'org/app' }, { project: 'ex', head_branch: 'feature/alpha', base_branch: 'main' }]);
+  eq(calls.filter(([n, a]) => n === 'get_check_status' && a.pr_number === 11).length, 1); // a PR two PRDs share is asked once
+  eq([raw.errors, raw.leftOut], [[], 0]);
+
+  // project page: Caliber's numbers; per AC the PR checks, open first, the first with a verdict wins
+  const m = { slug: 'ex', specs: [], prds: [], techs: [], match: null };
+  const pg = buildPage({ raw, m });
+  const a = pg.models.find((x) => x.key === 'alpha');
+  eq(pg.models.map((x) => [x.key, x.group]), [['alpha', 'implemented'], ['beta', 'implemented']]); // same delivery step: title order
+  eq(a.totals, { met: 3, of: 5, not_met: 0, unclaimed: 0 });
+  eq([a.acIds, a.acStrip, a.acSections], [['AC-1', 'AC-2', 'AC-3', 'AC-4'], 'mvme', [{ label: 'Sign in', from: 0 }, { label: 'Sign out', from: 2 }]]);
+  eq(a.acsNote, 'Checks mark 2 met; Caliber counts 3 (merged PRs only)');
+  eq(a.acs, null); // no AC text on the project page
+  eq([a.delivery.tone, a.stage.label, a.textSource], ['ok', 'merged', 'caliber']);
+  eq(a.specs.map((s) => [s.key, s.kind, s.url]), [['alpha-tech', 'tech_spec', 'https://cal.example/define/alpha-tech']]);
+  eq(a.links.items.map((l) => l.url), ['https://figma.example/f', null]); // http(s) or null
+  eq(a.relations.items, [{ key: 'beta', title: 'Beta', connection: 'required_by', note: 'Beta needs the sign-in.' }]); // the child is in specs
+  eq(a.prs.items.map((p) => [p.number, p.state, p.check.label, p.check.tone]), [[12, 'open', 'Pending', 'warn'], [11, 'merged', 'Passed', 'ok']]);
+  eq([a.threads.open, a.threads.total, a.threads.items.map((t) => t.id)], [2, 3, ['t3', 't2', 't1']]); // open first, then newest
+  eq([a.threads.items[0].anchor, a.threads.items[0].url, a.threads.items[1].anchor, a.threads.items[1].last.author, a.threads.items[1].last.text.length, a.threads.items[1].count],
+    [{ ac: 'AC-1' }, null, { section: 'Sign out' }, 'Cy', 280, 2]);
+  eq(pg.pinCandidates, []);
+  eq([pg.ctx.projectName, pg.ctx.repo, pg.ctx.errors, pg.ctx.match], ['Example', 'org/app', [], null]);
+
+  // rig page: the matched PRD only, its own branch first, full AC text, pin candidates for the rest
+  const mr = { ...m, match: { prd: { fm: { key: 'alpha' } }, hits: [], fuzzy: false, pinned: true } };
+  const rg = buildPage({ raw, m: mr, screen: 'rig', own: { name: 'feature/alpha', sha: 'abc', path: '/w/alpha', rigs: [{ rig: 'alpha-rig', running: 1 }] } });
+  const r = rg.models[0];
+  eq([rg.models.length, r.acStrip, r.acsNote], [1, 'mmuu', 'Checks mark 2 met; Caliber counts 3 (merged PRs only)']);
+  eq(r.acs.map((x) => [x.id, x.status, x.source]), [['AC-1', 'met', 'this branch'], ['AC-2', 'met', 'this branch'], ['AC-3', 'unclear', 'this branch'], ['AC-4', 'unclear', 'this branch']]);
+  eq(r.acs[0].text, 'Text of AC-1.');
+  eq(r.branches.items, [{ name: 'feature/alpha', sha: 'abc', worktree: 'alpha', rigs: ['alpha-rig'], running: true }]);
+  eq(rg.pinCandidates, [{ key: 'beta', title: 'Beta' }]);
+  eq(rg.ctx.match, { key: 'alpha', pinned: true, fuzzy: false, hits: [] });
+
+  // one failing call empties only its own fields, with a printable label; the error text never reaches the model
+  calls = [];
+  const bad = await fetchProject({ slug: 'ex', pick: pickAll }, serve(replies, calls, { fail: (n, x) => n === 'list_comments' && x.key === 'alpha' }));
+  const b = buildPage({ raw: bad, m }).models.find((x) => x.key === 'alpha');
+  eq([b.threads.total, b.totals.met, b.acStrip, b.errors], [0, 3, 'mvme', [{ call: 'list_comments', label: 'comments unavailable' }]]);
+  eq(JSON.stringify(bad).includes('secret'), false);
+  eq(calls.filter(([n, x]) => n === 'list_comments' && x.key === 'alpha').length, 2); // one retry for an early failure
+
+  // a call past the budget is cut and the fetch still returns in time; a PR check cut is counted, not an error
+  const t = Date.now();
+  const late = await fetchProject({ slug: 'ex', pick: pickAll }, serve(replies, [], { slow: (n, x) => (n === 'read_spec' && x.key === 'beta') || (n === 'get_check_status' && x.pr_number === 12) ? 600 : 0 }), { budget: 300 });
+  eq(Date.now() - t < 550, true);
+  eq([late.errors, late.leftOut], [[{ call: 'read_spec', key: 'beta', why: 'late' }], 1]);
+
+  // no token: the repo's own files, nothing from Caliber, no errors
+  const ml = { slug: 'ex', specs: [{ fm: { key: 'alpha', kind: 'prd', title: 'Alpha', status: 'draft' }, body: '## A\n- AC-1 one\n- AC-2 two\n' }], prds: [{ fm: { key: 'alpha', kind: 'prd', title: 'Alpha' } }], techs: [], match: null };
+  const nt = buildPage({ raw: null, m: ml, note: 'missing' });
+  eq([nt.models.length, nt.models[0].textSource, nt.models[0].acStrip, nt.models[0].totals, nt.models[0].acsNote, nt.ctx.note], [1, 'local', '--', null, null, 'missing']);
+
+  // Caliber unreachable: connect fails → one page-level error, every PRD still listed from the repo
+  const down = await fetchProject({ slug: 'ex', pick: pickAll }, async () => { throw new Error('Bearer secret-token'); });
+  const dn = buildPage({ raw: down, m: ml });
+  eq([dn.ctx.note, dn.ctx.errors, dn.models.length], ['unreachable', [{ call: 'connect', label: 'Caliber unreachable' }], 1]);
+  has(JSON.stringify(dn), '"key":"alpha"');
 }
 
 async function selfTest() {
@@ -2681,6 +3027,7 @@ detached
     has(render({ dir, branch: 'x', note: 'perms' }), 'readable by others');
     has(render({ dir, branch: 'x', note: 'unreachable' }), 'Caliber unreachable');
     await docTests(dir, has, lacks, eq);
+    await modelTests(eq, has);
     console.log('caliber self-test ok');
   } finally {
     rmSync(dir, { recursive: true, force: true });

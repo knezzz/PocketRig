@@ -1782,6 +1782,14 @@ const ERR_LABEL = {
   get_deliverable: 'delivery, PRs and totals unavailable', list_comments: 'comments unavailable',
   get_check_status: 'a PR check unavailable', own_check: "this branch's check unavailable",
 };
+/** What a real answer of each read tool has; a reply without it (an error object, say) counts as a failed call. */
+const SHAPE = {
+  get_project: (r) => Array.isArray(r.specs),
+  read_spec: (r) => typeof r.key === 'string',
+  get_deliverable: (r) => typeof r.key === 'string',
+  list_comments: (r) => Array.isArray(r.threads),
+  get_check_status: (r) => !!(r.change || r.checks),
+};
 const prId = (p) => `${p.repo}#${p.number}`;
 const httpUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
 const int = (x) => (Number.isInteger(x) ? x : null);
@@ -1829,7 +1837,7 @@ export async function fetchProject({ slug, pick, own = null }, post, { budget = 
     await slot(rankOf(name));
     try {
       const r = await tool(name, args);
-      if (!r || typeof r !== 'object') throw new Error('empty');
+      if (!r || typeof r !== 'object' || !(SHAPE[name] ?? (() => true))(r)) throw new Error('empty'); // an error object is not an answer
       return r;
     } finally { free(); }
   };
@@ -2615,6 +2623,15 @@ async function modelTests(eq, has) {
   eq([b.threads.total, b.totals.met, b.acStrip, b.errors], [0, 3, 'mvme', [{ call: 'list_comments', label: 'comments unavailable' }]]);
   eq(JSON.stringify(bad).includes('secret'), false);
   eq(calls.filter(([n, x]) => n === 'list_comments' && x.key === 'alpha').length, 2); // one retry for an early failure
+
+  // a reply in the wrong shape (an error object) is a failure: retried once, then a printable error, never silently empty
+  let first = true;
+  const flaky = { ...replies, get_project: (x) => (first ? ((first = false), { error: 'busy' }) : replies.get_project(x)) };
+  const fl = buildPage({ raw: await fetchProject({ slug: 'ex', pick: pickAll }, serve(flaky, [])), m });
+  eq([fl.models.length, fl.ctx.errors, fl.models.find((x) => x.key === 'alpha').totals.met], [2, [], 3]);
+  const broken = { ...replies, get_project: () => ({ error: 'busy' }), list_comments: () => ({ error: 'busy' }) };
+  const bk = buildPage({ raw: await fetchProject({ slug: 'ex', pick: pickAll }, serve(broken, [])), m });
+  eq(bk.ctx.errors, [{ call: 'get_project', label: 'project list unavailable' }]);
 
   // a call past the budget is cut and the fetch still returns in time; a PR check cut is counted, not an error
   const t = Date.now();

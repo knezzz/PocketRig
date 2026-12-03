@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/rig_git.dart';
-import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/rig/rig_subline.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -23,20 +22,17 @@ void main() {
     }
   }
 
-  testWidgets('the agent count is the agents that are up: a stopped one is not counted, whatever view passes it', (tester) async {
+  testWidgets('the line has no agent count, however many agents are up', (tester) async {
     final store = await installFakes();
     RigGit.reset();
     addTearDown(RigGit.reset);
     final r = rigsWithSeatsFromFixture().firstWhere((r) => r.rig.id == 'r-adv');
-    final all = r.seats.where((s) => s.isAgent).length;
-    final up = r.seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
-    expect(up, lessThan(all), reason: 'the fixture rig has a stopped agent');
     await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: RigSubLine(rig: r.rig, seats: r.seats, projectName: 'app')))));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('$up ${up == 1 ? 'agent' : 'agents'}'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing);
   });
 
-  testWidgets('a PR with a failing check: branch, ↑, changed, PR #n state ↗, checks in the removed colour, and the agents', (tester) async {
+  testWidgets('a PR with a failing check: branch, ↑, changed, PR #n state ↗, checks in the removed colour', (tester) async {
     await open(tester, git: gitOutput.replaceFirst('"status":"IN_PROGRESS","conclusion":""', '"status":"COMPLETED","conclusion":"FAILURE"'));
     expect(find.text('feat/409-retry'), findsOneWidget);
     expect(find.text('↑2'), findsOneWidget);
@@ -44,7 +40,7 @@ void main() {
     expect(find.text('PR #42'), findsOneWidget);
     expect(find.text('open'), findsOneWidget);
     expect(tester.widget<Text>(find.text('checks 2/3')).style!.color, Tokens.light.removed);
-    expect(find.textContaining('agents'), findsOneWidget);
+    expect(find.textContaining('agents'), findsNothing, reason: 'no count');
     expect(find.byIcon(Icons.north_east), findsOneWidget, reason: '↗ says the PR opens in the browser');
   });
 
@@ -56,6 +52,19 @@ void main() {
     expect(find.textContaining('PR #'), findsNothing);
     expect(find.textContaining('checks'), findsNothing);
     expect(find.textContaining('gh'), findsNothing);
+  });
+
+  testWidgets('narrow windows: the line shortens (ellipsis) and never overflows, on a phone width too', (tester) async {
+    final long = gitOutput.replaceAll('feat/409-retry', 'feature/409-retry-the-sync-after-reconnect-with-a-long-name');
+    for (final width in [560.0, 400.0, 330.0, 290.0, 240.0, 200.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 700));
+      await open(tester, git: long.replaceFirst('"status":"IN_PROGRESS","conclusion":""', '"status":"COMPLETED","conclusion":"FAILURE"'));
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width wide');
+      expect(find.text('PR #42'), findsOneWidget, reason: 'the PR stays whole at $width');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+    addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 
   testWidgets('a draft PR says draft in the muted colour', (tester) async {

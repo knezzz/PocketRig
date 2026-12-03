@@ -12,6 +12,8 @@ void main() {
     expect(l.rigName, 'conveyor');
     expect(l.host, 'mini');
     expect(SeatLink.parse(Uri.parse('pocketrig://seat/lead@r'))!.host, isNull);
+    final odd = SeatLink.parse(Uri.parse('pocketrig://seat/lead%40a%40b'))!;
+    expect((odd.logicalId, odd.rigName), ('lead', 'a@b'), reason: 'the rig name is after the first @');
     expect(SeatLink.parse(Uri.parse('pocketrig://rig/x')), isNull);
     expect(SeatLink.parse(Uri.parse('https://seat/x')), isNull);
     expect(SeatLink.parse(Uri.parse('pocketrig://seat/')), isNull);

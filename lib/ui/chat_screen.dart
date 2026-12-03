@@ -151,7 +151,8 @@ class ChatPage extends StatefulWidget {
       this.embedded = false,
       this.active = true,
       this.draft,
-      this.header});
+      this.header,
+      this.pickers = true});
   final String rigName;
   final Seat seat;
 
@@ -178,6 +179,9 @@ class ChatPage extends StatefulWidget {
 
   /// The composer's text, kept by the pager so a draft survives the page being swiped away.
   final TextEditingController? draft;
+
+  /// The composer's pickers row (attach, model, effort, mode): off in a small tile, whose chat is the reply box alone.
+  final bool pickers;
 
   /// Where an [embedded] page tells the pager's header what it shows.
   final ValueNotifier<ChatHeaderInfo?>? header;
@@ -572,7 +576,7 @@ class _ChatPageState extends State<ChatPage> {
     final group = <ToolCall>[];
     void flush() {
       if (group.isEmpty) return;
-      out.add(_appear(group.first, ToolGroup(List.of(group), fetchFull: _fetchFull), key: 'g${group.first.id}'));
+      out.add(_appear(group.first, ToolGroup(List.of(group), fetchFull: _fetchFull, flat: isDesktop), key: 'g${group.first.id}'));
       final written = <String>[];
       final changes = <String, (int, int)>{};
       for (final c in group) {
@@ -588,7 +592,7 @@ class _ChatPageState extends State<ChatPage> {
       if (written.isNotEmpty) {
         out.add(Padding(
           key: ValueKey('f${group.first.id}'),
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: isDesktop ? const EdgeInsets.only(top: 8, bottom: 4) : const EdgeInsets.symmetric(vertical: 4),
           // Clip.none lets the tiles slide out to the screen edge, past the chat's padding.
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -618,7 +622,7 @@ class _ChatPageState extends State<ChatPage> {
           switch (i) {
             UserMessage(:final text) => UserBubble(text),
             AssistantMessage(:final text) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
                 child: AssistantBody(text),
               ),
             NoteItem(:final text) => NoteLine(text),
@@ -674,7 +678,7 @@ class _ChatPageState extends State<ChatPage> {
       if ((_seat.needsInput || askingNow) && _decision == null)
         Padding(
           key: const ValueKey('waiting'),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 8),
           child: Row(children: [
             const StatusShape(Status.needsYou, size: 10, semantics: false),
             const SizedBox(width: 8),
@@ -693,6 +697,13 @@ class _ChatPageState extends State<ChatPage> {
         ),
     ];
 
+    // The Mac: a row that is text keeps the text gutter; a tool group (a full-width row with hairlines) does not.
+    final inset = isDesktop
+        ? [
+            for (final r in rows)
+              r is Appear && r.child is ToolGroup ? r : Padding(key: r.key, padding: const EdgeInsets.symmetric(horizontal: chatTextGutter), child: r)
+          ]
+        : rows;
     Widget body;
     // shortcut: a log with no displayable lines spins until its first message; the status can't tell, since 'live' fires before any bytes.
     if (_starting && _transcript.items.isEmpty) {
@@ -724,17 +735,18 @@ class _ChatPageState extends State<ChatPage> {
       }
       // Built on first lookup, once per build: a scan per child was O(rows) for every visible row.
       late final rowIndex = {
-        for (var i = 0; i < rows.length; i++)
-          if (rows[i].key case final k?) k: rows.length - 1 - i,
+        for (var i = 0; i < inset.length; i++)
+          if (inset[i].key case final k?) k: inset.length - 1 - i,
       };
       body = ListView.builder(
         key: _listKey,
         controller: _scroll,
         reverse: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(chatGutter, 16, chatGutter, 8),
-        itemCount: rows.length,
-        itemBuilder: (_, i) => rows[rows.length - 1 - i],
+        // The Mac: edge to edge (the rows carry their own text gutter, a tool group has none); the phone keeps the 20 inset.
+        padding: EdgeInsets.fromLTRB(isDesktop ? 0 : chatGutter, isDesktop ? 8 : 16, isDesktop ? 0 : chatGutter, isDesktop ? 4 : 8),
+        itemCount: inset.length,
+        itemBuilder: (_, i) => inset[inset.length - 1 - i],
         // New messages shift every index; follow keys so an open tool group stays open.
         findChildIndexCallback: (key) => rowIndex[key],
       );
@@ -786,6 +798,7 @@ class _ChatPageState extends State<ChatPage> {
             onModel: _seat.isClaude && _seat.sessionName != null ? _pickModel : null,
             onEffort: _seat.isClaude && _seat.sessionName != null ? _pickEffort : null,
             onMode: _loose || _subagent ? null : _openPermissions,
+            pickers: widget.pickers,
           ),
     ];
     if (widget.embedded) return Column(children: content);

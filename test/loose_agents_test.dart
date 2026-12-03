@@ -236,8 +236,8 @@ void main() {
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
     await tester.pump();
 
-    await tester.ensureVisible(find.text('Restart in tmux'));
-    await tester.tap(find.text('Restart in tmux'));
+    await tester.ensureVisible(find.text('Restart in tmux…'));
+    await tester.tap(find.text('Restart in tmux…'));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -262,8 +262,8 @@ void main() {
       SshExec.debugConnect = connect;
       await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
       await tester.pump();
-      await tester.ensureVisible(find.text('Restart in tmux'));
-      await tester.tap(find.text('Restart in tmux'));
+      await tester.ensureVisible(find.text('Restart in tmux…'));
+      await tester.tap(find.text('Restart in tmux…'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -276,8 +276,8 @@ void main() {
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) => check.future);
       await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
       await tester.pump();
-      await tester.ensureVisible(find.text('Restart in tmux'));
-      await tester.tap(find.text('Restart in tmux'));
+      await tester.ensureVisible(find.text('Restart in tmux…'));
+      await tester.tap(find.text('Restart in tmux…'));
       await tester.pump();
       expect(dialogText('Connecting to homelab'), findsOneWidget);
 
@@ -327,7 +327,7 @@ void main() {
     });
   });
 
-  testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill agent…',
+  testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill session…',
       (tester) async {
     final store = await installFakes();
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
@@ -335,8 +335,8 @@ void main() {
     await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     Finder inSheet(String t) => find.descendant(of: find.byType(BottomSheet), matching: find.text(t));
-    expect(inSheet('Rename'), findsOneWidget);
-    expect(inSheet('Kill agent…'), findsOneWidget, reason: 'red, pinned under the rows');
+    expect(inSheet('Rename…'), findsOneWidget);
+    expect(inSheet('Kill session…'), findsOneWidget, reason: 'red, pinned under the rows');
   });
 
   testWidgets('a row whose tmux session is gone offers Remove from list, which only clears the record and never runs the kill', (tester) async {
@@ -350,7 +350,7 @@ void main() {
         });
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: agent))));
     await tester.pump();
-    expect(find.text('Kill agent…'), findsNothing);
+    expect(find.text('Kill session…'), findsNothing);
     await tester.tap(find.text('Remove from list…'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -376,7 +376,7 @@ void main() {
 
     Future<void> kill() async {
       // Pinned under the list: tappable without scrolling.
-      await tester.tap(find.text('Kill agent…'));
+      await tester.tap(find.text('Kill session…'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Kill scratch?'), findsOneWidget);
@@ -388,13 +388,13 @@ void main() {
     expect(commands.where((c) => c.contains('pocketrig-kill-ok')), isEmpty, reason: 'nothing runs before confirm');
 
     await kill();
-    await tester.tap(find.text('Kill'));
+    await tester.tap(find.text('Kill session'));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(commands.where((c) => c.contains('pocketrig-kill-ok')), hasLength(1));
     expect(find.textContaining('even after a force kill'), findsOneWidget);
-    expect(find.text('Kill agent…'), findsOneWidget, reason: 'a failed kill stays on the screen');
+    expect(find.text('Kill session…'), findsOneWidget, reason: 'a failed kill stays on the screen');
   });
 
   group('restart script on a real shell', () {

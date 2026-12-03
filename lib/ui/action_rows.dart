@@ -24,6 +24,8 @@ typedef DangerRow = (String, IconData, VoidCallback);
 typedef ActionRows = ({List<ActionRow> items, List<DangerRow> danger});
 
 /// The one place a ⋯ list is shown: the Mac's compact popup at the pointer ([showDesktopMenu]), the phone's bottom sheet.
-Future<void> showActionRows(BuildContext context, String? title, ActionRows rows) => isDesktop
-    ? showDesktopMenu(context, rows)
-    : showActionSheet(context, title, [for (final r in rows.items) if (!isMenuBreak(r)) r], danger: rows.danger);
+///
+/// [closeWhen] closes the menu without a pick when it fires (a menu that belongs to a card goes with it).
+Future<void> showActionRows(BuildContext context, String? title, ActionRows rows, {Listenable? closeWhen}) => isDesktop
+    ? showDesktopMenu(context, rows, closeWhen: closeWhen)
+    : showActionSheet(context, title, [for (final r in rows.items) if (!isMenuBreak(r)) r], danger: rows.danger, closeWhen: closeWhen);

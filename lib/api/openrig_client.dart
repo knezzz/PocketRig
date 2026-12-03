@@ -298,6 +298,13 @@ class OpenRigClient {
   /// GET /api/ps — one row per rig.
   Future<List<Rig>> rigs() async => _rows(await _get('/api/ps')).map(Rig.fromJson).toList();
 
+  /// GET /api/ps?archived=only: the archived rigs, which /api/ps leaves out but whose seats can still run and ask. Seats are read
+  /// only for the rigs in [withSeatsFor] (the ones an ask names); the others come back with none.
+  Future<List<RigWithSeats>> archivedRigs(Set<String> withSeatsFor) async {
+    final rs = _rows(await _get('/api/ps', {'archived': 'only'})).map(Rig.fromJson).toList();
+    return [for (final r in rs) RigWithSeats(r, withSeatsFor.contains(r.name) ? await seats(r.id) : <Seat>[])];
+  }
+
   /// GET /api/rigs/:rigId/nodes — the rig's seats.
   Future<List<Seat>> seats(String rigId) async =>
       _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
@@ -394,6 +401,10 @@ class OpenRigClient {
     });
     if (res is Map && res['ok'] == false) {
       throw OpenRigException((res['error'] ?? res['reason'] ?? 'Send failed').toString());
+    }
+    // OpenRig 0.7.16+: a seat that no longer exists answers 200 with the text kept in the outbox, not delivered (was 404).
+    if (res is Map && res['outcome'] == 'recorded') {
+      throw OpenRigException('Not delivered: $session is gone. ${res['warning'] ?? ''}'.trim());
     }
   }
 

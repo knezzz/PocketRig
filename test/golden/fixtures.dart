@@ -73,7 +73,7 @@ Map<String, Object?> _node(
       'canonicalSessionName': '$id@$rigName',
       'runtime': runtime,
       'cwd': cwd,
-      'sessionStatus': stopped ? 'stopped' : 'running',
+      'sessionStatus': stopped ? 'exited' : 'running',
       'intentionallyStopped': stopped,
       'lifecycleState': needs > 0 ? 'attention_required' : (stopped ? 'detached' : 'running'),
       'resumeToken': 'sess-$id',
@@ -398,6 +398,13 @@ final progressFiles = <Map<String, Object?>>[
 final queueOverrides = <String, Map<String, Object?>>{};
 final queueAdded = <Map<String, Object?>>[];
 
+/// A test sets this to make /api/queue/list empty (no handoffs); it resets it itself.
+var emptyQueueList = false;
+
+/// Archived rigs, as /api/ps?archived=only lists them (a test sets them), and their nodes by rig id.
+List<Map<String, Object?>>? archivedFake = []; // null: the call fails
+Map<String, List<Map<String, Object?>>> archivedNodes = {};
+
 http.Client fakeDaemon(Host host) => MockClient((req) async {
       Object? body;
       var status = 200;
@@ -405,10 +412,14 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
       if (host.id != homelab.id) return http.Response('offline', 503);
       if (p == '/healthz') {
         body = {'status': 'ok', 'semver': '0.7.6'};
+      } else if (p == '/api/ps' && req.url.queryParameters['archived'] == 'only') {
+        if (archivedFake == null) return http.Response('boom', 500);
+        body = archivedFake;
       } else if (p == '/api/ps') {
         body = [...rigs, if (showWorktrees) ...wtRigs, if (showBarRigs) ...barRigs];
       } else if (p.startsWith('/api/rigs/') && p.endsWith('/nodes')) {
-        body = _nodesOf(Uri.decodeComponent(p.split('/')[3]));
+        final id = Uri.decodeComponent(p.split('/')[3]);
+        body = archivedNodes[id] ?? _nodesOf(id);
       } else if (p == '/api/rigs/r-conveyor') {
         body = conveyorTopology;
       } else if (p == '/api/rigs/r-release') {
@@ -438,7 +449,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
           body = {...item, ...queueOverrides[id]!};
         }
       } else if (p == '/api/queue/list') {
-        body = const {'conveyor', null}.contains(req.url.queryParameters['rig'])
+        body = !emptyQueueList && const {'conveyor', null}.contains(req.url.queryParameters['rig'])
             ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
             : [];
       } else if (req.method == 'GET' && RegExp(r'^/api/queue/[^/]+$').hasMatch(p)) {
@@ -734,6 +745,8 @@ Future<HostStore> installFakes() async {
   showWorktrees = false;
   showBarRigs = false;
   extraAttention = [];
+  archivedFake = [];
+  archivedNodes = {};
   toastProblems.value = const [];
   extraChatLog = [];
   fleet.reset();

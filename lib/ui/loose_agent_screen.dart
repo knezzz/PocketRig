@@ -397,7 +397,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
               OutlinedButton.icon(
                 onPressed: () => confirmRestartInTmux(context, a.toSeat()),
                 icon: const Icon(Icons.restart_alt, size: 18),
-                label: const Text('Restart in tmux'),
+                label: const Text('Restart in tmux…'),
                 style: sheetAction,
               ),
               const SizedBox(height: 4),
@@ -506,7 +506,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
           ]),
         ),
         // Once adopted it's a rig seat, and those stop with their rig.
-        if (_adopted == null) KillBar([(looseGone(host ?? AppScope.read(context).active, a) ? 'Remove from list…' : 'Kill agent…', Icons.dangerous_outlined, _busy ? null : _kill)]),
+        if (_adopted == null) KillBar([(looseGone(host ?? AppScope.read(context).active, a) ? 'Remove from list…' : 'Kill session…', Icons.dangerous_outlined, _busy ? null : _kill)]),
       ]),
     );
   }
@@ -612,10 +612,10 @@ ActionRows looseActionRows(BuildContext context, LooseAgent a,
         (Icons.info_outline, 'Agent details', 'Model, context, usage, code and what it\'s doing', onDetails),
       if (onOpenInClaude != null) (Icons.open_in_new, 'Open in Claude', null, onOpenInClaude),
       if (canRestartInTmux(a.toSeat()))
-        (Icons.restart_alt, 'Restart in tmux', 'Lets you message it from here', () => confirmRestartInTmux(context, a.toSeat())),
+        (Icons.restart_alt, 'Restart in tmux…', 'Lets you message it from here', () => confirmRestartInTmux(context, a.toSeat())),
       (
         Icons.edit_outlined,
-        'Rename',
+        'Rename…',
         'Only shown in this app',
         () async {
           if (await renameLooseAgent(context, a)) onRenamed?.call();
@@ -623,7 +623,7 @@ ActionRows looseActionRows(BuildContext context, LooseAgent a,
       ),
     ], danger: [
       (
-        looseGone(AppScope.read(context).active, a) ? 'Remove from list…' : 'Kill agent…',
+        looseGone(AppScope.read(context).active, a) ? 'Remove from list…' : 'Kill session…',
         Icons.dangerous_outlined,
         () async {
           if (await killLooseAgent(context, a)) onKilled?.call();
@@ -647,7 +647,7 @@ Future<bool> killLooseAgent(BuildContext context, LooseAgent a) async {
             LooseAgent(tmuxPane: null) => 'It closes the tmux session ${a.tmuxSession} and everything in it.',
             _ => 'It closes the agent\'s tmux pane.',
           }}',
-          action: gone ? 'Remove' : 'Kill')) {
+          action: gone ? 'Remove' : 'Kill session')) {
     return false;
   }
   try {

@@ -34,6 +34,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Hide sidebar (⌘\\)'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Add project folder'), findsNothing);
     expect(find.byType(RecentScreen), findsOneWidget, reason: 'the content panel stays, now wider');
 
@@ -41,6 +42,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.backslash);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Add project folder'), findsWidgets, reason: '⌘\\ brings it back');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

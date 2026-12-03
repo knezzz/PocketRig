@@ -56,8 +56,8 @@ void main() {
     expect(find.bySemanticsLabel('Room'), findsNothing, reason: 'no tiles under the header either');
     await tester.tap(find.byTooltip('Rig options'));
     await tester.pumpAndSettle();
-    final y = {for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rename label']) t: tester.getTopLeft(find.text(t).last).dy};
-    expect(y['New']! < y['Message all']! && y['Message all']! < y['Room']! && y['Room']! < y['Reminders']! && y['Reminders']! < y['Rename label']!, isTrue,
+    final y = {for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rename…']) t: tester.getTopLeft(find.text(t).last).dy};
+    expect(y['New']! < y['Message all']! && y['Message all']! < y['Room']! && y['Room']! < y['Reminders']! && y['Reminders']! < y['Rename…']!, isTrue,
         reason: 'the rig actions first, then the rig\'s options');
     expect(find.text('Rig details'), findsNothing, reason: 'this is the rig page');
     await tester.tap(find.text('Room').last);
@@ -84,14 +84,26 @@ void main() {
 
   testWidgets('a wide page has the actions as header buttons, not tiles', (tester) async {
     await _open(tester, const Size(1280, 800));
-    for (final a in ['New', 'Message all', 'Room', 'Reminders']) {
+    for (final a in ['New', 'Rig details']) {
       expect(find.widgetWithText(OutlinedButton, a).evaluate().length + find.widgetWithText(FilledButton, a).evaluate().length, 1, reason: a);
     }
+    for (final a in ['Message all', 'Room', 'Reminders']) {
+      expect(find.widgetWithText(OutlinedButton, a), findsNothing, reason: '$a is in the ⋯ menu, not on the bar');
+    }
+    await tester.tap(find.byTooltip('Rig options'));
+    await tester.pumpAndSettle();
+    final menu = [for (final t in ['Message all', 'Room', 'Reminders', 'Rename…']) tester.getTopLeft(find.text(t).last).dy];
+    expect([...menu]..sort(), menu, reason: 'Message all, Room, Reminders first, then the rig\'s options');
+    await tester.tap(find.text('Reminders').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(RemindersScreen), findsOneWidget, reason: 'the menu row has the bar button\'s callback');
+    Navigator.of(tester.element(find.byType(RemindersScreen))).pop();
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'New'), findsOneWidget, reason: 'New is the filled one');
     final title = tester.getTopLeft(find.descendant(of: find.byType(PageHeader), matching: find.textContaining('conveyor')).first).dy;
     expect(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dy, lessThan(title + 40), reason: 'in the bar, level with the title');
     // The line under the title runs across the page: it is its own row, not squeezed beside the buttons.
-    expect(tester.getTopLeft(find.text('4 agents')).dy, greaterThan(title + 20), reason: 'a row under the title');
+    expect(tester.getTopLeft(find.text('feat/409-retry')).dy, greaterThan(title + 20), reason: 'a row under the title');
     // The Danger zone is in the page column, like the header and the content.
     await toDangerZone(tester);
     const column = (1280 - 880) / 2;
@@ -107,8 +119,8 @@ void main() {
     expect(find.text('Tiles'), findsNothing, reason: 'Rig details toggles; there is no Tiles button');
     final details = find.descendant(of: find.byType(RigScreen), matching: find.widgetWithText(OutlinedButton, 'Rig details'));
     expect(details, findsOneWidget);
-    expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Reminders')).dx),
-        reason: 'right after Reminders');
+    expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dx),
+        reason: 'right after New');
     await _close(tester);
   });
 
@@ -141,8 +153,8 @@ void main() {
       expect(on(from), findsNothing, reason: 'replaced, not stacked');
     }
 
-    // The rig's page has the whole row; over the tiles and an agent the bar is condensed to New, Rig details and the ⋯, with the ⋯
-    // at the same right edge, and Message all, Room and Reminders only on the page.
+    // The same row on every view; over the tiles and an agent the bar is condensed to New, Rig details and the ⋯, with the ⋯
+    // at the same right edge, and Message all, Room and Reminders in the ⋯ menu.
     Rect control(String label) {
       final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
           ? find.widgetWithText(OutlinedButton, label)
@@ -153,7 +165,7 @@ void main() {
 
     double edge() => tester.getRect(find.byTooltip('Rig options')).right;
     void page() {
-      final xs = [for (final l in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) control(l).left];
+      final xs = [for (final l in ['New', 'Rig details']) control(l).left];
       expect([...xs]..sort(), xs, reason: 'left to right in that order');
     }
 
@@ -161,7 +173,7 @@ void main() {
       control('New');
       control('Rig details');
       for (final gone in ['Message all', 'Room', 'Reminders']) {
-        expect(find.widgetWithText(OutlinedButton, gone), findsNothing, reason: '$gone is on the rig page');
+        expect(find.widgetWithText(OutlinedButton, gone), findsNothing, reason: '$gone is in the ⋯ menu');
       }
       expect(find.byTooltip('Rig options'), findsOneWidget);
     }

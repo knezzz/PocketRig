@@ -83,7 +83,7 @@ class ChatMedia extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get chatId => integer()();
 
-  /// `image | video | file`.
+  /// `image | video | file | artifact`.
   TextColumn get kind => text()();
 
   /// The host path.
@@ -303,6 +303,15 @@ class ChatCache extends _$ChatCache {
     final hits = index.hits.where((h) => h.toolId == null || !failed.contains(h.toolId));
     await batch((b) {
       for (final h in hits) {
+        if (h.kind == 'artifact' && h.ref.isNotEmpty) {
+          // An artifact's URL counts only for an Artifact call (its pending row, from this batch or an earlier one), once per URL.
+          b.customStatement(
+              'INSERT OR IGNORE INTO chat_media (chat_id, kind, ref, name, tool_id, touched_at) '
+              "SELECT chat_id, 'artifact', ?, NULL, tool_id, ? FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND ref = ?",
+              [h.ref, h.at, chatId, 'pending:${h.toolId}']);
+          b.customStatement("DELETE FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND ref = ?", [chatId, 'pending:${h.toolId}']);
+          continue;
+        }
         final ref = h.ref.isEmpty ? 'pending:${h.toolId}' : h.ref;
         b.insert(
           chatMedia,
@@ -443,13 +452,14 @@ class ChatCache extends _$ChatCache {
         ]);
   }
 
-  /// The images and videos chat [key]'s tool calls touched (read, wrote, named), and the files it wrote, newest first.
+  /// The images and videos chat [key]'s tool calls touched (read, wrote, named), the files it wrote and the artifacts it
+  /// published, newest first.
   /// Names only in the agent's prose are left out: they are often of files that never existed.
   Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => customSelect(
         'SELECT m.kind AS kind, m.ref AS ref, m.name AS name, m.touched_at AS at, c.chat_key AS chat_key '
         'FROM chat_media m JOIN chats c ON c.id = m.chat_id '
         "WHERE c.host_id = ? AND c.chat_key = ? AND (m.kind = 'file' OR (m.kind IN ('image', 'video') "
-        'AND m.tool_id IS NOT NULL)) ORDER BY at DESC',
+        "AND m.tool_id IS NOT NULL) OR (m.kind = 'artifact' AND m.ref NOT LIKE 'pending:%')) ORDER BY at DESC",
         variables: [Variable<String>(hostId), Variable<String>(key)],
         readsFrom: {chats, chatMedia},
       ).watch().map((rows) => [

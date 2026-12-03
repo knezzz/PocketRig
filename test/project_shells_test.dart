@@ -57,14 +57,18 @@ void main() {
     if ((await Process.run('which', ['tmux'])).exitCode != 0) return;
     final dir = Directory.systemTemp.createTempSync('rp-shells');
     final name = 'rp-test-$pid';
+    // A private tmux server (own TMUX_TMPDIR, no inherited TMUX): on the live one the session showed up as a project in
+    // the person's app. No UTF-8 locale, as over a bare SSH login: tmux would print a tab as '_'.
+    final env = {'PATH': Platform.environment['PATH']!, 'TMUX_TMPDIR': dir.path};
+    final socket = '${dir.path}/tmux-${(Process.runSync('id', ['-u']).stdout as String).trim()}/default';
     addTearDown(() {
-      Process.runSync('tmux', ['kill-session', '-t', '=$name']);
+      Process.runSync('tmux', ['-S', socket, 'kill-server']);
       dir.deleteSync(recursive: true);
     });
-    expect(Process.runSync('tmux', ['new-session', '-d', '-s', name, '-c', dir.path]).exitCode, 0);
-    // No UTF-8 locale, as over a bare SSH login: tmux would print a tab as '_'.
-    final out = (await Process.run('sh', ['-c', AgentJob.allSessionsScript],
-            environment: {'PATH': Platform.environment['PATH']!}, includeParentEnvironment: false))
+    expect(Process.runSync('tmux', ['new-session', '-d', '-s', name, '-c', dir.path],
+            environment: env, includeParentEnvironment: false).exitCode, 0);
+    expect(File(socket).existsSync(), isTrue, reason: 'the session is on the private server');
+    final out = (await Process.run('sh', ['-c', AgentJob.allSessionsScript], environment: env, includeParentEnvironment: false))
         .stdout as String;
     expect(AgentJob.parseAll(out).keys, contains(name));
     final mine = projectShells(AgentJob.parseSessions(out)).where((s) => s.name == name);
@@ -140,7 +144,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Rename…'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), to);
+      await tester.enterText(find.byType(TextField).last, to); // the input opens as the Mac dialog
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
     }

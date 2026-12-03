@@ -16,6 +16,7 @@ import '../chat/media_view.dart';
 import '../common.dart';
 import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
+import '../link_button.dart';
 import '../theme.dart';
 import '../status_shape.dart';
 import 'seats_tab.dart';
@@ -166,7 +167,8 @@ class RigBody extends StatelessWidget {
           else
             BorderedList(children: [for (final q in take == null ? open : open.take(take)) QueueRow(q)]),
         ];
-    final usage = [
+    // Nothing to show until the rig has used tokens: no panel of zeros.
+    final usage = tokensIn + tokensOut == 0 ? <Widget>[] : [
       const SectionLabel('Usage'),
       Panel(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -218,7 +220,7 @@ class RigBody extends StatelessWidget {
       ),
     ];
     // Under the agents on a phone; a right column beside them on a wide page: Work, Activity and Usage.
-    final aside = [...workSection(take: 5), _gap, _Activity(events: events, names: names), _gap, ...usage];
+    final aside = [...workSection(take: 5), _gap, _Activity(events: events, names: names), if (usage.isNotEmpty) ...[_gap, ...usage]];
 
     Widget scroll(List<Widget> children) => RefreshIndicator(
           onRefresh: onRefresh,
@@ -280,16 +282,7 @@ class SectionLink extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: Tokens.of(context).ink,
-          textStyle: const TextStyle(
-              fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-        child: Text(label),
-      );
+  Widget build(BuildContext context) => LinkButton(label, onPressed: onTap);
 }
 
 /// Recent activity: the last three events, the rest behind "Show all".

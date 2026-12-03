@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore;
+import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -89,6 +89,8 @@ void main() {
     expect(find.text('Alpha does things.'), findsOneWidget);
     expect(find.textContaining('Unusable: plugin.json is not valid JSON'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2), reason: 'a switch for each usable plugin only');
+    expect(tester.getRect(find.byTooltip('Look again on ${store.active!.name}')).height, lessThanOrEqualTo(44), reason: 'the refresh button sits in the slot the spinner uses');
+    expect(find.byType(ListTile), findsNothing, reason: 'rows are RowTiles');
 
     final host = store.active!;
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['alpha/t', 'beta/t']);
@@ -129,6 +131,19 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('catalog on the Mac: the dialog\'s title is 20 from the top and the left, as the git URL dialog\'s', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await open(tester, catalog: true);
+    await tester.tap(find.text('Install from the catalog'));
+    await tester.pumpAndSettle();
+    final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
+    final title = tester.getTopLeft(find.text('Built-in plugins'));
+    expect(title.dy - dialog.top, 20 + (tester.getRect(find.text('Built-in plugins')).top - title.dy));
+    expect(title.dx - dialog.left, 20);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('git URL: a bad URL is refused on the spot; a good one is cloned aside and shows what it would run before anything is installed',
       (tester) async {
     await open(tester, answer: (c) => c.contains('git clone') ? 'pocketrig-cloned' : c.contains('head -c 65536') ? _manifest('gamma', 'Gamma') : 'pocketrig-moved');
@@ -136,8 +151,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '--upload-pack=x');
     await tester.tap(find.text('Clone and review'));
-    await tester.pump();
-    expect(find.text('That is not a git URL.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('That is not a git URL.'), findsOneWidget, reason: 'the sheet asks again, with the reason');
     expect(ran.where((c) => c.contains('git clone')), isEmpty);
 
     await tester.enterText(find.byType(TextField), 'https://github.com/you/gamma.git');
@@ -168,17 +183,18 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a plugin\'s details show its commands; Remove asks first, then deletes the folder', (tester) async {
+  testWidgets('a plugin\'s details show its commands; Delete asks first, then deletes the folder', (tester) async {
     await open(tester);
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
-    await tester.tap(find.text('Remove…'));
+    await tester.tap(find.text('Delete plugin…'));
     await tester.pumpAndSettle();
-    expect(find.text('Remove Beta?'), findsOneWidget);
+    expect(find.text('Delete Beta?'), findsOneWidget);
+    expect(find.textContaining('files on'), findsOneWidget, reason: 'says its files on the host are deleted');
     expect(ran.where((c) => c.startsWith('rm -rf')), isEmpty, reason: 'asked first');
-    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete plugin'));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.startsWith('rm -rf') && c.contains('/plugins/beta ') && c.contains('secrets/beta')), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());

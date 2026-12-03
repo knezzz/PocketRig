@@ -65,6 +65,8 @@ void main() {
     await tester.tap(find.text('Fold'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
+    expect(side('retry-pair'), findsOneWidget, reason: 'still folding: the pick lands a frame after the menu closes, then the fold runs 200 ms');
+    await tester.pump(const Duration(milliseconds: 400));
     expect(side('retry-pair'), findsNothing);
     expect(side('docs-duo'), findsNothing);
     expect(fleet.viewOf(Fleet.folderKey(AppScope.read(tester.element(find.byType(AppShell))).active!, '/Users/me/code/atlas'), false, start: RigView.all), RigView.collapsed);

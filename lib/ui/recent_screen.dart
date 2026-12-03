@@ -9,7 +9,7 @@ import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, attentionTarget;
+import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -25,13 +25,17 @@ import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'rig/rig_chat.dart';
 import 'status_shape.dart';
+import 'link_button.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
 
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false});
+  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+
+  /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
+  final ValueChanged<bool>? onEmpty;
 
   /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
   final bool column;
@@ -47,6 +51,7 @@ class _RecentScreenState extends State<RecentScreen> {
   List<HostFeed> _feeds = const [];
   Listenable _merged = toastProblems;
   Timer? _messages;
+  bool? _reportedEmpty;
 
   /// The newest queue items on each host, by host id.
   final Map<String, List<QueueItem>> _handoffs = {};
@@ -327,10 +332,15 @@ class _RecentScreenState extends State<RecentScreen> {
                   ],
                 ),
               );
+          final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
+          if (widget.onEmpty != null && empty != _reportedEmpty) {
+            _reportedEmpty = empty;
+            WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
+          }
           return Column(children: [
             if (widget.column)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Row(children: [
                   Text('INBOX · $waiting', style: mono(context, size: 12, color: k.muted).copyWith(fontWeight: FontWeight.w600, letterSpacing: 1)),
                   const Spacer(),
@@ -340,7 +350,7 @@ class _RecentScreenState extends State<RecentScreen> {
             else
               PageHeader(title: waiting == 0 ? 'Inbox' : 'Inbox $waiting'),
             Expanded(
-              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded)
+              child: empty
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
                   : LayoutBuilder(builder: (context, box) {
                 // A phone opens an item in place; a wide window lists them on the left and shows the open one on the right.
@@ -432,7 +442,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Widget _attentionCard(HostFeed f, AttentionItem i, bool many) {
     final k = Tokens.of(context);
     final role = i.asker?.split('@').first;
-    final rigName = i.asker != null && i.asker!.contains('@') ? i.asker!.split('@').last : null;
+    final rigName = askerRig(i.asker);
     final where = [
       [if (rigName != null) rigName, if (i.projectRoot case final root?) folderName(root)].join(' › '),
       if (many) f.host.name,
@@ -444,15 +454,7 @@ class _RecentScreenState extends State<RecentScreen> {
       _ => 'needs you',
     };
     final target = attentionTarget(f.rigs, i);
-    Widget link(String label, VoidCallback on) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            foregroundColor: k.ink,
-            textStyle: const TextStyle(
-                fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-          child: Text(label),
-        );
+    Widget link(String label, VoidCallback on) => LinkButton(label, onPressed: on);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Panel(

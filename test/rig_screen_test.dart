@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:ui' show Tristate;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pocket_rig/api/openrig_client.dart';
@@ -103,11 +102,12 @@ void main() {
       expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
     }
     expect(find.text('All 4'), findsNothing, reason: 'no status filter chips');
-    // The header's one line: project · host · worktree · agents; the four actions are tiles under it on a phone.
-    expect(find.text('4 agents'), findsOneWidget);
+    // The header's one line: project · host · worktree; the four actions are tiles under it on a phone.
+    expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing, reason: 'the line has no agent count');
     expect(find.text('feat/409-retry'), findsOneWidget, reason: 'the branch chip (git is known) takes the worktree chip\'s place');
-    for (final a in ['New', 'Message all', 'Room', 'Reminders']) {
-      expect(find.bySemanticsLabel(a), findsOneWidget, reason: a);
+    expect(find.bySemanticsLabel('New'), findsOneWidget);
+    for (final a in ['Message all', 'Room', 'Reminders']) {
+      expect(find.bySemanticsLabel(a), findsNothing, reason: '$a is in the ⋯ menu');
     }
     expect(find.text('Rig tools'), findsNothing, reason: 'the old tools list is gone: its three are header actions');
     expect(find.text('Shell here'), findsNothing, reason: 'no bottom bar: Shell here and Snapshot are in the ⋯ list');
@@ -159,7 +159,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('on a stopped rig Message all is off (no seat to type into); New, Room and Reminders stay', (tester) async {
+  testWidgets('on a stopped rig Message all is off (no seat to type into); Room and Reminders stay (in the ⋯ menu)', (tester) async {
     final store = await installFakes();
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(MaterialApp(
@@ -167,7 +167,10 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    bool enabled(String label) => tester.getSemantics(find.bySemanticsLabel(label)).flagsCollection.isEnabled == Tristate.isTrue;
+    await tester.tap(find.byTooltip('Rig options'));
+    await tester.pumpAndSettle();
+    bool enabled(String label) =>
+        tester.widget<InkWell>(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).onTap != null;
     expect(enabled('Message all'), isFalse);
     expect(enabled('Room'), isTrue);
     expect(enabled('Reminders'), isTrue);
@@ -214,7 +217,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Rig options'));
     await tester.pumpAndSettle();
-    for (final o in ['Rename label', 'Edit spec', 'Snapshot', 'Shell here', 'Stop rig…']) {
+    for (final o in ['Rename…', 'Edit spec', 'Snapshot', 'Shell here', 'Stop rig…']) {
       expect(find.text(o), findsWidgets, reason: o);
     }
     expect(find.text('Delete rig…'), findsNothing, reason: 'a running rig is stopped first');
@@ -229,7 +232,7 @@ void main() {
       expect(inSheet(note), findsOneWidget, reason: note);
     }
     expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
-    expect(find.text('Snapshot & stop'), findsOneWidget);
+    expect(find.text('Stop rig'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await close(tester);

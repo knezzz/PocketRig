@@ -18,6 +18,7 @@ import 'kit.dart' show OptionRow, SectionLabel, panelRouteName;
 import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'tab_strip.dart';
+import 'reveal.dart';
 import 'theme.dart';
 
 /// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made, then the tabs of the
@@ -421,7 +422,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       builder: (context, _) => ValueListenableBuilder<PanelLayout>(
         valueListenable: agentPanels,
         builder: (context, layout, _) {
-          if (!(widget.shown ?? layout.open)) return const SizedBox.shrink();
+          final open = widget.shown ?? layout.open;
           // A Material, not a colored box: the file rows paint their ink on it.
           final dock = Material(
             color: k.ground,
@@ -475,7 +476,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             ),
           );
           // The left edge drags the dock wider or narrower; the width is saved when the drag ends.
-          return Stack(clipBehavior: Clip.none, children: [
+          return Reveal(open: open, axis: Axis.horizontal, alignment: Alignment.centerRight, child: Stack(clipBehavior: Clip.none, children: [
             dock,
             Positioned(
               left: -3,
@@ -492,7 +493,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 ),
               ),
             ),
-          ]);
+          ]));
         },
       ),
     );
@@ -527,49 +528,55 @@ class AgentInfoButton extends StatelessWidget {
       );
 }
 
-/// A tile's one-line summary: how many images the agent's tools touched and files it changed. Empty when none.
-class AgentMediaCounts extends StatefulWidget {
-  const AgentMediaCounts({super.key, required this.seat});
-  final Seat seat;
+/// A tile's counts: how many images the agent's tools touched, files it changed and artifacts it published, each a tap that
+/// opens its dock tab. Nothing at zero; no artifacts count without [artifactsTab] (the host's artifacts plugin tab).
+class AgentMediaCounts extends StatelessWidget {
+  const AgentMediaCounts(
+      {super.key, required this.images, required this.files, this.artifacts = 0, this.artifactsTab, required this.onOpen});
+  final int images, files, artifacts;
+  final DockTab? artifactsTab;
+  final void Function(DockTab tab) onOpen;
 
-  @override
-  State<AgentMediaCounts> createState() => _AgentMediaCountsState();
-}
+  /// [all]'s image, file-edit and artifact counts, as the dock's Images and Files tabs (and the artifacts plugin) count them.
+  static ({int images, int files, int artifacts}) countsOf(List<RigMedia> all) =>
+      (images: all.where(isPanelMedia).length, files: filesOf(all).length, artifacts: all.where((m) => m.kind == 'artifact').length);
 
-class _AgentMediaCountsState extends State<AgentMediaCounts> {
-  Stream<List<RigMedia>>? _media;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _media ??= seatMedia(context, widget.seat);
-  }
+  /// The width the counts take in a bar: per shown count an 8 gap, 4 padding each side, the 12 icon, 3, about 7 a digit (mono 11).
+  static double widthOf(int images, int files, [int artifacts = 0]) =>
+      [for (final n in [images, files, artifacts]) if (n > 0) 8 + 8 + 12 + 3 + 7.0 * '$n'.length].fold(0.0, (a, b) => a + b);
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return StreamBuilder<List<RigMedia>>(
-      stream: _media,
-      builder: (context, snap) {
-        final all = snap.data ?? const <RigMedia>[];
-        final images = all.where(isPanelMedia).length, files = filesOf(all).length;
-        Widget count(IconData icon, int n, String spoken) => Semantics(
-              label: '$n $spoken',
-              excludeSemantics: true,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 12, color: k.muted),
-                  const SizedBox(width: 3),
-                  Text('$n', style: mono(context, size: 11, color: k.muted)),
-                ]),
+    Widget count(IconData icon, int n, String spoken, DockTab tab) => Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Semantics(
+            button: true,
+            label: '$n $spoken',
+            onTap: () => onOpen(tab),
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(kRadius),
+              onTap: () => onOpen(tab),
+              child: SizedBox(
+                height: 24,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 12, color: k.muted),
+                    const SizedBox(width: 3),
+                    Text('$n', style: mono(context, size: 11, color: k.muted)),
+                  ]),
+                ),
               ),
-            );
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images'),
-          if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed'),
-        ]);
-      },
-    );
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images', DockTab.images),
+      if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed', DockTab.files),
+      if (artifactsTab case final tab? when artifacts > 0)
+        count(Icons.web_asset_outlined, artifacts, artifacts == 1 ? 'artifact' : 'artifacts', tab),
+    ]);
   }
 }

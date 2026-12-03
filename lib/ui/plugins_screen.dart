@@ -7,6 +7,7 @@ import '../main.dart';
 import '../models.dart';
 import 'common.dart';
 import 'kit.dart';
+import 'option_sheet.dart';
 import 'page_column.dart';
 import 'theme.dart';
 
@@ -22,12 +23,12 @@ class PluginsScreen extends StatelessWidget {
       body: Column(children: [
         const PageHeader(title: 'Plugins'),
         Expanded(
-          child: PageColumn(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
+          child: pageBody(
+            ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
               Text('A plugin is a folder on the host with a plugin.json. Its tabs run the commands in it on the host, as you.',
-                  style: TextStyle(fontSize: 12, color: Tokens.of(context).muted)),
+                  style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
-              if (hosts.isEmpty) Text('Add a host first.', style: TextStyle(color: Tokens.of(context).muted)),
+              if (hosts.isEmpty) Text('Add a host first.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Tokens.of(context).muted)),
               for (final h in hosts) _HostPlugins(key: ValueKey(h.id), host: h),
             ]),
           ),
@@ -92,41 +93,47 @@ class _HostPluginsState extends State<_HostPlugins> {
 
   Future<void> _details(Plugin p) async {
     final canCatalog = _catalog?.any((c) => c.id == p.id) ?? false;
-    final act = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(p.title, style: Theme.of(ctx).textTheme.titleMedium),
-              Text(
-                  [if (p.version.isNotEmpty) 'version ${p.version}', if (p.git) 'from git' else if (canCatalog) 'built in', p.dir].join(' · '),
-                  style: mono(ctx, color: Tokens.of(ctx).muted)),
-              if (p.description.isNotEmpty) ...[const SizedBox(height: 8), Text(p.description)],
-              const SizedBox(height: 12),
-              if (p.broken)
-                Text('Unusable: ${p.problem}.', style: TextStyle(color: Tokens.of(ctx).removed))
-              else
-                SelectableText(pluginSummary(p), style: mono(ctx)),
-              const SizedBox(height: 16),
-              if (p.secret != null && !p.broken) ...[_SecretField(host: host, plugin: p), const SizedBox(height: 16)],
-              if (p.git || canCatalog) ...[
-                OutlinedButton(onPressed: () => Navigator.pop(ctx, 'update'), style: sheetAction, child: Text(p.git ? 'Check for update…' : 'Update from the app')),
-                const SizedBox(height: 8),
-              ],
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, 'remove'),
-                style: FilledButton.styleFrom(backgroundColor: Tokens.of(ctx).kill, foregroundColor: Tokens.of(ctx).onAccent).merge(sheetAction),
-                child: const Text('Remove…'),
+    final act = await showDialogOrSheet<String>(
+      context,
+      child: Builder(
+        builder: (ctx) {
+          final k = Tokens.of(ctx);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(p.title, style: Theme.of(ctx).textTheme.titleMedium),
+                  Text(
+                      [if (p.version.isNotEmpty) 'version ${p.version}', if (p.git) 'from git' else if (canCatalog) 'built in', p.dir].join(' · '),
+                      style: mono(ctx, color: k.muted)),
+                  if (p.description.isNotEmpty) ...[const SizedBox(height: 8), Text(p.description)],
+                  const SizedBox(height: 12),
+                  if (p.broken)
+                    Text('Unusable: ${p.problem}.', style: TextStyle(color: k.removed))
+                  else
+                    SelectableText(pluginSummary(p), style: mono(ctx)),
+                  const SizedBox(height: 16),
+                  if (p.secret != null && !p.broken) ...[_SecretField(host: host, plugin: p), const SizedBox(height: 16)],
+                  // The rows, then the one destructive row at the bottom (as every ⋯ list).
+                  if (p.git || canCatalog)
+                    OptionRow(
+                      leading: const Icon(Icons.refresh, size: 20),
+                      title: Text(p.git ? 'Check for update…' : 'Update from the app'),
+                      onTap: () => Navigator.pop(ctx, 'update'),
+                    ),
+                  OptionRow(
+                    leading: Icon(Icons.delete_outline, size: 20, color: k.kill),
+                    title: Text('Delete plugin…', style: TextStyle(color: k.kill)),
+                    onTap: () => Navigator.pop(ctx, 'delete'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(onPressed: () => Navigator.pop(ctx), style: sheetAction, child: const Text('Close')),
+                ]),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: () => Navigator.pop(ctx), style: sheetAction, child: const Text('Close')),
-            ]),
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
     if (!mounted || act == null) return;
@@ -134,10 +141,12 @@ class _HostPluginsState extends State<_HostPlugins> {
       await _updateFromGit(p);
     } else if (act == 'update') {
       await _do(() => installCatalogPlugin(host, _catalog!.firstWhere((c) => c.id == p.id), update: true), '${p.title} updated');
-    } else if (act == 'remove') {
+    } else if (act == 'delete') {
       final ok = await confirmSheet(context,
-          title: 'Remove ${p.title}?', body: 'Deletes ${p.dir} on ${host.name}. Nothing else is touched.', action: 'Remove');
-      if (ok && mounted) await _do(() => removePlugin(host, p), '${p.title} removed');
+          title: 'Delete ${p.title}?',
+          body: 'Its files on ${host.name} are deleted: ${p.dir}. Nothing else is touched.',
+          action: 'Delete plugin');
+      if (ok && mounted) await _do(() => removePlugin(host, p), '${p.title} deleted');
     }
   }
 
@@ -164,36 +173,35 @@ class _HostPluginsState extends State<_HostPlugins> {
 
   Future<void> _installFromCatalog() async {
     final installed = {for (final p in pluginStore.pluginsOf(host)) p.id};
-    final pick = await showModalBottomSheet<CatalogPlugin>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Built-in plugins', style: Theme.of(ctx).textTheme.titleMedium)),
-            for (final c in _catalog ?? const <CatalogPlugin>[])
-              OptionRow(
-                title: Text(c.plugin.title),
-                subtitle: Text(installed.contains(c.id) ? 'Already on ${host.name}' : c.plugin.description),
-                onTap: installed.contains(c.id) ? null : () => Navigator.pop(ctx, c),
-              ),
-            if (_catalog == null || _catalog!.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No built-in plugins in this build.')),
-          ]),
-        ),
+    final open = [for (final c in _catalog ?? const <CatalogPlugin>[]) if (!installed.contains(c.id)) c];
+    final pick = await showDialogOrSheet<CatalogPlugin?>(
+      context,
+      dialogTop: 20,
+      child: OptionSheet<CatalogPlugin?>(
+        title: 'Built-in plugins',
+        note: open.isEmpty ? (_catalog == null || _catalog!.isEmpty ? 'No built-in plugins in this build.' : 'All of them are already on ${host.name}.') : null,
+        options: [for (final c in open) (c, c.plugin.title, c.plugin.description)],
+        current: null,
       ),
     );
     if (pick != null && mounted) await _do(() => installCatalogPlugin(host, pick), '${pick.plugin.title} installed');
   }
 
   Future<void> _installFromGit() async {
-    final url = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => _GitUrlSheet(host: host),
-    );
-    if (url == null || !mounted) return;
+    String? url, problem;
+    do {
+      url = await inputSheet(context,
+          title: 'Install from a git URL',
+          initial: url ?? '',
+          hint: 'https://github.com/you/plugin.git',
+          helper: problem ??
+              '${host.name} clones it, and you see what it would run before anything is installed. plugin.json must be at the repository root.',
+          action: 'Clone and review',
+          code: true); // a URL: no autocorrect or suggestions
+      if (url == null || !mounted) return;
+      problem = gitUrlProblem(url);
+    } while (problem != null);
+    url = url.trim();
     setState(() => _busy = true);
     GitCandidate? cand;
     try {
@@ -232,33 +240,34 @@ class _HostPluginsState extends State<_HostPlugins> {
           final error = pluginStore.errorOf(host);
           final loading = pluginStore.isLoading(host);
           return Padding(
-            padding: const EdgeInsets.only(bottom: 22),
+            padding: const EdgeInsets.only(bottom: 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SectionLabel(host.name,
-                  trailing: loading || _busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : IconButton(tooltip: 'Look again on ${host.name}', onPressed: () => pluginStore.refresh(host), icon: const Icon(Icons.refresh, size: 20))),
+                  // One slot size for the spinner and the button, so the row does not change height.
+                  trailing: SizedBox.square(
+                      dimension: 44,
+                      child: Center(
+                          child: loading || _busy
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : IconButton(tooltip: 'Look again on ${host.name}', onPressed: () => pluginStore.refresh(host), icon: const Icon(Icons.refresh, size: 20))))),
               if (error != null)
                 ErrorBanner('Could not read plugins on ${host.name}: $error',
                     margin: const EdgeInsets.only(bottom: 8), action: 'Retry', onAction: () => pluginStore.refresh(host)),
               BorderedList(children: [
                 for (final p in plugins)
                   RowTile(
-                    minHeight: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     onTap: () => _details(p),
                     trailing: p.broken ? null : Switch(value: !host.pluginsOff.contains(p.id), onChanged: (v) => _toggle(p, v)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(p.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                      Text(p.broken ? 'Unusable: ${p.problem}' : p.description.isEmpty ? '${p.tabs.length} tabs' : p.description,
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.broken ? k.removed : k.muted)),
-                    ]),
+                    title: p.title,
+                    meta: p.broken ? 'Unusable: ${p.problem}' : p.description.isEmpty ? '${p.tabs.length} tabs' : p.description,
+                    metaColor: p.broken ? k.removed : null,
                   ),
                 if (plugins.isEmpty && !loading && error == null)
                   Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     child: Text('No plugins yet. Drop a folder into ~/.config/pocketrig/plugins/ on ${host.name}, or install one.',
-                        style: TextStyle(fontSize: 13, color: k.muted)),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: k.muted)),
                   ),
                 OptionRow(title: const Text('Install from the catalog'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromCatalog),
                 OptionRow(title: const Text('Install from a git URL'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromGit),
@@ -293,66 +302,16 @@ class _OrderList extends StatelessWidget {
               Material(
                 key: ValueKey('${screen.name}|${t.key}'),
                 color: Colors.transparent,
-                child: ListTile(
-                  dense: true,
-                  title: Text(t.title),
-                  subtitle: Text(t.plugin.title),
+                child: RowTile(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  title: t.title,
+                  meta: t.plugin.title,
                   trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle)),
                 ),
               ),
           ],
         ),
       ]);
-}
-
-class _GitUrlSheet extends StatefulWidget {
-  const _GitUrlSheet({required this.host});
-  final Host host;
-
-  @override
-  State<_GitUrlSheet> createState() => _GitUrlSheetState();
-}
-
-class _GitUrlSheetState extends State<_GitUrlSheet> {
-  final _url = TextEditingController();
-  String? _problem;
-
-  @override
-  void dispose() {
-    _url.dispose();
-    super.dispose();
-  }
-
-  void _go() {
-    final p = gitUrlProblem(_url.text);
-    if (p != null) {
-      setState(() => _problem = p);
-    } else {
-      Navigator.pop(context, _url.text.trim());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Install from a git URL', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text('${widget.host.name} clones it, and you see what it would run before anything is installed. plugin.json must be at the repository root.',
-              style: TextStyle(fontSize: 12, color: Tokens.of(context).muted)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _url,
-            autofocus: true,
-            autocorrect: false,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(hintText: 'https://github.com/you/plugin.git', errorText: _problem),
-            onSubmitted: (_) => _go(),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _go, style: sheetAction, child: const Text('Clone and review')),
-        ]),
-      );
 }
 
 /// The plugin's secret: typed here, written to the host, never shown again (only whether one is saved).

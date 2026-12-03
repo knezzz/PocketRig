@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/agent_header.dart';
@@ -36,6 +37,35 @@ void main() {
       if (seat.contextUsedPercent != null) {
         expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsOneWidget, reason: 'the phone row');
       }
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('on the Mac every agent header has the context % before Info and a 2 px line along its bottom edge (no phone bar)', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = await installFakes();
+    final seat = seatFromFixture('r-conveyor', 'lead');
+    final pct = seat.contextUsedPercent!;
+    for (final screen in <Widget>[
+      ChatScreen(rigName: 'conveyor', seat: seat, asChat: true),
+      TerminalScreen(target: SeatTarget('conveyor', seat)),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: phone(store, screen)));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final header = find.byType(AgentHeader);
+      expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsNothing, reason: 'no phone row on the Mac');
+      expect(find.descendant(of: header, matching: find.text('${pct.round()}%')), findsOneWidget, reason: '${screen.runtimeType}: the %');
+      final line = find.descendant(of: header, matching: find.byType(FractionallySizedBox));
+      expect(line, findsOneWidget);
+      expect(tester.widget<FractionallySizedBox>(line).widthFactor, closeTo(pct / 100, .001), reason: 'its width is the percent of the header');
+      expect(tester.getSize(find.ancestor(of: line, matching: find.byType(Align)).first).height, 2, reason: '2 px high');
+      expect(tester.getBottomLeft(line).dy, tester.getBottomLeft(header).dy, reason: 'along the bottom edge');
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

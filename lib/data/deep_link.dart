@@ -16,7 +16,8 @@ class SeatLink {
   }
 
   String get logicalId => session.split('@').first;
-  String? get rigName => session.contains('@') ? session.split('@').last : null;
+  /// After the first '@': a rig's name may hold one (pod and member may not).
+  String? get rigName => session.contains('@') ? session.substring(session.indexOf('@') + 1) : null;
 }
 
 /// `pocketrig://agent/<claude session id>?host=&tmux=&cwd=` — an agent

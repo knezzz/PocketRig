@@ -1,12 +1,16 @@
 import 'transcript.dart';
 
-/// One image, video or file a chat made or mentions.
-/// [kind] is `image | video | file`; [ref] is the host path. [at] is the
+/// One image, video or file a chat made or mentions, or a claude.ai artifact it published.
+/// [kind] is `image | video | file | artifact`; [ref] is the host path, or the artifact's URL (empty on the Artifact call itself:
+/// the cache keeps it pending until its result names the URL). [at] is the
 /// log line's time in ms since epoch.
 typedef MediaHit = ({String kind, String ref, String? name, String? toolId, int at});
 
 /// What a batch of full log lines says about media. Plain records and lists,
 /// so it crosses isolates.
+/// A published artifact's link. Kept identical to plugins/artifacts/artifacts.mjs `ARTIFACT_URL`, so the count matches its tab.
+final artifactUrl = RegExp(r'https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+');
+
 typedef LogIndex = ({
   List<MediaHit> hits,
   Set<String> errorIds,
@@ -43,6 +47,8 @@ LogIndex indexLogLines(List<String> lines) {
             final id = b['id'] as String?;
             final input = (b['input'] as Map?)?.cast<String, Object?>() ?? {};
             final call = ToolCall('', null, id: id ?? '', name: '${b['name']}', input: input);
+            // An Artifact call: pending until its result names the URL (artifacts.mjs counts only these).
+            if (b['name'] == 'Artifact' && id != null) add('artifact', '', toolId: id);
             if (call.writtenPath case final p?) {
               if (!isImagePath(p) && !isVideoPath(p)) add('file', p, toolId: id);
             }
@@ -58,6 +64,9 @@ LogIndex indexLogLines(List<String> lines) {
             }
             // Like prose, not a tool's own: output (ls, git status) lists files the agent never looked at.
             addMedia(text, null);
+            // The URL an Artifact call returned; the cache keeps it only for a pending Artifact call with this id.
+            final url = artifactUrl.firstMatch(text)?[0];
+            if (id != null && url != null) add('artifact', url, toolId: id);
         }
       }
     } catch (_) {}

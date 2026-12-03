@@ -18,7 +18,7 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     final store = await installFakes();
     extraAttention = [
-      // A seat in the feed, a rig that's gone, and one that names only the folder.
+      // A seat in the feed, a deleted rig (hidden), and one that names only the folder.
       {'id': 'a1', 'kind': 'action', 'summary': 'Approve the release', 'asker': 'tests@conveyor', 'project': {'root': app}},
       {'id': 'a2', 'kind': 'action', 'summary': 'Check the old rig', 'asker': 'ghost@gone-rig', 'project': {'root': app}},
       {'id': 'a3', 'kind': 'action', 'summary': 'Pick a branch', 'project': {'root': app}},
@@ -40,8 +40,7 @@ void main() {
   testWidgets('an item with an asker has Answer and opens the asker; one without has neither', (tester) async {
     await open(tester);
     expect(find.descendant(of: rowFinder('Approve the release'), matching: find.text('Answer')), findsOneWidget);
-    expect(find.descendant(of: rowFinder('Check the old rig'), matching: find.text('Answer')), findsOneWidget,
-        reason: 'a rig that is gone still opens its terminal, as the Inbox card does');
+    expect(find.text('Check the old rig'), findsNothing, reason: 'a deleted rig asks nothing once the rig list is loaded');
     expect(row('Pick a branch').onTap, isNull, reason: 'no asker, nobody to open');
     expect(find.descendant(of: rowFinder('Pick a branch'), matching: find.text('Answer')), findsNothing);
 

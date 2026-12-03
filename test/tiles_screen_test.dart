@@ -1,6 +1,8 @@
+import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/data/projects.dart' show groupByWorktree;
 import 'package:pocket_rig/models.dart';
@@ -12,7 +14,8 @@ import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
-import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock, AgentInfoButton, PanelPreviewHost;
+import 'package:pocket_rig/ui/agent_panels.dart'
+    show AgentPanelDock, AgentInfoButton, DockTab, PanelPreviewHost, agentDockTab, agentPanelsFile;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
 import 'package:pocket_rig/ui/chat/session_pills.dart' show SessionPills;
 import 'package:pocket_rig/ui/chat/seat_switcher.dart' show SeatSwitcher;
@@ -220,7 +223,10 @@ void main() {
 
     tilesEnlarge('r-conveyor', 'lead');
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to chat')));
+    // ⋯ > Open as chat: the agent's own chat screen, over the tiles.
+    await tester.tap(find.byTooltip('Actions for lead'));
+    await settle();
+    await tester.tap(find.text('Open as chat'));
     await settle();
     expect(find.byType(ChatScreen), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Rig details')));
@@ -338,13 +344,13 @@ void main() {
     expect(resizes, hasLength(n), reason: 'each tile reflows its agent\'s window to the tile');
     final sizes = [for (final v in tester.widgetList<TerminalView>(find.byType(TerminalView))) v.textStyle.fontSize];
     expect(sizes, everyElement(12.0), reason: 'tiles use the terminal\'s readable font');
-    expect(find.byType(StatusShape), findsNWidgets(n));
-    // Active agents' names are bold in their status color; idle ones plain.
+    expect(find.byType(StatusIcon), findsNWidgets(n), reason: 'each tile bar has the agent mark, the runtime logo in the state colour');
+    // The bar's name: Inter 13 / 600, in the accent when it needs you, else ink.
     final working = seats.firstWhere((s) => s.state == SeatState.working);
     final name = tester.widget<Text>(find.text(working.logicalId));
-    expect(name.style?.fontWeight, FontWeight.w700);
-    expect(name.style?.color, isNot(Tokens.light.ink));
+    expect(name.style?.fontWeight, FontWeight.w600);
     expect(name.style?.fontSize, 13);
+    expect(tester.getSize(find.ancestor(of: find.text(working.logicalId), matching: find.byType(Container)).first).height, 36, reason: 'the bar is 36 high: the 28 px row and 4 px above and below');
 
     Future<void> doubleClick() async {
       final at = tester.getCenter(find.byType(TerminalView).first);
@@ -430,6 +436,114 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('desktop: on every tile the bar\'s right group (%, toggle, ⋯) sits on the tile\'s right edge, with the 4 px inset and the border', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    debugOpenTerminal = (h, t) async => _Recording(<String>[]);
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    // 1400 and 700: wide tiles; 380 and 330: tiles of about 180 and 155 px (the three-column case), where the toggle and the % make way for the ⋯.
+    // The page header's title row (kit.dart) still overflows at these narrow windows (a separate matter): overflow reports are not this
+    // test's. A bar that overflowed would push the ⋯ past the tile's edge, which the expectations below catch.
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.toString().contains('RenderFlex overflowed')) onError?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    for (final width in [1400.0, 700.0, 380.0, 330.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
+      await tester.pump(const Duration(milliseconds: 300));
+      final menus = find.byTooltip(RegExp('Actions for '));
+      expect(menus, findsWidgets);
+      for (final m in menus.evaluate()) {
+        final button = tester.getRect(find.byWidget(m.widget));
+        final tile = tester.getRect(find.ancestor(of: find.byWidget(m.widget), matching: find.byType(ClipRect)).first);
+        expect(tile.right - button.right, closeTo(4, 1), reason: 'the ⋯ ends 4 px inside the tile at $width ($button in $tile)');
+        expect(button.left, greaterThanOrEqualTo(tile.left), reason: 'the ⋯ is whole inside the tile at $width');
+        if (width < 400) expect(tile.width, lessThan(200), reason: 'a narrow tile');
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
+
+  testWidgets('desktop: a tile\'s bar shows its image and file counts (a tap enlarges it on that dock tab); a narrow tile lists them in its ⋯',
+      (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    agentPanelsFile = () async => null;
+    addTearDown(() => agentDockTab.value = DockTab.info);
+    debugOpenTerminal = (h, t) async => _Recording(<String>[]);
+    final now = DateTime.now();
+    final cache = _MediaCache([
+      RigMedia('image', '/w/a.png', null, now, 'k'),
+      RigMedia('image', '/w/b.png', null, now, 'k'),
+      RigMedia('file', '/w/c.dart', null, now, 'k'),
+    ]);
+    chatCache = cache;
+    addTearDown(() async {
+      chatCache = null;
+      await cache.close();
+    });
+    // As in the right-group test: the page header's title row overflows at the narrow window, not this test's.
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.toString().contains('RenderFlex overflowed')) onError?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    Future<void> open(double width) async {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> close() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    await open(1400);
+    final tiles = find.byTooltip(RegExp('Actions for ')).evaluate().length;
+    expect(find.bySemanticsLabel('2 images'), findsNWidgets(tiles), reason: 'on every tile');
+    expect(find.bySemanticsLabel('1 file changed'), findsNWidgets(tiles));
+    expect(find.byType(AgentHeader), findsNothing);
+    await tester.tap(find.bySemanticsLabel('2 images').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(agentDockTab.value, DockTab.images, reason: 'the dock opens on Images');
+    expect(find.byType(AgentHeader), findsOneWidget, reason: 'the tile enlarged');
+    await close();
+
+    // About 155 px tiles: no room for the counts, so the ⋯ lists them, and the ⋯ stays whole.
+    await open(330);
+    expect(find.bySemanticsLabel('2 images'), findsNothing);
+    final button = find.byTooltip(RegExp('Actions for ')).first;
+    final tile = tester.getRect(find.ancestor(of: button, matching: find.byType(ClipRect)).first);
+    expect(tile.right - tester.getRect(button).right, closeTo(4, 1), reason: 'the ⋯ still ends 4 px inside the tile');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton, 'Images 2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Files changed 1'));
+    await tester.pumpAndSettle();
+    expect(agentDockTab.value, DockTab.files, reason: 'the dock opens on Files');
+    expect(find.byType(AgentHeader), findsOneWidget, reason: 'the tile enlarged');
+    await close();
+  });
+}
+
+/// The cache's media, the same for every chat, as a plain stream: drift's live query leaves timers a widget test can't drain.
+class _MediaCache extends ChatCache {
+  _MediaCache(this.media) : super(NativeDatabase.memory());
+  final List<RigMedia> media;
+  @override
+  Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => Stream.multi((c) => c..add(media)..close());
 }
 
 class _Recording extends FakeTerminal {

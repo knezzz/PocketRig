@@ -1773,7 +1773,7 @@ const vThreadsOf = (m) => {
 };
 
 const vErrorsOf = (m) => { const e = (m.errors ?? []).filter((x) => x.call !== 'own_check'); return e.length ? `<p class="cap warn">${e.map((x) => esc(x.label)).join(' · ')}</p>` : ''; }; // the own check's is said at the top of the page
-const LEGEND = [['m', 'green = met'], ['vx', 'red = not met'], ['u', 'amber = unclear'], ['e', 'blue = in another PR'], ['-', 'grey = no verdict']];
+const LEGEND = [['m', 'green met'], ['vx', 'red not met'], ['u', 'amber unclear'], ['e', 'blue other PR'], ['-', 'grey none']];
 /** One muted line naming every colour present in these strips. */
 const vLegend = (models) => {
   const seen = new Set(models.flatMap((m) => [...(m.acStrip ?? '')]));
@@ -1820,9 +1820,9 @@ function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
 const VIEW_CSS = `
 .cb{max-width:800px;margin:0 auto}
 .hd h1{flex:none}.hd nav{min-width:0;justify-content:flex-end}.hd .br{min-width:0;max-width:55cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.legend{padding:8px 20px 0;margin:0}.card>summary>.legend{padding:4px 0 0}
-.tile.unclear{background:light-dark(#F7EBC4,#4A3B14);box-shadow:inset 0 0 0 1px var(--amber);color:var(--ink)}
-.th2 .au{font:12px var(--sans);color:var(--muted)}.th2.done{opacity:1;--muted:light-dark(#80858E,#8A90A0)}.th2.done .tx{color:var(--muted)}
+.legend{padding:8px 20px 0;margin:0;font-size:11px}.card>summary>.legend{padding:4px 0 0}
+.tile.unclear{background:light-dark(#F7EBC4,#6E5618);box-shadow:inset 0 0 0 1px var(--amber);color:var(--ink)}
+.th2 .au{font:400 12px var(--sans);color:var(--muted)}.th2.done{--muted:light-dark(#80858E,#9AA0AE)}.th2.done .tx{color:var(--muted)}
 .pick .pin{min-width:64px;height:48px;font-size:12px}.pick{min-height:48px}.bridge .nb{display:none}
 @container (min-width:700px){.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}.cols3>:nth-child(3){grid-column:1 / -1}}
 .card>summary{display:block;list-style:none;padding:8px 20px 10px 4px;position:relative}.card>summary::-webkit-details-marker{display:none}
@@ -1831,7 +1831,7 @@ const VIEW_CSS = `
 .card .fold::before{content:"▶"}.card[open]>summary .fold::before{content:"▼"}
 .pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.top .key{flex:none;font-size:11px;color:var(--muted)}
 .p-warn{color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.p-bad{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removed)}
-.acs{display:flex;align-items:center;gap:10px;margin-top:6px}.acs .mini{display:flex;flex:1 1 60px;min-width:60px;gap:1px;max-width:none;padding:0}.acs .mini i{flex:1 1 0;min-width:1px;height:8px}.acs .mini:empty{height:8px;background:var(--nomet)}.card[open] .acs .mini{display:flex}
+.acs{display:flex;align-items:center;gap:10px;margin-top:6px}.acs .mini{display:flex;flex-wrap:nowrap;flex:1 1 60px;min-width:60px;gap:0;max-width:none;padding:0}.acs .mini i{flex:1 1 0;min-width:0;width:auto;height:8px;box-shadow:inset -1px 0 0 var(--ground)}.acs .mini i.x{background:color-mix(in srgb,var(--removed) 50%,var(--nomet))}.acs .mini:empty{height:8px;background:var(--nomet)}.card[open] .acs .mini{display:flex}
 .tot{white-space:nowrap;margin-left:auto}
 .tot{font-size:12px;color:var(--muted)}.tot b{color:var(--ink);font-weight:600}.none{color:var(--muted)}
 .meta2{margin-top:4px;font:12px var(--mono);color:var(--muted)}.meta2 .bad{color:var(--removedT)}.meta2 .cmt{color:var(--accent)}.more2 a{color:var(--ink)}
@@ -1839,7 +1839,7 @@ const VIEW_CSS = `
 .more2{padding:0 20px 12px 44px}
 .cols3{display:grid;gap:0 24px;grid-template-columns:minmax(0,1fr)}
 .blk{margin-top:10px}.blk .k{margin:0;padding:6px 0;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
-.th2{border-left:2px solid var(--border);padding:2px 0 2px 10px;margin:6px 0}.th2.done{opacity:.6}.th2 .au{font:600 11px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.th2{border-left:2px solid var(--border);padding:2px 0 2px 10px;margin:6px 0}.th2 .au{overflow-wrap:anywhere}
 .th2 .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .kind{font-weight:600;letter-spacing:.8px;text-transform:uppercase}
 .sub .v{overflow-wrap:anywhere;white-space:normal}.pick{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;border-bottom:1px solid var(--divider)}.pick .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}.bridge .nb{display:none}.nb{font-size:11px}.grid .legend{flex-basis:100%}

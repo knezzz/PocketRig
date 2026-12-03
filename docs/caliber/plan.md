@@ -51,8 +51,8 @@ With that, every PRD gets colours and rule 3-4 becomes "read Caliber's list".
 
 Agreed between the data and page engineers (full text with sizes: "Agreed model" in `per-ac-source.md`). Every field
 comes from one named call; missing data is `null` plus an entry in `errors`, never a guess. Lists come sorted and capped
-with `more: N`. Each colour is one `tone` field (`ok | warn | bad | none`) decided in the model, so the view has no
-colour logic of its own.
+with `more: N`. Pill colours (spec status, delivery, stage) come from one word-to-colour map in the view, so a word
+always has the same colour; the only `tone` in the model is a PR check's, whose label is the result word.
 
 ```js
 {

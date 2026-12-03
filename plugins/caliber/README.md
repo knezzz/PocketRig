@@ -59,6 +59,9 @@ missing ("comments unavailable"); it never blanks the page. Local git (`git work
 `rig ps --nodes -A --full --json` (read-only, 5 s timeout) fill branches and rigs; without the `rig` CLI there are no rig
 lines.
 
+On a slow fetch the comment lists are dropped first: the page says "threads not loaded"; numbers and AC colours are kept.
+Pull to refresh.
+
 ## Reading and discussing a spec
 
 In the app (which gives the page its `act` path) a tap on a title, a TECH or PLAN item, or **Open in PRD** opens the spec in

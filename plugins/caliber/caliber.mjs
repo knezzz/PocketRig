@@ -672,13 +672,22 @@ async function connect(post, slug, comments = false) {
   };
 }
 
-/** The token, or {note}: 'missing' (no file, or empty) or 'perms' (group/world readable: not used). */
-export function readToken(file = process.env.PR_SECRET_FILE) {
+/**
+ * The token for project `slug`, or {note}: 'missing' (no file, no line for this slug) or 'perms' (group/world readable: not
+ * used). Blank lines and `#` lines are skipped. One line with no space is a bare token, used for any project (as before).
+ * Otherwise each line is `slug token`, and only the line whose slug equals `slug` exactly is used.
+ */
+export function readToken(file = process.env.PR_SECRET_FILE, slug = null) {
   if (!file) return { note: 'missing' };
   try {
     if (statSync(file).mode & 0o077) return { note: 'perms' };
-    const token = readFileSync(file, 'utf8').trim();
-    return token ? { token } : { note: 'missing' };
+    const lines = readFileSync(file, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    if (lines.length === 1 && !/\s/.test(lines[0])) return { token: lines[0] };
+    for (const l of lines) {
+      const [s, token, ...rest] = l.split(/\s+/);
+      if (s === slug && token && !rest.length) return { token };
+    }
+    return { note: 'missing' };
   } catch { return { note: 'missing' }; }
 }
 
@@ -2624,6 +2633,29 @@ detached
     eq(readToken(join(dir, 'tok')), { token: 'abc' });
     writeFileSync(join(dir, 'empty'), '\n', { mode: 0o600 });
     eq(readToken(join(dir, 'empty')), { note: 'missing' });
+    // one token per project: `slug token` lines, exact slug only; a bare token alone still works for any slug
+    const tf = (name, text) => { writeFileSync(join(dir, name), text, { mode: 0o600 }); return join(dir, name); };
+    eq(readToken(tf('bare', '# mine\n\nabc\n'), 'any'), { token: 'abc' });
+    const multi = tf('multi', '# tokens\r\nalpha tok-a\r\n\r\nbeta tok-b\r\n');
+    eq(readToken(multi, 'alpha'), { token: 'tok-a' });
+    eq(readToken(multi, 'beta'), { token: 'tok-b' });
+    for (const s of ['gamma', 'alph', 'Alpha', 'alpha2', '', null]) eq(readToken(multi, s), { note: 'missing' }); // never another slug's or the first line's
+    eq(readToken(tf('spaced', 'abc def\n'), 'abc'), { token: 'def' }); // one line with a space is a slug line, not a bare token
+    eq(readToken(tf('spaced2', 'abc def\n'), 'other'), { note: 'missing' });
+    eq(readToken(tf('extra', 'alpha tok-a junk\n'), 'alpha'), { note: 'missing' });
+    eq(readToken(tf('two-bare', 'tok-a\ntok-b\n'), 'tok-a'), { note: 'missing' }); // two bare lines: neither is used
+    chmodSync(multi, 0o640);
+    eq(readToken(multi, 'alpha'), { note: 'perms' }); // mode is checked before the file is read
+    chmodSync(multi, 0o600);
+    // act uses the same lookup: the right project's token, or NoToken with only 'missing'/'perms'
+    const used = [];
+    const initPost = async (b) => ({ status: 200, text: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: {} }) });
+    await actConnect(multi, 'beta', (tok) => { used.push(tok); return initPost; })(true);
+    eq(used, ['tok-b']);
+    try { await actConnect(multi, 'gamma', () => initPost)(true); throw new Error('no throw'); } catch (err) {
+      eq(err instanceof NoToken && err.note, 'missing');
+      eq(/tok-/.test(String(err.message) + String(err.note)), false);
+    }
     has(render({ dir, branch: 'x', note: 'missing' }), 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber');
     has(render({ dir, branch: 'x', note: 'perms' }), 'readable by others');
     has(render({ dir, branch: 'x', note: 'unreachable' }), 'Caliber unreachable');
@@ -2641,7 +2673,7 @@ async function pageFor(e) {
   const top = git(dir, 'rev-parse', '--show-toplevel') || dir;
   const opts = { dir, branch: git(top, 'branch', '--show-current'), screen: e.PR_SCREEN, rig: e.PR_RIG };
   if (e.PR_SCREEN === 'project') opts.gathered = gather(top);
-  const t = readToken();
+  const t = readToken(process.env.PR_SECRET_FILE, load(opts)?.slug ?? null);
   const w = t.token ? wants(opts) : null;
   const ask = w && (w.keys.length || w.branches.length || w.commentKeys.length || w.deliverables.length);
   const status = ask ? await serverStatus(w, httpPost(t.token)) : null;
@@ -2668,6 +2700,13 @@ export function pinAct(e, args) {
   return { key };
 }
 
+/** The act path's connection: the token for the repo's own slug (from load(), never from the page's args), or NoToken. */
+export const actConnect = (file, slug, postFor) => (comments) => {
+  const t = readToken(file, slug);
+  if (!t.token) throw new NoToken(t.note);
+  return connect(postFor(t.token), slug, comments);
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--self-test') await selfTest();
   else if (process.argv[2] === 'act') {
@@ -2681,11 +2720,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       let args = {};
       try { args = JSON.parse(e.PR_ARGS || '{}'); } catch { throw new CaliberSaid('The request was not readable'); }
       const deadline = AbortSignal.timeout(15_000);
-      const connectTo = (comments) => {
-        const t = readToken();
-        if (!t.token) throw new NoToken(t.note);
-        return connect(httpPost(t.token, deadline), m.slug, comments);
-      };
+      const connectTo = actConnect(e.PR_SECRET_FILE, m.slug, (token) => httpPost(token, deadline));
       console.log(JSON.stringify(e.PR_ACTION === 'pin' ? pinAct(e, args) : await act(m, e.PR_ACTION, args, connectTo)));
     } catch (err) {
       // Caliber's own words or ours; a transport error's text is never printed, so the token cannot leak

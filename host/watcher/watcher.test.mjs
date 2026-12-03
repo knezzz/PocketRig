@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, isClaudeCommand, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -392,26 +392,43 @@ test('hook events track agents outside a rig', () => {
   assert.equal(applyHook(reg, { hook_event_name: 'Stop' }), null, 'no session id, ignored');
 });
 
-test('a Claude session is alive only with a live pid in its session file running Claude', () => {
+test('a Claude session is gone only when its session file names no live process; anything unknown keeps it', () => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, `${process.pid}.json`), JSON.stringify({ sessionId: 'live' }));
-  fs.writeFileSync(path.join(dir, '99999999.json'), JSON.stringify({ sessionId: 'dead' }));
-  fs.writeFileSync(path.join(dir, 'junk.json'), '{');
-  const claude = () => '/Users/me/.local/bin/claude --continue';
-  assert.equal(claudeAlive('live', dir, claude), true);
-  assert.equal(claudeAlive('live', dir, () => 'vim notes.md'), false, 'its pid now runs something else');
-  assert.equal(claudeAlive('dead', dir, claude), false, 'no such process');
-  assert.equal(claudeAlive('other', dir, claude), false, 'no session file');
-  assert.equal(claudeAlive('live', path.join(dir, 'missing'), claude), null, 'unreadable: can\'t tell');
-  assert.equal(claudeAlive('live', dir, () => null), null, 'ps failed on a live pid: can\'t tell, so it is kept');
-  assert.equal(claudeAlive('dead', dir, () => null), false, 'a dead pid needs no ps');
-  const reg = new Map([['live', { id: 'live', waiting: false, at: 0 }]]);
-  pruneLoose(reg, 25 * 3600e3, undefined, (id) => claudeAlive(id, dir, () => null));
-  assert.equal(reg.size, 1, 'a failing ps never drops an agent');
-  assert.ok(isClaudeCommand('2.1.332'));
-  assert.ok(isClaudeCommand('node /opt/homebrew/bin/claude'));
-  assert.ok(!isClaudeCommand('node server.js claude'));
-  assert.ok(!isClaudeCommand(''));
+  fs.writeFileSync(path.join(dir, '101.json'), JSON.stringify({ sessionId: 'live' }));
+  fs.writeFileSync(path.join(dir, '102.json'), JSON.stringify({ sessionId: 'dead' }));
+  fs.writeFileSync(path.join(dir, '103.json'), JSON.stringify({ sessionId: 'other-user' }));
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'not a session');
+  const err = (code) => Object.assign(new Error(code), { code });
+  const signal = (pid) => {
+    if (pid === 102) throw err('ESRCH');
+    if (pid === 103) throw err('EPERM');
+  };
+  assert.equal(claudeAlive('live', dir, signal), true, 'whatever runs it (claude, node …/cli.js, bun): alive');
+  assert.equal(claudeAlive('dead', dir, signal), false, 'no such process');
+  assert.equal(claudeAlive('other-user', dir, signal), null, 'EPERM: it runs, as another user');
+  assert.equal(claudeAlive('nobody', dir, signal), false, 'no session file');
+  assert.equal(claudeAlive('dead', dir, () => { throw err('EINVAL'); }), null, 'any other failure: can\'t tell');
+  assert.equal(claudeAlive('live', path.join(dir, 'missing'), signal), null, 'unreadable folder: can\'t tell');
+  fs.writeFileSync(path.join(dir, '104.json'), '{');
+  assert.equal(claudeAlive('dead', dir, signal), null, 'an unreadable file may be its own: can\'t tell');
+  const reg = new Map([['dead', { id: 'dead', waiting: false, at: 0 }], ['other-user', { id: 'other-user', waiting: false, at: 0 }]]);
+  fs.rmSync(path.join(dir, '104.json'));
+  pruneLoose(reg, 25 * 3600e3, undefined, (id) => claudeAlive(id, dir, signal));
+  assert.deepEqual([...reg.keys()], ['other-user'], 'only the exited one leaves');
+});
+
+test('the sessions folder is under CLAUDE_CONFIG_DIR when set', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'sessions'));
+  fs.writeFileSync(path.join(dir, 'sessions', `${process.pid}.json`), JSON.stringify({ sessionId: 'here' }));
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  try {
+    assert.equal(claudeAlive('here'), true);
+  } finally {
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = was;
+  }
 });
 
 test('the command an agent is asking about comes from its transcript', () => {

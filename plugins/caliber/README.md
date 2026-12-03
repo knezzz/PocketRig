@@ -148,6 +148,11 @@ exit 1 with Caliber's words or one of ours on stderr, never a transport error's 
 The person adds a Caliber project token (Connect tab in Caliber) in Settings > Plugins > Caliber (manifest `secret`). The
 app passes the file as `PR_SECRET_FILE`; the plugin reads that file and nothing else (never `~/.claude.json`). Mode must be 600.
 
+A Caliber project token works only in its own project. For several projects, enter `slug:token` pairs separated by spaces,
+e.g. `multipluscard:TOKEN mmodra:TOKEN`. The plugin uses the pair whose slug is exactly the repo's own (from its Caliber
+block or `git config caliber.project`); no pair for it means "Add a Caliber token". A single token with no `:` is used for
+every project, as before. In the file itself, one pair per line and `slug token` lines also work.
+
 - The token can do more than read and comment, so the guard is in code: `send()` refuses any request not in a frozen
   allowlist: `initialize`, `notifications/initialized`, and `tools/call` of `get_project`, `read_spec`, `get_check_status`,
   `list_findings`, `list_comments`, `get_deliverable`; on the `act` path only, also `add_comment`, `reply_comment` and `resolve_comment`. The tab itself never

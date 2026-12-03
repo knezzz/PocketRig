@@ -674,18 +674,21 @@ async function connect(post, slug, comments = false) {
 
 /**
  * The token for project `slug`, or {note}: 'missing' (no file, no line for this slug) or 'perms' (group/world readable: not
- * used). Blank lines and `#` lines are skipped. One line with no space is a bare token, used for any project (as before).
- * Otherwise each line is `slug token`, and only the line whose slug equals `slug` exactly is used.
+ * used). Blank lines and `#` lines are skipped. One line that is one word with no `:` is a bare token, used for any project
+ * (as before). Otherwise a line holds `slug:token` pairs separated by spaces (the app's field is one line), or is
+ * `slug token`. Only the pair whose slug equals `slug` exactly is used.
  */
 export function readToken(file = process.env.PR_SECRET_FILE, slug = null) {
   if (!file) return { note: 'missing' };
   try {
     if (statSync(file).mode & 0o077) return { note: 'perms' };
     const lines = readFileSync(file, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-    if (lines.length === 1 && !/\s/.test(lines[0])) return { token: lines[0] };
+    if (lines.length === 1 && !/[\s:]/.test(lines[0])) return { token: lines[0] };
     for (const l of lines) {
-      const [s, token, ...rest] = l.split(/\s+/);
-      if (s === slug && token && !rest.length) return { token };
+      const words = l.split(/\s+/);
+      const pairs = l.includes(':') ? words.filter((w) => w.includes(':')).map((w) => [w.slice(0, w.indexOf(':')), w.slice(w.indexOf(':') + 1)])
+        : words.length === 2 ? [words] : [];
+      for (const [s, token] of pairs) if (s === slug && token && !token.includes(':')) return { token };
     }
     return { note: 'missing' };
   } catch { return { note: 'missing' }; }
@@ -2644,6 +2647,18 @@ detached
     eq(readToken(tf('spaced2', 'abc def\n'), 'other'), { note: 'missing' });
     eq(readToken(tf('extra', 'alpha tok-a junk\n'), 'alpha'), { note: 'missing' });
     eq(readToken(tf('two-bare', 'tok-a\ntok-b\n'), 'tok-a'), { note: 'missing' }); // two bare lines: neither is used
+    // the app's field is one line: `slug:token` pairs separated by spaces
+    const one = tf('one', 'alpha:tok-a  beta:tok-b\n');
+    eq(readToken(one, 'alpha'), { token: 'tok-a' });
+    eq(readToken(one, 'beta'), { token: 'tok-b' });
+    for (const s of ['gamma', 'alph', 'Beta', '', null]) eq(readToken(one, s), { note: 'missing' });
+    eq(readToken(tf('one-pair', 'alpha:tok-a'), 'alpha'), { token: 'tok-a' }); // a single pair is a pair, not a bare token
+    eq(readToken(tf('one-pair2', 'alpha:tok-a'), 'beta'), { note: 'missing' });
+    eq(readToken(tf('stray', 'tok-x alpha:tok-a'), 'tok-x'), { note: 'missing' }); // a word without ':' in a pairs line is ignored
+    eq(readToken(tf('stray2', 'tok-x alpha:tok-a'), 'alpha'), { token: 'tok-a' });
+    eq(readToken(tf('empty-tok', 'alpha: beta:tok-b'), 'alpha'), { note: 'missing' });
+    eq(readToken(tf('colons', 'alpha:x:y'), 'alpha'), { note: 'missing' });
+    eq(readToken(tf('mixed', 'alpha:tok-a\r\nbeta tok-b\r\n'), 'beta'), { token: 'tok-b' });
     chmodSync(multi, 0o640);
     eq(readToken(multi, 'alpha'), { note: 'perms' }); // mode is checked before the file is read
     chmodSync(multi, 0o600);

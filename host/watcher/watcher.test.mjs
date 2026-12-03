@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, isClaudeCommand, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -377,12 +377,36 @@ test('hook events track agents outside a rig', () => {
   assert.equal(reg.get('s1').activity, 'working');
   applyHook(reg, { ...base, hook_event_name: 'PostToolUse' });
   assert.equal(reg.get('s1').waiting, false);
-  pruneLoose(reg, Date.now() + 25 * 3600e3);
-  assert.equal(reg.size, 0, 'idle agents age out after a day');
+  const later = Date.now() + 25 * 3600e3;
+  pruneLoose(reg, later, undefined, () => true);
+  assert.equal(reg.size, 1, 'an idle agent whose Claude still runs stays, however quiet');
+  pruneLoose(reg, later, undefined, () => null);
+  assert.equal(reg.size, 1, 'an unreadable sessions folder is not an exit');
+  pruneLoose(reg, Date.now(), undefined, () => false);
+  assert.equal(reg.size, 1, 'an exited one heard from today stays until it is a day quiet');
+  pruneLoose(reg, later, undefined, () => false);
+  assert.equal(reg.size, 0, 'a quiet agent whose Claude exited ages out');
   applyHook(reg, { ...base, hook_event_name: 'Stop' });
   applyHook(reg, { ...base, hook_event_name: 'SessionEnd' });
   assert.equal(reg.size, 0);
   assert.equal(applyHook(reg, { hook_event_name: 'Stop' }), null, 'no session id, ignored');
+});
+
+test('a Claude session is alive only with a live pid in its session file running Claude', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, `${process.pid}.json`), JSON.stringify({ sessionId: 'live' }));
+  fs.writeFileSync(path.join(dir, '99999999.json'), JSON.stringify({ sessionId: 'dead' }));
+  fs.writeFileSync(path.join(dir, 'junk.json'), '{');
+  const claude = () => '/Users/me/.local/bin/claude --continue';
+  assert.equal(claudeAlive('live', dir, claude), true);
+  assert.equal(claudeAlive('live', dir, () => 'vim notes.md'), false, 'its pid now runs something else');
+  assert.equal(claudeAlive('dead', dir, claude), false, 'no such process');
+  assert.equal(claudeAlive('other', dir, claude), false, 'no session file');
+  assert.equal(claudeAlive('live', path.join(dir, 'missing'), claude), null, 'unreadable: can\'t tell');
+  assert.ok(isClaudeCommand('2.1.332'));
+  assert.ok(isClaudeCommand('node /opt/homebrew/bin/claude'));
+  assert.ok(!isClaudeCommand('node server.js claude'));
+  assert.ok(!isClaudeCommand(''));
 });
 
 test('the command an agent is asking about comes from its transcript', () => {

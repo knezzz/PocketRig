@@ -23,7 +23,7 @@
 //   OPENRIG_URL              default http://127.0.0.1:7433
 //   POCKETRIG_POLL_MS        safety-net poll, default 8000
 //   POCKETRIG_NOTIFY_EXISTING=1  also notify for seats already waiting at start
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -576,9 +576,59 @@ export function applyHook(registry, ev, where = {}, now = Date.now()) {
   return null;
 }
 
-/** Drops agents not heard from in [maxAgeMs] that aren't waiting. */
-export function pruneLoose(registry, now = Date.now(), maxAgeMs = 24 * 3600e3) {
-  for (const [id, a] of registry) if (!a.waiting && now - a.at > maxAgeMs) registry.delete(id);
+/**
+ * Drops agents not heard from in [maxAgeMs] that aren't waiting, once their Claude has exited: an idle one still running
+ * stays listed. [alive] answers false only on positive evidence; null (can't tell) keeps the agent.
+ */
+export function pruneLoose(registry, now = Date.now(), maxAgeMs = 24 * 3600e3, alive = claudeAlive) {
+  for (const [id, a] of registry) if (!a.waiting && now - a.at > maxAgeMs && alive(id) === false) registry.delete(id);
+}
+
+/** A process title that is Claude Code: claude, its version-number title, or an interpreter running a claude script. */
+export function isClaudeCommand(command) {
+  const [a = '', b = ''] = command.trim().split(/\s+/).map((w) => w.split('/').pop());
+  return a === 'claude' || /^\d+\.\d+\.\d+$/.test(a) || (['node', 'sh', 'bash'].includes(a) && b === 'claude');
+}
+
+const commandOf = (pid) => {
+  try {
+    return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Whether Claude session [id] still runs: a live process in Claude Code's `<pid>.json` session files with that id, and a
+ * Claude command line, so a pid reused by another program does not keep a dead agent. Null when the folder can't be read.
+ *
+ * shortcut: reads Claude Code's internal ~/.claude/sessions/<pid>.json (as the app's restart does); if that changes, quiet
+ * agents age out after a day as before.
+ */
+export function claudeAlive(id, dir = path.join(os.homedir(), '.claude', 'sessions'), command = commandOf) {
+  let files;
+  try {
+    files = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f));
+  } catch {
+    return null;
+  }
+  for (const f of files) {
+    let j;
+    try {
+      j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (j?.sessionId !== id) continue;
+    const pid = Number(f.slice(0, -5));
+    try {
+      process.kill(pid, 0);
+    } catch (e) {
+      if (e.code !== 'EPERM') continue; // EPERM: it runs, as another user
+    }
+    if (isClaudeCommand(command(pid))) return true;
+  }
+  return false;
 }
 
 /** The name an agent outside a rig goes by: its tmux session, else "claude". */

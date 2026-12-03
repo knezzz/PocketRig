@@ -380,8 +380,19 @@ if(d.comments){var c=el('div','f',d.comments+' open comment'+(d.comments>1?'s':'
 if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');if(t.outdated)b.appendChild(el('div','au','(outdated)'));t.comments.forEach(function(m){b.appendChild(el('div','au',m.author+(m.at?' · '+m.at:'')));b.appendChild(el('p','',m.body));if(m.more&&/^https?:\\/\\//.test(d.link)){var l=el('a','','more in Caliber');l.href=d.link;b.appendChild(l)}});sh.appendChild(b)});if(d.discussion.resolved)sh.appendChild(el('div','st','+'+d.discussion.resolved+' resolved'))}
 var o=el('button','open-doc','Open in PRD');o.type='button';o.setAttribute('data-key',id.split('|')[0]);o.setAttribute('data-ac',d.n);sh.appendChild(o);
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
-document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t)show(t.getAttribute('data-id'));else if(e.target===bd)close()});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})();
+var pop=el('div','pop');pop.id='pop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);
+function hidePop(){pop.style.display='none'}
+function showPop(t){var id=t.getAttribute('data-id'),cls=t.className.split(' ')[1]||'none',d=D[id];pop.textContent='';pop.appendChild(el('b','',id.split('|')[1]||id));
+pop.appendChild(el('span','s '+cls,(d&&d.state)||TS[cls]||(cls==='none'?'No verdict':'')));
+var tx=d&&(d.md||d.text);pop.appendChild(el('div','',tx?String(tx).slice(0,140)+(String(tx).length>140?'…':''):'Tap or click for details'));
+if(d&&d.note)pop.appendChild(el('em','',d.note));
+pop.style.display='block';var r=t.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(r.top-h-10<8?r.bottom+10:r.top-h-10)+'px'}
+var canHover=!!(window.matchMedia&&window.matchMedia('(hover: hover)').matches);
+document.addEventListener('mouseover',function(e){if(!canHover)return;var t=e.target.closest&&e.target.closest('.tile');if(t)showPop(t)});
+document.addEventListener('mouseout',function(e){if(canHover&&e.target.closest&&e.target.closest('.tile'))hidePop()});
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t){hidePop();show(t.getAttribute('data-id'))}else if(e.target===bd)close()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){hidePop();close()}})})();
 </script>`;
 }
 
@@ -1823,6 +1834,10 @@ function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
 }
 
 const VIEW_CSS = `
+#pop{position:fixed;z-index:50;max-width:300px;padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
+#pop b{display:block;font:600 11px var(--mono);letter-spacing:.4px;margin-bottom:2px}#pop .s{font-weight:600}
+#pop .s.met{color:var(--added)}#pop .s.violated,#pop .s.missing{color:var(--removedT)}#pop .s.unclear{color:var(--amber)}#pop .s.elsewhere{color:var(--blue)}#pop .s.none{color:var(--muted)}
+#pop em{display:block;margin-top:4px;font-style:normal;font-size:12px;color:var(--muted)}
 .cb{max-width:800px;margin:0 auto}
 .hd h1{flex:none}.hd nav{min-width:0;justify-content:flex-end}.hd .br{min-width:0;max-width:55cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legend{padding:8px 20px 0;margin:0;font-size:11px}.legend span{white-space:nowrap;margin-right:10px}.legend .sw{display:inline-block;width:8px;height:8px;margin-right:4px;background:var(--nomet)}
@@ -1896,7 +1911,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function strips(){[].forEach.call(document.querySelectorAll('.mini[data-k]'),function(m){var a=L[m.getAttribute('data-k')];if(!a)return;for(var i=0;i<a.s.length;i++){var c=a.s.charAt(i);m.appendChild(el('i',C[c]?c:'-'))}})}
 function tiles(d){var g=d.querySelector('.grid[data-k]');if(!g||g.firstChild)return;var k=g.getAttribute('data-k'),a=L[k];if(!a)return;var n=0;
 a.ids.forEach(function(id,i){while(n<a.sec.length&&a.sec[n][1]<=i){if(a.sec[n][1]===i&&a.sec[n][0])g.appendChild(el('span','gsec',a.sec[n][0]));n++}
-var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)});}
+var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.setAttribute('aria-label',id+' · '+N[v]);g.appendChild(b)});}
 strips();[].forEach.call(document.querySelectorAll('details.card[open]'),tiles);
 document.addEventListener('toggle',function(e){if(e.target.open&&e.target.classList&&e.target.classList.contains('card'))tiles(e.target)},true)})();</script>`;
 
@@ -2097,6 +2112,9 @@ function viewTests(eq, has, lacks) {
   // threads that did not load are said so (never a card that looks like zero threads), even on a fully met PRD
   const nt = renderFit({ ...built, models: [mk('p4', { totals: { met: 2, of: 2, not_met: 0, unclaimed: 0 }, errors: [{ call: 'list_comments', label: 'comments unavailable' }] })] }, { screen: 'project' });
   has(nt, 'threads ?</span></div>', 'threads not loaded for 1 PRDs');
+  // the tile popover is hover-only; a tap or click opens the sheet (a first tap on touch must not swallow it)
+  has(out, "if(t){hidePop();show(t.getAttribute('data-id'))}", 'var canHover=', 'showPop');
+  lacks(out, 'popFor', "b.title=");
   // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
   lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
   has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');

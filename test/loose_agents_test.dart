@@ -127,6 +127,15 @@ void main() {
     expect(projects.firstWhere((p) => p.path == '/Users/me').loose.single.id, 'claude-home-1a2b');
   });
 
+  test('a discovery row whose tmux pane vanished is not an agent, Claude or Codex', () {
+    Map<String, Object?> row(String hint, String status) =>
+        {'id': 'd-x', 'tmuxSession': 'x', 'status': status, 'cwd': '/Users/me', 'runtimeHint': hint, 'activeCommand': 'x'};
+    for (final hint in ['claude-code', 'codex']) {
+      expect(LooseAgent.fromDiscovery(row(hint, 'active'))?.runtime, hint);
+      expect(LooseAgent.fromDiscovery(row(hint, 'vanished')), isNull, reason: 'the sidebar lists every agent: a gone one never enters');
+    }
+  });
+
   test('loose agents join the project of their folder', () {
     final agents = mergeLooseAgents(
         discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(), parseHookFile(looseHookFile), {});

@@ -30,7 +30,7 @@ import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseRecent, looseState;
+import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -945,7 +945,7 @@ class _ProjectGroup extends StatelessWidget {
           raw: rigTier,
           name: (r) => host.rigLabel(r.rig.name),
           asked: (r) => [for (final s in r.seats) if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!].firstOrNull ?? now);
-      final loose = homeOrder.sorted<LooseAgent>([for (final a in g.loose) if (looseRecent(host, a, now)) a],
+      final loose = homeOrder.sorted<LooseAgent>([...g.loose],
           key: (a) => 'a:${host.id}|${a.id}', raw: (a) => looseTier(host, a), name: (a) => a.name);
       if (rigs.isNotEmpty || loose.isNotEmpty || g.shells.isNotEmpty) groups.add(_WtGroup(g.name, rigs, loose, g.shells));
     }

@@ -36,7 +36,8 @@ void main() {
     expect(d.checks, [('Unit test', true), ('Screenshot', false)]);
     expect(d.done, 1);
     expect(d.events.single.actor, 'dev-qa@factory');
-    expect(d.touches(rig), isTrue, reason: 'matched by rig name');
+    expect(d.touches(rig), isFalse, reason: 'same name, other id: another rig');
+    expect(d.touches(Rig(id: 'other', name: 'renamed', nodeCount: 0, runningCount: 0, attentionCount: 0, status: 'stopped')), isTrue);
     expect(SliceDetail.fromJson({'name': 'x'}).touches(rig), isFalse);
   });
 

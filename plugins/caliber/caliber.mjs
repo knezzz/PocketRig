@@ -1956,7 +1956,7 @@ export function buildPage({ raw = null, m, screen = 'project', work = {}, own = 
     const acStrip = verdicts.map((v) => AC_CHAR[v.v] ?? '-').join('');
     const tilesMet = verdicts.filter((v) => v.v === 'met').length;
     const acsNote = !totals ? null
-      : checks.some((x) => x.usable) && tilesMet !== totals.met ? `Checks mark ${tilesMet} met; Caliber counts ${totals.met} (merged PRs only)`
+      : checks.some((x) => x.usable) && tilesMet !== totals.met ? `Checks mark ${tilesMet} met; Caliber counts ${totals.met}.`
         : acIds.length && acIds.length !== totals.of ? `Caliber counts ${totals.of} ACs with the tech spec; this PRD lists ${acIds.length}` : null;
     const acs = key === focus ? list.map(([id, t, sub], i) => ({ id, text: [t, ...sub].join('\n'), status: verdicts[i].v, source: verdicts[i].c?.src ?? null, note: verdicts[i].note || null })) : null;
 
@@ -2584,7 +2584,7 @@ async function modelTests(eq, has) {
   eq(pg.models.map((x) => [x.key, x.group]), [['alpha', 'implemented'], ['beta', 'implemented']]); // same delivery step: title order
   eq(a.totals, { met: 3, of: 5, not_met: 0, unclaimed: 0 });
   eq([a.acIds, a.acStrip, a.acSections], [['AC-1', 'AC-2', 'AC-3', 'AC-4'], 'mvme', [{ label: 'Sign in', from: 0 }, { label: 'Sign out', from: 2 }]]);
-  eq(a.acsNote, 'Checks mark 2 met; Caliber counts 3 (merged PRs only)');
+  eq(a.acsNote, 'Checks mark 2 met; Caliber counts 3.');
   eq(a.acs, null); // no AC text on the project page
   eq([a.delivery.tone, a.stage.label, a.textSource], ['ok', 'merged', 'caliber']);
   eq(a.specs.map((s) => [s.key, s.kind, s.url]), [['alpha-tech', 'tech_spec', 'https://cal.example/define/alpha-tech']]);
@@ -2601,7 +2601,7 @@ async function modelTests(eq, has) {
   const mr = { ...m, match: { prd: { fm: { key: 'alpha' } }, hits: [], fuzzy: false, pinned: true } };
   const rg = buildPage({ raw, m: mr, screen: 'rig', own: { name: 'feature/alpha', sha: 'abc', path: '/w/alpha', rigs: [{ rig: 'alpha-rig', running: 1 }] } });
   const r = rg.models[0];
-  eq([rg.models.length, r.acStrip, r.acsNote], [1, 'mmuu', 'Checks mark 2 met; Caliber counts 3 (merged PRs only)']);
+  eq([rg.models.length, r.acStrip, r.acsNote], [1, 'mmuu', 'Checks mark 2 met; Caliber counts 3.']);
   eq(r.acs.map((x) => [x.id, x.status, x.source]), [['AC-1', 'met', 'this branch'], ['AC-2', 'met', 'this branch'], ['AC-3', 'unclear', 'this branch'], ['AC-4', 'unclear', 'this branch']]);
   eq(r.acs[0].text, 'Text of AC-1.');
   eq(r.branches.items, [{ name: 'feature/alpha', sha: 'abc', worktree: 'alpha', rigs: ['alpha-rig'], running: true }]);

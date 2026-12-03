@@ -426,7 +426,9 @@ class HostFeed extends ChangeNotifier {
         logWarning('chat cache: $e');
       });
       if (!current()) return;
-      loose = found;
+      // A failed source proves nothing: only a complete round takes an agent off the list.
+      final foundIds = {for (final a in found) a.id};
+      loose = complete ? found : [...found, for (final a in loose) if (!foundIds.contains(a.id)) a];
       subagents = subs;
       jobs = jobsNow;
       shells = shellsNow;

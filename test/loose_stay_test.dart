@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
+import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
+
+import 'golden/fixtures.dart';
+
+/// Agents outside a rig leave the feed only on a complete round that no longer finds them: a failed source proves nothing.
+void main() {
+  testWidgets('a failed scan keeps the agents; a complete round without them takes them off', (tester) async {
+    final store = await installFakes();
+    showLoose = true;
+    final feed = fleet.feedFor(homelab);
+    Set<String> names() => {for (final a in feed.loose) a.name};
+    Future<void> round() async {
+      final done = feed.refresh(scan: true);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await done;
+    }
+
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: phone(store, const AppShell()))));
+    await round();
+    expect(names(), containsAll(['scratch', 'codex-fix']), reason: 'the daemon\'s tmux agents, Claude and Codex');
+    final before = names();
+
+    // The daemon's list no longer has them, but the SSH read (hook file, tmux) fails: the round is partial and proves nothing.
+    showLoose = false;
+    SshExec.debugConnect = (h) async => throw Exception('ssh down');
+    await round();
+    expect(names(), before, reason: 'a failed or unreadable scan is not an exit');
+
+    // Both answer, and neither has them: their sessions ended.
+    SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
+    await round();
+    expect(names(), isEmpty, reason: 'a complete round that does not find them');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}

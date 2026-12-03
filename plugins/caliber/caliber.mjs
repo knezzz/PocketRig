@@ -381,16 +381,22 @@ if(d.discussion){d.discussion.open.forEach(function(t){var b=el('div','th');if(t
 var o=el('button','open-doc','Open in PRD');o.type='button';o.setAttribute('data-key',id.split('|')[0]);o.setAttribute('data-ac',d.n);sh.appendChild(o);
 var b=el('button','','Close');b.type='button';b.onclick=close;sh.appendChild(b);bd.className='on';sh.className='on'}
 var pop=el('div','pop');pop.id='pop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);
-function hidePop(){pop.style.display='none'}
-function showPop(t){var id=t.getAttribute('data-id'),cls=t.className.split(' ')[1]||'none',d=D[id];pop.textContent='';pop.appendChild(el('b','',id.split('|')[1]||id));
+var showT=0,hideT=0,cur=null,above=null;
+function hidePop(){clearTimeout(showT);clearTimeout(hideT);pop.style.display='none';cur=null;above=null}
+function fillPop(t){var id=t.getAttribute('data-id'),cls=t.className.split(' ')[1]||'none',d=D[id];pop.textContent='';pop.appendChild(el('b','',id.split('|')[1]||id));
 pop.appendChild(el('span','s '+cls,(d&&d.state)||TS[cls]||(cls==='none'?'No verdict':'')));
 var tx=d&&(d.md||d.text);pop.appendChild(el('div','',tx?String(tx).slice(0,140)+(String(tx).length>140?'…':''):'Tap or click for details'));
-if(d&&d.note)pop.appendChild(el('em','',d.note));
-pop.style.display='block';var r=t.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
-pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(r.top-h-10<8?r.bottom+10:r.top-h-10)+'px'}
+if(d&&d.note)pop.appendChild(el('em','',d.note))}
+function showPop(t){cur=t;fillPop(t);pop.style.display='block';var r=t.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+if(above===null)above=r.top-h-10>=8; // above or below is decided once per show and kept while the pointer stays on the grid
+pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';pop.style.top=(above?r.top-h-10:r.bottom+10)+'px'}
 var canHover=!!(window.matchMedia&&window.matchMedia('(hover: hover)').matches);
-document.addEventListener('mouseover',function(e){if(!canHover)return;var t=e.target.closest&&e.target.closest('.tile');if(t)showPop(t)});
-document.addEventListener('mouseout',function(e){if(canHover&&e.target.closest&&e.target.closest('.tile'))hidePop()});
+document.addEventListener('pointerover',function(e){if(!canHover||e.pointerType==='touch')return;var t=e.target.closest&&e.target.closest('.tile');if(!t)return;clearTimeout(hideT);if(t===cur)return;clearTimeout(showT);
+if(cur)showPop(t); // shown already: swap in place, no hide
+else showT=setTimeout(function(){showPop(t)},150)});
+document.addEventListener('pointerout',function(e){if(!canHover||e.pointerType==='touch')return;var t=e.target.closest&&e.target.closest('.tile');if(!t)return;var to=e.relatedTarget;if(to&&to.closest&&to.closest('.tile'))return;
+clearTimeout(showT);clearTimeout(hideT);hideT=setTimeout(hidePop,120)});
+window.addEventListener('scroll',hidePop,true);
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.tile');if(t){hidePop();show(t.getAttribute('data-id'))}else if(e.target===bd)close()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){hidePop();close()}})})();
 </script>`;
@@ -1848,7 +1854,7 @@ const VIEW_CSS = `
 .ps.open{color:var(--added);box-shadow:inset 0 0 0 1px var(--added)}.ps.merged{background:var(--blue);color:var(--cell);box-shadow:none}.ps.closed{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removedT)}
 .card:not([open]) .title .badge{display:none}
 .badge{display:inline-block;margin-right:8px;padding:0 5px;font:600 10px/16px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);box-shadow:inset 0 0 0 1px var(--border);vertical-align:1px}
-#pop{position:fixed;z-index:50;max-width:300px;padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
+#pop{position:fixed;z-index:50;width:280px;max-width:calc(100vw - 16px);padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
 #pop b{display:block;font:600 11px var(--mono);letter-spacing:.4px;margin-bottom:2px}#pop .s{font-weight:600}
 #pop .s.met{color:var(--added)}#pop .s.violated,#pop .s.missing{color:var(--removedT)}#pop .s.unclear{color:var(--amber)}#pop .s.elsewhere{color:var(--blue)}#pop .s.none{color:var(--muted)}
 #pop em{display:block;margin-top:4px;font-style:normal;font-size:12px;color:var(--muted)}

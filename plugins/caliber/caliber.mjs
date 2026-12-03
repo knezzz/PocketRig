@@ -1772,9 +1772,16 @@ const vRelatedOf = (m) => {
   return vSub('Related', rows.join('') + vMore((m.relations?.more ?? 0) + (m.links?.more ?? 0)));
 };
 
+/** Caliber's own PR state as a small cell: open green, merged blue, closed red, any other string as sent in grey (cut past 12 characters, whole in the title). */
+const vState = (state) => {
+  const st = String(state ?? '').toLowerCase();
+  if (!st) return '';
+  const cls = ['open', 'merged', 'closed'].includes(st) ? st : 'other';
+  return `<span class="ps ${cls}"${st.length > 12 ? ` title="${esc(st)}"` : ''}>${esc(st.length > 12 ? `${st.slice(0, 12)}…` : st)}</span>`;
+};
 const workOf2 = (m) => {
   const rows = [];
-  for (const p of m.prs?.items ?? []) rows.push(`<div class="sub"><span class="v">${link(p.url, `#${p.number} ${p.title}`) || esc(`#${p.number} ${p.title}`)}</span><span class="r">${esc(p.state)}${p.check?.label ? ` · <span class="${p.check.tone === 'bad' ? 'bad' : p.check.tone === 'warn' ? 'amb' : ''}">${esc(p.check.label)}</span>` : ''}</span></div>`);
+  for (const p of m.prs?.items ?? []) rows.push(`<div class="sub"><span class="v">${link(p.url, `#${p.number} ${p.title}`) || esc(`#${p.number} ${p.title}`)}</span><span class="r">${vState(p.state)}${p.check?.label ? ` · <span class="${p.check.tone === 'bad' ? 'bad' : p.check.tone === 'warn' ? 'amb' : ''}">${esc(p.check.label)}</span>` : ''}</span></div>`);
   for (const b of m.branches?.items ?? []) rows.push(`<div class="sub"><span class="v mono">${esc(b.name)}${b.worktree ? ' <span class="cap">worktree</span>' : ''}</span><span class="r">${(b.rigs ?? []).map((r) => `<span class="rig${b.running ? '' : ' off'}">${esc(r)}</span>`).join(' ')}</span></div>`);
   return vSub('Work', rows.join('') + vMore((m.prs?.more ?? 0) + (m.branches?.more ?? 0)));
 };
@@ -1837,6 +1844,8 @@ function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
 }
 
 const VIEW_CSS = `
+.ps{display:inline-block;padding:0 6px;font:600 11px/18px var(--mono);letter-spacing:.4px;text-transform:uppercase;color:var(--muted);box-shadow:inset 0 0 0 1px var(--border);margin-right:6px}
+.ps.open{color:var(--added);box-shadow:inset 0 0 0 1px var(--added)}.ps.merged{background:var(--blue);color:var(--cell);box-shadow:none}.ps.closed{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removedT)}
 .card:not([open]) .title .badge{display:none}
 .badge{display:inline-block;margin-right:8px;padding:0 5px;font:600 10px/16px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);box-shadow:inset 0 0 0 1px var(--border);vertical-align:1px}
 #pop{position:fixed;z-index:50;max-width:300px;padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
@@ -2118,6 +2127,9 @@ function viewTests(eq, has, lacks) {
   const nt = renderFit({ ...built, models: [mk('p4', { totals: { met: 2, of: 2, not_met: 0, unclaimed: 0 }, errors: [{ call: 'list_comments', label: 'comments unavailable' }] })] }, { screen: 'project' });
   has(nt, 'threads ?</span></div>', 'threads not loaded for 1 PRDs');
   has(out, '<span class="badge">PRD</span>', '<span class="badge">Tech spec</span>'); // type badges on titles and rows
+  // a PR's state is Caliber's own word: open, merged, closed coloured; any other string grey, cut and escaped
+  const ps = renderFit({ ...built, models: [mk('p6', { prs: { items: ['open', 'merged', 'closed', '<b>a-very-long-state</b>'].map((state, i) => ({ number: i + 1, title: 't', url: 'https://x.test/p', state, check: null })), more: 0 } })] }, { screen: 'project' });
+  has(ps, '<span class="ps open">open</span>', '<span class="ps merged">merged</span>', '<span class="ps closed">closed</span>', '<span class="ps other" title="&lt;b&gt;a-very-long-state&lt;/b&gt;">&lt;b&gt;a-very-lo…</span>');
   // the tile popover is hover-only; a tap or click opens the sheet (a first tap on touch must not swallow it)
   has(out, "if(t){hidePop();show(t.getAttribute('data-id'))}", 'var canHover=', 'showPop');
   lacks(out, 'popFor', "b.title=");

@@ -1740,7 +1740,7 @@ const vSub = (k, body) => (body ? `<section class="blk"><h3 class="k">${k}</h3>$
 const vMore = (n) => (n ? `<div class="sub"><span class="v cap">and ${n} more in Caliber</span></div>` : '');
 
 /** A spec's name: a link to it in Caliber, and (data-key) a tap that opens it in the reading view when the app gives the page its bridge. */
-const vOpenLink = (key, url, text) => (/^https?:\/\//.test(url ?? '') ? `<a class="t" data-key="${esc(key)}" href="${esc(url)}">${esc(text)}</a>` : esc(text));
+const vOpenLink = (key, url, text) => { const k = /^[\w.-]{1,100}$/.test(key ?? '') ? ` data-key="${esc(key)}"` : ''; const h = /^https?:\/\//.test(url ?? '') ? ` href="${esc(url)}"` : ''; return k || h ? `<a class="t"${k}${h}>${esc(text)}</a>` : esc(text); }; // no URL (a local spec): still opens the reading view, no href
 const vRelatedOf = (m) => {
   const rows = [];
   for (const s of (m.specs ?? []).filter((x) => x.kind !== 'prd')) {
@@ -2089,6 +2089,7 @@ function viewTests(eq, has, lacks) {
   // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
   lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
   has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');
+  has(renderFit({ ...built, models: [mk('p3', { url: null })] }, { screen: 'project' }), '<a class="t" data-key="p3">'); // a local spec with no URL still opens the reading view
   has(rg, 'Pin a PRD (1) · tap to choose', 'class="legend"', 'data-pin="q"', ' open data-card="p1"');
 }
 

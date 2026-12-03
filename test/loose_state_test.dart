@@ -119,12 +119,12 @@ void main() {
       await _close(tester);
     });
 
-    testWidgets('and is not listed in the sidebar: idle for 20 minutes is past the 10-minute window, as for a rig\'s seats', (tester) async {
+    testWidgets('and stays listed in the sidebar: idle is not gone, it leaves only when its session ends', (tester) async {
       final store = await _setup(tester, stale: true);
       await tester.pumpWidget(MaterialApp(home: phone(store, const AppShell())));
       await _settle(tester);
       await openDrawer(tester);
-      expect(find.descendant(of: find.byType(Drawer), matching: find.text('scratch')), findsNothing);
+      expect(find.descendant(of: find.byType(Drawer), matching: find.text('scratch')), findsOneWidget);
       await _close(tester);
     });
 

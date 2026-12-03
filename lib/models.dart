@@ -1146,7 +1146,6 @@ class SliceDetail {
     required this.checks,
     required this.events,
     required this.rigIds,
-    required this.rigNames,
   });
   final SliceSummary summary;
 
@@ -1156,11 +1155,11 @@ class SliceDetail {
   /// The slice's story, oldest first.
   final List<SliceEvent> events;
   final Set<String> rigIds;
-  final Set<String> rigNames;
 
   int get done => checks.where((c) => c.$2).length;
 
-  bool touches(Rig rig) => rigIds.contains(rig.id) || rigNames.contains(rig.name);
+  // By id only: a rig re-upped under the same name (say in another worktree) is a different rig.
+  bool touches(Rig rig) => rigIds.contains(rig.id);
 
   factory SliceDetail.fromJson(Map<String, Object?> j) {
     final acceptance = j['acceptance'] is Map ? j['acceptance'] as Map : const {};
@@ -1184,7 +1183,6 @@ class SliceDetail {
           ),
       ],
       rigIds: {for (final r in rigs) if (_s(r['rigId']) != null) _s(r['rigId'])!},
-      rigNames: {for (final r in rigs) if (_s(r['rigName']) != null) _s(r['rigName'])!},
     );
   }
 }

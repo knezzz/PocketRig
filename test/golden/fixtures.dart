@@ -405,11 +405,14 @@ var emptyQueueList = false;
 List<Map<String, Object?>>? archivedFake = []; // null: the call fails
 Map<String, List<Map<String, Object?>>> archivedNodes = {};
 
+/// homelab stops answering too (a feed that loaded, then lost its daemon).
+bool homelabDown = false;
+
 http.Client fakeDaemon(Host host) => MockClient((req) async {
       Object? body;
       var status = 200;
       final p = req.url.path;
-      if (host.id != homelab.id) return http.Response('offline', 503);
+      if (host.id != homelab.id || homelabDown) return http.Response('offline', 503);
       if (p == '/healthz') {
         body = {'status': 'ok', 'semver': '0.7.6'};
       } else if (p == '/api/ps' && req.url.queryParameters['archived'] == 'only') {
@@ -747,6 +750,7 @@ Future<HostStore> installFakes() async {
   extraAttention = [];
   archivedFake = [];
   archivedNodes = {};
+  homelabDown = false;
   toastProblems.value = const [];
   extraChatLog = [];
   fleet.reset();

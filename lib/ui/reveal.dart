@@ -12,8 +12,12 @@ import 'theme.dart';
 /// and profile builds; the curve and the duration are the app's), and a janky open runs long instead of snapping.
 /// [axis] is the way it grows; [alignment] the edge it stays pinned to (a right-hand dock: centerRight).
 class Reveal extends StatefulWidget {
-  const Reveal({super.key, required this.open, required this.child, this.axis = Axis.vertical, this.alignment = Alignment.topLeft});
+  const Reveal(
+      {super.key, required this.open, required this.child, this.axis = Axis.vertical, this.alignment = Alignment.topLeft, this.outDuration});
   final bool open;
+
+  /// How long closing takes ([kMotionOut] for something that leaves: what goes is faster than what arrives); [kMotion] when null.
+  final Duration? outDuration;
   final Widget child;
   final Axis axis;
   final Alignment alignment;
@@ -93,7 +97,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     _ticker.stop();
     _from = now;
     _to = widget.open ? 1 : 0;
-    _duration = motionOf(context);
+    _duration = motionOf(context, widget.open ? kMotion : (widget.outDuration ?? kMotion));
     if (_duration == Duration.zero) {
       _p.value = 1;
     } else if (!widget.open || now > 0) {

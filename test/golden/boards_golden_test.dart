@@ -32,6 +32,7 @@ import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
 import 'package:pocket_rig/ui/project_files.dart' show ProjectFilesScreen;
+import 'package:pocket_rig/ui/dashboard_screen.dart' show DashboardScreen;
 import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
@@ -505,6 +506,9 @@ void main() {
               ),
             ));
     _board('4_inbox', '4 · Inbox', () => const AppShell(), root: true, before: _withInboxLog);
+    // The Dashboard: every active agent (needs you first), then each host's limits now. The phone's rows drop the rig.
+    _board('9_dashboard', '9 · Dashboard', () => const DashboardScreen(), root: true);
+    _board('9_dashboard_wide', '9 · Dashboard, 1280 wide', () => const DashboardScreen(), root: true, width: 1280, height: 720);
     // On a wide window the items are a one-line list on the left and the selected one is open on the right.
     _board('4_inbox_wide', '4 · Inbox, 1280 wide', () => const RecentScreen(visible: false), root: true, width: 1280, height: 720,
         before: _withInboxLog);

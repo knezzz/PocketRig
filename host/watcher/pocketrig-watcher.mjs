@@ -576,9 +576,49 @@ export function applyHook(registry, ev, where = {}, now = Date.now()) {
   return null;
 }
 
-/** Drops agents not heard from in [maxAgeMs] that aren't waiting. */
-export function pruneLoose(registry, now = Date.now(), maxAgeMs = 24 * 3600e3) {
-  for (const [id, a] of registry) if (!a.waiting && now - a.at > maxAgeMs) registry.delete(id);
+/**
+ * Drops agents not heard from in [maxAgeMs] that aren't waiting, once their Claude has exited: an idle one still running
+ * stays listed. [alive] answers false only on positive evidence; null (can't tell) keeps the agent.
+ */
+export function pruneLoose(registry, now = Date.now(), maxAgeMs = 24 * 3600e3, alive = claudeAlive) {
+  for (const [id, a] of registry) if (!a.waiting && now - a.at > maxAgeMs && alive(id) === false) registry.delete(id);
+}
+
+/**
+ * Whether Claude session [id] still runs, from Claude Code's `<pid>.json` session files: false only when no file has that
+ * id, or every one that has it names a process that no longer exists (ESRCH). Null when the folder or a file can't be read,
+ * or the check fails any other way: unknown keeps the agent. The folder is under CLAUDE_CONFIG_DIR when that is set.
+ *
+ * shortcut: a pid reused by another program keeps its dead agent listed (fails toward keeping); a command check missed
+ * live agents run through node or bun. Reads Claude Code's internal session files (as the app's restart does): if that
+ * changes, quiet agents age out after a day as before.
+ */
+export function claudeAlive(id, dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions'),
+    signal = (pid) => process.kill(pid, 0)) {
+  let files;
+  try {
+    files = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f));
+  } catch {
+    return null;
+  }
+  let unknown = false;
+  for (const f of files) {
+    let j;
+    try {
+      j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    } catch {
+      unknown = true; // being written, or not Claude's: it may be this session's
+      continue;
+    }
+    if (j?.sessionId !== id) continue;
+    try {
+      signal(Number(f.slice(0, -5)));
+      return true;
+    } catch (e) {
+      if (e.code !== 'ESRCH') return null; // EPERM (another user's) or anything else: can't say it is gone
+    }
+  }
+  return unknown ? null : false;
 }
 
 /** The name an agent outside a rig goes by: its tmux session, else "claude". */
@@ -815,7 +855,9 @@ export async function main(env = process.env, opts = {}) {
     pruneLoose(loose);
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(looseFile, JSON.stringify([...loose.values()]));
+      // A temp file renamed over it: a reader never sees it truncated, or half written.
+      fs.writeFileSync(`${looseFile}.tmp`, JSON.stringify([...loose.values()]));
+      fs.renameSync(`${looseFile}.tmp`, looseFile);
     } catch (e) { log('could not write loose.json:', e.message); }
   }
   async function onHook(ev, where) {

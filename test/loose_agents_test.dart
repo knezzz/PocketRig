@@ -39,6 +39,14 @@ void main() {
     expect(tab.meta, 'Terminal tab, no tmux · chat only');
     expect(parseHookFile('not json'), isEmpty);
     expect(parseHookFile(''), isEmpty);
+    var torn = 0;
+    for (final t in ['torn', '[{"id": "s', '{}']) {
+      parseHookFile(t, onTorn: () => torn++);
+    }
+    for (final t in ['', '  \n', '[]']) {
+      parseHookFile(t, onTorn: () => torn += 100);
+    }
+    expect(torn, 3, reason: 'text that is not the watcher\'s list is a torn read; nothing at all is no watcher');
   });
 
   test('names given in the app replace the default and survive a host save', () {
@@ -125,6 +133,32 @@ void main() {
     final projects = groupIntoProjects(const [], const [], [a, LooseAgent(id: 'b', cwd: '/Users/me/code/app')]);
     expect(projects.map((p) => p.path).toSet(), {'/Users/me', '/Users/me/code/app'});
     expect(projects.firstWhere((p) => p.path == '/Users/me').loose.single.id, 'claude-home-1a2b');
+  });
+
+  test('a discovery row whose tmux pane vanished is not an agent, Claude or Codex', () {
+    Map<String, Object?> row(String hint, String status) =>
+        {'id': 'd-x', 'tmuxSession': 'x', 'status': status, 'cwd': '/Users/me', 'runtimeHint': hint, 'activeCommand': 'x'};
+    for (final hint in ['claude-code', 'codex']) {
+      expect(LooseAgent.fromDiscovery(row(hint, 'active'))?.runtime, hint);
+      expect(LooseAgent.fromDiscovery(row(hint, 'vanished')), isNull, reason: 'the sidebar lists every agent: a gone one never enters');
+    }
+  });
+
+  test('an agent a round did not return stays only while the source that reported it failed, and never once it is a rig seat', () {
+    final tmux = LooseAgent(id: 'scratch', discoveryId: 'd-scratch', tmuxSession: 'scratch');
+    final hookOnly = LooseAgent(id: 'sess-tab');
+    final previous = [tmux, hookOnly];
+    List<String> keep(bool daemonFailed, bool sshFailed, [List<RigWithSeats> rigs = const []]) =>
+        [for (final a in keepLooseAgents(previous, const [], rigs, daemonFailed: daemonFailed, sshFailed: sshFailed)) a.id];
+    expect(keep(false, true), ['sess-tab'], reason: 'the daemon answered without the tmux agent: its pane is gone, SSH down or not');
+    expect(keep(true, false), ['scratch'], reason: 'the daemon failed: its agent stays; SSH answered without the hook-only one');
+    expect(keep(true, true), ['scratch', 'sess-tab']);
+    expect(keep(false, false), isEmpty, reason: 'a complete round');
+    final seat = Seat(rigId: 'r', logicalId: 'dev.impl', runtime: 'claude-code', sessionName: 'scratch');
+    final rig = RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: 1, runningCount: 1, attentionCount: 0, status: 'running'), [seat]);
+    expect(keep(true, true, [rig]), ['sess-tab'], reason: 'adopted into a rig: a seat now, not listed twice');
+    expect(keepLooseAgents(previous, [LooseAgent(id: 'scratch', tmuxSession: 'scratch')], const [], daemonFailed: true, sshFailed: true)
+        .map((a) => a.id), ['scratch', 'sess-tab'], reason: 'one found is not kept again');
   });
 
   test('loose agents join the project of their folder', () {

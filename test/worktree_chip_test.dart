@@ -38,7 +38,7 @@ void main() {
     // The sidebar: a rig in a worktree sits under the worktree's own row (no chip: the row says it), main has neither.
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
     Finder inSidebar(Finder f) => find.descendant(of: sidebar, matching: f);
-    expect(inSidebar(find.text('api-retry')), findsOneWidget, reason: 'the worktree row');
+    expect(inSidebar(find.text('api-retry')), findsNWidgets(2), reason: 'the second line of retry-pair and of retry-scratch, its idle agent');
     expect(inSidebar(find.byWidgetPredicate((w) => w is WorktreeChip && w.name == 'api-retry')), findsNothing, reason: 'no chip under it');
     expect(inSidebar(find.byWidgetPredicate((w) => w is WorktreeChip && w.name == 'main')), findsNothing,
         reason: 'main is the default: no chip in the sidebar');

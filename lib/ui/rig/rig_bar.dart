@@ -58,6 +58,7 @@ List<Widget> rigBarActions(
   required String projectName,
   required bool wide,
   bool onRigPage = false,
+  bool iconOnly = false,
   VoidCallback? onDeleted,
 }) {
   final set = rigActionSet(context, rig, seats);
@@ -82,8 +83,8 @@ List<Widget> rigBarActions(
   return [
     if (wide) ...[
       // New, Rig details and the ⋯ are the bar on every view; Message all, Room and Reminders are in the ⋯ menu.
-      ...rigHeaderButtons(context, set),
-      RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage),
+      ...rigHeaderButtons(context, set, iconOnly: iconOnly),
+      RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage, iconOnly: iconOnly),
     ],
     IconButton(tooltip: 'Rig options', icon: const Icon(Icons.more_horiz), onPressed: more),
   ];
@@ -112,15 +113,22 @@ class RigBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final host = AppScope.of(context).active;
-    return PageHeader(
-      titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
-      title: rigTitle(context, rig),
-      showBack: showBack,
-      dense: true,
-      // The same line as the rig page's, right under the title.
-      subtitle: RigSubLine(rig: rig, seats: seats, projectName: projectName, tight: true),
-      actions: rigBarActions(context,
-          rig: rig, seats: seats, projectName: projectName, wide: true, onDeleted: () => Navigator.of(context).maybePop()),
+    return LayoutBuilder(
+      builder: (context, box) => PageHeader(
+        titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
+        title: rigTitle(context, rig),
+        showBack: showBack,
+        dense: true,
+        // The same line as the rig page's, right under the title.
+        subtitle: RigSubLine(rig: rig, seats: seats, projectName: projectName, tight: true),
+        actions: rigBarActions(context,
+            rig: rig,
+            seats: seats,
+            projectName: projectName,
+            wide: true,
+            iconOnly: box.maxWidth < rigBarIconOnlyBelow,
+            onDeleted: () => Navigator.of(context).maybePop()),
+      ),
     );
   }
 }

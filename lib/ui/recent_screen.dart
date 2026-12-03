@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'animated_cards.dart';
 import 'empty_note.dart';
 import 'page_column.dart';
 import '../data/chat_cache.dart';
@@ -207,10 +208,14 @@ class _RecentScreenState extends State<RecentScreen> {
 
           // The same list the tab badge counts.
           final entries = <(String, Widget Function(bool expanded, bool selected, VoidCallback? toggle))>[];
+          // hashCode is not unique: the nth item with the same one gets '#n', so two cards never share a key.
+          final attentionSeen = <String, int>{};
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
-                entries.add(('attention|${f.host.id}|${i.hashCode}', (_, __, ___) => _attentionCard(f, i, many)));
+                final base = 'attention|${f.host.id}|${i.hashCode}';
+                final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
+                entries.add((n == 0 ? base : '$base#$n', (_, __, ___) => _attentionCard(f, i, many)));
                 continue;
               }
               final s = item.seat ?? item.loose!.toSeat();
@@ -268,7 +273,7 @@ class _RecentScreenState extends State<RecentScreen> {
               .take(20);
           final keys = [for (final e in entries) e.$1];
           final openKey = keys.contains(_open) ? _open : (_open == '' ? '' : keys.firstOrNull);
-          Widget listFor(List<Widget> cards) => RefreshIndicator(
+          Widget listFor(List<(String, Widget)> cards) => RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
@@ -276,7 +281,8 @@ class _RecentScreenState extends State<RecentScreen> {
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
                     if (entries.isNotEmpty) ...[
                       _label(k, 'Needs you · $waiting', shape: Status.needsYou),
-                      ...cards,
+                      // Cards come and go with an animation (a new one grows in, one that is answered folds away).
+                      AnimatedCards(cards: cards),
                       const SizedBox(height: 6),
                     ],
                     // Problems the app toasted, still here after the toast went.
@@ -358,7 +364,7 @@ class _RecentScreenState extends State<RecentScreen> {
                   return PageColumn(
                     child: listFor([
                       for (final (key, card) in entries)
-                        card(key == openKey, false, () => setState(() => _open = key == openKey ? '' : key)),
+                        (key, card(key == openKey, false, () => setState(() => _open = key == openKey ? '' : key))),
                     ]),
                   );
                 }
@@ -367,7 +373,7 @@ class _RecentScreenState extends State<RecentScreen> {
                   SizedBox(
                     width: 380,
                     child: listFor([
-                      for (final (key, card) in entries) card(false, key == shown?.$1, () => setState(() => _open = key)),
+                      for (final (key, card) in entries) (key, card(false, key == shown?.$1, () => setState(() => _open = key))),
                     ]),
                   ),
                   VerticalDivider(width: 1, color: k.border),

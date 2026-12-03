@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -377,12 +377,58 @@ test('hook events track agents outside a rig', () => {
   assert.equal(reg.get('s1').activity, 'working');
   applyHook(reg, { ...base, hook_event_name: 'PostToolUse' });
   assert.equal(reg.get('s1').waiting, false);
-  pruneLoose(reg, Date.now() + 25 * 3600e3);
-  assert.equal(reg.size, 0, 'idle agents age out after a day');
+  const later = Date.now() + 25 * 3600e3;
+  pruneLoose(reg, later, undefined, () => true);
+  assert.equal(reg.size, 1, 'an idle agent whose Claude still runs stays, however quiet');
+  pruneLoose(reg, later, undefined, () => null);
+  assert.equal(reg.size, 1, 'an unreadable sessions folder is not an exit');
+  pruneLoose(reg, Date.now(), undefined, () => false);
+  assert.equal(reg.size, 1, 'an exited one heard from today stays until it is a day quiet');
+  pruneLoose(reg, later, undefined, () => false);
+  assert.equal(reg.size, 0, 'a quiet agent whose Claude exited ages out');
   applyHook(reg, { ...base, hook_event_name: 'Stop' });
   applyHook(reg, { ...base, hook_event_name: 'SessionEnd' });
   assert.equal(reg.size, 0);
   assert.equal(applyHook(reg, { hook_event_name: 'Stop' }), null, 'no session id, ignored');
+});
+
+test('a Claude session is gone only when its session file names no live process; anything unknown keeps it', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, '101.json'), JSON.stringify({ sessionId: 'live' }));
+  fs.writeFileSync(path.join(dir, '102.json'), JSON.stringify({ sessionId: 'dead' }));
+  fs.writeFileSync(path.join(dir, '103.json'), JSON.stringify({ sessionId: 'other-user' }));
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'not a session');
+  const err = (code) => Object.assign(new Error(code), { code });
+  const signal = (pid) => {
+    if (pid === 102) throw err('ESRCH');
+    if (pid === 103) throw err('EPERM');
+  };
+  assert.equal(claudeAlive('live', dir, signal), true, 'whatever runs it (claude, node …/cli.js, bun): alive');
+  assert.equal(claudeAlive('dead', dir, signal), false, 'no such process');
+  assert.equal(claudeAlive('other-user', dir, signal), null, 'EPERM: it runs, as another user');
+  assert.equal(claudeAlive('nobody', dir, signal), false, 'no session file');
+  assert.equal(claudeAlive('dead', dir, () => { throw err('EINVAL'); }), null, 'any other failure: can\'t tell');
+  assert.equal(claudeAlive('live', path.join(dir, 'missing'), signal), null, 'unreadable folder: can\'t tell');
+  fs.writeFileSync(path.join(dir, '104.json'), '{');
+  assert.equal(claudeAlive('dead', dir, signal), null, 'an unreadable file may be its own: can\'t tell');
+  const reg = new Map([['dead', { id: 'dead', waiting: false, at: 0 }], ['other-user', { id: 'other-user', waiting: false, at: 0 }]]);
+  fs.rmSync(path.join(dir, '104.json'));
+  pruneLoose(reg, 25 * 3600e3, undefined, (id) => claudeAlive(id, dir, signal));
+  assert.deepEqual([...reg.keys()], ['other-user'], 'only the exited one leaves');
+});
+
+test('the sessions folder is under CLAUDE_CONFIG_DIR when set', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'sessions'));
+  fs.writeFileSync(path.join(dir, 'sessions', `${process.pid}.json`), JSON.stringify({ sessionId: 'here' }));
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  try {
+    assert.equal(claudeAlive('here'), true);
+  } finally {
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = was;
+  }
 });
 
 test('the command an agent is asking about comes from its transcript', () => {
@@ -588,12 +634,17 @@ test('end to end: a waiting seat posts a notification whose Allow button reaches
     assert.equal((await hook({ session_id: 'seat', hook_event_name: 'Notification', message: 'Claude needs your permission to use Bash' }, '%1', 'lead@conveyor')).status, 200);
     posted = new Promise((r) => { gotPost = r; });
     const before = posts.length;
+    const renames = [], rename = fs.renameSync;
+    fs.renameSync = (from, to) => { renames.push([path.basename(from), path.basename(to)]); rename(from, to); };
     assert.equal((await hook({ session_id: 's9', cwd: '/Users/me/code/app', transcript_path: transcript, hook_event_name: 'Notification',
       message: 'Claude needs your permission to use Bash' }, '%7', 'scratch')).status, 200);
     await posted;
     assert.equal(posts.length, before + 1, 'only the loose agent notified');
     const ln = posts.at(-1);
     assert.equal(ln.message, 'scratch › no rig › app › homelab\nBash · rm -rf dist');
+    fs.renameSync = rename;
+    assert.deepEqual(renames.at(-1), ['loose.json.tmp', 'loose.json'], 'written whole, then renamed over the old one');
+    assert.ok(!fs.existsSync(path.join(dir, 'loose.json.tmp')));
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'));
     assert.deepEqual(saved.map((a) => [a.id, a.tmux, a.waiting]), [['s9', 'scratch', true]]);
     posted = new Promise((r) => { gotPost = r; });

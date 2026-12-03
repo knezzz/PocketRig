@@ -406,13 +406,13 @@ class HostFeed extends ChangeNotifier {
       final now = DateTime.now();
       final scan = _forceScan || scannedAt == null || now.difference(scannedAt!) > scanEvery;
       _forceScan = false;
-      var complete = true;
+      var daemonFailed = false, sshFailed = false;
       var subs = subagents;
       var jobsNow = jobs;
       var shellsNow = shells;
       final found = await loadLooseAgents(host, client, rigs,
           scan: scan,
-          onPartial: () => complete = false,
+          onPartial: (daemon) => daemon ? daemonFailed = true : sshFailed = true,
           onSubagents: (l) => subs = Subagent.bySession(l),
           onJobs: (j) => jobsNow = j,
           onShells: (l) => shellsNow = l,
@@ -422,11 +422,12 @@ class HostFeed extends ChangeNotifier {
             loose = l;
             _notify();
           });
+      final complete = !daemonFailed && !sshFailed;
       chatCache?.prune(host.id, rigs, complete ? found : null).catchError((Object e) {
         logWarning('chat cache: $e');
       });
       if (!current()) return;
-      loose = found;
+      loose = keepLooseAgents(loose, found, rigs, daemonFailed: daemonFailed, sshFailed: sshFailed);
       subagents = subs;
       jobs = jobsNow;
       shells = shellsNow;

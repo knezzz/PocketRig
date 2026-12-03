@@ -90,57 +90,87 @@ class HeaderSubLine extends StatelessWidget {
 
 TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: 12, color: Tokens.of(context).muted);
 
+/// [text]'s width in [style], at the text scale in force.
+double _textW(BuildContext context, String text, TextStyle style) => (TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout())
+        .width;
+
 /// The branch and what is on it: the chip, ↑↓, N changed (these open the folder status sheet), then the PR with its checks
 /// as one unit (it opens the PR in the browser). No PR is not an error: nothing is said.
+///
+/// A narrow line gives way by priority, not all at once: the branch chip ellipsizes down to about 6 characters; then N changed
+/// goes, then the PR's state word and its checks words (the dot stays), then ↑↓. 'PR #N' is never cut, and the chip never draws
+/// empty.
 class _GitGroup extends StatelessWidget {
   const _GitGroup(this.git);
   final GitStatus git;
+
+  static const _gap = 10.0, _chipPad = 6.0;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final muted = mono(context, size: 12, color: k.muted);
+    final ink = mono(context, size: 12, color: k.ink);
     final pr = git.pr;
+    final branch = git.branch!;
     final ahead = git.upstream != null && git.ahead + git.behind > 0
         ? [if (git.ahead > 0) '↑${git.ahead}', if (git.behind > 0) '↓${git.behind}'].join(' ')
         : (git.upstream == null ? 'not pushed' : null);
-    return Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      Semantics(
+    final changed = git.changedFiles > 0 ? '${git.changedFiles} changed' : null;
+    return LayoutBuilder(builder: (context, box) {
+      final room = box.maxWidth;
+      double w(String t) => _textW(context, t, ink);
+      final chipFull = w(branch) + 2 * _chipPad + 2;
+      final chipMin = branch.length <= 6 ? chipFull : w('${branch.substring(0, 6)}…') + 2 * _chipPad + 2;
+      // What goes first: N changed, then ↑↓ (the PR's words give way inside its own unit, which wraps to its own line).
+      final aheadW = ahead == null ? 0.0 : _gap + w(ahead);
+      final changedW = changed == null ? 0.0 : _gap + w(changed);
+      final showChanged = changed != null && chipMin + aheadW + changedW <= room;
+      final showAhead = ahead != null && chipMin + aheadW <= room;
+      final branchUnit = Semantics(
         button: true,
         hint: 'Show folder status',
         child: InkWell(
           borderRadius: BorderRadius.circular(kRadius),
           onTap: () => showGitSheet(context, git),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            // Flexible: on a narrow line the branch gives way (ellipsis), the ↑↓ and N changed beside it stay whole.
             Flexible(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
+                // Never under ~6 characters (or the line's width), so it never draws as an empty box.
+                constraints: BoxConstraints(minWidth: chipMin < room ? chipMin : room, maxWidth: 220),
                 child: DecoratedBox(
                   decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(git.branch!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink)),
+                    padding: const EdgeInsets.symmetric(horizontal: _chipPad),
+                    child: Text(branch, maxLines: 1, overflow: TextOverflow.ellipsis, style: ink),
                   ),
                 ),
               ),
             ),
-            if (ahead != null) ...[const SizedBox(width: 10), Flexible(child: Text(ahead, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted))],
-            if (git.changedFiles > 0) ...[
-              const SizedBox(width: 10),
-              Flexible(child: Text('${git.changedFiles} changed', maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink))),
-            ],
+            if (showAhead) ...[const SizedBox(width: _gap), Text(ahead, maxLines: 1, style: muted)],
+            if (showChanged) ...[const SizedBox(width: _gap), Text(changed, maxLines: 1, style: ink)],
           ]),
         ),
-      ),
-      if (pr != null) _PrLink(pr),
-    ]);
+      );
+      return Wrap(spacing: _gap, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        branchUnit,
+        if (pr != null) _PrLink(pr, room: room),
+      ]);
+    });
   }
 }
 
 class _PrLink extends StatelessWidget {
-  const _PrLink(this.pr);
+  const _PrLink(this.pr, {required this.room});
   final PullRequest pr;
+
+  /// The line's width: the state word, then the checks words, are left out when the whole PR would not fit in it.
+  final double room;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +182,13 @@ class _PrLink extends StatelessWidget {
     final dot = failing ? k.removed : (pr.checksPending > 0 ? k.muted : k.added);
     final checks = 'checks ${pr.checksPassed}/${pr.checksTotal}';
     final url = pr.url;
+    final ink = mono(context, size: 12, color: k.ink);
+    double w(String t) => _textW(context, t, ink);
+    final base = w('PR #${pr.number}') + 4 + 11 + (showChecks ? 6 + 7 : 0);
+    final stateW = 6 + w(state), checksW = showChecks ? 5 + w(checks) : 0.0;
+    // The state word goes first, then the checks words.
+    final showState = base + stateW + checksW <= room;
+    final showChecksWords = showChecks && base + checksW <= room;
     return Semantics(
       button: true,
       link: true,
@@ -162,16 +199,20 @@ class _PrLink extends StatelessWidget {
         borderRadius: BorderRadius.circular(kRadius),
         onTap: url == null ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: Text('PR #${pr.number}', maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink))),
-          const SizedBox(width: 6),
-          Flexible(child: Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: open ? k.ink : k.muted))),
+          Text('PR #${pr.number}', maxLines: 1, style: ink),
+          if (showState) ...[
+            const SizedBox(width: 6),
+            Text(state, maxLines: 1, style: mono(context, size: 12, color: open ? k.ink : k.muted)),
+          ],
           const SizedBox(width: 4),
           Icon(Icons.north_east, size: 11, color: k.muted),
           if (showChecks) ...[
             const SizedBox(width: 6),
             DecoratedBox(decoration: BoxDecoration(color: dot, shape: BoxShape.circle), child: const SizedBox(width: 7, height: 7)),
-            const SizedBox(width: 5),
-            Flexible(child: Text(checks, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: failing ? k.removed : k.muted))),
+            if (showChecksWords) ...[
+              const SizedBox(width: 5),
+              Text(checks, maxLines: 1, style: mono(context, size: 12, color: failing ? k.removed : k.muted)),
+            ],
           ],
         ]),
       ),

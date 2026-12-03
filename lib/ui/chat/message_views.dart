@@ -620,7 +620,7 @@ class WorkingLine extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: motionOf(context),
               switchInCurve: kEaseOut,
-              switchOutCurve: kEaseOut,
+              switchOutCurve: kEaseOut.flipped,
               layoutBuilder: (current, previous) =>
                   Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
               child: ShimmerText('$label…', key: ValueKey(label), style: TextStyle(fontSize: 13, color: k.muted)),

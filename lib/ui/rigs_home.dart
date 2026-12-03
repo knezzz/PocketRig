@@ -179,6 +179,8 @@ class _RigsHomeState extends State<RigsHome> {
           final hosts = liveHostsFirst(picked);
           var needs = 0;
           for (final h in hosts) {
+            // Not an offline host's: a failed poll keeps its last lists, which are not live (the Dashboard's rule).
+            if (fleet.feedFor(h).error != null) continue;
             needs += hostActiveCounts(h).needs; // agents, action items and structured questions: the badge's and the Inbox's number
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

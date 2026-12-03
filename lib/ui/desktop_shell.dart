@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../data/agent_jobs.dart' show AgentJob, capShells, maxShellRows;
 import 'app_icon.dart';
+import 'dashboard_screen.dart' show DashboardScreen;
 import '../data/fleet.dart';
 import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
@@ -29,7 +30,7 @@ import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseRecent, looseState;
+import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -135,6 +136,9 @@ class _AppShellState extends State<AppShell> {
   /// The Rigs home fills the panel.
   bool _home = false;
 
+  /// The Dashboard fills the panel.
+  bool _dashboard = false;
+
   /// The sidebar folded away, so the content panel gets the whole width.
   bool _collapsed = false;
   void _toggleCollapsed() => setState(() => _collapsed = !_collapsed);
@@ -236,6 +240,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -249,6 +254,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -267,6 +273,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _settings = true;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _project = null;
     });
@@ -280,6 +287,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _home = true;
       _inbox = false;
+      _dashboard = false;
       _settings = false;
       _project = null;
     });
@@ -297,6 +305,7 @@ class _AppShellState extends State<AppShell> {
   void _openInbox() {
     setState(() {
       _inbox = true;
+      _dashboard = false;
       _home = false;
       _settings = false;
       _project = null;
@@ -304,6 +313,19 @@ class _AppShellState extends State<AppShell> {
     panelShows.value = null;
     uxRoutes.tab('Inbox');
     _show(const RecentScreen(), id: 'inbox');
+  }
+
+  void _openDashboard() {
+    setState(() {
+      _dashboard = true;
+      _inbox = false;
+      _home = false;
+      _settings = false;
+      _project = null;
+    });
+    panelShows.value = null;
+    uxRoutes.tab('Dashboard');
+    _show(DashboardScreen(onRigsHome: _openHome), id: 'dashboard');
   }
 
   /// Adds a folder to the project list (a pin, as on the phone) and opens it.
@@ -337,11 +359,13 @@ class _AppShellState extends State<AppShell> {
       active: store.active?.id,
       project: _project,
       inbox: _inbox,
+      dashboard: _dashboard,
       home: _home,
       settings: _settings,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
+      onDashboard: _openDashboard,
       onSettings: _openSettings,
       onPick: _pick,
       onRig: _openRig,
@@ -541,11 +565,13 @@ class _Sidebar extends StatelessWidget {
     required this.active,
     required this.project,
     required this.inbox,
+    required this.dashboard,
     required this.home,
     required this.settings,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
+    required this.onDashboard,
     required this.onSettings,
     required this.onPick,
     required this.onRig,
@@ -556,6 +582,7 @@ class _Sidebar extends StatelessWidget {
   final String? active;
   final String? project;
   final bool inbox;
+  final bool dashboard;
   final bool home;
   final bool settings;
   final VoidCallback onHome;
@@ -563,6 +590,7 @@ class _Sidebar extends StatelessWidget {
   /// Opens the command palette (the Mac); null where there is none.
   final VoidCallback? onSearch;
   final VoidCallback onInbox;
+  final VoidCallback onDashboard;
   final VoidCallback onSettings;
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
@@ -649,6 +677,12 @@ class _Sidebar extends StatelessWidget {
                 selected: inbox,
                 onTap: onInbox,
               ),
+            ),
+            NavRow(
+              leading: const Icon(Icons.space_dashboard_outlined, size: 16),
+              label: 'Dashboard',
+              selected: dashboard,
+              onTap: onDashboard,
             ),
             // What the content panel shows is highlighted, on the active host (paths repeat across hosts).
             // Live hosts first, offline ones after them (each group in the host list's order), looked at on every change.
@@ -911,7 +945,7 @@ class _ProjectGroup extends StatelessWidget {
           raw: rigTier,
           name: (r) => host.rigLabel(r.rig.name),
           asked: (r) => [for (final s in r.seats) if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!].firstOrNull ?? now);
-      final loose = homeOrder.sorted<LooseAgent>([for (final a in g.loose) if (looseRecent(host, a, now)) a],
+      final loose = homeOrder.sorted<LooseAgent>([...g.loose],
           key: (a) => 'a:${host.id}|${a.id}', raw: (a) => looseTier(host, a), name: (a) => a.name);
       if (rigs.isNotEmpty || loose.isNotEmpty || g.shells.isNotEmpty) groups.add(_WtGroup(g.name, rigs, loose, g.shells));
     }

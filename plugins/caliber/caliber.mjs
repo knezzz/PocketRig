@@ -1692,7 +1692,10 @@ const AC_TILE = { met: 'm', violated: 'v', missing: 'x', unclear: 'u', elsewhere
 const TILE = { m: 'met', v: 'violated', x: 'missing', u: 'unclear', e: 'elsewhere', '-': 'none' };
 const TILE_NAME = { met: 'Met', violated: 'Violated', missing: 'Missing (not built)', unclear: 'Unclear', elsewhere: 'In another PR', none: 'No verdict' };
 const TONE = { ok: 'p-done', warn: 'p-warn', bad: 'p-bad', none: 'p-light' };
-const pillOf = (text, tone) => (text ? `<span class="pill ${TONE[tone] ?? 'p-light'}">${esc(text)}</span>` : '');
+/** The one rule for a pill's colour: its own word, nothing else (a check's result is in the check's own label, not in a state pill). */
+const WORD_TONE = { implemented: 'ok', deployed: 'ok', verified: 'ok', approved: 'ok', in_progress: 'warn', 'in progress': 'warn', in_review: 'warn', 'in review': 'warn',
+  building: 'warn', defining: 'warn', 'awaiting review': 'warn', blocked: 'bad', failed: 'bad', superseded: 'bad', archived: 'bad' };
+const pillOf = (text) => (text ? `<span class="pill ${TONE[WORD_TONE[String(text).toLowerCase()]] ?? 'p-light'}">${esc(text)}</span>` : '');
 const spaced = (s) => String(s ?? '').replace(/_/g, ' ');
 
 /** One square per AC, the tile colours (collapsed card). */
@@ -1736,7 +1739,7 @@ const vMore = (n) => (n ? `<div class="sub"><span class="v cap">and ${n} more in
 const vRelatedOf = (m) => {
   const rows = [];
   for (const s of (m.specs ?? []).filter((x) => x.kind !== 'prd')) {
-    rows.push(`<div class="sub"><span class="v">${link(s.url, s.title || s.key) || esc(s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status), 'none') : ''}</span></div>`);
+    rows.push(`<div class="sub"><span class="v">${link(s.url, s.title || s.key) || esc(s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status)) : ''}</span></div>`);
   }
   for (const r of m.relations?.items ?? []) {
     rows.push(`<div class="sub"><span class="v wrap"><b>${esc(spaced(r.connection))}</b> ${esc(r.title || r.key)}${r.note ? `<br><span class="cap">${esc(r.note)}</span>` : ''}</span></div>`);
@@ -1769,7 +1772,7 @@ const vErrorsOf = (m) => (m.errors?.length ? `<p class="cap warn">${m.errors.map
 /** One PRD: a card that is a glance when folded and the whole picture when open. */
 function cardOf(m, { open = false, pin = '' } = {}) {
   const d = m.delivery ?? {};
-  const pills = [pillOf(spaced(m.status), 'none'), pillOf(spaced(d.status), d.tone), m.stage?.label && m.stage.label !== d.status ? pillOf(m.stage.label, m.stage.tone) : ''].join('');
+  const pills = [pillOf(spaced(m.status)), pillOf(spaced(d.status)), m.stage?.label && m.stage.label !== d.status ? pillOf(m.stage.label) : ''].join('');
   const nxt = m.stage?.next_action ? `<div class="cap">Next: ${esc(m.stage.next_action)}</div>` : '';
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
@@ -1793,7 +1796,7 @@ function projectView(models, ctx) {
 function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
   let out = model ? cardOf(model, { open: true }) : '<p class="note">No PRD matches this rig clearly. Pin one to show it here.</p>';
   if (pinCandidates.length) {
-    out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Not this one? Pin a PRD'}</span><span>${pinCandidates.length}</span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}</div>`).join('')}</details>`;
+    out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Not this one? Pin a PRD'}</span><span>${pinCandidates.length}</span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}<span class="cap nb">Pin works in the app</span></div>`).join('')}</details>`;
   }
   return out;
 }
@@ -1816,7 +1819,7 @@ const VIEW_CSS = `
 .th2{border-left:2px solid var(--border);padding:2px 0 2px 10px;margin:6px 0}.th2.done{opacity:.6}.th2 .au{font:600 11px var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .th2 .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .kind{font-weight:600;letter-spacing:.8px;text-transform:uppercase}
-.sub .v{overflow-wrap:anywhere;white-space:normal}.pick{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;border-bottom:1px solid var(--divider)}.pick .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.sub .v{overflow-wrap:anywhere;white-space:normal}.pick{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;border-bottom:1px solid var(--divider)}.pick .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}.bridge .nb{display:none}.nb{font-size:11px}.grid .legend{flex-basis:100%}
 .row.card{background:var(--ground)}
 .mini i.m{background:var(--added)}.mini i.v{background:var(--removed)}.mini i.e{background:var(--blue)}.mini i.x{background:none;box-shadow:inset 0 0 0 1.5px var(--removed)}.mini i.u{background:var(--amber)}
 `;
@@ -1859,7 +1862,9 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function strips(){[].forEach.call(document.querySelectorAll('.mini[data-k]'),function(m){var a=L[m.getAttribute('data-k')];if(!a)return;for(var i=0;i<a.s.length;i++){var c=a.s.charAt(i);m.appendChild(el('i',C[c]?c:'-'))}})}
 function tiles(d){var g=d.querySelector('.grid[data-k]');if(!g||g.firstChild)return;var k=g.getAttribute('data-k'),a=L[k];if(!a)return;var n=0;
 a.ids.forEach(function(id,i){while(n<a.sec.length&&a.sec[n][1]<=i){if(a.sec[n][1]===i&&a.sec[n][0])g.appendChild(el('span','gsec',a.sec[n][0]));n++}
-var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)})}
+var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)});
+var seen={};a.s.split('').forEach(function(c){seen[C[c]||'none']=1});var LG={met:'green = met',violated:'red = violated',missing:'outlined red = missing',unclear:'amber hatch = unclear',elsewhere:'blue = in another PR',none:'plain = no verdict'};
+var lg=Object.keys(LG).filter(function(k){return seen[k]}).map(function(k){return LG[k]}).join(' · ');if(lg)g.appendChild(el('div','legend',lg))}
 strips();[].forEach.call(document.querySelectorAll('details.card[open]'),tiles);
 document.addEventListener('toggle',function(e){if(e.target.open&&e.target.classList&&e.target.classList.contains('card'))tiles(e.target)},true)})();</script>`;
 

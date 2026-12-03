@@ -125,6 +125,23 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a host that goes offline: its last lists do not count in the "need you" strip', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnInbox = false;
+    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('agents need you'), findsOneWidget);
+    homelabDown = true;
+    await fleet.feedFor(homelab).refresh();
+    await tester.pump(const Duration(seconds: 1));
+    expect(fleet.feedFor(homelab).rigs, isNotEmpty, reason: 'the failed poll kept the last lists (the case)');
+    expect(find.textContaining('need you'), findsNothing, reason: 'nothing live needs you');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('wide: the Inbox column is there unless it would be empty (nothing needs you, no problem, no handoff); without it the cards take the whole width', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnInbox = false;

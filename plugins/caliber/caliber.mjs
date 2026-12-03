@@ -1737,10 +1737,12 @@ const vMeta = (m) => {
 const vSub = (k, body) => (body ? `<section class="blk"><h3 class="k">${k}</h3>${body}</section>` : '');
 const vMore = (n) => (n ? `<div class="sub"><span class="v cap">and ${n} more in Caliber</span></div>` : '');
 
+/** A spec's name: a link to it in Caliber, and (data-key) a tap that opens it in the reading view when the app gives the page its bridge. */
+const vOpenLink = (key, url, text) => (/^https?:\/\//.test(url ?? '') ? `<a class="t" data-key="${esc(key)}" href="${esc(url)}">${esc(text)}</a>` : esc(text));
 const vRelatedOf = (m) => {
   const rows = [];
   for (const s of (m.specs ?? []).filter((x) => x.kind !== 'prd')) {
-    rows.push(`<div class="sub"><span class="v">${link(s.url, s.title || s.key) || esc(s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status)) : ''}</span></div>`);
+    rows.push(`<div class="sub"><span class="v">${vOpenLink(s.key, s.url, s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status)) : ''}</span></div>`);
   }
   for (const r of m.relations?.items ?? []) {
     rows.push(`<div class="sub"><span class="v wrap"><b>${esc(spaced(r.connection))}</b> ${esc(r.title || r.key)}${r.note ? `<br><span class="cap">${esc(r.note)}</span>` : ''}</span></div>`);
@@ -1782,7 +1784,7 @@ function cardOf(m, { open = false, pin = '' } = {}) {
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
   const mark = m.acsNote ? '<span class="cap" aria-label="Counts differ from the checks"> ⓘ</span>' : '';
-  return `<details class="row card"${open ? ' open' : ''} data-key="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${link(m.url, m.title || m.key) || esc(m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
+  return `<details class="row card"${open ? ' open' : ''} data-card="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${vOpenLink(m.key, m.url, m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
 ${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${vMeta(m)}</summary>
 <div class="more2">${note}${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
 }
@@ -2070,7 +2072,10 @@ function viewTests(eq, has, lacks) {
   // the rig page: the matched PRD open, the pin list
   const rg = renderFit({ ...built, ctx: { ...built.ctx, screen: 'rig', match: { key: 'p1', pinned: false, fuzzy: true, hits: [bad] } }, pinCandidates: [{ key: 'q', title: bad }] }, { branch: '', screen: 'rig', rig: bad });
   lacks(rg, '<img');
-  has(rg, 'Not this one? Pin a PRD', 'data-pin="q"', ' open data-key="p1"');
+  // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
+  lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
+  has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');
+  has(rg, 'Not this one? Pin a PRD', 'data-pin="q"', ' open data-card="p1"');
 }
 
 /**

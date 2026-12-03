@@ -1562,7 +1562,6 @@ export async function fetchProject({ slug, pick, own = null }, post, { budget = 
   return out;
 }
 
-const DELIVERY_TONE = { in_progress: 'warn', implemented: 'ok', deployed: 'ok', verified: 'ok' };
 /** A check's tone from Caliber's display key or the deliverable's check word. */
 const checkTone = (k) => (['passed', 'signed_off'].includes(k) ? 'ok' : ['blocked', 'failed'].includes(k) ? 'bad' : ['pending', 'checking', 'not_checked'].includes(k) ? 'warn' : 'none');
 const AC_CHAR = { met: 'm', violated: 'v', missing: 'x', unclear: 'u', elsewhere: 'e', unchecked: '-' };
@@ -1611,10 +1610,9 @@ export function buildPage({ raw = null, m, screen = 'project', work = {}, own = 
       return { key: k, kind: x?.kind || lx.kind || '', title: x?.title || lx.title || k, status: x?.status || lx.status || null, version: x?.version ?? (int(Number(lx.version)) || null), url: httpUrl(x?.resource) ?? httpUrl(lx.resource) };
     });
     const delivery = typeof s?.delivery_status === 'string'
-      ? { status: s.delivery_status, version: int(s.delivery_version), note: str(s.delivery_note, 300), by: str(s.delivery_by, 100), at: str(s.delivery_at, 40), tone: DELIVERY_TONE[s.delivery_status] ?? 'none' }
+      ? { status: s.delivery_status, version: int(s.delivery_version), note: str(s.delivery_note, 300), by: str(s.delivery_by, 100), at: str(s.delivery_at, 40) }
       : null;
-    const stage = d ? { label: str(d.status, 40), next_action: str(d.next_action?.text, 300) || null,
-      tone: d.stages?.checks?.blocked > 0 ? 'bad' : Array.isArray(d.attention) && d.attention.length ? 'warn' : 'none' } : null;
+    const stage = d ? { label: str(d.status, 40), next_action: str(d.next_action?.text, 300) || null } : null;
     const links = (Array.isArray(s?.links) ? s.links : []).map((l) => ({ title: str(l?.label ?? l?.title, 200) || 'Link', url: httpUrl(l?.url), kind: str(l?.kind, 30) }));
     const relations = (Array.isArray(s?.relations) ? s.relations : []).filter((r) => typeof r?.key === 'string' && r.connection !== 'child')
       .map((r) => ({ key: r.key, title: str(r.title, 300) || r.key, connection: str(r.connection, 30), note: str(r.note, 400) || null }));
@@ -2054,7 +2052,7 @@ async function docTests(dir, has, lacks, eq) {
 function viewTests(eq, has, lacks) {
   const bad = '<img src=x onerror=alert(1)>';
   const evil = '</script><script>alert(2)</script><!--';
-  const mk = (key, o = {}) => ({ key, title: bad, status: 'approved', version: 2, url: 'javascript:alert(3)', group: 'in_progress', delivery: { status: 'in_progress', tone: 'ok' }, stage: { label: bad, tone: 'warn', next_action: bad },
+  const mk = (key, o = {}) => ({ key, title: bad, status: 'approved', version: 2, url: 'javascript:alert(3)', group: 'in_progress', delivery: { status: 'in_progress' }, stage: { label: bad, next_action: bad },
     specs: [{ key: 't', kind: 'tech_spec', title: bad, status: 'approved', url: 'data:text/html,x' }], links: { items: [{ title: bad, url: 'javascript:alert(4)', kind: bad }, { title: 'Figma', url: 'https://www.figma.com/x?a=1&b="2"', kind: 'figma' }], more: 0 },
     relations: { items: [{ key: 'r', title: bad, connection: 'required_by', note: evil }], more: 0 }, prs: { items: [{ number: 5, title: bad, url: 'javascript:alert(5)', state: 'open', check: { label: bad, tone: 'bad', blocking: 1 } }], more: 0 },
     branches: { items: [{ name: bad, worktree: 'w', rigs: [bad], running: true }], more: 0 },
@@ -2136,7 +2134,7 @@ async function modelTests(eq, has) {
   eq([a.acIds, a.acStrip, a.acSections], [['AC-1', 'AC-2', 'AC-3', 'AC-4'], 'mvme', [{ label: 'Sign in', from: 0 }, { label: 'Sign out', from: 2 }]]);
   eq(a.acsNote, 'Checks mark 2 met; Caliber counts 3.');
   eq(a.acs, null); // no AC text on the project page
-  eq([a.delivery.tone, a.stage.label, a.textSource], ['ok', 'merged', 'caliber']);
+  eq([a.delivery.status, a.stage.label, a.textSource, 'tone' in a.delivery, 'tone' in a.stage], ['implemented', 'merged', 'caliber', false, false]); // pill colours are the view's one map
   eq(a.specs.map((s) => [s.key, s.kind, s.url]), [['alpha-tech', 'tech_spec', 'https://cal.example/define/alpha-tech']]);
   eq(a.links.items.map((l) => l.url), ['https://figma.example/f', null]); // http(s) or null
   eq(a.relations.items, [{ key: 'beta', title: 'Beta', connection: 'required_by', note: 'Beta needs the sign-in.' }]); // the child is in specs

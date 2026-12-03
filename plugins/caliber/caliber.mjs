@@ -1704,7 +1704,7 @@ const vStrip = (m) => (m.acStrip ? `<span class="mini" data-k="${esc(m.key)}" ar
 const vTotalsLine = (m) => {
   const t = m.totals;
   if (!t || t.of == null) return '<span class="none">no count</span>';
-  return `<b>${t.met ?? 0}</b> of ${t.of} met${t.not_met ? ` · <span class="bad">${t.not_met} not met</span>` : ''}${t.unclaimed ? ` · ${t.unclaimed} unclaimed` : ''}`;
+  return `<b>${t.met ?? 0}</b> of ${t.of} met`; // 'not met' and 'differs' are on the meta line, so every bar has the same width
 };
 
 /** The AC tiles of an open card: an empty grid, filled by the page script from the AC data (see AC_SCRIPT), so the HTML stays small. */
@@ -1719,7 +1719,7 @@ const vPrChip = (p) => {
 /** The folded card's one meta line of counts: "TECH · 6 rel · 2 PRs ✓ · 1 thread". Links, PR chips and branches are in the open card. */
 const vMeta = (m) => {
   const noThreads = (m.errors ?? []).some((e) => e.call === 'list_comments'); // late or failed: say so, never look like zero
-  if (m.totals?.of > 0 && m.totals.met >= m.totals.of && !noThreads) return ''; // fully met: nothing more to say here
+  if (m.totals?.of > 0 && m.totals.met >= m.totals.of && !noThreads && !m.acsNote) return ''; // fully met: nothing more to say here
   const c = [];
   if ((m.specs ?? []).some((x) => x.kind === 'tech_spec')) c.push('<span class="kind">Tech</span>');
   if ((m.specs ?? []).some((x) => x.kind === 'plan')) c.push('<span class="kind">Plan</span>');
@@ -1733,7 +1733,10 @@ const vMeta = (m) => {
     c.push(`<span${bad ? ' class="bad"' : ''}>${plural(nPr, 'PR')}${bad ? ` · ${bad} failing` : good ? ' ✓' : ''}</span>`);
   }
   if ((m.branches?.items ?? []).some((b) => b.running)) c.push('<span class="rig">rig</span>');
-  if (noThreads) c.push('threads not loaded');
+  if (m.totals?.not_met) c.push(`<span class="bad">${m.totals.not_met} not met</span>`);
+  if (m.totals?.unclaimed) c.push(`${m.totals.unclaimed} unclaimed`);
+  if (m.acsNote) c.push('<span class="differs">differs</span>');
+  if (noThreads) c.push('<span title="threads not loaded">threads ?</span>');
   else if (m.threads?.open) c.push(`<span class="cmt">${plural(m.threads.open, 'thread')}</span>`);
   return c.length ? `<div class="meta2">${c.join(' · ')}</div>` : '';
 };
@@ -1794,7 +1797,7 @@ function cardOf(m, { open = false, pin = '', legend = false } = {}) {
   const note = m.acsNote ? `<div class="cap">${esc(m.acsNote)}</div>` : '';
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
-  const mark = m.acsNote ? ' <span class="cap">differs</span>' : '';
+  const mark = '';
   return `<details class="row card"${open ? ' open' : ''} data-card="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${vOpenLink(m.key, m.url, m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
 ${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${legend ? vLegend([m]) : ''}${vMeta(m)}</summary>
 <div class="more2">${note}${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
@@ -2090,7 +2093,7 @@ function viewTests(eq, has, lacks) {
   lacks(rg, '<img');
   // threads that did not load are said so (never a card that looks like zero threads), even on a fully met PRD
   const nt = renderFit({ ...built, models: [mk('p4', { totals: { met: 2, of: 2, not_met: 0, unclaimed: 0 }, errors: [{ call: 'list_comments', label: 'comments unavailable' }] })] }, { screen: 'project' });
-  has(nt, 'threads not loaded</div>', 'threads not loaded for 1 PRDs');
+  has(nt, 'threads ?</span></div>', 'threads not loaded for 1 PRDs');
   // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
   lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
   has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');

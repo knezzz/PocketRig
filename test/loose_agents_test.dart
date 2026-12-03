@@ -136,6 +136,23 @@ void main() {
     }
   });
 
+  test('an agent a round did not return stays only while the source that reported it failed, and never once it is a rig seat', () {
+    final tmux = LooseAgent(id: 'scratch', discoveryId: 'd-scratch', tmuxSession: 'scratch');
+    final hookOnly = LooseAgent(id: 'sess-tab');
+    final previous = [tmux, hookOnly];
+    List<String> keep(bool daemonFailed, bool sshFailed, [List<RigWithSeats> rigs = const []]) =>
+        [for (final a in keepLooseAgents(previous, const [], rigs, daemonFailed: daemonFailed, sshFailed: sshFailed)) a.id];
+    expect(keep(false, true), ['sess-tab'], reason: 'the daemon answered without the tmux agent: its pane is gone, SSH down or not');
+    expect(keep(true, false), ['scratch'], reason: 'the daemon failed: its agent stays; SSH answered without the hook-only one');
+    expect(keep(true, true), ['scratch', 'sess-tab']);
+    expect(keep(false, false), isEmpty, reason: 'a complete round');
+    final seat = Seat(rigId: 'r', logicalId: 'dev.impl', runtime: 'claude-code', sessionName: 'scratch');
+    final rig = RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: 1, runningCount: 1, attentionCount: 0, status: 'running'), [seat]);
+    expect(keep(true, true, [rig]), ['sess-tab'], reason: 'adopted into a rig: a seat now, not listed twice');
+    expect(keepLooseAgents(previous, [LooseAgent(id: 'scratch', tmuxSession: 'scratch')], const [], daemonFailed: true, sshFailed: true)
+        .map((a) => a.id), ['scratch', 'sess-tab'], reason: 'one found is not kept again');
+  });
+
   test('loose agents join the project of their folder', () {
     final agents = mergeLooseAgents(
         discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(), parseHookFile(looseHookFile), {});

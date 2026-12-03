@@ -9,7 +9,7 @@ import 'golden/fixtures.dart';
 
 /// Agents outside a rig leave the feed only on a complete round that no longer finds them: a failed source proves nothing.
 void main() {
-  testWidgets('a failed scan keeps the agents; a complete round without them takes them off', (tester) async {
+  testWidgets('a failed source keeps its agents; one that answers without them takes them off', (tester) async {
     final store = await installFakes();
     showLoose = true;
     final feed = fleet.feedFor(homelab);
@@ -27,11 +27,14 @@ void main() {
     expect(names(), containsAll(['scratch', 'codex-fix']), reason: 'the daemon\'s tmux agents, Claude and Codex');
     final before = names();
 
-    // The daemon's list no longer has them, but the SSH read (hook file, tmux) fails: the round is partial and proves nothing.
-    showLoose = false;
+    // SSH (hook file, tmux) fails on every round: the hook-only agent proves nothing by its absence and stays.
     SshExec.debugConnect = (h) async => throw Exception('ssh down');
     await round();
     expect(names(), before, reason: 'a failed or unreadable scan is not an exit');
+    // The daemon still answers, now without the tmux agents: their panes are gone, however long SSH stays down.
+    showLoose = false;
+    await round();
+    expect(names(), {'claude'}, reason: 'only the hook-only agent, whose source keeps failing, stays');
 
     // Both answer, and neither has them: their sessions ended.
     SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);

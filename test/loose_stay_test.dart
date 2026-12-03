@@ -44,4 +44,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a hook file read mid-write (empty or cut short) keeps the hook-only agents', (tester) async {
+    final store = await installFakes();
+    showLoose = true;
+    final feed = fleet.feedFor(homelab);
+    Set<String> names() => {for (final a in feed.loose) a.name};
+    Future<void> round() async {
+      final done = feed.refresh(scan: true);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await done;
+    }
+
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: phone(store, const AppShell()))));
+    await round();
+    expect(names(), contains('claude'), reason: 'sess-tab: known only from the hook file');
+    for (final torn in ['torn', '[{"id": "sess-ta']) {
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('loose.json') ? torn : fakeShell(cmd));
+      await round();
+      expect(names(), contains('claude'), reason: 'read as "$torn": not an exit');
+    }
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('loose.json') ? '[]' : fakeShell(cmd));
+    await round();
+    expect(names(), isNot(contains('claude')), reason: 'a whole file without it: its session ended');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

@@ -12,17 +12,23 @@ import 'subagents.dart';
 /// Where the watcher's Claude hook keeps what it saw.
 const looseFile = r'"$HOME"/.config/pocketrig/loose.json';
 
-/// Hook entries from loose.json; empty when the watcher isn't installed.
-List<LooseAgent> parseHookFile(String text) {
+/// Hook entries from loose.json; empty when the watcher isn't installed. [onTorn] hears of text that isn't the watcher's
+/// list (a read caught mid-write by an older watcher): that proves nothing about its agents.
+List<LooseAgent> parseHookFile(String text, {void Function()? onTorn}) {
+  if (text.trim().isEmpty) return const [];
   try {
     final j = jsonDecode(text);
-    if (j is! List) return const [];
+    if (j is! List) {
+      onTorn?.call();
+      return const [];
+    }
     return j
         .whereType<Map>()
         .map((e) => LooseAgent.fromHook(e.cast<String, Object?>()))
         .whereType<LooseAgent>()
         .toList();
   } catch (_) {
+    onTorn?.call();
     return const [];
   }
 }
@@ -105,7 +111,8 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
       try {
         ssh = await SshExec.connect(host);
         const mark = '@@pocketrig-subagents', jobsMark = '@@pocketrig-jobs';
-        var out = await ssh.run('cat $looseFile 2>/dev/null'
+        // An empty file is a read caught between truncate and write (the watcher writes at least []): 'torn' says so.
+        var out = await ssh.run('cat $looseFile 2>/dev/null; [ -s $looseFile ] || [ ! -f $looseFile ] || echo torn'
             '${onSubagents == null ? '' : '; echo; echo $mark; sh -c ${shQuote(Subagent.script())}'}'
             // A login shell for Homebrew's tmux, as SshExec.runLogin does.
             '${onJobs == null ? '' : '; echo; echo $jobsMark; PATH="\$PATH:/opt/homebrew/bin:/usr/local/bin" "\${SHELL:-/bin/sh}" -lc ${shQuote(AgentJob.allSessionsScript)}'}');
@@ -118,7 +125,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
         }
         final at = out.indexOf(mark);
         if (at >= 0) onSubagents!(Subagent.parse(out.substring(at)));
-        return parseHookFile((at < 0 ? out : out.substring(0, at)).trim());
+        return parseHookFile((at < 0 ? out : out.substring(0, at)).trim(), onTorn: () => onPartial?.call(false));
       } catch (_) {
         onPartial?.call(false);
         return <LooseAgent>[];

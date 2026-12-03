@@ -634,12 +634,17 @@ test('end to end: a waiting seat posts a notification whose Allow button reaches
     assert.equal((await hook({ session_id: 'seat', hook_event_name: 'Notification', message: 'Claude needs your permission to use Bash' }, '%1', 'lead@conveyor')).status, 200);
     posted = new Promise((r) => { gotPost = r; });
     const before = posts.length;
+    const renames = [], rename = fs.renameSync;
+    fs.renameSync = (from, to) => { renames.push([path.basename(from), path.basename(to)]); rename(from, to); };
     assert.equal((await hook({ session_id: 's9', cwd: '/Users/me/code/app', transcript_path: transcript, hook_event_name: 'Notification',
       message: 'Claude needs your permission to use Bash' }, '%7', 'scratch')).status, 200);
     await posted;
     assert.equal(posts.length, before + 1, 'only the loose agent notified');
     const ln = posts.at(-1);
     assert.equal(ln.message, 'scratch › no rig › app › homelab\nBash · rm -rf dist');
+    fs.renameSync = rename;
+    assert.deepEqual(renames.at(-1), ['loose.json.tmp', 'loose.json'], 'written whole, then renamed over the old one');
+    assert.ok(!fs.existsSync(path.join(dir, 'loose.json.tmp')));
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'));
     assert.deepEqual(saved.map((a) => [a.id, a.tmux, a.waiting]), [['s9', 'scratch', true]]);
     posted = new Promise((r) => { gotPost = r; });

@@ -855,7 +855,9 @@ export async function main(env = process.env, opts = {}) {
     pruneLoose(loose);
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(looseFile, JSON.stringify([...loose.values()]));
+      // A temp file renamed over it: a reader never sees it truncated, or half written.
+      fs.writeFileSync(`${looseFile}.tmp`, JSON.stringify([...loose.values()]));
+      fs.renameSync(`${looseFile}.tmp`, looseFile);
     } catch (e) { log('could not write loose.json:', e.message); }
   }
   async function onHook(ev, where) {

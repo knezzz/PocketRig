@@ -39,6 +39,14 @@ void main() {
     expect(tab.meta, 'Terminal tab, no tmux · chat only');
     expect(parseHookFile('not json'), isEmpty);
     expect(parseHookFile(''), isEmpty);
+    var torn = 0;
+    for (final t in ['torn', '[{"id": "s', '{}']) {
+      parseHookFile(t, onTorn: () => torn++);
+    }
+    for (final t in ['', '  \n', '[]']) {
+      parseHookFile(t, onTorn: () => torn += 100);
+    }
+    expect(torn, 3, reason: 'text that is not the watcher\'s list is a torn read; nothing at all is no watcher');
   });
 
   test('names given in the app replace the default and survive a host save', () {

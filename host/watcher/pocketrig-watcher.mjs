@@ -594,13 +594,14 @@ const commandOf = (pid) => {
   try {
     return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
   } catch {
-    return '';
+    return null; // ps failed or is missing: can't tell
   }
 };
 
 /**
  * Whether Claude session [id] still runs: a live process in Claude Code's `<pid>.json` session files with that id, and a
- * Claude command line, so a pid reused by another program does not keep a dead agent. Null when the folder can't be read.
+ * Claude command line, so a pid reused by another program does not keep a dead agent. Null when the folder can't be read
+ * or a live pid's command can't (ps failed).
  *
  * shortcut: reads Claude Code's internal ~/.claude/sessions/<pid>.json (as the app's restart does); if that changes, quiet
  * agents age out after a day as before.
@@ -612,6 +613,7 @@ export function claudeAlive(id, dir = path.join(os.homedir(), '.claude', 'sessio
   } catch {
     return null;
   }
+  let unknown = false; // a live pid whose command couldn't be read
   for (const f of files) {
     let j;
     try {
@@ -626,9 +628,11 @@ export function claudeAlive(id, dir = path.join(os.homedir(), '.claude', 'sessio
     } catch (e) {
       if (e.code !== 'EPERM') continue; // EPERM: it runs, as another user
     }
-    if (isClaudeCommand(command(pid))) return true;
+    const c = command(pid);
+    if (c == null) unknown = true;
+    else if (isClaudeCommand(c)) return true;
   }
-  return false;
+  return unknown ? null : false;
 }
 
 /** The name an agent outside a rig goes by: its tmux session, else "claude". */

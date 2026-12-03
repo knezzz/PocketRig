@@ -403,6 +403,11 @@ test('a Claude session is alive only with a live pid in its session file running
   assert.equal(claudeAlive('dead', dir, claude), false, 'no such process');
   assert.equal(claudeAlive('other', dir, claude), false, 'no session file');
   assert.equal(claudeAlive('live', path.join(dir, 'missing'), claude), null, 'unreadable: can\'t tell');
+  assert.equal(claudeAlive('live', dir, () => null), null, 'ps failed on a live pid: can\'t tell, so it is kept');
+  assert.equal(claudeAlive('dead', dir, () => null), false, 'a dead pid needs no ps');
+  const reg = new Map([['live', { id: 'live', waiting: false, at: 0 }]]);
+  pruneLoose(reg, 25 * 3600e3, undefined, (id) => claudeAlive(id, dir, () => null));
+  assert.equal(reg.size, 1, 'a failing ps never drops an agent');
   assert.ok(isClaudeCommand('2.1.332'));
   assert.ok(isClaudeCommand('node /opt/homebrew/bin/claude'));
   assert.ok(!isClaudeCommand('node server.js claude'));

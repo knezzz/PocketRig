@@ -675,8 +675,8 @@ async function connect(post, slug, comments = false) {
 /**
  * The token for project `slug`, or {note}: 'missing' (no file, no line for this slug) or 'perms' (group/world readable: not
  * used). Blank lines and `#` lines are skipped. One line that is one word with no `:` is a bare token, used for any project
- * (as before). Otherwise a line holds `slug:token` pairs separated by spaces (the app's field is one line), or is
- * `slug token`. Only the pair whose slug equals `slug` exactly is used.
+ * (as before). Otherwise a line holds `slug:token` pairs separated by spaces (the app's field is one line; split at the
+ * first `:`), or is `slug token`. Only the first pair whose slug equals `slug` exactly is used.
  */
 export function readToken(file = process.env.PR_SECRET_FILE, slug = null) {
   if (!file) return { note: 'missing' };
@@ -688,7 +688,7 @@ export function readToken(file = process.env.PR_SECRET_FILE, slug = null) {
       const words = l.split(/\s+/);
       const pairs = l.includes(':') ? words.filter((w) => w.includes(':')).map((w) => [w.slice(0, w.indexOf(':')), w.slice(w.indexOf(':') + 1)])
         : words.length === 2 ? [words] : [];
-      for (const [s, token] of pairs) if (s === slug && token && !token.includes(':')) return { token };
+      for (const [s, token] of pairs) if (s && token && s === slug) return { token }; // the first pair for the slug; an empty slug or token is skipped
     }
     return { note: 'missing' };
   } catch { return { note: 'missing' }; }
@@ -2657,7 +2657,13 @@ detached
     eq(readToken(tf('stray', 'tok-x alpha:tok-a'), 'tok-x'), { note: 'missing' }); // a word without ':' in a pairs line is ignored
     eq(readToken(tf('stray2', 'tok-x alpha:tok-a'), 'alpha'), { token: 'tok-a' });
     eq(readToken(tf('empty-tok', 'alpha: beta:tok-b'), 'alpha'), { note: 'missing' });
-    eq(readToken(tf('colons', 'alpha:x:y'), 'alpha'), { note: 'missing' });
+    eq(readToken(tf('colons', 'alpha:x:y'), 'alpha'), { token: 'x:y' }); // split at the first ':' only
+    eq(readToken(tf('equals', 'alpha:abc== beta:d=e'), 'alpha'), { token: 'abc==' });
+    eq(readToken(tf('equals2', 'alpha:abc== beta:d=e'), 'beta'), { token: 'd=e' });
+    eq(readToken(tf('no-slug', ':tok-a beta:tok-b'), ''), { note: 'missing' }); // an empty slug never matches
+    eq(readToken(tf('no-slug2', ':tok-a'), null), { note: 'missing' }); // and is not a bare token
+    eq(readToken(tf('twice', 'alpha:first alpha:second'), 'alpha'), { token: 'first' });
+    eq(readToken(tf('other', 'other:TOK'), 'alpha'), { note: 'missing' }); // never sent as a bearer for another slug
     eq(readToken(tf('mixed', 'alpha:tok-a\r\nbeta tok-b\r\n'), 'beta'), { token: 'tok-b' });
     chmodSync(multi, 0o640);
     eq(readToken(multi, 'alpha'), { note: 'perms' }); // mode is checked before the file is read

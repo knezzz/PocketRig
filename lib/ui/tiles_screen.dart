@@ -18,7 +18,8 @@ import '../terminal/transport.dart';
 import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'agent_panels.dart' show AgentInfoButton, DockTab, PanelPreviewHost, openDockTab;
+import 'agent_panels.dart' show AgentInfoButton, AgentMediaCounts, DockTab, PanelPreviewHost, openDockTab, seatMedia;
+import '../data/chat_cache.dart' show RigMedia;
 import 'common.dart' show toast;
 import 'file_drop.dart';
 import 'agent_header.dart' show AgentHeader;
@@ -327,6 +328,11 @@ class _TileState extends State<_Tile> {
   TerminalLink? _link;
   String? _error;
   Duration? _lastDown;
+  Stream<List<RigMedia>>? _media;
+
+  /// The image and file counts, and whether the bar has room for them (when not, the ⋯ lists them): what [_menu] reads.
+  ({int images, int files}) _counts = (images: 0, files: 0);
+  bool _countsShown = true;
 
   late final _scroll = TmuxScroller(
       session: widget.seat.sessionName,
@@ -346,6 +352,18 @@ class _TileState extends State<_Tile> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _connect();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _media ??= seatMedia(context, widget.seat);
+  }
+
+  /// Enlarges the tile and opens the dock on [tab], as Info does.
+  void _openTab(DockTab tab) {
+    widget.onToggle();
+    openDockTab(tab);
   }
 
   @override
@@ -402,11 +420,13 @@ class _TileState extends State<_Tile> {
             Icons.info_outline,
             'Info',
             null,
-            () {
-              widget.onToggle();
-              openDockTab(DockTab.info);
-            }
+            () => _openTab(DockTab.info)
           ),
+        // Counts the bar had no room for.
+        if (!widget.big && !_countsShown && _counts.images > 0)
+          (Icons.photo_library_outlined, 'Images ${_counts.images}', null, () => _openTab(DockTab.images)),
+        if (!widget.big && !_countsShown && _counts.files > 0)
+          (Icons.edit_note, 'Files changed ${_counts.files}', null, () => _openTab(DockTab.files)),
         ...rows.items,
       ],
       danger: rows.danger,
@@ -516,15 +536,21 @@ class _TileState extends State<_Tile> {
     final pct = seat.contextUsedPercent;
     final claude = seat.isClaude;
     final views = agentViews(seat);
-    return LayoutBuilder(builder: (context, box) {
+    return StreamBuilder<List<RigMedia>>(stream: _media, builder: (context, snap) => LayoutBuilder(builder: (context, box) {
     // A narrow tile (3 columns in a small window is about 175 px) drops parts, never the ⋯ (it is the way to Enlarge): the name keeps
-    // 50 px and ellipsizes first, then the % goes, then the toggle (it is in the ⋯ as Open as chat / terminal). Widths: padding 14, mark
-    // and gap 24, name gap 8, ⋯ and its gap 32, toggle and its gap 58, % and its gap 36.
+    // 50 px and ellipsizes first, then the image and file counts go (the ⋯ lists them), then the %, then the toggle (it is in the ⋯ as
+    // Open as chat / terminal). Widths: padding 14, mark and gap 24, name gap 8, ⋯ and its gap 32, toggle and its gap 58, % and its
+    // gap 36, the counts [AgentMediaCounts.widthOf].
+    final counts = _counts = AgentMediaCounts.countsOf(snap.data ?? const []);
+    final countsWidth = AgentMediaCounts.widthOf(counts.images, counts.files);
     var room = box.maxWidth - 14 - 24 - 8 - 32 - 50;
     final showToggle = claude && room >= 58;
     if (showToggle) room -= 58;
     final showPct = pct != null && room >= 36;
-    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 32 - (showToggle ? 58 : 0) - (showPct ? 36 : 0)).clamp(0.0, double.infinity);
+    if (showPct) room -= 36;
+    final showCounts = _countsShown = room >= countsWidth;
+    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 32 - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showCounts ? countsWidth : 0))
+        .clamp(0.0, double.infinity);
     return Container(
       height: _barHeight,
       decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
@@ -554,6 +580,8 @@ class _TileState extends State<_Tile> {
                   Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: limitColor(k)))),
               ]),
             ),
+            // The images and files the agent touched, each opening its dock tab; nothing at zero.
+            if (showCounts) AgentMediaCounts(images: counts.images, files: counts.files, onOpen: _openTab),
             // Unknown: nothing (no 0%).
             if (showPct) ...[
               const SizedBox(width: 8),
@@ -593,7 +621,7 @@ class _TileState extends State<_Tile> {
           ),
       ]),
     );
-    });
+    }));
   }
 
   Widget _terminalBody(BuildContext context) => Builder(builder: (context) {

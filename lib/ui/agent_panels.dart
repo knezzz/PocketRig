@@ -528,49 +528,50 @@ class AgentInfoButton extends StatelessWidget {
       );
 }
 
-/// A tile's one-line summary: how many images the agent's tools touched and files it changed. Empty when none.
-class AgentMediaCounts extends StatefulWidget {
-  const AgentMediaCounts({super.key, required this.seat});
-  final Seat seat;
+/// A tile's counts: how many images the agent's tools touched and files it changed, each a tap that opens its dock tab. Nothing
+/// at zero.
+class AgentMediaCounts extends StatelessWidget {
+  const AgentMediaCounts({super.key, required this.images, required this.files, required this.onOpen});
+  final int images, files;
+  final void Function(DockTab tab) onOpen;
 
-  @override
-  State<AgentMediaCounts> createState() => _AgentMediaCountsState();
-}
+  /// [all]'s image and file-edit counts, as the dock's Images and Files tabs count them.
+  static ({int images, int files}) countsOf(List<RigMedia> all) => (images: all.where(isPanelMedia).length, files: filesOf(all).length);
 
-class _AgentMediaCountsState extends State<AgentMediaCounts> {
-  Stream<List<RigMedia>>? _media;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _media ??= seatMedia(context, widget.seat);
-  }
+  /// The width the counts take in a bar: per shown count an 8 gap, 4 padding each side, the 12 icon, 3, about 7 a digit (mono 11).
+  static double widthOf(int images, int files) =>
+      [for (final n in [images, files]) if (n > 0) 8 + 8 + 12 + 3 + 7.0 * '$n'.length].fold(0.0, (a, b) => a + b);
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return StreamBuilder<List<RigMedia>>(
-      stream: _media,
-      builder: (context, snap) {
-        final all = snap.data ?? const <RigMedia>[];
-        final images = all.where(isPanelMedia).length, files = filesOf(all).length;
-        Widget count(IconData icon, int n, String spoken) => Semantics(
-              label: '$n $spoken',
-              excludeSemantics: true,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 12, color: k.muted),
-                  const SizedBox(width: 3),
-                  Text('$n', style: mono(context, size: 11, color: k.muted)),
-                ]),
+    Widget count(IconData icon, int n, String spoken, DockTab tab) => Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Semantics(
+            button: true,
+            label: '$n $spoken',
+            onTap: () => onOpen(tab),
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(kRadius),
+              onTap: () => onOpen(tab),
+              child: SizedBox(
+                height: 24,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 12, color: k.muted),
+                    const SizedBox(width: 3),
+                    Text('$n', style: mono(context, size: 11, color: k.muted)),
+                  ]),
+                ),
               ),
-            );
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images'),
-          if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed'),
-        ]);
-      },
-    );
+            ),
+          ),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images', DockTab.images),
+      if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed', DockTab.files),
+    ]);
   }
 }

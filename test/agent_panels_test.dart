@@ -182,10 +182,26 @@ void main() {
       expect(cache.asked, '${store.active!.id}/$key');
     }
 
-    testWidgets('a tile shows how many images and files', (tester) async {
-      await pump(tester, Center(child: AgentMediaCounts(seat: seatFromFixture('r-conveyor', 'lead'))));
+    testWidgets('a tile shows how many images and files, each opening its tab; nothing at zero', (tester) async {
+      cache = _Cache(const []); // the group's tearDown closes it
+      final now = DateTime.now();
+      final counts = AgentMediaCounts.countsOf([
+        RigMedia('file', '/w/c.dart', null, now, 'k'),
+        RigMedia('image', '/w/b.png', null, now, 'k'),
+        RigMedia('video', '/w/a.mp4', null, now, 'k'),
+      ]);
+      expect(counts, (images: 2, files: 1), reason: 'counted as the dock\'s Images and Files tabs count');
+      final opened = <DockTab>[];
+      // The tile owns the stream (one per tile); the counts are a plain view of it.
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: counts.images, files: counts.files, onOpen: opened.add)))));
       expect(find.bySemanticsLabel('2 images'), findsOneWidget);
       expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('2 images'));
+      await tester.tap(find.bySemanticsLabel('1 file changed'));
+      expect(opened, [DockTab.images, DockTab.files]);
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, onOpen: opened.add)))));
+      expect(find.byType(Icon), findsNothing, reason: 'no 0 counts');
+      expect(AgentMediaCounts.widthOf(0, 0), 0);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

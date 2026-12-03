@@ -1772,10 +1772,17 @@ const vThreadsOf = (m) => {
   return vSub(`Threads · ${th.open} open of ${th.total}`, rows + vMore(th.more));
 };
 
-const vErrorsOf = (m) => (m.errors?.length ? `<p class="cap warn">${m.errors.map((e) => esc(e.label)).join(' · ')}</p>` : '');
+const vErrorsOf = (m) => { const e = (m.errors ?? []).filter((x) => x.call !== 'own_check'); return e.length ? `<p class="cap warn">${e.map((x) => esc(x.label)).join(' · ')}</p>` : ''; }; // the own check's is said at the top of the page
+const LEGEND = [['m', 'green = met'], ['vx', 'red = not met'], ['u', 'amber = unclear'], ['e', 'blue = in another PR'], ['-', 'grey = no verdict']];
+/** One muted line naming every colour present in these strips. */
+const vLegend = (models) => {
+  const seen = new Set(models.flatMap((m) => [...(m.acStrip ?? '')]));
+  const l = LEGEND.filter(([cs]) => [...cs].some((c) => seen.has(c))).map(([, t]) => t);
+  return l.length ? `<p class="legend">${l.join(' · ')}</p>` : '';
+};
 
 /** One PRD: a card that is a glance when folded and the whole picture when open. */
-function cardOf(m, { open = false, pin = '' } = {}) {
+function cardOf(m, { open = false, pin = '', legend = false } = {}) {
   const d = m.delivery ?? {};
   // one pill, only when it differs from the section (delivery) or needs attention
   const attn = new Set(['building', 'defining', 'blocked', 'failed']);
@@ -1785,9 +1792,9 @@ function cardOf(m, { open = false, pin = '' } = {}) {
   const note = m.acsNote ? `<div class="cap">${esc(m.acsNote)}</div>` : '';
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
-  const mark = m.acsNote ? '<span class="cap" aria-label="Counts differ from the checks"> ⓘ</span>' : '';
+  const mark = m.acsNote ? ' <span class="cap">differs</span>' : '';
   return `<details class="row card"${open ? ' open' : ''} data-card="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${vOpenLink(m.key, m.url, m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
-${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${vMeta(m)}</summary>
+${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${legend ? vLegend([m]) : ''}${vMeta(m)}</summary>
 <div class="more2">${note}${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
 }
 
@@ -1803,14 +1810,21 @@ function projectView(models, ctx) {
 
 /** The rig and agent screens: the matched PRD open, then every other PRD to pin. */
 function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
-  let out = model ? cardOf(model, { open: true }) : '<p class="note">No PRD matches this rig clearly. Pin one to show it here.</p>';
+  let out = model ? cardOf(model, { open: true, legend: true }) : '<p class="note">No PRD matches this rig clearly. Pin one to show it here.</p>';
   if (pinCandidates.length) {
-    out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Not this one? Pin a PRD'}</span><span>${pinCandidates.length}</span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}<span class="cap nb">Pin works in the app</span></div>`).join('')}</details>`;
+    out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Pin a PRD'} (${pinCandidates.length}) · tap to choose</span><span></span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}<span class="cap nb">Pin works in the app</span></div>`).join('')}</details>`;
   }
   return out;
 }
 
 const VIEW_CSS = `
+.cb{max-width:800px;margin:0 auto}
+.hd h1{flex:none}.hd nav{min-width:0;justify-content:flex-end}.hd .br{min-width:0;max-width:55cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{padding:8px 20px 0;margin:0}.card>summary>.legend{padding:4px 0 0}
+.tile.unclear{background:light-dark(#F7EBC4,#4A3B14);box-shadow:inset 0 0 0 1px var(--amber);color:var(--ink)}
+.th2 .au{font:12px var(--sans);color:var(--muted)}.th2.done{opacity:1;--muted:light-dark(#80858E,#8A90A0)}.th2.done .tx{color:var(--muted)}
+.pick .pin{min-width:64px;height:48px;font-size:12px}.pick{min-height:48px}.bridge .nb{display:none}
+@container (min-width:700px){.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}.cols3>:nth-child(3){grid-column:1 / -1}}
 .card>summary{display:block;list-style:none;padding:8px 20px 10px 4px;position:relative}.card>summary::-webkit-details-marker{display:none}
 .top{display:flex;align-items:center;gap:12px;min-height:30px}.top .title{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .card>summary>:not(.top){margin-left:40px}
@@ -1824,7 +1838,6 @@ const VIEW_CSS = `
 :root{--nomet:light-dark(#DCDCDD,#4B5260)}.mini i,.tile.none{background:var(--nomet)}
 .more2{padding:0 20px 12px 44px}
 .cols3{display:grid;gap:0 24px;grid-template-columns:minmax(0,1fr)}
-@container (min-width:820px){.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .blk{margin-top:10px}.blk .k{margin:0;padding:6px 0;font:600 11px var(--mono);letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
 .th2{border-left:2px solid var(--border);padding:2px 0 2px 10px;margin:6px 0}.th2.done{opacity:.6}.th2 .au{font:600 11px var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .th2 .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -1845,7 +1858,7 @@ export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', 
   const slug = ctx.slug;
   const here = focused(screen) ? 'branch' : 'project'; // the page you are on is plain text, the other a link
   const proj = `${PORTAL}/projects/${slug}`;
-  const links = slug ? [here === 'project' ? '<span>Project</span>' : link(proj, 'Project'), branch && (here === 'branch' ? `<span>Branch ${esc(branch)}</span>` : link(`${proj}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`))].filter(Boolean) : [];
+  const links = slug ? [here === 'project' ? '<span>Project</span>' : link(proj, 'Project'), branch && (here === 'branch' ? `<span class="br">Branch ${esc(branch)}</span>` : link(`${proj}/assure/branch/${encodeURI(branch)}`, `Branch ${branch}`)?.replace('<a ', '<a class="br" '))].filter(Boolean) : [];
   let out = `<div class="hd"><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1><nav>${links.join('')}</nav></div>`;
   const data = {};
   if (focused(screen)) {
@@ -1855,9 +1868,10 @@ export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', 
     else if (m && ctx.match?.fuzzy) out += `<p class="note">Best guess for ${who}, from the specs' text (${esc((ctx.match.hits ?? []).join(', '))}). Not it? Pin the right PRD below.</p>`;
     else if (!m) out += `<p class="note">No PRD matches ${who} clearly, by name or by the specs' text. Pin one to show it here.</p>`;
     if (m && m.ownCheckCurrent === false) out += '<p class="note">This branch\'s Caliber check is for an older commit than its head.</p>';
+    else if (m?.errors?.some((e) => e.call === 'own_check')) out += '<p class="note">This branch\'s Caliber check is unavailable.</p>';
     for (const a of m?.acs ?? []) data[`${m.key}|${a.id}`] = { n: a.id, state: acState(TILE[AC_TILE[a.status]] ?? 'none'), md: a.text, note: a.source ? `From ${a.source}` : a.note || '' };
     out += rigView(m, ctx, pinCandidates, { pinned: !!ctx.match?.pinned });
-  } else out += projectView(models, ctx);
+  } else out += vLegend(models) + projectView(models, ctx);
   const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber', perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it', unreachable: 'Caliber unreachable' };
   const foot = [notes[ctx.note], ctx.fetchedAt && !ctx.note ? `Status fetched ${esc(ctx.fetchedAt)}` : '', ctx.leftOut ? `${plural(ctx.leftOut, 'PR check')} left out (time)` : '', ...(ctx.errors ?? []).map((e) => esc(e.label))].filter(Boolean);
   if (foot.length) out += `<p class="foot">${foot.join(' · ')}</p>`;
@@ -1874,9 +1888,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function strips(){[].forEach.call(document.querySelectorAll('.mini[data-k]'),function(m){var a=L[m.getAttribute('data-k')];if(!a)return;for(var i=0;i<a.s.length;i++){var c=a.s.charAt(i);m.appendChild(el('i',C[c]?c:'-'))}})}
 function tiles(d){var g=d.querySelector('.grid[data-k]');if(!g||g.firstChild)return;var k=g.getAttribute('data-k'),a=L[k];if(!a)return;var n=0;
 a.ids.forEach(function(id,i){while(n<a.sec.length&&a.sec[n][1]<=i){if(a.sec[n][1]===i&&a.sec[n][0])g.appendChild(el('span','gsec',a.sec[n][0]));n++}
-var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)});
-var seen={};a.s.split('').forEach(function(c){seen[C[c]||'none']=1});var LG={met:'green = met',violated:'red = violated',missing:'outlined red = missing',unclear:'amber hatch = unclear',elsewhere:'blue = in another PR',none:'plain = no verdict'};
-var lg=Object.keys(LG).filter(function(k){return seen[k]}).map(function(k){return LG[k]}).join(' · ');if(lg)g.appendChild(el('div','legend',lg))}
+var v=C[a.s.charAt(i)]||'none',b=el('button','tile '+v,String(id).replace(/^AC-/,''));b.type='button';b.setAttribute('data-id',k+'|'+id);b.title=id+' · '+N[v];g.appendChild(b)});}
 strips();[].forEach.call(document.querySelectorAll('details.card[open]'),tiles);
 document.addEventListener('toggle',function(e){if(e.target.open&&e.target.classList&&e.target.classList.contains('card'))tiles(e.target)},true)})();</script>`;
 
@@ -2077,7 +2089,7 @@ function viewTests(eq, has, lacks) {
   // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
   lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
   has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');
-  has(rg, 'Not this one? Pin a PRD', 'data-pin="q"', ' open data-card="p1"');
+  has(rg, 'Pin a PRD (1) · tap to choose', 'class="legend"', 'data-pin="q"', ' open data-card="p1"');
 }
 
 /**

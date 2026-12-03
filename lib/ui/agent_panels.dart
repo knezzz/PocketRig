@@ -528,19 +528,22 @@ class AgentInfoButton extends StatelessWidget {
       );
 }
 
-/// A tile's counts: how many images the agent's tools touched and files it changed, each a tap that opens its dock tab. Nothing
-/// at zero.
+/// A tile's counts: how many images the agent's tools touched, files it changed and artifacts it published, each a tap that
+/// opens its dock tab. Nothing at zero; no artifacts count without [artifactsTab] (the host's artifacts plugin tab).
 class AgentMediaCounts extends StatelessWidget {
-  const AgentMediaCounts({super.key, required this.images, required this.files, required this.onOpen});
-  final int images, files;
+  const AgentMediaCounts(
+      {super.key, required this.images, required this.files, this.artifacts = 0, this.artifactsTab, required this.onOpen});
+  final int images, files, artifacts;
+  final DockTab? artifactsTab;
   final void Function(DockTab tab) onOpen;
 
-  /// [all]'s image and file-edit counts, as the dock's Images and Files tabs count them.
-  static ({int images, int files}) countsOf(List<RigMedia> all) => (images: all.where(isPanelMedia).length, files: filesOf(all).length);
+  /// [all]'s image, file-edit and artifact counts, as the dock's Images and Files tabs (and the artifacts plugin) count them.
+  static ({int images, int files, int artifacts}) countsOf(List<RigMedia> all) =>
+      (images: all.where(isPanelMedia).length, files: filesOf(all).length, artifacts: all.where((m) => m.kind == 'artifact').length);
 
   /// The width the counts take in a bar: per shown count an 8 gap, 4 padding each side, the 12 icon, 3, about 7 a digit (mono 11).
-  static double widthOf(int images, int files) =>
-      [for (final n in [images, files]) if (n > 0) 8 + 8 + 12 + 3 + 7.0 * '$n'.length].fold(0.0, (a, b) => a + b);
+  static double widthOf(int images, int files, [int artifacts = 0]) =>
+      [for (final n in [images, files, artifacts]) if (n > 0) 8 + 8 + 12 + 3 + 7.0 * '$n'.length].fold(0.0, (a, b) => a + b);
 
   @override
   Widget build(BuildContext context) {
@@ -572,6 +575,8 @@ class AgentMediaCounts extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images', DockTab.images),
       if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed', DockTab.files),
+      if (artifactsTab case final tab? when artifacts > 0)
+        count(Icons.web_asset_outlined, artifacts, artifacts == 1 ? 'artifact' : 'artifacts', tab),
     ]);
   }
 }

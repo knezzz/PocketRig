@@ -20,6 +20,7 @@ import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'agent_panels.dart' show AgentInfoButton, AgentMediaCounts, DockTab, PanelPreviewHost, openDockTab, seatMedia;
 import '../data/chat_cache.dart' show RigMedia;
+import '../data/plugins.dart' show PluginScreen, pluginStore;
 import 'common.dart' show toast;
 import 'file_drop.dart';
 import 'agent_header.dart' show AgentHeader;
@@ -331,7 +332,8 @@ class _TileState extends State<_Tile> {
   Stream<List<RigMedia>>? _media;
 
   /// The image and file counts, and whether the bar has room for them (when not, the ⋯ lists them): what [_menu] reads.
-  ({int images, int files}) _counts = (images: 0, files: 0);
+  ({int images, int files, int artifacts}) _counts = (images: 0, files: 0, artifacts: 0);
+  DockTab? _artifactsTab;
   bool _countsShown = true;
 
   late final _scroll = TmuxScroller(
@@ -427,6 +429,8 @@ class _TileState extends State<_Tile> {
           (Icons.photo_library_outlined, 'Images ${_counts.images}', null, () => _openTab(DockTab.images)),
         if (!widget.big && !_countsShown && _counts.files > 0)
           (Icons.edit_note, 'Files changed ${_counts.files}', null, () => _openTab(DockTab.files)),
+        if (!widget.big && !_countsShown && _counts.artifacts > 0 && _artifactsTab != null)
+          (Icons.web_asset_outlined, 'Artifacts ${_counts.artifacts}', null, () => _openTab(_artifactsTab!)),
         ...rows.items,
       ],
       danger: rows.danger,
@@ -536,13 +540,18 @@ class _TileState extends State<_Tile> {
     final pct = seat.contextUsedPercent;
     final claude = seat.isClaude;
     final views = agentViews(seat);
-    return StreamBuilder<List<RigMedia>>(stream: _media, builder: (context, snap) => LayoutBuilder(builder: (context, box) {
+    final host = AppScope.read(context).active;
+    return ListenableBuilder(listenable: pluginStore, builder: (context, _) => StreamBuilder<List<RigMedia>>(stream: _media, builder: (context, snap) => LayoutBuilder(builder: (context, box) {
     // A narrow tile (3 columns in a small window is about 175 px) drops parts, never the ⋯ (it is the way to Enlarge): the name keeps
     // 50 px and ellipsizes first, then the image and file counts go (the ⋯ lists them), then the %, then the toggle (it is in the ⋯ as
     // Open as chat / terminal). Widths: padding 14, mark and gap 24, name gap 8, ⋯ and its gap 32, toggle and its gap 58, % and its
     // gap 36, the counts [AgentMediaCounts.widthOf].
+    // The artifacts count only where the host has the artifacts plugin's tab, which a tap opens.
+    final artifactsTab = _artifactsTab = host == null
+        ? null
+        : [for (final t in pluginStore.tabsFor(host, PluginScreen.agent)) if (t.plugin.id == 'artifacts') DockTab.plugin(t.key)].firstOrNull;
     final counts = _counts = AgentMediaCounts.countsOf(snap.data ?? const []);
-    final countsWidth = AgentMediaCounts.widthOf(counts.images, counts.files);
+    final countsWidth = AgentMediaCounts.widthOf(counts.images, counts.files, artifactsTab == null ? 0 : counts.artifacts);
     var room = box.maxWidth - 14 - 24 - 8 - 32 - 50;
     final showToggle = claude && room >= 58;
     if (showToggle) room -= 58;
@@ -581,7 +590,9 @@ class _TileState extends State<_Tile> {
               ]),
             ),
             // The images and files the agent touched, each opening its dock tab; nothing at zero.
-            if (showCounts) AgentMediaCounts(images: counts.images, files: counts.files, onOpen: _openTab),
+            if (showCounts)
+              AgentMediaCounts(
+                  images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: artifactsTab, onOpen: _openTab),
             // Unknown: nothing (no 0%).
             if (showPct) ...[
               const SizedBox(width: 8),
@@ -621,7 +632,7 @@ class _TileState extends State<_Tile> {
           ),
       ]),
     );
-    }));
+    })));
   }
 
   Widget _terminalBody(BuildContext context) => Builder(builder: (context) {

@@ -56,6 +56,40 @@ void main() {
     expect(withDarkScheme('<p>a</p>'), '$meta<p>a</p>');
   });
 
+  test('an Artifact call\'s claude.ai link counts once (the artifacts.mjs rule); another tool\'s link and a failed call count none',
+      () async {
+    final c = ChatCache(NativeDatabase.memory());
+    addTearDown(c.close);
+    Map<String, Object?> call(String id, String name) => {'type': 'tool_use', 'id': id, 'name': name, 'input': {'file_path': '/w/page.html'}};
+    Map<String, Object?> result(String id, String text, {bool error = false}) =>
+        {'type': 'tool_result', 'tool_use_id': id, 'is_error': error, 'content': [{'type': 'text', 'text': text}]};
+    const url = 'https://claude.ai/code/artifact/abc-123', other = 'https://claude.ai/artifact/zzz-9';
+    await c.restart('h', 'r1/lead', '/a');
+    await c.append('h', 'r1/lead', '/a', 0, 10, false, [
+      _line('assistant', [call('a1', 'Artifact')], '2026-11-12T10:00:00Z'),
+      _line('user', [result('a1', 'Published: $url (private)')], '2026-11-12T10:00:01Z'),
+      // The same artifact published again: still one.
+      _line('assistant', [call('a2', 'Artifact')], '2026-11-12T10:01:00Z'),
+      _line('user', [result('a2', 'Updated $url')], '2026-11-12T10:01:01Z'),
+      // A link in another tool's output (a grep, a read): not an artifact it published.
+      _line('assistant', [call('b1', 'Bash')], '2026-11-12T10:02:00Z'),
+      _line('user', [result('b1', 'see $other')], '2026-11-12T10:02:01Z'),
+      // A failed Artifact call.
+      _line('assistant', [call('a3', 'Artifact')], '2026-11-12T10:03:00Z'),
+      _line('user', [result('a3', 'Refused: $other', error: true)], '2026-11-12T10:03:01Z'),
+      // A call whose result comes in the next batch.
+      _line('assistant', [call('a4', 'Artifact')], '2026-11-12T10:04:00Z'),
+    ]);
+    var got = await c.watchChatMedia('h', 'r1/lead').first;
+    expect([for (final m in got) if (m.kind == 'artifact') m.ref], [url], reason: 'no pending call, no other link');
+    await c.append('h', 'r1/lead', '/a', 10, 20, false, [
+      _line('user', [result('a4', 'Published: $other')], '2026-11-12T10:04:01Z'),
+    ]);
+    got = await c.watchChatMedia('h', 'r1/lead').first;
+    expect([for (final m in got) if (m.kind == 'artifact') m.ref], [other, url], reason: 'the result finds its call from an earlier batch');
+    expect(AgentMediaCounts.countsOf(got).artifacts, 2);
+  });
+
   test('an agent\'s panels list the images its tools touched and the files it wrote, not prose mentions', () async {
     final c = ChatCache(NativeDatabase.memory());
     addTearDown(c.close);
@@ -189,16 +223,24 @@ void main() {
         RigMedia('file', '/w/c.dart', null, now, 'k'),
         RigMedia('image', '/w/b.png', null, now, 'k'),
         RigMedia('video', '/w/a.mp4', null, now, 'k'),
+        RigMedia('artifact', 'https://claude.ai/artifact/a', null, now, 'k'),
       ]);
-      expect(counts, (images: 2, files: 1), reason: 'counted as the dock\'s Images and Files tabs count');
+      expect(counts, (images: 2, files: 1, artifacts: 1), reason: 'counted as the dock\'s Images and Files tabs count');
       final opened = <DockTab>[];
       // The tile owns the stream (one per tile); the counts are a plain view of it.
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: counts.images, files: counts.files, onOpen: opened.add)))));
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(
+          images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: DockTab.plugin('artifacts/list'), onOpen: opened.add)))));
       expect(find.bySemanticsLabel('2 images'), findsOneWidget);
       expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('2 images'));
       await tester.tap(find.bySemanticsLabel('1 file changed'));
-      expect(opened, [DockTab.images, DockTab.files]);
+      await tester.tap(find.bySemanticsLabel('1 artifact'));
+      expect(opened, [DockTab.images, DockTab.files, DockTab.plugin('artifacts/list')]);
+      // No artifacts plugin tab on the host: no artifacts count, nothing to open.
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Tokens.dark, Brightness.dark),
+          home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, artifacts: 3, onOpen: opened.add)))));
+      expect(find.bySemanticsLabel('3 artifacts'), findsNothing);
       await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, onOpen: opened.add)))));
       expect(find.byType(Icon), findsNothing, reason: 'no 0 counts');
       expect(AgentMediaCounts.widthOf(0, 0), 0);

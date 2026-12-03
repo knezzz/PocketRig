@@ -1718,7 +1718,8 @@ const vPrChip = (p) => {
 /** The chips under a collapsed card: what is related and where the work is, at a glance. */
 /** The folded card's one meta line of counts: "TECH · 6 rel · 2 PRs ✓ · 1 thread". Links, PR chips and branches are in the open card. */
 const vMeta = (m) => {
-  if (m.totals?.of > 0 && m.totals.met >= m.totals.of) return ''; // fully met: nothing more to say here
+  const noThreads = (m.errors ?? []).some((e) => e.call === 'list_comments'); // late or failed: say so, never look like zero
+  if (m.totals?.of > 0 && m.totals.met >= m.totals.of && !noThreads) return ''; // fully met: nothing more to say here
   const c = [];
   if ((m.specs ?? []).some((x) => x.kind === 'tech_spec')) c.push('<span class="kind">Tech</span>');
   if ((m.specs ?? []).some((x) => x.kind === 'plan')) c.push('<span class="kind">Plan</span>');
@@ -1732,7 +1733,8 @@ const vMeta = (m) => {
     c.push(`<span${bad ? ' class="bad"' : ''}>${plural(nPr, 'PR')}${bad ? ` · ${bad} failing` : good ? ' ✓' : ''}</span>`);
   }
   if ((m.branches?.items ?? []).some((b) => b.running)) c.push('<span class="rig">rig</span>');
-  if (m.threads?.open) c.push(`<span class="cmt">${plural(m.threads.open, 'thread')}</span>`);
+  if (noThreads) c.push('threads not loaded');
+  else if (m.threads?.open) c.push(`<span class="cmt">${plural(m.threads.open, 'thread')}</span>`);
   return c.length ? `<div class="meta2">${c.join(' · ')}</div>` : '';
 };
 
@@ -1778,7 +1780,7 @@ const LEGEND = [['m', 'green met'], ['vx', 'red not met'], ['u', 'amber unclear'
 const vLegend = (models) => {
   const seen = new Set(models.flatMap((m) => [...(m.acStrip ?? '')]));
   const l = LEGEND.filter(([cs]) => [...cs].some((c) => seen.has(c))).map(([, t]) => t);
-  return l.length ? `<p class="legend">${l.join(' · ')}</p>` : '';
+  return l.length ? `<p class="legend">${l.map((t) => `<span>${t}</span>`).join(' · ')}</p>` : '';
 };
 
 /** One PRD: a card that is a glance when folded and the whole picture when open. */
@@ -1820,7 +1822,7 @@ function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
 const VIEW_CSS = `
 .cb{max-width:800px;margin:0 auto}
 .hd h1{flex:none}.hd nav{min-width:0;justify-content:flex-end}.hd .br{min-width:0;max-width:55cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.legend{padding:8px 20px 0;margin:0;font-size:11px}.card>summary>.legend{padding:4px 0 0}
+.legend{padding:8px 20px 0;margin:0;font-size:11px}.legend span{white-space:nowrap}.card>summary>.legend{padding:4px 0 0}
 .tile.unclear{background:light-dark(#F7EBC4,#6E5618);box-shadow:inset 0 0 0 1px var(--amber);color:var(--ink)}
 .th2 .au{font:400 12px var(--sans);color:var(--muted)}.th2.done{--muted:light-dark(#80858E,#9AA0AE)}.th2.done .tx{color:var(--muted)}
 .pick .pin{min-width:64px;height:48px;font-size:12px}.pick{min-height:48px}.bridge .nb{display:none}
@@ -1831,7 +1833,7 @@ const VIEW_CSS = `
 .card .fold::before{content:"▶"}.card[open]>summary .fold::before{content:"▼"}
 .pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.top .key{flex:none;font-size:11px;color:var(--muted)}
 .p-warn{color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}.p-bad{color:var(--removedT);box-shadow:inset 0 0 0 1px var(--removed)}
-.acs{display:flex;align-items:center;gap:10px;margin-top:6px}.acs .mini{display:flex;flex-wrap:nowrap;flex:1 1 60px;min-width:60px;gap:0;max-width:none;padding:0}.acs .mini i{flex:1 1 0;min-width:0;width:auto;height:8px;box-shadow:inset -1px 0 0 var(--ground)}.acs .mini i.x{background:color-mix(in srgb,var(--removed) 50%,var(--nomet))}.acs .mini:empty{height:8px;background:var(--nomet)}.card[open] .acs .mini{display:flex}
+.acs{display:flex;align-items:center;gap:10px;margin-top:6px}.acs .mini{display:flex;flex-wrap:nowrap;flex:1 1 60px;min-width:60px;gap:0;max-width:none;padding:0}.acs .mini i{flex:1 1 0;min-width:0;width:auto;height:8px;box-shadow:none}.acs .mini i.x{background:color-mix(in srgb,var(--removed) 50%,var(--nomet))}.acs .mini:empty{height:8px;background:var(--nomet)}.card[open] .acs .mini{display:flex}
 .tot{white-space:nowrap;margin-left:auto}
 .tot{font-size:12px;color:var(--muted)}.tot b{color:var(--ink);font-weight:600}.none{color:var(--muted)}
 .meta2{margin-top:4px;font:12px var(--mono);color:var(--muted)}.meta2 .bad{color:var(--removedT)}.meta2 .cmt{color:var(--accent)}.more2 a{color:var(--ink)}
@@ -1873,7 +1875,7 @@ export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', 
     out += rigView(m, ctx, pinCandidates, { pinned: !!ctx.match?.pinned });
   } else out += vLegend(models) + projectView(models, ctx);
   const notes = { missing: 'Add a Caliber token in Settings &gt; Plugins &gt; Caliber', perms: 'Caliber token file is readable by others, so it is not used. Run chmod 600 on it', unreachable: 'Caliber unreachable' };
-  const foot = [notes[ctx.note], ctx.fetchedAt && !ctx.note ? `Status fetched ${esc(ctx.fetchedAt)}` : '', ctx.leftOut ? `${plural(ctx.leftOut, 'PR check')} left out (time)` : '', ...(ctx.errors ?? []).map((e) => esc(e.label))].filter(Boolean);
+  const foot = [notes[ctx.note], ctx.fetchedAt && !ctx.note ? `Status fetched ${esc(ctx.fetchedAt)}` : '', ctx.leftOut ? `${plural(ctx.leftOut, 'PR check')} left out (time)` : '', models.some((m) => (m.errors ?? []).some((e) => e.call === 'list_comments')) ? `threads not loaded for ${models.filter((m) => (m.errors ?? []).some((e) => e.call === 'list_comments')).length} PRDs` : '', ...(ctx.errors ?? []).map((e) => esc(e.label))].filter(Boolean);
   if (foot.length) out += `<p class="foot">${foot.join(' · ')}</p>`;
   // per PRD one char per AC (m v x u e -), the ids and the section starts: the script draws strips and tiles from it
   const acl = {};
@@ -2086,6 +2088,9 @@ function viewTests(eq, has, lacks) {
   // the rig page: the matched PRD open, the pin list
   const rg = renderFit({ ...built, ctx: { ...built.ctx, screen: 'rig', match: { key: 'p1', pinned: false, fuzzy: true, hits: [bad] } }, pinCandidates: [{ key: 'q', title: bad }] }, { branch: '', screen: 'rig', rig: bad });
   lacks(rg, '<img');
+  // threads that did not load are said so (never a card that looks like zero threads), even on a fully met PRD
+  const nt = renderFit({ ...built, models: [mk('p4', { totals: { met: 2, of: 2, not_met: 0, unclaimed: 0 }, errors: [{ call: 'list_comments', label: 'comments unavailable' }] })] }, { screen: 'project' });
+  has(nt, 'threads not loaded</div>', 'threads not loaded for 1 PRDs');
   // the card itself is no reader target (a tile or a pin tapped inside it must not open the reader); its title is, with a good URL
   lacks(out, '<details class="row card" data-key', 'data-key="p1" href="javascript');
   has(renderFit({ ...built, models: [mk('p2', { url: 'https://x.test/p' })] }, { screen: 'project' }), '<details class="row card" data-card="p2"', '<a class="t" data-key="p2" href="https://x.test/p">');

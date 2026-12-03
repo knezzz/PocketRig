@@ -365,7 +365,7 @@ export function sheet(data, always = false) {
 (function(){var D=JSON.parse(document.getElementById('acd').textContent),bd=document.getElementById('bd'),sh=document.getElementById('sheet');
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function close(){bd.className='';sh.className='';sh.textContent=''}
-var TS={met:'Met',violated:'Violated',missing:'Missing (not built)',unclear:'Unclear',elsewhere:'In another PR',probable:'Probably violated (from findings)'};
+var TS={met:'Met',violated:'Violated',missing:'Missing (not built)',unclear:'Unclear',elsewhere:'In another PR'};
 function show(id){var t=document.querySelector('.tile[data-id="'+id.split('"').join('')+'"]'),d=D[id]||{n:id.split('|')[1],state:t&&t.title?(t.title.split(' · ')[1]||''):(TS[t?t.className.split(' ')[1]:'']||'Not checked'),findings:[],subs:[],note:'',comments:0,link:''};
 d.subs=d.subs||[];d.findings=d.findings||[];sh.textContent='';sh.appendChild(el('h3','',d.n));sh.appendChild(el('div','st',d.state));
 if(d.sec)sh.appendChild(el('div','sec',d.sec));
@@ -1756,11 +1756,14 @@ const vSub = (k, body) => (body ? `<section class="blk"><h3 class="k">${k}</h3>$
 const vMore = (n) => (n ? `<div class="sub"><span class="v cap">and ${n} more in Caliber</span></div>` : '');
 
 /** A spec's name: a link to it in Caliber, and (data-key) a tap that opens it in the reading view when the app gives the page its bridge. */
+/** A spec's type, as a small badge: PRD, Tech spec, Plan (and Brief). */
+const KIND_NAME = { prd: 'PRD', tech_spec: 'Tech spec', plan: 'Plan', brief: 'Brief' };
+const vBadge = (kind) => (KIND_NAME[kind] ? `<span class="badge">${KIND_NAME[kind]}</span>` : '');
 const vOpenLink = (key, url, text) => { const k = /^[\w.-]{1,100}$/.test(key ?? '') ? ` data-key="${esc(key)}"` : ''; const h = /^https?:\/\//.test(url ?? '') ? ` href="${esc(url)}"` : ''; return k || h ? `<a class="t"${k}${h}>${esc(text)}</a>` : esc(text); }; // no URL (a local spec): still opens the reading view, no href
 const vRelatedOf = (m) => {
   const rows = [];
   for (const s of (m.specs ?? []).filter((x) => x.kind !== 'prd')) {
-    rows.push(`<div class="sub"><span class="v">${vOpenLink(s.key, s.url, s.title || s.key)}</span><span class="r"><span class="kind">${esc(spaced(s.kind))}</span>${s.status ? pillOf(spaced(s.status)) : ''}</span></div>`);
+    rows.push(`<div class="sub"><span class="v">${vOpenLink(s.key, s.url, s.title || s.key)}</span><span class="r">${vBadge(s.kind) || `<span class="kind">${esc(spaced(s.kind))}</span>`}${s.status ? pillOf(spaced(s.status)) : ''}</span></div>`);
   }
   for (const r of m.relations?.items ?? []) {
     rows.push(`<div class="sub"><span class="v wrap"><b>${esc(spaced(r.connection))}</b> ${esc(r.title || r.key)}${r.note ? `<br><span class="cap">${esc(r.note)}</span>` : ''}</span></div>`);
@@ -1809,7 +1812,7 @@ function cardOf(m, { open = false, pin = '', legend = false } = {}) {
   const cols = `<div class="cols3">${vRelatedOf(m)}${workOf2(m)}${vThreadsOf(m)}</div>`;
   const acs = m.acIds?.length ? `<div class="blk"><h3 class="k">Acceptance criteria · ${m.acIds.length}</h3>${vTilesOf(m)}</div>` : '';
   const mark = '';
-  return `<details class="row card"${open ? ' open' : ''} data-card="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${vOpenLink(m.key, m.url, m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
+  return `<details class="row card"${open ? ' open' : ''} data-card="${esc(m.key)}"><summary><div class="top"><button type="button" class="fold" aria-label="Unfold"></button><span class="title">${vBadge('prd')}${vOpenLink(m.key, m.url, m.title || m.key)}</span>${pin ? pinButton(pin) : ''}<span class="mono key">${esc(m.key)}${m.version ? ` · v${esc(m.version)}` : ''}</span></div>
 ${pill ? `<div class="pills">${pill}</div>` : ''}<div class="acs">${vStrip(m)}<span class="tot mono">${vTotalsLine(m)}${mark}</span></div>${legend ? vLegend([m]) : ''}${vMeta(m)}</summary>
 <div class="more2">${note}${nxt}${vErrorsOf(m)}${cols}${acs}</div></details>`;
 }
@@ -1834,6 +1837,8 @@ function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
 }
 
 const VIEW_CSS = `
+.card:not([open]) .title .badge{display:none}
+.badge{display:inline-block;margin-right:8px;padding:0 5px;font:600 10px/16px var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--muted);box-shadow:inset 0 0 0 1px var(--border);vertical-align:1px}
 #pop{position:fixed;z-index:50;max-width:300px;padding:8px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--ink);font-size:12.5px;line-height:1.4;display:none;pointer-events:none}
 #pop b{display:block;font:600 11px var(--mono);letter-spacing:.4px;margin-bottom:2px}#pop .s{font-weight:600}
 #pop .s.met{color:var(--added)}#pop .s.violated,#pop .s.missing{color:var(--removedT)}#pop .s.unclear{color:var(--amber)}#pop .s.elsewhere{color:var(--blue)}#pop .s.none{color:var(--muted)}
@@ -2112,6 +2117,7 @@ function viewTests(eq, has, lacks) {
   // threads that did not load are said so (never a card that looks like zero threads), even on a fully met PRD
   const nt = renderFit({ ...built, models: [mk('p4', { totals: { met: 2, of: 2, not_met: 0, unclaimed: 0 }, errors: [{ call: 'list_comments', label: 'comments unavailable' }] })] }, { screen: 'project' });
   has(nt, 'threads ?</span></div>', 'threads not loaded for 1 PRDs');
+  has(out, '<span class="badge">PRD</span>', '<span class="badge">Tech spec</span>'); // type badges on titles and rows
   // the tile popover is hover-only; a tap or click opens the sheet (a first tap on touch must not swallow it)
   has(out, "if(t){hidePop();show(t.getAttribute('data-id'))}", 'var canHover=', 'showPop');
   lacks(out, 'popFor', "b.title=");

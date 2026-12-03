@@ -36,7 +36,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 /// One active agent's row, with what orders it: its tier (0 needs you … 3 idle), then the host and list order.
-typedef _Entry = ({int tier, bool needsYou, Widget Function(bool compact) row});
+typedef _Entry = ({int tier, Widget Function(bool compact) row});
 
 class _DashboardScreenState extends State<DashboardScreen> {
   @override
@@ -52,6 +52,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final out = <_Entry>[];
     for (final host in hosts) {
       final feed = fleet.feedFor(host);
+      // Offline: a failed poll keeps the last lists, which are not live; the host's note says so instead (the sidebar's rule).
+      if (feed.error != null) continue;
       // Where the agent runs: its rig (or no rig), and the host when there are several.
       String where(String rig) => several ? '$rig · ${host.name}' : rig;
       for (final r in feed.rigs) {
@@ -60,7 +62,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (!s.isAgent || !Fleet.seatActive(s)) continue;
           out.add((
             tier: seatTier(s),
-            needsYou: s.state == SeatState.needsYou,
             row: (compact) => AgentRow(
                   name: s.logicalId,
                   status: Status.of(s.state),
@@ -84,7 +85,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final state = looseState(host, a);
         out.add((
           tier: looseTier(host, a),
-          needsYou: state == SeatState.needsYou,
           row: (compact) => AgentRow(
                 name: a.name,
                 status: Status.of(state),
@@ -117,7 +117,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (context, _) {
           final hosts = liveHostsFirst(store.hosts);
           final entries = _entries(context, hosts);
-          final needs = entries.where((e) => e.needsYou).length;
+          // The sidebar's and the Rigs home's number (agents, action items and structured questions), for the hosts listed.
+          final needs = [for (final h in hosts) if (fleet.feedFor(h).error == null) hostActiveCounts(h).needs].fold(0, (a, b) => a + b);
           return LayoutBuilder(builder: (context, box) {
             final compact = box.maxWidth < dashboardCompactWidth;
             final shown = compact && entries.length > phoneRows ? entries.sublist(0, phoneRows) : entries;

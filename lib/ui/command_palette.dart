@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../data/fleet.dart';
 import '../data/fuzzy.dart';
 import '../data/git_status.dart' show GitStatus;
+import '../api/openrig_client.dart' show OpenRigException;
 import '../ssh/host_keys.dart' show HostKeyChangedException;
 import '../ssh/ssh_exec.dart';
 import '../data/projects.dart' show shQuote;
@@ -182,6 +183,9 @@ class FileListFailed implements Exception {
 /// A changed host key is named: it is a security question with its own fix (trust the key in Hosts), not an outage.
 String sshFailureLine(String host, Object e) => switch (e) {
       HostKeyChangedException() => "Files not listed: $host's SSH host key changed.",
+      // The app's own sentences ("No SSH key saved for X. Add one in Hosts.", "Lost the SSH connection to X."): kept, as
+      // they say what to do. The palette's calls (connect, resolve, run) raise no remote text as one (_git does).
+      OpenRigException(:final message) => 'Files not listed: $message',
       SSHAuthError() => 'Files not listed: $host refused the SSH login.',
       TimeoutException() => "Files not listed: $host didn't answer over SSH in time.",
       SocketException() || SSHSocketError() => "Files not listed: couldn't reach $host over SSH.",

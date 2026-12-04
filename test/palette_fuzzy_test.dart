@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/fuzzy.dart';
 import 'package:pocket_rig/ssh/host_keys.dart' show HostKeyChangedException;
@@ -190,6 +191,7 @@ void main() {
         const SocketException('Connection refused'),
         SSHSocketError('reset'),
         StateError('odd'),
+        OpenRigException('No SSH key saved for homelab. Add one in Hosts.'),
       ])
         e.runtimeType.toString(): sshFailureLine('homelab', e),
     };
@@ -200,6 +202,7 @@ void main() {
       'SocketException': "Files not listed: couldn't reach homelab over SSH.",
       'SSHSocketError': "Files not listed: couldn't reach homelab over SSH.",
       'StateError': 'Files not listed: SSH to homelab failed.',
+      'OpenRigException': 'Files not listed: No SSH key saved for homelab. Add one in Hosts.',
     });
   });
 

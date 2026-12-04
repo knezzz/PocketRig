@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../data/outbox.dart';
 import 'message_views.dart';
-import 'session_pills.dart' show chatGutter;
+import 'session_pills.dart' show chatTextGutter;
 import '../theme.dart';
 
 /// `/model` aliases Claude Code takes: (alias, label, hint).
@@ -44,6 +44,7 @@ class Composer extends StatelessWidget {
     this.onModel,
     this.onEffort,
     this.onMode,
+    this.pickers = true,
   });
   final TextEditingController controller;
   final bool sending;
@@ -70,6 +71,9 @@ class Composer extends StatelessWidget {
   /// Opens the permission sheet; null leaves the mode read-only.
   final VoidCallback? onMode;
 
+  /// The row of pills under the field (a small tile has the reply box alone).
+  final bool pickers;
+
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
@@ -84,7 +88,7 @@ class Composer extends StatelessWidget {
             behavior: HitTestBehavior.translucent,
             onTap: enabled ? onTap : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: EdgeInsets.symmetric(vertical: isDesktop ? 0 : 7),
               child: Material(
                 color: k.surface,
                 shape:
@@ -93,8 +97,8 @@ class Composer extends StatelessWidget {
                   borderRadius: BorderRadius.circular(kRadius),
                   onTap: enabled ? onTap : null,
                   child: Container(
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    height: isDesktop ? 24 : 30,
+                    padding: EdgeInsets.symmetric(horizontal: isDesktop ? 8 : 10),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (icon != null) Icon(icon, size: 16, color: k.ink),
                       if (label.isNotEmpty)
@@ -108,28 +112,31 @@ class Composer extends StatelessWidget {
             ),
           ),
         );
+    // The Mac: a 24 px square on the fill (ink icon), 4 in from the edge; the phone keeps its ink 36.
     final iconButton = IconButton.styleFrom(
-      foregroundColor: k.onInk,
-      backgroundColor: k.ink,
-      disabledBackgroundColor: k.border,
-      disabledForegroundColor: k.ground,
-      fixedSize: const Size(36, 36),
-      minimumSize: const Size(36, 36),
+      foregroundColor: isDesktop ? k.ink : k.onInk,
+      backgroundColor: isDesktop ? k.fill : k.ink,
+      disabledBackgroundColor: isDesktop ? k.fill : k.border,
+      disabledForegroundColor: isDesktop ? k.faint : k.ground,
+      fixedSize: isDesktop ? const Size(24, 24) : const Size(36, 36),
+      minimumSize: isDesktop ? const Size(24, 24) : const Size(36, 36),
+      padding: isDesktop ? EdgeInsets.zero : null,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
-      tapTargetSize: MaterialTapTargetSize.padded,
+      tapTargetSize: isDesktop ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
     );
     return Container(
-      color: k.ground,
+      // The Mac: a full-width row with a hairline above it, no outer margin and no box round the field (edge to edge, like a
+      // terminal); the phone keeps its inset field.
+      decoration: BoxDecoration(color: k.ground, border: isDesktop ? Border(top: BorderSide(color: k.border)) : null),
       child: SafeArea(
         top: false,
         child: Padding(
-          // On the Mac its edges are the transcript's and the cards' (chatGutter); the phone keeps 10.
-          padding: EdgeInsets.fromLTRB(isDesktop ? chatGutter : 10, 8, isDesktop ? chatGutter : 10, 10),
+          padding: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 8, 10, 10),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.fromLTRB(12, 0, 2, 0),
-              decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+              constraints: BoxConstraints(minHeight: isDesktop ? 34 : 48),
+              padding: isDesktop ? const EdgeInsets.fromLTRB(8, 0, 4, 0) : const EdgeInsets.fromLTRB(12, 0, 2, 0),
+              decoration: isDesktop ? null : BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Focus(
@@ -160,7 +167,7 @@ class Composer extends StatelessWidget {
                         focusedBorder: InputBorder.none,
                         disabledBorder: InputBorder.none,
                         filled: false,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        contentPadding: EdgeInsets.symmetric(vertical: isDesktop ? 8 : 14),
                       ),
                     ),
                   ),
@@ -174,7 +181,7 @@ class Composer extends StatelessWidget {
                         tooltip: 'Stop',
                         onPressed: onInterrupt,
                         style: iconButton,
-                        icon: const Icon(Icons.stop_rounded, size: 20),
+                        icon: Icon(Icons.stop_rounded, size: isDesktop ? 16 : 20),
                       );
                     }
                     return IconButton.filled(
@@ -184,26 +191,27 @@ class Composer extends StatelessWidget {
                       icon: sending
                           ? SizedBox(
                               width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: k.onInk))
-                          : const Icon(Icons.arrow_upward, size: 18),
+                          : Icon(Icons.arrow_upward, size: isDesktop ? 16 : 18),
                     );
                   },
                 ),
               ]),
             ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
+            if (pickers) const SizedBox(height: 8),
+            if (pickers) SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: isDesktop ? const EdgeInsets.fromLTRB(chatTextGutter, 0, chatTextGutter, 8) : null,
               child: Row(children: [
                 Tooltip(
                   message: 'Attach photo or file',
                   child: pill('', 'Attach photos or files', sending ? null : onAttach, icon: Icons.add),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: isDesktop ? 8 : 6),
                 pill(model, 'Model: $model${onModel != null ? ', change' : ''}', onModel),
-                const SizedBox(width: 6),
+                SizedBox(width: isDesktop ? 8 : 6),
                 pill('effort ${effort.toLowerCase()}', 'Effort: $effort${onEffort != null ? ', change' : ''}', onEffort),
                 if (mode != null) ...[
-                  const SizedBox(width: 6),
+                  SizedBox(width: isDesktop ? 8 : 6),
                   pill(mode!.toLowerCase(), 'Permission mode: $mode${onMode != null ? ', change' : ''}', onMode),
                 ],
               ]),

@@ -12,17 +12,23 @@ import 'subagents.dart';
 /// Where the watcher's Claude hook keeps what it saw.
 const looseFile = r'"$HOME"/.config/pocketrig/loose.json';
 
-/// Hook entries from loose.json; empty when the watcher isn't installed.
-List<LooseAgent> parseHookFile(String text) {
+/// Hook entries from loose.json; empty when the watcher isn't installed. [onTorn] hears of text that isn't the watcher's
+/// list (a read caught mid-write by an older watcher): that proves nothing about its agents.
+List<LooseAgent> parseHookFile(String text, {void Function()? onTorn}) {
+  if (text.trim().isEmpty) return const [];
   try {
     final j = jsonDecode(text);
-    if (j is! List) return const [];
+    if (j is! List) {
+      onTorn?.call();
+      return const [];
+    }
     return j
         .whereType<Map>()
         .map((e) => LooseAgent.fromHook(e.cast<String, Object?>()))
         .whereType<LooseAgent>()
         .toList();
   } catch (_) {
+    onTorn?.call();
     return const [];
   }
 }
@@ -58,16 +64,31 @@ List<LooseAgent> mergeLooseAgents(
     });
 }
 
+/// This round's agents plus the [previous] ones it did not return whose source failed: a tmux agent's is the daemon's list
+/// (it has a discovery id), a hook-only one's the SSH read. A failed source proves nothing; one that answered without the
+/// agent does. One whose tmux session is now a rig seat is the rig's, as in [mergeLooseAgents].
+List<LooseAgent> keepLooseAgents(List<LooseAgent> previous, List<LooseAgent> found, List<RigWithSeats> rigs,
+    {required bool daemonFailed, required bool sshFailed}) {
+  final ids = {for (final a in found) a.id};
+  final managed = {for (final r in rigs) for (final s in r.seats) if (s.sessionName != null) s.sessionName!};
+  return [
+    ...found,
+    for (final a in previous)
+      if (!ids.contains(a.id) && !managed.contains(a.tmuxSession) && (a.discoveryId != null ? daemonFailed : sshFailed)) a,
+  ];
+}
+
 /// Both sources, best effort: a host without the watcher or an older daemon
 /// just shows fewer agents. [scan] asks the daemon to look again first.
-/// [onPartial] is called when a source failed, so a missing agent proves nothing.
+/// [onPartial] is called when a source failed (`daemon` true: the daemon's list; false: the SSH read of the hook file and
+/// tmux), so an agent that source reported proves nothing by its absence.
 /// [onSubagents] gets every running subagent on the host and [onJobs] every
 /// tmux session's processes, from the same SSH call, and [onShells] the project shells among them. [onDiscovered] gets the
 /// daemon's agents the moment its list is back, before the slower SSH read (the hook file, tmux's processes) has finished, so a
 /// first load does not wait on it to show them.
 Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigWithSeats> rigs,
     {bool scan = false,
-    void Function()? onPartial,
+    void Function(bool daemon)? onPartial,
     void Function(List<Subagent>)? onSubagents,
     void Function(Map<String, List<AgentJob>>)? onJobs,
     void Function(List<ProjectShell>)? onShells,
@@ -82,7 +103,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
       onDiscovered?.call(mergeLooseAgents(found, const [], managed, labels: host.agentNames));
       return found;
     }).catchError((Object _) {
-      onPartial?.call();
+      onPartial?.call(true);
       return <LooseAgent>[];
     }),
     () async {
@@ -90,7 +111,8 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
       try {
         ssh = await SshExec.connect(host);
         const mark = '@@pocketrig-subagents', jobsMark = '@@pocketrig-jobs';
-        var out = await ssh.run('cat $looseFile 2>/dev/null'
+        // An empty file is a read caught between truncate and write (the watcher writes at least []): 'torn' says so.
+        var out = await ssh.run('cat $looseFile 2>/dev/null; [ -s $looseFile ] || [ ! -f $looseFile ] || echo torn'
             '${onSubagents == null ? '' : '; echo; echo $mark; sh -c ${shQuote(Subagent.script())}'}'
             // A login shell for Homebrew's tmux, as SshExec.runLogin does.
             '${onJobs == null ? '' : '; echo; echo $jobsMark; PATH="\$PATH:/opt/homebrew/bin:/usr/local/bin" "\${SHELL:-/bin/sh}" -lc ${shQuote(AgentJob.allSessionsScript)}'}');
@@ -103,9 +125,9 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
         }
         final at = out.indexOf(mark);
         if (at >= 0) onSubagents!(Subagent.parse(out.substring(at)));
-        return parseHookFile((at < 0 ? out : out.substring(0, at)).trim());
+        return parseHookFile((at < 0 ? out : out.substring(0, at)).trim(), onTorn: () => onPartial?.call(false));
       } catch (_) {
-        onPartial?.call();
+        onPartial?.call(false);
         return <LooseAgent>[];
       } finally {
         ssh?.close();

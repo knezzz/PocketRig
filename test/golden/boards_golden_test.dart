@@ -18,6 +18,7 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/models.dart' show Host, Project, Seat;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
+import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
@@ -25,11 +26,13 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel, Segmented;
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
 import 'package:pocket_rig/ui/project_files.dart' show ProjectFilesScreen;
+import 'package:pocket_rig/ui/dashboard_screen.dart' show DashboardScreen;
 import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
@@ -82,7 +85,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 /// Switches the project's tab in both the light and the dark scenario.
 Future<void> _tabs(WidgetTester tester, String label) async {
-  final tabs = find.descendant(of: find.byType(Segmented<int>), matching: find.text(label));
+  final tabs = find.descendant(of: find.byType(TabStrip<int>), matching: find.text(label));
   for (var i = 0; i < tabs.evaluate().length; i++) {
     await tester.tap(tabs.at(i));
   }
@@ -283,7 +286,7 @@ void main() {
       addTearDown(t.view.resetViewInsets);
       await t.pump(const Duration(seconds: 1));
     });
-    // The Mac: the same sheet as a 520dp dialog, and the Location menu with its hairline above Choose another folder….
+    // The Mac: the same sheet as a 520dp dialog (its Location menu is the app's desktop menu: new_sheet_test).
     _board('1d_new_mac', '1d · New, Mac dialog', () {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
@@ -348,25 +351,16 @@ void main() {
     typedBoard('1d_new_path_transport', '1d · New, typed path, host unreachable', '~/code/foo', unreachable: true);
     typedBoard('1d_new_path_nogit', '1d · New, typed path, not a git repository', '/srv/x');
     typedBoard('1d_new_path_keyboard', '1d · New, typed path, keyboard up', '~/code/missing', keyboard: true);
-    _board('1d_new_mac_location', '1d · New, Mac, the Location menu', () {
-      isDesktop = true;
-      addTearDown(() => isDesktop = false);
-      SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
-      addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
-    }, root: true, width: 1280, height: 760, after: (t) async {
-      await t.tap(find.byTooltip('New…').first);
-      await t.pump(const Duration(seconds: 1));
-      await t.pump(const Duration(seconds: 1));
-      await t.tap(find.byTooltip('Location').first);
-      await t.pump(const Duration(seconds: 1));
-    });
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
       showLoose = true;
       return const RigsHome();
     }, root: true, width: 1280, height: 900);
     _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
-    _board('15_project_wide', '15 · Project, 1280 wide', () => const ProjectScreen(path: app), root: true, width: 1280, height: 720);
+    _board('15_project_wide', '15 · Project, 1280 wide', () {
+      isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
+      addTearDown(() => isDesktop = false);
+      return const ProjectScreen(path: app);
+    }, root: true, width: 1280, height: 720);
     _board(
       '1b_spec',
       '1b · Rig spec',
@@ -453,6 +447,12 @@ void main() {
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
+    // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
+    _board('3a_rig_agent_wide', '3a · Rig bar over an agent, Mac', () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      return RigChatPager(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'));
+    }, root: true, width: 1280, height: 640);
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,
@@ -506,6 +506,9 @@ void main() {
               ),
             ));
     _board('4_inbox', '4 · Inbox', () => const AppShell(), root: true, before: _withInboxLog);
+    // The Dashboard: every active agent (needs you first), then each host's limits now. The phone's rows drop the rig.
+    _board('9_dashboard', '9 · Dashboard', () => const DashboardScreen(), root: true);
+    _board('9_dashboard_wide', '9 · Dashboard, 1280 wide', () => const DashboardScreen(), root: true, width: 1280, height: 720);
     // On a wide window the items are a one-line list on the left and the selected one is open on the right.
     _board('4_inbox_wide', '4 · Inbox, 1280 wide', () => const RecentScreen(visible: false), root: true, width: 1280, height: 720,
         before: _withInboxLog);
@@ -638,7 +641,7 @@ class _CheckRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
             const SectionLabel('Health'),
             BorderedList(children: [
               const CheckRow(CheckState.ok, 'Daemon', detail: 'direct · :7433', layout: CheckLayout.tile),

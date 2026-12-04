@@ -15,11 +15,14 @@ String permissionWants(String who, PermissionAsk ask) => ask.tool == 'Bash'
 /// The command (or tool call) a request is about: the dark code block every permission request shows. [maxLines] clips it
 /// to a few lines (the banner); without it a long command scrolls inside [maxHeight].
 class PermissionCode extends StatelessWidget {
-  const PermissionCode(this.text, {super.key, this.maxHeight = 140, this.maxLines, this.mono12 = true});
+  const PermissionCode(this.text, {super.key, this.maxHeight = 140, this.maxLines, this.mono12 = true, this.tight = false});
   final String text;
   final double maxHeight;
   final int? maxLines;
   final bool mono12;
+
+  /// The Mac chat's flat card: 8 x 4 inside.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +30,7 @@ class PermissionCode extends StatelessWidget {
     final style = mono12 ? mono(context, size: 12, color: k.termFg) : TextStyle(fontSize: 14, height: 1.4, color: k.termFg);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: tight ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
       child: maxLines != null
           ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
@@ -52,6 +55,7 @@ class PermissionCard extends StatelessWidget {
     this.compact = false,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
+    this.flat = false,
   });
   final String who;
   final PermissionAsk ask;
@@ -65,13 +69,16 @@ class PermissionCard extends StatelessWidget {
   final bool compact;
   final EdgeInsets margin;
 
+  /// The Mac's chat, edge to edge: full width, no radius and no side borders, a hairline of the accent above and below.
+  final bool flat;
+
   /// What a screen reader says for the card; defaults to the band's line.
   final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final pad = compact ? 10.0 : 14.0;
+    final pad = flat ? 8.0 : (compact ? 10.0 : 14.0);
     final wants = permissionWants(who, ask);
     return Semantics(
       container: true,
@@ -80,19 +87,19 @@ class PermissionCard extends StatelessWidget {
         margin: margin,
         decoration: BoxDecoration(
           color: k.surface,
-          border: Border.all(color: k.accent),
-          borderRadius: BorderRadius.circular(kRadius),
+          border: flat ? Border(top: BorderSide(color: k.accent), bottom: BorderSide(color: k.accent)) : Border.all(color: k.accent),
+          borderRadius: flat ? null : BorderRadius.circular(kRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             color: Color.alphaBlend(k.accent.withValues(alpha: .10), k.surface),
-            padding: EdgeInsets.symmetric(horizontal: pad, vertical: compact ? 8 : 10),
+            padding: EdgeInsets.symmetric(horizontal: pad, vertical: flat ? 4 : (compact ? 8 : 10)),
             child: Row(children: [
               Expanded(
                 child: Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: wants, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    TextSpan(text: wants, style: TextStyle(fontSize: flat ? 12.5 : 13, fontWeight: FontWeight.w600)),
                     if (ask.tool != null && ask.tool != 'Bash')
                       TextSpan(text: '  ${ask.tool!.toUpperCase()}', style: mono(context, size: 11, color: k.muted)),
                   ]),
@@ -104,7 +111,7 @@ class PermissionCard extends StatelessWidget {
             ]),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(pad, compact ? 8 : 12, pad, compact ? 8 : 12),
+            padding: EdgeInsets.fromLTRB(pad, flat ? 8 : (compact ? 8 : 12), pad, flat ? 8 : (compact ? 8 : 12)),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (note != null && note!.isNotEmpty)
                 Padding(
@@ -112,8 +119,8 @@ class PermissionCard extends StatelessWidget {
                   child: Text(note!,
                       style: TextStyle(fontSize: 12, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
-              PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
-              SizedBox(height: compact ? 8 : 12),
+              PermissionCode(ask.detail, maxHeight: compact ? 90 : 140, tight: flat),
+              SizedBox(height: flat ? 8 : (compact ? 8 : 12)),
               answer,
             ]),
           ),

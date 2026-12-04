@@ -19,7 +19,10 @@ List<String> foldersToRemember(List<Project> projects) => [
     ];
 
 List<Project> groupIntoProjects(List<RigWithSeats> rigs, List<String> pinned,
-    [List<LooseAgent> loose = const [], List<AttentionItem> attention = const [], List<ProjectShell> allShells = const []]) {
+    [List<LooseAgent> loose = const [],
+        List<AttentionItem> attention = const [],
+        List<ProjectShell> allShells = const [],
+        bool rigsLoaded = false]) {
   // One tmux session, one row: a shell session that an agent runs in (it was started in the shell) is the agent's row.
   final taken = {for (final a in loose) a.tmuxSession};
   final shells = [for (final s in allShells) if (!taken.contains(s.name)) s];
@@ -61,7 +64,7 @@ List<Project> groupIntoProjects(List<RigWithSeats> rigs, List<String> pinned,
   for (final s in shells) {
     projectFor(s.cwd).shells.add(s);
   }
-  final asks = needsYouList(rigs, loose, attention);
+  final asks = needsYouList(rigs, loose, attention, rigsLoaded: rigsLoaded);
   for (final p in [...byPath.values, noFolder]) {
     p.attention = asks.where((i) => i.inProject(p)).length;
   }

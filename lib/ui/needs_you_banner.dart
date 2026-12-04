@@ -105,10 +105,10 @@ class NeedsYouBanner extends StatelessWidget {
           final a = needsYouAlerts.current;
           // In from the top edge; out faster than in. With reduced motion it only fades.
           return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            reverseDuration: const Duration(milliseconds: 150),
+            duration: kMotion,
+            reverseDuration: kMotionOut,
             switchInCurve: kEaseOut,
-            switchOutCurve: kEaseOut,
+            switchOutCurve: kEaseOut.flipped,
             transitionBuilder: (child, anim) => MediaQuery.disableAnimationsOf(context)
                 ? FadeTransition(opacity: anim, child: child)
                 : SlideTransition(

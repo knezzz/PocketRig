@@ -81,4 +81,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(picked, isNull, reason: 'dismissed: no answer');
   });
+
+  testWidgets('the title and the rows share one left edge (20)', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: OptionSheet<String>(title: 'Appearance', current: 'a', options: [('a', 'System', null), ('b', 'Light', null)]))));
+    final title = tester.getTopLeft(find.text('Appearance')).dx;
+    expect(title, 20);
+    expect(tester.getTopLeft(find.text('System')).dx, title, reason: 'the rows\' text starts where the title does');
+    expect(tester.getTopLeft(find.text('Light')).dx, title);
+  });
 }

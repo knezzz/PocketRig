@@ -269,11 +269,37 @@ List<PaletteCommand> paletteRank(List<PaletteCommand> commands, String query) {
 Future<void> showCommandPalette(BuildContext context, List<PaletteCommand> commands, {Future<List<PaletteCommand>>? files}) async {
   // The palette listens from its first frame; an error before that is still its to show, not an unhandled one.
   files?.ignore();
-  final pick = await showDialog<PaletteCommand>(
-    context: context,
-    builder: (_) => _Palette(commands, files),
-  );
+  // A short fade and a 0.97 > 1 scale, 150 in and 120 out on the app's ease-out: it opens and closes from the keyboard, often, so it is
+  // quicker than a sheet. None with reduced motion.
+  final pick = await Navigator.of(context, rootNavigator: true).push<PaletteCommand>(_PaletteRoute(
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    inDuration: motionOf(context, const Duration(milliseconds: 150)),
+    outDuration: motionOf(context, kMotionFlip),
+    commands: commands,
+    files: files,
+  ));
   if (pick != null && context.mounted) pick.run();
+}
+
+/// The palette's route: a dialog that fades and scales in, and out a little faster.
+class _PaletteRoute extends RawDialogRoute<PaletteCommand> {
+  _PaletteRoute({required String barrierLabel, required this.inDuration, required this.outDuration, required List<PaletteCommand> commands, Future<List<PaletteCommand>>? files})
+      : super(
+          barrierDismissible: true,
+          barrierLabel: barrierLabel,
+          barrierColor: Colors.black54,
+          transitionDuration: inDuration,
+          pageBuilder: (_, __, ___) => SafeArea(child: _Palette(commands, files)),
+          transitionBuilder: (context, animation, _, child) {
+            final eased = CurvedAnimation(parent: animation, curve: kEaseOut, reverseCurve: kEaseOut.flipped);
+            return FadeTransition(
+                opacity: eased, child: ScaleTransition(scale: Tween<double>(begin: .97, end: 1).animate(eased), child: child));
+          },
+        );
+  final Duration inDuration, outDuration;
+
+  @override
+  Duration get reverseTransitionDuration => outDuration;
 }
 
 class _Palette extends StatefulWidget {
@@ -384,11 +410,11 @@ class _PaletteState extends State<_Palette> {
       alignment: Alignment.topCenter,
       child: Container(
         margin: EdgeInsets.only(top: top),
-        constraints: BoxConstraints(maxWidth: 560, maxHeight: min(460, window - top - 16)),
+        constraints: BoxConstraints(maxWidth: kDialogWidth, maxHeight: min(460, window - top - 16)),
         child: Material(
           key: const ValueKey('command palette'),
           color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+          shape: RoundedRectangleBorder(side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
           // Above the field's own keys: the field leaves ↑↓ alone, but Enter must run the selection from the keyboard too.
           child: CallbackShortcuts(

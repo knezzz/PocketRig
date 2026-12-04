@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../theme.dart';
 
 /// The chat's side inset: the transcript, the session pills and the permission card above the composer all start 20 in, so
 /// their edges line up.
 const chatGutter = 20.0;
+
+/// The Mac's chat runs edge to edge (a tile, the enlarged tile, the full chat): only the messages keep a text gutter (8).
+const chatTextGutter = 8.0;
 
 /// The row of pills over the composer.
 class SessionPills extends StatelessWidget {
@@ -15,7 +19,7 @@ class SessionPills extends StatelessWidget {
     final k = Tokens.of(context);
     return Container(
       decoration: BoxDecoration(color: k.ground, border: Border(top: BorderSide(color: k.divider))),
-      padding: const EdgeInsets.fromLTRB(chatGutter, 8, chatGutter, 0),
+      padding: EdgeInsets.fromLTRB(isDesktop ? chatTextGutter : chatGutter, 8, isDesktop ? chatTextGutter : chatGutter, 0),
       height: 38,
       child: Semantics(
         container: true,

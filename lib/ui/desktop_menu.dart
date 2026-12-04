@@ -62,7 +62,7 @@ Offset _startFor(BuildContext context) {
 /// The Mac's ⋯ and right-click menu: a compact popup at the pointer (or at [at]), 28dp rows, an icon, no subtitles, a
 /// separator between groups, the destructive actions red and last. Hover, ↑ ↓, Return and Escape are MenuAnchor's. The
 /// chosen action runs as the menu closes. The phone shows [showActionSheet] with the same rows.
-Future<void> showDesktopMenu(BuildContext context, ActionRows rows, {Offset? at}) {
+Future<void> showDesktopMenu(BuildContext context, ActionRows rows, {Offset? at, Listenable? closeWhen}) {
   trackMenuAnchor();
   final done = Completer<void>();
   final start = at ?? _startFor(context);
@@ -71,6 +71,7 @@ Future<void> showDesktopMenu(BuildContext context, ActionRows rows, {Offset? at}
       builder: (_) => _MenuHost(
           rows: rows,
           at: start,
+          closeWhen: closeWhen,
           onClosed: () {
             entry.remove();
             done.complete();
@@ -80,9 +81,10 @@ Future<void> showDesktopMenu(BuildContext context, ActionRows rows, {Offset? at}
 }
 
 class _MenuHost extends StatefulWidget {
-  const _MenuHost({required this.rows, required this.at, required this.onClosed});
+  const _MenuHost({required this.rows, required this.at, required this.onClosed, this.closeWhen});
   final ActionRows rows;
   final Offset at;
+  final Listenable? closeWhen;
   final VoidCallback onClosed;
 
   @override
@@ -100,8 +102,13 @@ class _MenuHostState extends State<_MenuHost> {
   var _next = 0;
   var _closed = false;
 
+  void _closeNow() {
+    if (mounted && !_closed) _controller.close();
+  }
+
   @override
   void dispose() {
+    widget.closeWhen?.removeListener(_closeNow);
     _focus.dispose();
     for (final n in _nodes) {
       n.dispose();
@@ -125,6 +132,7 @@ class _MenuHostState extends State<_MenuHost> {
   @override
   void initState() {
     super.initState();
+    widget.closeWhen?.addListener(_closeNow);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _controller.open(position: widget.at);

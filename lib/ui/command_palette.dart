@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/fleet.dart';
+import '../data/fuzzy.dart';
 import '../data/git_status.dart' show GitStatus;
 import '../ssh/ssh_exec.dart';
 import '../data/projects.dart' show shQuote;
@@ -160,82 +161,59 @@ String? shownProjectPath(Host host) {
   return null;
 }
 
-/// Most file lines the palette takes from one project.
-const maxPaletteFiles = 5000;
+/// Most file lines the palette takes from one project, and the most bytes of listing it reads for them.
+const maxPaletteFiles = 5000, _maxListBytes = 1 << 20;
+const _listFailed = '@@pocketrig-list-failed';
 
-/// The files of project [path] on [host] as palette lines: `git ls-files`, or a bounded `find` outside git. Each
-/// opens as from the project's Files list (its diff when changed).
-Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, String path) async {
-  final ssh = await SshExec.connect(host);
-  var keep = false;
-  try {
-    final root = await ssh.resolve(path);
-    final dir = shQuote(root);
-    final out = await ssh.run('cd $dir && if git rev-parse --is-inside-work-tree >/dev/null 2>&1; '
-        'then git ls-files; else find . -maxdepth 6 -type f -not -path "*/.*" 2>/dev/null | sed "s|^\\./||"; fi '
-        '| head -n $maxPaletteFiles');
-    // Git status decides diff or read-only when a file is picked; it asks gh too, so it is not waited on here.
-    final git = ssh.gitStatus(root).then<GitStatus?>((g) => g, onError: (_) => null);
-    keep = true;
-    git.whenComplete(ssh.close);
-    return [
-      for (final rel in out.split('\n'))
-        if (rel.isNotEmpty)
-          PaletteCommand('File', rel.split('/').last, Icons.description_outlined,
-              () async {
-                final g = await git;
-                if (pane.mounted) openProjectFile(pane, '$root/$rel', g);
-              },
-              detail: rel),
-    ];
-  } finally {
-    if (!keep) ssh.close();
-  }
+/// Why a project's files couldn't be listed, in a line the palette shows.
+class FileListFailed implements Exception {
+  FileListFailed(this.why);
+  final String why;
+  @override
+  String toString() => why;
 }
 
-/// How well [query] fuzzily matches [text]: null unless the query's characters all appear in it in order; higher
-/// when they run together and start words.
-int? fuzzyScore(String query, String text) {
-  final q = query.toLowerCase(), t = text.toLowerCase();
-  if (q.isEmpty) return 0;
-  if (q.length > t.length) return null;
-  const none = -1 << 30;
-  bool startsWord(int j) {
-    if (j == 0) return true;
-    final before = text[j - 1], c = text[j];
-    if (!RegExp(r'[A-Za-z0-9]').hasMatch(before)) return true;
-    return c != c.toLowerCase() && before == before.toLowerCase(); // camelCase
-  }
-
-  // best[j]: the best score with the query so far ending on text[j].
-  var best = List.filled(t.length, none);
-  for (var i = 0; i < q.length; i++) {
-    final next = List.filled(t.length, none);
-    var before = none; // the best of best[0 .. j-2]
-    for (var j = 0; j < t.length; j++) {
-      if (j >= 2) before = before > best[j - 2] ? before : best[j - 2];
-      if (t[j] != q[i]) continue;
-      final hit = 1 + (startsWord(j) ? 8 : 0);
-      if (i == 0) {
-        next[j] = hit - (j > 0 ? 1 : 0);
-      } else {
-        final run = j > 0 && best[j - 1] != none ? best[j - 1] + 8 : none;
-        final gap = before == none ? none : before - 1;
-        final from = run > gap ? run : gap;
-        if (from != none) next[j] = from + hit;
-      }
-    }
-    best = next;
-  }
-  final top = best.reduce((a, b) => a > b ? a : b);
-  return top == none ? null : top;
+/// The files of project [path] on [host] as palette lines: `git ls-files`, or a bounded `find` outside git. Names
+/// come NUL-separated, so quotes, tabs, newlines and non-ASCII arrive as they are. Each opens as from the project's
+/// Files list (its diff when changed); git status is read only then, without gh.
+Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, String path) async {
+  final (root, out) = await SshExec.use(host, (ssh) async {
+    final root = await ssh.resolve(path);
+    // A missing folder resolves to '', and `cd ''` stays in the login folder: that is not the project.
+    if (!root.startsWith('/')) throw FileListFailed('Files not listed: the folder $path is missing.');
+    return (
+      root,
+      await ssh.run('cd ${shQuote(root)} && { if git rev-parse --is-inside-work-tree >/dev/null 2>&1; '
+          'then git ls-files -z || echo $_listFailed; '
+          'else find . -maxdepth 6 -type f -not -path "*/.*" -print0 2>/dev/null; fi; } | head -c $_maxListBytes'),
+    );
+  });
+  final names = out.split('\u0000');
+  // The last piece is cut by the byte cap, or the failure line, or the empty string after the last NUL.
+  names.removeLast();
+  if (names.isEmpty && out.contains(_listFailed)) throw FileListFailed('Files not listed: git ls-files failed.');
+  return [
+    for (final name in names.take(maxPaletteFiles))
+      if (name.isNotEmpty)
+        if (name.startsWith('./') ? name.substring(2) : name case final rel)
+          PaletteCommand('File', rel.split('/').last, Icons.description_outlined, () async {
+            final git = await SshExec.use(host, (ssh) async => GitStatus.parse(await ssh.run(GitStatus.script(shQuote(root), pr: false))))
+                .timeout(const Duration(seconds: 5))
+                .then<GitStatus?>((g) => g, onError: (_) => null); // no status: read-only, as the Files list without git
+            if (pane.mounted) openProjectFile(pane, '$root/$rel', git);
+          }, detail: rel.contains('/') ? rel : null),
+  ];
 }
 
 /// How well [c] matches [query]: each word fuzzily in the label (counted higher), detail or group; null when a word
 /// matches none.
-int? paletteScore(PaletteCommand c, String query) {
+int? paletteScore(PaletteCommand c, String query) => _score(c, _words(query));
+
+List<String> _words(String query) => query.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+int? _score(PaletteCommand c, List<String> words) {
   var total = 0;
-  for (final w in query.split(RegExp(r'\s+')).where((w) => w.isNotEmpty)) {
+  for (final w in words) {
     final scores = [
       if (fuzzyScore(w, c.label) case final s?) s + 10,
       if (fuzzyScore(w, c.detail ?? '') case final s?) s,
@@ -249,9 +227,10 @@ int? paletteScore(PaletteCommand c, String query) {
 
 /// [commands] that match [query], best first; ties keep their order (all of them, for an empty query).
 List<PaletteCommand> paletteRank(List<PaletteCommand> commands, String query) {
+  final words = _words(query);
   final scored = [
     for (final (i, c) in commands.indexed)
-      if (paletteScore(c, query) case final s?) (s, i, c),
+      if (_score(c, words) case final s?) (s, i, c),
   ]..sort((a, b) => a.$1 != b.$1 ? b.$1 - a.$1 : a.$2 - b.$2);
   return [for (final (_, _, c) in scored) c];
 }
@@ -259,6 +238,8 @@ List<PaletteCommand> paletteRank(List<PaletteCommand> commands, String query) {
 /// The palette: a filter box over a list; ↑↓ (or Ctrl-N/P) move, ⏎ runs, Esc closes. A command runs after the palette
 /// has closed. [files] join the list when they arrive.
 Future<void> showCommandPalette(BuildContext context, List<PaletteCommand> commands, {Future<List<PaletteCommand>>? files}) async {
+  // The palette listens from its first frame; an error before that is still its to show, not an unhandled one.
+  files?.ignore();
   final pick = await showDialog<PaletteCommand>(
     context: context,
     builder: (_) => _Palette(commands, files),
@@ -301,7 +282,7 @@ class _PaletteState extends State<_Palette> {
         _filter(keepAt: true);
       });
     }, onError: (Object e) {
-      if (mounted) setState(() => _note = 'Files not listed: SSH failed ($e).');
+      if (mounted) setState(() => _note = e is FileListFailed ? '$e' : 'Files not listed: SSH failed ($e).');
     });
   }
 
@@ -317,13 +298,19 @@ class _PaletteState extends State<_Palette> {
     _shown = paletteRank([...widget.commands, ..._files], _query.text);
     final kept = picked == null ? -1 : _shown.indexOf(picked);
     _at = kept < 0 ? 0 : kept;
+    // The list changed under the scroll offset: bring the selection back into view once it is laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _reveal() : null);
   }
 
   void _move(int by) {
     final n = _shown.length;
     if (n == 0) return;
     setState(() => _at = (_at + by + n) % n);
-    // Keep the selected line in view: scroll just enough.
+    _reveal();
+  }
+
+  /// Scrolls just enough to show the selected line.
+  void _reveal() {
     if (!_scroll.hasClients) return;
     final view = _scroll.position.viewportDimension, top = _at * _lineH;
     if (top < _scroll.offset) {
@@ -333,8 +320,14 @@ class _PaletteState extends State<_Palette> {
     }
   }
 
+  /// Set once a line is picked: a hardware Enter is handled by the shortcut, and should the field still submit, that
+  /// second call must not pop the screen under the palette.
+  bool _picked = false;
+
   void _run() {
-    if (_at < _shown.length) Navigator.of(context).pop(_shown[_at]);
+    if (_picked || _at >= _shown.length) return;
+    _picked = true;
+    Navigator.of(context).pop(_shown[_at]);
   }
 
   @override

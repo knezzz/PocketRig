@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
+import 'package:pocket_rig/data/fuzzy.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer;
+import 'package:pocket_rig/ui/chat/diff_view.dart' show DiffScreen;
 import 'package:pocket_rig/ui/command_palette.dart';
-import 'package:pocket_rig/ui/desktop_shell.dart' show panelShows;
+import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
+import 'package:pocket_rig/ui/desktop_shell.dart' show panelShows, seatPanelKey;
+import 'package:pocket_rig/ui/loose_agent_screen.dart' show LooseAgentScreen;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 
 import 'desktop_test.dart' show pumpDesktop;
@@ -42,6 +46,32 @@ bool _visible(WidgetTester tester, String label) {
   final list = tester.getRect(_in(find.byType(ListView)));
   final r = tester.getRect(f);
   return r.top >= list.top - 0.5 && r.bottom <= list.bottom + 0.5;
+}
+
+const _root = '/Users/me/code/app';
+
+/// SSH answers: the project resolves to [root], its listing is [listing]; the rest as the fixtures. Returns the commands run.
+Future<List<String>> _fakeFiles(String listing, {String root = _root}) async {
+  final cmds = <String>[];
+  SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+        cmds.add(cmd);
+        if (cmd.endsWith('&& pwd')) return '$root\n';
+        if (cmd.contains('ls-files')) return listing;
+        return fakeShell(cmd);
+      });
+  addTearDown(() => SshExec.debugConnect = null);
+  return cmds;
+}
+
+/// ⌘K with the panel showing [shown]; lets the files load.
+Future<void> _openShown(WidgetTester tester, String shown) async {
+  panelShows.value = shown;
+  addTearDown(() => panelShows.value = null);
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
@@ -123,6 +153,12 @@ void main() {
     expect(ran, ['two']);
 
     ran = await _open(tester, ['one', 'two']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await tester.pumpAndSettle();
+    expect(ran, ['two'], reason: 'the keypad Enter runs it too');
+
+    ran = await _open(tester, ['one', 'two']);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(_palette, findsNothing);
@@ -162,6 +198,81 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(ran, ['line 99']);
+  });
+
+  testWidgets('after typing, the selected line is in view (r1\'s probe); so is the kept one when files arrive', (tester) async {
+    final files = Completer<List<PaletteCommand>>();
+    final ran = await _open(tester, [for (var i = 0; i < 100; i++) 'line $i'], files: files.future);
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.pump();
+    expect(_visible(tester, 'line 60'), isTrue);
+    await tester.enterText(_in(find.byType(TextField)), 'line');
+    await tester.pumpAndSettle();
+    expect(_visible(tester, 'line 0'), isTrue, reason: 'the selection went to the first line, and the list with it');
+
+    // Select a line far down, then files that rank above it arrive: it stays selected and in view.
+    await tester.enterText(_in(find.byType(TextField)), 'ine');
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.pump();
+    expect(_visible(tester, 'line 60'), isTrue);
+    files.complete([
+      for (var i = 0; i < 50; i++) PaletteCommand('File', 'ine-$i', Icons.description_outlined, _noop, detail: 'ine-$i'),
+    ]);
+    await tester.pumpAndSettle();
+    final row = tester.widget(find.ancestor(
+        of: _in(find.text('line 60')),
+        matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('palette line '))));
+    expect(row.key, const ValueKey('palette line 110'), reason: 'the 50 files rank above: the kept line moved down');
+    expect(_visible(tester, 'line 60'), isTrue, reason: 'the kept selection was brought back into view');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(ran, ['line 60']);
+  });
+
+  testWidgets('one hardware Enter runs once, even if the field also submits; the screen below stays', (tester) async {
+    final ran = await _open(tester, ['one', 'two']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.testTextInput.receiveAction(TextInputAction.done); // what the IME would add, were the key not handled
+    await tester.pumpAndSettle();
+    expect(ran, ['one']);
+    expect(find.text('open'), findsOneWidget, reason: 'the page under the palette was not popped too');
+  });
+
+  testWidgets('Ctrl-N keeps the selection in view too', (tester) async {
+    final ran = await _open(tester, [for (var i = 0; i < 100; i++) 'line $i']);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    for (var i = 0; i < 50; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(_visible(tester, 'line 50'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(ran, ['line 50']);
+  });
+
+  testWidgets('files finishing after the palette closed change nothing', (tester) async {
+    final files = Completer<List<PaletteCommand>>();
+    final failed = Completer<List<PaletteCommand>>();
+    final ran = await _open(tester, ['Inbox'], files: files.future);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    files.complete([const PaletteCommand('File', 'late.md', Icons.description_outlined, _noop)]);
+    await tester.pumpAndSettle();
+    await _open(tester, ['Inbox'], files: failed.future);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    failed.completeError(Exception('late failure'));
+    await tester.pumpAndSettle();
+    expect(_palette, findsNothing);
+    expect(ran, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a mouse resting over the list doesn\'t take the keyboard\'s selection; moving it does', (tester) async {
@@ -226,7 +337,9 @@ void main() {
     await tester.enterText(_in(find.byType(TextField)), 'lead conveyor');
     await tester.pumpAndSettle();
     expect(_line(tester, 0), 'lead');
-    expect(_in(find.textContaining('conveyor ·')), findsWidgets, reason: 'detail is rig · project (· host)');
+    expect(store.hosts.length, greaterThan(1));
+    expect(_in(find.textContaining(RegExp('conveyor · .+ · ${RegExp.escape(store.active!.name)}\$'))), findsWidgets,
+        reason: 'detail is rig · project · host, with several hosts');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -236,32 +349,149 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the shown rig\'s project files are lines; one opens read-only', (tester) async {
+  testWidgets('an Agent line opens that agent in the panel, as its sidebar row does', (tester) async {
     final store = await installFakes();
-    final cmds = <String>[];
-    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
-          cmds.add(cmd);
-          if (cmd.contains('git ls-files')) return 'src/rig/router.ts\nREADME.md\n';
-          return fakeShell(cmd);
-        });
-    addTearDown(() => SshExec.debugConnect = null);
+    showLoose = true;
     await pumpDesktop(tester, store);
-    panelShows.value = 'rig:r-conveyor';
-    addTearDown(() => panelShows.value = null);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(cmds.where((c) => c.contains('git ls-files')), hasLength(1), reason: 'listed once, on open');
-    await tester.enterText(_in(find.byType(TextField)), 'readme');
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final loose = fleet.feedFor(store.active!).projects.expand((p) => p.loose).first;
+    await _openShown(tester, 'none');
+    await tester.enterText(_in(find.byType(TextField)), loose.name);
     await tester.pumpAndSettle();
-    expect(_line(tester, 0), 'README.md');
+    expect(_line(tester, 0), loose.name);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(ArtifactViewer), findsOneWidget);
-    expect((tester.widget<ArtifactViewer>(find.byType(ArtifactViewer))).path, endsWith('/README.md'));
+    final route = ModalRoute.of(tester.element(find.byWidgetPredicate((w) =>
+        (w is ChatScreen && w.loose?.name == loose.name) || (w is LooseAgentScreen && w.agent.name == loose.name))));
+    expect(route?.isCurrent, isTrue, reason: 'the agent\'s screen is on top');
+    expect(find.text('Add project folder'), findsWidgets, reason: 'in the content panel: the sidebar stays');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a Session line of a host that isn\'t active makes it active and opens there', (tester) async {
+    final store = await installFakes();
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await store.select(macbook.id);
+    await tester.pump(const Duration(seconds: 1));
+    expect(store.active!.id, macbook.id);
+    await _openShown(tester, 'none');
+    await tester.enterText(_in(find.byType(TextField)), 'lead conveyor homelab');
+    await tester.pumpAndSettle();
+    expect(_line(tester, 0), 'lead');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(store.active!.id, homelab.id, reason: 'the seat\'s host became the active one');
+    expect(find.byType(TilesScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the shown rig\'s project files are lines, special names intact; one opens read-only at its real path, '
+      'a changed one its diff, and gh is never asked', (tester) async {
+    final store = await installFakes();
+    final cmds = await _fakeFiles(
+        'README.md\u0000src/rig/router.ts\u0000café.md\u0000a "quoted"\tname.txt\u0000line\nbreak.md\u0000');
+    await pumpDesktop(tester, store);
+    await _openShown(tester, 'rig:r-conveyor');
+    expect(cmds.where((c) => c.contains('git ls-files -z')), hasLength(1), reason: 'listed once, on open, NUL-separated');
+    expect(cmds.where((c) => c.contains('gh pr view') || c.contains('pocketrig-status')), isEmpty,
+        reason: 'opening the palette reads no git status and asks gh nothing');
+    for (final name in ['café.md', 'a "quoted"\tname.txt', 'line\nbreak.md']) {
+      await tester.enterText(_in(find.byType(TextField)), name.substring(0, 3));
+      await tester.pumpAndSettle();
+      expect(_in(find.text(name)), findsOneWidget, reason: 'the name as it is: $name');
+    }
+
+    await tester.enterText(_in(find.byType(TextField)), 'quoted');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<ArtifactViewer>(find.byType(ArtifactViewer)).path, '$_root/a "quoted"\tname.txt',
+        reason: 'under the resolved project folder, not the login folder');
+
+    await _openShown(tester, 'rig:r-conveyor');
+    await tester.enterText(_in(find.byType(TextField)), 'router');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final diff = tester.widget<DiffScreen>(find.byType(DiffScreen));
+    expect((diff.root, diff.path), (_root, 'src/rig/router.ts'), reason: 'git status has it changed: its diff');
+    expect(cmds.where((c) => c.contains('pocketrig-status')), hasLength(2), reason: 'status read once per pick');
+    expect(cmds.where((c) => c.contains('gh pr view')), isEmpty, reason: 'and without gh');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('files come from the project the panel shows: a project, a rig\'s seat, or an agent outside a rig', (tester) async {
+    final store = await installFakes();
+    showLoose = true;
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final projects = fleet.feedFor(store.active!).projects;
+    final conveyor = projects.firstWhere((p) => p.rigs.any((r) => r.rig.id == 'r-conveyor'));
+    final looseHome = projects.firstWhere((p) => p.loose.isNotEmpty);
+    for (final (shown, path) in [
+      ('project:${conveyor.path}', conveyor.path),
+      (seatPanelKey(seatFromFixture('r-conveyor', 'lead')), conveyor.path),
+      (seatPanelKey(looseHome.loose.first.toSeat()), looseHome.path),
+    ]) {
+      final cmds = await _fakeFiles('notes-for-scope.md\u0000');
+      await _openShown(tester, shown);
+      final resolves = cmds.where((c) => c.endsWith('&& pwd')).toList();
+      expect(resolves, hasLength(1), reason: shown);
+      expect(resolves.single, contains(path), reason: '$shown lists $path');
+      await tester.enterText(_in(find.byType(TextField)), 'notes-for-scope');
+      await tester.pumpAndSettle();
+      expect(_line(tester, 0), 'notes-for-scope.md', reason: shown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a project with no files says so', (tester) async {
+    final store = await installFakes();
+    await _fakeFiles('');
+    await pumpDesktop(tester, store);
+    await _openShown(tester, 'rig:r-conveyor');
+    expect(_in(find.text('No files listed in this project.')), findsOneWidget);
+    expect(_in(find.text('Loading files…')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a missing project folder says so, and lists nothing from the login folder', (tester) async {
+    final store = await installFakes();
+    final cmds = await _fakeFiles('notes.txt\u0000', root: '');
+    await pumpDesktop(tester, store);
+    await _openShown(tester, 'rig:r-conveyor');
+    expect(_in(find.textContaining('Files not listed: the folder')), findsOneWidget);
+    expect(_in(find.textContaining('is missing')), findsOneWidget);
+    expect(_in(find.text('notes.txt')), findsNothing);
+    expect(cmds.where((c) => c.contains('ls-files')), isEmpty, reason: 'no listing ran');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a failed git ls-files says so instead of "no files"', (tester) async {
+    final store = await installFakes();
+    await _fakeFiles('@@pocketrig-list-failed\n');
+    await pumpDesktop(tester, store);
+    await _openShown(tester, 'rig:r-conveyor');
+    expect(_in(find.text('Files not listed: git ls-files failed.')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

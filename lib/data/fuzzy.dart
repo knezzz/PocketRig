@@ -9,6 +9,22 @@ int _lower(int c) {
 
 final _folded = <int, int>{};
 
+/// U+00C0–U+017F as their base letter: c for č and ć, s for š, d for đ (which has no decomposition); '.' keeps the
+/// letter (æ, ß, œ). shortcut: Latin-1 and Latin Extended-A only; add U+1E00 on (Vietnamese) when someone needs it.
+const _bases = 'aaaaaa.ceeeeiiiidnooooo.ouuuuy..aaaaaa.ceeeeiiiidnooooo.ouuuuy.y'
+    'aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiii..jjkk.llllllllllnnnnnnn..oooooo..rrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs';
+
+/// What a code unit matches as: its lower case, accent dropped, so c, č, Č and ć all match one another. For comparing
+/// only; word starts read the text as it is.
+int _key(int c) {
+  if (c < 128) return c >= 65 && c <= 90 ? c + 32 : c;
+  if (c >= 0xC0 && c < 0x180) {
+    final b = _bases.codeUnitAt(c - 0xC0);
+    if (b != 0x2E) return b;
+  }
+  return _lower(c);
+}
+
 /// A letter or digit: ASCII ones, and any other character with an upper and a lower case (č, É, Ж), so a letter after
 /// 'č' doesn't start a word. Caseless scripts count as separators.
 bool _alnum(int c) {
@@ -26,7 +42,7 @@ var _a = Int32List(64), _b = Int32List(64);
 const _hit = 1, _wordStart = 8, _run = 8, _gap = 1;
 
 /// How well [query] fuzzily matches [text]: null unless the query's characters all appear in it in order (case
-/// ignored); higher when they run together and start words (after a separator, or a camelCase hump).
+/// and accents ignored); higher when they run together and start words (after a separator, or a camelCase hump).
 /// Runs on every palette line per keystroke, so a miss is found with a plain scan before any scoring.
 int? fuzzyScore(String query, String text) {
   final m = query.length, n = text.length;
@@ -34,7 +50,7 @@ int? fuzzyScore(String query, String text) {
   if (m > n) return null;
   var k = 0;
   for (var j = 0; j < n && k < m; j++) {
-    if (_lower(text.codeUnitAt(j)) == _lower(query.codeUnitAt(k))) k++;
+    if (_key(text.codeUnitAt(j)) == _key(query.codeUnitAt(k))) k++;
   }
   if (k < m) return null;
 
@@ -53,13 +69,13 @@ int? fuzzyScore(String query, String text) {
   }
   var best = _a, next = _b;
   for (var i = 0; i < m; i++) {
-    final c = _lower(query.codeUnitAt(i));
+    final c = _key(query.codeUnitAt(i));
     var before = _none; // the best of best[0 .. j-2]
     for (var j = 0; j < n; j++) {
       if (i > 0 && j >= 2 && best[j - 2] > before) before = best[j - 2];
       next[j] = _none;
       // Query letter i needs i letters before it and m-i-1 after.
-      if (j < i || j > n - m + i || _lower(text.codeUnitAt(j)) != c) continue;
+      if (j < i || j > n - m + i || _key(text.codeUnitAt(j)) != c) continue;
       final hit = _hit + (startsWord(j) ? _wordStart : 0);
       if (i == 0) {
         next[j] = hit - (j > 0 ? 1 : 0);

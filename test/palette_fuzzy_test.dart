@@ -102,8 +102,18 @@ void main() {
       expect(fuzzyScore('É', 'éclair.md'), isNotNull);
       expect(fuzzyScore('šaša čović', 'Šaša Čović'), isNotNull);
       expect(fuzzyScore('ŽĆ', 'žele_ćup'), isNotNull);
-      expect(fuzzyScore('sasa', 'Šaša'), isNull, reason: 'case, not accents: s is not š');
       expect(fuzzyScore('vb', 'v2Beta')!, greaterThan(fuzzyScore('vb', 'v2beta')!));
+    });
+
+    test('accents are ignored both ways: c finds č and ć, s š, z ž, d đ, e é; č finds c', () {
+      expect(fuzzyScore('sasa', 'Šaša'), isNotNull);
+      for (final (q, t) in [('c', 'č'), ('c', 'ć'), ('s', 'š'), ('z', 'ž'), ('d', 'đ'), ('e', 'é'), ('C', 'Č'), ('D', 'Đ')]) {
+        expect(fuzzyScore(q, 'x${t}x'), isNotNull, reason: '$q finds $t');
+        expect(fuzzyScore(t, 'x${q}x'), isNotNull, reason: '$t finds $q');
+      }
+      expect(fuzzyScore('cevapcici', 'Ćevapčići.md'), isNotNull);
+      expect(fuzzyScore('ćup', 'žele_ćup'), fuzzyScore('cup', 'zele_cup'), reason: 'same score as the plain spelling');
+      expect(fuzzyScore('ka', 'kozmetička'), fuzzyScore('ka', 'kozmetika'), reason: 'folding adds no word start after č');
     });
 
     test('a letter after a non-ASCII letter is mid-word; a case change after one still starts a word', () {

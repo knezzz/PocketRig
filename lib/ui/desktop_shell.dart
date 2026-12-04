@@ -14,7 +14,7 @@ import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
 import 'progress_bar.dart' show ContextBar;
-import 'command_palette.dart' show paletteCommands, showCommandPalette;
+import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
 import 'host_actions.dart' show hostActionRows;
 import 'hosts/host_editor.dart' show HostEditor;
@@ -107,6 +107,13 @@ bool _inRig(String panel, String rigId) => panel == 'rig:$rigId' || panel.starts
 String worktreePanelKey(String project, String name) => 'worktree:$project/$name';
 
 String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.logicalId}';
+
+/// How the sidebar (and the palette) opens a rig's seat: an agent with a tile opens enlarged in its rig's tiles
+/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen.
+void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig) =>
+    TilesScreen.tiled(s) && !opensAsChat(s)
+        ? openRig(enlarge: s.logicalId)
+        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rigName, s)));
 
 /// The detail pane while a wide desktop window shows one, cleared for a new
 /// screen; null otherwise. For openers outside any list (alerts, the banner).
@@ -224,13 +231,24 @@ class _AppShellState extends State<AppShell> {
     // The commands are built and run with the content pane's context: screens they open land in the panel (the
     // sidebar stays), as from a row's ⋯, not on the root navigator.
     final pane = _detail.currentContext ?? context;
+    final active = AppScope.read(context).active;
+    final project = active == null ? null : shownProjectPath(active);
     showCommandPalette(
         context,
         paletteCommands(pane,
             onInbox: _openInbox,
             onSettings: _openSettings,
             onProject: _pick,
-            onRig: (host, project, r) => _openRig(host, project.path, project.name, r)));
+            onRig: (host, project, r) => _openRig(host, project.path, project.name, r),
+            onSeat: (host, project, r, s) {
+              useHost(context, host);
+              openSeat(pane, r.rig.name, s, ({enlarge}) => _openRig(host, project.path, project.name, r, enlarge: enlarge));
+            },
+            onLoose: (host, project, a) {
+              useHost(context, host);
+              openLooseAgent(detailNavigator(pane), a, project.rigs);
+            }),
+        files: project == null ? null : projectFileCommands(pane, active!, project));
   }
 
   /// A project of [host]: the screens below read the active host, so it becomes the active one.
@@ -1039,9 +1057,7 @@ class _ProjectGroup extends StatelessWidget {
         onTiles: () => onRig(r),
         // An agent with a tile opens enlarged in the tiles, as a double click there does, unless the setting is Chat
         // (then its chat); a shell its screen.
-        onSeat: (s) => TilesScreen.tiled(s) && !opensAsChat(s)
-            ? onRig(r, enlarge: s.logicalId)
-            : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(r.rig.name, s))));
+        onSeat: (s) => openSeat(context, r.rig.name, s, ({enlarge}) => onRig(r, enlarge: enlarge)));
     final rows = <Widget>[
       for (final r in showRigs) rig(r),
       // Agents outside a rig, level with the rigs.

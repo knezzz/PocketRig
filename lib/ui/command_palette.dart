@@ -1,4 +1,8 @@
+import 'dart:async' show TimeoutException;
+import 'dart:io' show SocketException;
 import 'dart:math' show max, min;
+
+import 'package:dartssh2/dartssh2.dart' show SSHAuthError, SSHSocketError;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../data/fleet.dart';
 import '../data/fuzzy.dart';
 import '../data/git_status.dart' show GitStatus;
+import '../ssh/host_keys.dart' show HostKeyChangedException;
 import '../ssh/ssh_exec.dart';
 import '../data/projects.dart' show shQuote;
 import 'project_files.dart' show openProjectFile;
@@ -173,6 +178,16 @@ class FileListFailed implements Exception {
   String toString() => why;
 }
 
+/// What an SSH failure says in the palette: what happened, in a sentence, for the kinds that are told apart by type.
+/// A changed host key is named: it is a security question with its own fix (trust the key in Hosts), not an outage.
+String sshFailureLine(String host, Object e) => switch (e) {
+      HostKeyChangedException() => "Files not listed: $host's SSH host key changed.",
+      SSHAuthError() => 'Files not listed: $host refused the SSH login.',
+      TimeoutException() => "Files not listed: $host didn't answer over SSH in time.",
+      SocketException() || SSHSocketError() => "Files not listed: couldn't reach $host over SSH.",
+      _ => 'Files not listed: SSH to $host failed.',
+    };
+
 /// The files of project [path] on [host] as palette lines: `git ls-files`, or a bounded `find` outside git. Names
 /// come NUL-separated, so quotes, tabs, newlines and non-ASCII arrive as they are. Each opens as from the project's
 /// Files list (its diff when changed); git status is read only then, without gh.
@@ -195,7 +210,7 @@ Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, S
   } catch (e) {
     // The person gets a sentence; the exception's own text ("SocketException: …") goes to the log.
     debugPrint('palette files of $path on ${host.name}: $e');
-    throw FileListFailed("Files not listed: couldn't reach ${host.name} over SSH.");
+    throw FileListFailed(sshFailureLine(host.name, e));
   }
   final (root, out) = listing;
   final names = out.split('\u0000');
@@ -429,11 +444,15 @@ class _PaletteState extends State<_Palette> {
                                   borderRadius: BorderRadius.circular(kRadius)),
                               // Label, its muted detail, then the group flush right: the label takes its own width (up to
                               // a cap, then ellipsis), the detail the rest, so every line's group lands on one edge.
-                              child: Row(children: [
+                              // The label and the group are capped by the line's width (so they fit at the 380 px
+                              // minimum window too) and the detail takes what is left: never Flexible beside
+                              // Expanded, which splits the space and strands the group mid-row.
+                              child: LayoutBuilder(
+                               builder: (context, box) => Row(children: [
                                 Icon(c.icon, size: 16, color: c.danger ? k.removed : k.muted),
                                 const SizedBox(width: 10),
                                 ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: _labelMaxW),
+                                  constraints: BoxConstraints(maxWidth: min(_labelMaxW, box.maxWidth * 0.45)),
                                   child: Text(c.label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -445,8 +464,13 @@ class _PaletteState extends State<_Palette> {
                                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted)),
                                 ),
                                 const SizedBox(width: 10),
-                                Text(c.group, style: TextStyle(fontSize: 12, color: k.muted)),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.3),
+                                  child: Text(c.group,
+                                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted)),
+                                ),
                               ]),
+                              ),
                             ),
                           ),
                         ),

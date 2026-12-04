@@ -8,8 +8,16 @@ int _lower(int c) {
 }
 
 final _folded = <int, int>{};
-bool _asciiAlnum(int c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
-bool _asciiUpper(int c) => c >= 65 && c <= 90;
+
+/// A letter or digit: ASCII ones, and any other character with an upper and a lower case (č, É, Ж), so a letter after
+/// 'č' doesn't start a word. Caseless scripts count as separators.
+bool _alnum(int c) {
+  if (c < 128) return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+  return _cased[c] ??= String.fromCharCode(c).toLowerCase() != String.fromCharCode(c).toUpperCase();
+}
+
+final _cased = <int, bool>{};
+bool _upper(int c) => _lower(c) != c;
 
 const _none = -1 << 30;
 
@@ -30,12 +38,12 @@ int? fuzzyScore(String query, String text) {
   }
   if (k < m) return null;
 
-  // A word starts the text, follows anything but an ASCII letter or digit, or is an upper-case letter after a lower-case
-  // one or a digit (camelCase, v2Beta).
+  // A word starts the text, follows a separator (anything but a letter or digit), or is an upper-case letter after a
+  // lower-case one or a digit (camelCase, v2Beta, čokoladaŠuma).
   bool startsWord(int j) {
     if (j == 0) return true;
-    final before = text.codeUnitAt(j - 1), c = text.codeUnitAt(j);
-    return !_asciiAlnum(before) || (_lower(c) != c && !_asciiUpper(before));
+    final before = text.codeUnitAt(j - 1);
+    return !_alnum(before) || (_upper(text.codeUnitAt(j)) && !_upper(before));
   }
 
   // best[j]: the best score with the query so far ending on text[j].

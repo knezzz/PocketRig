@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io' show SocketException;
 import 'dart:math' show max, min;
 
+import 'package:dartssh2/dartssh2.dart' show SSHAuthFailError, SSHSocketError;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/fuzzy.dart';
+import 'package:pocket_rig/ssh/host_keys.dart' show HostKeyChangedException;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer;
 import 'package:pocket_rig/ui/chat/diff_view.dart' show DiffScreen;
@@ -103,6 +105,14 @@ void main() {
       expect(fuzzyScore('vb', 'v2Beta')!, greaterThan(fuzzyScore('vb', 'v2beta')!));
     });
 
+    test('a letter after a non-ASCII letter is mid-word; a case change after one still starts a word', () {
+      expect(fuzzyScore('ka', 'kozmetička'), fuzzyScore('ka', 'kozmetika'), reason: 'the a after č is not a word start');
+      expect(fuzzyScore('o', 'Čokolada'), fuzzyScore('o', 'Xokolada'));
+      expect(fuzzyScore('š', 'čokoladaŠuma')!, greaterThan(fuzzyScore('š', 'čokoladašuma')!), reason: 'Š after a is a hump');
+      expect(fuzzyScore('a', 'ČA')!, fuzzyScore('a', 'XA')!, reason: 'upper after upper is not a hump');
+      expect(fuzzyScore('b', 'ž-b')!, greaterThan(fuzzyScore('b', 'žxb')!), reason: 'separators still separate');
+    });
+
     test('the best alignment wins, not the first one found', () {
       // A greedy match takes the 'c' of 'conveyor'; the best one takes 'chat' as a run.
       expect(fuzzyScore('chat', 'conveyor-chat'), fuzzyScore('chat', 'x-chat'), reason: 'the c of conveyor is skipped');
@@ -147,6 +157,52 @@ void main() {
     expect(edges.single, closeTo(right - 12, 0.5), reason: 'flush right, at the line\'s 12 px inset');
   });
 
+  testWidgets('at the 380 px minimum window a long label and a long group shrink, and every tag stays flush right',
+      (tester) async {
+    tester.view.physicalSize = const Size(380, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final files = Completer<List<PaletteCommand>>();
+    await _open(tester, ['a long label that runs well past what a 380 px window can hold on one line', 'Inbox'],
+        files: files.future);
+    files.complete([
+      const PaletteCommand('Project · pocket-rig-monorepo-tools-and-friends', 'Rename…', Icons.abc, _noop),
+      const PaletteCommand('Session', 'another long seat name for a narrow window', Icons.abc, _noop,
+          detail: 'conveyor · app · homelab'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'no RenderFlex overflow');
+    final right = tester.getRect(_in(find.byType(ListView))).right;
+    final edges = {
+      for (final g in ['Go to', 'Project · pocket-rig-monorepo-tools-and-friends', 'Session'])
+        for (final e in _in(find.text(g)).evaluate()) tester.getRect(find.byWidget(e.widget)).right,
+    };
+    expect(edges, hasLength(1), reason: '$edges');
+    expect(edges.single, closeTo(right - 12, 0.5));
+  });
+
+  test('SSH failures read as sentences; a changed host key is named; no exception text', () {
+    final lines = {
+      for (final e in <Object>[
+        HostKeyChangedException(homelab, 'ssh-ed25519', 'SHA256:new'),
+        SSHAuthFailError('All authentication methods failed'),
+        TimeoutException('connect'),
+        const SocketException('Connection refused'),
+        SSHSocketError('reset'),
+        StateError('odd'),
+      ])
+        e.runtimeType.toString(): sshFailureLine('homelab', e),
+    };
+    expect(lines, {
+      'HostKeyChangedException': "Files not listed: homelab's SSH host key changed.",
+      'SSHAuthFailError': 'Files not listed: homelab refused the SSH login.',
+      'TimeoutException': "Files not listed: homelab didn't answer over SSH in time.",
+      'SocketException': "Files not listed: couldn't reach homelab over SSH.",
+      'SSHSocketError': "Files not listed: couldn't reach homelab over SSH.",
+      'StateError': 'Files not listed: SSH to homelab failed.',
+    });
+  });
+
   testWidgets('with no match, "Nothing matches." shows above the files note, both left-aligned', (tester) async {
     final files = Completer<List<PaletteCommand>>();
     await _open(tester, ['Inbox'], files: files.future);
@@ -171,9 +227,11 @@ void main() {
       return (max(x, y) + 0.05) / (min(x, y) + 0.05);
     }
 
-    for (final k in [Tokens.light, Tokens.dark]) {
-      expect(contrast(selectionFill(k), k.surface), greaterThanOrEqualTo(1.2), reason: '$k');
-      expect(contrast(selectionFill(k), k.ink), greaterThanOrEqualTo(4.5), reason: 'the label stays readable on it');
+    // Floors just under what the selection gives (light E3E3E4 on FAFAFA 1.229, dark 434952 on 2E343E 1.380); design's
+    // pixel samples of the live build are the real check.
+    for (final (k, floor) in [(Tokens.light, 1.22), (Tokens.dark, 1.37)]) {
+      expect(contrast(selectionFill(k), k.surface), greaterThanOrEqualTo(floor), reason: '$k');
+      expect(contrast(selectionFill(k), k.ink), greaterThanOrEqualTo(6.5), reason: 'the label stays readable on it');
     }
     expect(contrast(Tokens.dark.fill, Tokens.dark.surface), lessThan(1.05), reason: 'why: the old fill vanished in dark');
   });

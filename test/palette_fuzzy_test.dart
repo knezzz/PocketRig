@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
+import 'dart:math' show max, min;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import 'package:pocket_rig/ui/command_palette.dart';
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/desktop_shell.dart' show panelShows, seatPanelKey;
 import 'package:pocket_rig/ui/loose_agent_screen.dart' show LooseAgentScreen;
+import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 
 import 'desktop_test.dart' show pumpDesktop;
@@ -91,6 +94,15 @@ void main() {
       expect(fuzzyScore('cs', 'chatScreen')!, greaterThan(fuzzyScore('cs', 'chatscreen')!), reason: 'camelCase starts a word');
     });
 
+    test('case folds beyond ASCII (É/é, Č/č, Š/š, Ž/ž, Ć/ć), and an upper-case letter after a digit starts a word', () {
+      expect(fuzzyScore('é', 'Éclair.md'), isNotNull);
+      expect(fuzzyScore('É', 'éclair.md'), isNotNull);
+      expect(fuzzyScore('šaša čović', 'Šaša Čović'), isNotNull);
+      expect(fuzzyScore('ŽĆ', 'žele_ćup'), isNotNull);
+      expect(fuzzyScore('sasa', 'Šaša'), isNull, reason: 'case, not accents: s is not š');
+      expect(fuzzyScore('vb', 'v2Beta')!, greaterThan(fuzzyScore('vb', 'v2beta')!));
+    });
+
     test('the best alignment wins, not the first one found', () {
       // A greedy match takes the 'c' of 'conveyor'; the best one takes 'chat' as a run.
       expect(fuzzyScore('chat', 'conveyor-chat'), fuzzyScore('chat', 'x-chat'), reason: 'the c of conveyor is skipped');
@@ -114,6 +126,67 @@ void main() {
     test('every word has to match somewhere', () {
       expect(paletteRank([a, b, c], 'lead conveyor'), [b]);
     });
+  });
+
+  testWidgets('every line\'s group sits on the same right edge, whatever the label and detail', (tester) async {
+    final files = Completer<List<PaletteCommand>>();
+    await _open(tester, ['Inbox', 'a much longer label that will need its ellipsis before the end of the line', 'x'],
+        files: files.future);
+    files.complete([
+      const PaletteCommand('File', 'r.ts', Icons.description_outlined, _noop, detail: 'src/r.ts'),
+      const PaletteCommand('Session', 'lead', Icons.abc, _noop,
+          detail: 'a detail long enough to be cut off well before it reaches the group at the end'),
+    ]);
+    await tester.pumpAndSettle();
+    final right = tester.getRect(_in(find.byType(ListView))).right;
+    final edges = {
+      for (final g in ['Go to', 'File', 'Session'])
+        for (final e in _in(find.text(g)).evaluate()) tester.getRect(find.byWidget(e.widget)).right,
+    };
+    expect(edges, hasLength(1), reason: 'one right edge for every group tag: $edges');
+    expect(edges.single, closeTo(right - 12, 0.5), reason: 'flush right, at the line\'s 12 px inset');
+  });
+
+  testWidgets('with no match, "Nothing matches." shows above the files note, both left-aligned', (tester) async {
+    final files = Completer<List<PaletteCommand>>();
+    await _open(tester, ['Inbox'], files: files.future);
+    await tester.enterText(_in(find.byType(TextField)), 'zzzq');
+    await tester.pumpAndSettle();
+    final nothing = _in(find.text('Nothing matches.')), loading = _in(find.text('Loading files…'));
+    expect(nothing, findsOneWidget);
+    expect(loading, findsOneWidget);
+    expect(tester.getRect(nothing).top, lessThan(tester.getRect(loading).top));
+    final left = tester.getRect(_palette).left;
+    expect(tester.getRect(nothing).left, closeTo(left + 12, 0.5));
+    expect(tester.getRect(loading).left, closeTo(left + 12, 0.5));
+    files.completeError(Exception('raw'));
+    await tester.pumpAndSettle();
+    expect(_in(find.text('Nothing matches.')), findsOneWidget);
+    expect(_in(find.text('Files not listed: something went wrong.')), findsOneWidget, reason: 'no raw error text');
+  });
+
+  testWidgets('the selected line reads in light and dark: its fill stands off the surface', (tester) async {
+    double contrast(Color a, Color b) {
+      final (x, y) = (a.computeLuminance(), b.computeLuminance());
+      return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+    }
+
+    for (final k in [Tokens.light, Tokens.dark]) {
+      expect(contrast(selectionFill(k), k.surface), greaterThanOrEqualTo(1.2), reason: '$k');
+      expect(contrast(selectionFill(k), k.ink), greaterThanOrEqualTo(4.5), reason: 'the label stays readable on it');
+    }
+    expect(contrast(Tokens.dark.fill, Tokens.dark.surface), lessThan(1.05), reason: 'why: the old fill vanished in dark');
+  });
+
+  testWidgets('the field stays put while the list shrinks', (tester) async {
+    await _open(tester, [for (var i = 0; i < 30; i++) 'line $i']);
+    final before = tester.getRect(_in(find.byType(TextField))).top;
+    await tester.enterText(_in(find.byType(TextField)), 'line 7');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_in(find.byType(TextField))).top, before);
+    await tester.enterText(_in(find.byType(TextField)), 'zzzq');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_in(find.byType(TextField))).top, before);
   });
 
   testWidgets('a fuzzy query ranks the expected line first', (tester) async {
@@ -311,7 +384,7 @@ void main() {
     await _open(tester, ['Inbox'], files: failed.future);
     failed.completeError(Exception('connection refused'));
     await tester.pumpAndSettle();
-    expect(_in(find.textContaining('Files not listed: SSH failed')), findsOneWidget);
+    expect(_in(find.text('Files not listed: something went wrong.')), findsOneWidget);
   });
 
   testWidgets('every agent is a Session or Agent line, and picking one opens it as the sidebar does', (tester) async {
@@ -482,6 +555,18 @@ void main() {
     expect(_in(find.textContaining('is missing')), findsOneWidget);
     expect(_in(find.text('notes.txt')), findsNothing);
     expect(cmds.where((c) => c.contains('ls-files')), isEmpty, reason: 'no listing ran');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('an SSH failure is a plain sentence naming the host, without the exception\'s text', (tester) async {
+    final store = await installFakes();
+    SshExec.debugConnect = (h) async => throw const SocketException('Connection refused');
+    addTearDown(() => SshExec.debugConnect = null);
+    await pumpDesktop(tester, store);
+    await _openShown(tester, 'rig:r-conveyor');
+    expect(_in(find.text("Files not listed: couldn't reach ${store.active!.name} over SSH.")), findsOneWidget);
+    expect(_in(find.textContaining('SocketException')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

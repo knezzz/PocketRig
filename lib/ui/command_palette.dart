@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,7 +177,9 @@ class FileListFailed implements Exception {
 /// come NUL-separated, so quotes, tabs, newlines and non-ASCII arrive as they are. Each opens as from the project's
 /// Files list (its diff when changed); git status is read only then, without gh.
 Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, String path) async {
-  final (root, out) = await SshExec.use(host, (ssh) async {
+  final (String, String) listing;
+  try {
+    listing = await SshExec.use(host, (ssh) async {
     final root = await ssh.resolve(path);
     // A missing folder resolves to '', and `cd ''` stays in the login folder: that is not the project.
     if (!root.startsWith('/')) throw FileListFailed('Files not listed: the folder $path is missing.');
@@ -187,7 +189,15 @@ Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, S
           'then git ls-files -z || echo $_listFailed; '
           'else find . -maxdepth 6 -type f -not -path "*/.*" -print0 2>/dev/null; fi; } | head -c $_maxListBytes'),
     );
-  });
+    });
+  } on FileListFailed {
+    rethrow;
+  } catch (e) {
+    // The person gets a sentence; the exception's own text ("SocketException: …") goes to the log.
+    debugPrint('palette files of $path on ${host.name}: $e');
+    throw FileListFailed("Files not listed: couldn't reach ${host.name} over SSH.");
+  }
+  final (root, out) = listing;
   final names = out.split('\u0000');
   // The last piece is cut by the byte cap, or the failure line, or the empty string after the last NUL.
   names.removeLast();
@@ -197,7 +207,7 @@ Future<List<PaletteCommand>> projectFileCommands(BuildContext pane, Host host, S
       if (name.isNotEmpty)
         if (name.startsWith('./') ? name.substring(2) : name case final rel)
           PaletteCommand('File', rel.split('/').last, Icons.description_outlined, () async {
-            final git = await SshExec.use(host, (ssh) async => GitStatus.parse(await ssh.run(GitStatus.script(shQuote(root), pr: false))))
+            final git = await SshExec.use(host, (ssh) async => GitStatus.parse(await ssh.runLogin(GitStatus.script(shQuote(root), pr: false))))
                 .timeout(const Duration(seconds: 5))
                 .then<GitStatus?>((g) => g, onError: (_) => null); // no status: read-only, as the Files list without git
             if (pane.mounted) openProjectFile(pane, '$root/$rel', git);
@@ -258,6 +268,12 @@ class _Palette extends StatefulWidget {
 /// One line's height: a fixed extent, so the selection can be scrolled to without building every line.
 const _lineH = 34.0;
 
+/// The widest a label gets (about 60% of a line) before it ellipsizes, so its detail and group keep room.
+const _labelMaxW = 280.0;
+
+/// The palette's selected line: its surface a step toward the ink, seen in light and dark alike.
+Color selectionFill(Tokens k) => Color.lerp(k.surface, k.ink, 0.12)!;
+
 class _PaletteState extends State<_Palette> {
   final _query = TextEditingController();
   final _scroll = ScrollController();
@@ -282,7 +298,7 @@ class _PaletteState extends State<_Palette> {
         _filter(keepAt: true);
       });
     }, onError: (Object e) {
-      if (mounted) setState(() => _note = e is FileListFailed ? '$e' : 'Files not listed: SSH failed ($e).');
+      if (mounted) setState(() => _note = e is FileListFailed ? '$e' : 'Files not listed: something went wrong.');
     });
   }
 
@@ -336,10 +352,20 @@ class _PaletteState extends State<_Palette> {
     final shown = _shown;
     final at = shown.isEmpty ? 0 : _at.clamp(0, shown.length - 1);
     final note = _note;
+    // The selected line: the surface tinted toward the ink, outlined as the sidebar's selected row. k.fill is a shade
+    // off the palette's surface in dark (2F343E on 2E343E), where the keyboard's place couldn't be seen.
+    final selected = selectionFill(k);
+    Widget noteLine(String text) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Align(alignment: Alignment.centerLeft, child: Text(text, style: TextStyle(fontSize: 12, color: k.muted))),
+        );
+    // The top edge stays put as the list grows and shrinks, so the field doesn't move while typing.
+    final window = MediaQuery.sizeOf(context).height, top = window * 0.12;
     return Align(
-      alignment: const Alignment(0, -0.6),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 460),
+      alignment: Alignment.topCenter,
+      child: Container(
+        margin: EdgeInsets.only(top: top),
+        constraints: BoxConstraints(maxWidth: 560, maxHeight: min(460, window - top - 16)),
         child: Material(
           key: const ValueKey('command palette'),
           color: k.surface,
@@ -367,11 +393,7 @@ class _PaletteState extends State<_Palette> {
                 ),
               ),
               Divider(height: 1, color: k.divider),
-              if (shown.isEmpty && note == null)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('Nothing matches.', style: TextStyle(color: k.muted)),
-                ),
+              if (shown.isEmpty) noteLine('Nothing matches.'),
               if (shown.isNotEmpty)
                 Flexible(
                   child: ListView.builder(
@@ -397,12 +419,21 @@ class _PaletteState extends State<_Palette> {
                             hoverColor: Colors.transparent,
                             child: Container(
                               key: ValueKey('palette line $i'),
-                              color: i == at ? k.fill : null,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              // Every line has the 1 px border (clear unless selected), so the selected one's content
+                              // doesn't shift; 4 + 1 + 7 keeps the content at the 12 px inset.
+                              padding: const EdgeInsets.symmetric(horizontal: 7),
+                              decoration: BoxDecoration(
+                                  color: i == at ? selected : null,
+                                  border: Border.all(color: i == at ? k.border : Colors.transparent),
+                                  borderRadius: BorderRadius.circular(kRadius)),
+                              // Label, its muted detail, then the group flush right: the label takes its own width (up to
+                              // a cap, then ellipsis), the detail the rest, so every line's group lands on one edge.
                               child: Row(children: [
                                 Icon(c.icon, size: 16, color: c.danger ? k.removed : k.muted),
                                 const SizedBox(width: 10),
-                                Flexible(
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: _labelMaxW),
                                   child: Text(c.label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -423,11 +454,7 @@ class _PaletteState extends State<_Palette> {
                     },
                   ),
                 ),
-              if (note != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text(note, style: TextStyle(fontSize: 12, color: k.muted)),
-                ),
+              if (note != null) noteLine(note),
             ]),
           ),
         ),

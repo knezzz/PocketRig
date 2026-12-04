@@ -1,11 +1,15 @@
 import 'dart:typed_data';
 
-/// ASCII-only lowering: one code unit in, one out, so indexes into the lowered text stay those of the text
-/// (`toLowerCase` can change a string's length, as 'İ' does).
-int _lower(int c) => c >= 65 && c <= 90 ? c + 32 : c;
-bool _alnum(int c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c > 127;
-bool _upper(int c) => c >= 65 && c <= 90;
-bool _lowerCase(int c) => c >= 97 && c <= 122;
+/// A code unit's lower case, one unit in, one out, so indexes stay those of the text (`toLowerCase` of a whole
+/// string can change its length, as 'İ' does). ASCII inline; others (É, Č, Š, Ž…) once each, then from [_folded].
+int _lower(int c) {
+  if (c < 128) return c >= 65 && c <= 90 ? c + 32 : c;
+  return _folded[c] ??= switch (String.fromCharCode(c).toLowerCase()) { final l when l.length == 1 => l.codeUnitAt(0), _ => c };
+}
+
+final _folded = <int, int>{};
+bool _asciiAlnum(int c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+bool _asciiUpper(int c) => c >= 65 && c <= 90;
 
 const _none = -1 << 30;
 
@@ -26,10 +30,12 @@ int? fuzzyScore(String query, String text) {
   }
   if (k < m) return null;
 
+  // A word starts the text, follows anything but an ASCII letter or digit, or is an upper-case letter after a lower-case
+  // one or a digit (camelCase, v2Beta).
   bool startsWord(int j) {
     if (j == 0) return true;
-    final before = text.codeUnitAt(j - 1);
-    return !_alnum(before) || (_upper(text.codeUnitAt(j)) && _lowerCase(before));
+    final before = text.codeUnitAt(j - 1), c = text.codeUnitAt(j);
+    return !_asciiAlnum(before) || (_lower(c) != c && !_asciiUpper(before));
   }
 
   // best[j]: the best score with the query so far ending on text[j].

@@ -340,7 +340,8 @@ class Seat {
   /// `activityState.activity`: working | idle-at-prompt | unknown.
   final String? activity;
 
-  /// `contextUsage.usedPercentage`, when the daemon knows it.
+  /// How close the seat is to compacting: `contextUsage.compactionUsedPercentage` (OpenRig 0.7.30+, Claude Code 2.1.336+),
+  /// else `usedPercentage`, the share of the full window. The daemon's own context state reads the same.
   final double? contextUsedPercent;
 
   /// attention_required | running | recoverable | detached
@@ -495,7 +496,7 @@ class Seat {
 
   static double? _contextPercent(Object? usage) {
     if (usage is! Map || usage['availability'] == 'unknown') return null;
-    final v = usage['usedPercentage'];
+    final v = usage['compactionUsedPercentage'] ?? usage['usedPercentage'];
     return v is num ? v.toDouble() : null;
   }
 }

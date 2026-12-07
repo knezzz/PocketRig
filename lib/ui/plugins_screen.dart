@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/openrig_client.dart' show OpenRigException;
+import '../data/host_store.dart' show isDesktop;
 import '../data/plugin_install.dart';
 import '../data/plugins.dart';
 import '../main.dart';
@@ -483,7 +484,8 @@ class _PluginPage extends StatelessWidget {
             p.tabs.expand((t) => t.on).any((screen) => pluginTabsFor(host, screen, pluginStore.pluginsOf(host)).length > 1)) ...[
           const SizedBox(height: 8),
           Text(
-              wide
+              // By the device, as the tab bar itself: a narrow Mac window shows the phone's page, and still drags with the mouse.
+              isDesktop
                   ? "To change the order, drag the tab in the screen's tab bar (on a host's page, its row)."
                   : "To move a tab, long-press it in the screen's tab bar and drag (on a host's page, its row).",
               style: TextStyle(fontSize: 12, color: k.muted)),

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore;
+import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/main.dart' show AppScope;
@@ -226,6 +226,20 @@ void main() {
     }
     expect(tester.getRect(find.text('Delete plugin…')).right, lessThanOrEqualTo(880 - 32));
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the tab-order hint goes by the device, not the width: a narrow Mac window still says drag', (tester) async {
+    addTearDown(() => isDesktop = false);
+    for (final mac in [false, true]) {
+      isDesktop = mac;
+      pluginStore.clear();
+      await open(tester); // 500 wide: the plugin's own page
+      await tester.tap(find.text('Alpha').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('long-press it'), mac ? findsNothing : findsOneWidget);
+      expect(find.textContaining('To change the order, drag'), mac ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('a wide window: git install is a button in the header, beside the host switcher', (tester) async {

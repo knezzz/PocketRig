@@ -314,7 +314,11 @@ void main() {
 
     _board('5_plugins', '5 · Plugins', () => const PluginsScreen(), before: plugins);
     _board('5_plugins_page', '5 · Plugins · one plugin', () => const PluginsScreen(), before: plugins, after: caliber);
-    _board('5_plugins_mac', '5 · Plugins · window', () => const PluginsScreen(), before: plugins, width: 1280, height: 760, after: caliber);
+    _board('5_plugins_mac', '5 · Plugins · window', () => const PluginsScreen(), before: () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      plugins();
+    }, width: 1280, height: 760, after: caliber);
     // The Mac: the same sheet as a 520dp dialog (its Location menu is the app's desktop menu: new_sheet_test).
     _board('1d_new_mac', '1d · New, Mac dialog', () {
       isDesktop = true;

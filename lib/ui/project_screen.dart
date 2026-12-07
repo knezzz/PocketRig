@@ -105,6 +105,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   void initState() {
     super.initState();
     busyKeys.addListener(_onBusy);
+    worktreesChanged.addListener(_onWorktreesChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadSpecs();
     });
@@ -118,6 +119,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   @override
   void dispose() {
     busyKeys.removeListener(_onBusy);
+    worktreesChanged.removeListener(_onWorktreesChanged);
     super.dispose();
   }
 
@@ -264,9 +266,12 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
       for (final a in _project?.loose ?? const <LooseAgent>[]) if (here(w, a.cwd)) a.name,
     ];
     final shellNames = [for (final sh in _project?.shells ?? const <ProjectShell>[]) if (here(w, sh.cwd)) host.shellLabel(sh.name)];
+    // The list reloads by [worktreesChanged].
     await deleteWorktree(context, host: host, repo: main.path, w: w, name: w.name, agents: agentNames, shells: shellNames);
-    // Also after a failure: git may have forgotten the worktree anyway, and a stale row only errors again.
-    if (mounted) await load();
+  }
+
+  void _onWorktreesChanged() {
+    if (mounted) _loadSpecs();
   }
 
   /// Clears worktrees whose folder is gone from git's list (`git worktree prune` in the repo): the way out for a missing one, which
@@ -280,7 +285,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
     try {
       ssh = await SshExec.connect(host);
       await ssh.pruneWorktrees(main.path);
-      if (mounted) await load();
+      // load() is only the daemon's feed; git's list comes with the specs.
+      if (mounted) await _loadSpecs();
     } catch (e) {
       if (mounted) toast(context, 'Couldn\'t clear ${w.name}: ${e is OpenRigException ? e.message : e}', kind: ToastKind.problem);
     } finally {

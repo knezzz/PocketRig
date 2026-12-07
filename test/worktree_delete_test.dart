@@ -6,8 +6,9 @@ import 'package:pocket_rig/data/git_status.dart';
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/kit.dart' show Segmented;
+import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/project/worktree_delete.dart';
-import 'package:pocket_rig/ui/project/worktree_screen.dart' show WorktreeScreen;
 
 import 'golden/fixtures.dart';
 
@@ -288,6 +289,50 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final stuck in [false, true]) {
+    testWidgets(
+        'project page: the row leaves once git has dropped the worktree${stuck ? ', and a folder that could not be emptied is said' : ''}',
+        (tester) async {
+      final store = await installFakes();
+      var dropped = false;
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            if (cmd.contains('worktree remove')) {
+              dropped = true;
+              return stuck ? "error: failed to delete 'x': Permission denied\n" : '@@pocketrig-git-ok\n';
+            }
+            if (cmd.contains('rm -rf')) return 'rm: locked/f: Permission denied\nrm: locked: Directory not empty\n';
+            if (cmd.contains('status --porcelain') && !cmd.contains('worktree list')) return '';
+            final out = await fakeShell(cmd);
+            // git's list after the remove: the main checkout only (the first block).
+            return dropped && cmd.contains('worktree list --porcelain') ? out.split('\n\n').first : out;
+          });
+      addTearDown(() => SshExec.debugConnect = null);
+      await tester.binding.setSurfaceSize(const Size(390, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text('Worktrees')));
+      await tester.pumpAndSettle();
+      final rows = find.byTooltip('Worktree actions').evaluate().length;
+      await tester.tap(find.byTooltip('Worktree actions').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete worktree…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(rows, greaterThan(1));
+      expect(find.byTooltip('Worktree actions'), findsOneWidget, reason: 'only the main checkout is left');
+      if (stuck) {
+        expect(find.textContaining('Couldn\'t empty $app/'), findsOneWidget, reason: 'the folder is named');
+        expect(find.textContaining('rm: locked/f: Permission denied'), findsOneWidget);
+        expect(find.textContaining('remove the folder yourself'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   testWidgets('the worktree page has the ⋯ with Delete worktree… only on a linked worktree, never on the main checkout', (tester) async {
     final store = await installFakes();

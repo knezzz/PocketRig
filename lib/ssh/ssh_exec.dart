@@ -557,7 +557,11 @@ class SshExec {
     if (out.contains(ok)) return;
     // rm's first line names the file that stopped it; the later ones only say its folders aren't empty.
     final why = out.trim().split('\n').first;
-    throw OpenRigException(why.isEmpty ? 'Couldn\'t finish deleting $path.' : why);
+    // git has dropped it by now, so the app can't offer it again: say what is left and why.
+    throw OpenRigException(why.startsWith('rm:')
+        ? 'Couldn\'t empty $path: something there is still open or being written, or it is not yours to delete ($why). '
+            'Git no longer lists it, so stop that and remove the folder yourself.'
+        : 'Couldn\'t finish deleting $path. $why'.trim());
   }
 
   /// Relinks a worktree whose repository was moved, or that lost its `.git`, so git can list its changes and remove it.

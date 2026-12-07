@@ -296,6 +296,31 @@ class _NewSheetState extends State<NewSheet> {
       (!_typing || _check == _PathCheck.ok) &&
       (!_creating || _name.ok);
 
+  bool _goingHome = false;
+
+  /// A shell in the host's home folder, whatever Location says, and not added as a project. The folder is asked for, not
+  /// sent as `~`: a shell is reopened by its real folder, which must give the same tmux session name.
+  Future<void> _homeShell() async {
+    final host = _host!;
+    setState(() => _goingHome = true);
+    try {
+      final ssh = await SshExec.connect(host);
+      try {
+        final (_, home) = await ssh.folderCheck('~');
+        if (home == null) throw StateError('No home folder');
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+          Navigator.pop(context, NewChoice(NewKind.shell, host, home));
+        }
+      } finally {
+        ssh.close();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _goingHome = false);
+      toast(context, 'Couldn\'t open a shell on ${host.name}: $e', kind: ToastKind.problem);
+    }
+  }
+
   Future<void> _start() async {
     final branch = _name.name;
     if (_showAddAsProject && _addAsProject) await AppScope.read(context).pinFolder(_host!, _path!);
@@ -454,6 +479,10 @@ class _NewSheetState extends State<NewSheet> {
           ],
           const SizedBox(height: 20),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (_kind == NewKind.shell && _host != null) ...[
+              TextButton(onPressed: _goingHome ? null : _homeShell, child: const Text('Shell in ~')),
+              const Spacer(),
+            ],
             OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             const SizedBox(width: 12),
             FilledButton(

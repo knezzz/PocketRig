@@ -157,6 +157,21 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a wide window: the plugin sits beside the list, and a row picks which one', (tester) async {
+    final store = await open(tester);
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('run-alpha --secret-flag'), findsOneWidget, reason: 'the first plugin to start with');
+    expect(find.text('Rig · tab 1 of 2'), findsOneWidget);
+    await tester.tap(find.text('Beta').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
+    expect(find.textContaining('run-alpha'), findsNothing);
+    expect(tester.getRect(find.text('Delete plugin…')).right, greaterThan(1100), reason: 'Delete hugs the right edge');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a wide window: git install is a button in the header, beside the host switcher', (tester) async {
     final store = await open(tester);
     store.all[1].enabled = true;
@@ -211,10 +226,14 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a plugin\'s details show its commands; Delete asks first, then deletes the folder', (tester) async {
+  testWidgets('a plugin\'s page shows its commands; Delete asks first, then deletes the folder', (tester) async {
     await open(tester);
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
+    expect(find.text('v2 · added by hand · on homelab'), findsOneWidget);
+    expect(find.text('WHERE IT SHOWS'), findsOneWidget);
+    expect(find.text('Rig'), findsOneWidget);
+    expect(find.text('Opening the tab'), findsOneWidget);
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
     await tester.tap(find.text('Delete plugin…'));
@@ -225,6 +244,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete plugin'));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.startsWith('rm -rf') && c.contains('/plugins/beta ') && c.contains('secrets/beta')), isTrue);
+    expect(find.text('Delete plugin…'), findsNothing, reason: 'back on the list');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -251,9 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ran.where((c) => c.contains('git merge') || c.contains('git pull')), isEmpty, reason: 'declined: HEAD stays');
 
-    await tester.tap(find.text('Alpha').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Check for update…'));
+    await tester.tap(find.text('Check for update…')); // still on the plugin's page
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Update'));
     await tester.pumpAndSettle();
@@ -306,11 +324,12 @@ void secretTests() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    expect(find.text('NEEDS TOKEN'), findsOneWidget);
     await tester.tap(find.text('Sec').first);
     await tester.pumpAndSettle();
     expect(find.text('Sec token'), findsOneWidget);
     expect(find.text('Read-only token'), findsOneWidget);
-    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('NOT SET'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'tok-123-SECRET');
     await tester.pump();
@@ -321,14 +340,14 @@ void secretTests() {
     expect(cmds.where((c) => c.contains('SECRET')), isEmpty, reason: 'the value is never in a command');
     expect(inputs, ['tok-123-SECRET']);
     expect(cmds.any((c) => c.contains('umask 077') && c.contains('.config/pocketrig/secrets/sec') && c.contains('mv ')), isTrue);
-    expect(find.text('Saved on ${store.active!.name}'), findsOneWidget);
+    expect(find.text('SAVED'), findsOneWidget);
     expect(find.textContaining('SECRET'), findsNothing, reason: 'the value is not shown back');
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
 
     await tester.tap(find.text('Clear'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('NOT SET'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -70,6 +70,73 @@ void main() {
       expect(changes, delete, reason: 'the page lists the files the dialog says will be lost');
     });
 
+    /// `git worktree remove` fails partway: a folder in it can't be emptied while git runs ([stays]: nor afterwards).
+    SshExec halfway(String path, {bool stays = false}) => SshExec.fake((cmd) async {
+          final remove = cmd.contains('worktree remove');
+          if (remove) await sh(path, 'chmod a-w locked');
+          final r = await Process.run('/bin/sh', ['-c', cmd]);
+          if (remove && !stays) await sh(path, 'chmod u+w locked');
+          return '${r.stdout}${r.stderr}';
+        });
+    Future<String> withLocked(String branch) async {
+      await sh(repo, 'echo locked/ >> .git/info/exclude');
+      final path = await ssh.addWorktree(repo, branch);
+      Directory('$path/locked').createSync();
+      File('$path/locked/f').writeAsStringSync('x');
+      return path;
+    }
+
+    test('git forgets a worktree whose folder it could not finish deleting: the rest is deleted too', () async {
+      final path = await withLocked('feat/half');
+      await halfway(path).removeWorktree(repo, path);
+      expect(Directory(path).existsSync(), isFalse);
+      expect((await ssh.worktrees(repo)).length, 1);
+    });
+
+    test('what can\'t be deleted at all is said, not reported as done', () async {
+      final path = await withLocked('feat/stuck');
+      await expectLater(halfway(path, stays: true).removeWorktree(repo, path),
+          throwsA(predicate((e) => '$e'.contains('Permission denied'))));
+      await sh(path, 'chmod u+w locked');
+    });
+
+    test('a folder git can no longer read is found broken and deleted, listed by git or not', () async {
+      // Lost its .git file (git still lists it, and refuses to remove it).
+      final listed = await ssh.addWorktree(repo, 'feat/nogit');
+      File('$listed/.git').deleteSync();
+      // Forgotten by git, the folder left behind.
+      final forgotten = await ssh.addWorktree(repo, 'feat/forgotten');
+      await sh(repo, 'rm -rf .git/worktrees/feat-forgotten');
+      await expectLater(ssh.removeWorktree(repo, listed), throwsA(anything));
+      for (final path in [listed, forgotten]) {
+        expect(await ssh.worktreeBroken(repo, path), isTrue, reason: path);
+        await ssh.deleteBrokenWorktree(repo, path);
+        expect(Directory(path).existsSync(), isFalse, reason: path);
+      }
+      expect((await ssh.worktrees(repo)).length, 1);
+    });
+
+    test('a folder that is not this project\'s broken worktree is never deleted', () async {
+      final healthy = await ssh.addWorktree(repo, 'feat/healthy');
+      final outside = '${tmp.resolveSymbolicLinksSync()}/outside';
+      Directory(outside).createSync();
+      final clone = '$repo/.claude/worktrees/own-repo';
+      await sh(repo, 'git init -q ${shQuote(clone)}');
+      for (final path in [healthy, outside, clone, repo, tmp.resolveSymbolicLinksSync()]) {
+        await expectLater(ssh.deleteBrokenWorktree(repo, path), throwsA(anything), reason: path);
+        expect(Directory(path).existsSync(), isTrue, reason: path);
+      }
+      expect(await ssh.worktreeBroken(repo, healthy), isFalse);
+    });
+
+    test('a listed folder without its .git is not "missing": it keeps Delete, and shows no one else\'s changes', () async {
+      final path = await ssh.addWorktree(repo, 'feat/nogit2');
+      File('$path/.git').deleteSync();
+      File('$repo/mine.txt').writeAsStringSync('main checkout work');
+      final w = (await ssh.worktrees(repo)).last;
+      expect((w.missing, w.changed), (false, 0));
+    });
+
     test('the path is one quoted argument: spaces, quotes, a dollar and a backtick survive', () async {
       for (final (i, name) in ['my wt', "it's", r'a"b$HOME`x`;y'].indexed) {
         final path = '${tmp.resolveSymbolicLinksSync()}/$name';
@@ -80,6 +147,37 @@ void main() {
       }
       expect((await ssh.worktrees(repo)).length, 1);
     });
+  });
+
+  testWidgets('a folder git can\'t read: the dialog says it can\'t be checked, and nothing is deleted before Delete anyway',
+      (tester) async {
+    final store = await installFakes();
+    final ran = <String>[];
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+          ran.add(cmd);
+          if (cmd.contains('rm -rf')) return '@@pocketrig-git-ok\n';
+          return cmd.contains('@@pocketrig-wt-broken') ? '@@pocketrig-wt-broken\n' : '';
+        });
+    addTearDown(() => SshExec.debugConnect = null);
+    final result = <bool>[];
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(
+            home: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async => result.add(await deleteWorktree(context,
+                        host: homelab, repo: app, w: Worktree('$app/.claude/worktrees/fix', 'fix/x'), name: 'fix')),
+                    child: const Text('delete'))))));
+    await tester.tap(find.text('delete'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('can\'t be checked'), findsOneWidget);
+    expect(ran.where((c) => c.contains('rm -rf')), isEmpty);
+    await tester.tap(find.text('Delete anyway'));
+    await tester.pumpAndSettle();
+    expect(result, [true]);
+    expect(ran.where((c) => c.contains('rm -rf')), hasLength(1));
+    expect(ran.where((c) => c.contains('worktree remove')), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   test('the dialog text: clean is plain; dirty lists a few and says Delete anyway; what runs there is named; the branch is kept', () {

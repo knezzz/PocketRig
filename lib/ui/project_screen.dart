@@ -264,9 +264,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
       for (final a in _project?.loose ?? const <LooseAgent>[]) if (here(w, a.cwd)) a.name,
     ];
     final shellNames = [for (final sh in _project?.shells ?? const <ProjectShell>[]) if (here(w, sh.cwd)) host.shellLabel(sh.name)];
-    final done = await deleteWorktree(context,
-        host: host, repo: main.path, w: w, name: w.name, agents: agentNames, shells: shellNames);
-    if (done && mounted) await load();
+    await deleteWorktree(context, host: host, repo: main.path, w: w, name: w.name, agents: agentNames, shells: shellNames);
+    // Also after a failure: git may have forgotten the worktree anyway, and a stale row only errors again.
+    if (mounted) await load();
   }
 
   /// Clears worktrees whose folder is gone from git's list (`git worktree prune` in the repo): the way out for a missing one, which

@@ -18,10 +18,8 @@ import '../theme.dart' show Tokens;
   required List<String> changes,
   List<String> agents = const [],
   List<String> shells = const [],
-  bool broken = false,
 }) {
-  // A folder git can't read may hold anything, so it counts as dirty.
-  final dirty = broken || changes.isNotEmpty;
+  final dirty = changes.isNotEmpty;
   final shown = changes.take(5).join(', ');
   final more = changes.length - 5;
   return (
@@ -30,8 +28,7 @@ import '../theme.dart' show Tokens;
     action: dirty ? 'Delete anyway' : 'Delete',
     body: [
       'Deletes the folder $shownPath. The branch ${branch ?? '(detached HEAD)'} is kept.',
-      if (broken) 'Git can no longer read this folder, so uncommitted work in it can\'t be checked or listed.',
-      if (changes.isNotEmpty)
+      if (dirty)
         '${changes.length} changed ${changes.length == 1 ? 'file' : 'files'} will be lost: $shown${more > 0 ? ' and $more more' : ''}.',
       'Ignored files in it (like .env or build output) are deleted too.',
       if (agents.isNotEmpty || shells.isNotEmpty)
@@ -56,14 +53,11 @@ Future<bool> deleteWorktree(
   if (w.path == repo) return false;
   final messenger = ScaffoldMessenger.of(context);
   final k = Tokens.of(context);
-  var broken = false;
   Future<List<String>?> read() async {
     SshExec? ssh;
     try {
       ssh = await SshExec.connect(host);
-      broken = await ssh.worktreeBroken(repo, w.path);
-      // `git status` in a folder without a .git would answer for the main checkout.
-      if (broken) return const [];
+      await ssh.repairWorktree(repo, w.path);
       return await ssh.worktreeChanges(w.path);
     } catch (e) {
       toastOn(messenger, k, e is OpenRigException ? e.message : '$e');
@@ -81,12 +75,12 @@ Future<bool> deleteWorktree(
   for (;;) {
     if (!context.mounted) return false;
     final text = deleteWorktreeText(
-        name: name, branch: w.branch, shownPath: displayPath(w.path), changes: changes!, agents: agents, shells: shells, broken: broken);
+        name: name, branch: w.branch, shownPath: displayPath(w.path), changes: changes!, agents: agents, shells: shells);
     if (!await confirmSheet(context, title: text.title, body: text.body, action: text.action, destructive: text.dirty)) {
       return false;
     }
     dirty = text.dirty;
-    if (!dirty || broken) break;
+    if (!dirty) break;
     final fresh = await read();
     if (fresh == null) return false;
     if (fresh.length == changes.length && fresh.toSet().containsAll(changes)) break;
@@ -95,7 +89,7 @@ Future<bool> deleteWorktree(
   SshExec? ssh;
   try {
     ssh = await SshExec.connect(host);
-    broken ? await ssh.deleteBrokenWorktree(repo, w.path) : await ssh.removeWorktree(repo, w.path, force: dirty);
+    await ssh.removeWorktree(repo, w.path, force: dirty);
   } catch (e) {
     toastOn(messenger, k, e is OpenRigException ? e.message : '$e');
     return false;

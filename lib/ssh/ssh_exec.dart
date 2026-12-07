@@ -541,41 +541,27 @@ class SshExec {
       // git passed its own checks and then couldn't empty the folder (something still writing there): it has already
       // forgotten the worktree, so a second remove would say "not a working tree". Delete what it left.
       if (!e.message.contains('failed to delete')) rethrow;
-      await deleteBrokenWorktree(repo, path, gitWasDeleting: true);
+      await _deleteForgotten(repo, path);
     }
   }
 
-  /// Shell test: the folder is there but git can't read it as a checkout (no `.git`, or one pointing nowhere). The first
-  /// clause makes sure git itself works here, so a missing git never reads as broken.
-  static String _brokenTest(String p) =>
-      'git rev-parse --git-dir >/dev/null 2>&1 && [ -d $p ] && ! { [ -e $p/.git ] && git -C $p rev-parse --git-dir >/dev/null 2>&1; }';
-
-  /// Relinks a worktree whose repository was moved, or that lost its `.git`: git can then read it and list its changes.
-  /// Always before calling a folder broken, or work that git could still show would be deleted unseen.
-  static String _repair(String p) => 'git worktree repair -- $p >/dev/null 2>&1;';
-
-  Future<bool> worktreeBroken(String repo, String path) async {
-    const mark = '@@pocketrig-wt-broken';
-    final p = shQuote(path);
-    final out = await run('cd ${shellDir(repo)} 2>/dev/null && { ${_repair(p)} ${_brokenTest(p)} && echo $mark; }');
-    return out.contains(mark);
-  }
-
-  /// Deletes the folder of a worktree git can no longer read, then has git forget it. This is `rm -rf`, so the host checks
-  /// again first: broken even after a repair, not a repository of its own, not the project or above it, and listed by git
-  /// ([gitWasDeleting]: git itself was just deleting this folder, and has already forgotten it).
-  Future<void> deleteBrokenWorktree(String repo, String path, {bool gitWasDeleting = false}) async {
+  /// The rest of a folder git was deleting. `rm -rf`, so the host checks first: git no longer lists it, it is not a
+  /// repository of its own, and it is not the project or above it.
+  Future<void> _deleteForgotten(String repo, String path) async {
     const ok = '@@pocketrig-git-ok';
     final p = shQuote(path);
-    final listed = gitWasDeleting ? 'true' : 'git worktree list --porcelain | grep -qxF ${shQuote('worktree $path')}';
-    final out = await run('cd ${shellDir(repo)} && { ${gitWasDeleting ? '' : _repair(p)} '
-        '${_brokenTest(p)} && [ ! -d $p/.git ] && case "\$(pwd -P)/" in $p/*) false ;; esac && '
-        '$listed && rm -rf -- $p 2>&1 && git worktree prune && echo $ok; }');
+    final out = await run('cd ${shellDir(repo)} && ! git worktree list --porcelain | grep -qxF ${shQuote('worktree $path')} && '
+        '[ ! -d $p/.git ] && case "\$(pwd -P)/" in $p/*) false ;; esac && rm -rf -- $p 2>&1 && echo $ok');
     if (out.contains(ok)) return;
     // rm's first line names the file that stopped it; the later ones only say its folders aren't empty.
     final why = out.trim().split('\n').first;
-    throw OpenRigException(why.isEmpty ? 'Not deleted: $path is not a broken worktree git lists for this project.' : why);
+    throw OpenRigException(why.isEmpty ? 'Couldn\'t finish deleting $path.' : why);
   }
+
+  /// Relinks a worktree whose repository was moved, or that lost its `.git`, so git can list its changes and remove it.
+  /// A folder it can't relink (or git before 2.30) is left for `git worktree remove` to refuse.
+  Future<void> repairWorktree(String repo, String path) =>
+      run('cd ${shellDir(repo)} 2>/dev/null && git worktree repair -- ${shQuote(path)} 2>/dev/null');
 
   /// Forgets the worktrees of [repo] whose folder is gone (`git worktree prune`), the way to clear a missing one from the list.
   Future<void> pruneWorktrees(String repo) => _git(repo, 'worktree prune');
@@ -583,7 +569,8 @@ class SshExec {
   /// The uncommitted and untracked files of the worktree at [path] (`git status --porcelain`, minus the status codes). A
   /// folder with only untracked files shows as the folder.
   Future<List<String>> worktreeChanges(String path) async {
-    final out = await run('cd ${shellDir(path)} 2>/dev/null && git status --porcelain 2>/dev/null');
+    // Without a .git here, status would answer for the main checkout around it.
+    final out = await run('cd ${shellDir(path)} 2>/dev/null && [ -e .git ] && git status --porcelain 2>/dev/null');
     return [for (final l in out.split('\n')) if (l.length > 3) l.substring(3)];
   }
 

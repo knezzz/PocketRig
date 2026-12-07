@@ -104,49 +104,24 @@ void main() {
       final path = await ssh.addWorktree(repo, 'feat/relink');
       File('$path/new.txt').writeAsStringSync('x');
       File('$path/.git').deleteSync();
-      expect(await ssh.worktreeBroken(repo, path), isFalse);
+      await expectLater(ssh.removeWorktree(repo, path, force: true), throwsA(anything));
+      expect(File('$path/new.txt').existsSync(), isTrue, reason: 'git refused: nothing was lost');
+      await ssh.repairWorktree(repo, path);
       expect(await ssh.worktreeChanges(path), ['new.txt']);
       await ssh.removeWorktree(repo, path, force: true);
       expect(Directory(path).existsSync(), isFalse);
     });
 
-    test('a moved repository\'s worktree is not broken: its uncommitted file is listed and it is never rm\'d', () async {
+    test('a moved repository\'s worktree is relinked: its uncommitted file is listed and an unforced remove keeps it', () async {
       final root = tmp.resolveSymbolicLinksSync();
       final path = '$root/wt';
       await sh(repo, 'git worktree add -q -b out ${shQuote(path)}');
       File('$path/mine.txt').writeAsStringSync('x');
       await sh(root, 'mv app moved');
-      await expectLater(ssh.deleteBrokenWorktree('$root/moved', path), throwsA(anything));
-      expect(File('$path/mine.txt').existsSync(), isTrue);
-      await sh(root, 'mv moved moved-again');
-      expect(await ssh.worktreeBroken('$root/moved-again', path), isFalse);
+      await ssh.repairWorktree('$root/moved', path);
       expect(await ssh.worktreeChanges(path), ['mine.txt']);
-    });
-
-    test('where git can\'t repair it (git before 2.30), a listed folder without .git is broken and deleted', () async {
-      final path = await ssh.addWorktree(repo, 'feat/oldgit');
-      File('$path/.git').deleteSync();
-      final old = SshExec.fake((cmd) async {
-        final r = await Process.run('/bin/sh', ['-c', cmd.replaceAll('git worktree repair', 'false')]);
-        return '${r.stdout}${r.stderr}';
-      });
-      expect(await old.worktreeBroken(repo, path), isTrue);
-      await old.deleteBrokenWorktree(repo, path);
-      expect(Directory(path).existsSync(), isFalse);
-      expect((await ssh.worktrees(repo)).length, 1);
-    });
-
-    test('a folder that is not this project\'s broken worktree is never deleted', () async {
-      final healthy = await ssh.addWorktree(repo, 'feat/healthy');
-      final outside = '${tmp.resolveSymbolicLinksSync()}/outside';
-      Directory(outside).createSync();
-      final clone = '$repo/.claude/worktrees/own-repo';
-      await sh(repo, 'git init -q ${shQuote(clone)}');
-      for (final path in [healthy, outside, clone, repo, tmp.resolveSymbolicLinksSync()]) {
-        await expectLater(ssh.deleteBrokenWorktree(repo, path), throwsA(anything), reason: path);
-        expect(Directory(path).existsSync(), isTrue, reason: path);
-      }
-      expect(await ssh.worktreeBroken(repo, healthy), isFalse);
+      await expectLater(ssh.removeWorktree('$root/moved', path), throwsA(anything));
+      expect(File('$path/mine.txt').existsSync(), isTrue);
     });
 
     test('a listed folder without its .git is not "missing": it keeps Delete, and shows no one else\'s changes', () async {
@@ -167,37 +142,6 @@ void main() {
       }
       expect((await ssh.worktrees(repo)).length, 1);
     });
-  });
-
-  testWidgets('a folder git can\'t read: the dialog says it can\'t be checked, and nothing is deleted before Delete anyway',
-      (tester) async {
-    final store = await installFakes();
-    final ran = <String>[];
-    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
-          ran.add(cmd);
-          if (cmd.contains('rm -rf')) return '@@pocketrig-git-ok\n';
-          return cmd.contains('@@pocketrig-wt-broken') ? '@@pocketrig-wt-broken\n' : '';
-        });
-    addTearDown(() => SshExec.debugConnect = null);
-    final result = <bool>[];
-    await tester.pumpWidget(AppScope(
-        store: store,
-        child: MaterialApp(
-            home: Builder(
-                builder: (context) => TextButton(
-                    onPressed: () async => result.add(await deleteWorktree(context,
-                        host: homelab, repo: app, w: Worktree('$app/.claude/worktrees/fix', 'fix/x'), name: 'fix')),
-                    child: const Text('delete'))))));
-    await tester.tap(find.text('delete'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('can\'t be checked'), findsOneWidget);
-    expect(ran.where((c) => c.contains('rm -rf')), isEmpty);
-    await tester.tap(find.text('Delete anyway'));
-    await tester.pumpAndSettle();
-    expect(result, [true]);
-    expect(ran.where((c) => c.contains('rm -rf')), hasLength(1));
-    expect(ran.where((c) => c.contains('worktree remove')), isEmpty);
-    await tester.pump(const Duration(seconds: 10));
   });
 
   test('the dialog text: clean is plain; dirty lists a few and says Delete anyway; what runs there is named; the branch is kept', () {

@@ -2,11 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
+import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
+import 'package:pocket_rig/ui/kit.dart' show RowTile;
 import 'package:pocket_rig/ui/plugins_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -86,8 +87,10 @@ void main() {
   testWidgets('lists the host\'s plugins; a broken one says why and has no switch; off hides its tabs and is kept', (tester) async {
     final store = await open(tester);
     expect(find.text('Alpha'), findsWidgets, reason: 'its row, and its tab in the order list');
-    expect(find.text('Alpha does things.'), findsOneWidget);
-    expect(find.textContaining('Unusable: plugin.json is not valid JSON'), findsOneWidget);
+    expect(find.text('Rig tab'), findsNWidgets(2), reason: 'a row says where the plugin shows, in plain words');
+    expect(find.text('UNUSABLE'), findsOneWidget);
+    expect(find.text('plugin.json is not valid JSON'), findsOneWidget);
+    expect(find.text('ON ${store.active!.name.toUpperCase()} · 3'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2), reason: 'a switch for each usable plugin only');
     expect(tester.getRect(find.byTooltip('Look again on ${store.active!.name}')).height, lessThanOrEqualTo(44), reason: 'the refresh button sits in the slot the spinner uses');
     expect(find.byType(ListTile), findsNothing, reason: 'rows are RowTiles');
@@ -95,7 +98,9 @@ void main() {
     final host = store.active!;
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['alpha/t', 'beta/t']);
     await tester.tap(find.byType(Switch).first);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete plugin…'), findsNothing, reason: 'the switch only switches');
+    expect(find.text('Rig tab · off'), findsOneWidget);
     expect(host.pluginsOff, {'alpha'});
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['beta/t']);
     expect(store.all.first.toJson()['pluginsOff'], ['alpha'], reason: 'saved with the host');
@@ -115,15 +120,13 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('catalog: lists the built-in plugins, installs one onto the host, and looks again', (tester) async {
+  testWidgets('available in the app: the built-in plugins not on the host are listed, and Install copies one there', (tester) async {
     await open(tester, catalog: true);
-    await tester.tap(find.text('Install from the catalog'));
-    await tester.pumpAndSettle();
-    expect(find.text('Built-in plugins'), findsOneWidget);
+    expect(find.text('AVAILABLE IN THE APP'), findsOneWidget);
     expect(find.text('Caliber'), findsOneWidget);
     expect(find.text('Plannotator'), findsOneWidget);
     ran.clear();
-    await tester.tap(find.text('Caliber'));
+    await tester.tap(find.descendant(of: find.widgetWithText(RowTile, 'Caliber'), matching: find.text('Install')));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.contains('mkdir -p') && c.contains('plugins/caliber')), isTrue);
     expect(ran.any((c) => c.contains('mv -f') && c.contains('plugin.json')), isTrue);
@@ -131,23 +134,48 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('catalog on the Mac: the dialog\'s title is 20 from the top and the left, as the git URL dialog\'s', (tester) async {
-    isDesktop = true;
-    addTearDown(() => isDesktop = false);
-    await open(tester, catalog: true);
-    await tester.tap(find.text('Install from the catalog'));
+  testWidgets('one host at a time: the switcher shows the other host\'s plugins', (tester) async {
+    final store = await open(tester);
+    final other = store.all[1]..enabled = true;
+    pluginStore.seed(other, [Plugin(id: 'delta', dir: '/p/delta', name: 'Delta', problem: 'name is missing')]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Delta'), findsNothing);
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)))));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text(other.name));
     await tester.pumpAndSettle();
-    final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
-    final title = tester.getTopLeft(find.text('Built-in plugins'));
-    expect(title.dy - dialog.top, 20 + (tester.getRect(find.text('Built-in plugins')).top - title.dy));
-    expect(title.dx - dialog.left, 20);
+    expect(find.text('Delta'), findsOneWidget);
+    expect(find.text('Alpha'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a newer built-in version marks the row UPDATE', (tester) async {
+    listing = '@@/p/caliber\n${_manifest('caliber', 'Caliber')}\n'; // version 2; the app carries a later one
+    await open(tester, catalog: true);
+    expect(find.text('UPDATE'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a wide window: git install is a button in the header, beside the host switcher', (tester) async {
+    final store = await open(tester);
+    store.all[1].enabled = true;
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final button = tester.getRect(find.text('Install from git URL…'));
+    final switcher = tester.getRect(find.text(store.all[1].name));
+    final title = tester.getRect(find.text('Plugins'));
+    expect(switcher.left, greaterThan(title.right));
+    expect(button.left, greaterThan(switcher.right));
+    expect((switcher.center.dy - title.center.dy).abs(), lessThan(8), reason: 'on the title row');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('git URL: a bad URL is refused on the spot; a good one is cloned aside and shows what it would run before anything is installed',
       (tester) async {
     await open(tester, answer: (c) => c.contains('git clone') ? 'pocketrig-cloned' : c.contains('head -c 65536') ? _manifest('gamma', 'Gamma') : 'pocketrig-moved');
-    await tester.tap(find.text('Install from a git URL'));
+    await tester.tap(find.byTooltip('Install from git URL'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '--upload-pack=x');
     await tester.tap(find.text('Clone and review'));
@@ -172,7 +200,7 @@ void main() {
 
   testWidgets('git URL: Install moves the clone into place', (tester) async {
     await open(tester, answer: (c) => c.contains('git clone') ? 'pocketrig-cloned' : c.contains('head -c 65536') ? _manifest('gamma', 'Gamma') : 'pocketrig-moved');
-    await tester.tap(find.text('Install from a git URL'));
+    await tester.tap(find.byTooltip('Install from git URL'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'https://github.com/you/gamma.git');
     await tester.tap(find.text('Clone and review'));

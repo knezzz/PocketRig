@@ -15,6 +15,7 @@ import 'kit.dart';
 import 'rig/rig_host.dart' show rigRoute;
 import 'status_shape.dart';
 import 'theme.dart';
+import 'thinking_dots.dart';
 
 /// [spec]'s rig name when started in [worktree]: the worktree after it, as
 /// rig names are unique on the daemon.
@@ -117,11 +118,9 @@ class _LaunchSheetState extends State<LaunchSheet> {
   void _nameChanged(String _) {
     _debounce?.cancel();
     _checks++;
-    setState(() {
-      _plan = null;
-      _error = null;
-      _planning = true;
-    });
+    // The last result stays on screen until the next one, so the field being typed in doesn't move. Start is off while
+    // [_planning].
+    setState(() => _planning = true);
     _debounce = Timer(const Duration(milliseconds: 600), _check);
   }
 
@@ -130,19 +129,22 @@ class _LaunchSheetState extends State<LaunchSheet> {
     final api = AppScope.clientOf(context);
     if (api == null) return;
     final check = ++_checks;
-    setState(() {
-      _planning = true;
-      _error = null;
-    });
+    setState(() => _planning = true);
     try {
       final r = await api.up(widget.file.path, cwd: _cwd, rigName: _rigNameArg, plan: true);
       if (!mounted || check != _checks) return;
       setState(() {
         _plan = r;
-        if (!r.ok) _error = r.errors.isNotEmpty ? r.errors.join('\n') : (r.stages.isEmpty ? 'Plan ${r.status}' : null);
+        _error = r.ok ? null : (r.errors.isNotEmpty ? r.errors.join('\n') : (r.stages.isEmpty ? 'Plan ${r.status}' : null));
       });
     } catch (e) {
-      if (mounted && check == _checks) setState(() => _error = e.toString());
+      // Not the last result: it was for another name or worktree, and Start would go by it.
+      if (mounted && check == _checks) {
+        setState(() {
+          _plan = null;
+          _error = e.toString();
+        });
+      }
     } finally {
       if (mounted && check == _checks) setState(() => _planning = false);
     }
@@ -371,7 +373,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
       ),
       const SizedBox(height: 8),
       Text(
-        ready || _plan == null
+        ready || _planning || _plan == null
             ? 'First starts take 2–3 min. You can close this; it keeps starting.'
             : 'Start waits for the launch check to pass.',
         textAlign: TextAlign.center,
@@ -436,11 +438,19 @@ class _LaunchSheetState extends State<LaunchSheet> {
       const SizedBox(height: 20),
       SectionLabel(
         'Launch check',
-        trailing: _planning
-            ? const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : plan != null && plan.ok
+        // What was there stays, unseen, under the dots: the header keeps its height.
+        trailing: Stack(alignment: Alignment.centerRight, children: [
+          Visibility(
+            visible: !_planning,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: plan?.ok ?? _planning
                 ? Text('Ready', style: t.bodySmall?.copyWith(color: k.added, fontWeight: FontWeight.w600))
                 : TextButton(onPressed: _check, child: const Text('Check again')),
+          ),
+          if (_planning) const ThinkingDots(),
+        ]),
       ),
       if (plan == null && _planning) Text('Checking the spec on your computer…', style: t.bodySmall),
       for (final (stage, status, detail) in plan?.stages ?? const <(String, String, String?)>[])

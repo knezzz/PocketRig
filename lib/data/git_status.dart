@@ -24,7 +24,7 @@ class Worktree {
   /// Files changed or untracked, not yet committed.
   final int changed;
 
-  /// Git still lists it but its folder is gone (deleted by hand): `prunable` in the porcelain, or no folder at its path. It is
+  /// Git still lists it but its folder is gone (deleted by hand): no folder at its path (or `prunable` and not seen). It is
   /// cleared with `git worktree prune`, not removed.
   final bool missing;
 
@@ -43,8 +43,9 @@ class Worktree {
   static const _statusEach = r'''while IFS= read -r l; do
   echo "$l"
   case "$l" in "worktree "*)
-    [ -d "${l#worktree }" ] || echo "missing 1"
-    s=$(git -C "${l#worktree }" status --porcelain=v2 --branch 2>/dev/null)
+    if [ -d "${l#worktree }" ]; then echo "present 1"; else echo "missing 1"; fi
+    s=
+    [ -e "${l#worktree }/.git" ] && s=$(git -C "${l#worktree }" status --porcelain=v2 --branch 2>/dev/null)
     printf '%s\n' "$s" | grep -E '^# branch\.(upstream|ab) '
     echo "changed $(printf '%s\n' "$s" | grep -cv -e '^#' -e '^$')" ;;
   esac
@@ -62,7 +63,9 @@ done''';
               ahead: int.tryParse(RegExp(r'^# branch\.ab \+(\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
               behind: int.tryParse(RegExp(r'^# branch\.ab \S+ -(\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
               changed: int.tryParse(RegExp(r'^changed (\d+)', multiLine: true).firstMatch(block)?.group(1) ?? '') ?? 0,
-              missing: RegExp(r'^(prunable|missing 1)', multiLine: true).hasMatch(block),
+              // git also calls a folder that lost its `.git` prunable; one that is still there keeps its Delete.
+              missing: RegExp(r'^(prunable|missing 1)', multiLine: true).hasMatch(block) &&
+                  !RegExp(r'^present 1', multiLine: true).hasMatch(block),
             ),
       ];
 }

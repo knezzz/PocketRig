@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../../data/loose_agents.dart';
 import '../../main.dart';
 import '../../models.dart';
@@ -9,6 +10,7 @@ import '../common.dart';
 import '../hosts_screen.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../thinking_dots.dart';
 import '../chat_screen.dart' show ChatScreen;
 
 /// What a just-started session shows until its log exists: what to do, and
@@ -30,7 +32,7 @@ class StartingNotice extends StatelessWidget {
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const ThinkingDots(),
               const SizedBox(width: 12),
               Expanded(
                 child: Text('Starting ${seat.logicalId}…',
@@ -61,7 +63,7 @@ class StartingNotice extends StatelessWidget {
 bool canRestartInTmux(Seat seat) =>
     seat.rigId.isEmpty && seat.isClaude && seat.sessionName == null && seat.resumeToken != null && seat.cwd != null;
 
-/// A spinner and the step the work is on, with Cancel while stopping is safe.
+/// The thinking dots and the step the work is on, with Cancel while stopping is safe.
 class StepSheet extends StatelessWidget {
   const StepSheet(this.step, {super.key, this.onCancel});
   final ValueListenable<String> step;
@@ -70,15 +72,17 @@ class StepSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              const ThinkingDots(d: 6),
               const SizedBox(width: 16),
               Flexible(
                 child: Semantics(
                   liveRegion: true,
-                  child: ValueListenableBuilder(valueListenable: step, builder: (_, text, __) => Text(text)),
+                  child: ValueListenableBuilder(
+                      valueListenable: step,
+                      builder: (_, text, __) => Text(text, style: mono(context, size: 13, color: Tokens.of(context).ink))),
                 ),
               ),
             ]),
@@ -95,14 +99,23 @@ class StepSheet extends StatelessWidget {
       );
 }
 
-/// Shows [StepSheet] until the caller pops it (or, with [cancellable], the person taps Cancel).
-Future<void> showStepSheet(BuildContext context, ValueListenable<String> step, {bool cancellable = false}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isDismissible: false,
-      enableDrag: false,
-      builder: (ctx) => StepSheet(step, onCancel: cancellable ? () => Navigator.pop(ctx) : null),
-    );
+/// Shows [StepSheet] until the caller pops it (or, with [cancellable], the person taps Cancel). A square dialog on the Mac.
+Future<void> showStepSheet(BuildContext context, ValueListenable<String> step, {bool cancellable = false}) {
+  Widget sheet(BuildContext ctx) => StepSheet(step, onCancel: cancellable ? () => Navigator.pop(ctx) : null);
+  if (!isDesktop) {
+    return showModalBottomSheet<void>(context: context, isDismissible: false, enableDrag: false, builder: sheet);
+  }
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    // Callers close it with their own navigator's pop, so it must not go on the root one.
+    useRootNavigator: false,
+    builder: (ctx) => Dialog(
+      shape: const RoundedRectangleBorder(),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: sheet(ctx)),
+    ),
+  );
+}
 
 /// Says what went wrong. [unreachable] means the host's settings are the place
 /// to fix it, so the dialog links there.

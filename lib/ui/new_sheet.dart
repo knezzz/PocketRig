@@ -480,7 +480,11 @@ class _NewSheetState extends State<NewSheet> {
           const SizedBox(height: 20),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             if (_kind == NewKind.shell && _host != null) ...[
-              TextButton(onPressed: _goingHome ? null : _homeShell, child: const Text('Shell in ~')),
+              TextButton(
+                  onPressed: _goingHome ? null : _homeShell,
+                  // No left inset: the label starts where the fields do.
+                  style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
+                  child: const Text('Shell in ~')),
               const Spacer(),
             ],
             OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

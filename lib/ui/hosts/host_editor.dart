@@ -94,6 +94,9 @@ class _HostEditorState extends State<HostEditor> {
   bool? _online;
   bool _viaSsh = false;
   String? _version;
+
+  /// The daemon's `terminal.multiplexer` (tmux or rex), read by the health check; null on a daemon without Rex support.
+  String? _multiplexer;
   String? _latest;
   WatcherHealth? _health;
   bool _showWatcherDetails = false;
@@ -189,6 +192,23 @@ class _HostEditorState extends State<HostEditor> {
           _pinFingerprint = host.hostKeyFingerprint ?? _pinFingerprint;
         });
       }
+    }
+  }
+
+  /// Sets where the host's daemon starts new seats. Shown at once, and put back when the daemon refuses.
+  Future<void> _setMultiplexer(String value) async {
+    final before = _multiplexer;
+    if (value == before) return;
+    setState(() => _multiplexer = value);
+    final client = OpenRigClient.create(widget.host!);
+    try {
+      await client.setMultiplexer(value);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _multiplexer = before);
+      toast(context, 'Couldn\'t change the multiplexer: $e');
+    } finally {
+      client.close();
     }
   }
 
@@ -384,9 +404,15 @@ class _HostEditorState extends State<HostEditor> {
     final probe = OpenRigClient.create(host);
     var daemon = false;
     String? version;
+    String? multiplexer;
     try {
       daemon = await probe.healthy();
       version = daemon ? await probe.version() : null;
+      if (daemon) {
+        try {
+          multiplexer = await probe.multiplexer();
+        } catch (_) {}
+      }
     } finally {
       probe.close();
     }
@@ -397,6 +423,7 @@ class _HostEditorState extends State<HostEditor> {
       _online = daemon;
       _viaSsh = viaSsh;
       _version = version ?? _version;
+      _multiplexer = multiplexer;
       _daemon = !daemon
           ? (_Verdict.bad, 'not reachable at ${host.address}:${host.daemonPort}')
           : viaSsh
@@ -790,6 +817,20 @@ class _HostEditorState extends State<HostEditor> {
 
               // ── Plugins ──
               if (widget.host != null) HostPluginTabs(host: widget.host!),
+
+              // ── Multiplexer ── (only a daemon with Rex support has the setting)
+              if (widget.host != null && _multiplexer != null) ...[
+                const SectionLabel('New seats run in'),
+                Segmented<String>(
+                  values: const ['tmux', 'rex'],
+                  labels: const ['tmux', 'Rex'],
+                  selected: _multiplexer!,
+                  semanticLabel: 'Multiplexer for new seats',
+                  onChanged: _setMultiplexer,
+                ),
+                note('Takes effect for seats started from now on; running seats stay where they are. Rex needs the Rex app on the host.'),
+                gap,
+              ],
 
               // ── Host tools ──
               const SectionLabel('Host tools'),

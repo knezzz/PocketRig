@@ -296,6 +296,21 @@ class OpenRigClient {
   }
 
   /// GET /api/ps — one row per rig.
+  /// Where the daemon starts new seats (`terminal.multiplexer`: `tmux` or `rex`), or null when it has no such setting
+  /// (OpenRig without Rex support answers 400 for an unknown key).
+  Future<String?> multiplexer() async {
+    try {
+      final j = await _get('/api/config/terminal.multiplexer');
+      return j is Map && j['value'] is String ? j['value'] as String : null;
+    } on OpenRigException catch (e) {
+      if (e.status == 400) return null;
+      rethrow;
+    }
+  }
+
+  /// Starts new seats in [value] (`tmux` or `rex`). Running seats stay where they are.
+  Future<void> setMultiplexer(String value) => _post('/api/config/terminal.multiplexer', {'value': value});
+
   Future<List<Rig>> rigs() async => _rows(await _get('/api/ps')).map(Rig.fromJson).toList();
 
   /// GET /api/ps?archived=only: the archived rigs, which /api/ps leaves out but whose seats can still run and ask. Seats are read

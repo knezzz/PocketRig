@@ -6,6 +6,7 @@ import '../data/plugins.dart';
 import '../main.dart';
 import '../models.dart';
 import 'common.dart';
+import 'host_color.dart' show readableOn;
 import 'kit.dart';
 import 'page_column.dart';
 import 'theme.dart';
@@ -21,7 +22,7 @@ class PluginsScreen extends StatefulWidget {
 }
 
 /// The width from which the screen is a window's, not a phone's.
-const _wideFrom = 760.0;
+const _wideFrom = 880.0;
 
 /// Hosts with a plugin command running: outlives the page that started it.
 final _busyHosts = ValueNotifier<Set<String>>(const {});
@@ -221,7 +222,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
                   );
             // One slot for the dots and the button, so the header does not move.
             final refresh = SizedBox.square(
-              dimension: 44,
+              dimension: 48,
               child: Center(
                 child: busy
                     ? const ThinkingDots()
@@ -292,10 +293,14 @@ class _PluginsScreenState extends State<PluginsScreen> {
           for (final c in open) ...[
             RowTile(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              title: c.plugin.title,
-              meta: [pluginWhere(c.plugin), if (c.plugin.description.isNotEmpty) c.plugin.description].join(' · '),
               trailing: PillButton('Install',
                   onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed')),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(c.plugin.title, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3)),
+                const SizedBox(height: 2),
+                Text([pluginWhere(c.plugin), if (c.plugin.description.isNotEmpty) c.plugin.description].join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+              ]),
             ),
             Divider(color: k.divider),
           ],
@@ -323,7 +328,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
     final k = Tokens.of(context);
     final off = host.pluginsOff.contains(p.id);
     final (String, Color)? status = p.broken
-        ? ('UNUSABLE', k.removed)
+        ? ('UNUSABLE', readableOn(k.removed, selected ? k.surface : k.ground))
         : p.secret != null && _secrets[_key(host, p)] == false
             ? ('NEEDS TOKEN', k.amber)
             : _updatable(p)
@@ -344,7 +349,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
       meta: p.broken ? p.problem : '${pluginWhere(p)}${off ? ' · off' : ''}',
       chips: wide || badge == null ? null : [badge],
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (wide && badge != null) ...[badge, const SizedBox(width: 10)],
+        if (wide && badge != null) ...[badge, if (!p.broken) const SizedBox(width: 10)],
         if (!p.broken) Switch(value: !off, onChanged: (v) => _toggle(context, host, p, v)),
       ]),
     );
@@ -434,7 +439,11 @@ class _PluginPage extends StatelessWidget {
     final body = ListView(padding: EdgeInsets.fromLTRB(side, wide ? 24 : 16, side, 24), children: [
       if (wide) ...[
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Semantics(header: true, child: Text(p.title, style: Theme.of(context).textTheme.headlineSmall))),
+          Expanded(
+              child: Semantics(
+                  header: true,
+                  child: Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineSmall))),
+          const SizedBox(width: 16),
           if (busy) const Padding(padding: EdgeInsets.only(right: 12, top: 8), child: ThinkingDots()),
           if (toggle != null) ...[
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(on ? 'On' : 'Off', style: TextStyle(color: k.muted))),
@@ -454,9 +463,9 @@ class _PluginPage extends StatelessWidget {
       ],
       if (p.broken) ...[
         const SizedBox(height: 16),
-        Text('UNUSABLE', style: mono(context, size: 11, color: k.removed)),
+        Text('UNUSABLE', style: mono(context, size: 11, color: readableOn(k.removed, k.ground))),
         const SizedBox(height: 4),
-        Text('${p.problem}.', style: TextStyle(color: k.removed)),
+        Text('${p.problem}.', style: TextStyle(color: readableOn(k.removed, k.ground))),
       ] else ...[
         if (p.secret != null) ...[const SizedBox(height: 20), _SecretBox(host: host, plugin: p, wide: wide, onSaved: onSecret)],
         const SizedBox(height: 20),
@@ -655,9 +664,9 @@ class _SecretBoxState extends State<_SecretBox> {
       decoration: BoxDecoration(
           color: k.surface, border: Border.all(color: _saved == false ? k.amber : k.border), borderRadius: BorderRadius.circular(kRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Text(secret.label, style: const TextStyle(fontWeight: FontWeight.w500))),
-          const SizedBox(width: 8),
+        // Label left, state right; the state drops under the label when they don't fit on one line.
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+          Text(secret.label, style: const TextStyle(fontWeight: FontWeight.w500)),
           Text(status, style: mono(context, size: 11, color: _saved == false ? k.amber : k.muted)),
         ]),
         const SizedBox(height: 10),
@@ -668,7 +677,7 @@ class _SecretBoxState extends State<_SecretBox> {
           if (clear != null) clear,
           if (!wide) ...[const SizedBox(width: 8), save],
         ]),
-        if (_error != null) ...[const SizedBox(height: 4), Text(_error!, style: TextStyle(fontSize: 12, color: k.removed))],
+        if (_error != null) ...[const SizedBox(height: 4), Text(_error!, style: TextStyle(fontSize: 12, color: readableOn(k.removed, k.surface)))],
       ]),
     );
   }

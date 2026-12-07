@@ -207,6 +207,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('list and page side by side only from 880; at 880 nothing runs over, a long name and token included', (tester) async {
+    listing = '@@/p/alpha\n##git\n${jsonEncode({
+          'id': 'alpha',
+          'name': 'Averyveryveryveryveryveryverylongpluginname',
+          'secret': {'label': 'Alpha project access token'},
+          'tabs': [
+            {'id': 't', 'title': 'T', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+          ],
+        })}\n';
+    final store = await open(tester);
+    for (final (width, split) in [(879.0, false), (880.0, true)]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(MaterialApp(home: phone(store, PluginsScreen(key: ValueKey(width)), width: width, height: 900)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('WHERE IT SHOWS'), split ? findsOneWidget : findsNothing, reason: '$width');
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width');
+    }
+    expect(tester.getRect(find.text('Delete plugin…')).right, lessThanOrEqualTo(880 - 32));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a wide window: git install is a button in the header, beside the host switcher', (tester) async {
     final store = await open(tester);
     store.all[1].enabled = true;

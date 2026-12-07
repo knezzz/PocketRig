@@ -70,6 +70,14 @@ void main() {
       expect(s[0].activeWorkCount, 2);
       expect(OverviewTab.tally(s), (3, 1, 1, 1, 0));
     });
+
+    test('context reads Claude\'s compaction figure when OpenRig 0.7.30 reports one', () {
+      Seat ctx(Map<String, Object?> usage) => Seat.fromJson({...node('lead'), 'contextUsage': usage});
+      expect(ctx({'availability': 'known', 'usedPercentage': 40, 'compactionUsedPercentage': 82}).contextUsedPercent, 82);
+      // No token counts: the full-window figure is null, the compaction one still known.
+      expect(ctx({'availability': 'known', 'usedPercentage': null, 'compactionUsedPercentage': 82}).contextUsedPercent, 82);
+      expect(ctx({'availability': 'known', 'usedPercentage': 40, 'compactionUsedPercentage': null}).contextUsedPercent, 40);
+    });
   });
 
   test('topology keeps DB-id edges', () {

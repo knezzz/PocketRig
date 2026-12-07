@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -8,6 +9,7 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/data/new_session.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/thinking_dots.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/new_session_sheet.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
@@ -276,9 +278,11 @@ esac
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     final started = <String>[];
+    final gate = Completer<void>();
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
           if (cmd.contains('pocketrig-new-ok')) {
             started.add(cmd.replaceAll(RegExp(r"['\\]"), ''));
+            await gate.future;
             return 'pocketrig-new-ok $app\n';
           }
           return fakeShell(cmd);
@@ -291,8 +295,16 @@ esac
     await tester.tap(find.text('New agent'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.descendant(of: find.byType(Dialog), matching: find.byType(ThinkingDots)), findsOneWidget,
+        reason: 'the wait is a square dialog with the app\'s own loader');
+    expect(find.byType(BottomSheet), findsNothing);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
 
+    expect(find.byType(Dialog), findsNothing, reason: 'the wait closes itself');
     expect(find.text('Start in app'), findsNothing, reason: 'no sheet');
     expect(started.single, allOf(contains('name=claude-app-'), contains('--session-id'), isNot(contains('--model'))));
     expect(find.byType(TerminalScreen), findsOneWidget);

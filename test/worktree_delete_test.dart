@@ -100,6 +100,30 @@ void main() {
       await sh(path, 'chmod u+w locked');
     });
 
+    test('the rm after a failed delete refuses what git still lists, a repository, the project or above, and a failed list',
+        () async {
+      final root = tmp.resolveSymbolicLinksSync();
+      final listed = await ssh.addWorktree(repo, 'feat/listed');
+      final clone = '$root/clone';
+      await sh(root, 'git init -q clone');
+      final stray = '$root/stray';
+      Directory(stray).createSync();
+      // git "fails to delete" without running, so only the guard decides what happens to the folder.
+      SshExec after({bool listFails = false}) => SshExec.fake((cmd) async {
+            if (cmd.contains('worktree remove')) return "error: failed to delete 'x': Directory not empty";
+            final r = await Process.run('/bin/sh', ['-c', listFails ? cmd.replaceAll('git worktree list', 'false') : cmd]);
+            return '${r.stdout}${r.stderr}';
+          });
+      for (final path in [listed, clone, repo, root]) {
+        await expectLater(after().removeWorktree(repo, path), throwsA(anything), reason: path);
+        expect(Directory(path).existsSync(), isTrue, reason: path);
+      }
+      await expectLater(after(listFails: true).removeWorktree(repo, stray), throwsA(anything));
+      expect(Directory(stray).existsSync(), isTrue, reason: 'no list, no delete');
+      await after().removeWorktree(repo, stray);
+      expect(Directory(stray).existsSync(), isFalse, reason: 'the same folder goes once git can say it is not listed');
+    });
+
     test('a listed folder that lost its .git is relinked, so git lists its changes and removes it as usual', () async {
       final path = await ssh.addWorktree(repo, 'feat/relink');
       File('$path/new.txt').writeAsStringSync('x');

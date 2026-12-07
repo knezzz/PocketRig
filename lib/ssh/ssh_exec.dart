@@ -550,7 +550,9 @@ class SshExec {
   Future<void> _deleteForgotten(String repo, String path) async {
     const ok = '@@pocketrig-git-ok';
     final p = shQuote(path);
-    final out = await run('cd ${shellDir(repo)} && ! git worktree list --porcelain | grep -qxF ${shQuote('worktree $path')} && '
+    // The list first, on its own: piped straight into `!`, a git that failed would read as "not listed".
+    final out = await run('cd ${shellDir(repo)} && l=\$(git worktree list --porcelain) && '
+        '! printf \'%s\\n\' "\$l" | grep -qxF ${shQuote('worktree $path')} && '
         '[ ! -d $p/.git ] && case "\$(pwd -P)/" in $p/*) false ;; esac && rm -rf -- $p 2>&1 && echo $ok');
     if (out.contains(ok)) return;
     // rm's first line names the file that stopped it; the later ones only say its folders aren't empty.

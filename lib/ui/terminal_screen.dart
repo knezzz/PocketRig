@@ -154,7 +154,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   /// The tmux session on screen: the seat's, or the project shell's.
   String? get _tmuxSession => switch (widget.target) {
-        SeatTarget(:final seat) => seat.sessionName,
+        SeatTarget(:final seat) => seat.inRex ? null : seat.sessionName, // a Rex seat has no tmux history to scroll
         ProjectShellTarget(:final path) => projectShellSession(path),
       };
 

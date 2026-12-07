@@ -258,6 +258,7 @@ class Seat {
     this.sessionStatus,
     this.cwd,
     this.tmuxAttachCommand,
+    this.attachmentType,
     this.tmuxPane,
     bool needsInput = false,
     this.needsInputReason,
@@ -374,6 +375,12 @@ class Seat {
   final String? cwd;
   final String? tmuxAttachCommand;
 
+  /// The node's `attachmentType`: `tmux`, or `rex` for a seat in a Rex session (OpenRig with Rex chosen as the multiplexer).
+  final String? attachmentType;
+
+  /// The seat runs in Rex, so its terminal opens through the daemon rather than `tmux attach`.
+  bool get inRex => attachmentType == 'rex';
+
   /// The tmux pane (`%3`) a keystroke goes to, when it is known: a loose agent's own pane, which may not be its session's
   /// active one. Null for rig seats (their session's active pane).
   final String? tmuxPane;
@@ -460,6 +467,7 @@ class Seat {
           (activity is Map ? _s(activity['display']) : null) ?? _s(j['sessionStatus']) ?? _s(j['startupStatus']),
       cwd: _s(j['cwd']),
       tmuxAttachCommand: _s(j['tmuxAttachCommand']),
+      attachmentType: _s(j['attachmentType']),
       needsInput: needs,
       lastActivityAt: _workedAt(j),
       needsInputReason:

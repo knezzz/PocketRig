@@ -337,7 +337,7 @@ class _TileState extends State<_Tile> {
   bool _countsShown = true;
 
   late final _scroll = TmuxScroller(
-      session: widget.seat.sessionName,
+      session: widget.seat.inRex ? null : widget.seat.sessionName,
       host: () => AppScope.read(context).active,
       onError: (m) {
         if (mounted) toast(context, m);

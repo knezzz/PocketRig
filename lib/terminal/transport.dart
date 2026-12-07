@@ -15,6 +15,7 @@ import '../data/projects.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import '../ssh/ssh_log.dart';
+import 'keys.dart' show daemonTerminalFrames;
 
 /// A live terminal, whichever way it is connected.
 abstract class TerminalTransport {
@@ -132,6 +133,50 @@ class LocalTerminal implements TerminalTransport {
   }
 }
 
+/// A Rex seat's terminal through the daemon's `/api/terminal/<session>` socket, since a Rex session has no `tmux attach`:
+/// the screen arrives as text frames, and input goes as the daemon's key and text frames. The daemon keeps the seat's
+/// size, so a viewer can't resize it.
+class DaemonTerminal implements TerminalTransport {
+  DaemonTerminal._(this._ws, this.label) : output = _frames(_ws).asBroadcastStream();
+
+  final WebSocket _ws;
+  @override
+  final String label;
+  @override
+  final Stream<String> output;
+
+  // shortcut: straight to the daemon only, with no SSH fallback for the socket; add one if a Rex host is only reachable over SSH.
+  static Future<TerminalTransport> connect(Host host, String session, {required String label}) async {
+    final uri = host.daemonBase.replace(scheme: 'ws', pathSegments: ['api', 'terminal', session]);
+    try {
+      return DaemonTerminal._(await WebSocket.connect(uri.toString()).timeout(const Duration(seconds: 10)), label);
+    } catch (_) {
+      throw OpenRigException('Can\'t open the Rex terminal on ${host.address}:${host.daemonPort}. Is the daemon reachable?');
+    }
+  }
+
+  /// Terminal output, then why the daemon closed the socket when it said (a Rex seat it can't stream yet, say).
+  static Stream<String> _frames(WebSocket ws) async* {
+    await for (final frame in ws) {
+      if (frame is String) yield frame;
+    }
+    if (ws.closeReason case final reason? when reason.isNotEmpty) yield '\r\n[$reason]\r\n';
+  }
+
+  @override
+  void sendRaw(String data) {
+    for (final frame in daemonTerminalFrames(data)) {
+      _ws.add(jsonEncode(frame));
+    }
+  }
+
+  @override
+  void resize(int cols, int rows) {}
+
+  @override
+  Future<void> close() => _ws.close();
+}
+
 /// What a terminal screen opens.
 sealed class TerminalTarget {
   const TerminalTarget();
@@ -181,6 +226,9 @@ Future<TerminalTransport> openTerminal(Host host, TerminalTarget target) async {
   switch (target) {
     case SeatTarget(:final seat):
       final session = seat.sessionName;
+      if (seat.inRex && session != null) {
+        return DaemonTerminal.connect(host, session, label: 'rex · ${host.name} · $session');
+      }
       final attach = seatAttachCommand(seat);
       if (attach == null) {
         throw OpenRigException('This seat has no tmux session to attach to.');

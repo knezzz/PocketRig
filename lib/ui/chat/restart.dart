@@ -72,7 +72,7 @@ class StepSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               const ThinkingDots(d: 6),
@@ -112,10 +112,7 @@ Future<void> showStepSheet(BuildContext context, ValueListenable<String> step, {
     useRootNavigator: false,
     builder: (ctx) => Dialog(
       shape: const RoundedRectangleBorder(),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(padding: const EdgeInsets.only(top: 12), child: sheet(ctx)),
-      ),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: sheet(ctx)),
     ),
   );
 }

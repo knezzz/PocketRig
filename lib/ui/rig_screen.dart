@@ -327,6 +327,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
             if (p == null) _tab = _RigTab.values.byName(id);
           }),
           semanticLabel: 'Rig views',
+          reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
           flush: true,
           hairline: false,
         ),

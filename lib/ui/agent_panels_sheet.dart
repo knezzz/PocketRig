@@ -126,6 +126,8 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
                   selected: tab,
                   onChanged: (i) => setTab(() => tab = i),
                   semanticLabel: 'Agent panels',
+                  reorder: pluginReorder(context, host, PluginScreen.agent, plugins,
+                      after: (keys) => plugin == null ? null : setTab(() => tab = builtin + keys.indexOf(plugin.key))),
                 ),
               ),
               Expanded(

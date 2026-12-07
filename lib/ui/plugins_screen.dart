@@ -36,13 +36,6 @@ String pluginWhere(Plugin p) {
   return '${words[0].toUpperCase()}${words.substring(1)} tab';
 }
 
-String _screenLabel(PluginScreen s) => switch (s) {
-      PluginScreen.agent => 'agent',
-      PluginScreen.rig => 'rig',
-      PluginScreen.project => 'project',
-      PluginScreen.host => 'host',
-    };
-
 /// Runs [op] on [h] with the busy mark, says how it went, and looks at the host again. True when it worked. The messenger is
 /// taken first, so a failure is still said after the page that started it has gone.
 Future<bool> _do(BuildContext context, Host h, Future<void> Function() op, String done) async {
@@ -120,11 +113,6 @@ class _PluginsScreenState extends State<PluginsScreen> {
     return theirs != null && ours != null && ours > theirs;
   }
 
-  Future<void> _save() async {
-    await AppScope.read(context).save();
-    pluginStore.changed();
-  }
-
   /// The plugin's page: pushed on a phone. A wide window has it beside the list.
   Widget _page(Host h, Plugin p, {required bool wide}) => _PluginPage(
         key: ValueKey('${h.id}/${p.id}'),
@@ -191,13 +179,6 @@ class _PluginsScreenState extends State<PluginsScreen> {
       return;
     }
     await _do(context, h, () => acceptCandidate(cand!), '${cand.plugin.title} installed');
-  }
-
-  void _reorder(PluginScreen screen, List<PluginTabRef> tabs, int from, int to) {
-    final keys = [for (final t in tabs) t.key];
-    keys.insert(to, keys.removeAt(from));
-    setState(() => host.pluginOrder[screen.name] = keys);
-    _save();
   }
 
   @override
@@ -333,15 +314,6 @@ class _PluginsScreenState extends State<PluginsScreen> {
           style: muted,
         ),
       ),
-      for (final screen in PluginScreen.values)
-        if (pluginTabsFor(host, screen, plugins) case final tabs when tabs.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SectionLabel('Tab order on the ${_screenLabel(screen)} screen'),
-              _OrderList(screen: screen, tabs: tabs, onReorder: (a, b) => _reorder(screen, tabs, a, b)),
-            ]),
-          ),
     ]);
   }
 
@@ -390,37 +362,6 @@ class _PluginsScreenState extends State<PluginsScreen> {
       ),
     );
   }
-}
-
-/// A screen's plugin tabs in the order they show, dragged by their handles. Built-in tabs always come first.
-class _OrderList extends StatelessWidget {
-  const _OrderList({required this.screen, required this.tabs, required this.onReorder});
-  final PluginScreen screen;
-  final List<PluginTabRef> tabs;
-  final void Function(int from, int to) onReorder;
-
-  @override
-  Widget build(BuildContext context) => BorderedList(children: [
-        ReorderableListView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          onReorderItem: onReorder,
-          children: [
-            for (final (i, t) in tabs.indexed)
-              Material(
-                key: ValueKey('${screen.name}|${t.key}'),
-                color: Colors.transparent,
-                child: RowTile(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  title: t.title,
-                  meta: t.plugin.title,
-                  trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle)),
-                ),
-              ),
-          ],
-        ),
-      ]);
 }
 
 /// One plugin: what it is, its token, where it shows, what it runs on the host, and Update and Delete at the bottom. [wide]
@@ -528,6 +469,16 @@ class _PluginPage extends StatelessWidget {
               child: Text(_place(screen), style: const TextStyle(fontSize: 13)),
             ),
         ]),
+        // Only where there is something to order: more than one plugin tab on a screen this one is on.
+        if (!host.pluginsOff.contains(p.id) &&
+            p.tabs.expand((t) => t.on).any((screen) => pluginTabsFor(host, screen, pluginStore.pluginsOf(host)).length > 1)) ...[
+          const SizedBox(height: 8),
+          Text(
+              wide
+                  ? "To change the order, drag the tab in the screen's tab bar (on a host's page, its row)."
+                  : "To move a tab, long-press it in the screen's tab bar and drag (on a host's page, its row).",
+              style: TextStyle(fontSize: 12, color: k.muted)),
+        ],
         const SizedBox(height: 20),
         SectionLabel('What it runs on ${host.name}'),
         BorderedList(children: [

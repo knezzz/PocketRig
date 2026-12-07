@@ -451,6 +451,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                             selected: tab,
                             onChanged: (t) => agentDockTab.value = t,
                             semanticLabel: 'Agent panels',
+                            reorder: pluginReorder(context, host, PluginScreen.agent, plugins),
                           ),
                           Expanded(
                             child: plugin != null && host != null

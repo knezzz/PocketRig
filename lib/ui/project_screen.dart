@@ -936,6 +936,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   selected: shown,
                   onChanged: (i) => setState(() => _tab = i),
                   semanticLabel: 'Project views',
+                  reorder: pluginReorder(context, activeHost, PluginScreen.project, plugins,
+                      after: (keys) => plugin == null ? null : setState(() => _tab = _firstPluginTab + keys.indexOf(plugin.key))),
                   flush: true,
                   hairline: false,
                 ),

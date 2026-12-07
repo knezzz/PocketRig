@@ -1,14 +1,19 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/kit.dart' show RowTile;
+import 'package:pocket_rig/ui/plugin_tab.dart' show pluginReorder;
 import 'package:pocket_rig/ui/plugins_screen.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
 
@@ -107,16 +112,46 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('dragging a tab saves the order for that screen, and the screens read it', (tester) async {
+  testWidgets('a screen\'s tab bar: a long press and drag moves a plugin tab and keeps the order for that screen', (tester) async {
     final store = await open(tester);
     final host = store.active!;
-    expect(find.text('Tab order on the rig screen'.toUpperCase()), findsOneWidget);
-    final list = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-    list.onReorderItem!(0, 1); // Alpha's tab dragged below Beta's
-    await tester.pump();
+    expect(find.textContaining('TAB ORDER'), findsNothing, reason: 'the order is no longer set here');
+    await tester.pumpWidget(AppScope(
+      store: store,
+      child: MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: pluginStore,
+            builder: (context, _) {
+              final plugins = pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host));
+              return TabStrip<String>(
+                values: ['agents', for (final p in plugins) p.key],
+                labels: ['Agents', for (final p in plugins) p.title],
+                selected: 'agents',
+                onChanged: (_) {},
+                reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
+              );
+            },
+          ),
+        ),
+      ),
+    ));
+    Future<void> drag(String from, String to) async {
+      final g = await tester.startGesture(tester.getCenter(find.text(from)));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await g.moveTo(tester.getCenter(find.text(to)));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    await drag('Beta tab', 'Agents');
+    expect(host.pluginOrder, isEmpty, reason: 'built-in tabs stay first');
+    await drag('Beta tab', 'Alpha tab');
     expect(host.pluginOrder['rig'], ['beta/t', 'alpha/t']);
-    expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['beta/t', 'alpha/t']);
     expect(host.pluginOrder.containsKey('agent'), isFalse, reason: 'the order is per screen');
+    expect(tester.getCenter(find.text('Beta tab')).dx, lessThan(tester.getCenter(find.text('Alpha tab')).dx));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

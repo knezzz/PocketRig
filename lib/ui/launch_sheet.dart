@@ -91,6 +91,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
   void dispose() {
     _tick?.cancel();
     _poll?.cancel();
+    _debounce?.cancel();
     _name.dispose();
     super.dispose();
   }
@@ -107,24 +108,43 @@ class _LaunchSheetState extends State<LaunchSheet> {
 
   String _worktreeLabel(Worktree w) => identical(w, widget.worktrees.first) ? 'Main checkout' : (w.branch ?? w.name);
 
+  /// A typed name is checked once typing stops, so Start needs no Check first.
+  Timer? _debounce;
+
+  /// The latest check: an earlier one that answers late is for an old name.
+  int _checks = 0;
+
+  void _nameChanged(String _) {
+    _debounce?.cancel();
+    _checks++;
+    setState(() {
+      _plan = null;
+      _error = null;
+      _planning = true;
+    });
+    _debounce = Timer(const Duration(milliseconds: 600), _check);
+  }
+
   Future<void> _check() async {
+    _debounce?.cancel();
     final api = AppScope.clientOf(context);
     if (api == null) return;
+    final check = ++_checks;
     setState(() {
       _planning = true;
       _error = null;
     });
     try {
       final r = await api.up(widget.file.path, cwd: _cwd, rigName: _rigNameArg, plan: true);
-      if (!mounted) return;
+      if (!mounted || check != _checks) return;
       setState(() {
         _plan = r;
         if (!r.ok) _error = r.errors.isNotEmpty ? r.errors.join('\n') : (r.stages.isEmpty ? 'Plan ${r.status}' : null);
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted && check == _checks) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _planning = false);
+      if (mounted && check == _checks) setState(() => _planning = false);
     }
   }
 
@@ -407,11 +427,10 @@ class _LaunchSheetState extends State<LaunchSheet> {
       TextField(
         controller: _name,
         autocorrect: false,
-        enabled: !_planning,
         style: mono(context, size: 13, color: k.ink),
         decoration: const InputDecoration(hintText: 'Rig name'),
         textInputAction: TextInputAction.done,
-        onChanged: (_) => setState(() => _plan = null),
+        onChanged: _nameChanged,
         onSubmitted: (_) => _check(),
       ),
       const SizedBox(height: 20),

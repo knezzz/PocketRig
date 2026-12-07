@@ -83,6 +83,21 @@ void main() {
     expect(find.text('Spec is valid'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
 
+    // Renaming the rig checks by itself once typing stops, and Start is ready without a tap on Check.
+    VoidCallback? start() => tester.widget<FilledButton>(find.byType(FilledButton)).onPressed;
+    final before = ups.length;
+    await tester.enterText(find.byType(TextField), 'cre');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(find.byType(TextField), 'crew-two');
+    await tester.pump();
+    expect(start(), isNull, reason: 'the new name is not checked yet');
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isNot(false), reason: 'typing goes on');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(ups.length, before + 1, reason: 'one check, not one per keystroke');
+    expect(ups.last, containsPair('rigName', 'crew-two'));
+    expect(start(), isNotNull);
+
     // Picking the worktree renames the rig and checks again there.
     await tester.tap(find.text('feat'));
     await tester.pumpAndSettle();

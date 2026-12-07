@@ -550,28 +550,31 @@ class SshExec {
   static String _brokenTest(String p) =>
       'git rev-parse --git-dir >/dev/null 2>&1 && [ -d $p ] && ! { [ -e $p/.git ] && git -C $p rev-parse --git-dir >/dev/null 2>&1; }';
 
+  /// Relinks a worktree whose repository was moved, or that lost its `.git`: git can then read it and list its changes.
+  /// Always before calling a folder broken, or work that git could still show would be deleted unseen.
+  static String _repair(String p) => 'git worktree repair -- $p >/dev/null 2>&1;';
+
   Future<bool> worktreeBroken(String repo, String path) async {
     const mark = '@@pocketrig-wt-broken';
-    final out = await run('cd ${shellDir(repo)} 2>/dev/null && ${_brokenTest(shQuote(path))} && echo $mark');
+    final p = shQuote(path);
+    final out = await run('cd ${shellDir(repo)} 2>/dev/null && { ${_repair(p)} ${_brokenTest(p)} && echo $mark; }');
     return out.contains(mark);
   }
 
   /// Deletes the folder of a worktree git can no longer read, then has git forget it. This is `rm -rf`, so the host checks
-  /// again first: broken, not a repository of its own, not the project or above it, and either under the project's
-  /// worktree folders or listed by git ([gitWasDeleting]: git itself was just deleting this folder).
+  /// again first: broken even after a repair, not a repository of its own, not the project or above it, and listed by git
+  /// ([gitWasDeleting]: git itself was just deleting this folder, and has already forgotten it).
   Future<void> deleteBrokenWorktree(String repo, String path, {bool gitWasDeleting = false}) async {
     const ok = '@@pocketrig-git-ok';
     final p = shQuote(path);
-    final ours = gitWasDeleting
-        ? 'true'
-        : 'case $p in "\$(pwd -P)"/.claude/worktrees/?*|"\$(pwd -P)"/.worktrees/?*) true ;; '
-            '*) git worktree list --porcelain | grep -qxF ${shQuote('worktree $path')} ;; esac';
-    final out = await run('cd ${shellDir(repo)} && ${_brokenTest(p)} && [ ! -d $p/.git ] && '
-        'case "\$(pwd -P)/" in $p/*) false ;; esac && $ours && rm -rf -- $p 2>&1 && git worktree prune && echo $ok');
+    final listed = gitWasDeleting ? 'true' : 'git worktree list --porcelain | grep -qxF ${shQuote('worktree $path')}';
+    final out = await run('cd ${shellDir(repo)} && { ${gitWasDeleting ? '' : _repair(p)} '
+        '${_brokenTest(p)} && [ ! -d $p/.git ] && case "\$(pwd -P)/" in $p/*) false ;; esac && '
+        '$listed && rm -rf -- $p 2>&1 && git worktree prune && echo $ok; }');
     if (out.contains(ok)) return;
     // rm's first line names the file that stopped it; the later ones only say its folders aren't empty.
     final why = out.trim().split('\n').first;
-    throw OpenRigException(why.isEmpty ? 'Not deleted: $path is not a leftover worktree of this project.' : why);
+    throw OpenRigException(why.isEmpty ? 'Not deleted: $path is not a broken worktree git lists for this project.' : why);
   }
 
   /// Forgets the worktrees of [repo] whose folder is gone (`git worktree prune`), the way to clear a missing one from the list.

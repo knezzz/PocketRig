@@ -100,19 +100,39 @@ void main() {
       await sh(path, 'chmod u+w locked');
     });
 
-    test('a folder git can no longer read is found broken and deleted, listed by git or not', () async {
-      // Lost its .git file (git still lists it, and refuses to remove it).
-      final listed = await ssh.addWorktree(repo, 'feat/nogit');
-      File('$listed/.git').deleteSync();
-      // Forgotten by git, the folder left behind.
-      final forgotten = await ssh.addWorktree(repo, 'feat/forgotten');
-      await sh(repo, 'rm -rf .git/worktrees/feat-forgotten');
-      await expectLater(ssh.removeWorktree(repo, listed), throwsA(anything));
-      for (final path in [listed, forgotten]) {
-        expect(await ssh.worktreeBroken(repo, path), isTrue, reason: path);
-        await ssh.deleteBrokenWorktree(repo, path);
-        expect(Directory(path).existsSync(), isFalse, reason: path);
-      }
+    test('a listed folder that lost its .git is relinked, so git lists its changes and removes it as usual', () async {
+      final path = await ssh.addWorktree(repo, 'feat/relink');
+      File('$path/new.txt').writeAsStringSync('x');
+      File('$path/.git').deleteSync();
+      expect(await ssh.worktreeBroken(repo, path), isFalse);
+      expect(await ssh.worktreeChanges(path), ['new.txt']);
+      await ssh.removeWorktree(repo, path, force: true);
+      expect(Directory(path).existsSync(), isFalse);
+    });
+
+    test('a moved repository\'s worktree is not broken: its uncommitted file is listed and it is never rm\'d', () async {
+      final root = tmp.resolveSymbolicLinksSync();
+      final path = '$root/wt';
+      await sh(repo, 'git worktree add -q -b out ${shQuote(path)}');
+      File('$path/mine.txt').writeAsStringSync('x');
+      await sh(root, 'mv app moved');
+      await expectLater(ssh.deleteBrokenWorktree('$root/moved', path), throwsA(anything));
+      expect(File('$path/mine.txt').existsSync(), isTrue);
+      await sh(root, 'mv moved moved-again');
+      expect(await ssh.worktreeBroken('$root/moved-again', path), isFalse);
+      expect(await ssh.worktreeChanges(path), ['mine.txt']);
+    });
+
+    test('where git can\'t repair it (git before 2.30), a listed folder without .git is broken and deleted', () async {
+      final path = await ssh.addWorktree(repo, 'feat/oldgit');
+      File('$path/.git').deleteSync();
+      final old = SshExec.fake((cmd) async {
+        final r = await Process.run('/bin/sh', ['-c', cmd.replaceAll('git worktree repair', 'false')]);
+        return '${r.stdout}${r.stderr}';
+      });
+      expect(await old.worktreeBroken(repo, path), isTrue);
+      await old.deleteBrokenWorktree(repo, path);
+      expect(Directory(path).existsSync(), isFalse);
       expect((await ssh.worktrees(repo)).length, 1);
     });
 

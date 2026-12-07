@@ -32,13 +32,7 @@ Future<void> startAgentInFolder(BuildContext context, String path) async {
         name: newSessionName(AgentRuntime.claude, path, id),
         sessionId: id);
   } else {
-    choice = await showModalBottomSheet<NewSessionSpec>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => NewSessionSheet(path: path, hostName: host.name),
-    );
+    choice = await showDialogOrSheet<NewSessionSpec>(context, dialogTop: 20, child: NewSessionSheet(path: path, hostName: host.name));
   }
   if (choice == null || !context.mounted) return;
   await startAgentWith(context, host, choice);

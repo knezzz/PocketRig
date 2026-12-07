@@ -2,11 +2,10 @@ part of '../chat_screen.dart';
 
 // C
 extension _ChatMedia on _ChatPageState {
-  /// The pills over the composer: files changed with the diff, artifacts
+  /// The pills over the composer: files changed with the diff
   /// and PRs. One of a kind shows its name and opens it; more open a list.
   Widget? _sessionPills() {
     final files = _files;
-    final artifacts = _transcript.publishedArtifacts.reversed.toList();
     // The git bar above already shows the branch's PR.
     final shownAbove = _git?.isRepo ?? false ? _git?.pr?.url : null;
     final prs = _prs.where((p) => p.$2.toString() != shownAbove).toList();
@@ -15,7 +14,7 @@ extension _ChatMedia on _ChatPageState {
     final started = _startedSubagents;
     // Some run before the log shows their call (or from a cached chat): never fewer than are running.
     final count = started.length < _subagents.length ? _subagents.length : started.length;
-    if (files.isEmpty && artifacts.isEmpty && prs.isEmpty && media.isEmpty && shells.isEmpty && count == 0) return null;
+    if (files.isEmpty && prs.isEmpty && media.isEmpty && shells.isEmpty && count == 0) return null;
     final (add, del) = _ChatPageState._sum(files);
     final k = Tokens.of(context);
     final n = '$count ${count == 1 ? 'subagent' : 'subagents'}';
@@ -71,13 +70,6 @@ extension _ChatMedia on _ChatPageState {
           label: media.length == 1 ? media.single.split('/').last : '${media.length} images & videos',
           spoken: media.length == 1 ? 'Media ${media.single.split('/').last}' : '${media.length} images and videos',
           onTap: media.length == 1 ? () => _openMedia(media.single) : _showMedia,
-        ),
-      if (artifacts.isNotEmpty)
-        SessionPill(
-          icon: Icons.web_asset,
-          label: artifacts.length == 1 ? artifacts.single.$1 : '${artifacts.length} artifacts',
-          spoken: artifacts.length == 1 ? 'Artifact ${artifacts.single.$1}' : '${artifacts.length} artifacts',
-          onTap: artifacts.length == 1 ? () => _openUrl(artifacts.single.$2) : _showArtifacts,
         ),
       if (count > 0 && _subagents.isEmpty) subagentsPill,
     ]);

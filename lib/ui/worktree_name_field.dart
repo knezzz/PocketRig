@@ -88,7 +88,8 @@ class WorktreeNameField extends StatelessWidget {
               autocorrect: false,
               enableSuggestions: false,
               style: const TextStyle(fontFamily: fontMono, fontSize: 13),
-              decoration: InputDecoration(labelText: 'Branch name', hintText: 'fix/flaky-ci', errorText: model.nameError ?? extraError),
+              decoration: InputDecoration(
+                  labelText: 'Branch name', hintText: 'fix/flaky-ci', errorText: model.nameError ?? extraError, errorMaxLines: 3),
             ),
           ),
           const SizedBox(height: 8),

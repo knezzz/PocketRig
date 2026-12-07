@@ -20,6 +20,17 @@ List<String> parseListing(String out) {
   return [...names.where((n) => n.endsWith('/')), ...names.where((n) => !n.endsWith('/'))];
 }
 
+/// Opens file [abs] of a project in the panel: its diff when [git] has it changed, else read-only.
+void openProjectFile(BuildContext context, String abs, GitStatus? git) {
+  final root = git?.root;
+  final rel = root != null && abs.startsWith('$root/') ? abs.substring(root.length + 1) : null;
+  final changed = rel != null && git!.changeRows.any((r) => r.$2 == rel);
+  detailNavigator(context).push(MaterialPageRoute<void>(
+      builder: (_) => changed
+          ? DiffScreen(root: root!, path: rel, untracked: git.untracked.contains(rel))
+          : ArtifactViewer(path: abs)));
+}
+
 /// A project folder's uncommitted changes and its file tree, read over SSH.
 /// Folders open in place; files open their diff when git has one, else read-only.
 class ProjectFiles extends StatefulWidget {
@@ -86,15 +97,7 @@ class ProjectFilesState extends State<ProjectFiles> {
     reload(git: false);
   }
 
-  void _open(String abs) {
-    final git = _git, root = git?.root;
-    final rel = root != null && abs.startsWith('$root/') ? abs.substring(root.length + 1) : null;
-    final changed = rel != null && git!.changeRows.any((r) => r.$2 == rel);
-    detailNavigator(context).push(MaterialPageRoute<void>(
-        builder: (_) => changed
-            ? DiffScreen(root: root!, path: rel, untracked: git.untracked.contains(rel))
-            : ArtifactViewer(path: abs)));
-  }
+  void _open(String abs) => openProjectFile(context, abs, _git);
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +190,7 @@ class _ProjectFilesScreenState extends State<ProjectFilesScreen> {
             child: RefreshIndicator(
               onRefresh: () async => _files.currentState?.reload(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                 children: [ProjectFiles(key: _files, path: widget.path)],
               ),
             ),

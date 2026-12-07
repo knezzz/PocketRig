@@ -17,7 +17,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Rig options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename label'));
+    await tester.tap(find.text('Rename…'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Billing');
     await tester.tap(find.text('Save'));

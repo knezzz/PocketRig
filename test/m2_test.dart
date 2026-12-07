@@ -186,10 +186,14 @@ void main() {
     // Tap a folded tool row to expand it.
     await tester.tap(find.textContaining('Run tests'));
     await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250)); // an open waits two frames, then runs 200 ms
     expect(find.textContaining('\$ flutter test'), findsOneWidget);
     // A tap on the output folds it again.
     await tester.tap(find.textContaining('\$ flutter test'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('\$ flutter test'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -247,13 +251,18 @@ void main() {
     await tester.pump();
     expect(find.text('a.dart'), findsOneWidget);
     expect(find.textContaining('body of a.dart'), findsNothing);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250)); // the calls open: two frames, then 200 ms
 
     await tester.tap(find.text('a.dart'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('body of a.dart'), findsOneWidget);
 
     await tester.tap(find.text('4 tool calls'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('a.dart'), findsNothing);
 
     // A failure stays visible in the folded count.
@@ -265,6 +274,7 @@ void main() {
     expect(find.textContaining('tool calls'), findsNothing);
     await tester.tap(find.text('e.dart'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.textContaining('body of e.dart'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

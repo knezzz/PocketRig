@@ -1,0 +1,399 @@
+import 'package:flutter/material.dart';
+
+import '../api/openrig_client.dart' show OpenRigException;
+import '../data/plugin_install.dart';
+import '../data/plugins.dart';
+import '../main.dart';
+import '../models.dart';
+import 'common.dart';
+import 'kit.dart';
+import 'option_sheet.dart';
+import 'page_column.dart';
+import 'theme.dart';
+
+/// Settings › Plugins: for each host, the plugins on it (on or off, details, update, remove), a way to install one (the app's
+/// catalog, a git URL; a folder dropped on the host shows up on refresh), and the order of their tabs on each screen.
+class PluginsScreen extends StatelessWidget {
+  const PluginsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final hosts = AppScope.of(context).hosts;
+    return Scaffold(
+      body: Column(children: [
+        const PageHeader(title: 'Plugins'),
+        Expanded(
+          child: pageBody(
+            ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
+              Text('A plugin is a folder on the host with a plugin.json. Its tabs run the commands in it on the host, as you.',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 16),
+              if (hosts.isEmpty) Text('Add a host first.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Tokens.of(context).muted)),
+              for (final h in hosts) _HostPlugins(key: ValueKey(h.id), host: h),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+String _screenLabel(PluginScreen s) => switch (s) {
+      PluginScreen.agent => 'agent',
+      PluginScreen.rig => 'rig',
+      PluginScreen.project => 'project',
+      PluginScreen.host => 'host',
+    };
+
+class _HostPlugins extends StatefulWidget {
+  const _HostPlugins({super.key, required this.host});
+  final Host host;
+
+  @override
+  State<_HostPlugins> createState() => _HostPluginsState();
+}
+
+class _HostPluginsState extends State<_HostPlugins> {
+  Host get host => widget.host;
+  bool _busy = false;
+  List<CatalogPlugin>? _catalog;
+
+  @override
+  void initState() {
+    super.initState();
+    pluginStore.ensure(host);
+    loadCatalog().then((c) {
+      if (mounted) setState(() => _catalog = c);
+    }, onError: (Object _) {});
+  }
+
+  /// Runs [op] with the busy mark, says how it went, and looks at the host again.
+  Future<void> _do(Future<void> Function() op, String done) async {
+    setState(() => _busy = true);
+    try {
+      await op();
+      if (mounted) toast(context, done, kind: ToastKind.done);
+    } catch (e) {
+      if (mounted) toast(context, e is OpenRigException ? e.message : '$e', kind: ToastKind.problem);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await pluginStore.refresh(host);
+    }
+  }
+
+  Future<void> _save() async {
+    await AppScope.read(context).save();
+    pluginStore.changed();
+  }
+
+  void _toggle(Plugin p, bool on) {
+    setState(() => on ? host.pluginsOff.remove(p.id) : host.pluginsOff.add(p.id));
+    _save();
+  }
+
+  Future<void> _details(Plugin p) async {
+    final canCatalog = _catalog?.any((c) => c.id == p.id) ?? false;
+    final act = await showDialogOrSheet<String>(
+      context,
+      child: Builder(
+        builder: (ctx) {
+          final k = Tokens.of(ctx);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(p.title, style: Theme.of(ctx).textTheme.titleMedium),
+                  Text(
+                      [if (p.version.isNotEmpty) 'version ${p.version}', if (p.git) 'from git' else if (canCatalog) 'built in', p.dir].join(' · '),
+                      style: mono(ctx, color: k.muted)),
+                  if (p.description.isNotEmpty) ...[const SizedBox(height: 8), Text(p.description)],
+                  const SizedBox(height: 12),
+                  if (p.broken)
+                    Text('Unusable: ${p.problem}.', style: TextStyle(color: k.removed))
+                  else
+                    SelectableText(pluginSummary(p), style: mono(ctx)),
+                  const SizedBox(height: 16),
+                  if (p.secret != null && !p.broken) ...[_SecretField(host: host, plugin: p), const SizedBox(height: 16)],
+                  // The rows, then the one destructive row at the bottom (as every ⋯ list).
+                  if (p.git || canCatalog)
+                    OptionRow(
+                      leading: const Icon(Icons.refresh, size: 20),
+                      title: Text(p.git ? 'Check for update…' : 'Update from the app'),
+                      onTap: () => Navigator.pop(ctx, 'update'),
+                    ),
+                  OptionRow(
+                    leading: Icon(Icons.delete_outline, size: 20, color: k.kill),
+                    title: Text('Delete plugin…', style: TextStyle(color: k.kill)),
+                    onTap: () => Navigator.pop(ctx, 'delete'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(onPressed: () => Navigator.pop(ctx), style: sheetAction, child: const Text('Close')),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (!mounted || act == null) return;
+    if (act == 'update' && p.git) {
+      await _updateFromGit(p);
+    } else if (act == 'update') {
+      await _do(() => installCatalogPlugin(host, _catalog!.firstWhere((c) => c.id == p.id), update: true), '${p.title} updated');
+    } else if (act == 'delete') {
+      final ok = await confirmSheet(context,
+          title: 'Delete ${p.title}?',
+          body: 'Its files on ${host.name} are deleted: ${p.dir}. Nothing else is touched.',
+          action: 'Delete plugin');
+      if (ok && mounted) await _do(() => removePlugin(host, p), '${p.title} deleted');
+    }
+  }
+
+  /// Fetches, shows what the update would change and run, and applies it only when the person agrees.
+  Future<void> _updateFromGit(Plugin p) async {
+    setState(() => _busy = true);
+    GitUpdate? update;
+    try {
+      update = await fetchGitUpdate(host, p);
+      if (update == null && mounted) toast(context, '${p.title} is up to date', kind: ToastKind.info);
+    } catch (e) {
+      if (mounted) toast(context, e is OpenRigException ? e.message : '$e', kind: ToastKind.problem);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (update == null || !mounted) return;
+    final ok = await confirmSheet(context,
+        title: 'Update ${update.next.title}?',
+        body: 'After the update its tabs run these commands on ${host.name}, as you:\n\n${pluginSummary(update.next)}\n\nChanged files:\n${update.stat}',
+        action: 'Update',
+        destructive: false);
+    if (ok && mounted) await _do(() => applyGitUpdate(update!), '${p.title} updated');
+  }
+
+  Future<void> _installFromCatalog() async {
+    final installed = {for (final p in pluginStore.pluginsOf(host)) p.id};
+    final open = [for (final c in _catalog ?? const <CatalogPlugin>[]) if (!installed.contains(c.id)) c];
+    final pick = await showDialogOrSheet<CatalogPlugin?>(
+      context,
+      dialogTop: 20,
+      child: OptionSheet<CatalogPlugin?>(
+        title: 'Built-in plugins',
+        note: open.isEmpty ? (_catalog == null || _catalog!.isEmpty ? 'No built-in plugins in this build.' : 'All of them are already on ${host.name}.') : null,
+        options: [for (final c in open) (c, c.plugin.title, c.plugin.description)],
+        current: null,
+      ),
+    );
+    if (pick != null && mounted) await _do(() => installCatalogPlugin(host, pick), '${pick.plugin.title} installed');
+  }
+
+  Future<void> _installFromGit() async {
+    String? url, problem;
+    do {
+      url = await inputSheet(context,
+          title: 'Install from a git URL',
+          initial: url ?? '',
+          hint: 'https://github.com/you/plugin.git',
+          helper: problem ??
+              '${host.name} clones it, and you see what it would run before anything is installed. plugin.json must be at the repository root.',
+          action: 'Clone and review',
+          code: true); // a URL: no autocorrect or suggestions
+      if (url == null || !mounted) return;
+      problem = gitUrlProblem(url);
+    } while (problem != null);
+    url = url.trim();
+    setState(() => _busy = true);
+    GitCandidate? cand;
+    try {
+      cand = await cloneForReview(host, url);
+    } catch (e) {
+      if (mounted) toast(context, e is OpenRigException ? e.message : '$e', kind: ToastKind.problem);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (cand == null || !mounted) return;
+    final ok = await confirmSheet(context,
+        title: 'Install ${cand.plugin.title}?',
+        body: 'Its tabs will run these commands on ${host.name}, as you:\n\n${pluginSummary(cand.plugin)}',
+        action: 'Install',
+        destructive: false);
+    if (!ok || !mounted) {
+      await discardCandidate(cand);
+      return;
+    }
+    await _do(() => acceptCandidate(cand!), '${cand.plugin.title} installed');
+  }
+
+  void _reorder(PluginScreen screen, List<PluginTabRef> tabs, int from, int to) {
+    final keys = [for (final t in tabs) t.key];
+    keys.insert(to, keys.removeAt(from));
+    setState(() => host.pluginOrder[screen.name] = keys);
+    _save();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: pluginStore,
+        builder: (context, _) {
+          final k = Tokens.of(context);
+          final plugins = pluginStore.pluginsOf(host);
+          final error = pluginStore.errorOf(host);
+          final loading = pluginStore.isLoading(host);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SectionLabel(host.name,
+                  // One slot size for the spinner and the button, so the row does not change height.
+                  trailing: SizedBox.square(
+                      dimension: 44,
+                      child: Center(
+                          child: loading || _busy
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : IconButton(tooltip: 'Look again on ${host.name}', onPressed: () => pluginStore.refresh(host), icon: const Icon(Icons.refresh, size: 20))))),
+              if (error != null)
+                ErrorBanner('Could not read plugins on ${host.name}: $error',
+                    margin: const EdgeInsets.only(bottom: 8), action: 'Retry', onAction: () => pluginStore.refresh(host)),
+              BorderedList(children: [
+                for (final p in plugins)
+                  RowTile(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    onTap: () => _details(p),
+                    trailing: p.broken ? null : Switch(value: !host.pluginsOff.contains(p.id), onChanged: (v) => _toggle(p, v)),
+                    title: p.title,
+                    meta: p.broken ? 'Unusable: ${p.problem}' : p.description.isEmpty ? '${p.tabs.length} tabs' : p.description,
+                    metaColor: p.broken ? k.removed : null,
+                  ),
+                if (plugins.isEmpty && !loading && error == null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text('No plugins yet. Drop a folder into ~/.config/pocketrig/plugins/ on ${host.name}, or install one.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: k.muted)),
+                  ),
+                OptionRow(title: const Text('Install from the catalog'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromCatalog),
+                OptionRow(title: const Text('Install from a git URL'), trailing: const Icon(Icons.chevron_right, size: 20), onTap: _busy ? null : _installFromGit),
+              ]),
+              for (final screen in PluginScreen.values)
+                if (pluginTabsFor(host, screen, plugins) case final tabs when tabs.length > 1) ...[
+                  SectionLabel('Tab order on the ${_screenLabel(screen)} screen'),
+                  _OrderList(screen: screen, tabs: tabs, onReorder: (a, b) => _reorder(screen, tabs, a, b)),
+                ],
+            ]),
+          );
+        },
+      );
+}
+
+/// A screen's plugin tabs in the order they show, dragged by their handles. Built-in tabs always come first.
+class _OrderList extends StatelessWidget {
+  const _OrderList({required this.screen, required this.tabs, required this.onReorder});
+  final PluginScreen screen;
+  final List<PluginTabRef> tabs;
+  final void Function(int from, int to) onReorder;
+
+  @override
+  Widget build(BuildContext context) => BorderedList(children: [
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: onReorder,
+          children: [
+            for (final (i, t) in tabs.indexed)
+              Material(
+                key: ValueKey('${screen.name}|${t.key}'),
+                color: Colors.transparent,
+                child: RowTile(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  title: t.title,
+                  meta: t.plugin.title,
+                  trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle)),
+                ),
+              ),
+          ],
+        ),
+      ]);
+}
+
+/// The plugin's secret: typed here, written to the host, never shown again (only whether one is saved).
+class _SecretField extends StatefulWidget {
+  const _SecretField({required this.host, required this.plugin});
+  final Host host;
+  final Plugin plugin;
+
+  @override
+  State<_SecretField> createState() => _SecretFieldState();
+}
+
+class _SecretFieldState extends State<_SecretField> {
+  final _text = TextEditingController();
+  bool? _saved;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    hasPluginSecret(widget.host, widget.plugin).then((v) => mounted ? setState(() => _saved = v) : null, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() op, bool saved) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await op();
+      if (mounted) setState(() => _saved = saved);
+      _text.clear();
+    } catch (e) {
+      if (mounted) setState(() => _error = e is OpenRigException ? e.message : 'Could not reach ${widget.host.name}.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final secret = widget.plugin.secret!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+        textField: true,
+        label: secret.label,
+        onTap: () {},
+        child: TextField(
+          controller: _text,
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: secret.label,
+            helperText: secret.help.isEmpty ? null : secret.help,
+            helperMaxLines: 3,
+            hintText: _saved == true ? 'Saved. Type to replace.' : null,
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: Text(_error ?? (_saved == true ? 'Saved on ${widget.host.name}' : _saved == false ? 'Not set' : ''),
+              style: TextStyle(fontSize: 12, color: _error != null ? k.removed : k.muted)),
+        ),
+        if (_saved == true)
+          TextButton(onPressed: _busy ? null : () => _run(() => clearPluginSecret(widget.host, widget.plugin), false), child: const Text('Clear')),
+        FilledButton(
+          onPressed: _busy || _text.text.trim().isEmpty ? null : () => _run(() => savePluginSecret(widget.host, widget.plugin, _text.text), true),
+          child: const Text('Save'),
+        ),
+      ]),
+    ]);
+  }
+}

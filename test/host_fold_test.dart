@@ -27,6 +27,7 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsOneWidget);
     await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing, reason: 'folded to its header');
     expect(find.descendant(of: sidebar, matching: find.text('HOMELAB')), findsOneWidget);
     expect(fleet.hostFolded(homelab.id), isTrue, reason: 'remembered');
@@ -52,6 +53,7 @@ void main() {
     // Unfold on a tap.
     await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsOneWidget);
     expect(find.descendant(of: find.byType(HostEditor), matching: find.text('${active.active}')), findsNothing);
     expect(find.byType(ProgressBar), findsWidgets, reason: 'unfolded: the usage rows are back');
@@ -72,6 +74,7 @@ void main() {
     // Fold HOMELAB on the home: its cards go, the header (and its usage) stays with the count; the sidebar follows.
     await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Fold homelab')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsNothing);
     expect(find.descendant(of: cards, matching: find.text('HOMELAB')), findsOneWidget, reason: 'the header stays');
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing, reason: 'one fold state: the sidebar folded too');
@@ -79,6 +82,7 @@ void main() {
     // And back from the sidebar.
     await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsOneWidget, reason: 'unfolded in the home too');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

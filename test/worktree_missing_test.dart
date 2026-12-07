@@ -62,17 +62,17 @@ void main() {
             body: WorktreeHead(
                 title: w.name, main: false, worktree: w, onOpen: () => opened++, onMenu: () => menu++, onRemove: () => removed++)));
     await tester.pumpWidget(head(Worktree('/r/w1', 'w1', missing: true)));
-    expect(find.text('Remove from list'), findsOneWidget);
+    expect(find.text('Remove from list…'), findsOneWidget);
     expect(find.byTooltip('Worktree actions'), findsNothing);
     expect(find.textContaining('missing: its folder is gone'), findsOneWidget);
     expect(tester.widget<Text>(find.text('w1')).style?.color, Tokens.light.faint);
     await tester.tap(find.text('w1'));
     expect(opened, 0, reason: 'nothing to open');
-    await tester.tap(find.text('Remove from list'));
+    await tester.tap(find.text('Remove from list…'));
     expect(removed, 1);
     // A worktree that is there keeps its ⋯.
     await tester.pumpWidget(head(Worktree('/r/w2', 'w2')));
-    expect(find.text('Remove from list'), findsNothing);
+    expect(find.text('Remove from list…'), findsNothing);
     expect(find.byTooltip('Worktree actions'), findsOneWidget);
     expect(menu, 0);
   });

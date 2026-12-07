@@ -118,10 +118,10 @@ Future<void> startRigInWorktree(BuildContext context,
   String name(List<SpecEntry> c) => c.first.summary.name ?? c.first.file.checkoutPath;
   final copies = groups.length == 1
       ? groups.single
-      : await showModalBottomSheet<List<SpecEntry>>(
-          context: context,
-          showDragHandle: true,
-          builder: (ctx) => SafeArea(
+      : await showDialogOrSheet<List<SpecEntry>>(
+          context,
+          dialogTop: 20,
+          child: Builder(builder: (ctx) => SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -138,7 +138,7 @@ Future<void> startRigInWorktree(BuildContext context,
                 ]),
               ]),
             ),
-          ),
+          )),
         );
   if (copies == null || !context.mounted) return;
   final valid = copies.where((s) => s.summary.error == null);

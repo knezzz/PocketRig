@@ -39,6 +39,14 @@ void main() {
     expect(tab.meta, 'Terminal tab, no tmux · chat only');
     expect(parseHookFile('not json'), isEmpty);
     expect(parseHookFile(''), isEmpty);
+    var torn = 0;
+    for (final t in ['torn', '[{"id": "s', '{}']) {
+      parseHookFile(t, onTorn: () => torn++);
+    }
+    for (final t in ['', '  \n', '[]']) {
+      parseHookFile(t, onTorn: () => torn += 100);
+    }
+    expect(torn, 3, reason: 'text that is not the watcher\'s list is a torn read; nothing at all is no watcher');
   });
 
   test('names given in the app replace the default and survive a host save', () {
@@ -125,6 +133,32 @@ void main() {
     final projects = groupIntoProjects(const [], const [], [a, LooseAgent(id: 'b', cwd: '/Users/me/code/app')]);
     expect(projects.map((p) => p.path).toSet(), {'/Users/me', '/Users/me/code/app'});
     expect(projects.firstWhere((p) => p.path == '/Users/me').loose.single.id, 'claude-home-1a2b');
+  });
+
+  test('a discovery row whose tmux pane vanished is not an agent, Claude or Codex', () {
+    Map<String, Object?> row(String hint, String status) =>
+        {'id': 'd-x', 'tmuxSession': 'x', 'status': status, 'cwd': '/Users/me', 'runtimeHint': hint, 'activeCommand': 'x'};
+    for (final hint in ['claude-code', 'codex']) {
+      expect(LooseAgent.fromDiscovery(row(hint, 'active'))?.runtime, hint);
+      expect(LooseAgent.fromDiscovery(row(hint, 'vanished')), isNull, reason: 'the sidebar lists every agent: a gone one never enters');
+    }
+  });
+
+  test('an agent a round did not return stays only while the source that reported it failed, and never once it is a rig seat', () {
+    final tmux = LooseAgent(id: 'scratch', discoveryId: 'd-scratch', tmuxSession: 'scratch');
+    final hookOnly = LooseAgent(id: 'sess-tab');
+    final previous = [tmux, hookOnly];
+    List<String> keep(bool daemonFailed, bool sshFailed, [List<RigWithSeats> rigs = const []]) =>
+        [for (final a in keepLooseAgents(previous, const [], rigs, daemonFailed: daemonFailed, sshFailed: sshFailed)) a.id];
+    expect(keep(false, true), ['sess-tab'], reason: 'the daemon answered without the tmux agent: its pane is gone, SSH down or not');
+    expect(keep(true, false), ['scratch'], reason: 'the daemon failed: its agent stays; SSH answered without the hook-only one');
+    expect(keep(true, true), ['scratch', 'sess-tab']);
+    expect(keep(false, false), isEmpty, reason: 'a complete round');
+    final seat = Seat(rigId: 'r', logicalId: 'dev.impl', runtime: 'claude-code', sessionName: 'scratch');
+    final rig = RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: 1, runningCount: 1, attentionCount: 0, status: 'running'), [seat]);
+    expect(keep(true, true, [rig]), ['sess-tab'], reason: 'adopted into a rig: a seat now, not listed twice');
+    expect(keepLooseAgents(previous, [LooseAgent(id: 'scratch', tmuxSession: 'scratch')], const [], daemonFailed: true, sshFailed: true)
+        .map((a) => a.id), ['scratch', 'sess-tab'], reason: 'one found is not kept again');
   });
 
   test('loose agents join the project of their folder', () {
@@ -236,8 +270,8 @@ void main() {
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
     await tester.pump();
 
-    await tester.ensureVisible(find.text('Restart in tmux'));
-    await tester.tap(find.text('Restart in tmux'));
+    await tester.ensureVisible(find.text('Restart in tmux…'));
+    await tester.tap(find.text('Restart in tmux…'));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -262,8 +296,8 @@ void main() {
       SshExec.debugConnect = connect;
       await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
       await tester.pump();
-      await tester.ensureVisible(find.text('Restart in tmux'));
-      await tester.tap(find.text('Restart in tmux'));
+      await tester.ensureVisible(find.text('Restart in tmux…'));
+      await tester.tap(find.text('Restart in tmux…'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -276,8 +310,8 @@ void main() {
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) => check.future);
       await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
       await tester.pump();
-      await tester.ensureVisible(find.text('Restart in tmux'));
-      await tester.tap(find.text('Restart in tmux'));
+      await tester.ensureVisible(find.text('Restart in tmux…'));
+      await tester.tap(find.text('Restart in tmux…'));
       await tester.pump();
       expect(dialogText('Connecting to homelab'), findsOneWidget);
 
@@ -327,7 +361,7 @@ void main() {
     });
   });
 
-  testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill agent…',
+  testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill session…',
       (tester) async {
     final store = await installFakes();
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
@@ -335,8 +369,8 @@ void main() {
     await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     Finder inSheet(String t) => find.descendant(of: find.byType(BottomSheet), matching: find.text(t));
-    expect(inSheet('Rename'), findsOneWidget);
-    expect(inSheet('Kill agent…'), findsOneWidget, reason: 'red, pinned under the rows');
+    expect(inSheet('Rename…'), findsOneWidget);
+    expect(inSheet('Kill session…'), findsOneWidget, reason: 'red, pinned under the rows');
   });
 
   testWidgets('a row whose tmux session is gone offers Remove from list, which only clears the record and never runs the kill', (tester) async {
@@ -350,7 +384,7 @@ void main() {
         });
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: agent))));
     await tester.pump();
-    expect(find.text('Kill agent…'), findsNothing);
+    expect(find.text('Kill session…'), findsNothing);
     await tester.tap(find.text('Remove from list…'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -376,7 +410,7 @@ void main() {
 
     Future<void> kill() async {
       // Pinned under the list: tappable without scrolling.
-      await tester.tap(find.text('Kill agent…'));
+      await tester.tap(find.text('Kill session…'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Kill scratch?'), findsOneWidget);
@@ -388,13 +422,13 @@ void main() {
     expect(commands.where((c) => c.contains('pocketrig-kill-ok')), isEmpty, reason: 'nothing runs before confirm');
 
     await kill();
-    await tester.tap(find.text('Kill'));
+    await tester.tap(find.text('Kill session'));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(commands.where((c) => c.contains('pocketrig-kill-ok')), hasLength(1));
     expect(find.textContaining('even after a force kill'), findsOneWidget);
-    expect(find.text('Kill agent…'), findsOneWidget, reason: 'a failed kill stays on the screen');
+    expect(find.text('Kill session…'), findsOneWidget, reason: 'a failed kill stays on the screen');
   });
 
   group('restart script on a real shell', () {

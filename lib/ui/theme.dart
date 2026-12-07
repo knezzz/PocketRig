@@ -4,16 +4,26 @@ import 'package:flutter/material.dart';
 /// The app's one motion curve: a strong ease-out. It starts fast, so a change answers at once, and settles gently.
 const kEaseOut = Cubic(0.23, 1, 0.32, 1);
 
+/// The one width of a dialog on the Mac (the palette, New, the folder browser, the colour picker); their corners are square.
+const kDialogWidth = 520.0;
+
+/// The app's motion lengths: 200ms in, 150ms out (what leaves goes faster than what arrives), 120ms for a state flip (a tab's
+/// underline, a segment's fill). All on [kEaseOut]. [motionOf] is zero when the system asks for no animation.
+const kMotion = Duration(milliseconds: 200);
+const kMotionOut = Duration(milliseconds: 150);
+const kMotionFlip = Duration(milliseconds: 120);
+Duration motionOf(BuildContext context, [Duration d = kMotion]) => MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
+
 /// Desktop screens: the new one fades in over a short 8px slide, 200ms in, 150ms back. The phone keeps the platform's
 /// own transitions (iOS swipe-back). With reduced motion it only fades.
 class DesktopPageTransitions extends PageTransitionsBuilder {
   const DesktopPageTransitions();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  Duration get transitionDuration => kMotion;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
+  Duration get reverseTransitionDuration => kMotionOut;
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
@@ -68,7 +78,7 @@ class Tokens extends ThemeExtension<Tokens> {
   /// Secondary text (#616161).
   final Color muted;
 
-  /// Chevrons, dashed outlines, gone rows (light #626875: 4.5:1 on every ground; dark #858B97).
+  /// Chevrons, dashed outlines, gone rows (light #626875: 4.5:1 on every ground; dark #959CA8: 4.5:1 on ground, fill and surface).
   final Color faint;
 
   /// Card and input outlines (#D9D9D9).
@@ -147,7 +157,7 @@ class Tokens extends ThemeExtension<Tokens> {
     ink: Color(0xFFDCE0E5),
     ground: Color(0xFF282C33),
     muted: Color(0xFFA9AFBC),
-    faint: Color(0xFF858B97),
+    faint: Color(0xFF959CA8),
     border: Color(0xFF3B414D),
     divider: Color(0xFF30353E),
     fill: Color(0xFF2F343E),
@@ -359,7 +369,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       dragHandleColor: k.border,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius))),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: rounded),
+    dialogTheme: DialogThemeData(backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: const RoundedRectangleBorder()),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
       contentTextStyle: s(13, FontWeight.w400, color: k.onInk),

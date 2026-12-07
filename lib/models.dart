@@ -36,7 +36,11 @@ class Host {
     Map<String, String>? rigNames,
     this.color,
     this.enabled = true,
-  })  : pinnedFolders = pinnedFolders ?? [],
+    Set<String>? pluginsOff,
+    Map<String, List<String>>? pluginOrder,
+  })  : pluginsOff = pluginsOff ?? {},
+        pluginOrder = pluginOrder ?? {},
+        pinnedFolders = pinnedFolders ?? [],
         agentNames = agentNames ?? {},
         specFolders = specFolders ?? {},
         rigNames = rigNames ?? {},
@@ -107,6 +111,12 @@ class Host {
   /// rig: its name is part of every seat's address.
   Map<String, String> rigNames;
 
+  /// Plugins switched off on this host, by plugin id. Installed, but their tabs are hidden.
+  Set<String> pluginsOff;
+
+  /// Per screen (`agent`, `rig`, `project`, `host`), the order of plugin tabs as `pluginId/tabId`. Tabs not listed follow.
+  Map<String, List<String>> pluginOrder;
+
   /// [rig]'s name in the app, or its own.
   String rigLabel(String rig) => rigNames[rig] ?? rig;
 
@@ -143,6 +153,8 @@ class Host {
         'rigNames': rigNames,
         'color': color,
         'enabled': enabled,
+        'pluginsOff': pluginsOff.toList(),
+        'pluginOrder': pluginOrder,
       };
 
   factory Host.fromJson(Map<String, Object?> j) => Host(
@@ -166,6 +178,13 @@ class Host {
         rigNames: _strMap(j['rigNames']),
         color: j['color'] is int ? j['color'] as int : null,
         enabled: j['enabled'] != false,
+        pluginsOff: j['pluginsOff'] is List ? (j['pluginsOff'] as List).whereType<String>().toSet() : null,
+        pluginOrder: j['pluginOrder'] is Map
+            ? {
+                for (final e in (j['pluginOrder'] as Map).entries)
+                  if (e.value is List) '${e.key}': (e.value as List).whereType<String>().toList()
+              }
+            : null,
       );
 
   static Map<String, String>? _strMap(Object? m) =>
@@ -195,7 +214,7 @@ class Rig {
   final int runningCount;
   final int attentionCount;
 
-  /// running | partial | stopped
+  /// running | partial | stopped; 'unknown' when the daemon sent none.
   final String status;
   final String? uptime;
   final String? latestSnapshot;
@@ -206,7 +225,7 @@ class Rig {
         nodeCount: _i(j['nodeCount']),
         runningCount: _i(j['runningCount']),
         attentionCount: _i(j['attentionCount']),
-        status: _s(j['status']) ?? 'stopped',
+        status: _s(j['status']) ?? 'unknown',
         uptime: _s(j['uptime']),
         latestSnapshot: _s(j['latestSnapshot']),
         autoSnapshotEvery: j['periodicSnapshotActive'] == true && _i(j['periodicSnapshotIntervalSeconds']) > 0
@@ -321,7 +340,8 @@ class Seat {
   /// `activityState.activity`: working | idle-at-prompt | unknown.
   final String? activity;
 
-  /// `contextUsage.usedPercentage`, when the daemon knows it.
+  /// How close the seat is to compacting: `contextUsage.compactionUsedPercentage` (OpenRig 0.7.30+, Claude Code 2.1.336+),
+  /// else `usedPercentage`, the share of the full window. The daemon's own context state reads the same.
   final double? contextUsedPercent;
 
   /// attention_required | running | recoverable | detached
@@ -369,7 +389,12 @@ class Seat {
   String? askTool, askDetail, askAlways;
 
   /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer.
-  bool get needsInput => daemonAsks && !screenClear;
+  /// Waiting on a person: the daemon's ask, unless the screen shows there is nothing to answer, or the session is positively
+  /// gone ([ended]). "Detached" and an intentional stop are not proof: a live seat can carry either.
+  bool get needsInput => daemonAsks && !screenClear && !ended;
+
+  /// The session has ended: the daemon recorded it exited or superseded. The only evidence that nobody can answer it.
+  bool get ended => const {'exited', 'superseded'}.contains(rawSessionStatus);
   final String? permissionMode;
 
   bool get isAgent => runtime != null && runtime != 'terminal';
@@ -381,8 +406,7 @@ class Seat {
   /// One live state for tiles and graph colors.
   SeatState get state {
     if (needsInput) return SeatState.needsYou;
-    const down = {'stopped', 'exited', 'dead', 'missing', 'detached', 'vanished'};
-    if (intentionallyStopped || lifecycleState == 'detached' || down.contains(rawSessionStatus)) {
+    if (intentionallyStopped || lifecycleState == 'detached' || ended || rawSessionStatus == 'detached') {
       return SeatState.stopped;
     }
     // Working wins: shell means the agent itself is idle, waiting on a shell or monitor it started.
@@ -472,7 +496,7 @@ class Seat {
 
   static double? _contextPercent(Object? usage) {
     if (usage is! Map || usage['availability'] == 'unknown') return null;
-    final v = usage['usedPercentage'];
+    final v = usage['compactionUsedPercentage'] ?? usage['usedPercentage'];
     return v is num ? v.toDouble() : null;
   }
 }
@@ -1123,7 +1147,6 @@ class SliceDetail {
     required this.checks,
     required this.events,
     required this.rigIds,
-    required this.rigNames,
   });
   final SliceSummary summary;
 
@@ -1133,11 +1156,11 @@ class SliceDetail {
   /// The slice's story, oldest first.
   final List<SliceEvent> events;
   final Set<String> rigIds;
-  final Set<String> rigNames;
 
   int get done => checks.where((c) => c.$2).length;
 
-  bool touches(Rig rig) => rigIds.contains(rig.id) || rigNames.contains(rig.name);
+  // By id only: a rig re-upped under the same name (say in another worktree) is a different rig.
+  bool touches(Rig rig) => rigIds.contains(rig.id);
 
   factory SliceDetail.fromJson(Map<String, Object?> j) {
     final acceptance = j['acceptance'] is Map ? j['acceptance'] as Map : const {};
@@ -1161,7 +1184,6 @@ class SliceDetail {
           ),
       ],
       rigIds: {for (final r in rigs) if (_s(r['rigId']) != null) _s(r['rigId'])!},
-      rigNames: {for (final r in rigs) if (_s(r['rigName']) != null) _s(r['rigName'])!},
     );
   }
 }

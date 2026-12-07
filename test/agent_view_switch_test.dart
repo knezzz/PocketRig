@@ -39,10 +39,10 @@ void main() {
     await tester.tap(find.text('open agent'));
     await settle();
     expect(find.byType(TerminalScreen), findsNothing);
-    for (final to in ['Terminal', 'Chat', 'Terminal', 'Chat']) {
-      await tester.tap(find.text(to).first);
+    for (final to in ['terminal', 'chat', 'terminal', 'chat']) {
+      await tester.tap(find.text('Switch to $to').first);
       await settle();
-      expect(find.byType(TerminalScreen), to == 'Terminal' ? findsOneWidget : findsNothing, reason: 'on $to');
+      expect(find.byType(TerminalScreen), to == 'terminal' ? findsOneWidget : findsNothing, reason: 'on $to');
     }
     expect(find.text('open agent'), findsNothing, reason: 'still on the agent');
     await tester.tap(find.byTooltip('Back'));
@@ -52,7 +52,7 @@ void main() {
     // The same from the terminal side.
     await tester.tap(find.text('open agent'));
     await settle();
-    await tester.tap(find.text('Terminal').first);
+    await tester.tap(find.text('Switch to terminal').first);
     await settle();
     expect(find.byType(TerminalScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));

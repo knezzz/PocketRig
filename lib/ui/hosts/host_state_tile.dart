@@ -183,8 +183,10 @@ class _HostStateTileState extends State<HostStateTile> {
         color: widget.selected ? k.ground : Colors.transparent,
         child: InkWell(
         onTap: edit,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60), // a RowTile's height, as the app rows
+          child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(padding: const EdgeInsets.only(top: 6), child: StatusShape(off ? Status.idle : status, semantics: false)),
             const SizedBox(width: 12),
@@ -225,12 +227,13 @@ class _HostStateTileState extends State<HostStateTile> {
               const Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Switch(value: false, onChanged: null)),
           ]),
         ),
+        ),
       ),
       ),
     ).withFix(
       show: _reach == HostReach.viaSsh && !off,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(36, 0, 14, 12),
+        padding: const EdgeInsets.fromLTRB(40, 0, 16, 12),
         child: Wrap(spacing: 8, runSpacing: 4, children: [
           _small(_fixing ? 'Restarting…' : 'How to fix', _fixing ? null : _howToFix),
           _small('Retry direct', _fixing ? null : () => _retry(direct: true)),

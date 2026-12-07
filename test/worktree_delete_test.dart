@@ -6,7 +6,7 @@ import 'package:pocket_rig/data/git_status.dart';
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
-import 'package:pocket_rig/ui/kit.dart' show Segmented;
+import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/project/worktree_delete.dart';
 
@@ -240,7 +240,9 @@ void main() {
     expect(rm, isNot(contains('--force')));
     expect(result.last, isTrue);
 
-    await tester.pump(const Duration(seconds: 5)); // the toast goes
+    await tester.pump(const Duration(seconds: 5)); // the toast starts to go
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // and has gone (its exit)
 
     // Dirty: the files are named, the action is Delete anyway, and only then --force.
     ran.clear();
@@ -313,7 +315,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text('Worktrees')));
+      await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Worktrees')));
       await tester.pumpAndSettle();
       final rows = find.byTooltip('Worktree actions').evaluate().length;
       await tester.tap(find.byTooltip('Worktree actions').last);

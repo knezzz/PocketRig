@@ -15,6 +15,8 @@ import '../terminal/transport.dart';
 import 'app_icon.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
+import 'action_rows.dart';
+import 'desktop_menu.dart' show menuBreak;
 import 'kit.dart';
 import 'new_session_sheet.dart' show startAgentWith;
 import 'project/specs.dart' show startRigInProject;
@@ -66,7 +68,7 @@ Future<String> createWorktree(Host host, String project, String branch) async {
 Future<void> showNew(BuildContext context, {NewKind kind = NewKind.agent, Host? host, String? path, String? typed}) async {
   // A dialog sits in the root navigator, above the screen's own AppScope: hand the sheet the store it needs.
   final sheet = AppScope(store: AppScope.read(context), child: NewSheet(kind: kind, host: host, path: path, typed: typed));
-  final choice = await showDialogOrSheet<NewChoice>(context, child: sheet, maxWidth: 520);
+  final choice = await showDialogOrSheet<NewChoice>(context, child: sheet);
   if (choice == null || !context.mounted) return;
   await _start(context, choice);
 }
@@ -363,36 +365,27 @@ class _NewSheetState extends State<NewSheet> {
           ),
           const SizedBox(height: 16),
           const SectionLabel('Location'),
-          PopupMenuButton<Object>(
-            tooltip: 'Location',
-            position: PopupMenuPosition.under,
-            // As wide as the field it opens from, so a path is not cut to its first letters.
-            constraints: const BoxConstraints(minWidth: 320, maxWidth: 480),
-            onSelected: (v) {
-              if (v == 'type') {
-                _startTyping();
-              } else if (v == 'choose') {
-                _chooseFolder();
-              } else if (v is (Host, String)) {
-                _pickLocation(v.$1, v.$2);
-              }
-            },
-            itemBuilder: (_) => [
-              for (final (h, p) in locations)
-                PopupMenuItem<Object>(
-                  value: (h, p.path),
-                  child: _locationRow(k, h, p, many, selected: h == _host && p.path == _path),
-                ),
-              const PopupMenuItem<Object>(
-                  value: 'type',
-                  child: Row(children: [Icon(Icons.keyboard_outlined, size: 16), SizedBox(width: 10), Text('Type a path…')])),
-              if (_host != null) ...[
-                const PopupMenuDivider(),
-                const PopupMenuItem<Object>(value: 'choose', child: Row(children: [Icon(Icons.add, size: 18), SizedBox(width: 10), Text('Choose another folder…')])),
+          _picker(
+            label: 'Location',
+            enabled: !_typing,
+            onOpen: () => showActionRows(context, 'Location', (
+              items: [
+                for (final (h, p) in locations)
+                  (
+                    h == _host && p.path == _path ? Icons.check : Icons.folder_outlined,
+                    '${tildePath(p.path)}${many ? ' · ${h.name}' : ''}',
+                    switch (SeatTallyCount.agents(h, p)) { 0 => null, 1 => '1 agent', final n => '$n agents' },
+                    () => _pickLocation(h, p.path)
+                  ),
+                menuBreak,
+                (Icons.keyboard_outlined, 'Type a path…', null, _startTyping),
+                if (_host != null) (Icons.add, 'Choose another folder…', null, _chooseFolder),
               ],
-            ],
+              danger: const [],
+            )),
             child: _typing
                 ? _typedField(k, many)
+
                 : _field(k, [
                     AppIcon(AppIconKind.folder, size: 18, color: k.muted),
                     const SizedBox(width: 10),
@@ -426,33 +419,28 @@ class _NewSheetState extends State<NewSheet> {
           else if (_worktrees == null && _error == null)
             _field(k, [Expanded(child: Text('Loading worktrees…', style: TextStyle(fontSize: 14, color: k.muted)))])
           else
-            PopupMenuButton<Object>(
-              tooltip: 'Worktree',
-              position: PopupMenuPosition.under,
-              constraints: const BoxConstraints(minWidth: 320, maxWidth: 480),
-              onSelected: (v) => setState(() {
-                if (v == 'new') {
-                  _creating = true;
-                } else {
-                  _creating = false;
-                  _worktree = v as String;
-                }
-              }),
-              itemBuilder: (_) => [
-                for (final w in _worktrees ?? <Worktree>[Worktree(_path!, null)])
-                  PopupMenuItem<Object>(value: w.path, child: _worktreeRow(k, w, main: w.path == (_worktrees ?? [Worktree(_path!, null)]).first.path)),
-                PopupMenuItem<Object>(
-                    value: 'new',
-                    child: Row(children: [
-                      const Icon(Icons.add, size: 18),
-                      const SizedBox(width: 10),
-                      const Text('New worktree…'),
-                      const SizedBox(width: 8),
-                      Flexible(
-                          child: Text('from the main checkout',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: k.muted))),
-                    ])),
-              ],
+            _picker(
+              label: 'Worktree',
+              onOpen: () {
+                final list = _worktrees ?? <Worktree>[Worktree(_path!, null)];
+                return showActionRows(context, 'Worktree', (
+                  items: [
+                    for (final w in list)
+                      (
+                        w.path == _worktree && !_creating ? Icons.check : Icons.call_split_outlined,
+                        w.path == list.first.path ? 'main checkout' : (worktreeName(w.path) ?? w.branch ?? 'worktree'),
+                        '${middleEllipsis(tildePath(w.path), max: 34)}${switch (_agentsIn(w.path == list.first.path ? null : worktreeName(w.path))) { 0 => '', 1 => ' · 1 agent', final n => ' · $n agents' }}',
+                        () => setState(() {
+                              _creating = false;
+                              _worktree = w.path;
+                            })
+                      ),
+                    menuBreak,
+                    (Icons.add, 'New worktree…', 'from the main checkout', () => setState(() => _creating = true)),
+                  ],
+                  danger: const [],
+                ));
+              },
               child: _field(k, _creating ? _newRow(k) : _selectedRow(k)),
             ),
           ],
@@ -560,6 +548,8 @@ class _NewSheetState extends State<NewSheet> {
   /// A red apart from the 'no folder' one: the host could not be asked at all.
   Color _transportRed(Tokens k) => Color.lerp(k.removed, k.ink, 0.3)!;
 
+
+
   /// The check's message under the typed field, in place.
   Widget _typedMessage(Tokens k) {
     final text = _checkedText;
@@ -587,25 +577,18 @@ class _NewSheetState extends State<NewSheet> {
         child: Text(h.name, style: mono(context, size: 12, color: k.muted)),
       );
 
-  Widget _locationRow(Tokens k, Host h, Project p, bool many, {required bool selected}) {
-    final up = SeatTallyCount.agents(h, p);
-    return Row(children: [
-      AppIcon(AppIconKind.folder, size: 18, color: k.muted),
-      const SizedBox(width: 10),
-      // The path and its agent count take the room; the host chip sits at the row's right edge (a Flexible and a Spacer
-      // would split the free space and leave it short of the edge).
-      Expanded(
-        child: Row(children: [
-          Flexible(child: Text(tildePath(p.path), overflow: TextOverflow.ellipsis, style: mono(context, size: 13, color: k.ink))),
-          if (up > 0) Text(' · $up ${up == 1 ? 'agent' : 'agents'}', style: TextStyle(fontSize: 12, color: k.muted)),
-        ]),
-      ),
-      if (many) _hostChip(k, h),
-      // The check's column is reserved on every row, so the chips line up whether or not a row is the chosen one.
-      const SizedBox(width: 8),
-      SizedBox(width: 18, child: selected ? const Icon(Icons.check, size: 18) : null),
-    ]);
-  }
+  /// A field that opens a menu on a tap: the Location and Worktree pickers, in the app's one menu look.
+  Widget _picker({required String label, required Widget child, required Future<void> Function() onOpen, bool enabled = true}) =>
+      Tooltip(
+          message: label,
+          child: enabled
+              ? Semantics(
+                  button: true,
+                  label: label,
+                  excludeSemantics: true,
+                  onTap: onOpen,
+                  child: InkWell(borderRadius: BorderRadius.circular(kRadius), onTap: onOpen, child: child))
+              : child);
 
   /// The worktree field when one is chosen: its chip, its name and path.
   List<Widget> _selectedRow(Tokens k) {
@@ -626,26 +609,6 @@ class _NewSheetState extends State<NewSheet> {
         const SizedBox(width: 10),
         Expanded(child: Text('New worktree', style: TextStyle(fontSize: 14, color: k.ink))),
       ];
-
-  Widget _worktreeRow(Tokens k, Worktree w, {required bool main}) {
-    final name = main ? null : worktreeName(w.path);
-    final n = _agentsIn(name);
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(main ? 'main checkout' : (name ?? w.branch ?? 'worktree'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(width: 8),
-            WorktreeChip(main ? 'main' : (w.branch ?? name ?? 'worktree')),
-          ]),
-          // Cut in the middle: the end of the path is what tells worktrees apart.
-          Text('${middleEllipsis(tildePath(w.path), max: 34)}${n > 0 ? ' · $n ${n == 1 ? 'agent' : 'agents'}' : ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.muted)),
-        ]),
-      ),
-      if (w.path == _worktree && !_creating) const Icon(Icons.check, size: 18),
-    ]);
-  }
 }
 
 /// Agents running in a project, for the location list.

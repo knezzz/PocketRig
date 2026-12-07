@@ -263,13 +263,13 @@ class GitStatus {
 
   /// The shell script run in the folder (inside a login shell, so Homebrew's
   /// `gh` is on PATH).
-  static String script(String dirExpr) => 'cd $dirExpr 2>/dev/null || exit 0; '
+  /// Without [pr], gh isn't asked (it goes to GitHub): status and diff counts only.
+  static String script(String dirExpr, {bool pr = true}) => 'cd $dirExpr 2>/dev/null || exit 0; '
       'git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0; '
       'echo $_status; printf "# pocketrig.root %s\\n" "\$(git rev-parse --show-toplevel)"; '
       'git status --porcelain=v2 -b 2>/dev/null; '
       'echo $_numstat; git diff HEAD --numstat 2>/dev/null; '
-      'echo $_pr; command -v gh >/dev/null 2>&1 && '
-      'gh pr view --json ${PullRequest.fields} 2>/dev/null; true';
+      '${pr ? 'echo $_pr; command -v gh >/dev/null 2>&1 && gh pr view --json ${PullRequest.fields} 2>/dev/null; ' : ''}true';
 
   factory GitStatus.parse(String out) {
     if (!out.contains(_status)) return GitStatus(isRepo: false);

@@ -41,7 +41,7 @@ P = {
   'Host offline state': 'Computer heading: Offline, last seen, Retry; its agents read Unreachable',
   'Fold host': 'Computer heading, click to fold; folded shows its Needs you count',
   'Host actions': 'Computer heading, right-click or long-press; also Settings, Computer',
-  'Host usage line': 'Under the computer heading, once per account; full bars in Settings, Usage',
+  'Host usage line': 'Under each computer heading, with its account; full bars in Settings, Usage',
   'Add project folder': 'New, Project folder', 'Project row': 'Project heading; click opens the project page',
   'Three-state fold': cut('three states behind one chevron is hard to learn; a project is open or folded'),
   'Rig row': 'Team heading; opens the team page', 'Rig actions': TMORE, 'Project actions': 'Project page, More',

@@ -93,7 +93,7 @@ const comp=(name,state)=>`<div class="comp">${monitor}<span>${name}</span><small
 const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span><span class="${st[s][2]}" style="font-size:11px">${st[s][1]}</span></div>`;
 const chev=open=>`<svg class="chev" viewBox="0 0 10 10"><path d="${open?'M2 3.5l3 3 3-3':'M3.5 2l3 3-3 3'}"/></svg>`;
 const team=(name,agents,open,wait)=>`<div class="team">${chev(open)}<span class="grow cut">${name}</span>${open?'':`<small>${agents} agents</small>${wait?`<span class="badge">${wait}</span>`:''}`}<span class="link">Open</span></div>`;
-/* usage is printed once per account, under the first computer that uses it */
+/* every computer shows its account's usage; one account reads the same everywhere */
 const acct=(who,h5,week)=>`<div class="acct"><div class="cut">${who}</div>${h5?`<div class="row"><span class="grow">5 hours ${h5}%</span><span>week ${week}%</span></div>`:''}</div>`;
 const mine='Claude sam@example.com', work='Claude sam@acme.example';
 const side=(on,o={})=>`<div class="side">
@@ -107,7 +107,7 @@ ${team('Checkout team',4,!o.collapsed,2)}
 ${o.collapsed?'':nav('wait','lead',on)+nav('work','builder',on)+nav('wait','tester',on)+nav('idle','reviewer',on)}
 <div class="proj">mobile-app</div>
 ${team('Release team',2,false)}
-${comp('build-box','Connected')}${acct(mine)}
+${comp('build-box','Connected')}${acct(mine,71,34)}
 <div class="proj">docs-site</div>
 ${nav('wait','Claude, fix links',on)}
 ${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<div class="proj">billing-api</div>${nav('work','Claude, audit logs',on)}`
@@ -236,7 +236,7 @@ ${comp('studio-mac','Connected')}${acct(mine,71,34)}${o.all?acct('Codex sam@exam
 ${pteam('shop-web, Checkout team',4,!o.collapsed,2)}
 ${o.collapsed?'':`<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}</div>`}
 ${pteam('mobile-app, Release team',2,false)}
-${comp('build-box','Connected')}${acct(mine)}
+${comp('build-box','Connected')}${acct(mine,71,34)}
 <h2>docs-site</h2><div class="list">${li('wait','Claude','Fix broken links')}</div>
 ${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<h2>billing-api</h2><div class="list">${li('work','Claude','Audit logs')}</div>`
 :`${comp('old-laptop','Offline')}${acct(work)}

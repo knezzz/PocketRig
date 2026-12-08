@@ -48,8 +48,8 @@ void main() {
     expect(badge, seats + loose + 3);
 
     // The Inbox section lists exactly them.
-    final shown = find.textContaining('NEEDS YOU ·').evaluate().map((e) => (e.widget as Text).data).toList();
-    expect(shown, ['NEEDS YOU · $badge']);
+    final shown = find.textContaining('Needs you ·').evaluate().map((e) => (e.widget as Text).data).toList();
+    expect(shown, ['Needs you · $badge']);
 
     // Cards: the sum of every project's count is the badge, and their tallies say the same.
     final projects = feed.projects;
@@ -94,7 +94,7 @@ void main() {
     expect(n, greaterThan(2), reason: 'two seats wait, plus our two action items');
     final shown =
         find.textContaining(RegExp('needs you ·', caseSensitive: false)).evaluate().map((e) => (e.widget as Text).data);
-    expect(shown.map((t) => t!.toUpperCase()), ['NEEDS YOU · $n']);
+    expect(shown.map((t) => t!), ['Needs you · $n']);
     final tile = find.byWidgetPredicate((w) => w is CountTile && w.label == 'need you');
     await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
     expect(tester.widget<CountTile>(tile).value, '$n');
@@ -124,7 +124,7 @@ void main() {
     // ProjectScreen: the Overview tile and the Agents tab's icon.
     await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: site))));
     await settle();
-    await tester.scrollUntilVisible(find.text('RUNNING'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Running'), 200, scrollable: find.byType(Scrollable).first);
     expect(tester.widget<CountTile>(find.byWidgetPredicate((w) => w is CountTile && w.label == 'need you')).value, '1');
     await tester.tap(find.text('Agents'));
     await settle();

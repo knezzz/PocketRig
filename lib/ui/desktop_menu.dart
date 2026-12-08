@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 
 import 'action_rows.dart';
-import 'kit.dart' show outlinedRed;
 import 'theme.dart';
 
 /// Between two groups of a ⋯ list. The desktop popup draws a separator; the phone sheet leaves it out.
@@ -143,7 +142,7 @@ class _MenuHostState extends State<_MenuHost> {
   Widget _item(Tokens k, ActionRow r, {bool danger = false}) {
     final (icon, label, _, run) = r;
     final node = run == null ? null : _nodes[_next++];
-    final fg = danger ? outlinedRed(k) : k.ink;
+    final fg = danger ? k.kill : k.ink;
     return MenuItemButton(
       focusNode: node,
       onPressed: run,

@@ -56,7 +56,7 @@ void main() {
     // The line starts at the host name's left edge, the bars fill it on a visible track, and each pace tick is where even use would be:
     // the 5h window has 1h 10m of 5h left (77% through it), the week 3d 4h of 7d (55% through).
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('5h'))).dx,
-        closeTo(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('HOMELAB'))).dx, 0.5), reason: 'level with the host name');
+        closeTo(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab'))).dx, 0.5), reason: 'level with the host name');
     final progress = [for (final b in tester.widgetList<ProgressBar>(bars)) b];
     expect(progress[0].tick, closeTo(1 - 70 / 300, 0.001), reason: '5h pace');
     expect(progress[1].tick, closeTo(1 - (3 * 24 + 4) / 168, 0.001), reason: 'week pace');

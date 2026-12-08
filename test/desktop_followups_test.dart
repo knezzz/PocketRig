@@ -48,7 +48,7 @@ void main() {
 
   test('a terminal frame is colored only while the agent needs you, works or waits on its shell', () {
     const k = Tokens.light;
-    expect(Status.needsYou.edge(k), k.accent);
+    expect(Status.needsYou.edge(k), k.waitDot);
     expect(Status.working.edge(k), k.added);
     expect(Status.shell.edge(k), k.shell);
     for (final s in [Status.idle, Status.stopped]) {

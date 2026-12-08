@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/host_color.dart';
-import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
@@ -21,7 +20,7 @@ void main() {
 
     test('$name: the destructive fill and red outline read', () {
       expect(ratio(k.onAccent, k.kill), greaterThanOrEqualTo(4.5), reason: 'text on the red fill');
-      expect(ratio(outlinedRed(k), k.ground), greaterThanOrEqualTo(4.5), reason: 'red outline text on the ground');
+      expect(ratio(k.kill, k.ground), greaterThanOrEqualTo(4.5), reason: 'red outline text on the ground');
     });
   }
 }

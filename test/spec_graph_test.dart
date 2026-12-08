@@ -63,8 +63,8 @@ pods:
     await tester.pumpAndSettle();
     expect(find.text('Ship the marketing site · rigs/web.yaml · v3'), findsOneWidget);
     expect(find.text('● Valid'), findsNothing, reason: 'the validity line shows only when invalid');
-    expect(find.text('SEATS · 3 IN 2 PODS'), findsOneWidget);
-    expect(find.text('LEAD'), findsOneWidget);
+    expect(find.text('Seats · 3 in 2 pods'), findsOneWidget);
+    expect(find.text('lead'), findsOneWidget);
     expect(find.text('Coordinates the work'), findsOneWidget);
     final edge = find.textContaining('dev.builder  delegates_to →  dev.reviewer', findRichText: true);
     await tester.scrollUntilVisible(edge, 200, scrollable: find.byType(Scrollable).last);
@@ -97,7 +97,7 @@ pods:
     expect(find.text('CC'), findsNothing);
     expect(find.text('CX'), findsNothing);
     expect(find.byType(RuntimeGlyph), findsNWidgets(2));
-    expect(find.text('RELEASE'), findsOneWidget);
+    expect(find.text('release'), findsOneWidget);
     expect(find.text('Release'), findsNothing, reason: 'the pod name once, not "RELEASE Release"');
     expect(find.textContaining('local:agents'), findsNothing);
     await tester.tap(find.text('ship'));

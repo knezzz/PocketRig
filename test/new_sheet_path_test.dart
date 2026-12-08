@@ -94,7 +94,7 @@ void main() {
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('Not a git repository: starts in this folder'), findsOneWidget);
     expect(find.byTooltip('Worktree'), findsNothing, reason: 'no disabled worktree field');
-    expect(find.text('WORKTREE'), findsNothing);
+    expect(find.text('Worktree'), findsNothing);
     expect(start(tester).onPressed, isNotNull, reason: 'it can start in the folder itself');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

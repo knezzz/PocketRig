@@ -251,7 +251,7 @@ class _JobRow extends StatelessWidget {
             TextSpan(children: [
               TextSpan(
                   text: '${j.state[0].toUpperCase()}${j.state.substring(1)} for ${_ago(j.elapsed)}',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: j.state == 'running' ? k.accent : k.ink)),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: j.state == 'running' ? k.added : k.ink)),
               TextSpan(text: ' · since ${MaterialLocalizations.of(context).formatTimeOfDay(started)}'),
               if (j.isMonitor) const TextSpan(text: ' · monitor'),
             ]),

@@ -24,8 +24,8 @@ void main() {
     await open();
     expect(tester.widget<OptionRow>(find.widgetWithText(OptionRow, 'Off')).onTap, isNull);
     expect(tester.widget<Icon>(find.byIcon(Icons.terminal_outlined)).size, 24);
-    final remove = tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(remove.style!.backgroundColor!.resolve({}), Tokens.light.kill);
+    final remove = tester.widget<OutlinedButton>(find.byWidgetPredicate((w) => w is OutlinedButton));
+    expect(remove.style!.foregroundColor!.resolve({}), Tokens.light.kill);
     await tester.tap(find.text('Shell'));
     await tester.pumpAndSettle();
     expect(log, ['shell']);

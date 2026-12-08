@@ -20,7 +20,7 @@ class NeedsYouStrip extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
-        color: Color.alphaBlend(k.accent.withValues(alpha: .12), k.ground),
+        color: k.waitFill,
         child: InkWell(
           onTap: onTap,
           child: Container(
@@ -36,7 +36,7 @@ class NeedsYouStrip extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: k.ink)),
               ),
-              Text('›', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: k.accent, height: 1)),
+              Text('›', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: k.wait, height: 1)),
             ]),
           ),
         ),

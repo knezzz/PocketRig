@@ -94,8 +94,9 @@ Future<bool> confirmSheet(
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
                   style: FilledButton.styleFrom(
-                    backgroundColor: destructive ? Tokens.of(ctx).kill : null,
-                    foregroundColor: destructive ? Tokens.of(ctx).onAccent : null).merge(sheetAction),
+                    backgroundColor: destructive ? Tokens.of(ctx).control : null,
+                    foregroundColor: destructive ? Tokens.of(ctx).kill : null,
+                    side: destructive ? BorderSide(color: Tokens.of(ctx).border) : null).merge(sheetAction),
                   child: Text(action),
                 ),
                 const SizedBox(height: 8),
@@ -127,7 +128,6 @@ Future<T?> showDialogOrSheet<T>(
     return showDialog<T>(
       context: context,
       builder: (_) => Dialog(
-        shape: const RoundedRectangleBorder(),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight ?? double.infinity),
@@ -251,7 +251,7 @@ class PageHeader extends StatelessWidget {
                       icon: Badge(
                         isLabelVisible: needs > 0,
                         label: Text('$needs'),
-                        backgroundColor: k.accent,
+                        backgroundColor: k.wait,
                         textColor: k.onAccent,
                         child: const Icon(Icons.menu, size: 22),
                       ),
@@ -387,7 +387,7 @@ class Segmented<T> extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on ? k.ground : Colors.transparent,
+              color: on ? k.control : Colors.transparent,
               borderRadius: BorderRadius.circular(kRadius),
             ),
             // Shrinks rather than wraps when a narrow phone has many segments.
@@ -403,11 +403,11 @@ class Segmented<T> extends StatelessWidget {
       );
 }
 
-/// The one caps label: mono, spaced, muted (a section heading, a field label in a card). Callers upper-case the text.
+/// The one section heading (and field label in a card): sentence case, mono, muted.
 TextStyle sectionLabelStyle(BuildContext context, {double size = 11}) =>
-    mono(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.8);
+    mono(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
 
-/// "RUNNING · 2": the small uppercase heading above a group. [leading] is a mark before it (the needs-you shape);
+/// "Running · 2": the heading above a group. [leading] is a mark before it (the needs-you shape);
 /// [height] fixes the row's height and centres it (ProjectScreen's section heads), else it hugs the text.
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.trailing, this.leading, this.height});
@@ -422,7 +422,7 @@ class SectionLabel extends StatelessWidget {
       Expanded(
         child: Semantics(
           header: true,
-          child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
+          child: Text(text, style: sectionLabelStyle(context)),
         ),
       ),
       if (trailing != null) trailing!,
@@ -512,25 +512,17 @@ class RemoveX extends StatelessWidget {
       );
 }
 
-/// The actions pinned under a screen or sheet: an optional [primary] in the success green, wider than the rest, then
-/// the destructive ones as red buttons, side by side. A bar can have only one of them.
-/// The destructive red as outlined text on [k]'s ground: the dark theme's lighter error red, pulled in lightness where it
-/// still falls short of 4.5:1.
-Color outlinedRed(Tokens k) => readableOn(k.kill, k.ground);
-
+/// The actions pinned under a screen or sheet: an optional [primary] (the one filled button), wider than the rest, then
+/// the destructive ones as outlined red text, side by side. A bar can have only one of them.
 class KillBar extends StatelessWidget {
-  const KillBar(this.actions, {super.key, this.primary, this.primaryNote, this.outlined = false});
+  const KillBar(this.actions, {super.key, this.primary, this.primaryNote});
 
   /// (label, icon, onPressed); a null onPressed disables it.
   final List<(String, IconData, VoidCallback?)> actions;
 
-  /// The one thing to do here, in green, 3 parts to the red buttons' 2 so "Delete rig…" still fits. Disabled when its onPressed is null; [primaryNote] then says why.
+  /// The one thing to do here, filled, 3 parts to the red buttons' 2 so "Delete rig…" still fits. Disabled when its onPressed is null; [primaryNote] then says why.
   final (String, IconData, VoidCallback?)? primary;
   final String? primaryNote;
-
-  /// The destructive buttons are outlined (red text and hairline), not filled: for a rare action that should not be the
-  /// loudest thing on the page. The confirm dialog it opens carries the filled red.
-  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -545,8 +537,6 @@ class KillBar extends StatelessWidget {
             foregroundColor: fg,
             padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
         );
-    // White on the light theme's green, dark on the dark theme's pale one.
-    final onGreen = ThemeData.estimateBrightnessForColor(k.added) == Brightness.dark ? Colors.white : k.ground;
     return DecoratedBox(
       decoration: BoxDecoration(color: k.ground, border: Border(top: BorderSide(color: k.divider))),
       child: SafeArea(
@@ -566,23 +556,18 @@ class KillBar extends StatelessWidget {
                   ),
                 Row(children: [
                   if (p != null)
-                    Expanded(flex: 3, child: button(p, bg: k.added, fg: onGreen)),
+                    Expanded(flex: 3, child: button(p, bg: k.accent, fg: k.onAccent)),
                   for (final (i, a) in actions.indexed) ...[
                     if (i > 0 || p != null) const SizedBox(width: 8),
                     Expanded(
                         flex: p == null ? 1 : 2,
-                        child: outlined
-                            ? OutlinedButton.icon(
-                                onPressed: a.$3,
-                                icon: Icon(a.$2, size: 20),
-                                label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                // The dark theme's lighter error red (the filled red is too dim as text on its ground).
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: outlinedRed(k),
-                                  side: BorderSide(color: outlinedRed(k)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
-                              )
-                            : button(a, bg: k.kill, fg: k.onAccent)),
+                        child: OutlinedButton.icon(
+                          onPressed: a.$3,
+                          icon: Icon(a.$2, size: 20),
+                          label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          style: OutlinedButton.styleFrom(
+                              foregroundColor: k.kill, padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
+                        )),
                   ],
                 ]),
               ]),
@@ -651,7 +636,7 @@ class BorderedList extends StatelessWidget {
     return Material(
       color: k.surface,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: borderColor ?? k.border)),
+          borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: borderColor ?? k.border)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (header != null)
@@ -681,7 +666,7 @@ class Panel extends StatelessWidget {
     return Material(
       color: k.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kRadius),
+        borderRadius: BorderRadius.circular(kCardRadius),
         side: BorderSide(color: borderColor ?? k.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -769,11 +754,8 @@ class NavRow extends StatelessWidget {
         child: CustomPaint(
           foregroundPainter: dashed ? DashedBorder(k.border, radius: kRadius) : null,
           child: Material(
-            color: selected ? k.ground : Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(kRadius),
-              side: BorderSide(color: selected ? k.border : Colors.transparent),
-            ),
+            color: selected ? k.selected : Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
             child: InkWell(
               borderRadius: BorderRadius.circular(kRadius),
               onTap: onTap,
@@ -801,7 +783,7 @@ class NavRow extends StatelessWidget {
                                           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                           color: dimmed ? k.muted : k.ink)),
                         ),
-                        if (count > 0) ExcludeSemantics(child: Text('$count', style: mono(context, color: k.accent, weight: FontWeight.w600))),
+                        if (count > 0) ExcludeSemantics(child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600))),
                         if (endLabel != null) Padding(padding: const EdgeInsets.only(left: 6), child: endLabel),
                         // The trailing column is there on every row (empty when nothing is in it), so the counts end at one x.
                         SizedBox(
@@ -876,7 +858,7 @@ class Pill extends StatelessWidget {
     final k = Tokens.of(context);
     final (Color? bg, Color fg, Color? line) = switch (tone) {
       Tone.ink => (k.ink, k.onInk, null),
-      Tone.hot => (k.accent, k.onAccent, null),
+      Tone.hot => (k.waitFill, k.wait, k.waitLine),
       Tone.light => (k.fill, k.ink, null),
       Tone.outline => (null, k.ink, k.ink),
       Tone.dashed => (null, k.muted, null),
@@ -913,7 +895,7 @@ class Pill extends StatelessWidget {
 Color toneColor(Tokens k, Tone t) => switch (t) {
       Tone.good || Tone.done => k.added,
       Tone.bad || Tone.live => k.removed,
-      Tone.hot => k.accent,
+      Tone.hot => k.wait,
       Tone.shell => k.shell,
       Tone.ink || Tone.outline => k.ink,
       Tone.light || Tone.dashed => k.muted,
@@ -1319,40 +1301,26 @@ class AgentRow extends StatelessWidget {
                         ),
                       ]),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (ageOnTitle && age != null)
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(
-                        child:                   Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 10, color: k.muted)),
-                      if (needsYou)
-                        TextSpan(
-                            text: '  NEEDS YOU',
-                            style: mono(context, size: 10, color: k.accent).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.8)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: k.ink),
-                  )
-                      ),
-                      const SizedBox(width: 8),
-                      Text(age!, style: mono(context, size: 11, color: k.muted)),
-                    ])
-                  else
-                  Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 10, color: k.muted)),
-                      if (needsYou)
-                        TextSpan(
-                            text: '  NEEDS YOU',
-                            style: mono(context, size: 10, color: k.accent).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.8)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: k.ink),
-                  ),
+                  // The name and the state's word, which survives a long name; then the age when it sits on this line.
+                  Row(children: [
+                    Expanded(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                        Flexible(
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 10, color: k.muted)),
+                            ]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 14, color: k.ink),
+                          ),
+                        ),
+                        if (kind != StatusKind.shell && !noIcon && !(task?.startsWith(status.label) ?? false)) ...[const SizedBox(width: 8), StatusWord(status)],
+                      ]),
+                    ),
+                    if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: 11, color: k.muted))],
+                  ]),
                   if (task != null)
                     Text(task!,
                         maxLines: 1,
@@ -1377,21 +1345,14 @@ class AgentRow extends StatelessWidget {
   }
 }
 
-/// The logo of what an agent runs on, in that family's color.
+/// The logo of what an agent runs on.
 class RuntimeGlyph extends StatelessWidget {
   const RuntimeGlyph(this.runtime, {super.key, this.size = 16, this.color});
   final String? runtime;
   final double size;
 
-  /// Overrides the family color (grey for an idle agent).
+  /// Overrides the muted grey.
   final Color? color;
-
-  /// The family's color, or null for a runtime without one.
-  static Color? brand(String? runtime) => switch (runtime) {
-        'claude-code' => const Color(0xFFD97757),
-        'codex' => const Color(0xFF10A37F),
-        _ => null,
-      };
 
   /// How the glyph reads out: "Claude Code", "Codex", or the raw runtime.
   static String label(String? runtime) => switch (runtime) {
@@ -1404,9 +1365,9 @@ class RuntimeGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (runtime) {
         'claude-code' => ImageIcon(const AssetImage('assets/icons/claude.png'),
-            size: size, color: color ?? brand(runtime), semanticLabel: label(runtime)),
+            size: size, color: color ?? Tokens.of(context).muted, semanticLabel: label(runtime)),
         'codex' => ImageIcon(const AssetImage('assets/icons/openai.png'),
-            size: size, color: color ?? brand(runtime), semanticLabel: label(runtime)),
+            size: size, color: color ?? Tokens.of(context).muted, semanticLabel: label(runtime)),
         _ => Icon(Icons.smart_toy_outlined,
             size: size, color: color ?? Tokens.of(context).muted, semanticLabel: label(runtime)),
       };

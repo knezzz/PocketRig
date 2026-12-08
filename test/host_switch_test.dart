@@ -59,8 +59,8 @@ void main() {
     await tester.pumpAndSettle();
     await openDrawer(tester);
     // Each host is a row of the tree, with its projects under it.
-    expect(find.text('HOMELAB'), findsOneWidget);
-    expect(find.text('MACBOOK'), findsOneWidget);
+    expect(find.text('homelab'), findsOneWidget);
+    expect(find.text('macbook'), findsOneWidget);
     expect(find.text('alpha'), findsOneWidget);
     expect(find.text('beta'), findsOneWidget);
 

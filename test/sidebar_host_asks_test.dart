@@ -20,7 +20,7 @@ void main() {
     final t = SeatTally(homelab, [for (final r in feed.rigs) r], [for (final p in feed.projects) ...p.loose], wholeHost: true);
     final sidebar = find.byKey(const ValueKey('sidebar'));
     Finder number(int n) => find.descendant(
-        of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.accent && w.data == '$n'));
+        of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.wait && w.data == '$n'));
     expect(number(t.needs), findsWidgets);
     feed.setCoreAsks(2);
     await tester.pump();

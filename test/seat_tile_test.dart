@@ -64,16 +64,16 @@ void main() {
     expect(agoPhrase(DateTime.now().subtract(const Duration(seconds: 20))), 'just now');
   });
 
-  testWidgets('a seat node: its runtime logo in the state colour, name and runtime, what it is doing, settings; tinted in its state color',
+  testWidgets('a seat node: its state mark, name and runtime, what it is doing, settings; tinted in its state color',
       (tester) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, seat('impl', 'codex', activity: 'working'));
-    expect(find.byType(StatusShape), findsNothing, reason: 'no dot: the logo is tinted with the state');
+    expect(find.byType(StatusShape), findsOneWidget, reason: 'the icon is the state mark');
     final icon = tester.widget<StatusIcon>(find.byType(StatusIcon));
     expect((icon.status, icon.runtime), (Status.working, 'codex'));
     expect(find.text('impl  codex', findRichText: true), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('impl, Codex')), findsOneWidget);
-    expect(find.text('working'), findsOneWidget);
+    expect(find.text('Working'), findsOneWidget);
     expect(find.text('default model'), findsOneWidget);
     // The whole card carries its state's color.
     final card = find.descendant(of: find.byType(SeatNode), matching: find.byType(Material)).first;
@@ -174,7 +174,7 @@ void main() {
         'Asked you to pick an option');
   });
 
-  testWidgets('the graph legend shows the logo in each state\'s colour', (tester) async {
+  testWidgets('the graph legend shows each state\'s mark', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: buildTheme(Tokens.light, Brightness.light),
       home: const Scaffold(body: GraphLegend()),
@@ -182,6 +182,6 @@ void main() {
     final icons = tester.widgetList<StatusIcon>(find.byType(StatusIcon)).toList();
     expect([for (final i in icons) i.status], [Status.needsYou, Status.working, Status.idle, Status.stopped]);
     expect(icons.every((i) => i.runtime == 'claude-code'), isTrue);
-    expect(find.byType(StatusShape), findsNothing);
+    expect(find.byType(StatusShape), findsNWidgets(4));
   });
 }

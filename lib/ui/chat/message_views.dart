@@ -87,7 +87,7 @@ class UserBubble extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
+                decoration: BoxDecoration(color: k.selected, borderRadius: BorderRadius.circular(kCardRadius)),
                 child: SelectableText(rest, style: Theme.of(context).textTheme.bodyLarge),
               )
             else

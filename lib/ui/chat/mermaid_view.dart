@@ -24,7 +24,7 @@ String mermaidHtml(String source, {required bool dark, required Tokens k, bool f
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${fullscreen ? '' : ', maximum-scale=1'}">
 <style>html,body{margin:0;padding:0;background:$bg}#d{padding:8px;display:flex;justify-content:center}
-svg{max-width:100%;height:auto}.err{font:13px monospace;color:${hex(k.accent)};white-space:pre-wrap;padding:8px}</style>
+svg{max-width:100%;height:auto}.err{font:13px monospace;color:${hex(k.removed)};white-space:pre-wrap;padding:8px}</style>
 <script src="$mermaidScript"></script></head>
 <body><div id="d"><pre class="mermaid">$escaped</pre></div>
 <script>

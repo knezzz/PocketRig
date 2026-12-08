@@ -48,7 +48,7 @@ bool looseRecent(Host? host, LooseAgent a, DateTime now) =>
 /// A project folder's colour on the sidebar and the Rigs home: the accent (orange, which means "needs you") when any agent
 /// there needs you, the working green when some work and none need you, grey otherwise.
 Color folderColor(Tokens k, {required int needs, required int working}) =>
-    needs > 0 ? k.accent : (working > 0 ? k.added : k.muted);
+    needs > 0 ? k.waitDot : (working > 0 ? k.added : k.muted);
 
 class SeatTally {
   SeatTally(Host? host, Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose,

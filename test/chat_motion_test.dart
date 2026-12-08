@@ -88,7 +88,7 @@ void main() {
     await _open(tester, _seat()); // the daemon hasn't flagged needs-input yet
     expect(find.byType(QuestionCard), findsOneWidget);
     expect(find.text('kukica'), findsOneWidget);
-    expect(find.text('ASK'), findsOneWidget, reason: 'the call row reads ASK, not a wrapped tool name');
+    expect(find.text('Ask'), findsOneWidget, reason: 'the call row reads ASK, not a wrapped tool name');
     await _close(tester);
   });
 
@@ -127,9 +127,9 @@ void main() {
 
   test('tool rows and the working line read short labels', () {
     ToolCall call(String name, Map<String, Object?> input) => ToolCall('k', null, id: 'k', name: name, input: input);
-    expect(call('AskUserQuestion', _question).verb, 'ASK');
+    expect(call('AskUserQuestion', _question).verb, 'Ask');
     expect(call('AskUserQuestion', _question).target, 'Which word should the app use?');
-    expect(call('mcp__github__create_issue', const {}).verb, 'CREATE_ISSUE');
+    expect(call('mcp__github__create_issue', const {}).verb, 'create_issue');
     expect(activityLabel(null), 'Thinking');
     expect(activityLabel(call('Read', {'file_path': '/w/src/router.ts'})), 'Reading router.ts');
     expect(activityLabel(call('Bash', {'description': 'npm test'})), 'Running npm test');

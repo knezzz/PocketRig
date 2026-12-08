@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import '../data/host_store.dart' show isDesktop;
+
 /// The app's one motion curve: a strong ease-out. It starts fast, so a change answers at once, and settles gently.
 const kEaseOut = Cubic(0.23, 1, 0.32, 1);
 
@@ -30,8 +32,8 @@ class DesktopPageTransitions extends PageTransitionsBuilder {
   }
 }
 
-/// The colors: flat neutral surfaces with hairlines, like Zed's One Dark and One Light. Only state is colored, in
-/// muted hues (orange needs you, green working, blue shell, red failed).
+/// The colors of docs/redesign-2026-12-08.md section 3. Colour is spent on one thing: amber (the wait tokens) means an
+/// agent is waiting for you, and nothing else is amber. Blue means you can press it.
 @immutable
 class Tokens extends ThemeExtension<Tokens> {
   const Tokens({
@@ -43,8 +45,13 @@ class Tokens extends ThemeExtension<Tokens> {
     required this.divider,
     required this.fill,
     required this.headerFill,
+    required this.selected,
     required this.accent,
     required this.onAccent,
+    required this.wait,
+    required this.waitFill,
+    required this.waitLine,
+    required this.waitDot,
     required this.kill,
     required this.onInk,
     required this.termBg,
@@ -52,119 +59,138 @@ class Tokens extends ThemeExtension<Tokens> {
     required this.termDim,
     required this.added,
     required this.removed,
-    required this.amber,
+    required this.addedFill,
+    required this.removedFill,
     required this.shell,
     required this.terminal,
     required this.surface,
+    required this.control,
     required this.isDark,
   });
 
-  /// Text and primary buttons (#1A1A1A).
+  /// Main text.
   final Color ink;
 
-  /// Page background (#FFFFFF).
+  /// Content background.
   final Color ground;
 
-  /// Secondary text (#616161).
+  /// Supporting text.
   final Color muted;
 
-  /// Chevrons, dashed outlines, gone rows (light #626875: 4.5:1 on every ground; dark #858B97).
+  /// Chevrons, dashed outlines, gone rows.
   final Color faint;
 
-  /// Card and input outlines (#D9D9D9).
+  /// Borders and dividers.
   final Color border;
-
-  /// Row separators inside cards (#EBEBEB).
   final Color divider;
 
-  /// Search field, segmented control, chips, code boxes (#F2F2F2).
+  /// Sidebar, tab bar, segmented control, code boxes.
   final Color fill;
-
-  /// Card header strips (#F7F7F7).
   final Color headerFill;
 
-  /// Needs you (#B54700).
+  /// Selected row, your chat bubble.
+  final Color selected;
+
+  /// Primary button and links.
   final Color accent;
   final Color onAccent;
 
-  /// The destructive fill (Kill session, Stop rig); [onAccent] reads on it in both themes.
+  /// Needs you only: text, fill, border, dot.
+  final Color wait;
+  final Color waitFill;
+  final Color waitLine;
+  final Color waitDot;
+
+  /// Destructive actions: red text.
   final Color kill;
   final Color onInk;
 
-  /// Terminal and code panes (#161616 / #E6E6E6).
+  /// Terminal and commands.
   final Color termBg;
   final Color termFg;
   final Color termDim;
 
-  /// Git line counts and diffs.
+  /// Working and added lines; failed, removed lines and near-full context.
   final Color added;
   final Color removed;
+  final Color addedFill;
+  final Color removedFill;
 
-  /// The middle of the usage pace gradient (green → amber → red): on pace.
-  final Color amber;
-
-  /// Waiting on a shell or monitor: running, but spending no tokens. The same blue as a shell's icon ([terminal]): the
-  /// agent's hollow ring and the shell nested under it read together.
+  /// Waiting on a shell or monitor: shown as working.
   final Color shell;
 
-  /// A shell's icon (blue: a kind, never a state; a subagent's icon takes its state colour). 4.3:1 or more on every
-  /// sidebar and page ground.
+  /// A shell's icon: a kind, never a state.
   final Color terminal;
 
-  /// Cards, sheets and dialogs: a step above [ground].
+  /// Buttons, fields, cards.
   final Color surface;
 
-  /// The dark theme (Zed's One Dark); light is One Light.
+  /// Buttons, fields and the selected segment, a step above cards in dark.
+  final Color control;
+
   final bool isDark;
 
   static const light = Tokens(
-    ink: Color(0xFF383A42),
-    ground: Color(0xFFFAFAFA),
-    muted: Color(0xFF5C6370),
-    // 4.5:1 on the sidebar's and the fills' greys (4.57 on #E8E8E9), 5.4 on the page and the cards; near muted, as that needs.
-    faint: Color(0xFF626875),
-    border: Color(0xFFDCDCDD),
-    divider: Color(0xFFE8E8E9),
-    fill: Color(0xFFEAEAEB),
-    headerFill: Color(0xFFEBEBEC),
-    accent: Color(0xFFB4581E),
+    ink: Color(0xFF161B22),
+    ground: Color(0xFFFFFFFF),
+    muted: Color(0xFF4C5666),
+    faint: Color(0xFF4C5666),
+    border: Color(0xFFD8DDE6),
+    divider: Color(0xFFD8DDE6),
+    fill: Color(0xFFF1F3F7),
+    headerFill: Color(0xFFF1F3F7),
+    selected: Color(0xFFDFE7F7),
+    accent: Color(0xFF1D57C9),
     onAccent: Color(0xFFFFFFFF),
-    kill: Color(0xFFC62828),
+    wait: Color(0xFF7A4300),
+    waitFill: Color(0xFFFFF0D1),
+    waitLine: Color(0xFFE3A33C),
+    waitDot: Color(0xFFA86200),
+    kill: Color(0xFFA8231C),
     onInk: Color(0xFFFFFFFF),
-    termBg: Color(0xFF161616),
-    termFg: Color(0xFFE6E6E6),
-    termDim: Color(0xFFA8A8A8),
-    added: Color(0xFF34804A),
-    removed: Color(0xFFC2475A),
-    amber: Color(0xFF946A00),
-    shell: Color(0xFF2F6DB5),
-    terminal: Color(0xFF2F6DB5),
-    surface: Color(0xFFFAFAFA),
+    termBg: Color(0xFF12151A),
+    termFg: Color(0xFFE6E9EF),
+    termDim: Color(0xFFADB6C5),
+    added: Color(0xFF17693A),
+    removed: Color(0xFFA8231C),
+    addedFill: Color(0xFFE3F4E8),
+    removedFill: Color(0xFFFBE7E5),
+    shell: Color(0xFF17693A),
+    terminal: Color(0xFF4C5666),
+    surface: Color(0xFFFFFFFF),
+    control: Color(0xFFFFFFFF),
     isDark: false,
   );
 
   static const dark = Tokens(
-    ink: Color(0xFFDCE0E5),
-    ground: Color(0xFF282C33),
-    muted: Color(0xFFA9AFBC),
-    faint: Color(0xFF858B97),
-    border: Color(0xFF3B414D),
-    divider: Color(0xFF30353E),
-    fill: Color(0xFF2F343E),
-    headerFill: Color(0xFF2F343E),
-    accent: Color(0xFFD9915B),
-    onAccent: Color(0xFF282C33),
-    kill: Color(0xFFD67A7F),
-    onInk: Color(0xFF282C33),
-    termBg: Color(0xFF21252B),
-    termFg: Color(0xFFE6E6E6),
-    termDim: Color(0xFFA8A8A8),
-    added: Color(0xFFA1C181),
-    removed: Color(0xFFD07277),
-    amber: Color(0xFFE5C07B),
-    shell: Color(0xFF7FAEF0),
-    terminal: Color(0xFF7FAEF0),
-    surface: Color(0xFF2E343E),
+    ink: Color(0xFFE9ECF1),
+    ground: Color(0xFF15181E),
+    muted: Color(0xFFADB6C5),
+    faint: Color(0xFFADB6C5),
+    border: Color(0xFF3D4553),
+    divider: Color(0xFF3D4553),
+    fill: Color(0xFF1C2028),
+    headerFill: Color(0xFF1C2028),
+    selected: Color(0xFF2C3A57),
+    accent: Color(0xFF8AB0FF),
+    onAccent: Color(0xFF0C1424),
+    wait: Color(0xFFFFC266),
+    waitFill: Color(0xFF3A2D14),
+    waitLine: Color(0xFF9C7024),
+    waitDot: Color(0xFFFFC266),
+    kill: Color(0xFFFF9188),
+    onInk: Color(0xFF15181E),
+    termBg: Color(0xFF0D0F13),
+    termFg: Color(0xFFE6E9EF),
+    termDim: Color(0xFFADB6C5),
+    added: Color(0xFF6BD197),
+    removed: Color(0xFFFF9188),
+    addedFill: Color(0xFF173523),
+    removedFill: Color(0xFF40201F),
+    shell: Color(0xFF6BD197),
+    terminal: Color(0xFFADB6C5),
+    surface: Color(0xFF232833),
+    control: Color(0xFF2E3543),
     isDark: true,
   );
 
@@ -180,8 +206,10 @@ class Tokens extends ThemeExtension<Tokens> {
 /// Off in tests: a running spinner never lets pumpAndSettle finish.
 bool animateStatusSpinners = true;
 
-/// The one corner radius for cards, fields, sheets and chips outside the kit's own pieces.
-const kRadius = 4.0;
+/// Corners: control, card, dialog.
+double get kRadius => isDesktop ? 7 : 10;
+const kCardRadius = 10.0;
+const kDialogRadius = 14.0;
 
 /// The muted red of a seat at its usage limit ("at usage limit · resets 2h"): not the alarm red, not working green.
 Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;
@@ -205,11 +233,11 @@ TextStyle mono(BuildContext context, {double size = 11, Color? color, FontWeight
 ThemeData buildTheme(Tokens k, Brightness b) {
   final scheme = ColorScheme(
     brightness: b,
-    primary: k.ink,
-    onPrimary: k.onInk,
+    primary: k.accent,
+    onPrimary: k.onAccent,
     secondary: k.ink,
     onSecondary: k.onInk,
-    error: k.accent,
+    error: k.removed,
     onError: k.onAccent,
     surface: k.ground,
     onSurface: k.ink,
@@ -259,7 +287,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
     bodySmall: s(12, FontWeight.w400, color: k.muted),
     labelLarge: s(13, FontWeight.w600),
     labelMedium: s(12, FontWeight.w400, color: k.muted),
-    labelSmall: s(12, FontWeight.w600, color: k.muted, spacing: 0.72),
+    labelSmall: s(12, FontWeight.w600, color: k.muted),
   );
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
   return base.copyWith(
@@ -277,7 +305,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       shape: Border(bottom: BorderSide(color: k.border)),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: k.ground,
+      backgroundColor: k.fill,
       surfaceTintColor: Colors.transparent,
       indicatorColor: Colors.transparent,
       elevation: 0,
@@ -291,8 +319,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       style: FilledButton.styleFrom(
         // Flutter makes buttons 8dp shorter on desktop by default; the sizes in sheetAction and compactAction are the real ones.
         visualDensity: VisualDensity.standard,
-        backgroundColor: k.ink,
-        foregroundColor: k.onInk,
+        backgroundColor: k.accent,
+        foregroundColor: k.onAccent,
         // M3's disabled look (the ink at 38% on 12%) is under 2:1 in the dark theme: muted on the fill reads, and is not ink.
         disabledBackgroundColor: k.fill,
         disabledForegroundColor: k.muted,
@@ -305,6 +333,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       style: OutlinedButton.styleFrom(
         visualDensity: VisualDensity.standard,
         foregroundColor: k.ink,
+        backgroundColor: k.control,
         disabledForegroundColor: k.muted,
         minimumSize: const Size(44, 44),
         side: BorderSide(color: k.border),
@@ -314,7 +343,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-          visualDensity: VisualDensity.standard, foregroundColor: k.ink, disabledForegroundColor: k.muted, minimumSize: const Size(44, 44), textStyle: s(13, FontWeight.w500)),
+          visualDensity: VisualDensity.standard, foregroundColor: k.accent, disabledForegroundColor: k.muted, minimumSize: const Size(44, 44), textStyle: s(13, FontWeight.w500)),
     ),
     iconButtonTheme:
         IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: k.ink, minimumSize: const Size(44, 44))),
@@ -324,18 +353,20 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       labelStyle: s(12, FontWeight.w400, color: k.muted),
       floatingLabelStyle: s(12, FontWeight.w400, color: k.muted),
       hintStyle: s(13, FontWeight.w400, color: k.muted),
+      filled: true,
+      fillColor: k.control,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(kRadius), borderSide: BorderSide(color: k.border)),
       enabledBorder:
           OutlineInputBorder(borderRadius: BorderRadius.circular(kRadius), borderSide: BorderSide(color: k.border)),
       focusedBorder:
-          OutlineInputBorder(borderRadius: BorderRadius.circular(kRadius), borderSide: BorderSide(color: k.ink, width: 1.5)),
+          OutlineInputBorder(borderRadius: BorderRadius.circular(kRadius), borderSide: BorderSide(color: k.accent, width: 1.5)),
     ),
     cardTheme: CardThemeData(
       color: k.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: k.border)),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: k.ground,
@@ -344,8 +375,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       labelStyle: s(13, FontWeight.w500),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: k.ink,
-      foregroundColor: k.onInk,
+      backgroundColor: k.accent,
+      foregroundColor: k.onAccent,
       elevation: 0,
       highlightElevation: 0,
       extendedTextStyle: s(13, FontWeight.w600),
@@ -357,9 +388,10 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: k.border,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(kDialogRadius))),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: rounded),
+    dialogTheme: DialogThemeData(
+        backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kDialogRadius))),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
       contentTextStyle: s(13, FontWeight.w400, color: k.onInk),
@@ -369,10 +401,10 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? k.ink : null),
-      checkColor: WidgetStatePropertyAll(k.onInk),
+      fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? k.accent : null),
+      checkColor: WidgetStatePropertyAll(k.onAccent),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: k.ink, linearTrackColor: k.divider),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: k.accent, linearTrackColor: k.divider),
     listTileTheme: ListTileThemeData(
       titleTextStyle: s(13, FontWeight.w500),
       subtitleTextStyle: s(12, FontWeight.w400, color: k.muted),

@@ -17,7 +17,7 @@ import 'package:pocket_rig/ui/usage_strip.dart' show contextColor;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('an AgentRow shows icon, name, NEEDS YOU, the task, age and context; its ⋯ and tap both work; starting is inert', (tester) async {
+  testWidgets('an AgentRow shows icon, name, Needs you, the task, age and context; its ⋯ and tap both work; starting is inert', (tester) async {
     var tapped = 0, more = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -37,7 +37,6 @@ void main() {
       ),
     ));
     expect(find.byType(StatusIcon), findsNWidgets(2));
-    expect(find.textContaining('NEEDS YOU', findRichText: true), findsOneWidget);
     expect(find.text('asks to run git push'), findsOneWidget);
     expect(find.text('2m'), findsOneWidget);
     expect(find.text('62%'), findsOneWidget);
@@ -45,7 +44,7 @@ void main() {
     await tester.tap(find.text('asks to run git push'));
     await tester.longPress(find.text('asks to run git push'));
     expect((tapped, more), (1, 1), reason: 'a long press opens its list');
-    expect(find.text('NEEDS YOU'), findsNothing);
+    expect(find.text('Needs you'), findsOneWidget, reason: 'the word beside the name');
   });
 
   testWidgets('an AgentRow that opens in place shows a chevron, up when open', (tester) async {

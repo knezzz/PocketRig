@@ -20,7 +20,7 @@ void main() {
     }
     expect(find.textContaining('lead wants to run'), findsOneWidget, reason: 'the card says what it wants');
     expect(find.textContaining('Run npm run test:integration?'), findsNothing, reason: 'Status does not say it again');
-    expect(find.text('needs you'), findsOneWidget, reason: 'Status is the state');
+    expect(find.text('Needs you'), findsOneWidget, reason: 'Status is the state');
 
     final label = tester.getTopLeft(find.text('Context')), value = tester.getTopLeft(find.text('62%'));
     expect(value.dy, closeTo(label.dy, 3), reason: 'its value is on the row, to the right, like the other rows');

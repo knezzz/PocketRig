@@ -45,14 +45,14 @@ void main() {
     final home = find.byKey(const ValueKey('rigs-cards'));
     Finder inHome(Finder f) => find.descendant(of: home, matching: f);
     expect(home, findsOneWidget, reason: 'the Rigs home is the start screen');
-    expect(inHome(find.text('HOMELAB')), findsOneWidget, reason: 'a host header when there are several hosts');
+    expect(inHome(find.text('homelab')), findsOneWidget, reason: 'a host header when there are several hosts');
     expect(inHome(find.text('app')), findsOneWidget, reason: 'its project, with its path');
     const k = Tokens.light;
     Color? folderOf(String project) => tester
         .widget<AppIcon>(find.descendant(
             of: find.ancestor(of: inHome(find.text(project)), matching: find.byType(InkWell)).first, matching: appIcon(AppIconKind.folder)))
         .color;
-    expect(folderOf('app'), k.accent, reason: 'a project with work: the accent');
+    expect(folderOf('app'), k.waitDot, reason: 'a project with work: the accent');
     // An empty project, or one with only stopped rigs (loyalty), is not on the home at all.
     await tester.scrollUntilVisible(inHome(find.text('site')), 200, scrollable: inHome(find.byType(Scrollable)).first);
     expect(inHome(find.text('dotfiles'), ), findsNothing);
@@ -68,9 +68,9 @@ void main() {
         reason: 'no rig badge inside the rig\'s own card');
 
     // No tabs: one list. On a wide window the Inbox is a column beside the cards, in place of the strip.
-    expect(inHome(find.text('Working')), findsNothing, reason: 'no All / Needs you / Working tabs');
+    expect(inHome(find.byType(TabBar)), findsNothing, reason: 'no All / Needs you / Working tabs');
     expect(inHome(find.textContaining('agents need you')), findsNothing);
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('INBOX · ')), findsOneWidget);
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('Inbox · ')), findsOneWidget);
 
     await tester.scrollUntilVisible(inHome(find.text('scratch')), 200, scrollable: inHome(find.byType(Scrollable)).first);
     expect(inHome(find.text('scratch')), findsOneWidget, reason: 'an agent outside a rig, directly under the project');
@@ -98,13 +98,13 @@ void main() {
     final impl = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'impl');
     final lead = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'lead');
     feed.lastMessages = {
-      chatKey(impl): LastMessage(text: 'Done with the kit', fromUser: false, tool: 'EDIT lib/ui/kit.dart'),
+      chatKey(impl): LastMessage(text: 'Done with the kit', fromUser: false, tool: 'Edit lib/ui/kit.dart'),
       chatKey(lead): LastMessage(text: 'I would like to push this to main.', fromUser: false),
     };
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     await tester.pump(const Duration(seconds: 1));
     final home = find.byKey(const ValueKey('rigs-cards'));
-    expect(find.descendant(of: home, matching: find.text('EDIT lib/ui/kit.dart')), findsOneWidget, reason: 'the newest tool call');
+    expect(find.descendant(of: home, matching: find.text('Edit lib/ui/kit.dart')), findsOneWidget, reason: 'the newest tool call');
     expect(find.descendant(of: home, matching: find.text('working · now')), findsNothing, reason: 'in place of the state words');
     // Every bar is 56 wide, under its row's age, and ends at one x; each % sits right of its bar.
     final bars = find.descendant(of: home, matching: find.byType(ContextBar));
@@ -118,7 +118,7 @@ void main() {
     }
     expect(find.descendant(of: home, matching: find.text('62%')), findsOneWidget);
     // A waiting agent says NEEDS YOU in the accent, with what it said under its name.
-    expect(find.descendant(of: home, matching: find.textContaining('NEEDS YOU', findRichText: true)), findsWidgets);
+    expect(find.descendant(of: home, matching: find.textContaining('Needs you', findRichText: true)), findsWidgets);
     expect(find.descendant(of: home, matching: find.text('I would like to push this to main.')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

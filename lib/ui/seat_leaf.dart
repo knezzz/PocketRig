@@ -30,7 +30,6 @@ class _Leaf extends StatelessWidget {
     this.contextUsed,
     this.tag,
     this.rigName,
-    this.rigBadge = true,
     this.flat = false,
     this.said,
     this.rightBar = false,
@@ -53,9 +52,6 @@ class _Leaf extends StatelessWidget {
   /// The rig this agent runs in, muted at the end of its second line: the flat Agents list, whose robot then carries
   /// no rig badge (a loose agent's name says 'no rig'). Null under its rig row, where the badge says it.
   final String? rigName;
-
-  /// The hub badge on the robot when it sits under a rig row; off inside a rig's own card, which says it.
-  final bool rigBadge;
 
   /// Not nested under a rig row: the row starts at the list's own padding.
   final bool flat;
@@ -80,7 +76,7 @@ class _Leaf extends StatelessWidget {
       minHeight: 44,
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
       padding: EdgeInsets.fromLTRB(flat ? 14 : _seatIndent, 6, 19, 6),
-      leading: rigName == null && rigBadge ? StatusIcon.seat(status, runtime: runtime) : StatusIcon.agent(status, runtime: runtime),
+      leading: StatusIcon.agent(status, runtime: runtime),
       openLabel:
           '$title${rigName == null ? '' : ', rig $rigName'}${tag == null ? '' : ', $tag'}, $meta${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
       onTap: onTap,
@@ -147,8 +143,8 @@ class _Leaf extends StatelessWidget {
             if (said != null)
               Text.rich(
                   TextSpan(children: [
-                    // 'needs you' stays in front, in the accent, so it survives the line being cut.
-                    if (status == Status.needsYou) TextSpan(text: 'needs you · ', style: TextStyle(color: k.accent)),
+                    // The state stays in front, so it survives the line being cut.
+                    TextSpan(text: '${status.label} · ', style: TextStyle(color: status.textColor(k))),
                     TextSpan(text: said),
                   ]),
                   maxLines: 1,
@@ -165,12 +161,7 @@ class _Leaf extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 12,
-                    color: switch (status) {
-                      Status.needsYou => k.accent,
-                      Status.working => k.added,
-                      Status.shell => k.shell,
-                      _ => k.muted,
-                    })),
+                    color: status.textColor(k))),
           ]),
           // The graph node's bar, in the row's bottom padding so the row keeps its height.
           if (ctx != null && !rightBar)
@@ -209,7 +200,7 @@ class _Leaf extends StatelessWidget {
 /// A rig's agent: opens its chat (Claude Code) or terminal.
 class SeatLeaf extends StatelessWidget {
   const SeatLeaf(
-      {super.key, required this.host, required this.rigName, required this.seat, this.tag, this.flat = false, this.rigBadge = true, this.said, this.rightBar = false, this.branch});
+      {super.key, required this.host, required this.rigName, required this.seat, this.tag, this.flat = false, this.said, this.rightBar = false, this.branch});
   final Host host;
   final String rigName;
   final Seat seat;
@@ -217,9 +208,6 @@ class SeatLeaf extends StatelessWidget {
   /// See [_Leaf.tag] and [_Leaf.flat].
   final String? tag;
   final bool flat;
-
-  /// See [_Leaf.rigBadge].
-  final bool rigBadge;
 
   /// See [_Leaf.said] and [_Leaf.rightBar].
   final String? said;
@@ -237,11 +225,11 @@ class SeatLeaf extends StatelessWidget {
     final s = seat;
     final what = usageLimitLine(s) ??
         switch (s.state) {
-          SeatState.needsYou => 'needs you',
-          SeatState.working => 'working',
+          SeatState.needsYou => 'Needs you',
+          SeatState.working => 'Working',
           SeatState.shell => s.jobsLine,
-          SeatState.idle => 'idle',
-          SeatState.stopped => 'stopped',
+          SeatState.idle => 'Idle',
+          SeatState.stopped => 'Stopped',
         };
     final state = [what, if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt)].join(' · ');
     final meta = [
@@ -258,7 +246,6 @@ class SeatLeaf extends StatelessWidget {
       contextUsed: s.contextUsedPercent,
       tag: tag,
       rigName: flat ? rigName : null,
-      rigBadge: rigBadge,
       said: said,
       rightBar: rightBar,
       branch: branch,

@@ -520,7 +520,7 @@ TextStyle _labelStyle(BuildContext context, _Level? level, {Color? color, bool s
   final k = Tokens.of(context);
   return switch (level) {
     // Section label: uppercase mono, in the host's color.
-    _Level.host => mono(context, size: 11, weight: FontWeight.w700, color: color ?? k.ink).copyWith(letterSpacing: 0.8),
+    _Level.host => mono(context, size: 11, weight: FontWeight.w700, color: color ?? k.ink),
     // Bold ink.
     _Level.project => TextStyle(fontSize: 13, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: k.ink),
     // Normal weight, a lighter grey.
@@ -590,7 +590,7 @@ class _Sidebar extends StatelessWidget {
                       excludeSemantics: true,
                       onTap: onSearch,
                       child: Material(
-                        color: k.surface,
+                        color: k.control,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
                         child: InkWell(
                           onTap: onSearch,
@@ -714,7 +714,7 @@ class _HostNeeds extends StatelessWidget {
       child: Semantics(
         label: '$n need you',
         excludeSemantics: true,
-        child: Text('$n', style: mono(context, size: 12, color: Tokens.of(context).accent, weight: FontWeight.w700)),
+        child: Text('$n', style: mono(context, size: 12, color: Tokens.of(context).wait, weight: FontWeight.w700)),
       ),
     );
   }
@@ -779,10 +779,10 @@ class _HostSection extends StatelessWidget {
               child: NavRow(
                 leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hc, borderRadius: BorderRadius.circular(2))),
                 leadingWidth: 10,
-                label: host.name.toUpperCase(),
+                label: host.name,
                 // The name and, beside it, how many agents on the host need you (the accent; nothing at 0).
                 body: Row(children: [
-                  Flexible(child: Text(host.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: _labelStyle(context, _Level.host, color: hc))),
+                  Flexible(child: Text(host.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _labelStyle(context, _Level.host, color: hc))),
                   if (feed.error == null) _HostNeeds(host),
                 ]),
                 // The name; the address only when it can't be reached.
@@ -935,7 +935,7 @@ class _ProjectGroup extends StatelessWidget {
             : Text.rich(TextSpan(style: mono(context, color: k.muted), children: [
                 TextSpan(text: '$working'),
                 const TextSpan(text: ' · '),
-                TextSpan(text: '$waiting', style: TextStyle(color: waiting > 0 ? k.accent : null)),
+                TextSpan(text: '$waiting', style: TextStyle(color: waiting > 0 ? k.wait : null)),
               ])),
         view: hasKids ? view : null,
         // The chevron cycles collapsed, active only, all; the long-press list sets one directly.
@@ -1126,7 +1126,7 @@ class _RigGroup extends StatelessWidget {
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
         // The icon's colour in words (same order); a rig that needs you says so through its count.
-        words: t.needs > 0 ? '' : t.working > 0 ? 'working' : t.shell > 0 ? 'waiting on shell' : 'idle',
+        words: t.needs > 0 ? '' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
         count: t.needs,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
@@ -1384,9 +1384,8 @@ class _Row extends StatelessWidget {
 
   /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
   Color _fill(Tokens k) {
-    final tint = agentStatus == Status.needsYou ? k.accent.withValues(alpha: 0.14) : null;
-    if (selected) return tint == null ? k.ground : Color.alphaBlend(tint, k.ground);
-    return tint ?? Colors.transparent;
+    if (selected) return k.selected;
+    return agentStatus == Status.needsYou ? k.waitFill : Colors.transparent;
   }
 
   @override
@@ -1409,7 +1408,7 @@ class _Row extends StatelessWidget {
         color: _fill(k),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadius),
-          side: BorderSide(color: selected ? k.border : Colors.transparent),
+          side: BorderSide.none,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(kRadius),
@@ -1420,7 +1419,7 @@ class _Row extends StatelessWidget {
             // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
           painter: _Guides(guides ?? (kind == StatusKind.agent ? depth : depth - 1), k.border),
             // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
-            foregroundPainter: selected && _needs ? _Edge(k.accent) : null,
+            foregroundPainter: selected && _needs ? _Edge(k.wait) : null,
             child: Padding(
               // One line: 7 above and below with a mouse; with a second line (context bar, worktree) 4. A finger's row stays 48.
               padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, compact ? 0 : navRowTop(twoLines: twoLines), navFillInset,
@@ -1431,7 +1430,7 @@ class _Row extends StatelessWidget {
                   // The first line: everything on it is centred on the name line (y 16 plain, 13 with a second line).
                   SizedBox(
                     height: compact ? rowH : navNameLineH,
-                    child: Row(children: [
+                    child: LayoutBuilder(builder: (context, line) => Row(children: [
                       // The icon and the gap; the fold chevron, where there is one, is at the right edge.
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(
@@ -1457,7 +1456,7 @@ class _Row extends StatelessWidget {
                       Expanded(
                         child: Row(children: [
                           Flexible(
-                            child: body ?? Text(level == _Level.host ? label.toUpperCase() : label,
+                            child: body ?? Text(label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
                                     .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null), fontSize: compact ? 11 : null),
                                 overflow: TextOverflow.ellipsis),
@@ -1467,10 +1466,12 @@ class _Row extends StatelessWidget {
                       ),
                       if (count > 0)
                         ExcludeSemantics(
-                          child: Text('$count', style: mono(context, color: k.accent, weight: FontWeight.w600)),
+                          child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
                         ),
+                      if (agentStatus case final st? when kind == StatusKind.agent && !noIcon && line.maxWidth >= 180)
+                        ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: StatusWord(st, size: 11))),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
-                      if (ago case final a?)
+                      if (ago case final a? when kind != StatusKind.agent || noIcon || line.maxWidth >= 240 || line.maxWidth < 180)
                         ExcludeSemantics(
                           // A column of its own (right-aligned), so the age never runs into what sits beside it.
                           child: Padding(
@@ -1535,7 +1536,7 @@ class _Row extends StatelessWidget {
                             ),
                           ),
                         ),
-                    ]),
+                    ])),
                   ),
                   // The second line, from the name's column: the worktree (its glyph, 4, its name; mono 11, muted, one line, ending where the
                   // counts do) with the context's percent at its right end when the seat has one.

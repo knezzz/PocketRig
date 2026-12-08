@@ -141,8 +141,8 @@ void desktopShellTests() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text(homelab.name.toUpperCase()), findsWidgets);
-    expect(find.text('THIS MAC'), findsWidgets);
+    expect(find.text(homelab.name), findsWidgets);
+    expect(find.text('This Mac'), findsWidgets);
     expect(find.text('app'), findsWidgets, reason: 'the remote host lists its projects');
     // The footer, pinned under the list: the whole row opens Hosts and settings.
     final settings = find.byTooltip('Hosts and settings');

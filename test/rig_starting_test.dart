@@ -37,7 +37,7 @@ void main() {
               SeatList(seats: seats, onOpen: (_) => opened++, onMore: (_) {}),
             ])))));
     await tester.pump();
-    expect(find.text('STARTING…'), findsOneWidget);
+    expect(find.text('Starting…'), findsOneWidget);
     expect(find.text('Setting up the rig · 1 of 2 seats up · not ready yet'), findsOneWidget);
     expect(find.text('not ready'), findsOneWidget);
     await tester.tap(find.textContaining('impl', findRichText: true).first);
@@ -56,7 +56,7 @@ void main() {
     animateStatusSpinners = true;
     await tester.pumpWidget(card());
     await tester.pump(const Duration(milliseconds: 100));
-    final badge = tester.widget<Container>(find.ancestor(of: find.text('STARTING…'), matching: find.byType(Container)).first);
+    final badge = tester.widget<Container>(find.ancestor(of: find.text('Starting…'), matching: find.byType(Container)).first);
     expect((badge.decoration as BoxDecoration).color, Tokens.light.ink, reason: 'ink, not the needs-you accent');
     expect(tester.hasRunningAnimations, isTrue, reason: 'the stripes move');
     await tester.pumpWidget(card(reduce: true));

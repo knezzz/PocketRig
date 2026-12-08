@@ -39,7 +39,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     // Three specs in the project: pick one.
-    expect(find.text('Start in flaky-ci'.toUpperCase()), findsOneWidget);
+    expect(find.text('Start in flaky-ci'), findsOneWidget);
     await tester.tap(find.text('conveyor').last);
     await tester.pumpAndSettle();
     final screen = tester.widget<SpecScreen>(find.byType(SpecScreen));

@@ -44,8 +44,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('LOCATION'), findsOneWidget);
-    expect(find.text('WORKTREE'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget);
+    expect(find.text('Worktree'), findsOneWidget);
     expect(find.text('~/code/app'), findsOneWidget, reason: 'the location in the host\'s ~ form');
     expect(find.textContaining('main checkout'), findsOneWidget);
     expect(find.text('Start shell'), findsOneWidget);

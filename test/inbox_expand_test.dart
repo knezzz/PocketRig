@@ -44,7 +44,7 @@ void main() {
     final more = find.byIcon(Icons.expand_more);
     expect(find.byIcon(Icons.expand_less), findsOneWidget, reason: 'one open');
     expect(more, findsWidgets, reason: 'the rest are one line each');
-    expect(find.text('CONTEXT'), findsOneWidget, reason: 'only the open one shows its context bar');
+    expect(find.text('Context'), findsOneWidget, reason: 'only the open one shows its context bar');
     expect(find.text('Allow once'), findsOneWidget, reason: 'and its answer');
     // The answer's small actions and Terminal / Open in chat are one set (it wraps on a phone), not two stacked rows.
     final actions = find.ancestor(of: find.text('Allow & switch to auto'), matching: find.byType(Wrap));
@@ -67,7 +67,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.expand_less));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.expand_less), findsNothing, reason: 'tapping the open one closes it');
-    expect(find.text('CONTEXT'), findsNothing);
+    expect(find.text('Context'), findsNothing);
     await _end(tester);
   });
 
@@ -75,14 +75,14 @@ void main() {
       (tester) async {
     await _pump(tester, const Size(1280, 900));
     expect(find.byIcon(Icons.expand_less), findsNothing, reason: 'the detail has no fold');
-    expect(find.text('CONTEXT'), findsOneWidget, reason: 'the open item, on the right');
-    final before = tester.getTopLeft(find.text('CONTEXT')).dx;
+    expect(find.text('Context'), findsOneWidget, reason: 'the open item, on the right');
+    final before = tester.getTopLeft(find.text('Context')).dx;
     expect(before, greaterThan(380), reason: 'right of the 380 list');
     final rows = find.byIcon(Icons.expand_more);
     expect(rows, findsWidgets);
     await tester.tap(rows.last);
     await tester.pumpAndSettle();
-    expect(find.text('CONTEXT'), findsOneWidget, reason: 'still one open, now the one picked');
+    expect(find.text('Context'), findsOneWidget, reason: 'still one open, now the one picked');
     await _end(tester);
   });
 }

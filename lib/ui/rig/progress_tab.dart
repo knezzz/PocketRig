@@ -185,7 +185,7 @@ class RigDangerZone extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final stopped = rig.status == 'stopped';
-    final red = outlinedRed(k);
+    final red = k.kill;
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Container(

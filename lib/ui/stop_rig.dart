@@ -72,7 +72,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
                                       text: ' ${stopNote(s)}',
                                       style: TextStyle(
                                           color: s.state == SeatState.needsYou
-                                              ? k.accent
+                                              ? k.wait
                                               : s.state == SeatState.shell
                                                   ? k.shell
                                                   : k.muted)),
@@ -98,8 +98,9 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Tokens.of(ctx).kill,
-                    foregroundColor: Tokens.of(ctx).onAccent).merge(sheetAction),
+                    backgroundColor: Tokens.of(ctx).control,
+                    foregroundColor: Tokens.of(ctx).kill,
+                    side: BorderSide(color: Tokens.of(ctx).border)).merge(sheetAction),
                   child: Text(snapshot ? 'Snapshot & stop' : 'Stop rig'),
                 ),
                 const SizedBox(height: 8),

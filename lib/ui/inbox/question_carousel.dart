@@ -126,7 +126,7 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
           container: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              [if (n > 1) '${_at + 1} of $n', if (q.header.isNotEmpty) q.header].join(' · ').toUpperCase(),
+              [if (n > 1) '${_at + 1} of $n', if (q.header.isNotEmpty) q.header].join(' · '),
               style: sectionLabelStyle(context),
             ),
             const SizedBox(height: 4),

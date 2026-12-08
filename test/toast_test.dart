@@ -85,8 +85,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 7)); // the toast is gone
     // Under the Needs you cards.
-    await tester.scrollUntilVisible(find.text('PROBLEMS · 1'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('PROBLEMS · 1'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Problems · 1'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Problems · 1'), findsOneWidget);
     expect(find.text("Couldn't stop conveyor"), findsOneWidget, reason: 'the Inbox row, not the toast');
     expect(find.text('Saved'), findsNothing, reason: 'done toasts stay out of the Inbox');
     final row = find.ancestor(of: find.text("Couldn't stop conveyor"), matching: find.byType(RowTile));
@@ -96,7 +96,7 @@ void main() {
     expect(retried, 1);
     await tester.tap(find.byTooltip('Clear'));
     await tester.pump();
-    expect(find.textContaining('PROBLEMS'), findsNothing);
+    expect(find.textContaining('Problems'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

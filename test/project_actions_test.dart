@@ -82,7 +82,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Start in Main checkout'.toUpperCase()), findsOneWidget, reason: 'three specs: pick one');
+    expect(find.text('Start in Main checkout'), findsOneWidget, reason: 'three specs: pick one');
     await tester.tap(find.text('conveyor').last);
     await tester.pumpAndSettle();
     final screen = tester.widget<SpecScreen>(find.byType(SpecScreen));

@@ -95,7 +95,7 @@ void main() {
     expect(find.textContaining('planner asks', findRichText: true), findsWidgets, reason: 'one per host');
     expect(find.text('Which retry policy should the router use?'), findsWidgets);
     expect(find.text('Exponential backoff'), findsWidgets, reason: 'an option button');
-    expect(find.textContaining('wants to run a command', findRichText: true), findsOneWidget, reason: 'permission cards stay');
+    expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets, reason: 'permission cards stay');
     expect(find.textContaining('needs a person'), findsNothing);
     // The tab badge counts them too: the Inbox page says "Inbox N" and the badge says the same N.
     final n = RegExp(r'Inbox (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Inbox ')).data!)!.group(1);

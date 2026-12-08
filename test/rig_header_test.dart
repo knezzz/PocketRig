@@ -77,7 +77,7 @@ void main() {
     await _open(tester, const Size(390, 900));
     final icon = find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.rig);
     expect(icon, findsOneWidget, reason: 'the rig icon leads the title');
-    expect(tester.widget<AppIcon>(icon).color, Tokens.light.accent, reason: 'conveyor has seats that need you: the worst state\'s colour');
+    expect(tester.widget<AppIcon>(icon).color, Tokens.light.waitDot, reason: 'conveyor has seats that need you: the worst state\'s colour');
     expect(find.descendant(of: find.byType(PageHeader), matching: find.byType(StatusIcon)), findsNothing, reason: 'no state ring on it');
     await _close(tester);
   });
@@ -212,14 +212,14 @@ void main() {
   testWidgets('on a wide page the Agents tab has Work and Activity in a right column; on a phone they are under the agents',
       (tester) async {
     await _open(tester, const Size(1280, 900));
-    final agents = tester.getTopLeft(find.text('AGENTS · 4'));
-    final work = tester.getTopLeft(find.text('WORK · 4 OPEN'));
+    final agents = tester.getTopLeft(find.text('Agents · 4'));
+    final work = tester.getTopLeft(find.text('Work · 4 open'));
     expect(work.dx, greaterThan(agents.dx + 400), reason: 'beside the agents');
     expect(work.dy, lessThan(agents.dy + 60), reason: 'level with them');
     await _close(tester);
 
     await _open(tester, const Size(390, 1800));
-    expect(tester.getTopLeft(find.text('WORK · 4 OPEN')).dy, greaterThan(tester.getTopLeft(find.text('AGENTS · 4')).dy + 100), reason: 'under them');
+    expect(tester.getTopLeft(find.text('Work · 4 open')).dy, greaterThan(tester.getTopLeft(find.text('Agents · 4')).dy + 100), reason: 'under them');
     await _close(tester);
   });
 

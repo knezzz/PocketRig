@@ -120,7 +120,7 @@ class _LooseRow extends StatelessWidget {
               looseStatus(a, null, jobs, subs),
               if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
             ].join(' · '),
-            style: t.bodySmall?.copyWith(color: a.waiting ? k.accent : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
+            style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
       ]),
     );
   }
@@ -313,7 +313,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: a.waiting ? k.accent : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
+                        color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
               ),
               // The runtime's mark, named: it was an unexplained sunburst.
               Text(RuntimeGlyph.label(a.runtime), style: TextStyle(fontSize: 12, color: k.muted)),
@@ -323,7 +323,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
             const SizedBox(height: 14),
             if (a.waiting && _answer == null) ...[
               Panel(
-                borderColor: k.accent,
+                borderColor: k.waitLine,
                 child: Semantics(
                   container: true,
                   label: 'Permission request',

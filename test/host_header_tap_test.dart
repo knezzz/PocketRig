@@ -14,11 +14,11 @@ void main() {
     HostEditor.checkOnOpen = false;
     addTearDown(() => HostEditor.checkOnOpen = true);
     await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('HOMELAB').evaluate().length < 2; i++) {
+    for (var i = 0; i < 5 && find.text('homelab').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
-    await tester.longPress(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
+    await tester.longPress(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Edit host'));
     await tester.pump();
@@ -30,7 +30,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(RigsHome), findsOneWidget);
-    final macHeader = find.descendant(of: find.byType(RigsHome), matching: find.text('MACBOOK'));
+    final macHeader = find.descendant(of: find.byType(RigsHome), matching: find.text('macbook'));
     final list = find.descendant(of: find.byType(RigsHome), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(macHeader, 200, scrollable: list);
     // It stops at the viewport's edge, where a tap misses: bring it well inside.

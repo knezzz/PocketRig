@@ -215,7 +215,7 @@ void main() {
       final conveyor = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor');
       Seat seat(String id) => conveyor.seats.firstWhere((s) => s.logicalId == id);
       feed.lastMessages = {
-        chatKey(seat('impl')): LastMessage(text: '', fromUser: false, tool: 'EDIT lib/ui/kit.dart'),
+        chatKey(seat('impl')): LastMessage(text: '', fromUser: false, tool: 'Edit lib/ui/kit.dart'),
         chatKey(seat('lead')): LastMessage(text: 'I would like to push this to main.\nThe suite is green.', fromUser: false),
         chatKey(seat('tests')): LastMessage(text: 'flutter test passed · 412 ok', fromUser: false),
       };
@@ -434,7 +434,7 @@ void main() {
               body: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                 KillBar([('Stop rig…', Icons.stop_circle_outlined, () {})]),
                 const SizedBox(height: 24),
-                KillBar([('Stop rig…', Icons.stop_circle_outlined, () {})], outlined: true),
+                KillBar([('Stop rig…', Icons.stop_circle_outlined, () {})]),
               ]),
             ),
         height: 360);

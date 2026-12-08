@@ -365,7 +365,7 @@ class _EdgeSheetState extends State<_EdgeSheet> {
         _Choice(label: 'To', value: _to, items: seats, onChanged: (v) => setState(() => _to = v!)),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: TextStyle(color: k.accent, fontSize: 13)),
+          Text(_error!, style: TextStyle(color: k.removed, fontSize: 13)),
         ],
         const SizedBox(height: 16),
         _SheetButtons(

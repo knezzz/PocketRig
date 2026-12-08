@@ -18,8 +18,8 @@ void main() {
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.widgetWithText(SectionLabel, 'NEEDS YOU · 3'), findsOneWidget);
-    expect(find.widgetWithText(SectionLabel, 'HANDOFFS'), findsOneWidget);
+    expect(find.widgetWithText(SectionLabel, 'Needs you · 3'), findsOneWidget);
+    expect(find.widgetWithText(SectionLabel, 'Handoffs'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -142,7 +142,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           task: open ? '${permission ? 'Permission' : 'Question'} · ${permission || detail.isEmpty ? wants : detail}' : summary,
           age: age,
           ageOnTitle: true,
-          tint: open ? Color.alphaBlend(k.accent.withValues(alpha: .10), k.surface) : null,
+          tint: open ? k.waitFill : null,
           onTap: widget.onToggle,
           expanded: widget.onToggle == null ? null : open,
           // Who, what, where, how long, and whether it is open: the row is one node for a screen reader.
@@ -162,7 +162,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           color: k.surface,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(kRadius),
-              side: BorderSide(color: open || widget.selected ? k.accent : k.border)),
+              side: BorderSide(color: open || widget.selected ? k.waitLine : k.border)),
           clipBehavior: Clip.antiAlias,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             header(),
@@ -202,7 +202,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                   child: Row(children: [
-                    Text('CONTEXT', style: mono(context, size: 10, color: k.muted).copyWith(letterSpacing: 0.5)),
+                    Text('Context', style: mono(context, size: 10, color: k.muted)),
                     const SizedBox(width: 12),
                     SizedBox(width: 120, child: ContextBar(c, height: 4, label: false)),
                     const SizedBox(width: 10),
@@ -218,7 +218,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     );
   }
 
-  Widget _label(BuildContext context, String text) => Text(text.toUpperCase(), style: sectionLabelStyle(context, size: 10));
+  Widget _label(BuildContext context, String text) => Text(text, style: sectionLabelStyle(context, size: 10));
 
   List<Widget> _answer(BuildContext context, PermissionAsk ask, List<dynamic>? questions, bool permission) {
     final k = Tokens.of(context);
@@ -371,7 +371,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               width: 72,
               child: Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(label.toUpperCase(), style: sectionLabelStyle(context, size: 10)),
+                child: Text(label, style: sectionLabelStyle(context, size: 10)),
               ),
             ),
             Expanded(child: value),

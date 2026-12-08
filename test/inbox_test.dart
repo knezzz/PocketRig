@@ -19,10 +19,10 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    final n = RegExp(r'NEEDS YOU · (\d+)').firstMatch(tester.widget<Text>(find.textContaining('NEEDS YOU ·')).data!)!.group(1);
+    final n = RegExp(r'Needs you · (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ·')).data!)!.group(1);
     expect(find.text('Inbox $n'), findsOneWidget, reason: 'the header counts what the list counts');
     // conveyor's lead wants to run a command: the command, then Deny · Always "npm run" · Allow once.
-    expect(find.textContaining('wants to run a command', findRichText: true), findsOneWidget);
+    expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets);
     expect(find.text('npm run test:integration'), findsOneWidget);
     expect(find.text('Always'), findsOneWidget);
     expect(find.textContaining('Always allows'), findsNothing, reason: 'no scope is guessed: only a screen\'s option 2 names one');
@@ -36,12 +36,12 @@ void main() {
       expect(tester.getSize(button).height, greaterThanOrEqualTo(48), reason: label);
     }
     // Its context has its own bar under the answer, not a line of text.
-    expect(find.text('CONTEXT'), findsOneWidget);
+    expect(find.text('Context'), findsOneWidget);
     expect(find.text('62%'), findsOneWidget);
     // The old hidden mode picker is gone.
     expect(find.text('Seat permissions'), findsNothing);
     // Working agents are in the sidebar, not the Inbox.
-    expect(find.textContaining('WORKING NOW'), findsNothing);
+    expect(find.textContaining('Working now'), findsNothing);
     semantics.dispose();
 
     await tester.pumpWidget(const SizedBox());
@@ -68,7 +68,7 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('1 OF 2 · COMMITS'), findsOneWidget);
+    expect(find.text('1 of 2 · Commits'), findsOneWidget);
     expect(find.text('Decline all'), findsOneWidget);
     final next = find.widgetWithText(FilledButton, 'Next question');
     expect(tester.widget<FilledButton>(next).onPressed, isNull, reason: 'nothing picked yet');
@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.tap(next);
     await tester.pump();
-    expect(find.text('2 OF 2 · BRANCH'), findsOneWidget);
+    expect(find.text('2 of 2 · Branch'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'rebase on develop');
     await tester.pump();
     await tester.tap(find.text('Send answers'));

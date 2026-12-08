@@ -122,8 +122,8 @@ class _FolderBrowserState extends State<FolderBrowser> {
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
         child: Row(children: [
           Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
-          Text(widget.host.name.toUpperCase(),
-              style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1, color: hostTextColor(widget.host, k))),
+          Text(widget.host.name,
+              style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: hostTextColor(widget.host, k))),
         ]),
       ),
       Padding(
@@ -234,7 +234,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
           padding: const EdgeInsets.only(left: 24, right: 8),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
           child: Row(children: [
-            AppIcon(AppIconKind.folder, size: 18, color: git ? k.accent : k.muted),
+            AppIcon(AppIconKind.folder, size: 18, color: git ? k.muted : k.muted),
             const SizedBox(width: 12),
             // The git mark and the chevron sit together at the row's right edge, not after the name.
             Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: k.ink))),

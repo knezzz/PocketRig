@@ -23,7 +23,7 @@ pods:
 void main() {
   setUp(() => animateStatusSpinners = false);
 
-  testWidgets('the spec screen pins a green Start rig bar that opens the launch sheet', (tester) async {
+  testWidgets('the spec screen pins a primary Start rig bar that opens the launch sheet', (tester) async {
     final store = await installFakes();
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -37,7 +37,7 @@ void main() {
     expect(tester.getSize(bar).height, greaterThanOrEqualTo(44));
     expect(tester.getBottomLeft(bar).dy, greaterThan(760), reason: 'pinned at the bottom');
     final style = tester.widget<FilledButton>(bar).style!;
-    expect(style.backgroundColor!.resolve({}), Tokens.light.added, reason: 'the success green');
+    expect(style.backgroundColor!.resolve({}), Tokens.light.accent, reason: 'the primary blue');
     expect(tester.getSemantics(bar).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     await tester.tap(bar);
     await tester.pumpAndSettle();
@@ -54,7 +54,7 @@ void main() {
     expect(find.textContaining('fix it before starting'), findsOneWidget);
   });
 
-  testWidgets('a stopped rig has the green Restore rig bar beside the red Delete; a running one only Stop',
+  testWidgets('a stopped rig has the Restore rig bar beside the red Delete; a running one only Stop',
       (tester) async {
     final store = await installFakes();
     tester.view.physicalSize = const Size(390, 844);
@@ -68,7 +68,7 @@ void main() {
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      // A stopped rig keeps its green Restore at the foot (alone: Delete is in the Danger zone); a running one has no bar.
+      // A stopped rig keeps its Restore at the foot (alone: Delete is in the Danger zone); a running one has no bar.
       if (green) {
         expect(find.descendant(of: find.byType(KillBar), matching: find.text('Restore rig')), findsOneWidget);
         expect(find.descendant(of: find.byType(KillBar), matching: find.byType(OutlinedButton)), findsNothing);

@@ -245,7 +245,7 @@ class _SummaryState extends State<_Summary> {
               color: k.headerFill,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text(pod.id.toUpperCase(), style: mono(context, size: 11, weight: FontWeight.w600)),
+                Text(pod.id, style: mono(context, size: 11, weight: FontWeight.w600)),
                 // The pod's name once: a label that only repeats the id in another case is not shown.
                 if (pod.label != null && pod.label!.toLowerCase() != pod.id.toLowerCase()) ...[
                   const SizedBox(width: 10),

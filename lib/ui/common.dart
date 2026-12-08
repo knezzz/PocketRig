@@ -118,7 +118,7 @@ class ErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       margin: margin,
-      decoration: BoxDecoration(border: Border.all(color: color ?? k.accent), borderRadius: BorderRadius.circular(kRadius)),
+      decoration: BoxDecoration(border: Border.all(color: color ?? k.removed), borderRadius: BorderRadius.circular(kRadius)),
       child: action == null
           ? Text(message, style: Theme.of(context).textTheme.bodyMedium)
           : Row(children: [
@@ -335,7 +335,7 @@ class NeedsYouTint extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) =>
-      on ? Material(color: Tokens.of(context).accent.withValues(alpha: 0.1), child: child) : child;
+      on ? Material(color: Tokens.of(context).wait.withValues(alpha: 0.1), child: child) : child;
 }
 
 /// Line counts like "+12 −3" in the git colors; other words ("new") stay muted.

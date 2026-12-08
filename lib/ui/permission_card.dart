@@ -80,13 +80,13 @@ class PermissionCard extends StatelessWidget {
         margin: margin,
         decoration: BoxDecoration(
           color: k.surface,
-          border: Border.all(color: k.accent),
+          border: Border.all(color: k.waitLine),
           borderRadius: BorderRadius.circular(kRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-            color: Color.alphaBlend(k.accent.withValues(alpha: .10), k.surface),
+            color: k.waitFill,
             padding: EdgeInsets.symmetric(horizontal: pad, vertical: compact ? 8 : 10),
             child: Row(children: [
               Expanded(
@@ -94,7 +94,7 @@ class PermissionCard extends StatelessWidget {
                   TextSpan(children: [
                     TextSpan(text: wants, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     if (ask.tool != null && ask.tool != 'Bash')
-                      TextSpan(text: '  ${ask.tool!.toUpperCase()}', style: mono(context, size: 11, color: k.muted)),
+                      TextSpan(text: '  ${ask.tool!}', style: mono(context, size: 11, color: k.muted)),
                   ]),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

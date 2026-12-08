@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
+import 'kit.dart' show RuntimeGlyph;
 import 'agent_view_switch.dart';
 import 'progress_bar.dart';
 import 'status_shape.dart';
@@ -56,7 +57,7 @@ class AgentHeader extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
-    // The same icon as every agent row: the runtime's logo in the state colour, no dot.
+    // The same state mark as every agent row; the runtime is said in words beside the name.
     final mark = s == null ? null : StatusIcon.agent(Status.of(s.state), runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
     final limit = s == null ? null : usageLimitLine(s);
@@ -83,6 +84,17 @@ class AgentHeader extends StatelessWidget {
               ),
           ]);
     final name = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final status = s == null ? null : Status.of(s.state);
+    final says = s == null || !s.isAgent
+        ? null
+        : Text.rich(
+            TextSpan(children: [
+              TextSpan(text: status!.label, style: TextStyle(color: status.textColor(k))),
+              TextSpan(text: ' · ${RuntimeGlyph.label(s.runtime)}'),
+            ]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: k.muted));
     return Material(
       color: k.ground,
       child: Container(
@@ -108,11 +120,12 @@ class AgentHeader extends StatelessWidget {
                         ? Row(children: [
                             Flexible(flex: 0, child: name),
                             const SizedBox(width: 12),
-                            Expanded(child: sub),
+                            Expanded(child: says == null ? sub : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [says, sub])),
                             if (chip != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: chip)],
                           ])
                         : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                             name,
+                            if (says != null) says,
                             sub,
                           ]),
                   ),

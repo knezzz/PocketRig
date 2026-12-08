@@ -71,7 +71,7 @@ class HostActiveCount extends StatelessWidget {
         label: '$active active agents${needs > 0 ? ', $needs need you' : ''}',
         excludeSemantics: true,
         child: Text('$active',
-            style: mono(context, size: 12, color: needs > 0 ? k.accent : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
+            style: mono(context, size: 12, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
       ),
     );
   }
@@ -243,20 +243,20 @@ class _RigsHomeState extends State<RigsHome> {
           excludeSemantics: true,
           onTap: () => inboxRequests.value++,
           child: Material(
-            color: k.accent.withValues(alpha: 0.10),
+            color: k.waitFill,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.accent.withValues(alpha: 0.7))),
+                borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.waitLine)),
             child: InkWell(
               onTap: () => inboxRequests.value++,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(children: [
-                  Icon(Icons.inbox_outlined, size: 18, color: k.accent),
+                  Icon(Icons.inbox_outlined, size: 18, color: k.wait),
                   const SizedBox(width: 10),
                   Expanded(
                       child: Text('$n ${n == 1 ? 'agent needs' : 'agents need'} you',
                           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: k.ink))),
-                  Text('Answer ›', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: k.accent)),
+                  Text('Answer ›', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: k.wait)),
                 ]),
               ),
             ),
@@ -366,8 +366,8 @@ class _RigsHomeState extends State<RigsHome> {
               Container(width: 10, height: 10, color: hostColor(host, Tokens.of(context))),
               const SizedBox(width: 8),
               Expanded(
-                  child: Text(host.name.toUpperCase(),
-                      style: mono(context, size: 12, color: hc).copyWith(fontWeight: FontWeight.w700, letterSpacing: 1))),
+                  child: Text(host.name,
+                      style: mono(context, size: 12, color: hc).copyWith(fontWeight: FontWeight.w700))),
               // Wide: the compact line the sidebar has (they lay out in a width of their own). On a phone: the text, '5h 71% · week 34%', at the right.
               if (compact)
                 ValueListenableBuilder(
@@ -462,7 +462,7 @@ class _RigsHomeState extends State<RigsHome> {
                   child: Text(p.nothingHere ? 'nothing running · ${heading.sub}' : heading.sub,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: p.nothingHere ? goneColor(k) : k.muted))),
             ])),
-            if (t.needs > 0) Text('${t.needs}', style: mono(context, size: 12, color: k.accent, weight: FontWeight.w700)),
+            if (t.needs > 0) Text('${t.needs}', style: mono(context, size: 12, color: k.wait, weight: FontWeight.w700)),
             // The x: on a hover with a mouse, always for a finger (after a confirm).
             if (p.nothingHere)
               Opacity(
@@ -532,14 +532,14 @@ class _RigsHomeState extends State<RigsHome> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: k.surface,
-          border: Border.all(color: needsYou ? k.accent.withValues(alpha: 0.6) : k.border),
+          border: Border.all(color: needsYou ? k.waitLine : k.border),
           borderRadius: BorderRadius.circular(kRadius),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // Only the header takes the needs-you tint: each row below keeps the plain ground, so its own state reads.
           Material(
-            color: needsYou ? k.accent.withValues(alpha: 0.08) : Colors.transparent,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(kRadius)),
+            color: needsYou ? k.waitFill : Colors.transparent,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius)),
             child: InkWell(
               borderRadius: BorderRadius.circular(kRadius),
               onTap: () {
@@ -618,7 +618,7 @@ class _RigsHomeState extends State<RigsHome> {
     final foldKey = 'a:${host.id}|${p.path}';
     final open = homeIdleOpen.contains(foldKey);
     Widget row(Status status, StatusKind kind, String title, String meta, {double indent = 0, String? age, VoidCallback? onTap, String? branch, String? runtime, bool noIcon = false}) =>
-        AgentRow(name: title, status: status, kind: kind, runtime: runtime, extra: branch, task: meta, age: age, indent: indent, noIcon: noIcon, onTap: onTap);
+        AgentRow(name: title, status: status, kind: kind, runtime: runtime, extra: branch, task: meta.toLowerCase() == status.label.toLowerCase() ? null : meta, age: age, indent: indent, noIcon: noIcon, onTap: onTap);
     // The idle agents (older than 10 minutes), dimmed, when the fold is open.
     List<Widget> idleRows() => [
           for (final a in folded)

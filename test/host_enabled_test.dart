@@ -133,24 +133,24 @@ void main() {
     Finder under(String label, String host) => find.descendant(
         of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first, matching: find.text(host));
     await show();
-    expect(find.text('ENABLED'), findsOneWidget);
-    expect(find.text('DISABLED'), findsNothing, reason: 'an empty group is hidden');
-    expect(under('ENABLED', 'homelab'), findsOneWidget);
-    expect(under('ENABLED', 'macbook'), findsOneWidget);
+    expect(find.text('Enabled'), findsOneWidget);
+    expect(find.text('Disabled'), findsNothing, reason: 'an empty group is hidden');
+    expect(under('Enabled', 'homelab'), findsOneWidget);
+    expect(under('Enabled', 'macbook'), findsOneWidget);
     expect(find.descendant(of: find.byType(HostStateTile), matching: find.byType(Switch)), findsNothing);
 
     await store.setEnabled(macbook, false);
     await show();
-    expect(find.text('ENABLED'), findsOneWidget);
-    expect(find.text('DISABLED'), findsOneWidget);
-    expect(under('ENABLED', 'homelab'), findsOneWidget);
-    expect(under('DISABLED', 'macbook'), findsOneWidget);
+    expect(find.text('Enabled'), findsOneWidget);
+    expect(find.text('Disabled'), findsOneWidget);
+    expect(under('Enabled', 'homelab'), findsOneWidget);
+    expect(under('Disabled', 'macbook'), findsOneWidget);
     expect(find.text('+ Add host'), findsOneWidget, reason: 'once, on the first group');
 
     await store.setEnabled(homelab, false);
     await show();
-    expect(find.text('ENABLED'), findsNothing, reason: 'no enabled host: the group is hidden');
-    expect(find.text('DISABLED'), findsOneWidget);
+    expect(find.text('Enabled'), findsNothing, reason: 'no enabled host: the group is hidden');
+    expect(find.text('Disabled'), findsOneWidget);
     expect(find.text('+ Add host'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

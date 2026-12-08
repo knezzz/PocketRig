@@ -379,8 +379,8 @@ class CountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final fg = highlight ? k.onAccent : k.ink;
-    final number = highlight ? k.onAccent : (color ?? k.ink);
+    final fg = highlight ? k.wait : k.ink;
+    final number = highlight ? k.wait : (color ?? k.ink);
     return Expanded(
       child: Semantics(
         button: onTap != null,
@@ -388,11 +388,11 @@ class CountTile extends StatelessWidget {
         onTap: onTap,
         excludeSemantics: true,
         child: Material(
-          color: highlight ? k.accent : (filled && color != null ? color!.withValues(alpha: 0.1) : k.ground),
+          color: highlight ? k.waitFill : (filled && color != null ? color!.withValues(alpha: 0.1) : k.ground),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(kRadius),
             side: BorderSide(
-                color: highlight ? k.accent : (filled && color != null ? color!.withValues(alpha: 0.5) : k.border)),
+                color: highlight ? k.waitLine : (filled && color != null ? color!.withValues(alpha: 0.5) : k.border)),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(kRadius),
@@ -746,8 +746,8 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: k.ink, borderRadius: BorderRadius.circular(kRadius)),
-              child: Text('STARTING…',
-                  style: mono(context, size: 11, color: k.ground).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+              child: Text('Starting…',
+                  style: mono(context, size: 11, color: k.ground).copyWith(fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 10),
             Expanded(

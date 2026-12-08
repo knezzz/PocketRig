@@ -85,7 +85,7 @@ class QuestionCard extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           child: Panel(
-            borderColor: k.accent,
+            borderColor: k.waitLine,
             padding: const EdgeInsets.all(12),
             child: QuestionCarousel(
               seatName: seatName,

@@ -164,7 +164,7 @@ class PrCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Text('${pr.checks == 'passing' ? '●' : '○'} $checks',
-                style: muted.copyWith(color: pr.checks == 'failing' ? k.accent : null)),
+                style: muted.copyWith(color: pr.checks == 'failing' ? k.removed : null)),
             Text('${pr.reviewDecision == 'APPROVED' ? '●' : '○'} $review', style: muted),
             if (pr.headRef != null && pr.baseRef != null) Text('${pr.headRef} → ${pr.baseRef}', style: muted),
             if (pr.url != null) ...[

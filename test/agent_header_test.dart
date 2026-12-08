@@ -29,8 +29,10 @@ void main() {
       expect(find.byType(AgentHeader), findsOneWidget, reason: '${screen.runtimeType}');
       final header = find.byType(AgentHeader);
       expect(find.descendant(of: header, matching: find.text('lead')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the agent icon: logo in the state colour');
-      expect(find.descendant(of: find.byType(StatusIcon), matching: find.byType(StatusShape)), findsNothing, reason: 'no dot on the agent icon');
+      expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the agent icon: its state mark');
+      expect(find.descendant(of: find.byType(StatusIcon), matching: find.byType(StatusShape)), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('${Status.of(seat.state).label} · Claude Code', findRichText: true)), findsOneWidget,
+          reason: 'the state and the runtime in words');
       expect(find.descendant(of: header, matching: find.text('Terminal')), findsOneWidget);
       expect(find.descendant(of: header, matching: find.text('Chat')), findsOneWidget);
       if (seat.contextUsedPercent != null) {

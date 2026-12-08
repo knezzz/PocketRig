@@ -141,7 +141,7 @@ void main() {
     expect(text.style!.fontSize, 11);
     final header = find.ancestor(of: addr, matching: find.byType(InkWell)).first;
     expect(tester.getSize(header).height, 40);
-    final name = find.descendant(of: header, matching: find.text(homelab.name.toUpperCase()));
+    final name = find.descendant(of: header, matching: find.text(homelab.name));
     expect(tester.getTopLeft(addr).dx, tester.getTopLeft(name.first).dx, reason: 'from the name\'s column');
     expect(tester.getCenter(name.first).dy - tester.getTopLeft(header).dy, closeTo(13, 0.6));
     await tester.pumpWidget(const SizedBox());

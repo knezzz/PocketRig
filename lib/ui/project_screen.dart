@@ -407,7 +407,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
+            child: Text(text, style: sectionLabelStyle(context)),
           ),
         ),
         TextButton(
@@ -530,7 +530,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 // Seat rows line up with the rig row, as on Projects.
                 padding: const EdgeInsets.fromLTRB(tileFoldMax + 6, 0, 0, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final s in shown) SeatLeaf(host: host!, rigName: r.rig.name, seat: s, rigBadge: false, branch: seatPlaceChip(s, r.primaryCwd)),
+                  for (final s in shown) SeatLeaf(host: host!, rigName: r.rig.name, seat: s, branch: seatPlaceChip(s, r.primaryCwd)),
                 ]),
               ),
             ]);
@@ -675,7 +675,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             if (waiting.isNotEmpty) ...[
               SectionLabel('Needs you · ${waiting.length}',
                   height: 32, leading: const StatusShape(Status.needsYou, size: 8, semantics: false)),
-              BorderedList(borderColor: k.accent, children: waiting),
+              BorderedList(borderColor: k.waitLine, children: waiting),
               const SizedBox(height: 22),
             ],
             _labelWithJump('Running', 'All agents', 1),

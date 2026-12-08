@@ -577,7 +577,7 @@ class _SeatRow extends StatelessWidget {
       'attention_required' => (
           const SizedBox.square(dimension: 20, child: Center(child: StatusShape(Status.needsYou))),
           needsReason == null || needsReason.isEmpty ? 'Needs you' : 'Needs you: $needsReason',
-          k.accent,
+          k.wait,
         ),
       'failed' => (const CheckMark(CheckState.bad, size: 20), reason == null ? 'Didn\'t start' : 'Didn\'t start: $reason', k.removed),
       _ when seat != null => (

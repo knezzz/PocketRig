@@ -192,7 +192,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
         if (_mode == ClaudePermissionMode.bypass) ...[
           const SizedBox(height: 6),
           Text('Runs every tool without asking. Nothing will show up under Needs you.',
-              style: t.bodySmall?.copyWith(color: k.accent)),
+              style: t.bodySmall?.copyWith(color: k.removed)),
         ],
       ],
       const SizedBox(height: 16),

@@ -38,14 +38,14 @@ void main() {
     testWidgets('Agents at $width wide: the list (520-760) beside a 360 side column, the Danger zone under the list', (tester) async {
       await open(tester, Size(width, 900));
       final list = tester.getRect(find.byType(SeatList));
-      final work = tester.getRect(find.textContaining('WORK ·'));
-      final activity = tester.getRect(find.text('ACTIVITY'));
+      final work = tester.getRect(find.textContaining('Work ·'));
+      final activity = tester.getRect(find.text('Activity'));
       expect(list.width, inInclusiveRange(520, 760));
       expect(work.left, greaterThan(list.right), reason: 'Work is beside the list, not under it');
       expect(activity.left, work.left, reason: 'one side column');
       expect(list.left, 20, reason: 'the body padding, not a centred column');
       // The side column is 360 wide: its cards start at the gutter after the list and end 360 later.
-      final panel = tester.getRect(find.ancestor(of: find.text('ACTIVITY'), matching: find.byType(Column)).first);
+      final panel = tester.getRect(find.ancestor(of: find.text('Activity'), matching: find.byType(Column)).first);
       expect(panel.width, 360);
       expect(panel.left, closeTo(list.right + 24, 1.5), reason: 'a 24 gutter');
       final danger = tester.getRect(find.text('Danger zone'));
@@ -57,10 +57,10 @@ void main() {
 
   testWidgets('below 1000 the Agents tab keeps today\'s layout: a 300 side column, no wide gutter', (tester) async {
     await open(tester, const Size(900, 900));
-    final work = tester.getRect(find.textContaining('WORK ·'));
-    final activity = tester.getRect(find.text('ACTIVITY'));
+    final work = tester.getRect(find.textContaining('Work ·'));
+    final activity = tester.getRect(find.text('Activity'));
     expect(activity.left, work.left);
-    final panel = tester.getRect(find.ancestor(of: find.text('ACTIVITY'), matching: find.byType(Column)).first);
+    final panel = tester.getRect(find.ancestor(of: find.text('Activity'), matching: find.byType(Column)).first);
     expect(panel.width, 300);
     await close(tester);
   });
@@ -188,7 +188,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
-      expect(find.textContaining('CHANGED FILES · 3 +42 −6'), findsOneWidget, reason: 'the label shows the total');
+      expect(find.textContaining('Changed files · 3 +42 −6'), findsOneWidget, reason: 'the label shows the total');
       final diff = find.byType(DiffScreen);
       expect(diff, findsOneWidget);
       expect(tester.widget<DiffScreen>(diff).path, 'src/rig/router.ts', reason: 'the first changed file is chosen');
@@ -214,7 +214,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Code')));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(DiffScreen), findsNothing);
-    expect(find.textContaining('CHANGED FILES'), findsNothing);
+    expect(find.textContaining('Changed files'), findsNothing);
     await close(tester);
   });
 
@@ -225,8 +225,8 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
-      final slices = tester.getRect(find.textContaining('SLICES ·'));
-      final messages = tester.getRect(find.textContaining('MESSAGES'));
+      final slices = tester.getRect(find.textContaining('Slices ·'));
+      final messages = tester.getRect(find.textContaining('Messages'));
       expect(messages.left, greaterThan(slices.right), reason: 'messages are beside the slices, not under them');
       expect(slices.left, 20, reason: 'the body padding');
       final slice = tester.getRect(find.byType(Panel).first);
@@ -243,8 +243,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    final slices = tester.getRect(find.textContaining('SLICES ·'));
-    final messages = tester.getRect(find.textContaining('MESSAGES'));
+    final slices = tester.getRect(find.textContaining('Slices ·'));
+    final messages = tester.getRect(find.textContaining('Messages'));
     expect(messages.top, greaterThan(slices.top), reason: 'under the slices');
     expect(messages.left, slices.left);
     await close(tester);
@@ -257,7 +257,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
-      final slices = tester.getRect(find.textContaining('SLICES ·'));
+      final slices = tester.getRect(find.textContaining('Slices ·'));
       expect(slices.left - tester.getRect(find.byType(RigScreen)).left, greaterThanOrEqualTo(20), reason: 'at $w');
       final list = tester.widgetList<ListView>(find.descendant(of: find.byType(RigScreen), matching: find.byType(ListView))).where((l) => l.padding != null && (l.padding! as EdgeInsets).bottom == 28);
       expect(list, isNotEmpty, reason: 'the Progress list at $w');

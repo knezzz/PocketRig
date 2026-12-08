@@ -72,8 +72,8 @@ void main() {
     await _settle(tester);
 
     expect(find.text('Hosts and settings'), findsOneWidget);
-    expect(find.text('ENABLED'), findsOneWidget);
-    expect(find.text('DISABLED'), findsNothing);
+    expect(find.text('Enabled'), findsOneWidget);
+    expect(find.text('Disabled'), findsNothing);
     expect(find.text('+ Add host'), findsOneWidget);
     // homelab answers: online, its running rigs, the version. macbook doesn't: offline, in red, with Retry.
     expect(find.textContaining(RegExp(r'^online · \d+ rigs? · OpenRig 0\.7\.6$')), findsOneWidget);
@@ -135,7 +135,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Connect your first host'), findsOneWidget);
-    expect(find.text('ENABLED'), findsNothing);
+    expect(find.text('Enabled'), findsNothing);
     await tester.tap(find.text('It\'s on'));
     await tester.pump();
 

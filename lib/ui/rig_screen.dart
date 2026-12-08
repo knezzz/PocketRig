@@ -368,7 +368,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
         ),
         // A stopped rig keeps its green Restore in view; Stop and Delete are in the header's ⋯ and the Agents tab's Danger zone.
         if (_rig.status == 'stopped')
-          PageColumn(alignment: Alignment.topLeft, child: KillBar(outlined: true, primary: ('Restore rig', Icons.play_arrow_rounded, _working ? null : () => restoreRigOnce(context, _rig)), const [])),
+          PageColumn(alignment: Alignment.topLeft, child: KillBar(primary: ('Restore rig', Icons.play_arrow_rounded, _working ? null : () => restoreRigOnce(context, _rig)), const [])),
       ]),
     );
   }

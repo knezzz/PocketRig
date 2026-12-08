@@ -403,7 +403,7 @@ void main() {
       for (final t in ['Info', 'Files 1', 'Images 2', 'Artifacts 3']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
-      expect(find.text('Running here'.toUpperCase()), findsOneWidget, reason: 'Info is the first tab');
+      expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
       expect(find.text('c.dart'), findsNothing, reason: 'only the open tab is built');
 
       await tester.tap(find.text('Files 1'));

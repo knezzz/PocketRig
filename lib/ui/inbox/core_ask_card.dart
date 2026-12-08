@@ -142,11 +142,11 @@ class _CoreAskCardState extends State<CoreAskCard> {
       label: '${ask.who} asks: ${q?.text ?? ask.body}',
       child: Container(
         decoration: BoxDecoration(
-            color: k.surface, border: Border.all(color: done ? k.border : k.accent), borderRadius: BorderRadius.circular(kRadius)),
+            color: k.surface, border: Border.all(color: done ? k.border : k.wait), borderRadius: BorderRadius.circular(kRadius)),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-            color: done ? k.surface : Color.alphaBlend(k.accent.withValues(alpha: .10), k.surface),
+            color: done ? k.surface : k.waitFill,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Text.rich(TextSpan(children: [
               TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),

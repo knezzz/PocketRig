@@ -112,7 +112,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
             'Status',
             text(
               waiting ? AgentJob.waitingLine(d.jobs, idleSubs) : labelFor(s.state),
-              color: s.needsInput ? k.accent : (waiting ? k.shell : null),
+              color: s.needsInput ? k.wait : (waiting ? k.shell : null),
             )),
         if (s.needsInput && s.needsInputReason != null) row('Asking', text(s.needsInputReason!, isMono: true)),
         if (d.now != null) row('Now', text(d.now!, isMono: true)),

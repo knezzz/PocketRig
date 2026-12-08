@@ -35,7 +35,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final t in ['HOMELAB', 'bars', 'six-seat-pipeline']) {
+    for (final t in ['homelab', 'bars', 'six-seat-pipeline']) {
       await check(t);
     }
   });

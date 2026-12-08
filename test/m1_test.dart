@@ -310,8 +310,8 @@ void main() {
       onMore: (x) => more = x,
     ));
     // Pod strips, rows in the List, the ask in its row.
-    expect(find.text('CORE'), findsOneWidget);
-    expect(find.text('BUILD'), findsOneWidget);
+    expect(find.text('core'), findsOneWidget);
+    expect(find.text('build'), findsOneWidget);
     expect(find.text('Run npm test?'), findsOneWidget);
     expect(find.text('85%'), findsOneWidget);
     await tester.longPress(find.textContaining('impl', findRichText: true).first);
@@ -331,7 +331,7 @@ void main() {
       git: GitStatus(branch: 'main', changedFiles: 2),
     ));
     // Work counts open items only.
-    expect(find.text('WORK · 1 OPEN'), findsOneWidget);
+    expect(find.text('Work · 1 open'), findsOneWidget);
     expect(find.text('Fix flaky test'), findsOneWidget);
     expect(find.text('Long done'), findsNothing);
     expect(find.text('Queue & handoffs'), findsOneWidget);
@@ -345,7 +345,7 @@ void main() {
     expect(find.text('impl'), findsOneWidget);
     expect(find.text('Run npm test?'), findsOneWidget);
     // The legend, one row that wraps (never cut): the four states, the context bar, and only the link kinds this rig uses.
-    for (final st in ['needs you', 'working', 'idle', 'stopped']) {
+    for (final st in ['Needs you', 'Working', 'Idle', 'Stopped']) {
       expect(find.descendant(of: find.byType(GraphLegend), matching: find.text(st)), findsOneWidget, reason: st);
     }
     expect(find.descendant(of: find.byType(GraphLegend), matching: find.byType(SingleChildScrollView)), findsNothing);
@@ -380,11 +380,11 @@ void main() {
   });
 
   test('on the light tint the colored status lines are pulled toward the ink; dark is unchanged', () {
-    for (final (state, base) in [(SeatState.needsYou, Tokens.light.accent), (SeatState.shell, Tokens.light.shell)]) {
+    for (final (state, base) in [(SeatState.needsYou, Tokens.light.wait), (SeatState.shell, Tokens.light.shell)]) {
       expect(seatLineColor(Tokens.light, state), Color.lerp(base, Tokens.light.ink, 0.25), reason: '$state light');
     }
     expect(seatLineColor(Tokens.light, SeatState.idle), Tokens.light.muted);
-    expect(seatLineColor(Tokens.dark, SeatState.needsYou), Tokens.dark.accent);
+    expect(seatLineColor(Tokens.dark, SeatState.needsYou), Tokens.dark.wait);
     expect(seatLineColor(Tokens.dark, SeatState.shell), Tokens.dark.shell);
   });
 

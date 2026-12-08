@@ -172,12 +172,12 @@ class _Line extends StatelessWidget {
     final dark = k.isDark;
     final (Color? bg, Color fg, Color? bar) = switch (kind) {
       DiffLine.added => (
-          k.added.withValues(alpha: dark ? 0.09 : 0.14),
+          k.addedFill,
           dark ? Color.lerp(k.added, Colors.white, 0.7)! : k.ink,
           k.added
         ),
       DiffLine.removed => (
-          k.removed.withValues(alpha: dark ? 0.09 : 0.14),
+          k.removedFill,
           dark ? Color.lerp(k.removed, Colors.white, 0.7)! : k.ink,
           k.removed
         ),

@@ -425,8 +425,8 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
         icon: Icon(icon, size: 18),
         label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         style: OutlinedButton.styleFrom(
-          foregroundColor: outlinedRed(Tokens.of(context)),
-          side: BorderSide(color: outlinedRed(Tokens.of(context))),
+          foregroundColor: Tokens.of(context).kill,
+          side: BorderSide(color: Tokens.of(context).kill),
           padding: const EdgeInsets.symmetric(horizontal: 8)).merge(sheetAction),
       );
 
@@ -772,9 +772,9 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
     }
     final title = askLine(_s);
     return Panel(
-      borderColor: k.accent,
+      borderColor: k.waitLine,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('$title$since', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.accent)),
+        Text('$title$since', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.wait)),
         ...[
           const SizedBox(height: 10),
           Row(children: [

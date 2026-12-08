@@ -116,7 +116,7 @@ class SeatList extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration:
               BoxDecoration(color: k.headerFill, border: first ? null : Border(top: BorderSide(color: k.divider))),
-          child: Text(label.toUpperCase(), style: sectionLabelStyle(context)),
+          child: Text(label, style: sectionLabelStyle(context)),
         );
     final children = <Widget>[];
     for (final MapEntry(key: pod, value: list) in pods.entries) {
@@ -170,7 +170,7 @@ class SeatRow extends StatelessWidget {
       extra: seatExtra(s),
       task: failed
           ? 'Didn\'t start${s.latestError == null || s.latestError!.isEmpty ? '' : ': ${s.latestError}'}'
-          : s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'stopped' : 'shell'),
+          : s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
       age: starting || failed ? null : ago(s.state == SeatState.needsYou ? s.waitingSince : s.lastActivityAt),
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
@@ -320,10 +320,10 @@ String seatTask(Seat seat) {
   final queued = seat.activeWorkCount > 0 ? '${seat.activeWorkCount} queued' : null;
   return switch (seat.state) {
     SeatState.needsYou => askLine(seat),
-    SeatState.working => ['working', if (queued != null) queued].join(' · '),
+    SeatState.working => ['Working', if (queued != null) queued].join(' · '),
     SeatState.shell => [seat.jobsLine, if (queued != null) queued].join(' · '),
-    SeatState.idle => ['idle', queued ?? 'queue empty'].join(' · '),
-    SeatState.stopped => 'stopped',
+    SeatState.idle => ['Idle', queued ?? 'queue empty'].join(' · '),
+    SeatState.stopped => 'Stopped',
   };
 }
 

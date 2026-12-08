@@ -143,7 +143,7 @@ void main() {
         ),
       ),
     ));
-    expect(find.textContaining('1 OF 2'), findsOneWidget);
+    expect(find.textContaining('1 of 2'), findsOneWidget);
     expect(find.text('Cat'), findsNothing, reason: 'the second question waits its turn');
     expect(find.text('Decline all'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Next question')).onPressed, isNull,
@@ -159,7 +159,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Next question'));
     await tester.pump();
-    expect(find.textContaining('2 OF 2'), findsOneWidget);
+    expect(find.textContaining('2 of 2'), findsOneWidget);
     expect(find.text('Other'), findsNothing, reason: 'words only answer a single-select question here: the menu\'s Type-something row');
     await tester.tap(find.text('Cat'));
     await tester.tap(find.text('Dog'));

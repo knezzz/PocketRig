@@ -120,18 +120,18 @@ void main() {
     final titleAt = tester.getTopLeft(title);
     // Work is a tab of its own (and the first few items sit under the agents, with the activity).
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('WORK · 4 OPEN'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Work · 4 open'), 200, scrollable: list);
     await tab(tester, 'Work 4');
     expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put');
     expect(find.text('lead', findRichText: true), findsNothing, reason: 'the seats are on the Agents tab');
-    expect(find.text('WORK · 4 OPEN'), findsOneWidget);
+    expect(find.text('Work · 4 open'), findsOneWidget);
     expect(find.text('Queue & handoffs'), findsOneWidget);
     // Code is another: the snapshot details, the branch and its PR.
     await tab(tester, 'Code');
     expect(find.textContaining('auto every 15m'), findsOneWidget, reason: 'the snapshot details are on Code');
     expect(find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.worktree), findsWidgets, reason: 'the branch row uses the worktree glyph, as the chips do');
     final code = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('CODE'), 200, scrollable: code);
+    await tester.scrollUntilVisible(find.text('Code').last, 200, scrollable: code); // the tab says Code too
     // Git is read over SSH once the seats say where the rig works.
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));

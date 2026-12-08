@@ -49,16 +49,16 @@ void main() {
 
     // The page is the seat sheet's content under a header.
     expect(find.byType(SeatSheetBody), findsOneWidget);
-    expect(find.text('NOW'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
     expect(find.textContaining('BASH flutter test'), findsOneWidget);
     expect(find.textContaining('3m ago'), findsOneWidget);
     expect(find.text('1 monitor'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('MODEL & CONTEXT'), 100);
+    await tester.scrollUntilVisible(find.text('Model & context'), 100);
     await tester.scrollUntilVisible(find.textContaining('in 120k · out 8.4k · ~\$1.50'), 100);
     expect(find.textContaining('42% · 84k'), findsOneWidget);
     expect(find.textContaining('effort high'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('#7 Fix CI'), 100);
-    expect(find.text('CODE'), findsOneWidget);
+    expect(find.text('Code'), findsOneWidget);
     expect(find.text('fix-ci'), findsOneWidget, reason: 'the worktree');
     expect(find.textContaining('fix-ci · ↑1 ↓0 · 2 changed'), findsOneWidget);
     expect(find.textContaining('2 files', findRichText: true), findsOneWidget);
@@ -78,7 +78,7 @@ void main() {
 
     await show('working');
     expect(find.textContaining('no tokens'), findsNothing, reason: 'working: not the shell line');
-    expect(find.text('working'), findsWidgets);
+    expect(find.text('Working'), findsWidgets);
     await show('idle-at-prompt');
     expect(find.textContaining('no tokens'), findsWidgets, reason: 'idle at its prompt with a shell: what it waits on');
     await tester.pumpWidget(const SizedBox());

@@ -119,7 +119,7 @@ class _Account extends StatelessWidget {
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: hot ? FontWeight.w600 : FontWeight.w400,
-                  color: worst == null ? k.muted : (hot ? k.accent : k.muted))),
+                  color: worst == null ? k.muted : (hot ? k.removed : k.muted))),
         ]),
         const SizedBox(height: 6),
         for (final (i, w) in ring.windows.indexed) ...[

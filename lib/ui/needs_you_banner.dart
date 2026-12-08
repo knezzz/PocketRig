@@ -200,7 +200,7 @@ class _BannerCardState extends State<_BannerCard> {
         child: Container(
           decoration: BoxDecoration(
             color: k.surface,
-            border: Border.all(color: k.accent),
+            border: Border.all(color: k.waitLine),
             borderRadius: BorderRadius.circular(kRadius),
           ),
           clipBehavior: Clip.antiAlias,

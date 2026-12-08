@@ -138,7 +138,7 @@ void main() {
       home: Scaffold(
           body: Column(children: [StatusShape(Status.needsYou), Pill('3', tone: Tone.hot, semanticsLabel: '3 need you')])),
     ));
-    expect(find.bySemanticsLabel('needs you'), findsOneWidget);
+    expect(find.bySemanticsLabel('Needs you'), findsOneWidget);
     expect(find.bySemanticsLabel('3 need you'), findsOneWidget);
     handle.dispose();
   });

@@ -56,7 +56,7 @@ void main() {
       (tester) async {
     final store = await openBrowser(tester);
     final host = store.hosts.firstWhere((h) => h.name == 'homelab');
-    expect(find.text('HOMELAB'), findsWidgets);
+    expect(find.text('homelab'), findsWidgets);
     for (final n in ['code', 'Documents', 'notes']) {
       expect(find.text(n), findsOneWidget);
     }
@@ -229,7 +229,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('~/code/pocketrig'), findsWidgets);
       expect(find.textContaining('Not a git repository'), findsNothing);
-      expect(find.text('WORKTREE'), findsOneWidget);
+      expect(find.text('Worktree'), findsOneWidget);
     });
 
     testWidgets('in the Location menu every row\'s host chip ends at the same x, the checked row\'s too', (tester) async {

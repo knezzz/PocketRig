@@ -25,13 +25,13 @@ void main() {
     }
     final sidebar = find.byKey(const ValueKey('sidebar'));
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsOneWidget);
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump();
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing, reason: 'folded to its header');
-    expect(find.descendant(of: sidebar, matching: find.text('HOMELAB')), findsOneWidget);
+    expect(find.descendant(of: sidebar, matching: find.text('homelab')), findsOneWidget);
     expect(fleet.hostFolded(homelab.id), isTrue, reason: 'remembered');
     // Its count: the active agents, in the accent while any needs you.
-    final count = find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.accent && RegExp(r'^\d+$').hasMatch(w.data ?? '')));
+    final count = find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.wait && RegExp(r'^\d+$').hasMatch(w.data ?? '')));
     expect(count, findsWidgets);
     // The right end: the host's one active count (needs you + structured questions + working + on a shell) in the accent: the
     // same number and colour as the Rigs home's folded header (hostActiveCounts).
@@ -39,10 +39,10 @@ void main() {
     expect(active.active, greaterThan(0));
     final right = find.descendant(
         of: sidebar,
-        matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.accent && w.data == '${active.active}'));
+        matching: find.byWidgetPredicate((w) => w is Text && w.style?.color == Tokens.light.wait && w.data == '${active.active}'));
     expect(right, findsWidgets, reason: 'the folded host shows its ${active.active} active agents at the right');
     // The long-press list opens the editor, without unfolding.
-    await tester.longPress(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
+    await tester.longPress(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Edit host'));
     await tester.pump();
@@ -50,7 +50,7 @@ void main() {
     expect(find.byType(HostEditor), findsOneWidget);
     expect(fleet.hostFolded(homelab.id), isTrue);
     // Unfold on a tap.
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump();
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsOneWidget);
     expect(find.descendant(of: find.byType(HostEditor), matching: find.text('${active.active}')), findsNothing);
@@ -73,11 +73,11 @@ void main() {
     await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Fold homelab')));
     await tester.pump();
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsNothing);
-    expect(find.descendant(of: cards, matching: find.text('HOMELAB')), findsOneWidget, reason: 'the header stays');
+    expect(find.descendant(of: cards, matching: find.text('homelab')), findsOneWidget, reason: 'the header stays');
     expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing, reason: 'one fold state: the sidebar folded too');
     expect(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')), findsOneWidget);
     // And back from the sidebar.
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('HOMELAB')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump();
     expect(find.descendant(of: cards, matching: find.text('conveyor')), findsOneWidget, reason: 'unfolded in the home too');
     await tester.pumpWidget(const SizedBox());
@@ -93,7 +93,7 @@ void main() {
     await pumpDesktop(tester, store);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('THIS MAC')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('This Mac')));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(HostsScreen), findsOneWidget);
     expect(fleet.hostFolded(Host.localId), isFalse, reason: 'not folded');

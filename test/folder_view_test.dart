@@ -87,7 +87,7 @@ void main() {
             of: find.ancestor(of: find.text(name).first, matching: find.byType(InkWell)).first,
             matching: find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.folder)))
         .color;
-    expect(folder('bars'), Tokens.light.accent, reason: 'an agent needs you: orange');
+    expect(folder('bars'), Tokens.light.waitDot, reason: 'an agent needs you: orange');
     expect(folder('dotfiles'), Tokens.light.faint, reason: 'nothing runs there: the greyed, kept folder');
   });
 
@@ -101,8 +101,8 @@ void main() {
 
   test('folderColor: orange only when an agent needs you, green when some work and none need you, grey otherwise', () {
     const k = Tokens.light;
-    expect(folderColor(k, needs: 1, working: 0), k.accent);
-    expect(folderColor(k, needs: 2, working: 3), k.accent, reason: 'needs you wins over working');
+    expect(folderColor(k, needs: 1, working: 0), k.waitDot);
+    expect(folderColor(k, needs: 2, working: 3), k.waitDot, reason: 'needs you wins over working');
     expect(folderColor(k, needs: 0, working: 2), k.added);
     expect(folderColor(k, needs: 0, working: 0), k.muted);
   });

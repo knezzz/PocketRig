@@ -46,13 +46,13 @@ Finder _done() => find.widgetWithText(FilledButton, 'Done');
 void main() {
   testWidgets('shows departments, their roles with how they run, and relationships', (tester) async {
     await pump(tester);
-    expect(find.text('DEPARTMENTS · 2'), findsOneWidget);
+    expect(find.text('Departments · 2'), findsOneWidget);
     expect(find.text('Product Management'), findsOneWidget);
     expect(find.text('Development Support'), findsOneWidget);
     expect(find.text('lead'), findsOneWidget);
     expect(find.text('Claude Code'), findsNWidgets(2));
     expect(find.text('Codex'), findsOneWidget);
-    expect(find.text('RELATIONSHIPS · 2'), findsOneWidget);
+    expect(find.text('Relationships · 2'), findsOneWidget);
     expect(find.text('pm.lead  →  dev.build'), findsOneWidget);
     expect(find.text('delegates to'), findsNWidgets(2));
     expect(find.text('YAML'), findsNothing, reason: 'the side pane is showing');
@@ -72,7 +72,7 @@ void main() {
     expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Id')).controller!.text, 'qa-team');
     await tester.tap(_done());
     await tester.pumpAndSettle();
-    expect(find.text('DEPARTMENTS · 3'), findsOneWidget);
+    expect(find.text('Departments · 3'), findsOneWidget);
     expect(find.text('QA Team'), findsOneWidget);
 
     await tester.tap(find.text('Add role').last);
@@ -109,14 +109,14 @@ void main() {
     // Defaults: the first seat to the second.
     await tester.tap(_done());
     await tester.pumpAndSettle();
-    expect(find.text('RELATIONSHIPS · 3'), findsOneWidget);
+    expect(find.text('Relationships · 3'), findsOneWidget);
     expect(find.text('pm.lead  →  pm.researcher'), findsNWidgets(2));
 
     await tester.tap(find.text('pm.lead  →  pm.researcher').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove relationship'));
     await tester.pumpAndSettle();
-    expect(find.text('RELATIONSHIPS · 2'), findsOneWidget);
+    expect(find.text('Relationships · 2'), findsOneWidget);
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {

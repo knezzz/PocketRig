@@ -332,7 +332,7 @@ class _RecentScreenState extends State<RecentScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
                 child: Row(children: [
-                  Text('INBOX · $waiting', style: mono(context, size: 12, color: k.muted).copyWith(fontWeight: FontWeight.w600, letterSpacing: 1)),
+                  Text('Inbox · $waiting', style: mono(context, size: 12, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
                 ]),
@@ -456,7 +456,7 @@ class _RecentScreenState extends State<RecentScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Panel(
-        borderColor: k.accent,
+        borderColor: k.waitLine,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

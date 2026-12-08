@@ -104,7 +104,7 @@ class SeatGraph extends StatelessWidget {
               solid: solid || solidBands,
               band: k.faint,
               podLabel: TextStyle(
-                  fontFamily: fontMono, fontSize: 10, fontWeight: FontWeight.w500, letterSpacing: 0.6, color: k.muted),
+                  fontFamily: fontMono, fontSize: 10, fontWeight: FontWeight.w500, color: k.muted),
             ),
           ),
           ),
@@ -263,7 +263,7 @@ class SeatNode extends StatelessWidget {
                 ? BorderSide.none
                 : BorderSide(
                     color: needs
-                        ? k.accent
+                        ? k.wait
                         : state == SeatState.working
                             ? shape.color(k)
                             : k.border,
@@ -308,7 +308,7 @@ Color statusTint(Tokens k, Status st, Color base) =>
 /// the colored ones are pulled a quarter toward the ink, to keep their contrast (about 6:1).
 Color seatLineColor(Tokens k, SeatState state) {
   final c = switch (state) {
-    SeatState.needsYou => k.accent,
+    SeatState.needsYou => k.wait,
     SeatState.shell => k.shell,
     _ => k.muted,
   };
@@ -444,7 +444,7 @@ class EdgesPainter extends CustomPainter {
         ..translate(b.rect.left, b.rect.top);
       if (solid) {
         canvas.drawRRect(
-            RRect.fromRectAndRadius((Offset.zero & b.rect.size).deflate(0.5), const Radius.circular(kRadius)),
+            RRect.fromRectAndRadius((Offset.zero & b.rect.size).deflate(0.5), Radius.circular(kRadius)),
             Paint()
               ..color = band
               ..style = PaintingStyle.stroke
@@ -454,7 +454,7 @@ class EdgesPainter extends CustomPainter {
       }
       canvas.restore();
       final tp =
-          TextPainter(text: TextSpan(text: b.podId.toUpperCase(), style: podLabel), textDirection: TextDirection.ltr)
+          TextPainter(text: TextSpan(text: b.podId, style: podLabel), textDirection: TextDirection.ltr)
             ..layout(maxWidth: b.rect.width - 20);
       tp.paint(canvas, b.rect.topLeft + const Offset(12, 8));
     }

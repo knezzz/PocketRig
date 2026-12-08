@@ -30,7 +30,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('CHANGES · 4'), findsOneWidget, reason: 'three edited files and one new');
+    expect(find.text('Changes · 4'), findsOneWidget, reason: 'three edited files and one new');
     expect(find.text('4 files changed'), findsOneWidget);
     expect(find.text('+42 −6'), findsWidgets, reason: 'the total, and the sum of the lines');
     for (final f in ['src/rig/router.ts', 'src/rig/retry.ts', 'test/router.test.ts', 'docs/notes.md']) {

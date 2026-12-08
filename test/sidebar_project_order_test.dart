@@ -24,7 +24,6 @@ void main() {
     expect(y('app'), lessThan(y('conveyor')));
     expect(y('adversarial-review'), lessThan(y('scratch')));
     expect(find.text('Loose agents'.toUpperCase()), findsNothing, reason: 'no group for them: they sit under the project');
-    expect(find.text('NEEDS YOU'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

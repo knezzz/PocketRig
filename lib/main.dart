@@ -26,7 +26,6 @@ import 'ui/desktop_shell.dart';
 import 'ui/needs_you_banner.dart';
 import 'ui/desktop_menu.dart' show trackMenuAnchor;
 import 'ui/open_agents_on.dart';
-import 'ui/status_shape.dart' show warmRuntimeLogos;
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -48,7 +47,6 @@ Future<void> main() async {
   // Home-screen widgets read what this writes; they never call the daemon.
   UsageRingsRefresher(store).start();
   AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
-  await warmRuntimeLogos();
   runApp(PocketRigApp(store: store));
 }
 

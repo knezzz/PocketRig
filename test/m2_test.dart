@@ -78,12 +78,12 @@ void main() {
       final kinds = t.items.map((i) => i.runtimeType.toString()).toList();
       expect(kinds, ['UserMessage', 'AssistantMessage', 'ToolCall', 'ToolCall', 'ToolCall', 'AssistantMessage', 'NoteItem']);
       final read = t.items[2] as ToolCall;
-      expect((read.verb, read.target, read.shortResult), ('READ', '/w/app/lib/a.dart', '3 lines'));
+      expect((read.verb, read.target, read.shortResult), ('Read', '/w/app/lib/a.dart', '3 lines'));
       final edit = t.items[3] as ToolCall;
       expect(edit.writtenPath, '/w/app/lib/a.dart');
       expect(edit.result, 'ok');
       final bash = t.items[4] as ToolCall;
-      expect((bash.verb, bash.target, bash.isError), ('BASH', 'Run tests', true));
+      expect((bash.verb, bash.target, bash.isError), ('Bash', 'Run tests', true));
       expect(bash.shortResult, 'error: Some tests failed');
       expect((t.items[6] as NoteItem).text, '/compact');
       expect(t.artifacts, ['/w/app/lib/a.dart']);

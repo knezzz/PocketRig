@@ -85,7 +85,7 @@ void main() {
   testWidgets('Progress lists the rig\'s messages; a tap shows the whole text', (tester) async {
     await openProgress(tester);
     final list = find.byType(Scrollable).last;
-    await tester.scrollUntilVisible(find.text('MESSAGES · 3'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Messages · 3'), 200, scrollable: list);
     await tester.scrollUntilVisible(find.text('lead › impl'), 200, scrollable: list);
     expect(find.text('lead › review, tests'), findsOneWidget, reason: 'the fan-out send shows once');
     await tester.ensureVisible(find.text('lead › impl'));
@@ -121,7 +121,7 @@ void main() {
                 .join('\n')
             : fakeShell(cmd));
     final list = find.byType(Scrollable).last;
-    await tester.scrollUntilVisible(find.text('MESSAGES · 50'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Messages · 50'), 200, scrollable: list);
     await tester.scrollUntilVisible(find.text('Show more'), 400, scrollable: list);
     // To the top of the list.
     await tester.ensureVisible(find.text('Show more'));
@@ -130,7 +130,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.scrollUntilVisible(find.text('MESSAGES · 60'), -400, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Messages · 60'), -400, scrollable: list);
     expect(find.text('Show more'), findsNothing);
     await close(tester);
   });
@@ -152,7 +152,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.scrollUntilVisible(find.text('MESSAGES · 3'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(find.text('Messages · 3'), 200, scrollable: find.byType(Scrollable).last);
     expect(reads, 1);
     await tester.tap(find.text('Agents'));
     await tester.pump(); // the switch lands before the clock runs on

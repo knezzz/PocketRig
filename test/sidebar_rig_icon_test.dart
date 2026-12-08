@@ -50,10 +50,10 @@ void main() {
 
     // The same rule in words, for a screen reader.
     Finder said(String rig, String label) => find.byWidgetPredicate((w) => w is Semantics && (w.properties.label ?? '').startsWith('$rig, $label'));
-    expect(said('solo', 'working'), findsOneWidget);
+    expect(said('solo', 'Working'), findsOneWidget);
     expect(said('six-seat-pipeline', '1 need you'), findsOneWidget);
     expect(said('duo', '1 need you'), findsOneWidget);
-    expect(said('all-idle', 'waiting on shell'), findsOneWidget);
+    expect(said('all-idle', 'Working'), findsOneWidget);
 
     // Folded, its seats still count.
     fleet.toggleRig('r:${homelab.id}|r-six-seat-pipeline', allShown: true);

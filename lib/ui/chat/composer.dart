@@ -86,7 +86,7 @@ class Composer extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Material(
-                color: k.surface,
+                color: k.control,
                 shape:
                     RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
                 child: InkWell(

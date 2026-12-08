@@ -31,6 +31,7 @@ void main() {
   testWidgets('sidebar agent rows show their context % at the right edge in the shared colour, and a subagent row is '
       'the same row but still opens its agent', (tester) async {
     final store = await installFakes();
+    store.sidebarWidth = 480; // wide enough for the state word and the age
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     showBarRigs = false;
@@ -183,6 +184,7 @@ void main() {
 
   testWidgets('on desktop a click on a subagent row opens its log in the content panel', (tester) async {
     final store = await installFakes();
+    store.sidebarWidth = 480; // wide enough for the state word and the age
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     showBarRigs = false;

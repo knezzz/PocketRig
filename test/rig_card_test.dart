@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/kit.dart';
@@ -52,42 +53,42 @@ void main() {
     expect(find.byType(Segmented<int>), findsOneWidget);
     expect(find.textContaining('2 worktrees'), findsOneWidget, reason: 'the header counts the worktrees');
     // Overview: needs you, and Files as one row; no sections of the other tabs.
-    expect(find.text('NEEDS YOU · 2'), findsOneWidget);
+    expect(find.text('Needs you · 2'), findsOneWidget);
     // The count tiles use the one tally; a tap goes to Agents. Code lists the worktrees, with a jump.
-    expect(find.text('RUNNING'), findsOneWidget);
+    expect(find.text('Running'), findsOneWidget);
     for (final t in ['rigs', 'agents', 'need you', 'working']) {
       expect(find.bySemanticsLabel(RegExp('^\\d+ $t\$')), findsOneWidget, reason: t);
     }
     expect(find.text('All agents ›'), findsOneWidget);
-    await _show(tester, find.text('CODE'));
-    expect(find.text('CODE'), findsOneWidget);
+    await _show(tester, find.text('Code'));
+    expect(find.text('Code'), findsOneWidget);
     expect(find.text('Worktrees ›'), findsOneWidget);
     expect(find.text('Shell here'), findsNothing, reason: 'no bottom bar: the project ⋯ has it');
     expect(find.text('New agent'), findsNothing);
-    expect(find.text('BY WORKTREE'), findsNothing);
+    expect(find.text('By worktree'), findsNothing);
     await _show(tester, find.text('Files'));
     expect(find.text('Files'), findsOneWidget);
-    expect(find.textContaining('RIG SPECS'), findsNothing);
+    expect(find.textContaining('Rig specs'), findsNothing);
     // The fixture's shell has no `gh`, so there is no pull request section to show.
-    expect(find.textContaining('PULL REQUESTS'), findsNothing);
+    expect(find.textContaining('Pull requests'), findsNothing);
 
     await _show(tester, find.text('Worktrees ›'));
     await tester.tap(find.text('Worktrees ›'));
     await tester.pump();
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000)); // the list keeps its offset
     await tester.pump();
-    expect(find.text('BY WORKTREE'), findsOneWidget, reason: 'the Code jump opens the Worktrees tab');
+    expect(find.text('By worktree'), findsOneWidget, reason: 'the Code jump opens the Worktrees tab');
     await _tab(tester, 'Overview');
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
     await tester.pump();
     await tester.tap(find.text('All agents ›'));
     await tester.pump();
-    expect(find.textContaining('AGENTS ·'), findsOneWidget, reason: 'the jump opens the Agents tab');
-    expect(find.text('NEEDS YOU · 2'), findsNothing);
+    expect(find.textContaining('Agents ·'), findsOneWidget, reason: 'the jump opens the Agents tab');
+    expect(find.text('Needs you · 2'), findsNothing);
     expect(find.text('New agent'), findsNothing);
 
     await _tab(tester, 'Worktrees');
-    for (final label in ['BY WORKTREE', 'Main checkout', 'flaky-ci']) {
+    for (final label in ['By worktree', 'Main checkout', 'flaky-ci']) {
       await _show(tester, find.text(label));
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -97,7 +98,7 @@ void main() {
         reason: 'a seat on the Worktrees tab has no hub badge, as on the rig page and in the sidebar');
 
     await _tab(tester, 'Specs');
-    await _show(tester, find.text('RIG SPECS · 3'));
+    await _show(tester, find.text('Rig specs · 3'));
     expect(find.textContaining('rig folder'), findsNothing);
     await _close(tester);
   });
@@ -170,7 +171,7 @@ void main() {
             .dx
             .round()
     };
-    await _show(tester, find.textContaining('RIGS ·')); // the loose agents are the last rows above it
+    await _show(tester, find.textContaining('Rigs ·')); // the loose agents are the last rows above it
     final looseRights = {
       for (final e in find.textContaining('no rig').evaluate())
         tester.getTopRight(find.descendant(of: find.ancestor(of: find.byWidget(e.widget), matching: find.byType(RowTile)).first, matching: find.text('main'))).dx.round()
@@ -184,7 +185,7 @@ void main() {
       '"no rig", and no row has the hub badge', (tester) async {
     await _open(tester, loose: true);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('RIGS ·'));
+    await _show(tester, find.textContaining('Rigs ·'));
     final robots = agentIcon(skipOffstage: false);
     expect(robots, findsAtLeastNWidgets(4));
     final xs = {for (final e in robots.evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dx.round()};
@@ -204,12 +205,12 @@ void main() {
   testWidgets('the rig ⋯ has Stop as a red button, and no Delete while it runs; Stop asks with the shared stop sheet', (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('RIGS ·'));
+    await _show(tester, find.textContaining('Rigs ·'));
     await tester.tap(find.byTooltip('Rig actions').first);
     await tester.pumpAndSettle();
     expect(find.text('Snapshot'), findsOneWidget);
-    final b = tester.widget<FilledButton>(find.ancestor(of: find.text('Stop rig…'), matching: find.byType(FilledButton)));
-    expect(b.style?.backgroundColor?.resolve({}), isNot(Colors.transparent));
+    final b = tester.widget<OutlinedButton>(find.ancestor(of: find.text('Stop rig…'), matching: find.byWidgetPredicate((w) => w is OutlinedButton)));
+    expect(b.style?.foregroundColor?.resolve({}), Tokens.light.kill);
     expect(find.text('Delete rig…'), findsNothing);
     await tester.tap(find.text('Stop rig…'));
     await tester.pumpAndSettle();
@@ -225,7 +226,7 @@ void main() {
       (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('RIGS ·'));
+    await _show(tester, find.textContaining('Rigs ·'));
     await tester.longPress(find.text('conveyor').first);
     await tester.pumpAndSettle();
     expect(find.text('Stop rig…'), findsOneWidget);

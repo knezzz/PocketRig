@@ -16,7 +16,6 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
 import 'package:pocket_rig/ui/status_shape.dart';
-import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/rigs_home.dart';
 
 import 'desktop_test.dart' show pumpDesktop;
@@ -115,7 +114,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.textContaining('agents need you'), findsOneWidget);
-    expect(find.textContaining('INBOX · '), findsNothing, reason: 'the column is for a wide window');
+    expect(find.textContaining('Inbox · '), findsNothing, reason: 'the column is for a wide window');
     final before = inboxRequests.value;
     await tester.tap(find.textContaining('agents need you'));
     await tester.pump();
@@ -157,16 +156,13 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  test('an agent waiting on a shell is tier 2 and is never folded into +N idle, however old its last activity; one blue for the ring and the shell icon', () {
+  test('an agent waiting on a shell is tier 2 and is never folded into +N idle, however old its last activity; it reads Working', () {
     final waiting = Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', activity: 'idle-at-prompt', lastActivityAt: now.subtract(const Duration(hours: 5)))
       ..waitingSubagents = 1;
     expect(waiting.state, SeatState.shell);
     expect(seatTier(waiting), 2);
     expect(seatVisible(waiting, now), isTrue, reason: 'shown, not folded');
-    for (final k in [Tokens.light, Tokens.dark]) {
-      expect(k.shell, k.terminal);
-    }
-    expect(labelFor(SeatState.shell), 'waiting on shell');
+    expect(labelFor(SeatState.shell), 'Working');
   });
 
   testWidgets('a row without a context reading keeps the right column, so its age lines up with the rows that have one',
@@ -335,16 +331,16 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final card = find.byKey(const ValueKey('rigs-cards'));
-    final mac = find.descendant(of: card, matching: find.text('MACBOOK'));
-    final lab = find.descendant(of: card, matching: find.text('HOMELAB'));
+    final mac = find.descendant(of: card, matching: find.text('macbook'));
+    final lab = find.descendant(of: card, matching: find.text('homelab'));
     expect(mac, findsOneWidget);
     expect(lab, findsOneWidget);
     expect(tester.getTopLeft(mac).dy, lessThan(tester.getTopLeft(lab).dy), reason: 'the live host first, the offline one after');
     expect(find.descendant(of: card, matching: find.textContaining('is offline')), findsOneWidget);
     // The sidebar does the same.
     final side = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    final sideMac = find.descendant(of: side, matching: find.text('MACBOOK'));
-    final sideLab = find.descendant(of: side, matching: find.text('HOMELAB'));
+    final sideMac = find.descendant(of: side, matching: find.text('macbook'));
+    final sideLab = find.descendant(of: side, matching: find.text('homelab'));
     expect(tester.getTopLeft(sideMac).dy, lessThan(tester.getTopLeft(sideLab).dy), reason: 'the sidebar lists the live host first too');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));

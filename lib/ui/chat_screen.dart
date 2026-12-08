@@ -678,7 +678,7 @@ class _ChatPageState extends State<ChatPage> {
           child: Row(children: [
             const StatusShape(Status.needsYou, size: 10, semantics: false),
             const SizedBox(width: 8),
-            Text('Waiting for you', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.accent)),
+            Text('Waiting for you', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.wait)),
           ]),
         ),
       if (working && _preview != null && !_inTranscript(_preview!))

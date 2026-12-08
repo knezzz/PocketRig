@@ -12,11 +12,8 @@ import 'package:pocket_rig/ui/theme.dart';
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
-/// The agent icon's glyph: a runtime's logo, or the generic agent icon.
-final _glyph = find.byWidgetPredicate((w) => w is ImageIcon || (w is AppIcon && w.kind == AppIconKind.agent));
-
 void main() {
-  testWidgets('sidebar: an agent row has the robot and its status, no rig badge (the tree nests it), a row keeps 32dp',
+  testWidgets('sidebar: an agent row has its state mark, no rig badge (the tree nests it), a row keeps 32dp',
       (tester) async {
     final store = await installFakes();
     showLoose = true;
@@ -31,10 +28,8 @@ void main() {
     for (final name in ['impl', 'scratch']) {
       final icon = iconIn(name);
       expect(icon, findsOneWidget, reason: name);
-      // The runtime's logo (the generic robot for a runtime with no logo) in the state colour; no dot.
-      expect(find.descendant(of: icon, matching: _glyph), findsOneWidget);
+      expect(find.descendant(of: icon, matching: find.byType(StatusShape)), findsOneWidget, reason: name);
       expect(find.descendant(of: icon, matching: appIcon(AppIconKind.rig)), findsNothing, reason: name);
-      expect(find.descendant(of: icon, matching: find.byType(StatusShape)), findsNothing, reason: 'the state is the icon\'s colour');
       final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(InkWell)).first;
       // A row with a context bar under its name is taller by the bar's line; one without stays 32.
       if (name == 'scratch') expect(tester.getSize(row).height, 32, reason: 'row height unchanged');
@@ -43,7 +38,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('sidebar icon: an 18dp logo in the state colour and no dot; a subagent is the same row, '
+  testWidgets('sidebar icon: an 18dp slot with the state mark; a subagent is the same row, '
       'one indent in, with its own icon in its state colour and a state dot', (tester) async {
     final store = await installFakes();
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
@@ -58,10 +53,8 @@ void main() {
     final lead = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('lead')).first, matching: find.byType(InkWell)).first;
     final icon = find.descendant(of: lead, matching: find.byType(StatusIcon));
     expect(tester.getSize(icon), const Size(18, 18));
-    final glyph = tester.widget(find.descendant(of: icon, matching: _glyph));
-    expect(glyph is ImageIcon ? glyph.color : (glyph as AppIcon).color, Status.needsYou.color(Tokens.light),
-        reason: 'lead waits on you: its icon is the needs-you colour, not grey');
-    expect(find.descendant(of: lead, matching: find.byType(StatusShape)), findsNothing, reason: 'no dot on an agent');
+    expect(tester.widget<StatusShape>(find.descendant(of: icon, matching: find.byType(StatusShape))).status, Status.needsYou,
+        reason: 'lead waits on you');
 
     final sub = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('Write the parser')), matching: find.byType(InkWell)).first;
     final fork = find.descendant(of: sub, matching: appIcon(AppIconKind.subagent));
@@ -73,7 +66,7 @@ void main() {
         closeTo(tester.getTopLeft(find.descendant(of: lead, matching: find.text('lead'))).dx + 12, 0.5), reason: 'one indent');
     // The host's usage line keeps its place.
     final usage = tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('5h')).first).dx;
-    expect(usage, tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('HOMELAB')).first).dx, reason: 'the usage line starts at the host name\'s x');
+    expect(usage, tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab')).first).dx, reason: 'the usage line starts at the host name\'s x');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -127,6 +120,7 @@ void main() {
 
   testWidgets('in the sidebar the ages are a column of their own: every age ends at one x, left of the ⋯', (tester) async {
     final store = await installFakes();
+    store.sidebarWidth = 480; // wide enough for the state word and the age
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('impl').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));

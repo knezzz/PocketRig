@@ -55,19 +55,19 @@ class ToolCall extends ChatItem {
 
   /// READ / EDIT / BASH …, for the folded row.
   String get verb => switch (name) {
-        'Read' => 'READ',
-        'Write' => 'WRITE',
-        'Edit' || 'MultiEdit' || 'NotebookEdit' => 'EDIT',
-        'Bash' || 'BashOutput' => 'BASH',
-        'Glob' => 'GLOB',
-        'Grep' => 'GREP',
-        'WebFetch' => 'FETCH',
-        'WebSearch' => 'SEARCH',
-        'Task' || 'Agent' => 'AGENT',
-        'TodoWrite' => 'TODO',
-        'AskUserQuestion' => 'ASK',
+        'Read' => 'Read',
+        'Write' => 'Write',
+        'Edit' || 'MultiEdit' || 'NotebookEdit' => 'Edit',
+        'Bash' || 'BashOutput' => 'Bash',
+        'Glob' => 'Glob',
+        'Grep' => 'Grep',
+        'WebFetch' => 'Fetch',
+        'WebSearch' => 'Search',
+        'Task' || 'Agent' => 'Agent',
+        'TodoWrite' => 'Todo',
+        'AskUserQuestion' => 'Ask',
         // mcp__server__tool → TOOL
-        _ => name.split('__').last.toUpperCase(),
+        _ => name.split('__').last,
       };
 
   /// What the tool acted on: a path, a command, a pattern.

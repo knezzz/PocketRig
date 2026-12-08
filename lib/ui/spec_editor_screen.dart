@@ -503,14 +503,14 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
           child: Row(children: [
             Expanded(child: Text(widget.file.relativePath, style: mono(context, color: k.termDim))),
             Text(bad == null ? '✓ valid' : '! doesn\'t parse',
-                style: mono(context, color: bad == null ? Tokens.dark.added : Tokens.dark.accent)),
+                style: mono(context, color: bad == null ? Tokens.dark.added : Tokens.dark.removed)),
           ]),
         ),
         if (bad != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
             child: Text(bad,
-                style: mono(context, color: Tokens.dark.accent), maxLines: 3, overflow: TextOverflow.ellipsis),
+                style: mono(context, color: Tokens.dark.removed), maxLines: 3, overflow: TextOverflow.ellipsis),
           ),
         Expanded(
           child: Semantics(

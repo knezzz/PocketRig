@@ -187,10 +187,16 @@ const openRigUpdateScript = 'npm install -g @openrig/cli@latest 2>&1 && echo poc
 /// One line of the watcher check: what was checked, whether it passed, and
 /// what to do when it didn't.
 class HealthCheck {
-  HealthCheck(this.label, this.ok, this.detail);
+  HealthCheck(this.label, this.ok, this.detail, {this.off = false, this.note});
   final String label;
   final bool ok;
   final String detail;
+
+  /// Neither passed nor failed: something that isn't on, drawn in grey. It counts as [ok].
+  final bool off;
+
+  /// Said under a healthy watcher, for an [off] check that Set up would turn on.
+  final String? note;
 }
 
 class WatcherHealth {
@@ -252,8 +258,9 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
   if (v['os'] == 'other') {
     return WatcherHealth([HealthCheck('Computer', false, 'The watcher check only supports macOS computers so far.')], log);
   }
-  const fix = 'Press Set up on this computer.';
   final installed = v['plist'] == 'yes';
+  // Every check's hint names the button on screen: an installed computer has Reinstall, not Set up.
+  final fix = installed ? 'Reinstall watcher & hooks to fix it.' : 'Press Set up on this computer.';
   final state = v['state'] ?? '';
   final lastExit = v['lastexit'] ?? '';
   final stale = [for (final e in bundled.entries) if (shas[e.key] != e.value) e.key];
@@ -284,16 +291,18 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
     if (v.containsKey('tmux'))
       HealthCheck('tmux', v['tmux'] == 'yes',
           v['tmux'] == 'yes' ? 'Found, so answers can reach agents' : 'Not installed, so the phone can\'t answer agents. $fix'),
-    // Unavailable (no rig, or one older than 0.7.30) is not a fault: setup can't turn it on either.
+    // Off or unavailable (no rig, or one older than 0.7.30) is not a fault: the watcher works without it.
     if (v.containsKey('usage'))
       HealthCheck(
           'Account usage',
-          v['usage'] != 'false',
+          true,
           switch (v['usage']) {
             'true' => 'On, so usage is shown by account',
-            'false' => 'Off, so usage has no account name. $fix',
+            'false' => 'Off, so usage has no account name. ${installed ? 'Reinstall watcher & hooks to turn it on.' : fix}',
             _ => 'Unavailable: OpenRig did not answer, or is older than 0.7.30',
-          }),
+          },
+          off: v['usage'] != 'true',
+          note: v['usage'] != 'false' ? null : 'Account usage off. ${installed ? 'Reinstall watcher & hooks to turn it on.' : 'Press Set up.'}'),
     if (v.containsKey('ntfy'))
       _ntfyCheck(v['ntfy']!, int.tryParse(v['postfail'] ?? '') ?? 0, DateTime.tryParse(v['postfaillast'] ?? '')),
     if (topic != null)

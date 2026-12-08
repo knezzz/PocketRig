@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,12 +11,14 @@ import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/keygen.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 
 import 'golden/fixtures.dart';
 
 void main() {
   watcherHealthTests();
+  accountUsageRowTest();
   final host = Host(id: 'h', name: 'mini', address: 'mini', sshUser: 'me', ntfyTopic: 'topic-1', privateKeyPem: 'k');
 
   group('setup on a real shell', () {
@@ -256,6 +261,38 @@ printf '%s' "$HOME/.config/pocketrig/claude-hook.sh" > "$HOME/.claude/settings.j
   });
 }
 
+void accountUsageRowTest() {
+  testWidgets('account usage off: a green header with a grey note, a grey dash in the list, Set up still offered', (tester) async {
+    final store = await installFakes();
+    final files = (await tester.runAsync(loadWatcherFiles))!;
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => [
+          'pr-plist yes', 'pr-state running', 'pr-http 404',
+          for (final e in files.entries) 'pr-sha ${e.key} ${sha256.convert(utf8.encode(e.value))}',
+          'pr-hooks yes', 'pr-usage false', 'pr-topic topic-1', 'pr-postfail 0', 'pr-done',
+        ].join('\n'));
+    addTearDown(() => SshExec.debugConnect = null);
+    await tester.binding.setSurfaceSize(const Size(390, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final host = Host(id: 'h1', name: 'mini', address: 'mini.ts.net', sshUser: 'me', ntfyTopic: 'topic-1', privateKeyPem: generateEd25519(comment: 't').privatePem);
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: HostEditor(host: host))));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    final header = find.ancestor(of: find.text('Watcher & hooks'), matching: find.byType(CheckRow));
+    expect(tester.widget<CheckRow>(header).state, CheckState.ok);
+    expect(tester.widget<CheckRow>(header).detail, 'Account usage off. Reinstall watcher & hooks to turn it on.');
+    await tester.tap(find.text('Watcher & hooks'));
+    await tester.pump();
+    expect(find.text('–'), findsOneWidget);
+    expect(find.text('✕'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Reinstall watcher & hooks'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Reinstall watcher & hooks'), findsOneWidget, reason: 'the button the note names');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
 // Real output of watcherHealthScript on a Mac (one stale file, failed posts in the log).
 const _realHealth = '''pr-plist yes
 pr-state running
@@ -302,13 +339,23 @@ void watcherHealthTests() {
         .replaceFirst(RegExp(r'pr-postfaillast .*\n'), 'pr-postfaillast \n');
     expect(parse(good).ok, isTrue);
     expect(parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux yes\n')).ok, isTrue);
-    for (final (line, ok, says) in [('true', true, 'On,'), ('false', false, 'Set up on this computer'), ('', true, 'Unavailable')]) {
-      final check = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage $line\n')).checks.singleWhere((c) => c.label == 'Account usage');
-      expect(check.ok, ok, reason: line);
+    // On, off and unavailable: none of them is a failure; the last two are neutral, and only off asks for Set up.
+    for (final (line, off, says, note) in [
+      ('true', false, 'On,', null),
+      ('false', true, 'Reinstall watcher & hooks', 'Account usage off. Reinstall watcher & hooks to turn it on.'),
+      ('', true, 'Unavailable', null),
+    ]) {
+      final h = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage $line\n'));
+      final check = h.checks.singleWhere((c) => c.label == 'Account usage');
+      expect([h.ok, check.ok, check.off, check.note], [true, true, off, note], reason: line);
       expect(check.detail, contains(says));
     }
+    final fresh = check(parse(good.replaceFirst('pr-plist yes', 'pr-plist no').replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage false\n')), 'Account usage');
+    expect(fresh.note, 'Account usage off. Press Set up.', reason: 'the button there is Set up');
     final noTmux = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux no\n'));
     expect(check(noTmux, 'tmux').ok, isFalse);
+    expect(check(noTmux, 'tmux').detail, endsWith('Reinstall watcher & hooks to fix it.'), reason: 'installed: that is the button');
+    expect(parse(good, topic: 'other').checks.map((c) => c.detail).join(' '), isNot(contains('Press Set up')));
     expect(noTmux.ok, isFalse);
 
     final none = parse('pr-plist no\npr-state \npr-lastexit \npr-http 000\npr-sha pocketrig-watcher.mjs \n'

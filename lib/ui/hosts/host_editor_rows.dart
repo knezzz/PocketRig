@@ -203,7 +203,7 @@ class _WatcherHealthView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.ok ? '✓' : '✕', style: TextStyle(fontWeight: FontWeight.w700, color: c.ok ? k.added : k.removed)),
+                Text(c.off ? '–' : (c.ok ? '✓' : '✕'), style: TextStyle(fontWeight: FontWeight.w700, color: c.off ? k.muted : (c.ok ? k.added : k.removed))),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text.rich(

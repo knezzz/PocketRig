@@ -471,7 +471,7 @@ class _NewSheetState extends State<NewSheet> {
 
   Widget _field(Tokens k, List<Widget> children) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(border: Border.all(color: k.ink, width: 1), borderRadius: BorderRadius.circular(kRadius)),
+        decoration: BoxDecoration(color: k.control, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
         child: Row(children: [...children, const SizedBox(width: 8), Icon(Icons.expand_more, color: k.muted)]),
       );
 

@@ -491,7 +491,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 theme: terminalTheme(k),
                 backgroundOpacity: 0,
                 textStyle: style,
-                padding: const EdgeInsets.all(pad),
+                padding: const EdgeInsets.fromLTRB(8, pad, pad, pad),
                 // Not arrow keys: in tmux they'd walk the program's history, not scroll.
                 simulateScroll: false,
                 onTapUp: (d, cell) => openLinkOnModClick(_terminal, d, cell),

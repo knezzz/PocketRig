@@ -15,7 +15,7 @@ struct PocketRigWidget: Widget {
             UsageEntryView(entry: entry)
         }
         .configurationDisplayName("Usage")
-        .description("Model-account usage per host in the current rate-limit window.")
+        .description("Model-account usage per computer in the current rate-limit window.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled() // the layouts use their own 14 pt padding
     }
@@ -189,7 +189,7 @@ struct EmptyView2: View {
             VStack(spacing: 8) {
                 ForEach(UsageStore.knownWindows, id: \.self) { BarRow(name: $0, window: nil, now: Date(), showNumber: false) }
             }
-            Text("Open Pocket Rig to connect a host")
+            Text("Open Pocket Rig to connect a computer")
                 .font(.system(size: 11)).foregroundColor(Palette.muted)
                 .multilineTextAlignment(.center).lineLimit(2)
         }

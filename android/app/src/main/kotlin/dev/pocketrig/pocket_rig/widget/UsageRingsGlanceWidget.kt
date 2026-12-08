@@ -130,7 +130,7 @@ private fun Empty(context: Context, p: Palette, now: Long, widthDp: Float) {
             Spacer(GlanceModifier.height(8.dp))
         }
         Spacer(GlanceModifier.height(4.dp))
-        Text("Open Pocket Rig to connect a host", maxLines = 2, style = style(p.muted, 11, align = TextAlign.Center))
+        Text("Open Pocket Rig to connect a computer", maxLines = 2, style = style(p.muted, 11, align = TextAlign.Center))
     }
 }
 

@@ -20,18 +20,16 @@ Future<void> pumpIn(WidgetTester tester, double width, Widget child) async {
 void main() {
   Widget bar() => AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {});
 
-  testWidgets('permission buttons: wide, Deny and Always keep their size at the left and Allow once sits last at the right edge',
-      (tester) async {
-    for (final width in [481.0, 900.0]) {
-      await pumpIn(tester, width, bar());
-      final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
-      final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
-      final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-      expect([deny.width, always.width, allow.width], [140, 140, 160], reason: '$width');
-      expect(deny.left, 0);
-      expect(always.left, 148);
-      expect(allow.right, width, reason: 'Allow once hugs the right edge');
-    }
+  testWidgets('on a wide card the answers sit together at the left, Always names its scope, Open agent is at the right', (tester) async {
+    await pumpIn(tester, 900, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, alwaysScope: 'npm run', onOpen: () {}));
+    final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
+    final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always allow “npm run”'));
+    final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
+    expect(deny.left, 0);
+    expect(always.left, deny.right + 8);
+    expect(allow.left, always.right + 8);
+    expect(tester.getRect(find.widgetWithText(TextButton, 'Open agent')).right, 900);
+    expect(find.text('Always allows “npm run”'), findsNothing, reason: 'the button says it');
   });
 
   testWidgets('permission buttons: narrow, they share the width 3:4:6 by their labels and Allow once stays the widest, one filled line (320 and 480)',
@@ -62,12 +60,10 @@ void main() {
     }
   });
 
-  testWidgets('with the ⋯ the buttons take what it leaves: Allow once ends 8 before it', (tester) async {
+  testWidgets('on a wide card the ⋯ follows Allow once', (tester) async {
     await pumpIn(tester, 900, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, onAllowAuto: () {}));
     final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-    final more = tester.getRect(find.byTooltip('More ways to answer'));
-    expect(allow.right + 8, lessThanOrEqualTo(more.left + 8), reason: 'Allow once is last of the three, the ⋯ after it');
-    expect(more.right, lessThanOrEqualTo(900));
+    expect(tester.getRect(find.byTooltip('More ways to answer')).left, allow.right + 8);
   });
 
   testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {

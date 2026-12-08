@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import '../../chat/transcript.dart';
 import '../../terminal/transport.dart' show TypedAnswer;
 import '../inbox/question_carousel.dart';
-import '../kit.dart';
-import '../theme.dart';
+import '../permission_card.dart' show NotSent, RequestCard;
 
 /// One question from an AskUserQuestion call.
 class AskQuestion {
@@ -65,7 +64,10 @@ List<Object> questionSteps(List<AskQuestion> qs, List<Set<int>> picks, List<Stri
 /// Decline) in a framed card. A pick-any question takes no words here: the menu's "Type something" row is single-select only.
 class QuestionCard extends StatelessWidget {
   const QuestionCard(
-      {super.key, required this.seatName, required this.questions, required this.onSend, required this.onDecline});
+      {super.key, required this.seatName, required this.questions, required this.onSend, required this.onDecline, this.where, this.age, this.onRetry});
+  final VoidCallback? onRetry;
+  final String? where;
+  final String? age;
   final String seatName;
   final List<AskQuestion> questions;
 
@@ -75,28 +77,29 @@ class QuestionCard extends StatelessWidget {
   final VoidCallback onDecline;
 
   @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      // Sized to its content even in a slot of fixed height.
-      child: Align(
-        heightFactor: 1,
-        child: SizedBox(
-          width: double.infinity,
-          child: Panel(
-            borderColor: k.waitLine,
-            padding: const EdgeInsets.all(12),
-            child: QuestionCarousel(
-              seatName: seatName,
-              questions: questions,
-              onSend: onSend,
-              onDecline: onDecline,
-              otherOnMulti: false,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        // Sized to its content even in a slot of fixed height.
+        child: Align(
+          heightFactor: 1,
+          child: SizedBox(
+            width: double.infinity,
+            child: RequestCard(
+              title: '$seatName ${questions.length > 1 ? 'asked ${questions.length} questions' : 'asked a question'}',
+              where: where,
+              age: age,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                QuestionCarousel(
+                  seatName: seatName,
+                  questions: questions,
+                  onSend: onSend,
+                  onDecline: onDecline,
+                  otherOnMulti: false,
+                ),
+                if (onRetry != null) NotSent(onRetry: onRetry),
+              ]),
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

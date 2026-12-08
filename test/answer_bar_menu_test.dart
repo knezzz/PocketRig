@@ -12,7 +12,7 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                   width: 400,
-                  child: AnswerBar(askKey: key, onAllow: () => allow++, onDeny: () {}, onAllowAuto: () => auto++, extras: const [('Terminal', null)])))));
+                  child: AnswerBar(askKey: key, onAllow: () => allow++, onDeny: () {}, onAllowAuto: () => auto++)))));
 
   for (final desktop in [false, true]) {
     testWidgets('${desktop ? 'Mac menu' : 'phone sheet'}: the ask changes while the ⋯ is open: the menu goes and nothing is answered',

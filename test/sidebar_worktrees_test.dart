@@ -14,7 +14,7 @@ void main() {
     panelShows.value = null; // what an earlier test's page left on show
     showWorktrees = true;
     addTearDown(() => showWorktrees = false);
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));

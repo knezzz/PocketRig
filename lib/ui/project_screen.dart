@@ -426,7 +426,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   /// A daemon action item addressed to the person. It opens the seat that asked, as the Inbox card does; with no
   /// asker there is nobody to open, so the row has no Answer and no tap.
   Widget _actionRow(AttentionItem i, HostFeed? feed) {
-    final target = attentionTarget(feed?.rigs ?? const [], i);
+    final target = attentionTarget(feed?.rigs ?? const [], i.asker);
     return NeedsRow(
       title: i.asker ?? 'OpenRig',
       detail: i.summary,

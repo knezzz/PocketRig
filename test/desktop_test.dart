@@ -197,7 +197,7 @@ void desktopShellTests() {
 
   testWidgets('desktop: Rigs, Inbox and Hosts and settings have their title at one x and y and one size, with no back arrow', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));

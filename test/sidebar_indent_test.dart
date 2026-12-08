@@ -12,7 +12,7 @@ void main() {
     final store = await installFakes();
     panelShows.value = null;
     showLoose = true;
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));

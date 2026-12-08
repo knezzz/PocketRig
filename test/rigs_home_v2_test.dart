@@ -57,7 +57,7 @@ void main() {
   testWidgets('a rig card folds its stopped and idle agents into "+N idle  show ▾", which opens in place, dimmed, and is remembered',
       (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('attacker').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -90,7 +90,7 @@ void main() {
 
   testWidgets('with nothing running the home says so, with New rig and New agent, and points to Projects', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async => http.Response(req.url.path.startsWith('/api/discovery') ? jsonEncode({'sessions': []}) : '[]', 200)),
         eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
@@ -109,7 +109,7 @@ void main() {
 
   testWidgets('on a phone the home has the "N agents need you · Answer ›" strip and no Inbox column', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -126,7 +126,7 @@ void main() {
 
   testWidgets('a host that goes offline: its last lists do not count in the "need you" strip', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('wide: the Inbox column is there unless it would be empty (nothing needs you, no problem, no handoff); without it the cards take the whole width', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     final feed = fleet.feedFor(homelab);
     for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
@@ -195,7 +195,7 @@ void main() {
 
   testWidgets('the Rigs home banner counts the structured questions too, as the badge and the Inbox do', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -213,7 +213,7 @@ void main() {
 
   testWidgets('the Rigs home has a slim title bar with a + and nothing pinned under it: no tabs', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -256,7 +256,7 @@ void main() {
 
   testWidgets('the whole "+N idle" line opens the fold, not only its words', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('attacker').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -273,7 +273,7 @@ void main() {
 
   testWidgets('an agent waiting on a shell says what it waits on, in the muted second line', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     final feed = fleet.feedFor(homelab);
     for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
@@ -293,7 +293,7 @@ void main() {
   testWidgets('idle agents outside a rig fold into one "+N idle agents" line at the project: it opens in place (dimmed rows) and '
       'never counts the agents that need you or work', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     showLoose = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
@@ -320,7 +320,7 @@ void main() {
   testWidgets('a card\'s tally and tint come from its agents: a rig that only a queue item asks about is not "needs you" there; '
       'and the sidebar lists a rig\'s agents in the card\'s order; ages sit in one column', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('implementation-pair').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -349,7 +349,7 @@ void main() {
 
   testWidgets('on a phone the host header shows its usage as text on the right; wide, the bars', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     final t0 = DateTime.utc(2026, 11, 2, 12);
     debugUsageClock = t0;
     addTearDown(() {
@@ -394,7 +394,7 @@ void main() {
 
   testWidgets('a host that is offline sorts after the live ones', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     // homelab (first in the list) cannot be reached; macbook answers (an empty daemon).
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {

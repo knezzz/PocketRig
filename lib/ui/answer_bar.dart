@@ -8,10 +8,10 @@ import 'theme.dart';
 /// The touch height of a button in a row (not full width, so [sheetAction]'s infinite minimum width does not fit).
 const _touchAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
 
-/// The one way to answer a permission request, the same on every screen (Inbox, chat, details, banner): Deny · Always · Allow
-/// once (filled) in three equal widths across the row, 32 tall with a mouse and 48 on touch, and a ⋯ at its right end for the
-/// ways around it ("Allow & switch to auto" and the caller's [extras], such as Terminal and Open in chat); under them the scope
-/// of Always and "Deny & tell it instead…", the second way to answer. A null callback hides that answer.
+/// The one way to answer a permission request, the same on every screen (Needs you, chat, details, banner): Deny · Always ·
+/// Allow once (filled), 32 tall with a mouse and 48 on touch, and a ⋯ for "Allow & switch to auto". On a phone-width card the
+/// three share the row, with the scope of Always under them; on a wide one they sit together at the left, Always names its
+/// scope and Open agent is at the right. "Deny & tell it instead…" is the second way to answer. A null callback hides that answer.
 class AnswerBar extends StatelessWidget {
   const AnswerBar({
     super.key,
@@ -21,7 +21,7 @@ class AnswerBar extends StatelessWidget {
     this.alwaysScope,
     this.onDenyWithNote,
     this.onAllowAuto,
-    this.extras = const [],
+    this.onOpen,
     this.busy = false,
     this.compact = false,
     this.askKey,
@@ -36,8 +36,8 @@ class AnswerBar extends StatelessWidget {
   final VoidCallback? onDenyWithNote;
   final VoidCallback? onAllowAuto;
 
-  /// More small text actions on the same row (label, tap).
-  final List<(String, VoidCallback?)> extras;
+  /// "Open agent": the real conversation.
+  final VoidCallback? onOpen;
 
   /// Disables the buttons while an answer is on its way.
   final bool busy;
@@ -64,46 +64,60 @@ class AnswerBar extends StatelessWidget {
           ).merge(compact ? compactAction : size),
           child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         );
-    final allow = FilledButton(
-      onPressed: busy ? null : onAllow,
-      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), textStyle: text)
-          .merge(compact ? compactAction : size),
-      child: Text(compact ? 'Allow' : 'Allow once', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
-    );
+    // A third of a phone has no room for side padding; wider, the button keeps its inset.
+    Widget allow(double inset) => FilledButton(
+          onPressed: busy ? null : onAllow,
+          style: FilledButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: inset), textStyle: text)
+              .merge(compact ? compactAction : size),
+          child: Text(compact ? 'Allow' : 'Allow once', maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+        );
     if (compact) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         outlined('Deny', onDeny),
         const SizedBox(width: 6),
-        allow,
+        allow(4),
       ]);
     }
     final more = [
       if (onAllowAuto != null) (Icons.bolt_outlined, 'Allow & switch to auto', null, busy ? null : onAllowAuto),
-      for (final (label, on) in extras)
-        (label == 'Terminal' ? Icons.terminal_outlined : Icons.chat_bubble_outline, label.replaceAll(' ›', ''), null, busy ? null : on),
     ];
     final side = mouse ? 32.0 : 48.0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
-        // Narrow (a phone's card, the Inbox column): the three share the width 3:4:6, about their labels' lengths, so none is cut
-        // ('Always' was at 2:2:3 in the 340dp column) and 'Allow once' stays the widest, one filled line.
-        // Wide: Deny and Always keep their size at the left, Allow once at the right edge, none stretched.
-        Expanded(child: ButtonRow(leftFlexes: const [3, 4], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow)),
-        if (more.isNotEmpty) ...[
-          const SizedBox(width: 8),
-          _MoreMenu(rows: more, askKey: askKey, side: side),
-        ],
-      ]),
-      if ((onAlways != null && alwaysScope != null) || onDenyWithNote != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (onAlways != null && alwaysScope != null)
-              Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: kSmall, color: k.muted)),
-            if (onDenyWithNote != null) LinkButton('Deny & tell it instead…', onPressed: busy ? null : onDenyWithNote),
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth > ButtonRow.wide;
+      final scoped = onAlways != null && alwaysScope != null;
+      final menu = more.isEmpty ? null : _MoreMenu(rows: more, askKey: askKey, side: side);
+      final open = onOpen == null ? null : LinkButton('Open agent', onPressed: onOpen);
+      final under = [
+        if (!wide && scoped) Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        if (onDenyWithNote != null) LinkButton('Deny & tell it instead…', onPressed: busy ? null : onDenyWithNote),
+        if (!wide && open != null) open,
+      ];
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (wide)
+          Row(children: [
+            Expanded(
+              child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                outlined('Deny', onDeny),
+                if (onAlways != null) outlined(scoped ? 'Always allow “$alwaysScope”' : 'Always', onAlways),
+                allow(16),
+                if (menu != null) menu,
+              ]),
+            ),
+            if (open != null) ...[const SizedBox(width: 12), open],
+          ])
+        else
+          Row(children: [
+            // The three share the width 3:4:6, about their labels' lengths, so none is cut and Allow once stays the widest.
+            Expanded(child: ButtonRow(leftFlexes: const [3, 4], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow(4))),
+            if (menu != null) ...[const SizedBox(width: 8), menu],
           ]),
-        ),
-    ]);
+        if (under.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: under),
+          ),
+      ]);
+    });
   }
 }
 

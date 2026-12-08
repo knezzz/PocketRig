@@ -30,6 +30,8 @@ void main() {
           File(log.path).writeAsStringSync('$cmd\n', mode: FileMode.append);
           final r = await Process.run('/bin/sh', ['-c', cmd], environment: {
             'HOME': home.path,
+            // The machine's own setting must never be touched, whatever the shell running the tests has set.
+            'OPENRIG_HOME': '${home.path}/.openrig',
             // A real login shell would reset PATH and reach the machine's own launchctl.
             'SHELL': '${home.path}/bin/loginsh',
             'PATH': '${home.path}/bin:/usr/bin:/bin',
@@ -48,6 +50,7 @@ void main() {
       tool('tmux', 'exit 0');
       tool('node', 'exit 0');
       tool('curl', 'printf 404');
+      tool('rig', 'echo "\$@" >> "\$HOME/rig.args"');
       SshExec.debugConnect = (h) async => fakeHost();
     });
 
@@ -135,6 +138,43 @@ printf '%s' "$HOME/.config/pocketrig/claude-hook.sh" > "$HOME/.claude/settings.j
         expect(Directory('${home.path}/.config').existsSync(), isFalse);
       });
     }, skip: File('/usr/bin/tmux').existsSync() ? 'this machine has tmux in /usr/bin' : null);
+
+    test('turns the usage setting on once the hooks are in; a missing or older rig does not fail setup', () async {
+      await setUpHost(host, {'install.sh': installer()}, server: 'https://ntfy.sh');
+      expect(File('${home.path}/rig.args').readAsStringSync(), 'config set provider.usage_windows true\n');
+      tool('rig', 'echo "unknown key" >&2; exit 1');
+      await setUpHost(host, {'install.sh': installer()}, server: 'https://ntfy.sh');
+      File('${home.path}/bin/rig').deleteSync();
+      await setUpHost(host, {'install.sh': installer()}, server: 'https://ntfy.sh');
+    });
+
+    test('the check reads the setting: on, off, or nothing from an older or missing rig', () async {
+      Future<String> line() async {
+        final out = await Process.run('/bin/sh', ['-c', watcherHealthScript], environment: {
+          'HOME': home.path,
+          'OPENRIG_HOME': '${home.path}/.openrig',
+          'PATH': '${home.path}/bin:/usr/bin:/bin',
+        });
+        return '${out.stdout}'.split('\n').firstWhere((l) => l.startsWith('pr-usage'));
+      }
+
+      tool('rig', 'echo true');
+      expect(await line(), 'pr-usage true');
+      tool('rig', 'echo "unknown key" >&2; exit 1');
+      expect(await line(), 'pr-usage ');
+      File('${home.path}/bin/rig').deleteSync();
+      expect(await line(), 'pr-usage ');
+    });
+
+    test('a rig that hangs is cut off: setup still succeeds and the setting reads unavailable', () async {
+      tool('rig', 'exec sleep 60');
+      final clock = Stopwatch()..start();
+      await setUpHost(host, {'install.sh': installer()}, server: 'https://ntfy.sh');
+      final out = await Process.run('/bin/sh', ['-c', watcherHealthScript],
+          environment: {'HOME': home.path, 'OPENRIG_HOME': '${home.path}/.openrig', 'PATH': '${home.path}/bin:/usr/bin:/bin'});
+      expect('${out.stdout}'.split('\n'), contains('pr-usage '));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 45)));
+    }, timeout: const Timeout(Duration(seconds: 90)));
 
     test('an installer failure comes back with its own message', () async {
       await expectLater(
@@ -262,6 +302,11 @@ void watcherHealthTests() {
         .replaceFirst(RegExp(r'pr-postfaillast .*\n'), 'pr-postfaillast \n');
     expect(parse(good).ok, isTrue);
     expect(parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux yes\n')).ok, isTrue);
+    for (final (line, ok, says) in [('true', true, 'On,'), ('false', false, 'Set up on this computer'), ('', true, 'Unavailable')]) {
+      final check = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage $line\n')).checks.singleWhere((c) => c.label == 'Account usage');
+      expect(check.ok, ok, reason: line);
+      expect(check.detail, contains(says));
+    }
     final noTmux = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux no\n'));
     expect(check(noTmux, 'tmux').ok, isFalse);
     expect(noTmux.ok, isFalse);

@@ -19,7 +19,7 @@ import 'golden/fixtures.dart';
 void main() {
   Future<void> load(WidgetTester tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('conveyor').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -140,7 +140,7 @@ void main() {
 
   testWidgets('an offline host\'s fold keeps the same Reveal State when it unfolds, and its offline row and cards grow over frames', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     // homelab cannot be reached; macbook answers (an empty daemon).
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {

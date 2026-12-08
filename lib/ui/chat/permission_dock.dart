@@ -13,9 +13,9 @@ import 'session_pills.dart' show chatGutter;
 String get permissionKeysHint =>
     defaultTargetPlatform == TargetPlatform.macOS ? '⌘↵ allow · esc deny' : 'ctrl+↵ allow · esc deny';
 
-/// A pending permission docked where the composer was (boards Seat and
-/// Desktop): "PERMISSION · Bash", the command, then the one [AnswerBar].
-/// On desktop it takes focus so ⌘↵ / Ctrl+↵ allows and Esc denies, and says so.
+/// A pending permission above the message field: the request card with the one [AnswerBar].
+/// On desktop it takes focus when nothing else has it, so ⌘↵ / Ctrl+↵ allows and Esc denies. It says so only while it
+/// has focus: typing in the message field, those keys don't answer.
 class PermissionDock extends StatelessWidget {
   const PermissionDock({
     super.key,
@@ -25,7 +25,9 @@ class PermissionDock extends StatelessWidget {
     required this.onAllow,
     required this.onDeny,
     this.note,
-    this.mode,
+    this.where,
+    this.age,
+    this.onRetry,
     this.onAlways,
     this.onDenyWithNote,
     this.onAllowAuto,
@@ -41,8 +43,12 @@ class PermissionDock extends StatelessWidget {
   /// What the agent said the call is for (a Bash description).
   final String? note;
 
-  /// The seat's permission mode label, e.g. "Ask".
-  final String? mode;
+  /// "studio-mac, ~/code/shop-web", and how long it has waited.
+  final String? where;
+  final String? age;
+
+  /// Set when the last answer didn't go out.
+  final VoidCallback? onRetry;
   final VoidCallback onAllow;
   final VoidCallback onDeny;
   final VoidCallback? onAlways;
@@ -70,32 +76,38 @@ class PermissionDock extends StatelessWidget {
       ask: ask,
       note: note,
       semanticsLabel: 'Permission request: $question',
-      // The Mac: a full-width row (no margin, no radius); the phone keeps its inset card.
-      flat: isDesktop,
-      margin: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 10),
-      trailing: mode == null ? null : Text('mode: ${mode!.toLowerCase()}', style: mono(context, size: 11)),
+      margin: const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 4),
+      where: where,
+      age: age,
       answer: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bar,
+        if (onRetry != null) NotSent(onRetry: onRetry),
         if (keys)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(permissionKeysHint, textAlign: TextAlign.end, style: TextStyle(fontSize: kSmall, color: k.muted)),
+          Builder(
+            // Hidden, not removed: the card keeps its height as focus moves.
+            builder: (context) => Visibility(
+              visible: Focus.of(context).hasFocus,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(permissionKeysHint, textAlign: TextAlign.end, style: TextStyle(fontSize: kSmall, color: k.muted)),
+              ),
+            ),
           ),
       ]),
     );
-    if (!keys) return SafeArea(top: false, child: card);
-    return SafeArea(
-      top: false,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.enter, meta: true): onAllow,
-          const SingleActivator(LogicalKeyboardKey.enter, control: true): onAllow,
-          const SingleActivator(LogicalKeyboardKey.numpadEnter, meta: true): onAllow,
-          const SingleActivator(LogicalKeyboardKey.numpadEnter, control: true): onAllow,
-          const SingleActivator(LogicalKeyboardKey.escape): onDeny,
-        },
-        child: Focus(autofocus: true, child: card),
-      ),
+    if (!keys) return card;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): onAllow,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): onAllow,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter, meta: true): onAllow,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter, control: true): onAllow,
+        const SingleActivator(LogicalKeyboardKey.escape): onDeny,
+      },
+      child: Focus(autofocus: true, child: card),
     );
   }
 }

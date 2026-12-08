@@ -12,7 +12,7 @@ void main() {
   testWidgets('worktree chips: always on a rig card of the Rigs home, on a row only when it differs from its rig\'s; in the '
       'sidebar only for a worktree that is not main', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     showWorktrees = true;
     showLoose = true;
     await pumpDesktop(tester, store);
@@ -48,7 +48,7 @@ void main() {
 
   testWidgets('on a phone a rig name is never cut for its chip: adversarial-review shows whole', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));

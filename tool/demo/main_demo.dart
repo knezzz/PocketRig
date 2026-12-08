@@ -26,7 +26,7 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/debug_overlay_setting.dart' show debugOverlay;
 import 'package:pocket_rig/terminal/transport.dart' show SeatTarget, debugOpenTerminal;
-import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, shownDetailPane;
+import 'package:pocket_rig/ui/desktop_shell.dart' show shownDetailPane;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, panelRouteName;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/usage_strip.dart' show debugUsageClock;
@@ -178,7 +178,6 @@ const demoKeychainService = 'flutter_secure_storage_service_demo';
 Future<HostStore> demoSetup({String variant = ''}) async {
   HostStore.keychainService = demoKeychainService;
   final store = await installFakes();
-  AppShell.debugStartOnInbox = false; // the app's own first screen
   if (variant.isEmpty) {
     _moreFixtures();
     // The Mac dock of conveyor's lead has something to open (a file edit, a page, a note, an image): click one to see it in the main area.

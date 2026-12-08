@@ -758,7 +758,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
         compact: true,
         who: _s.logicalId,
         ask: ask,
-        trailing: since.isEmpty ? null : Text(since.substring(3), style: mono(context, size: 11)),
+        age: since.isEmpty ? null : since.substring(3),
         answer: AnswerBar(
           busy: _busy,
           onDeny: () => _run(() => _answer(SeatAnswer.deny, 'Denied')),

@@ -19,18 +19,11 @@ import '../theme.dart';
 /// waiting (the exact command), its questions when it's an AskUserQuestion,
 /// and the task it's on. Read from the chat cache, so it costs no SSH.
 class PendingAsk {
-  PendingAsk({this.call, this.questions, this.task, this.recent = const []});
+  PendingAsk({this.call, this.questions});
 
   /// The newest call without a result: what the permission prompt is for.
   final ToolCall? call;
   final List<AskQuestion>? questions;
-
-  /// The to-do item marked in progress, if the seat keeps a list.
-  final String? task;
-
-  /// The last few lines of what the agent did before it asked, oldest first: a command or tool and its result (said:
-  /// false), or the agent's own words (said: true). From the same cached log the ask is read from.
-  final List<(String, bool)> recent;
 
   /// The exact command, file or address the call wants.
   String? get command {
@@ -46,36 +39,7 @@ class PendingAsk {
     final t = ChatTranscript()..addAll(lines);
     final calls = t.items.whereType<ToolCall>().toList();
     final waiting = switch (calls.lastOrNull) { final c? when !c.done => c, _ => null };
-    String? task;
-    for (final c in calls.reversed) {
-      if (c.name != 'TodoWrite') continue;
-      final todos = c.input['todos'];
-      if (todos is List) {
-        for (final t in todos) {
-          if (t is Map && t['status'] == 'in_progress') {
-            task = '${t['content'] ?? t['activeForm'] ?? ''}'.trim();
-            break;
-          }
-        }
-      }
-      break;
-    }
-    final out = <(String, bool)>[];
-    for (final i in t.items) {
-      switch (i) {
-        case ToolCall c when !identical(c, waiting):
-          out.add((c.name == 'Bash' ? '\$ ${c.target}' : '${c.verb.toLowerCase()} ${c.target}'.trim(), false));
-          if (c.done) out.add((c.shortResult, false));
-        case AssistantMessage m when m.text.trim().isNotEmpty:
-          out.add((m.text.trim().split('\n').first, true));
-        default:
-      }
-    }
-    return PendingAsk(
-        call: waiting,
-        questions: AskQuestion.from(waiting),
-        task: task?.isEmpty ?? true ? null : task,
-        recent: out.length > 6 ? out.sublist(out.length - 6) : out);
+    return PendingAsk(call: waiting, questions: AskQuestion.from(waiting));
   }
 
   /// [seat]'s pending ask from the chat cache; null without a cache or log.
@@ -122,7 +86,7 @@ String answerLabel(SeatAnswer a, {String? scope}) => switch (a) {
 /// Answers [seat] on [host] (any host, not only the active one) the way the
 /// terminal would, says so in a toast, and takes its banner down. True when sent.
 Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer a,
-    {String? scope, VoidCallback? onOpen}) async {
+    {String? scope, VoidCallback? onOpen, ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
@@ -135,6 +99,7 @@ Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer
     fleet.feedFor(host).refresh();
     return true;
   } catch (e) {
+    onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
     return false;
   }
@@ -142,10 +107,10 @@ Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer
 
 /// Deny, then ask what [seat] should do instead and send it. [sheetContext]
 /// must sit under a Navigator (the banner floats above it).
-Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, {BuildContext? sheetContext}) async {
+Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, {BuildContext? sheetContext, ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
-  if (!await answerSeatOn(context, host, seat, SeatAnswer.deny)) return false;
+  if (!await answerSeatOn(context, host, seat, SeatAnswer.deny, onError: onError)) return false;
   final ctx = sheetContext ?? context;
   if (!ctx.mounted) return true;
   final note = await inputSheet(ctx,
@@ -157,13 +122,14 @@ Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, {BuildCo
 
 /// Allow once, then switch the live conversation to Auto and save Auto for
 /// the seat's next launch, like the chat's "Allow & switch to auto".
-Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat) async {
+Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat, {ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
     await answerSeat(host, seat, SeatAnswer.allowOnce);
     needsYouAlerts.answered(seat);
   } catch (e) {
+    onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
     return false;
   }
@@ -182,7 +148,8 @@ Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat) async {
 }
 
 /// Types [text] into [seat] through the daemon.
-Future<bool> sendTo(ScaffoldMessengerState? messenger, Tokens k, Host host, Seat seat, String text, String done) async {
+Future<bool> sendTo(ScaffoldMessengerState? messenger, Tokens k, Host host, Seat seat, String text, String done,
+    {ValueChanged<Object>? onError}) async {
   final session = seat.sessionName;
   if (session == null) return false;
   try {
@@ -191,6 +158,7 @@ Future<bool> sendTo(ScaffoldMessengerState? messenger, Tokens k, Host host, Seat
     fleet.feedFor(host).refresh();
     return true;
   } catch (e) {
+    onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t send to ${seat.logicalId}: $e', kind: ToastKind.problem);
     return false;
   }
@@ -200,16 +168,18 @@ Future<bool> sendTo(ScaffoldMessengerState? messenger, Tokens k, Host host, Seat
 /// number keys; when any answer is typed ("Other"), the menu is declined and
 /// every answer goes as one message instead, which the agent reads the same.
 Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, List<AskQuestion> qs,
-    List<Set<int>> picks, List<String> others) async {
+    List<Set<int>> picks, List<String> others, {ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   final api = AppScope.clientFor(host);
   final typed = others.any((o) => o.trim().isNotEmpty);
+  var declined = false;
   try {
     if (!typed) {
       await pressSeatKeys(host, seat, questionKeys(qs, picks));
     } else {
       await answerSeat(host, seat, SeatAnswer.deny);
+      declined = true;
       await Future<void>.delayed(const Duration(milliseconds: 400));
       await api.send(seat.sessionName!, [
         'My answers:',
@@ -224,13 +194,15 @@ Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, Lis
     fleet.feedFor(host).refresh();
     return true;
   } catch (e) {
+    // Once the menu is declined, sending again would press Esc into whatever came next: no Retry then.
+    if (!declined) onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
     return false;
   }
 }
 
 /// Allow or deny an agent outside a rig, through its tmux pane.
-Future<bool> answerLooseOn(BuildContext context, Host host, LooseAgent a, {required bool allow}) async {
+Future<bool> answerLooseOn(BuildContext context, Host host, LooseAgent a, {required bool allow, ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
@@ -239,6 +211,7 @@ Future<bool> answerLooseOn(BuildContext context, Host host, LooseAgent a, {requi
     fleet.feedFor(host).refresh();
     return true;
   } catch (e) {
+    onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${a.name}: $e', kind: ToastKind.problem);
     return false;
   }

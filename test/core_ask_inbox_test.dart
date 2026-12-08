@@ -90,6 +90,14 @@ void main() {
     }
   }
 
+  test('a question\'s age comes from its queue item id; another shape of id shows none', () {
+    expect(CoreAsk.fromJson({'requestId': 'qitem-20261208155801-6578137e'})!.askedAt, DateTime.utc(2026, 12, 8, 15, 58, 1));
+    expect(CoreAsk.fromJson({'requestId': 'ask-1'})!.askedAt, isNull);
+    for (final id in ['qitem-20261399155801-x', 'qitem-20261208256100-x', 'qitem-20260230000000-x']) {
+      expect(CoreAsk.fromJson({'requestId': id})!.askedAt, isNull, reason: id);
+    }
+  });
+
   testWidgets('the Inbox lists a structured question beside the permission cards, in the same frame', (tester) async {
     await mount(tester, caps: 200, person: 'phone@external');
     expect(find.textContaining('planner asks', findRichText: true), findsWidgets, reason: 'one per computer');
@@ -103,6 +111,7 @@ void main() {
     // Two cards: Reply… is an outlined button like the options, 48 tall on touch, and the cards are 12 apart.
     expect(tester.getSize(find.widgetWithText(OutlinedButton, 'Reply…').first).height, 48);
     final cards = find.byType(CoreAskCard);
+    expect(find.descendant(of: cards.first, matching: find.text('Open agent')), findsOneWidget);
     expect(tester.getTopLeft(cards.at(1)).dy - tester.getBottomLeft(cards.at(0)).dy, 12);
   });
 

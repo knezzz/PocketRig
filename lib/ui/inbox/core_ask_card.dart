@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../../data/core_answer.dart';
 import '../../data/core_app.dart';
 import '../../data/core_ask.dart';
+import '../common.dart' show ago;
 import '../kit.dart' show navMouse;
+import '../permission_card.dart' show OpenAgent, RequestCard;
 import '../theme.dart';
 
 /// An agent's structured question (OpenRig's Core app job) in the permission card's frame: an accent band "<agent> asks",
@@ -12,7 +14,8 @@ import '../theme.dart';
 /// [onSubmit] sends the answer and says how it ended; [onChanged] asks the screen to re-read (a partial answer to a
 /// several-question ask: the next question is there).
 class CoreAskCard extends StatefulWidget {
-  const CoreAskCard({super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved});
+  const CoreAskCard({super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved, this.onOpen});
+  final VoidCallback? onOpen;
   final CoreAsk ask;
   final Future<AnswerResult> Function(Map<String, Object?> answer)? onSubmit;
   final VoidCallback? onChanged;
@@ -100,7 +103,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
         Text('Saved answer: ${_sentLabel(r)}', style: TextStyle(fontSize: kText)),
         Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Not confirmed yet: ${r.reason ?? 'try again'}', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            child: Text('Not confirmed yet. Check the agent, or try again.', style: TextStyle(fontSize: kSmall, color: k.muted))),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Align(
@@ -131,49 +134,35 @@ class _CoreAskCardState extends State<CoreAskCard> {
           ),
         if (_busy) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Sending…', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.notSent)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent, try again: ${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent. Check the connection to this computer, then try again.', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.refused)
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
       ]);
     }
-    return Semantics(
-      container: true,
-      label: '${ask.who} asks: ${q?.text ?? ask.body}',
-      child: Container(
-        decoration: BoxDecoration(
-            color: k.surface, border: Border.all(color: done ? k.border : k.wait), borderRadius: BorderRadius.circular(kRadius)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            color: done ? k.surface : k.waitFill,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-              if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: kSmall, color: k.muted)),
-            ]), maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (ask.body.isNotEmpty && q?.text != ask.body)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
-              if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-              if (widget.onSubmit == null && q != null)
-                for (final o in q.options)
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
-              if (ask.unsupportedReason case final why?)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
-              if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
-            ]),
-          ),
-        ]),
-      ),
+    return RequestCard(
+      title: done ? '${ask.who} asked · Answered' : '${ask.who} asks',
+      where: widget.where,
+      age: ask.askedAt == null ? null : ago(ask.askedAt),
+      done: done,
+      semanticsLabel: '${ask.who} asks: ${q?.text ?? ask.body}',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (ask.body.isNotEmpty && q?.text != ask.body)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
+        if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+        if (widget.onSubmit == null && q != null)
+          for (final o in q.options)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
+        if (ask.unsupportedReason case final why?)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
+        if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
+        if (widget.onOpen != null) OpenAgent(onPressed: widget.onOpen),
+      ]),
     );
   }
 }
 
 /// Why this host shows no questions, as one muted line: no person to answer as (with the command that makes one, and
-/// Copy), or the daemon's reason a credential couldn't be issued.
+/// Copy), or that a credential couldn't be issued (the reason, which can name an address, is in the debug log).
 class CoreAppNote extends StatelessWidget {
   const CoreAppNote(this.app, {super.key, this.host});
   final CoreApp app;
@@ -183,7 +172,7 @@ class CoreAppNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final noPerson = app.state == CoreAppState.noPerson;
-    final text = noPerson ? 'Answering questions here needs a person on this computer' : 'Questions can\'t be answered here: ${app.reason}';
+    final text = noPerson ? 'Answering questions here needs a person on this computer' : 'Questions can\'t be answered here right now';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

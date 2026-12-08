@@ -7,7 +7,7 @@ import 'package:pocket_rig/chat/transcript.dart';
 import 'package:pocket_rig/terminal/transport.dart' show TypedAnswer, tmuxPressCommand;
 import 'package:pocket_rig/ui/chat/question_card.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
-import 'package:pocket_rig/ui/kit.dart' show Panel;
+import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 
 ToolCall ask(List<Map<String, Object?>> questions) =>
     ToolCall('k', DateTime(2026), id: 't', name: 'AskUserQuestion', input: {'questions': questions});
@@ -87,7 +87,7 @@ void main() {
         ),
       ),
     ));
-    expect(tester.getSize(find.byType(Panel)).height, lessThan(500), reason: 'the card, not its slot');
+    expect(tester.getSize(find.byType(RequestCard)).height, lessThan(500), reason: 'the card, not its slot');
   });
 
   testWidgets('QuestionCard sends once however fast Send is tapped (a second tap before the screen reacts is ignored)', (tester) async {

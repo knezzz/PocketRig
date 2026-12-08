@@ -11,7 +11,7 @@ import 'golden/fixtures.dart';
 void main() {
   testWidgets('the sidebar host header counts the structured questions: its needs-you number moves with the Inbox count', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('conveyor').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));

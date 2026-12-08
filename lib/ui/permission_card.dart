@@ -1,28 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../data/needs_you.dart' show PermissionAsk;
+import 'link_button.dart';
+import 'status_shape.dart';
 import 'theme.dart';
 
 export '../data/needs_you.dart' show PermissionAsk;
 
-/// "lead wants to run", "lead wants to use Edit": the first line of every permission request.
-String permissionWants(String who, PermissionAsk ask) => ask.tool == 'Bash'
-    ? '$who wants to run'
-    : ask.tool == null
-        ? '$who wants to use a tool'
-        : '$who wants to use ${ask.tool}';
-
 /// The command (or tool call) a request is about: the dark code block every permission request shows. [maxLines] clips it
 /// to a few lines (the banner); without it a long command scrolls inside [maxHeight].
 class PermissionCode extends StatelessWidget {
-  const PermissionCode(this.text, {super.key, this.maxHeight = 140, this.maxLines, this.mono12 = true, this.tight = false});
+  const PermissionCode(this.text, {super.key, this.maxHeight = 140, this.maxLines, this.mono12 = true});
   final String text;
   final double maxHeight;
   final int? maxLines;
   final bool mono12;
-
-  /// The Mac chat's flat card: 8 x 4 inside.
-  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +22,7 @@ class PermissionCode extends StatelessWidget {
     final style = mono12 ? mono(context, size: kCode, color: k.termFg) : TextStyle(fontSize: kText, height: 1.4, color: k.termFg);
     return Container(
       width: double.infinity,
-      padding: tight ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
       child: maxLines != null
           ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
@@ -42,8 +34,110 @@ class PermissionCode extends StatelessWidget {
   }
 }
 
-/// One permission request: a tinted band ("lead wants to run" and the tool), the command in a dark block, then [answer]
-/// (the shared answer bar). [compact] is for a list or a detail pane: less padding and a shorter command.
+/// "wants to run a command", "asked 3 questions": what a waiting seat wants.
+String wantsPhrase(PermissionAsk ask, {int questions = 0}) {
+  if (questions > 1) return 'asked $questions questions';
+  if (questions == 1) return 'asked a question';
+  if (!ask.isPermission) {
+    return ask.detail == 'Asked you to pick an option' ? 'asked you to pick an option' : 'is waiting for you';
+  }
+  return switch (ask.tool) {
+    'Bash' => 'wants to run a command',
+    'Edit' || 'Write' || 'MultiEdit' || 'NotebookEdit' => 'wants to edit a file',
+    'WebFetch' => 'wants to fetch a page',
+    null => 'needs approval',
+    final t => 'wants to use $t',
+  };
+}
+
+/// The one request card, in Needs you and in Chat: an amber header saying who wants what, where and how long ago, then
+/// [child] (the command or question and its answers). [done]: answered, no longer amber.
+class RequestCard extends StatelessWidget {
+  const RequestCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.where,
+    this.age,
+    this.done = false,
+    this.margin = EdgeInsets.zero,
+    this.semanticsLabel,
+  });
+  final String title;
+  final String? where;
+  final String? age;
+  final bool done;
+  final Widget child;
+  final EdgeInsets margin;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Semantics(
+      container: true,
+      label: semanticsLabel ?? title,
+      child: Container(
+        margin: margin,
+        decoration: BoxDecoration(
+          color: k.surface,
+          border: Border.all(color: done ? k.border : k.waitLine),
+          borderRadius: BorderRadius.circular(kRadius),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: done ? k.surface : k.waitFill,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(children: [
+              // The card's one status mark: swapping it for an icon is a change here only.
+              if (!done) ...[const StatusShape(Status.needsYou, size: 10, semantics: false), const SizedBox(width: 10)],
+              Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+                  if (where != null && where!.isNotEmpty)
+                    Text(where!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
+                ]),
+              ),
+              if (age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: kSmall, color: done ? k.muted : k.wait))],
+            ]),
+          ),
+          Padding(padding: const EdgeInsets.all(12), child: child),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Under a card's answers when one didn't go out: nothing was sent, so Retry sends the same answer again.
+class NotSent extends StatelessWidget {
+  const NotSent({super.key, required this.onRetry});
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Expanded(child: Text('Not sent', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).removed))),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ]),
+      );
+}
+
+/// "Open agent" under a card that has no answer bar to carry it: the same link, at the right, with a full-height tap row.
+class OpenAgent extends StatelessWidget {
+  const OpenAgent({super.key, required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 2 * LinkButton.tapSlop() + 14,
+        child: Align(alignment: Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
+      );
+}
+
+/// One permission request in the [RequestCard]: the command in a dark block, then [answer] (the shared answer bar).
+/// [compact] is for a list or a detail pane: a shorter command.
 class PermissionCard extends StatelessWidget {
   const PermissionCard({
     super.key,
@@ -51,11 +145,11 @@ class PermissionCard extends StatelessWidget {
     required this.ask,
     required this.answer,
     this.note,
-    this.trailing,
+    this.where,
+    this.age,
     this.compact = false,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
-    this.flat = false,
   });
   final String who;
   final PermissionAsk ask;
@@ -63,69 +157,34 @@ class PermissionCard extends StatelessWidget {
 
   /// What the agent said the call is for (a Bash description).
   final String? note;
-
-  /// At the band's right (the age, the seat's mode).
-  final Widget? trailing;
+  final String? where;
+  final String? age;
   final bool compact;
   final EdgeInsets margin;
 
-  /// The Mac's chat, edge to edge: full width, no radius and no side borders, a hairline of the accent above and below.
-  final bool flat;
-
-  /// What a screen reader says for the card; defaults to the band's line.
+  /// What a screen reader says for the card; defaults to the header's line.
   final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final pad = flat ? 8.0 : (compact ? 10.0 : 14.0);
-    final wants = permissionWants(who, ask);
-    return Semantics(
-      container: true,
-      label: semanticsLabel ?? 'Permission request: $wants',
-      child: Container(
-        margin: margin,
-        decoration: BoxDecoration(
-          color: k.surface,
-          border: flat ? Border(top: BorderSide(color: k.waitLine), bottom: BorderSide(color: k.waitLine)) : Border.all(color: k.waitLine),
-          borderRadius: flat ? null : BorderRadius.circular(kRadius),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            color: k.waitFill,
-            padding: EdgeInsets.symmetric(horizontal: pad, vertical: flat ? 4 : (compact ? 8 : 10)),
-            child: Row(children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: wants, style: TextStyle(fontSize: flat ? kSmall : kText, fontWeight: FontWeight.w600)),
-                    if (ask.tool != null && ask.tool != 'Bash')
-                      TextSpan(text: '  ${ask.tool!}', style: mono(context, size: 11, color: k.muted)),
-                  ]),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            ]),
-          ),
+    final title = '$who ${wantsPhrase(ask)}';
+    return RequestCard(
+      title: title,
+      where: where,
+      age: age,
+      margin: margin,
+      semanticsLabel: semanticsLabel ?? 'Permission request: $title',
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (note != null && note!.isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(pad, flat ? 8 : (compact ? 8 : 12), pad, flat ? 8 : (compact ? 8 : 12)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (note != null && note!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(note!,
-                      style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
-                ),
-              PermissionCode(ask.detail, maxHeight: compact ? 90 : 140, tight: flat),
-              SizedBox(height: flat ? 8 : (compact ? 8 : 12)),
-              answer,
-            ]),
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(note!, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
-        ]),
-      ),
+        PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
+        const SizedBox(height: 12),
+        answer,
+      ]),
     );
   }
 }

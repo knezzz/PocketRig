@@ -10,7 +10,7 @@ import 'package:pocket_rig/ui/theme.dart';
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('the Inbox answers in place: the command, its context and the answer bar on each card', (tester) async {
+  testWidgets('Needs you answers in place: the command and the answer bar on each card', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -28,21 +28,17 @@ void main() {
     expect(find.textContaining('Always allows'), findsNothing, reason: 'no scope is guessed: only a screen\'s option 2 names one');
     expect(find.text('Allow once'), findsWidgets);
     expect(find.text('Deny & tell it instead…'), findsWidgets);
-    // Terminal, Open in chat and the switch to auto are behind the answer's ⋯, the app's menu.
+    // The switch to auto is behind the answer's ⋯; Open agent is on the card.
     expect(find.byTooltip('More ways to answer'), findsWidgets);
-    expect(find.text('Open in chat'), findsNothing);
-    await tester.tap(find.byTooltip('More ways to answer').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Open in chat'), findsOneWidget);
-    expect(find.text('Terminal'), findsWidgets);
-    await tester.tapAt(const Offset(5, 5)); // the sheet's barrier closes it
-    await tester.pumpAndSettle();
-    // 'Deny & tell it instead…' is the visible link: 48dp to tap on a phone (its text plus the tap slop above and below).
-    final link = find.ancestor(of: find.text('Deny & tell it instead…').first, matching: find.byType(TextButton)).first;
-    expect(tester.getSize(link).height + 2 * LinkButton.tapSlop(), greaterThanOrEqualTo(48));
-    // Its context has its own bar under the answer, not a line of text.
-    expect(find.text('Context'), findsOneWidget);
-    expect(find.text('62%'), findsOneWidget);
+    expect(find.text('Open agent'), findsWidgets);
+    // The links are 48dp to tap on a phone (their text plus the tap slop above and below).
+    for (final label in ['Deny & tell it instead…', 'Open agent']) {
+      final link = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton)).first;
+      expect(tester.getSize(link).height + 2 * LinkButton.tapSlop(), greaterThanOrEqualTo(48), reason: label);
+    }
+    // The rest is in the agent: no context bar and no recent output on a card.
+    expect(find.text('Context'), findsNothing);
+    expect(find.text('Recent output'), findsNothing);
     // The old hidden mode picker is gone.
     expect(find.text('Agent permissions'), findsNothing);
     // Working agents are in the sidebar, not the Inbox.
@@ -94,7 +90,7 @@ void main() {
     expect(typed, [null, 'rebase on develop']);
   });
 
-  test('a pending ask reads the waiting call, its questions and the task in progress from the log', () {
+  test('a pending ask reads the waiting call, and its questions from the log', () {
     final lines = [
       '{"type":"assistant","uuid":"a1","timestamp":"2026-11-09T10:00:00Z","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"Add rate limiting to /login","status":"in_progress","activeForm":"Adding"}]}}]}}',
       '{"type":"user","uuid":"u1","timestamp":"2026-11-09T10:00:01Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}',
@@ -103,7 +99,6 @@ void main() {
     final p = PendingAsk.fromLines(lines)!;
     expect(p.command, 'npm run test -- --watch=false');
     expect(p.why, 'Run the unit suite once');
-    expect(p.task, 'Add rate limiting to /login');
     expect(p.questions, isNull);
   });
 }

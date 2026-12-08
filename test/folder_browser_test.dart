@@ -37,7 +37,7 @@ void main() {
   /// The sidebar of the Mac app with the browser open on the host that is up (listed first).
   Future<dynamic> openBrowser(WidgetTester tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -124,15 +124,15 @@ void main() {
     expect(find.text('Can\'t open this folder'), findsOneWidget);
     expect(find.textContaining('no permission'), findsOneWidget);
     // The path field: Enter jumps there and checks it; a bad one says why under the field and stays put.
-    await tester.enterText(find.byType(TextField), '~/code/missing');
+    await tester.enterText(find.byType(TextField).last /* the browser's, above the cards' reply fields */, '~/code/missing');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(find.text('No such folder on homelab.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '~/afile.txt');
+    await tester.enterText(find.byType(TextField).last, '~/afile.txt');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(find.text('That is a file, not a folder.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '~/code/app/');
+    await tester.enterText(find.byType(TextField).last, '~/code/app/');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(find.text('No such folder on homelab.'), findsNothing);
@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('an offline host shows its Add project folder button muted, says "host offline", and does nothing', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {
           if (h.id == homelab.id) throw Exception('connection refused');

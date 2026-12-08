@@ -181,12 +181,14 @@ void main() {
                   calls.add(a);
                   final saved = optionAnswer('exp'); // the saved payload wins, whatever was tapped
                   return n++ == 0
-                      ? AnswerResult(AnswerOutcome.pending, reason: 'busy', sent: saved, questionId: 'policy')
+                      ? AnswerResult(AnswerOutcome.pending, reason: 'Request to 100.64.0.1 failed: ClientException, uri=http://100.64.0.1:7433', sent: saved, questionId: 'policy')
                       : AnswerResult(AnswerOutcome.recorded, sent: saved, questionId: 'policy');
                 }))));
     await tester.tap(find.text('Exponential'));
     await tester.pumpAndSettle();
     expect(find.text('Saved answer: Exponential'), findsOneWidget);
+    expect(find.text('Not confirmed yet. Check the agent, or try again.'), findsOneWidget);
+    expect(find.textContaining('100.64'), findsNothing, reason: 'no address or exception on the card');
     expect(find.text('Fixed'), findsNothing, reason: 'no other option can be tapped now');
     expect(find.text('Reply…'), findsNothing);
     await tester.tap(find.text('Send again'));
@@ -266,7 +268,7 @@ void main() {
                 }))));
     await tester.tap(find.text('Exponential'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Not sent, try again'), findsOneWidget);
+    expect(find.text('Not sent. Check the connection to this computer, then try again.'), findsOneWidget);
     expect(find.textContaining('Saved answer'), findsNothing);
     await tester.tap(find.text('Fixed'));
     await tester.pumpAndSettle();
@@ -284,5 +286,12 @@ void main() {
     expect(find.text('Saved answer: Exponential'), findsOneWidget);
     expect(find.text('Send again'), findsOneWidget);
     expect(find.text('Fixed'), findsNothing);
+  });
+
+  testWidgets('a credential that could not be issued is one plain line, with no address or error text', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: CoreAppNote(CoreApp(CoreAppState.failed, reason: 'Can\'t reach the daemon on 100.64.0.1:7433'), host: 'homelab'))));
+    expect(find.text('Questions can\'t be answered here right now (homelab)'), findsOneWidget);
+    expect(find.textContaining('100.64'), findsNothing);
   });
 }

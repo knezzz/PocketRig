@@ -177,7 +177,7 @@ void main() {
     expect(got, [SendGuard.send], reason: 'nothing open: no sheet');
     await tester.tap(find.text('lead'));
     await tester.pumpAndSettle();
-    expect(find.text('lead is showing a question'), findsOneWidget);
+    expect(find.text('lead wants to run a command'), findsOneWidget);
     expect(find.text('A message now would answer it.'), findsOneWidget);
     for (final b in ['Answer in Chat', 'Send anyway']) {
       expect(tester.getSize(find.ancestor(of: find.text(b), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).first).height, 48, reason: '$b: a sheet button, like every other sheet\'s');

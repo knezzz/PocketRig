@@ -27,8 +27,10 @@ h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
 .m{width:14px;height:14px;flex:none;display:block}
 .phone .m{width:18px;height:18px}
 .wait{color:var(--waitmark)}.work{color:var(--ok)}.fail{color:var(--bad)}.idle,.stop,.gone,.done{color:var(--text2)}
-.ai{width:20px;height:18px;flex:none;border:1px solid var(--line);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;line-height:1;color:var(--text2)}
-.phone .ai{width:26px;height:24px;font-size:12px;border-radius:7px}
+/* the app's own logo files, tinted one colour as RuntimeGlyph does today */
+.ai{width:16px;height:16px;flex:none;background:var(--text2);-webkit-mask:url(../../assets/icons/claude.png) center/contain no-repeat}
+.ai.cx{-webkit-mask-image:url(../../assets/icons/openai.png)}
+.phone .ai{width:20px;height:20px}
 .bar{display:inline-block;height:4px;border-radius:2px;background:var(--line);overflow:hidden;vertical-align:middle}
 .bar i{display:block;height:4px;background:var(--text2)}.bar i.hot{background:var(--bad)}
 .g{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;vertical-align:-2px}
@@ -107,8 +109,7 @@ fail:['Failed','<path fill="currentColor" fill-rule="evenodd" d="M7 .6a6.4 6.4 0
 gone:['Unreachable','<path fill="none" stroke="currentColor" stroke-width="1.7" d="M7 1.6a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 7 1.6zM3.2 10.8l7.6-7.6"/>'],
 done:['Done','<path fill="none" stroke="currentColor" stroke-width="2" d="M2.5 7.5 5.8 10.5 11.8 3.8"/>']};
 const mark=(s,label=st[s][0])=>`<svg class="m ${s}" viewBox="0 0 14 14" role="img" aria-label="${label}"><title>${label}</title>${st[s][1]}</svg>`;
-/* neutral glyphs: neither Anthropic nor OpenAI allows its logo without approval */
-const ai=(k='CC')=>`<span class="ai" title="${k==='CX'?'Codex':'Claude Code'}">${k}</span>`;
+const ai=(k='CC')=>`<span class="ai ${k==='CX'?'cx':''}" role="img" aria-label="${k==='CX'?'Codex':'Claude Code'}" title="${k==='CX'?'Codex':'Claude Code'}"></span>`;
 const bar=(pct,w=40)=>`<span class="bar" style="width:${w}px"><i class="${pct>=80?'hot':''}" style="width:${pct}%"></i></span>`;
 const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.8"/>`;
 const gi={branch:dot(4,3.5)+dot(4,12.5)+dot(12,4.5)+'<path d="M4 5.3v5.4M12 6.3c0 3.5-8 2-8 4.4"/>',
@@ -355,11 +356,11 @@ app.className=mac?'mac':strip?'':'phone';if(strip)app.style.cssText='width:640px
 Promise.all(['400 13px Mono','500 13px Mono','600 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
 const boxed=e=>{for(;e!==app;e=e.parentElement){const c=getComputedStyle(e);if(c.backgroundColor!=='rgba(0, 0, 0, 0)'||parseFloat(c.borderLeftWidth))return e}return app};
 const below=(e,b)=>{const c=e.closest('.scroll');return c&&b.bottom>c.getBoundingClientRect().bottom+1};
-for(const e of app.querySelectorAll('.m,.g')){const b=e.getBoundingClientRect();if(below(e,b))continue;out.push(['(icon) '+e.getAttribute('class'),b.x-3,b.y-3,b.width+6,b.height+6])}
+for(const e of app.querySelectorAll('.m,.g,.ai')){const b=e.getBoundingClientRect();if(below(e,b))continue;out.push(['(icon) '+e.getAttribute('class'),b.x-3,b.y-3,b.width+6,b.height+6])}
 for(const e of app.querySelectorAll('.cut'))if(e.scrollWidth>e.clientWidth)out.push(['(cut off) '+e.textContent,0,0,0,0]);
 while(n=w.nextNode()){if(!n.textContent.trim()||n.parentElement.closest('title'))continue;const r=document.createRange();const t=n.textContent;r.setStart(n,t.search(/\S/));r.setEnd(n,t.trimEnd().length);
 const f=boxed(n.parentElement).getBoundingClientRect();
-for(const b of r.getClientRects()){const gap=Math.min(b.left-f.left,f.right-b.right);if(gap<7.5&&!n.parentElement.closest('.cut,.ai,title')&&!below(n.parentElement,b))out.push(['(inset '+Math.round(gap)+') '+n.textContent.trim().slice(0,30),0,0,0,0]);}
+for(const b of r.getClientRects()){const gap=Math.min(b.left-f.left,f.right-b.right);if(gap<7.5&&!n.parentElement.closest('.cut,title')&&!below(n.parentElement,b))out.push(['(inset '+Math.round(gap)+') '+n.textContent.trim().slice(0,30),0,0,0,0]);}
 for(const b of r.getClientRects())out.push([(below(n.parentElement,b)?'(below fold) ':'')+n.textContent.trim().slice(0,30),b.x,b.y,b.width,b.height])}
 const p=document.createElement('script');p.type='application/json';p.id='rects';p.textContent=JSON.stringify(out).replace(/</g,'\\u003c');document.body.appendChild(p)});
 </script>

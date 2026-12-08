@@ -1,13 +1,13 @@
 """Renders mockups.html to PNGs with headless Chrome, then samples each text run's contrast from the pixels.
-Run: python3 render.py   (exits 1 if any text is under 4.5:1 or any status dot under 3:1)
-`python3 render.py mono` renders only the dark monospaced-font samples, into samples-mono/."""
+Run: python3 render.py   (exits 1 if any text is under 4.5:1 or any status dot under 3:1)"""
 import collections, json, pathlib, re, subprocess, sys, tempfile
 from PIL import Image
 
 here = pathlib.Path(__file__).resolve().parent
 chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team', 'p_new',
-           'm_project', 'm_settings', 'p_project', 'p_settings']
+           'm_project', 'm_settings', 'p_project', 'p_settings',
+           'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts']
 
 
 def lum(c):
@@ -21,26 +21,21 @@ def ratio(a, b):
     return (hi + .05) / (lo + .05)
 
 
-mono = sys.argv[1:] == ['mono']
-themes, suffix, folder = ('dark', 'light'), '', here
-if mono:
-    screens, themes, suffix, folder = ['m_needs', 'm_new', 'p_agents'], ('dark',), '-mono', here / 'samples-mono'
-    folder.mkdir(exist_ok=True)
 low, worst = [], {}
 with tempfile.TemporaryDirectory() as profile:
     for name in screens:
-        for theme in themes:
+        for theme in ('dark', 'light'):
             w, h = (390, 844) if name[0] == 'p' else (1280, 800)
-            out = folder / f'{name}-{theme}{suffix}.png'
+            out = here / f'{name}-{theme}.png'
             args = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--user-data-dir={profile}',
                     '--allow-file-access-from-files', '--force-device-scale-factor=2', '--virtual-time-budget=3000',
                     f'--window-size={max(w, 500)},{h + 100}']
-            url = f'{(here / "mockups.html").as_uri()}#{name}-{theme}{suffix}'
+            url = f'{(here / "mockups.html").as_uri()}#{name}-{theme}'
             subprocess.run(args + [f'--screenshot={out}', url], check=True, capture_output=True, timeout=60)
             dom = subprocess.run(args + ['--dump-dom', url], check=True, capture_output=True, text=True, timeout=60).stdout
             im = Image.open(out).convert('RGB').crop((0, 0, w * 2, h * 2))
             for text, x, y, bw, bh in json.loads(re.search(r'id="rects">(.*?)</script>', dom, re.S).group(1)):
-                if text.startswith('(cut off)'):
+                if text.startswith(('(cut off)', '(below fold)')):
                     print(name, theme, text)
                     continue
                 box = (int(x * 2), int(y * 2), int((x + bw) * 2), int((y + bh) * 2))

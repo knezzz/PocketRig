@@ -2,9 +2,6 @@
 <!-- Redesign mockups. Dark is the main design: open mockups.html#p_needs, add -light for light. Rendered by render.py. -->
 <meta charset="utf-8">
 <style>
-@font-face{font-family:Inter;font-weight:400;src:url(../../assets/fonts/Inter-400.ttf)}
-@font-face{font-family:Inter;font-weight:500;src:url(../../assets/fonts/Inter-500.ttf)}
-@font-face{font-family:Inter;font-weight:600;src:url(../../assets/fonts/Inter-600.ttf)}
 @font-face{font-family:Mono;font-weight:400;src:url(../../assets/fonts/JetBrainsMono-400.ttf)}
 @font-face{font-family:Mono;font-weight:500;src:url(../../assets/fonts/JetBrainsMono-500.ttf)}
 @font-face{font-family:Mono;font-weight:600;src:url(../../assets/fonts/JetBrainsMono-600.ttf)}
@@ -16,14 +13,14 @@
 --term:#0D0F13;--add:#173523;--del:#40201F}
 *{box-sizing:border-box;margin:0;padding:0}
 *{font-variant-ligatures:none!important}
-body{font:13px/1.45 Inter;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+body{font:12px/1.45 Mono;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
 #app{overflow:hidden;position:relative;background:var(--bg)}
 .mac{width:1280px;height:800px;display:flex}
-.phone{width:390px;height:844px;display:flex;flex-direction:column;font-size:15px}
-.mono{font-family:Mono;font-size:.92em}
+.phone{width:390px;height:844px;display:flex;flex-direction:column;font-size:14px}
+.mono{font-family:Mono}
 .dim{color:var(--text2)} b,strong{font-weight:600}
-h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-weight:600}
-.phone h1{font-size:24px} .phone h2{font-size:15px}
+h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
+.phone h1{font-size:22px} .phone h2{font-size:14px}
 .row{display:flex;align-items:center;gap:8px}.grow{flex:1;min-width:0}
 .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* status mark: shape and word always together */
@@ -39,20 +36,20 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .seg span{padding:4px 14px;border-radius:6px;color:var(--text2);font-weight:500;text-align:center}
 .seg span.on{background:var(--control);color:var(--text);box-shadow:0 0 0 1px var(--line)}
 .phone .seg{display:flex}.phone .seg span{flex:1;padding:13px 0}
-.cmd{background:var(--term);color:var(--termtext);font-family:Mono;border-radius:7px;padding:11px 14px;font-size:13px}
+.cmd{background:var(--term);color:var(--termtext);font-family:Mono;border-radius:7px;padding:11px 14px;font-size:12px}
 .ask{border:1px solid var(--waitline);border-radius:10px;overflow:hidden;background:var(--raise)}
 .askh{background:var(--waitfill);padding:10px 14px}
 .askb{padding:14px;display:flex;flex-direction:column;gap:10px}
 .field{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--control);color:var(--text2)}
 /* mac sidebar */
-.side{width:260px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:38px 8px 8px}
+.side{width:280px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:38px 8px 8px}
 .nav{padding:5px 8px;border-radius:7px;display:flex;align-items:center;gap:8px;height:30px}
 .nav.on{background:var(--sel)}
 .side .nav{height:27px;flex:none}
 .proj{padding:7px 8px 2px;font-weight:600}
 .comp{display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);margin-top:8px;padding:7px 8px 0;font-weight:600}
 .comp svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
-.comp small{margin-left:auto;font-size:12px;font-weight:400;color:var(--text2)}
+.comp small{margin-left:auto;font-size:11px;font-weight:400;color:var(--text2)}
 .phone .comp{margin-top:0;padding:9px 0 0}.team{padding:6px 8px 2px;color:var(--text2);display:flex;justify-content:space-between}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 20px;flex:none}
@@ -67,27 +64,24 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .ph{padding:4px 16px 12px;display:flex;align-items:center;gap:10px}
 .pb{flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:12px}
 .tabs{display:flex;border-top:1px solid var(--line);background:var(--side);height:82px;flex:none;padding-bottom:20px}
-.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:var(--text2)}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--text2)}
 .tabs div.on{color:var(--accent)} .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
 .badge{background:var(--waitfill);color:var(--wait);border:1px solid var(--waitline);border-radius:10px;padding:0 7px;font-size:12px;font-weight:600}
 .phone .li{min-height:56px;padding-top:7px;padding-bottom:7px}
 .pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
 .off{border-style:dashed;background:none;color:var(--text2)}
 .back{font-size:26px;width:32px;line-height:1;color:var(--accent)}
-/* sample only: monospaced app text (#<screen>-dark-mono), one px smaller than Inter, wider sidebar */
-.ui-mono body{font-family:Mono;font-size:12px}
-.ui-mono .phone{font-size:14px}
-.ui-mono h1{font-size:18px}.ui-mono h2{font-size:12px}.ui-mono .phone h1{font-size:22px}.ui-mono .phone h2{font-size:14px}
-.ui-mono .mono{font-size:1em}.ui-mono .cmd{font-size:12px}
-.ui-mono .side{width:280px}
-.ui-mono .side .nav span[style],.ui-mono .comp small{font-size:11px!important}
-.ui-mono .phone .li .dim,.ui-mono .phone .li .cut{font-size:12px!important}
-.ui-mono .tabs div{font-size:11px}
+.team{align-items:center;gap:6px;height:25px;padding-top:0;padding-bottom:0}
+.chev{width:10px;height:10px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6}
+.team small{font-size:11px;white-space:nowrap}
+.acct{padding:1px 8px 0;font-size:11px;line-height:1.5;color:var(--text2)}
+.phone .acct{padding:0;font-size:12px}
+.fold{min-height:30px}
+.pb.scroll>*{flex:none}
 </style>
 <div id="app"></div>
 <script>
-const [screen,theme,face]=(location.hash.slice(1)||'m_needs').split('-');
-if(face==='mono')document.documentElement.classList.add('ui-mono');
+const [screen,theme]=(location.hash.slice(1)||'m_needs').split('-');
 if(theme!=='light')document.documentElement.classList.add('dark');
 const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim'],gone:['gone','Unreachable','dim']};
 const mark=s=>`<i class="m ${st[s][0]}"></i>`;
@@ -96,28 +90,32 @@ const word=s=>`<span class="${st[s][2]}">${st[s][1]}</span>`;
 /* ---------- Mac ---------- */
 const monitor='<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>';
 const comp=(name,state)=>`<div class="comp">${monitor}<span>${name}</span><small>${state}</small></div>`;
-const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span><span class="${st[s][2]}" style="font-size:12px">${st[s][1]}</span></div>`;
-const side=on=>`<div class="side">
+const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span><span class="${st[s][2]}" style="font-size:11px">${st[s][1]}</span></div>`;
+const chev=open=>`<svg class="chev" viewBox="0 0 10 10"><path d="${open?'M2 3.5l3 3 3-3':'M3.5 2l3 3-3 3'}"/></svg>`;
+const team=(name,agents,open,wait)=>`<div class="team">${chev(open)}<span class="grow cut">${name}</span>${open?'':`<small>${agents} agents</small>${wait?`<span class="badge">${wait}</span>`:''}`}<span class="link">Open</span></div>`;
+/* usage is printed once per account, under the first computer that uses it */
+const acct=(who,h5,week)=>`<div class="acct"><div class="cut">${who}</div>${h5?`<div class="row"><span class="grow">5 hours ${h5}%</span><span>week ${week}%</span></div>`:''}</div>`;
+const mine='Claude sam@example.com', work='Claude sam@acme.example';
+const side=(on,o={})=>`<div class="side">
 <div class="row" style="padding:0 0 10px"><span class="btn grow">New agent or team</span></div>
-<div class="field" style="height:30px;padding:4px 10px">Search <span style="float:right">⌘K</span></div>
-<div class="nav ${on==='needs'?'on':''}" style="margin-top:10px"><b class="grow">Needs you</b><span class="badge">3</span></div>
-${comp('studio-mac','Connected')}
+<div class="field" style="height:30px;padding:5px 10px">Search <span style="float:right">⌘K</span></div>
+<div class="nav ${on==='needs'?'on':''}" style="margin-top:10px;flex:none"><b class="grow">Needs you</b><span class="badge">3</span></div>
+<div class="scroll" style="flex:1;min-height:0;overflow:hidden">
+${comp('studio-mac','Connected')}${acct(mine,71,34)}${o.all?acct('Codex sam@example.com',22,9):''}
 <div class="proj row" style="${on==='project'?'background:var(--sel);border-radius:7px;margin-top:2px;padding:4px 8px':''}">shop-web</div>
-<div class="team"><span>Checkout team</span><span>›</span></div>
-${nav('wait','lead',on)}${nav('work','builder',on)}${nav('wait','tester',on)}${nav('idle','reviewer',on)}
+${team('Checkout team',4,!o.collapsed,2)}
+${o.collapsed?'':nav('wait','lead',on)+nav('work','builder',on)+nav('wait','tester',on)+nav('idle','reviewer',on)}
 <div class="proj">mobile-app</div>
-<div class="team"><span>Release team</span><span>›</span></div>
-${nav('work','builder',on)}${nav('idle','tester',on)}
-${comp('build-box','Connected')}
+${team('Release team',2,false)}
+${comp('build-box','Connected')}${acct(mine)}
 <div class="proj">docs-site</div>
 ${nav('wait','Claude, fix links',on)}
-${comp('old-laptop','Offline')}
-<div class="row dim" style="padding:0 8px;font-size:12px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
-<div class="proj">legacy-api</div>
-${nav('gone','Codex, upgrade Node',on)}
-<div class="grow"></div>
-<div class="nav dim"><span class="grow">Claude usage, 5 hours</span>71%</div>
-<div class="nav ${on==='settings'?'on':'dim'}"><span class="grow">Settings</span></div></div>`;
+${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<div class="proj">billing-api</div>${nav('work','Claude, audit logs',on)}`
+:`${comp('old-laptop','Offline')}${acct(work)}
+<div class="row dim" style="padding:0 8px;font-size:11px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
+<div class="proj">legacy-api</div>${nav('gone','Claude, upgrade Node',on)}`}
+</div>
+<div class="nav ${on==='settings'?'on':'dim'}" style="flex:none"><span class="grow">Settings</span></div></div>`;
 
 const permission=(who,where,cmd,big,inside)=>`<div class="ask">
 <div class="askh row"><span class="grow"><b>${who} wants to run a command</b><br><span class="dim">${where}</span></span><span class="tw">2 min</span></div>
@@ -135,7 +133,23 @@ const row=(title,sub,right='',m='')=>`<div class="li">${m?mark(m):''}<span class
 const seg=(on,...x)=>`<span class="seg">${x.map(v=>`<span class="${v===on?'on':''}">${v}</span>`).join('')}</span>`;
 const link=t=>`<span class="link">${t}</span>`;
 const setRow=(name,control)=>`<div class="li" style="min-height:52px"><span class="grow">${name}</span>${control}</div>`;
+const needsMain=()=>`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
+<div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
+${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration')}${question()}
+<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
+<div class="askb"><div class="row"><span class="btn">Deny</span><span class="btn pri">Allow once</span><span class="link">See the changes</span></div></div></div></div></div>`;
 const M={
+m_accounts:()=>side('Claude, audit logs',{all:1})+`<div class="main"><div class="top">
+<div class="grow"><div class="row"><h2>Claude, audit logs</h2>${mark('work')}${word('work')}</div><div class="dim">billing-api on work-laptop</div></div>
+<span class="seg"><span class="on">Chat</span><span>Terminal</span></span><span class="btn">Hide details</span><span class="btn">More</span></div>
+<div style="flex:1;display:flex;min-height:0">
+<div class="grow" style="display:flex;flex-direction:column;padding:20px 24px;gap:14px">
+<div style="align-self:flex-end;background:var(--sel);border-radius:10px;padding:9px 13px">Check which endpoints write no audit log.</div>
+<div>I found three write endpoints without one. I am adding them now.</div>
+<div class="dim">Edited invoices.ts, 9 lines added</div>
+<div class="grow"></div><div class="field">Message Claude</div></div>
+<div style="width:320px;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px">
+<h2>Details</h2><div class="list">${row('Account','sam@acme.example<br>Claude, 5 hours 12%, week 48%')}${row('Computer','work-laptop')}${row('Folder','~/code/billing-api')}${row('Model','Opus, asks before commands')}${row('Context','31% used')}</div></div></div></div>`,
 m_project:()=>side('project')+`<div class="main"><div class="top"><div class="grow"><h2>shop-web</h2><div class="dim"><span class="mono">~/code/shop-web</span> on studio-mac</div></div><span class="btn">New here</span><span class="btn">More</span></div>
 <div class="body" style="display:flex;gap:24px">
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>Teams and agents</h2><div class="list">
@@ -155,15 +169,12 @@ m_settings:()=>side('settings')+`<div class="main"><div class="top"><h1 class="g
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Computers</h2>${link('Add computer')}</div><div class="list">
 ${row('studio-mac','Connected, this Mac',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago','<span class="btn">Retry</span>'+link('Edit'))}</div>
 <span class="dim">Notifications, SSH key and tools are set for each computer, under Edit.</span>
-<h2 style="margin-top:12px">Usage</h2><div class="list">${row('Claude, 5 hours','Resets in 2 h','71%')}${row('Claude, week','Resets Monday','34%')}</div></div>
+<h2 style="margin-top:12px">Usage</h2><div class="list">${row('sam@example.com','Claude, on studio-mac and build-box<br>5 hours 71%, resets in 2 h. Week 34%')}${row('sam@acme.example','Claude, on old-laptop<br>No reading while it is offline')}</div></div>
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>This app</h2><div class="list">
 ${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',seg('Dark','System','Light','Dark'))}${setRow('Saved chats, 12 MB of 200 MB',link('Clear'))}</div>
 <h2 style="margin-top:12px">Advanced</h2><div class="list">${setRow('Debug overlay',seg('Off','Off','On'))}</div></div></div></div>`,
-m_needs:()=>side('needs')+`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
-<div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
-${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration')}${question()}
-<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
-<div class="askb"><div class="row"><span class="btn">Deny</span><span class="btn pri">Allow once</span><span class="link">See the changes</span></div></div></div></div></div>`,
+m_needs:()=>side('needs')+needsMain(),
+m_collapsed:()=>side('needs',{collapsed:1})+needsMain(),
 
 m_agent:()=>side('lead')+`<div class="main"><div class="top">
 <div class="grow"><div class="row"><h2>lead</h2>${mark('wait')}${word('wait')}</div><div class="dim">Claude, Checkout team, shop-web on studio-mac</div></div>
@@ -215,12 +226,25 @@ const ico={needs:'<svg viewBox="0 0 24 24"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5
 agents:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>',
 set:'<svg viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>'};
 const tabs=on=>`<div class="tabs">${[['needs','Needs you'],['agents','Agents'],['set','Settings']].map(t=>`<div class="${on===t[0]?'on':''}">${ico[t[0]]}<span>${t[1]}${t[0]==='needs'?' (3)':''}</span></div>`).join('')}</div>`;
-const li=(s,n,sub,right='')=>`<div class="li">${mark(s)}<span class="grow"><b>${n}</b><br><span class="dim cut" style="display:block;font-size:13px">${word(s)}${sub?(s==='idle'?', ':'. ')+sub:''}</span></span>${right}</div>`;
-const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><span class="back">‹</span><div class="grow"><h2>lead</h2><div class="row" style="font-size:13px">${mark('wait')}${word('wait')}<span class="dim cut">shop-web</span></div></div><span class="btn" style="border:0;background:none">More</span></div>
+const li=(s,n,sub,right='')=>`<div class="li">${mark(s)}<span class="grow"><b>${n}</b><br><span class="dim cut" style="display:block;font-size:12px">${word(s)}${sub?(s==='idle'?', ':'. ')+sub:''}</span></span>${right}</div>`;
+const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><span class="back">‹</span><div class="grow"><h2>lead</h2><div class="row" style="font-size:12px">${mark('wait')}${word('wait')}<span class="dim cut">shop-web</span></div></div><span class="btn" style="border:0;background:none">More</span></div>
 <div style="padding:0 16px 10px"><span class="seg">${['Chat','Terminal','Changes'].map(x=>`<span class="${x===on?'on':''}">${x}</span>`).join('')}</span></div>`;
 
+const pteam=(name,agents,open,wait)=>`<div><div class="row fold">${chev(open)}<h2 class="grow cut">${name}</h2><span class="link">Team</span></div>${open?'':`<div class="row dim" style="font-size:12px;padding-left:18px"><span class="grow">${agents} agents</span>${wait?`<span class="badge">${wait} need you</span>`:''}</div>`}</div>`;
+const agentsList=(o={})=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb scroll" style="gap:6px">
+${comp('studio-mac','Connected')}${acct(mine,71,34)}${o.all?acct('Codex sam@example.com',22,9):''}
+${pteam('shop-web, Checkout team',4,!o.collapsed,2)}
+${o.collapsed?'':`<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}</div>`}
+${pteam('mobile-app, Release team',2,false)}
+${comp('build-box','Connected')}${acct(mine)}
+<h2>docs-site</h2><div class="list">${li('wait','Claude','Fix broken links')}</div>
+${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<h2>billing-api</h2><div class="list">${li('work','Claude','Audit logs')}</div>`
+:`${comp('old-laptop','Offline')}${acct(work)}
+<div class="row dim" style="font-size:12px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
+<h2>legacy-api</h2><div class="list">${li('gone','Claude','')}</div>`}</div>${tabs('agents')}`;
+
 const P={
-p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>shop-web</h2><div class="dim" style="font-size:13px">studio-mac</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb" style="gap:10px">
+p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>shop-web</h2><div class="dim" style="font-size:12px">studio-mac</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb" style="gap:10px">
 <h2>Teams and agents</h2><div class="list">${row('Checkout team','4 agents, 2 need you',link('Open'),'wait')}${row('Payments spike team','Stopped yesterday',link('Start again'),'stop')}</div>
 <h2>Branches</h2><div class="list">${row('<span class="mono">feat/409-retry</span>','3 changed files, checks 2 of 3',link('Show'))}${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
 <h2>Team files</h2><div class="list">${row('Release team','2 agents, not running',link('Start'))}</div>
@@ -229,26 +253,19 @@ p_settings:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Setti
 <div class="row"><h2 class="grow">Computers</h2>${link('Add')}</div><div class="list">${row('studio-mac','Connected',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago',link('Retry'))}</div>
 <h2>Agents open on</h2>${seg('Chat','Chat','Terminal')}
 <h2>Appearance</h2>${seg('Dark','System','Light','Dark')}
-<div class="list">${row('Usage','Claude 71% of 5 hours',link('Open'))}${row('Saved chats','12 MB of 200 MB',link('Clear'))}${row('Advanced','Debug tools',link('Open'))}</div></div>${tabs('set')}`,
+<div class="list">${row('Usage','2 accounts',link('Open'))}${row('Saved chats','12 MB of 200 MB',link('Clear'))}${row('Advanced','Debug tools',link('Open'))}</div></div>${tabs('set')}`,
 p_new:()=>`<div class="status"></div><div class="ph"><h1 class="grow">New</h1><span class="btn" style="border:0;background:none">Cancel</span></div><div class="pb" style="gap:16px">
 <span class="seg"><span class="on">One agent</span><span>A team</span><span>Terminal only</span></span>
 ${computers}
 <div><h2>Project folder on studio-mac</h2><div class="field row" style="margin-top:5px;color:var(--text);min-height:48px"><span class="grow mono">~/code/shop-web</span><span class="link">Change</span></div></div>
 <div><h2>What should it do?</h2><div class="field" style="margin-top:5px;height:96px">Fix the flaky checkout test</div></div>
 <div><h2 style="margin-bottom:5px">Agent</h2><span class="seg"><span class="on">Claude</span><span>Codex</span></span></div>
-<div class="row dim" style="font-size:13px"><span class="grow">Asks before commands, main branch</span><span class="link">Options</span></div>
+<div class="row dim" style="font-size:12px"><span class="grow">Asks before commands, main branch</span><span class="link">Options</span></div>
 <div class="grow"></div><span class="btn pri" style="margin-bottom:28px">Start agent</span></div>`,
 p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
-p_agents:()=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb" style="gap:7px">
-${comp('studio-mac','Connected')}
-<div class="row"><h2 class="grow">shop-web, Checkout team</h2><span class="link">Team</span></div>
-<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}</div>
-<div class="row"><h2 class="grow">mobile-app, Release team</h2><span class="link">Show</span></div>
-${comp('build-box','Connected')}
-<h2>docs-site</h2><div class="list">${li('wait','Claude','Fix broken links')}</div>
-${comp('old-laptop','Offline')}
-<div class="row dim" style="font-size:13px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
-<h2>legacy-api</h2><div class="list">${li('gone','Codex','')}</div></div>${tabs('agents')}`,
+p_agents:()=>agentsList(),
+p_collapsed:()=>agentsList({collapsed:1}),
+p_accounts:()=>agentsList({all:1}),
 p_agent:()=>agentHead('Chat')+`<div class="pb">
 <div style="align-self:flex-end;background:var(--sel);border-radius:12px;padding:9px 13px;max-width:300px">Retry the payment call when it returns 409.</div>
 <div>I added a retry with backoff and a test for it.</div><div class="dim">Ran npm test, 412 passed</div>
@@ -268,7 +285,7 @@ p_changes:()=>agentHead('Changes')+`<div class="pb"><div class="list">${[['route
 <div class="diff list" style="padding:8px 0"><div class="dim">router.ts</div><div>  const res = await send(req)</div><div class="d">- return res</div><div class="a">+ if (res.status !== 409) return res</div><div class="a">+ await sleep(2 ** n * 100)</div><div class="a">+ return retry(req, n + 1)</div></div>
 <div class="list"><div class="li"><span class="grow"><b>Pull request #42</b><br><span class="dim">2 of 3 checks passed</span></span><span class="link">Open</span></div></div>
 <span class="btn">Ask lead about these changes</span></div>`,
-p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>Checkout team</h2><div class="dim" style="font-size:13px">shop-web, running 3 h</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb">
+p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>Checkout team</h2><div class="dim" style="font-size:12px">shop-web, running 3 h</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb">
 <h2>Tasks</h2><div class="list">
 <div class="li"><span class="grow"><b>Integration tests on staging</b><br><span class="tw">Waiting for you</span><span class="dim">, lead</span></span></div>
 <div class="li"><span class="grow"><b>Refund endpoint</b><br><span class="tg">In progress</span><span class="dim">, builder</span></span></div>
@@ -280,10 +297,11 @@ p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</sp
 const app=document.getElementById('app'),mac=screen in M;
 app.className=mac?'mac':'phone';app.innerHTML=(mac?M:P)[screen]();
 /* for render.py: every text run's box, so contrast is sampled from the rendered pixels */
-Promise.all(['400 13px Inter','500 13px Inter','600 13px Inter','400 13px Mono','500 13px Mono','600 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
-for(const e of app.querySelectorAll('.m')){const b=e.getBoundingClientRect();out.push(['(status dot) '+e.className,b.x-3,b.y-3,b.width+6,b.height+6])}
+Promise.all(['400 13px Mono','500 13px Mono','600 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
+const below=(e,b)=>{const c=e.closest('.scroll');return c&&b.bottom>c.getBoundingClientRect().bottom+1};
+for(const e of app.querySelectorAll('.m')){const b=e.getBoundingClientRect();if(below(e,b))continue;out.push(['(status dot) '+e.className,b.x-3,b.y-3,b.width+6,b.height+6])}
 for(const e of app.querySelectorAll('.cut'))if(e.scrollWidth>e.clientWidth)out.push(['(cut off) '+e.textContent,0,0,0,0]);
 while(n=w.nextNode()){if(!n.textContent.trim())continue;const r=document.createRange();const t=n.textContent;r.setStart(n,t.search(/\S/));r.setEnd(n,t.trimEnd().length);
-for(const b of r.getClientRects())out.push([n.textContent.trim().slice(0,30),b.x,b.y,b.width,b.height])}
+for(const b of r.getClientRects())out.push([(below(n.parentElement,b)?'(below fold) ':'')+n.textContent.trim().slice(0,30),b.x,b.y,b.width,b.height])}
 const p=document.createElement('script');p.type='application/json';p.id='rects';p.textContent=JSON.stringify(out).replace(/</g,'\\u003c');document.body.appendChild(p)});
 </script>

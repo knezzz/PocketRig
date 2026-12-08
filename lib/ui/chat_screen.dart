@@ -678,7 +678,7 @@ class _ChatPageState extends State<ChatPage> {
           child: Row(children: [
             const StatusShape(Status.needsYou, size: 10, semantics: false),
             const SizedBox(width: 8),
-            Text('Waiting for you', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.wait)),
+            Text('Waiting for you', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.wait)),
           ]),
         ),
       if (working && _preview != null && !_inTranscript(_preview!))
@@ -689,7 +689,7 @@ class _ChatPageState extends State<ChatPage> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Text('${_decision!.startsWith('Denied') ? '✕' : (_decision!.startsWith('May have arrived') ? '?' : '✓')} $_decision',
-              style: TextStyle(fontSize: 13, color: k.muted)),
+              style: TextStyle(fontSize: kText, color: k.muted)),
         ),
     ];
 

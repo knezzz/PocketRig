@@ -94,7 +94,7 @@ class ChangesCard extends StatelessWidget {
               ? Row(children: [
                   Expanded(
                     child: Text('${rows.length} file${rows.length == 1 ? '' : 's'} changed',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                   ),
                   DeltaText('+${git.added} −${git.deleted}', size: 12),
                 ])
@@ -111,7 +111,7 @@ class ChangesCard extends StatelessWidget {
                   child: Row(children: [
                     SizedBox(width: 16, child: Text(status, style: mono(context))),
                     const SizedBox(width: 4),
-                    Expanded(child: Text(path, style: mono(context, size: 12, color: k.ink), overflow: TextOverflow.ellipsis)),
+                    Expanded(child: Text(path, style: mono(context, size: kSmall, color: k.ink), overflow: TextOverflow.ellipsis)),
                   ]),
                 ),
               ),
@@ -130,7 +130,7 @@ class PrCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final muted = TextStyle(fontSize: 12, color: k.muted, height: 1.5);
+    final muted = TextStyle(fontSize: kSmall, color: k.muted, height: 1.5);
     String cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
     final checks = pr.checksTotal == 0
         ? 'No checks'
@@ -157,7 +157,7 @@ class PrCard extends StatelessWidget {
                 child: Text('#${pr.number} ${pr.title}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 8),
               Pill(cap(pr.state), tone: statusTone(pr.state)),
@@ -201,7 +201,7 @@ Future<void> showGitSheet(BuildContext context, GitStatus git) => showModalBotto
               Text(
                 'Uncommitted changes and the pull request for ${git.branch ?? 'this branch'}. '
                 'They belong to the folder, whichever session made them.',
-                style: TextStyle(fontSize: 13, color: Tokens.of(ctx).muted),
+                style: TextStyle(fontSize: kText, color: Tokens.of(ctx).muted),
               ),
               const SizedBox(height: 8),
               if (rows.isNotEmpty)

@@ -37,9 +37,9 @@ class DetailRow extends StatelessWidget {
         child: Row(crossAxisAlignment: value == null ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           if (icon != null) ...[Icon(icon, size: 20, color: k.muted), const SizedBox(width: 12)],
           if (value == null)
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 14)))
+            Expanded(child: Text(label, style: TextStyle(fontSize: kText)))
           else ...[
-            SizedBox(width: labelWidth, child: Text(label, style: TextStyle(fontSize: 13, color: k.muted))),
+            SizedBox(width: labelWidth, child: Text(label, style: TextStyle(fontSize: kText, color: k.muted))),
             Expanded(child: value!),
           ],
           SizedBox(

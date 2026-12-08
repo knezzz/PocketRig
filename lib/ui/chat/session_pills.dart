@@ -88,7 +88,7 @@ class SessionPill extends StatelessWidget {
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, color: fg)),
+                    style: TextStyle(fontSize: kSmall, fontWeight: bold ? FontWeight.w600 : FontWeight.w500, color: fg)),
               ),
               if (added != null) ...[
                 const SizedBox(width: 6),

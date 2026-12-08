@@ -52,18 +52,8 @@ flutter:
     - host/watcher/install.sh
     # Simple Icons (CC0), rasterised; see assets/icons/README.md.
     - assets/icons/
-  # Inter and JetBrains Mono, as on the "RigPocket wireframes" boards (OFL,
-  # licenses next to the files).
+  # JetBrains Mono for all text (OFL, license next to the files).
   fonts:
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-400.ttf
-        - asset: assets/fonts/Inter-500.ttf
-          weight: 500
-        - asset: assets/fonts/Inter-600.ttf
-          weight: 600
-        - asset: assets/fonts/Inter-700.ttf
-          weight: 700
     # Glyphs JetBrains Mono lacks, drawn the same on every platform (no tofu, no colour emoji wider than a cell, braille that
     # shows only its lit dots): the terminal's fallbacks, built by tool/glyph_fonts/build_glyph_fonts.py.
     - family: PocketRig Glyphs

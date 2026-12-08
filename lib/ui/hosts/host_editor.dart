@@ -307,7 +307,7 @@ class _HostEditorState extends State<HostEditor> {
     }
 
     return Row(children: [
-      Text('Color', style: TextStyle(fontSize: 13, color: k.muted)),
+      Text('Color', style: TextStyle(fontSize: kText, color: k.muted)),
       const SizedBox(width: 8),
       Expanded(
         child: Wrap(children: [
@@ -558,7 +558,7 @@ class _HostEditorState extends State<HostEditor> {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final monoStyle = mono(context, size: 13, color: k.ink);
+    final monoStyle = mono(context, size: kText, color: k.ink);
     Widget field(String label, TextEditingController c,
             {String? hint,
             bool isMono = false,
@@ -566,7 +566,7 @@ class _HostEditorState extends State<HostEditor> {
             bool obscure = false,
             ValueChanged<String>? onChanged}) =>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(label, style: TextStyle(fontSize: 12, color: k.muted)),
+          Text(label, style: TextStyle(fontSize: kSmall, color: k.muted)),
           const SizedBox(height: 6),
           TextField(
             controller: c,
@@ -575,7 +575,7 @@ class _HostEditorState extends State<HostEditor> {
             keyboardType: type,
             obscureText: obscure,
             onChanged: onChanged ?? (_) => setState(() {}),
-            style: isMono ? monoStyle : const TextStyle(fontSize: 15),
+            style: isMono ? monoStyle : TextStyle(fontSize: kText),
             // One height for mono and sans fields, so SSH user and the port beside it match.
             decoration: InputDecoration(
                 hintText: hint,
@@ -589,7 +589,7 @@ class _HostEditorState extends State<HostEditor> {
         );
     Widget note(String text, {Color? color}) => Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(text, style: TextStyle(fontSize: 12, color: color ?? k.muted, height: 1.4)),
+          child: Text(text, style: TextStyle(fontSize: kSmall, color: color ?? k.muted, height: 1.4)),
         );
     const gap = SizedBox(height: 18);
     final summary =
@@ -612,7 +612,7 @@ class _HostEditorState extends State<HostEditor> {
               child: Row(children: [
                 StatusShape(headStatus, size: 8, semantics: false),
                 const SizedBox(width: 6),
-                Flexible(child: Text(headLine, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted))),
+                Flexible(child: Text(headLine, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
               ]),
             ),
           ),
@@ -701,8 +701,8 @@ class _HostEditorState extends State<HostEditor> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(summary ?? (_key.text.trim().isEmpty ? 'No key yet' : 'Key not readable'),
-                          style: mono(context, size: 12, color: summary == null ? k.muted : k.ink)),
-                      if (summary != null) Text('Stored in the phone\'s keychain', style: TextStyle(fontSize: 12, color: k.muted)),
+                          style: mono(context, size: kSmall, color: summary == null ? k.muted : k.ink)),
+                      if (summary != null) Text('Stored in the phone\'s keychain', style: TextStyle(fontSize: kSmall, color: k.muted)),
                     ]),
                   ),
                   if (pub != null)
@@ -826,13 +826,13 @@ class _HostEditorState extends State<HostEditor> {
                   child: Semantics(
                     liveRegion: true,
                     child: SelectableText('${_setupResult!.$1 ? '✓' : '✕'} ${_setupResult!.$2}',
-                        style: TextStyle(fontSize: 13, color: _setupResult!.$1 ? k.added : k.removed)),
+                        style: TextStyle(fontSize: kText, color: _setupResult!.$1 ? k.added : k.removed)),
                   ),
                 ),
               if (_status != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Semantics(liveRegion: true, child: SelectableText(_status!, style: const TextStyle(fontSize: 13))),
+                  child: Semantics(liveRegion: true, child: SelectableText(_status!, style: TextStyle(fontSize: kText))),
                 ),
               if (widget.host != null) ...[
                 const SizedBox(height: 24),
@@ -869,12 +869,12 @@ class _HostEditorState extends State<HostEditor> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('The host presented a different SSH key', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          Text('Pinned: $_pinFingerprint\nNow:    ${_changedKey!.$2}', style: mono(context, size: 12, color: k.ink)),
+          Text('Pinned: $_pinFingerprint\nNow:    ${_changedKey!.$2}', style: mono(context, size: kSmall, color: k.ink)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
               'Expected after reinstalling the OS or regenerating host keys. Otherwise someone may be '
               'impersonating the host. Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it.',
-              style: TextStyle(fontSize: 13)),
+              style: TextStyle(fontSize: kText)),
           const SizedBox(height: 8),
           OutlinedButton(
             style: OutlinedButton.styleFrom(foregroundColor: k.removed, side: BorderSide(color: k.removed)),

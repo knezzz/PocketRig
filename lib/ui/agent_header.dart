@@ -66,7 +66,7 @@ class AgentHeader extends StatelessWidget {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [subtitle, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: limitColor(k)))]);
+            children: [subtitle, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))]);
     final worktree = worktreeName(s?.cwd);
     final chip = branch == null
         ? null
@@ -94,7 +94,7 @@ class AgentHeader extends StatelessWidget {
             ]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: k.muted));
+            style: TextStyle(fontSize: kSmall, color: k.muted));
     return Material(
       color: k.ground,
       child: Container(

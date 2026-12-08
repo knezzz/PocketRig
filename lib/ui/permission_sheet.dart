@@ -62,7 +62,7 @@ Future<void> showPermissionSheet(BuildContext context, Seat seat) async {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
                   child: Text('How often ${seat.logicalId} stops to ask you',
-                      style: TextStyle(fontSize: 13, color: k.muted)),
+                      style: TextStyle(fontSize: kText, color: k.muted)),
                 ),
                 for (final m in modes)
                   OptionRow(
@@ -92,7 +92,7 @@ Future<void> showPermissionSheet(BuildContext context, Seat seat) async {
                       'Relaunch starts a new conversation in the new mode.',
                       if (!seat.isClaude) 'Codex seats offer Ask and Bypass only.',
                     ].join(' '),
-                    style: TextStyle(fontSize: 12, color: k.muted, height: 1.4),
+                    style: TextStyle(fontSize: kSmall, color: k.muted, height: 1.4),
                   ),
                 ),
                 Padding(

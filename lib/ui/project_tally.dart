@@ -144,8 +144,8 @@ class RigCountLine extends StatelessWidget {
         if (t.up > 0)
           StatusTally(t.counts)
         else
-          Text('no agents running', style: TextStyle(fontSize: 12, color: k.muted)),
-        if (ago && at != null) Text(agoPhrase(at), style: TextStyle(fontSize: 12, color: k.faint)),
+          Text('no agents running', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        if (ago && at != null) Text(agoPhrase(at), style: TextStyle(fontSize: kSmall, color: k.faint)),
       ]),
     );
   }
@@ -159,5 +159,5 @@ class RigName extends StatelessWidget {
   Widget build(BuildContext context) => Text(name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: mono(context, size: 13, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
+      style: mono(context, size: kText, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
 }

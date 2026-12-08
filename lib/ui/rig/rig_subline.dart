@@ -59,7 +59,7 @@ class _RigSubLineState extends State<RigSubLine> {
     // Agents that are up, as the Rigs home tally and the tiles count them, so the line reads the same in every view.
     final agents = widget.seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     final renamed = host?.rigNames[widget.rig.name] != null;
-    final muted = mono(context, size: 12, color: k.muted);
+    final muted = mono(context, size: kSmall, color: k.muted);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
       child: ValueListenableBuilder<GitStatus?>(
@@ -88,7 +88,7 @@ class _GitGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final muted = mono(context, size: 12, color: k.muted);
+    final muted = mono(context, size: kSmall, color: k.muted);
     final pr = git.pr;
     final ahead = git.upstream != null && git.ahead + git.behind > 0
         ? [if (git.ahead > 0) '↑${git.ahead}', if (git.behind > 0) '↓${git.behind}'].join(' ')
@@ -107,12 +107,12 @@ class _GitGroup extends StatelessWidget {
                 decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(git.branch!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink)),
+                  child: Text(git.branch!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.ink)),
                 ),
               ),
             ),
             if (ahead != null) ...[const SizedBox(width: 10), Text(ahead, style: muted)],
-            if (git.changedFiles > 0) ...[const SizedBox(width: 10), Text('${git.changedFiles} changed', style: mono(context, size: 12, color: k.ink))],
+            if (git.changedFiles > 0) ...[const SizedBox(width: 10), Text('${git.changedFiles} changed', style: mono(context, size: kSmall, color: k.ink))],
           ]),
         ),
       ),
@@ -145,16 +145,16 @@ class _PrLink extends StatelessWidget {
         borderRadius: BorderRadius.circular(kRadius),
         onTap: url == null ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('PR #${pr.number}', style: mono(context, size: 12, color: k.ink)),
+          Text('PR #${pr.number}', style: mono(context, size: kSmall, color: k.ink)),
           const SizedBox(width: 6),
-          Text(state, style: mono(context, size: 12, color: open ? k.ink : k.muted)),
+          Text(state, style: mono(context, size: kSmall, color: open ? k.ink : k.muted)),
           const SizedBox(width: 4),
           Icon(Icons.north_east, size: 11, color: k.muted),
           if (showChecks) ...[
             const SizedBox(width: 6),
             DecoratedBox(decoration: BoxDecoration(color: dot, shape: BoxShape.circle), child: const SizedBox(width: 7, height: 7)),
             const SizedBox(width: 5),
-            Text(checks, style: mono(context, size: 12, color: failing ? k.removed : k.muted)),
+            Text(checks, style: mono(context, size: kSmall, color: failing ? k.removed : k.muted)),
           ],
         ]),
       ),

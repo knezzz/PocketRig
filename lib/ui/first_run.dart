@@ -117,7 +117,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
                 autocorrect: false,
                 enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                style: mono(context, size: 13, color: k.ink),
+                style: mono(context, size: kText, color: k.ink),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _continue(),
                 decoration: const InputDecoration(hintText: 'homelab.tail1234.ts.net', labelText: 'Host address'),
@@ -156,7 +156,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       if (blocked != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(blocked, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: k.muted)),
+          child: Text(blocked, textAlign: TextAlign.center, style: TextStyle(fontSize: kSmall, color: k.muted)),
         ),
       const SizedBox(height: 4),
       TextButton(onPressed: _howToDaemon, child: const Text('How to start the OpenRig daemon')),
@@ -183,7 +183,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
           child: OutlinedButton.icon(onPressed: _makeKey, icon: const Icon(Icons.key, size: 16), label: const Text('Make a key')),
         )
       else ...[
-        Text('Add this line to ~/.ssh/authorized_keys on the computer:', style: TextStyle(fontSize: 12, color: k.muted)),
+        Text('Add this line to ~/.ssh/authorized_keys on the computer:', style: TextStyle(fontSize: kSmall, color: k.muted)),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
@@ -231,7 +231,7 @@ class _Step extends StatelessWidget {
         border: Border.all(color: done ? k.added : (current ? k.ink : k.border), width: 1.5),
       ),
       child: Text(done ? '✓' : '$n',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: done ? k.added : (current ? k.onInk : k.muted))),
+          style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w700, color: done ? k.added : (current ? k.onInk : k.muted))),
     );
     return Semantics(
       container: true,
@@ -245,9 +245,9 @@ class _Step extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SizedBox(height: 3),
               Text(title,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: state == _StepState.later ? k.muted : k.ink)),
+                  style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state == _StepState.later ? k.muted : k.ink)),
               const SizedBox(height: 2),
-              Text(hint, style: TextStyle(fontSize: 12, color: done ? k.added : k.muted, height: 1.4)),
+              Text(hint, style: TextStyle(fontSize: kSmall, color: done ? k.added : k.muted, height: 1.4)),
               if (child != null) ...[const SizedBox(height: 10), child!],
             ]),
           ),

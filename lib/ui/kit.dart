@@ -341,18 +341,18 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final k = Tokens.of(context);
-    // One size for every label: the largest that lets the widest fit its segment (13 when they all do).
-    var size = 13.0;
+    // One size for every label: the largest that lets the widest fit its segment (the text size when they all do).
+    var size = kText;
     if (!compact && box.maxWidth.isFinite) {
       final room = (box.maxWidth - 6) / values.length - 8;
       for (final l in labels) {
         final w = (TextPainter(
-          text: TextSpan(text: l, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          text: TextSpan(text: l, style: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600)),
           maxLines: 1,
           textDirection: TextDirection.ltr,
         )..layout())
             .width;
-        if (w > room) size = size < 13 * room / w ? size : 13 * room / w;
+        if (w > room) size = size < kText * room / w ? size : kText * room / w;
       }
     }
     final items = [
@@ -552,7 +552,7 @@ class KillBar extends StatelessWidget {
                 if (p != null && p.$3 == null && primaryNote != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(primaryNote!, style: TextStyle(fontSize: 12, color: k.muted)),
+                    child: Text(primaryNote!, style: TextStyle(fontSize: kSmall, color: k.muted)),
                   ),
                 Row(children: [
                   if (p != null)
@@ -779,7 +779,7 @@ class NavRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: labelStyle ??
                                       TextStyle(
-                                          fontSize: 13,
+                                          fontSize: kText,
                                           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                           color: dimmed ? k.muted : k.ink)),
                         ),
@@ -934,7 +934,7 @@ class PillButton extends StatelessWidget {
     final k = Tokens.of(context);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
     const pad = EdgeInsets.symmetric(horizontal: 14);
-    final text = Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600));
+    final text = Text(label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600));
     return filled
         ? FilledButton(
             onPressed: onPressed,
@@ -1313,7 +1313,7 @@ class AgentRow extends StatelessWidget {
                             ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 14, color: k.ink),
+                            style: TextStyle(fontSize: kText, color: k.ink),
                           ),
                         ),
                         if (kind != StatusKind.shell && !noIcon && !(task?.startsWith(status.label) ?? false)) ...[const SizedBox(width: 8), StatusWord(status)],
@@ -1325,7 +1325,7 @@ class AgentRow extends StatelessWidget {
                     Text(task!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: taskColor ?? (needsYou ? k.ink : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : k.muted))),
                 ]),
               ),
             ),
@@ -1579,7 +1579,7 @@ class SeatTabs extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(s.logicalId,
                             style: TextStyle(
-                                fontSize: 13,
+                                fontSize: kText,
                                 fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                                 color: on ? k.onInk : k.ink)),
                       ]),
@@ -1650,7 +1650,7 @@ class _InputSheetState extends State<_InputSheet> {
               autocorrect: !widget.code,
               enableSuggestions: !widget.code,
               textCapitalization: widget.caps,
-              style: widget.code ? const TextStyle(fontFamily: fontMono, fontSize: 13) : null,
+              style: widget.code ? TextStyle(fontFamily: fontMono, fontSize: kText) : null,
               decoration: InputDecoration(hintText: widget.hint, helperText: widget.helper, helperMaxLines: 2),
               onSubmitted: widget.lines > 1 ? null : (v) => Navigator.pop(context, v),
             ),

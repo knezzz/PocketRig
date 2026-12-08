@@ -97,7 +97,7 @@ class CodeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = TextStyle(fontFamily: fontMono, fontSize: 12.5, height: 1.35, color: k.ink);
+    final base = TextStyle(fontFamily: fontMono, fontSize: kSmall, height: 1.35, color: k.ink);
     final span = highlightSpan(code, language, base, dark: dark);
     return Container(
       width: double.infinity,

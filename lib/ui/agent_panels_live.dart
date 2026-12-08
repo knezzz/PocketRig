@@ -40,7 +40,7 @@ class SubagentsList extends StatelessWidget {
     if (subagents.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(12),
-        child: Text('No subagents running', style: TextStyle(fontSize: 12, color: k.muted)),
+        child: Text('No subagents running', style: TextStyle(fontSize: kSmall, color: k.muted)),
       );
     }
     return Column(children: [
@@ -72,7 +72,7 @@ class ShellsList extends StatelessWidget {
     final k = Tokens.of(context);
     final session = seat.sessionName;
     if (session == null) {
-      return Padding(padding: padding, child: Text('No session to list shells for', style: TextStyle(fontSize: 12, color: k.muted)));
+      return Padding(padding: padding, child: Text('No session to list shells for', style: TextStyle(fontSize: kSmall, color: k.muted)));
     }
     return Padding(
       padding: padding,

@@ -90,9 +90,9 @@ class CheckRow extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(text, style: const TextStyle(fontSize: 14)),
+                Text(text, style: TextStyle(fontSize: kText)),
                 if (detail != null && detail!.isNotEmpty && detail != '—')
-                  Text(detail!, style: TextStyle(fontSize: 12, color: bad ? k.removed : k.muted)),
+                  Text(detail!, style: TextStyle(fontSize: kSmall, color: bad ? k.removed : k.muted)),
               ]),
             ),
           ]),
@@ -108,9 +108,9 @@ class CheckRow extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(text, style: const TextStyle(fontSize: 14)),
+                  Text(text, style: TextStyle(fontSize: kText)),
                   if (detail != null && detail!.isNotEmpty)
-                    Text(detail!, style: TextStyle(fontSize: 12, color: bad ? k.removed : k.muted)),
+                    Text(detail!, style: TextStyle(fontSize: kSmall, color: bad ? k.removed : k.muted)),
                 ]),
               ),
             ]),
@@ -132,7 +132,7 @@ class CheckRow extends StatelessWidget {
                     if (note != null) TextSpan(text: ' · $note', style: TextStyle(color: k.removed)),
                   ]),
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: kText,
                       // A blocked step reads red in words, not only in its small icon.
                       color: bad ? k.removed : (struck ? k.muted : k.ink),
                       decoration: struck ? TextDecoration.lineThrough : null),

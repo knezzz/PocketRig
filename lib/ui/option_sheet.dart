@@ -39,8 +39,8 @@ class OptionSheet<T> extends StatelessWidget {
                 onTap: () => Navigator.pop(context, wrap ? (value,) : value),
                 trailing: value == current ? Icon(Icons.check, size: 20, color: k.ink) : null,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  if (hint != null) Text(hint, style: TextStyle(fontSize: 12, color: k.muted)),
+                  Text(label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+                  if (hint != null) Text(hint, style: TextStyle(fontSize: kSmall, color: k.muted)),
                 ]),
               ),
             ),

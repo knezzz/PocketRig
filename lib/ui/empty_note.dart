@@ -13,9 +13,9 @@ class EmptyNote extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(headline, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(headline, textAlign: TextAlign.center, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Tokens.of(context).muted)),
+            Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: kText, color: Tokens.of(context).muted)),
           ]),
         ),
       );

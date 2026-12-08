@@ -77,7 +77,7 @@ class _HostsScreenState extends State<HostsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text('Disabled hosts are not polled and their rigs are hidden from Rigs.',
-                  style: TextStyle(fontSize: 12, color: Tokens.of(context).muted)),
+                  style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
             ),
           // On a wide window the usage lives in the sidebar and on the Rigs home; here it is the narrow layout's only place.
           if (!wide) const _UsageSection(),
@@ -154,8 +154,8 @@ class _SettingRow extends StatelessWidget {
       arrow: trailing == null,
       trailing: trailing,
       child: Row(children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
-        if (value != null) Text(value!, style: TextStyle(fontSize: 13, color: k.muted)),
+        Expanded(child: Text(label, style: TextStyle(fontSize: kText))),
+        if (value != null) Text(value!, style: TextStyle(fontSize: kText, color: k.muted)),
       ]),
     );
   }

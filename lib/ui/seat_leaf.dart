@@ -107,7 +107,7 @@ class _Leaf extends StatelessWidget {
                     child: Text(title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: readOnly ? k.muted : k.ink)),
+                        style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: readOnly ? k.muted : k.ink)),
                   ),
                   if (branch != null) ...[const SizedBox(width: 6), Flexible(child: WorktreeChip(branch!))],
                 ]),
@@ -149,7 +149,7 @@ class _Leaf extends StatelessWidget {
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: k.muted))
+                  style: TextStyle(fontSize: kSmall, color: k.muted))
             else
             Text.rich(
                 TextSpan(children: [
@@ -160,7 +160,7 @@ class _Leaf extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: kSmall,
                     color: status.textColor(k))),
           ]),
           // The graph node's bar, in the row's bottom padding so the row keeps its height.

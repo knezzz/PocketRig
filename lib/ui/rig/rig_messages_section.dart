@@ -112,7 +112,7 @@ class _RigMessagesSectionState extends State<RigMessagesSection> with Polling {
       else if (messages.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
-          child: Text(empty, style: TextStyle(fontSize: 13, color: k.muted)),
+          child: Text(empty, style: TextStyle(fontSize: kText, color: k.muted)),
         )
       else ...[
         BorderedList(children: [
@@ -126,9 +126,9 @@ class _RigMessagesSectionState extends State<RigMessagesSection> with Polling {
                     child: Text(_route(m),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: mono(context, size: 12, color: k.ink).copyWith(fontWeight: FontWeight.w600)),
+                        style: mono(context, size: kSmall, color: k.ink).copyWith(fontWeight: FontWeight.w600)),
                   ),
-                  if (m.at case final at?) Text(agoPhrase(at), style: TextStyle(fontSize: 12, color: k.faint)),
+                  if (m.at case final at?) Text(agoPhrase(at), style: TextStyle(fontSize: kSmall, color: k.faint)),
                 ]),
                 const SizedBox(height: 4),
                 Text(m.body,

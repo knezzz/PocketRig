@@ -138,10 +138,10 @@ class _Message extends StatelessWidget {
               if (m.topic != null) TextSpan(text: '  #${m.topic}'),
               if (m.at != null) TextSpan(text: '  ·  ${ago(m.at)}'),
             ]),
-            style: TextStyle(fontSize: 12, color: k.muted),
+            style: TextStyle(fontSize: kSmall, color: k.muted),
           ),
         ),
-        Panel(child: SelectableText(m.body, style: TextStyle(fontSize: 14, height: 1.4, color: k.ink))),
+        Panel(child: SelectableText(m.body, style: TextStyle(fontSize: kText, height: 1.4, color: k.ink))),
       ]),
     );
   }
@@ -298,7 +298,7 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
               if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 12)),
               if (jobs == null && _error == null) const LinearProgressIndicator(),
               if (jobs != null && jobs.isEmpty)
-                Text('No reminders for this rig\'s seats.', style: TextStyle(color: k.muted, fontSize: 13)),
+                Text('No reminders for this rig\'s seats.', style: TextStyle(color: k.muted, fontSize: kText)),
               if (jobs != null && jobs.isNotEmpty)
                 BorderedList(children: [
                   for (final j in jobs)

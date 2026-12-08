@@ -332,7 +332,7 @@ class _RecentScreenState extends State<RecentScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
                 child: Row(children: [
-                  Text('Inbox · $waiting', style: mono(context, size: 12, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
+                  Text('Inbox · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
                 ]),
@@ -449,8 +449,8 @@ class _RecentScreenState extends State<RecentScreen> {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             foregroundColor: k.ink,
-            textStyle: const TextStyle(
-                fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
+            textStyle: TextStyle(
+                fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
           child: Text(label),
         );
     return Padding(
@@ -462,16 +462,16 @@ class _RecentScreenState extends State<RecentScreen> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: role ?? 'A seat', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                TextSpan(text: role ?? 'A seat', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
                 TextSpan(
-                    text: '  $wants', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: k.muted)),
+                    text: '  $wants', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.muted)),
               ])),
             ),
             if (i.at != null) Text(ago(i.at), style: mono(context, size: 11, color: k.muted)),
           ]),
-          if (where.isNotEmpty) Text(where, style: TextStyle(fontSize: 12, color: k.muted)),
+          if (where.isNotEmpty) Text(where, style: TextStyle(fontSize: kSmall, color: k.muted)),
           const SizedBox(height: 10),
-          Text(i.summary, style: const TextStyle(fontSize: 14, height: 1.45)),
+          Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
           const SizedBox(height: 4),
           if (target case (final rig, final seat))
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [

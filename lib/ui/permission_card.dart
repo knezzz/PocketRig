@@ -24,7 +24,7 @@ class PermissionCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final style = mono12 ? mono(context, size: 12, color: k.termFg) : TextStyle(fontSize: 14, height: 1.4, color: k.termFg);
+    final style = mono12 ? mono(context, size: kCode, color: k.termFg) : TextStyle(fontSize: kText, height: 1.4, color: k.termFg);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -92,7 +92,7 @@ class PermissionCard extends StatelessWidget {
               Expanded(
                 child: Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: wants, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    TextSpan(text: wants, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                     if (ask.tool != null && ask.tool != 'Bash')
                       TextSpan(text: '  ${ask.tool!}', style: mono(context, size: 11, color: k.muted)),
                   ]),
@@ -110,7 +110,7 @@ class PermissionCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(note!,
-                      style: TextStyle(fontSize: 12, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
               PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
               SizedBox(height: compact ? 8 : 12),

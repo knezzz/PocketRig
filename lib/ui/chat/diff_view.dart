@@ -94,7 +94,7 @@ class _DiffScreenState extends State<DiffScreen> {
                     itemBuilder: (_, i) => i == lines.length
                         ? Padding(
                             padding: const EdgeInsets.all(12),
-                            child: Text('Diff too long, the rest is cut off.', style: TextStyle(fontSize: 12, color: k.muted)),
+                            child: Text('Diff too long, the rest is cut off.', style: TextStyle(fontSize: kSmall, color: k.muted)),
                           )
                         : _Line(lines[i]),
                   );
@@ -103,7 +103,7 @@ class _DiffScreenState extends State<DiffScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(children: [
-            Flexible(child: Text(widget.path, style: mono(context, size: 12, color: k.ink), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(widget.path, style: mono(context, size: kSmall, color: k.ink), maxLines: 1, overflow: TextOverflow.ellipsis)),
             if (lines != null && lines.isNotEmpty) ...[const SizedBox(width: 8), DeltaText(_counts(lines), size: 11)],
           ]),
         ),
@@ -193,7 +193,7 @@ class _Line extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(bar == null ? 12 : 10, 1, 12, 1),
       // No ligatures: a diff should show the characters that are in the file.
       child: Text(text,
-          style: mono(context, size: 11.5, color: fg)
+          style: mono(context, size: kCode, color: fg)
               .copyWith(fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')])),
     );
   }

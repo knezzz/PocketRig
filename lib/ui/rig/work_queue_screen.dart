@@ -56,7 +56,7 @@ class QueueRow extends StatelessWidget {
         Text(q.summary.isEmpty ? q.id : q.summary,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3)),
+            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3)),
         Text.rich(
           TextSpan(children: [
             TextSpan(
@@ -77,7 +77,7 @@ class QueueRow extends StatelessWidget {
           ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: k.muted),
+          style: TextStyle(fontSize: kSmall, color: k.muted),
         ),
       ]),
     );
@@ -193,7 +193,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                     widthFactor: 1,
                     child: Text(label,
                         style: TextStyle(
-                            fontSize: 13,
+                            fontSize: kText,
                             fontWeight: _filter == f ? FontWeight.w600 : FontWeight.w400,
                             color: _filter == f ? k.ink : k.muted)),
                   ),

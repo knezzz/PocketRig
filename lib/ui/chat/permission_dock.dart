@@ -76,7 +76,7 @@ class PermissionDock extends StatelessWidget {
         if (keys)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(permissionKeysHint, textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: k.muted)),
+            child: Text(permissionKeysHint, textAlign: TextAlign.end, style: TextStyle(fontSize: kSmall, color: k.muted)),
           ),
       ]),
     );

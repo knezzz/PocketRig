@@ -99,13 +99,13 @@ class _MermaidViewState extends State<MermaidView> {
       padding: const EdgeInsets.fromLTRB(13, 5, 13, 13),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Diagram · mermaid', style: TextStyle(fontSize: 12, color: k.muted))),
+          Expanded(child: Text('Diagram · mermaid', style: TextStyle(fontSize: kSmall, color: k.muted))),
           TextButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               fullscreenDialog: true,
               builder: (_) => MermaidFullScreen(widget.source),
             )),
-            style: TextButton.styleFrom(textStyle: const TextStyle(fontFamily: fontSans, fontSize: 12, decoration: TextDecoration.underline)),
+            style: TextButton.styleFrom(textStyle: TextStyle(fontFamily: fontMono, fontSize: kSmall, decoration: TextDecoration.underline)),
             child: const Text('Full screen'),
           ),
         ]),

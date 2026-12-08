@@ -17,7 +17,7 @@ class SwitchRow extends StatelessWidget {
         contentPadding: inset ? null : EdgeInsets.zero,
         value: value,
         onChanged: onChanged,
-        title: Text(title, style: const TextStyle(fontSize: 15)),
-        subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(fontSize: 12, color: Tokens.of(context).muted)),
+        title: Text(title, style: TextStyle(fontSize: kText)),
+        subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
       );
 }

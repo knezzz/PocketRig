@@ -30,13 +30,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
-  testWidgets('the popup: 28dp rows, 220dp wide, no subtitles, a separator between groups, the red action last', (tester) async {
+  testWidgets('the popup: 28dp rows, 260dp wide, no subtitles, a separator between groups, the red action last', (tester) async {
     await open(tester);
     expect(find.text('a subtitle the popup drops'), findsNothing);
     final chat = tester.getRect(find.widgetWithText(MenuItemButton, 'Open chat'));
     expect(chat.height, 28);
     final widths = [for (final e in find.ancestor(of: find.text('Open chat'), matching: find.byType(Material)).evaluate()) (e.renderObject as RenderBox).size.width];
-    expect(widths.where((w) => w < 400).reduce((a, b) => a > b ? a : b), 220, reason: 'the popup is 220 wide (a 4dp padding and the border inside)');
+    expect(widths.where((w) => w < 400).reduce((a, b) => a > b ? a : b), 260, reason: 'the popup is 260 wide (a 4dp padding and the border inside)');
     expect(find.byType(Divider), findsNWidgets(2), reason: 'one at the break, one before the destructive action');
     final order = ['Open chat', 'Rename', 'Disabled one', 'Kill…'].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
     expect(order, [...order]..sort(), reason: 'in order, the destructive action last');

@@ -87,6 +87,7 @@ void main() {
     // Under the Needs you cards.
     await tester.scrollUntilVisible(find.text('Problems · 1'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Problems · 1'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text("Couldn't stop conveyor"), 100, scrollable: find.byType(Scrollable).first);
     expect(find.text("Couldn't stop conveyor"), findsOneWidget, reason: 'the Inbox row, not the toast');
     expect(find.text('Saved'), findsNothing, reason: 'done toasts stay out of the Inbox');
     final row = find.ancestor(of: find.text("Couldn't stop conveyor"), matching: find.byType(RowTile));

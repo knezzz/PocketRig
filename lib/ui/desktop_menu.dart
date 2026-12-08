@@ -43,7 +43,7 @@ void trackMenuAnchor() {
   });
 }
 
-const _menuWidth = 220.0;
+const _menuWidth = 260.0;
 
 /// The hovered or arrow-focused row: the ink laid over the menu's own ground, so it reads in both themes (the plain fill
 /// token is almost the dark menu's ground).
@@ -148,12 +148,12 @@ class _MenuHostState extends State<_MenuHost> {
       onPressed: run,
       leadingIcon: Icon(icon, size: 16),
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(212, 28)),
+        minimumSize: const WidgetStatePropertyAll(Size(_menuWidth - 8, 28)),
         maximumSize: const WidgetStatePropertyAll(Size(420, 28)),
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w400)),
+        textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w400)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(3))),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),
         iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),
@@ -201,7 +201,7 @@ class _MenuHostState extends State<_MenuHost> {
         elevation: const WidgetStatePropertyAll(8),
         shadowColor: const WidgetStatePropertyAll(Colors.black54),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-        minimumSize: const WidgetStatePropertyAll(Size(220, 0)),
+        minimumSize: const WidgetStatePropertyAll(Size(_menuWidth, 0)),
         side: WidgetStatePropertyAll(BorderSide(color: k.border)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius))),
       ),

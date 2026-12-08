@@ -44,7 +44,7 @@ class RigChatMessage extends StatelessWidget {
                   text: name(item.destinationSession), style: TextStyle(color: k.ink, fontWeight: FontWeight.w600)),
               if (age != null) TextSpan(text: '  ·  ${ago(age)}'),
             ]),
-            style: TextStyle(fontSize: 12, color: k.muted),
+            style: TextStyle(fontSize: kSmall, color: k.muted),
           ),
         ),
         Panel(
@@ -54,12 +54,12 @@ class RigChatMessage extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child:
-                    Text(item.summary, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.35)),
+                    Text(item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.35)),
               ),
             Text(text,
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, height: 1.4, color: k.ink)),
+                style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
             const SizedBox(height: 8),
             Row(children: [
               Pill(item.state.replaceAll('-', ' '), tone: statusTone(item.state)),
@@ -67,7 +67,7 @@ class RigChatMessage extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(item.closureReason!.replaceAll('_', ' '),
-                      overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted)),
+                      overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
                 ),
               ],
             ]),
@@ -158,15 +158,15 @@ class _HandoffDetailState extends State<HandoffDetail> {
               OutlinedButton(onPressed: o.open, style: compactAction, child: Text(o.label)),
           ]),
           Text([if (i.created != null) ago(i.created), i.state, if (i.priority != null) i.priority!].join(' · '),
-              style: TextStyle(fontSize: 12, color: k.muted)),
+              style: TextStyle(fontSize: kSmall, color: k.muted)),
           if (widget.actions case final a?) Padding(padding: const EdgeInsets.only(top: 10), child: a),
           const SizedBox(height: 12),
           if (i.summary.isNotEmpty && i.body.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(i.summary, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              child: Text(i.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             ),
-          SelectableText(i.body.isNotEmpty ? i.body : i.summary, style: const TextStyle(fontSize: 14, height: 1.45)),
+          SelectableText(i.body.isNotEmpty ? i.body : i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
           const SizedBox(height: 20),
           const SectionLabel('History · newest first'),
           if (_error != null) ErrorBanner(_error!, color: k.removed),
@@ -175,7 +175,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 40, child: Text(ago(t.at), style: mono(context, size: 12))),
+                SizedBox(width: 40, child: Text(ago(t.at), style: mono(context, size: kSmall))),
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [
@@ -183,7 +183,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
                       TextSpan(text: '→ ${t.state}'),
                       if (t.note != null) TextSpan(text: '\n${t.note}', style: TextStyle(color: k.muted)),
                     ]),
-                    style: const TextStyle(fontSize: 13, height: 1.4),
+                    style: TextStyle(fontSize: kText, height: 1.4),
                   ),
                 ),
               ]),

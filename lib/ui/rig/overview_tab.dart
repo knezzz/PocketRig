@@ -162,7 +162,7 @@ class RigBody extends StatelessWidget {
     List<Widget> workSection({int? take}) => [
           SectionLabel('Work · ${open.length} open', trailing: _Link('Queue & handoffs', onWork)),
           if (open.isEmpty)
-            Panel(child: Text('Nothing queued.', style: TextStyle(color: k.muted, fontSize: 13)))
+            Panel(child: Text('Nothing queued.', style: TextStyle(color: k.muted, fontSize: kText)))
           else
             BorderedList(children: [for (final q in take == null ? open : open.take(take)) QueueRow(q)]),
         ];
@@ -171,7 +171,7 @@ class RigBody extends StatelessWidget {
       Panel(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(children: [
-          Text('${compactCount(tokensIn + tokensOut)} tokens', style: mono(context, size: 13, color: k.ink)),
+          Text('${compactCount(tokensIn + tokensOut)} tokens', style: mono(context, size: kText, color: k.ink)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -181,7 +181,7 @@ class RigBody extends StatelessWidget {
                 if (cost > 0) '~\$${cost.toStringAsFixed(2)}',
               ].join(' · '),
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 13, color: k.muted),
+              style: TextStyle(fontSize: kText, color: k.muted),
             ),
           ),
         ]),
@@ -191,14 +191,14 @@ class RigBody extends StatelessWidget {
       if (stopped) ...[
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('This rig is stopped', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text('This rig is stopped', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             // The one Restore rig button is the green bar under the page.
             Text(
                 rig.latestSnapshot == null
                     ? 'Restore rig starts its seats again from its latest snapshot.'
                     : 'Restore rig starts its seats again from the snapshot of ${rig.latestSnapshot}.',
-                style: TextStyle(fontSize: 13, color: k.muted)),
+                style: TextStyle(fontSize: kText, color: k.muted)),
           ]),
         ),
         const SizedBox(height: 16),
@@ -262,7 +262,7 @@ class RigBody extends StatelessWidget {
       // A wide pane: the changed files at the left (with the branch and PR above them), the chosen file's diff beside them.
       RigPart.code when wide => _CodePanes(rig: rig, git: git, error: gitError, loading: gitLoading, onTap: onGit, onRefresh: onRefresh),
       RigPart.code => scroll([
-          Text(OverviewTab.snapshotLine(rig), style: TextStyle(fontSize: 12, color: k.muted)),
+          Text(OverviewTab.snapshotLine(rig), style: TextStyle(fontSize: kSmall, color: k.muted)),
           const SizedBox(height: 12),
           const SectionLabel('Code'),
           _CodeCard(git: git, error: gitError, loading: gitLoading, onTap: onGit),
@@ -286,8 +286,8 @@ class _Link extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           foregroundColor: Tokens.of(context).ink,
-          textStyle: const TextStyle(
-              fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
+          textStyle: TextStyle(
+              fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
         child: Text(label),
       );
 }
@@ -314,7 +314,7 @@ class _ActivityState extends State<_Activity> {
               ? _Link(_all ? 'Show less' : 'Show all ${events.length}', () => setState(() => _all = !_all))
               : null),
       if (events.isEmpty)
-        Panel(child: Text('No events yet.', style: TextStyle(color: k.muted, fontSize: 13)))
+        Panel(child: Text('No events yet.', style: TextStyle(color: k.muted, fontSize: kText)))
       else
         BorderedList(children: [
           for (final e in _all ? events : events.take(3))
@@ -334,7 +334,7 @@ class _ActivityState extends State<_Activity> {
                         if (who != null) TextSpan(text: '$who ', style: const TextStyle(fontWeight: FontWeight.w600)),
                         TextSpan(text: what),
                       ]),
-                      style: const TextStyle(fontSize: 13),
+                      style: TextStyle(fontSize: kText),
                     );
                   }),
                 ),
@@ -401,7 +401,7 @@ class CountTile extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 FittedBox(
-                    child: Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: number))),
+                    child: Text(value, style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700, color: number))),
                 FittedBox(
                     child: Text(label,
                         maxLines: 1, style: TextStyle(fontSize: 11, color: filled && color != null ? color : fg))),
@@ -445,7 +445,7 @@ class _CodePanesState extends State<_CodePanes> {
         child: RefreshIndicator(
           onRefresh: widget.onRefresh,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 16, 28), children: [
-            Text(OverviewTab.snapshotLine(widget.rig), style: TextStyle(fontSize: 12, color: k.muted)),
+            Text(OverviewTab.snapshotLine(widget.rig), style: TextStyle(fontSize: kSmall, color: k.muted)),
             const SizedBox(height: 12),
             const SectionLabel('Code'),
             _CodeCard(git: g, error: widget.error, loading: widget.loading, onTap: widget.onTap),
@@ -488,14 +488,14 @@ class _CodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final g = git;
-    final muted = TextStyle(fontSize: 12, color: k.muted);
+    final muted = TextStyle(fontSize: kSmall, color: k.muted);
     if (g == null || !g.isRepo) {
       return Panel(
         child: Text(
           g != null
               ? 'Not a git checkout'
               : (loading ? 'Reading git status over SSH…' : (error ?? 'Git status unavailable')),
-          style: muted.copyWith(fontSize: 13),
+          style: muted.copyWith(fontSize: kText),
         ),
       );
     }
@@ -513,7 +513,7 @@ class _CodeCard extends StatelessWidget {
         onTap: onTap,
         lead: AppIcon(AppIconKind.worktree, size: 16, color: k.muted),
         body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(g.branch ?? 'detached HEAD', style: mono(context, size: 13, color: k.ink)),
+          Text(g.branch ?? 'detached HEAD', style: mono(context, size: kText, color: k.ink)),
           Text(
               [
                 if (g.upstream == null) 'not pushed' else if (g.ahead > 0) '↑${g.ahead} to push',
@@ -530,7 +530,7 @@ class _CodeCard extends StatelessWidget {
                   const TextSpan(text: ' '),
                   TextSpan(text: '−${g.deleted}', style: TextStyle(color: k.removed)),
                 ]),
-                style: mono(context, size: 12)),
+                style: mono(context, size: kSmall)),
       ),
       if (pr != null)
         row(
@@ -540,7 +540,7 @@ class _CodeCard extends StatelessWidget {
             Text('#${pr.number} ${pr.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             Text(prLine(pr), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
           ]),
           trailing: Text('${pr.state.toLowerCase()} ↗', style: mono(context, size: 11)),
@@ -579,7 +579,7 @@ class PrChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             StatusShape(prStatus(pr), size: 8, semantics: false),
             const SizedBox(width: 6),
-            Text('PR #${pr.number}', style: const TextStyle(fontSize: 12)),
+            Text('PR #${pr.number}', style: TextStyle(fontSize: kSmall)),
           ]),
         ),
       ),
@@ -691,7 +691,7 @@ class _RigMediaSectionState extends State<RigMediaSection> {
                     },
                     size: 20),
                 title: Text(m.name ?? m.ref.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(ago(m.touchedAt), style: TextStyle(color: k.muted, fontSize: 12)),
+                subtitle: Text(ago(m.touchedAt), style: TextStyle(color: k.muted, fontSize: kSmall)),
                 onTap: () => _open(m),
               ),
             if (!_all && media.length > _shown)
@@ -752,7 +752,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             const SizedBox(width: 10),
             Expanded(
               child: Text('Setting up the rig · $up of ${agents.length} ${agents.length == 1 ? 'seat' : 'seats'} up · not ready yet',
-                  style: TextStyle(fontSize: 13, color: k.ink)),
+                  style: TextStyle(fontSize: kText, color: k.ink)),
             ),
           ]),
           const SizedBox(height: 10),
@@ -770,7 +770,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             ),
           ),
           const SizedBox(height: 8),
-          Text('Rows open a terminal once their seat is ready. Nothing to answer yet.', style: TextStyle(fontSize: 12, color: k.muted)),
+          Text('Rows open a terminal once their seat is ready. Nothing to answer yet.', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ]),
       ),
     );

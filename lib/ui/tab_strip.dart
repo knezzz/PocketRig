@@ -61,7 +61,7 @@ class TabStrip<T> extends StatelessWidget {
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2))),
             child: Text(label,
                 maxLines: 1,
-                style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+                style: TextStyle(fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
           ),
         ),
       );

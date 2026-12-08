@@ -64,7 +64,7 @@ class AgentViewSwitch extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: on ? k.border : Colors.transparent, borderRadius: BorderRadius.circular(4)),
             child: Text(label,
-                style: TextStyle(fontSize: 12, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : (why != null ? k.faint : k.muted))),
+                style: TextStyle(fontSize: kSmall, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : (why != null ? k.faint : k.muted))),
           ),
         ),
       );

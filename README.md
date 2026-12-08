@@ -55,26 +55,23 @@ The Xcode projects (`ios/`, `macos/`) are signed with the author's team. Set you
 
 ## Design
 
-The screens are grey, with only state colored, and dark is the primary theme (Settings → Appearance switches to Light or System).
+Dark is the main theme (Settings → Appearance switches to Light or System). Amber means an agent is waiting for you and blue means you can press it. The full design is in `docs/redesign-2026-12-08.md`.
 
 - **Tabs:** Inbox (home: everything waiting on you, answerable in place) · Projects · Settings.
-- **Status shapes** (`lib/ui/status_shape.dart`), the same everywhere:
+- **Status** (`lib/ui/status_shape.dart`), a mark and a word, the same everywhere:
 
-  | State | Shape | Color |
+  | Word | Mark | Color |
   |---|---|---|
-  | needs you | dot whose outer ring pulses | orange |
-  | working | triangle | mint |
-  | on a shell | square | cyan |
-  | idle | hollow circle | — |
-  | stopped | dashed circle | — |
-  | failed / offline | diamond | red |
-
-  In dark, status colors glow.
+  | Needs you | dot | amber |
+  | Working (also while waiting on a shell) | ring with a centre dot | green |
+  | Idle | ring | grey |
+  | Stopped | dash | grey |
+  | Failed | dot with a bar | red |
 - **Answering:** one `AnswerBar` (`lib/ui/answer_bar.dart`) on every screen: Deny · Always "scope" · Allow once, plus "Deny & tell it instead…" and "Allow & switch to auto".
 - **Toasts:** `toast()` in `lib/ui/common.dart` has three kinds: done, info, and problem. Problems stay until closed and usually carry Retry or Details.
 - **Color tokens:** `lib/ui/theme.dart` (`Tokens.dark` / `Tokens.light`).
 - **Shared widgets:** `lib/ui/kit.dart`.
-- **Fonts:** Inter and JetBrains Mono, bundled under `assets/fonts/`. Both are OFL-licensed, and the license files sit next to them.
+- **Fonts:** JetBrains Mono for all text, bundled under `assets/fonts/` with its OFL license.
 
 ## Golden tests
 

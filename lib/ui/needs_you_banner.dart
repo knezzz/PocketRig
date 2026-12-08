@@ -236,7 +236,7 @@ class _BannerCardState extends State<_BannerCard> {
                     ]),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
+                    style: TextStyle(fontSize: kText),
                   )),
                           // It opens the agent.
                           Icon(Icons.chevron_right, size: 18, color: k.faint),
@@ -269,7 +269,7 @@ class _BannerCardState extends State<_BannerCard> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
-                    child: Text(detail, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                    child: Text(detail, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText)),
                   ),
                 // Over a terminal there are no answers: the top line opens the chat, where they are.
                 if (!overTerminal) ...[
@@ -310,11 +310,11 @@ class _BannerCardState extends State<_BannerCard> {
                         height: 32,
                         // Hugs the left, like the rows above.
                         child: Row(children: [
-                          Text('+$more more waiting', style: TextStyle(fontSize: 12, color: k.muted)),
+                          Text('+$more more waiting', style: TextStyle(fontSize: kSmall, color: k.muted)),
                           const SizedBox(width: 6),
-                          const Text('Inbox',
+                          Text('Inbox',
                               style: TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
+                                  fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
                         ]),
                       ),
                     ),

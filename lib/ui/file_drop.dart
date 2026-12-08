@@ -106,7 +106,7 @@ class _ImageDropTargetState extends State<ImageDropTarget> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(4)),
                           child: Text(_phase == _Phase.uploading ? 'Uploading…' : 'Attached',
-                              style: TextStyle(fontSize: 12, color: k.ink))),
+                              style: TextStyle(fontSize: kSmall, color: k.ink))),
                 ),
               ),
             ),

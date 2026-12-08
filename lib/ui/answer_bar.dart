@@ -42,7 +42,7 @@ class AnswerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final text = TextStyle(fontFamily: fontSans, fontSize: compact ? 13 : 14, fontWeight: FontWeight.w600);
+    final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final mouse = navMouse();
     final size = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, mouse ? 36 : 48)));
     Widget outlined(String label, VoidCallback? on) => OutlinedButton(
@@ -56,7 +56,7 @@ class AnswerBar extends StatelessWidget {
         );
     final allow = FilledButton(
       onPressed: busy ? null : onAllow,
-      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text)
+      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), textStyle: text)
           .merge(compact ? compactAction : size),
       child: Text(compact ? 'Allow' : 'Allow once'),
     );
@@ -77,7 +77,7 @@ class AnswerBar extends StatelessWidget {
       if (onAlways != null && alwaysScope != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: 12, color: k.muted)),
+          child: Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ),
       if (links.isNotEmpty)
         Padding(
@@ -123,8 +123,8 @@ class _Link extends StatelessWidget {
         style: TextButton.styleFrom(
           padding: EdgeInsets.zero,
           foregroundColor: Tokens.of(context).muted,
-          textStyle: const TextStyle(
-              fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w500, decoration: TextDecoration.underline)).merge(compactAction),
+          textStyle: TextStyle(
+              fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w500, decoration: TextDecoration.underline)).merge(compactAction),
         child: Text(label),
       );
 }

@@ -175,7 +175,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
         onEnter: () => Navigator.pop(c),
         child: AlertDialog(
           title: Text('Doctor: ${h.id}'),
-          content: SingleChildScrollView(child: SelectableText(out, style: mono(context, size: 12))),
+          content: SingleChildScrollView(child: SelectableText(out, style: mono(context, size: kSmall))),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
         ),
       ),
@@ -212,7 +212,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Flexible(child: Text(h.id, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            Flexible(child: Text(h.id, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
             if (h.selected) ...[
               const SizedBox(width: 6),
               const Pill('current', bold: false),
@@ -224,7 +224,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
           if (line != null)
             Text(line,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: kSmall,
                     color: color)),
         ]),
       ),
@@ -254,7 +254,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
                       child: Text(
                         'Machines this daemon\'s rigs can reach. These are not the hosts PocketRig connects to; '
                         'those are in Settings.',
-                        style: TextStyle(fontSize: 13, color: k.muted, height: 1.4),
+                        style: TextStyle(fontSize: kText, color: k.muted, height: 1.4),
                       ),
                     ),
                   ]),
@@ -294,13 +294,13 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
                     child: Row(children: [
                       const SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 2)),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('Waiting for approval on $a…', style: TextStyle(fontSize: 12, color: k.muted))),
+                      Expanded(child: Text('Waiting for approval on $a…', style: TextStyle(fontSize: kSmall, color: k.muted))),
                     ]),
                   ),
                 Text(
                   'Pairing waits for approval on the other machine. You can leave this screen; '
                   'we\'ll toast when it\'s approved.',
-                  style: TextStyle(fontSize: 12, color: k.muted, height: 1.4),
+                  style: TextStyle(fontSize: kSmall, color: k.muted, height: 1.4),
                 ),
               ],
             ),
@@ -439,7 +439,7 @@ class _PairDialogState extends State<_PairDialog> {
           ),
           TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),
           const SizedBox(height: 8),
-          const Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: 12)),
+          Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: kSmall)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

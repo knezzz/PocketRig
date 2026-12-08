@@ -239,7 +239,7 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(msg, style: TextStyle(color: fg, fontSize: 14)),
+                  child: Text(msg, style: TextStyle(color: fg, fontSize: kText)),
                 ),
               ),
               if (action != null)

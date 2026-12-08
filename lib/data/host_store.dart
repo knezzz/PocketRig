@@ -37,7 +37,7 @@ class HostStore extends ChangeNotifier {
 
   /// The desktop sidebar's width the person dragged it to, kept across launches.
   double sidebarWidth = defaultSidebarWidth;
-  static const defaultSidebarWidth = 264.0;
+  static const defaultSidebarWidth = 280.0;
 
   /// Every saved host, on or off: what is saved, and what the Hosts screen lists.
   final List<Host> all = [];

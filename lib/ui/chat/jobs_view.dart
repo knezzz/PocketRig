@@ -47,7 +47,7 @@ class _JobsSheet extends StatelessWidget {
         children: [
           Text('Running processes', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('What $session started on the host. Updates every 3 seconds.', style: TextStyle(fontSize: 13, color: k.muted)),
+          Text('What $session started on the host. Updates every 3 seconds.', style: TextStyle(fontSize: kText, color: k.muted)),
           const SizedBox(height: 12),
           JobsList(session: session, jobs: jobs, onChanged: onChanged),
         ],
@@ -167,13 +167,13 @@ class _JobsListState extends State<JobsList> {
           child: Row(children: [
             Icon(ok ? Icons.check_circle_outline : Icons.error_outline, size: 16, color: ok ? k.added : k.removed),
             const SizedBox(width: 6),
-            Expanded(child: Text(msg, style: TextStyle(fontSize: 13, color: ok ? k.added : k.removed))),
+            Expanded(child: Text(msg, style: TextStyle(fontSize: kText, color: ok ? k.added : k.removed))),
           ]),
         ),
         const SizedBox(height: 8),
       ],
       if (_error != null) ...[
-        Text('Couldn\'t refresh: $_error', style: TextStyle(fontSize: 13, color: k.removed)),
+        Text('Couldn\'t refresh: $_error', style: TextStyle(fontSize: kText, color: k.removed)),
         const SizedBox(height: 8),
       ],
       if (shells.isEmpty)
@@ -221,7 +221,7 @@ class _JobRow extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Text(j.command,
-                  maxLines: 3, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink)),
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.ink)),
             ),
             if (stopping) ...[
               const SizedBox(width: 8),
@@ -230,7 +230,7 @@ class _JobRow extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: k.removed)),
                   const SizedBox(width: 6),
-                  Text('Stopping…', style: TextStyle(fontSize: 13, color: k.removed, fontWeight: FontWeight.w600)),
+                  Text('Stopping…', style: TextStyle(fontSize: kText, color: k.removed, fontWeight: FontWeight.w600)),
                 ]),
               ),
             ] else if (onStop != null) ...[
@@ -255,10 +255,10 @@ class _JobRow extends StatelessWidget {
               TextSpan(text: ' · since ${MaterialLocalizations.of(context).formatTimeOfDay(started)}'),
               if (j.isMonitor) const TextSpan(text: ' · monitor'),
             ]),
-            style: TextStyle(fontSize: 13, color: k.muted),
+            style: TextStyle(fontSize: kText, color: k.muted),
           ),
           const SizedBox(height: 2),
-          Text(meta, style: TextStyle(fontSize: 12, color: k.muted)),
+          Text(meta, style: TextStyle(fontSize: kSmall, color: k.muted)),
           const SizedBox(height: 8),
           if (lines.isNotEmpty)
             Container(
@@ -278,7 +278,7 @@ class _JobRow extends StatelessWidget {
                     : bytes == 0
                         ? 'No output yet.'
                         : 'Its output isn\'t written to a file the app can read.',
-                style: TextStyle(fontSize: 12, color: k.muted)),
+                style: TextStyle(fontSize: kSmall, color: k.muted)),
         ]),
       ),
     );

@@ -25,7 +25,7 @@ void main() {
     }
     final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
     final box = tester.getRect(sidebar);
-    expect(box.width, 264);
+    expect(box.width, 280);
     double labelX(String t) => tester.getTopLeft(find.descendant(of: sidebar, matching: find.text(t)).first).dx - box.left;
     // Origin 16 (10 + 6): an icon in the 16 slot, then the 9 gap: the label at 41; +12 a level; a logo's 18 gap puts an agent at 50 + 12/level.
     expect(labelX('Rigs'), 41);
@@ -41,7 +41,7 @@ void main() {
         tester.getTopLeft(find.descendant(of: sidebar, matching: find.byIcon(Icons.inbox_outlined))).dx);
     expect(labelX('Search'), 41);
 
-    // Content ends at 248 (264 - 16); the trailing column is 24 wide, so numbers end at 224 and icons are centred at 236.
+    // Content ends at 264 (280 - 16); the trailing column is 24 wide, so numbers end at 240 and icons are centred at 252.
     final edge = box.width - 16 - 24;
     for (final e in find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is SizedBox && w.width == 28 && w.child is Text)).evaluate()) {
       expect(tester.getRect(find.byWidget(e.widget)).right - box.left, edge, reason: 'an age ends at the number edge');
@@ -54,9 +54,9 @@ void main() {
     final chevrons = find.descendant(of: sidebar, matching: find.byIcon(Icons.chevron_right));
     expect(chevrons, findsWidgets);
     for (final e in chevrons.evaluate()) {
-      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, 236);
+      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, 252);
     }
-    expect(tester.getCenter(find.byIcon(Icons.keyboard_double_arrow_left)).dx, 236, reason: 'the collapse icon is in the column');
+    expect(tester.getCenter(find.byIcon(Icons.keyboard_double_arrow_left)).dx, 252, reason: 'the collapse icon is in the column');
     // The hover ⋯ (hidden until hovered) and the footer's ⋯ are in the same column.
     final more = find.byIcon(Icons.more_horiz);
     var inSidebar = 0;
@@ -64,7 +64,7 @@ void main() {
       final c = tester.getCenter(find.byWidget(e.widget));
       if (c.dx > box.width) continue;
       inSidebar++;
-      expect(c.dx, 236, reason: 'a ⋯ in the sidebar');
+      expect(c.dx, 252, reason: 'a ⋯ in the sidebar');
     }
     expect(inSidebar, greaterThan(1), reason: 'the footer and an agent row have one');
     // The first project sits under the usage line (18 tall, 5 gap, a 32 row): 9 + 5 + 16 between their centres.
@@ -108,7 +108,7 @@ void main() {
     final more = find.descendant(of: sidebar, matching: find.byTooltip('Actions for ${homelab.name}'));
     expect(more, findsOneWidget);
     final box = tester.getRect(sidebar);
-    expect(tester.getCenter(more).dx - box.left, 236, reason: 'the 24 column\'s centre, as every trailing icon');
+    expect(tester.getCenter(more).dx - box.left, 252, reason: 'the 24 column\'s centre, as every trailing icon');
     await tester.tap(more);
     await tester.pumpAndSettle();
     expect(find.text('Restore all stopped rigs…'), findsOneWidget);

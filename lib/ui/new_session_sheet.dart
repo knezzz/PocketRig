@@ -172,7 +172,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
         controller: _model,
         autocorrect: false,
         enableSuggestions: false,
-        style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+        style: TextStyle(fontFamily: fontMono, fontSize: kText),
         decoration: InputDecoration(
           labelText: _runtime == AgentRuntime.claude ? 'Other model' : 'Model',
           hintText: _runtime == AgentRuntime.claude ? 'a full model name' : 'default',
@@ -212,7 +212,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
         controller: _name,
         autocorrect: false,
         enableSuggestions: false,
-        style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+        style: TextStyle(fontFamily: fontMono, fontSize: kText),
         decoration: InputDecoration(
           labelText: 'tmux session',
           helperText: tmuxSafe(_name.text).isEmpty

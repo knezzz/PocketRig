@@ -94,7 +94,7 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
               width: 40,
               height: 40,
               child: Center(
-                  child: Text(glyph, style: TextStyle(fontSize: 20, color: on == null ? k.faint : k.ink))),
+                  child: Text(glyph, style: TextStyle(fontSize: kTitle, color: on == null ? k.faint : k.ink))),
             ),
           ),
         );
@@ -130,8 +130,8 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
               style: sectionLabelStyle(context),
             ),
             const SizedBox(height: 4),
-            Text(q.question, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4)),
-            if (q.multi) Text('Pick any', style: TextStyle(fontSize: 12, color: k.muted)),
+            Text(q.question, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.4)),
+            if (q.multi) Text('Pick any', style: TextStyle(fontSize: kSmall, color: k.muted)),
           ]),
         ),
         const SizedBox(height: 8),
@@ -203,9 +203,9 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               if (description != null && description.isNotEmpty)
-                Text(description, style: TextStyle(fontSize: 12, color: k.muted)),
+                Text(description, style: TextStyle(fontSize: kSmall, color: k.muted)),
             ]),
           ),
         ]),
@@ -223,13 +223,13 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Other', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text('Other', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             TextField(
               key: ValueKey('other$_at'),
               controller: c,
               minLines: 1,
               maxLines: 3,
-              style: const TextStyle(fontSize: 13),
+              style: TextStyle(fontSize: kText),
               onChanged: (v) => setState(() {
                 if (v.trim().isNotEmpty && !widget.questions[_at].multi) _picks[_at].clear();
               }),

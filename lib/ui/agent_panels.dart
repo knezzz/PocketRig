@@ -210,7 +210,7 @@ class PanelEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.all(12), child: Text(text, style: TextStyle(fontSize: dense ? 12 : 13, color: Tokens.of(context).muted)));
+      Padding(padding: const EdgeInsets.all(12), child: Text(text, style: TextStyle(fontSize: dense ? kSmall : kText, color: Tokens.of(context).muted)));
 }
 
 /// The agent's main area (its terminal) with the dock beside it. A dock item (artifact, file, image) opens as a preview in the
@@ -426,11 +426,11 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       const Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 0), child: SectionLabel('Running here')),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Text('Subagents · ${subs.length}', style: TextStyle(fontSize: 13, color: k.ink))),
+          child: Text('Subagents · ${subs.length}', style: TextStyle(fontSize: kText, color: k.ink))),
       SubagentsList(parent: s, subagents: subs),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Text('Shells · $shells', style: TextStyle(fontSize: 13, color: k.ink))),
+          child: Text('Shells · $shells', style: TextStyle(fontSize: kText, color: k.ink))),
       ShellsList(seat: s),
     ]);
   }
@@ -556,7 +556,7 @@ class ArtifactCards extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 6),
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall)),
                 Text(fresh ? '$kind · new' : kind,
                     maxLines: 1, style: TextStyle(fontSize: 11, color: fresh ? k.accent : k.muted)),
               ]),

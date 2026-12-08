@@ -113,7 +113,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 ),
                 // The Enter symbol is in neither bundled font (it drew as a box): its own icon.
                 child: icon == null
-                    ? Text(label, style: const TextStyle(fontFamily: fontMono, fontSize: 14))
+                    ? Text(label, style: TextStyle(fontFamily: fontMono, fontSize: kText))
                     : Icon(icon, size: 18),
               ),
             ),
@@ -611,7 +611,7 @@ class TerminalKeyBar extends StatelessWidget {
             ),
           ),
           onPressed: onTap,
-          child: Text(label, style: const TextStyle(fontFamily: fontMono, fontSize: 12)),
+          child: Text(label, style: TextStyle(fontFamily: fontMono, fontSize: kSmall)),
         ),
       );
       return Semantics(

@@ -285,7 +285,7 @@ class _MemberSheetState extends State<_MemberSheet> {
             ],
             if (_runtime == 'claude-code') ...[
               gap(),
-              Text('Tool rules for Claude Code, one per line.', style: TextStyle(fontSize: 12, color: k.muted)),
+              Text('Tool rules for Claude Code, one per line.', style: TextStyle(fontSize: kSmall, color: k.muted)),
               gap(8),
               for (final (label, c, hint) in [
                 ('Allow', _allow, 'Bash(npm run *)\nRead'),
@@ -297,7 +297,7 @@ class _MemberSheetState extends State<_MemberSheet> {
                   minLines: 1,
                   maxLines: 5,
                   autocorrect: false,
-                  style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+                  style: TextStyle(fontFamily: fontMono, fontSize: kText),
                   decoration: _decor(label, hint: hint, error: label == 'Allow' ? _rulesError : null),
                 ),
                 gap(8),
@@ -333,7 +333,7 @@ class _MemberSheetState extends State<_MemberSheet> {
               subtitle: Text('Restore, compaction, environment, startup and the rest.', style: t.bodySmall),
               children: [
                 if (_optionsError != null) ...[
-                  Text(_optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                  Text(_optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: kSmall)),
                   gap(8),
                 ],
                 if (!_terminal) ...[
@@ -401,7 +401,7 @@ class _MemberSheetState extends State<_MemberSheet> {
                     minLines: 1,
                     maxLines: 4,
                     autocorrect: false,
-                    style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+                    style: TextStyle(fontFamily: fontMono, fontSize: kText),
                     decoration: _decor('Plugin folders', hint: 'one per line'),
                   ),
                 ],

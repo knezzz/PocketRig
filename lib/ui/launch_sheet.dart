@@ -285,9 +285,9 @@ class _LaunchSheetState extends State<LaunchSheet> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${launching ? (_starting ? 'Starting' : 'Started') : 'Start'} ${widget.spec.name ?? 'rig'}',
-                style: t.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+                style: t.titleLarge?.copyWith(fontSize: kTitle, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(launching ? _whereLine : _seatLine, style: launching ? mono(context) : t.bodySmall?.copyWith(fontSize: 13)),
+            Text(launching ? _whereLine : _seatLine, style: launching ? mono(context) : t.bodySmall?.copyWith(fontSize: kText)),
           ]),
         ),
         Flexible(
@@ -400,7 +400,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         const SizedBox(height: 20),
       ] else ...[
         const SectionLabel('Folder'),
-        Text(displayPath(_cwd), style: mono(context, size: 13, color: k.ink)),
+        Text(displayPath(_cwd), style: mono(context, size: kText, color: k.ink)),
         const SizedBox(height: 20),
       ],
       const SectionLabel('Rig name'),
@@ -408,7 +408,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         controller: _name,
         autocorrect: false,
         enabled: !_planning,
-        style: mono(context, size: 13, color: k.ink),
+        style: mono(context, size: kText, color: k.ink),
         decoration: const InputDecoration(hintText: 'Rig name'),
         textInputAction: TextInputAction.done,
         onChanged: (_) => setState(() => _plan = null),
@@ -477,8 +477,8 @@ class _LaunchSheetState extends State<LaunchSheet> {
           decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Expanded(child: Text(headline, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-              ExcludeSemantics(child: Text(clock, style: mono(context, size: 13))),
+              Expanded(child: Text(headline, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+              ExcludeSemantics(child: Text(clock, style: mono(context, size: kText))),
             ]),
             const SizedBox(height: 10),
             ClipRRect(
@@ -520,7 +520,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: Text('You can close this. The rig keeps starting, and you\'ll get a toast when it\'s up.',
-                style: t.bodySmall?.copyWith(fontSize: 13)),
+                style: t.bodySmall?.copyWith(fontSize: kText)),
           ),
         ]),
       ],
@@ -604,7 +604,7 @@ class _SeatRow extends StatelessWidget {
       title: member.id,
       titleTrailing: Padding(
         padding: const EdgeInsets.only(left: 6),
-        child: Text(SpecMember.runtimeLabel(member.runtime), style: TextStyle(fontSize: 12, color: k.muted)),
+        child: Text(SpecMember.runtimeLabel(member.runtime), style: TextStyle(fontSize: kSmall, color: k.muted)),
       ),
       meta: meta,
       metaColor: metaColor,

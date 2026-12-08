@@ -103,7 +103,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
         DetailRow(label, value, onTap: onTap, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6));
 
     Widget text(String v, {bool isMono = false, Color? color}) =>
-        Text(v, style: isMono ? mono(context, size: 12, color: color ?? k.ink) : TextStyle(fontSize: 13, color: color));
+        Text(v, style: isMono ? mono(context, size: kSmall, color: color ?? k.ink) : TextStyle(fontSize: kText, color: color));
     Widget section(String title, List<Widget> rows) => Section(title, gap: 18, children: rows);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -121,7 +121,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
             'Shells',
             Text('${AgentJob.counts(d.jobs).join(' · ')}${widget.onJobs == null ? '' : ' ›'}',
                 style: TextStyle(
-                    fontSize: 13, color: widget.onJobs == null ? k.muted : k.shell, fontWeight: FontWeight.w600)),
+                    fontSize: kText, color: widget.onJobs == null ? k.muted : k.shell, fontWeight: FontWeight.w600)),
             onTap: widget.onJobs,
           ),
         if (d.subagents.isNotEmpty)
@@ -174,13 +174,13 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
           row(
             'PR',
             Text('#${pr.number} ${pr.title} · ${prLine(pr)}',
-                style: TextStyle(fontSize: 13, color: toneColor(k, statusTone(pr.state)))),
+                style: TextStyle(fontSize: kText, color: toneColor(k, statusTone(pr.state)))),
             onTap: pr.url == null ? null : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),
           ),
         for (final (title, url) in d.prs.where((p) => p.$2.toString() != git?.pr?.url))
           row(
             'Opened PR',
-            Text(title, style: TextStyle(fontSize: 13, color: k.accent)),
+            Text(title, style: TextStyle(fontSize: kText, color: k.accent)),
             onTap: () => launchUrl(url, mode: LaunchMode.externalApplication),
           ),
         row(
@@ -195,7 +195,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
                   TextSpan(text: '−$del', style: TextStyle(color: k.removed, fontWeight: FontWeight.w600)),
                 ],
               ]),
-              style: const TextStyle(fontSize: 13)),
+              style: TextStyle(fontSize: kText)),
         ),
       ]),
     ]);

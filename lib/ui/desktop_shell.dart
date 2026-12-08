@@ -522,11 +522,11 @@ TextStyle _labelStyle(BuildContext context, _Level? level, {Color? color, bool s
     // Section label: uppercase mono, in the host's color.
     _Level.host => mono(context, size: 11, weight: FontWeight.w700, color: color ?? k.ink),
     // Bold ink.
-    _Level.project => TextStyle(fontSize: 13, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: k.ink),
+    _Level.project => TextStyle(fontSize: kText, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: k.ink),
     // Normal weight, a lighter grey.
-    _Level.rig => TextStyle(fontSize: 13, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: strong ? k.ink : k.muted),
+    _Level.rig => TextStyle(fontSize: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: strong ? k.ink : k.muted),
     _ => TextStyle(
-        fontSize: 13, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: color ?? k.ink),
+        fontSize: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: color ?? k.ink),
   };
 }
 
@@ -600,7 +600,7 @@ class _Sidebar extends StatelessWidget {
                             child: SizedBox(height: 32, child: Row(children: [
                               SizedBox(width: navSlotW, child: Center(child: Icon(Icons.search, size: 16, color: k.muted))),
                               const SizedBox(width: navIconGap),
-                              Expanded(child: Text('Search', style: TextStyle(fontSize: 13, color: k.muted))),
+                              Expanded(child: Text('Search', style: TextStyle(fontSize: kText, color: k.muted))),
                               Text('⌘K', style: mono(context, size: 11, color: k.faint)),
                             ])),
                           ),
@@ -684,7 +684,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(hosts.length == 1 ? '1 host' : '${hosts.length} hosts', maxLines: 1, style: mono(context, size: 12, color: k.muted)),
+                Text(hosts.length == 1 ? '1 host' : '${hosts.length} hosts', maxLines: 1, style: mono(context, size: kSmall, color: k.muted)),
               ]),
               selected: settings,
               onTap: onSettings,
@@ -714,7 +714,7 @@ class _HostNeeds extends StatelessWidget {
       child: Semantics(
         label: '$n need you',
         excludeSemantics: true,
-        child: Text('$n', style: mono(context, size: 12, color: Tokens.of(context).wait, weight: FontWeight.w700)),
+        child: Text('$n', style: mono(context, size: kSmall, color: Tokens.of(context).wait, weight: FontWeight.w700)),
       ),
     );
   }
@@ -838,7 +838,7 @@ class _HostSection extends StatelessWidget {
                 ? null
                 : ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 80),
-                    child: Text('host offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted))),
+                    child: Text('host offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
             onTap: feed.error != null ? null : onAdd),
           ],
         ]);

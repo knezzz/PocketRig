@@ -61,7 +61,7 @@ class _CustomColourPickerState extends State<CustomColourPicker> {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Custom colour', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        Text('Custom colour', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
         const SizedBox(height: 14),
         _Area(
           height: 220,
@@ -110,7 +110,7 @@ class _CustomColourPickerState extends State<CustomColourPicker> {
           textCapitalization: TextCapitalization.characters,
           autocorrect: false,
           enableSuggestions: false,
-          style: mono(context, size: 14, color: k.ink),
+          style: mono(context, size: kText, color: k.ink),
           inputFormatters: [
             // "#B4581E", "b4581e" and "B4581E " all paste as B4581E.
             TextInputFormatter.withFunction((old, v) {
@@ -122,7 +122,7 @@ class _CustomColourPickerState extends State<CustomColourPicker> {
           decoration: InputDecoration(
             isDense: true,
             prefixText: '#',
-            prefixStyle: mono(context, size: 14, color: k.muted),
+            prefixStyle: mono(context, size: kText, color: k.muted),
             labelText: 'Hex',
             enabledBorder: OutlineInputBorder(borderSide: _valid ? BorderSide(color: k.border) : red),
             focusedBorder: OutlineInputBorder(borderSide: _valid ? BorderSide(color: k.accent) : red),
@@ -131,7 +131,7 @@ class _CustomColourPickerState extends State<CustomColourPicker> {
         if (!_valid)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Use 6 hex digits, like B4581E', style: TextStyle(fontSize: 12, color: k.removed)),
+            child: Text('Use 6 hex digits, like B4581E', style: TextStyle(fontSize: kSmall, color: k.removed)),
           ),
         const SizedBox(height: 14),
         Container(
@@ -143,7 +143,7 @@ class _CustomColourPickerState extends State<CustomColourPicker> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(k.isDark ? 'Lightened to stay readable' : 'Darkened to stay readable',
-                    style: TextStyle(fontSize: 12, color: k.muted)),
+                    style: TextStyle(fontSize: kSmall, color: k.muted)),
               ),
           ]),
         ),

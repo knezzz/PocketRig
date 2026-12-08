@@ -31,7 +31,7 @@ class _YamlBoxState extends State<_YamlBox> {
         maxLines: 12,
         autocorrect: false,
         enableSuggestions: false,
-        style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+        style: TextStyle(fontFamily: fontMono, fontSize: kText),
         decoration: _decor(widget.label, hint: widget.hint, error: _blockError(widget.controller.text)),
         onChanged: (_) => setState(() {}),
       );
@@ -85,7 +85,7 @@ class _EnvRowsState extends State<_EnvRows> {
                   controller: name,
                   autocorrect: false,
                   textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+                  style: TextStyle(fontFamily: fontMono, fontSize: kText),
                   decoration: _decor('Name', hint: 'LOG_LEVEL'),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -99,7 +99,7 @@ class _EnvRowsState extends State<_EnvRows> {
                 child: TextField(
                   controller: value,
                   autocorrect: false,
-                  style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+                  style: TextStyle(fontFamily: fontMono, fontSize: kText),
                   decoration: _decor('Value', hint: 'info'),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -119,7 +119,7 @@ class _EnvRowsState extends State<_EnvRows> {
       if (error != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+          child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: kSmall)),
         ),
       Align(
         alignment: Alignment.centerLeft,

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
-/// Runs before every test file: loads the app's real fonts (Inter,
+/// Runs before every test file: loads the app's real fonts (
 /// JetBrains Mono, Material icons) so platform goldens read like the app,
 /// and configures Alchemist.
 ///

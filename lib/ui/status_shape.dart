@@ -89,15 +89,15 @@ class StatusShape extends StatelessWidget {
 
 /// The state's word in its colour.
 class StatusWord extends StatelessWidget {
-  const StatusWord(this.status, {super.key, this.size = 12});
+  const StatusWord(this.status, {super.key, this.size});
   final Status status;
-  final double size;
+  final double? size;
 
   @override
   Widget build(BuildContext context) => Text(status.label,
       maxLines: 1,
       style: TextStyle(
-          fontSize: size,
+          fontSize: size ?? kSmall,
           color: status.textColor(Tokens.of(context)),
           fontWeight: status == Status.needsYou ? FontWeight.w600 : FontWeight.w400));
 }
@@ -243,7 +243,7 @@ class StatusCount extends StatelessWidget {
         Text('$count',
             style: TextStyle(
                 fontFamily: fontMono,
-                fontSize: 12,
+                fontSize: kSmall,
                 fontWeight: status == Status.needsYou ? FontWeight.w700 : FontWeight.w500,
                 color: c)),
       ]),

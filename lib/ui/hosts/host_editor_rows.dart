@@ -63,8 +63,8 @@ class _ToolRow extends StatelessWidget {
           if (!enabled) ...[const SizedBox(width: 8), const Chevron()],
         ]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(fontSize: 15, color: needs == null ? k.ink : k.muted)),
-          if (needs != null) Text(needs!, style: TextStyle(fontSize: 12, color: k.muted)),
+          Text(label, style: TextStyle(fontSize: kText, color: needs == null ? k.ink : k.muted)),
+          if (needs != null) Text(needs!, style: TextStyle(fontSize: kSmall, color: k.muted)),
         ]),
       ),
     );
@@ -112,7 +112,7 @@ class _TopicRow extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Row(children: [
-          Expanded(child: Text('Notifications are off', style: TextStyle(fontSize: 14, color: k.muted))),
+          Expanded(child: Text('Notifications are off', style: TextStyle(fontSize: kText, color: k.muted))),
           OutlinedButton(onPressed: onOn, child: const Text('Turn on')),
         ]),
       );
@@ -125,8 +125,8 @@ class _TopicRow extends StatelessWidget {
         onTap: onEdit,
         trailing: OutlinedButton(onPressed: _subscribe, child: const Text('Subscribe in ntfy')),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('ntfy topic', style: TextStyle(fontSize: 12, color: k.muted)),
-          Text(t, style: mono(context, size: 12, color: k.ink)),
+          Text('ntfy topic', style: TextStyle(fontSize: kSmall, color: k.muted)),
+          Text(t, style: mono(context, size: kSmall, color: k.ink)),
         ]),
       ),
       Padding(
@@ -134,7 +134,7 @@ class _TopicRow extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (editing) ...[
           const SizedBox(height: 10),
-          Text('The topic works like a password: keep it private.', style: TextStyle(fontSize: 12, color: k.muted)),
+          Text('The topic works like a password: keep it private.', style: TextStyle(fontSize: kSmall, color: k.muted)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -211,7 +211,7 @@ class _WatcherHealthView extends StatelessWidget {
                       TextSpan(text: '${c.label}  ', style: const TextStyle(fontWeight: FontWeight.w600)),
                       TextSpan(text: c.detail, style: TextStyle(color: c.ok ? k.muted : k.ink)),
                     ]),
-                    style: const TextStyle(fontSize: 13, height: 1.35),
+                    style: TextStyle(fontSize: kText, height: 1.35),
                   ),
                 ),
               ]),
@@ -247,7 +247,7 @@ class _PublicKey extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Public key: add this line to ~/.ssh/authorized_keys on the host', style: TextStyle(fontSize: 12, color: k.muted)),
+        Text('Public key: add this line to ~/.ssh/authorized_keys on the host', style: TextStyle(fontSize: kSmall, color: k.muted)),
         const SizedBox(height: 4),
         Container(
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),

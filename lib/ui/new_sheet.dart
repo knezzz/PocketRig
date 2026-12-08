@@ -321,7 +321,7 @@ class _NewSheetState extends State<NewSheet> {
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Expanded(child: Text('New', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+            Expanded(child: Text('New', style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700))),
             IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
           const SizedBox(height: 8),
@@ -373,7 +373,7 @@ class _NewSheetState extends State<NewSheet> {
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(_path == null ? 'No project yet' : tildePath(_path!),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 14, color: k.ink))),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kText, color: k.ink))),
                     if (many && _host != null) _hostChip(k, _host!),
                   ]),
           ),
@@ -386,12 +386,12 @@ class _NewSheetState extends State<NewSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text('Add ${tildePath(_path!)} as a project',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: k.ink))),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))),
               ]),
             ),
           const SizedBox(height: 16),
           if (gitless)
-            Text('Not a git repository: starts in this folder', style: TextStyle(fontSize: 12, color: k.muted))
+            Text('Not a git repository: starts in this folder', style: TextStyle(fontSize: kSmall, color: k.muted))
           else if (_typing && !hasLocation)
             const SizedBox.shrink()
           else ...[
@@ -399,7 +399,7 @@ class _NewSheetState extends State<NewSheet> {
           if (!hasLocation)
             Text('Choose a location first.', style: TextStyle(color: k.muted))
           else if (_worktrees == null && _error == null)
-            _field(k, [Expanded(child: Text('Loading worktrees…', style: TextStyle(fontSize: 14, color: k.muted)))])
+            _field(k, [Expanded(child: Text('Loading worktrees…', style: TextStyle(fontSize: kText, color: k.muted)))])
           else
             PopupMenuButton<Object>(
               tooltip: 'Worktree',
@@ -425,7 +425,7 @@ class _NewSheetState extends State<NewSheet> {
                       const SizedBox(width: 8),
                       Flexible(
                           child: Text('from the main checkout',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: k.muted))),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: kSmall, color: k.muted))),
                     ])),
               ],
               child: _field(k, _creating ? _newRow(k) : _selectedRow(k)),
@@ -436,7 +436,7 @@ class _NewSheetState extends State<NewSheet> {
             // The same field, preview and errors as the project's New worktree sheet.
             WorktreeNameField(model: _name),
           ],
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Couldn\'t read the worktrees: $_error', style: TextStyle(fontSize: 12, color: k.removed))),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Couldn\'t read the worktrees: $_error', style: TextStyle(fontSize: kSmall, color: k.removed))),
           if (_kind == NewKind.agent) ...[
             const SizedBox(height: 16),
             const SectionLabel('Runtime'),
@@ -456,12 +456,13 @@ class _NewSheetState extends State<NewSheet> {
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             const SizedBox(width: 12),
-            FilledButton(
+            // Wraps on a narrow phone: the long label does not fit beside Cancel in mono.
+            Flexible(child: FilledButton(
                 onPressed: _canStart ? _start : null,
                 // A new worktree is made when this is pressed, then the thing starts in it.
                 child: Text(_creating
                     ? 'Create worktree and start'
-                    : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start rig…' })),
+                    : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start rig…' }, textAlign: TextAlign.center))),
           ]),
         ]),
       ),
@@ -504,7 +505,7 @@ class _NewSheetState extends State<NewSheet> {
             enableSuggestions: false,
             keyboardType: TextInputType.url,
             textInputAction: TextInputAction.done,
-            style: mono(context, size: 12.5, color: k.ink),
+            style: mono(context, size: kSmall, color: k.ink),
             // No box of its own: the field's outline is the Location field's.
             decoration: InputDecoration(
                 isCollapsed: true,
@@ -513,7 +514,7 @@ class _NewSheetState extends State<NewSheet> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 hintText: '~/code/foo or /srv/x',
-                hintStyle: mono(context, size: 12.5, color: k.faint)),
+                hintStyle: mono(context, size: kSmall, color: k.faint)),
             onChanged: _typedChanged,
             onSubmitted: (_) => _runCheck(),
           ),
@@ -534,7 +535,7 @@ class _NewSheetState extends State<NewSheet> {
     Widget line(String t, Color c, {Widget? action}) => Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(children: [
-            Flexible(child: Text(t, style: TextStyle(fontSize: 12, color: c))),
+            Flexible(child: Text(t, style: TextStyle(fontSize: kSmall, color: c))),
             if (action != null) ...[const SizedBox(width: 8), action],
           ]),
         );
@@ -543,7 +544,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.missing => line('No folder at $text on $host', k.removed),
       _PathCheck.file => line('That is a file, not a folder', k.removed),
       _PathCheck.transport => line('Can\'t reach $host: try again', _transportRed(k),
-          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: 12, color: k.ink, decoration: TextDecoration.underline)))),
+          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: kSmall, color: k.ink, decoration: TextDecoration.underline)))),
       _ => const SizedBox.shrink(),
     };
   }
@@ -551,7 +552,7 @@ class _NewSheetState extends State<NewSheet> {
   Widget _hostChip(Tokens k, Host h) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-        child: Text(h.name, style: mono(context, size: 12, color: k.muted)),
+        child: Text(h.name, style: mono(context, size: kSmall, color: k.muted)),
       );
 
   Widget _locationRow(Tokens k, Host h, Project p, bool many, {required bool selected}) {
@@ -563,8 +564,8 @@ class _NewSheetState extends State<NewSheet> {
       // would split the free space and leave it short of the edge).
       Expanded(
         child: Row(children: [
-          Flexible(child: Text(tildePath(p.path), overflow: TextOverflow.ellipsis, style: mono(context, size: 13, color: k.ink))),
-          if (up > 0) Text(' · $up ${up == 1 ? 'agent' : 'agents'}', style: TextStyle(fontSize: 12, color: k.muted)),
+          Flexible(child: Text(tildePath(p.path), overflow: TextOverflow.ellipsis, style: mono(context, size: kText, color: k.ink))),
+          if (up > 0) Text(' · $up ${up == 1 ? 'agent' : 'agents'}', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ]),
       ),
       if (many) _hostChip(k, h),
@@ -584,14 +585,14 @@ class _NewSheetState extends State<NewSheet> {
       const SizedBox(width: 10),
       Expanded(
           child: Text('${main ? 'main checkout' : (worktreeName(w.path) ?? w.branch ?? 'worktree')} · ${middleEllipsis(tildePath(w.path), max: 30)}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 13, color: k.ink))),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kText, color: k.ink))),
     ];
   }
 
   List<Widget> _newRow(Tokens k) => [
         AppIcon(AppIconKind.worktree, size: 16, color: k.muted),
         const SizedBox(width: 10),
-        Expanded(child: Text('New worktree', style: TextStyle(fontSize: 14, color: k.ink))),
+        Expanded(child: Text('New worktree', style: TextStyle(fontSize: kText, color: k.ink))),
       ];
 
   Widget _worktreeRow(Tokens k, Worktree w, {required bool main}) {
@@ -607,7 +608,7 @@ class _NewSheetState extends State<NewSheet> {
           ]),
           // Cut in the middle: the end of the path is what tells worktrees apart.
           Text('${middleEllipsis(tildePath(w.path), max: 34)}${n > 0 ? ' · $n ${n == 1 ? 'agent' : 'agents'}' : ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.muted)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.muted)),
         ]),
       ),
       if (w.path == _worktree && !_creating) const Icon(Icons.check, size: 18),

@@ -76,7 +76,7 @@ class WorktreeNameField extends StatelessWidget {
         final base = s == null ? '…' : (s.base ?? 'a detached HEAD');
         final project = s == null ? '…' : projectNameOf(s.repo);
         final folder = model.name.isEmpty ? '…' : worktreeFolderName(model.name);
-        final mono12 = mono(context, size: 12, color: k.muted);
+        final mono12 = mono(context, size: kSmall, color: k.muted);
         final read = model.readError;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           // The refused name is the error red (message, outline and label), not the needs-you orange.
@@ -87,14 +87,14 @@ class WorktreeNameField extends StatelessWidget {
               autofocus: autofocus,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+              style: TextStyle(fontFamily: fontMono, fontSize: kText),
               decoration: InputDecoration(labelText: 'Branch name', hintText: 'fix/flaky-ci', errorText: model.nameError ?? extraError),
             ),
           ),
           const SizedBox(height: 8),
           if (read != null)
             Text('Couldn\'t read the project: ${read is OpenRigException ? read.message : read}',
-                style: TextStyle(fontSize: 12, color: k.removed))
+                style: TextStyle(fontSize: kSmall, color: k.removed))
           else ...[
             Text('Branch  $name  from $base', style: mono12, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),

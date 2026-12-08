@@ -52,7 +52,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
                 Text('Stop ${rig.name}?', style: Theme.of(ctx).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Text('All $count seat${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
-                    style: TextStyle(fontSize: 14, color: k.muted)),
+                    style: TextStyle(fontSize: kText, color: k.muted)),
                 if (agents.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Panel(
@@ -77,7 +77,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
                                                   ? k.shell
                                                   : k.muted)),
                                 ]),
-                                style: const TextStyle(fontSize: 13),
+                                style: TextStyle(fontSize: kText),
                               ),
                             ),
                           ]),

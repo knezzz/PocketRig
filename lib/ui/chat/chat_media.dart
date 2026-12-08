@@ -24,7 +24,7 @@ extension _ChatMedia on _ChatPageState {
         ? SessionPill(
             label: '$n done',
             spoken: '$count subagents, all finished',
-            leading: Text('✓', style: mono(context, size: 12, color: _ChatPageState._doneMint(k))),
+            leading: Text('✓', style: mono(context, size: kSmall, color: _ChatPageState._doneMint(k))),
             tint: k.added.withValues(alpha: 0.05),
             textColor: _ChatPageState._doneMint(k),
             onTap: _showSubagents,

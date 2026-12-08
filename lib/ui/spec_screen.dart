@@ -97,10 +97,10 @@ class _SpecScreenState extends State<SpecScreen> {
           overline: '${widget.projectName} · rig spec',
           title: _spec.name ?? widget.file.relativePath,
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(where, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted)),
+            Text(where, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
             if (!valid) ...[
               const SizedBox(height: 2),
-              Text('! Not a valid RigSpec', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: k.removed)),
+              Text('! Not a valid RigSpec', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.removed)),
             ],
           ]),
           actions: [
@@ -131,7 +131,7 @@ class _SpecScreenState extends State<SpecScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
                     child:
-                        SelectableText(_text, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.55)),
+                        SelectableText(_text, style: mono(context, size: kCode, color: k.termFg).copyWith(height: 1.55)),
                   ),
                 )
               : _Summary(file: widget.file, spec: _spec),
@@ -199,12 +199,12 @@ class _GraphState extends State<_Graph> {
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Text('${names[picked.from] ?? picked.from}  ${edgeLegend(picked.kind)}  ${names[picked.to] ?? picked.to}',
-              style: mono(context, size: 12, color: k.ink)),
+              style: mono(context, size: kSmall, color: k.ink)),
         )
       else if (edges.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Text('Tap a line to see what it links.', style: TextStyle(fontSize: 12, color: k.muted)),
+          child: Text('Tap a line to see what it links.', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ),
     ]);
   }
@@ -249,7 +249,7 @@ class _SummaryState extends State<_Summary> {
                 // The pod's name once: a label that only repeats the id in another case is not shown.
                 if (pod.label != null && pod.label!.toLowerCase() != pod.id.toLowerCase()) ...[
                   const SizedBox(width: 10),
-                  Expanded(child: Text(pod.label!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: k.muted))),
+                  Expanded(child: Text(pod.label!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 ],
               ]),
             ),
@@ -280,9 +280,9 @@ class _SummaryState extends State<_Summary> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text.rich(TextSpan(children: [
-                    TextSpan(text: e.from, style: mono(context, size: 12, color: k.ink)),
-                    TextSpan(text: '  ${e.kind} →  ', style: mono(context, size: 12, color: k.muted)),
-                    TextSpan(text: e.to, style: mono(context, size: 12, color: k.ink)),
+                    TextSpan(text: e.from, style: mono(context, size: kSmall, color: k.ink)),
+                    TextSpan(text: '  ${e.kind} →  ', style: mono(context, size: kSmall, color: k.muted)),
+                    TextSpan(text: e.to, style: mono(context, size: kSmall, color: k.ink)),
                   ])),
                 ),
             ]),

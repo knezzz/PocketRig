@@ -191,7 +191,7 @@ class SeatNode extends StatelessWidget {
           Expanded(
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: 14)),
+                TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText)),
                 if (extra != null)
                   TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 10, color: k.muted)),
               ]),
@@ -207,7 +207,7 @@ class SeatNode extends StatelessWidget {
               line,
               TextStyle(
                   color: lineColor,
-                  fontSize: 12,
+                  fontSize: kSmall,
                   height: 1.35,
                   fontWeight: state == SeatState.needsYou && status == null ? FontWeight.w500 : null)),
         if (seat != null && (agent || seat.lastActivityAt != null))

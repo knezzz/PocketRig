@@ -73,7 +73,7 @@ Future<SendGuard> askBeforeSending(BuildContext context, Host host, Seat seat, {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('$name is showing a question', style: Theme.of(ctx).textTheme.titleMedium),
           const SizedBox(height: 8),
-          Text('A message now would answer it.', style: TextStyle(fontSize: 14, color: k.muted)),
+          Text('A message now would answer it.', style: TextStyle(fontSize: kText, color: k.muted)),
           const SizedBox(height: 16),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, inChat ? SendGuard.cancel : SendGuard.answer),

@@ -192,13 +192,13 @@ class RigDangerZone extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(border: Border.all(color: red.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(kRadius)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Danger zone', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: red)),
+          Text('Danger zone', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: red)),
           const SizedBox(height: 8),
           Text(
               stopped
                   ? 'Deleting ${rig.name} removes it and its saved state for good. Restore it instead to bring its agents back.'
                   : 'Stopping ${rig.name} ends its agents and their shells. You can save its state first and restore it later; questions waiting for you stay in the Inbox.',
-              style: TextStyle(fontSize: 13, color: k.muted, height: 1.4)),
+              style: TextStyle(fontSize: kText, color: k.muted, height: 1.4)),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: action.$3,
@@ -235,7 +235,7 @@ class _SliceCard extends StatelessWidget {
             child: Text(s.displayName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 8),
           Pill(s.status, tone: sliceTone(s.status)),
@@ -247,7 +247,7 @@ class _SliceCard extends StatelessWidget {
             '${s.qitemCount} queue item${s.qitemCount == 1 ? '' : 's'}',
             if (s.lastActivityAt != null) ago(s.lastActivityAt),
           ].join(' · '),
-          style: TextStyle(fontSize: 12, color: k.muted),
+          style: TextStyle(fontSize: kSmall, color: k.muted),
         ),
         if (total > 0) ...[
           const SizedBox(height: 10),
@@ -267,25 +267,25 @@ class _SliceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text('${slice.done}/$total', style: mono(context, size: 12)),
+            Text('${slice.done}/$total', style: mono(context, size: kSmall)),
           ]),
         ],
         if (open) ...[
           if (total > 0) ...[
             const SizedBox(height: 12),
-            Text('Acceptance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: k.muted)),
+            Text('Acceptance', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted)),
             const SizedBox(height: 4),
             for (final (text, done) in slice.checks) CheckRow(done ? CheckState.ok : CheckState.todo, text, struck: done, word: done ? 'done' : 'to do'),
           ],
           if (recent.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('Latest', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: k.muted)),
+            Text('Latest', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted)),
             const SizedBox(height: 4),
             for (final e in recent)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 40, child: Text(ago(e.at), style: mono(context, size: 12))),
+                  SizedBox(width: 40, child: Text(ago(e.at), style: mono(context, size: kSmall))),
                   Expanded(
                     child: Text.rich(
                       TextSpan(children: [
@@ -295,7 +295,7 @@ class _SliceCard extends StatelessWidget {
                               style: const TextStyle(fontWeight: FontWeight.w600)),
                         TextSpan(text: e.summary),
                       ]),
-                      style: const TextStyle(fontSize: 13),
+                      style: TextStyle(fontSize: kText),
                     ),
                   ),
                 ]),

@@ -8,12 +8,12 @@ import 'golden/fixtures.dart';
 
 void main() {
   testWidgets('the sidebar starts with a Search field (⌘K opens the command palette) and a + that opens the New sheet; its default '
-      'width is 264', (tester) async {
+      'width is 280', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     final sidebar = find.byKey(const ValueKey('sidebar'));
     expect(tester.getSize(sidebar).width, HostStore.defaultSidebarWidth);
-    expect(HostStore.defaultSidebarWidth, 264);
+    expect(HostStore.defaultSidebarWidth, 280);
     expect(find.descendant(of: sidebar, matching: find.text('Search')), findsOneWidget);
     expect(find.descendant(of: sidebar, matching: find.text('⌘K')), findsOneWidget);
     // Above the Rigs and Inbox rows.

@@ -446,8 +446,8 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     final running = subs.where((a) => a.lastWrite == null || DateTime.now().difference(a.lastWrite!).inMinutes < 2);
     return [
       Section('Now', children: [
-        DetailRow('Status', Text(status, style: TextStyle(fontSize: 13, color: waiting ? k.shell : _statusColor(k, s)))),
-        if (d?.now != null) DetailRow('Running', Text(d!.now!, style: mono(context, size: 12, color: k.ink))),
+        DetailRow('Status', Text(status, style: TextStyle(fontSize: kText, color: waiting ? k.shell : _statusColor(k, s)))),
+        if (d?.now != null) DetailRow('Running', Text(d!.now!, style: mono(context, size: kSmall, color: k.ink))),
         if (task != null || s.activeWorkCount > 0)
           DetailRow(
             'Task',
@@ -459,20 +459,20 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                         text: ' · ${s.activeWorkCount - (task == null ? 0 : 1)} queued',
                         style: TextStyle(color: k.muted)),
                 ]),
-                style: const TextStyle(fontSize: 13)),
+                style: TextStyle(fontSize: kText)),
             onTap: task == null ? null : () => showHandoff(context, task),
           ),
         if (jobs.isNotEmpty)
-          DetailRow('Shells', Text(AgentJob.counts(jobs).join(' · '), style: TextStyle(fontSize: 13, color: k.shell)),
+          DetailRow('Shells', Text(AgentJob.counts(jobs).join(' · '), style: TextStyle(fontSize: kText, color: k.shell)),
               onTap: s.sessionName == null && widget.onJobs == null ? null : _jobs),
         if (subs.isNotEmpty)
           DetailRow(
             'Subagents',
             Text('${subs.length}${running.isNotEmpty ? ' · ${running.length} running' : ''}',
-                style: const TextStyle(fontSize: 13)),
+                style: TextStyle(fontSize: kText)),
             onTap: () => _showSubagents(subs),
           ),
-        DetailRow('Last active', Text(last == null ? '—' : agoPhrase(last), style: TextStyle(fontSize: 13, color: k.muted))),
+        DetailRow('Last active', Text(last == null ? '—' : agoPhrase(last), style: TextStyle(fontSize: kText, color: k.muted))),
       ]),
     ];
   }
@@ -494,16 +494,16 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
             Text(
                 [if (model != null) modelLabel(model) else 'default', if (s.effort != null) 'effort ${s.effort}']
                     .join(' · '),
-                style: const TextStyle(fontSize: 13))),
+                style: TextStyle(fontSize: kText))),
         DetailRow(
           'Permissions',
           Text.rich(
               TextSpan(children: [
                 TextSpan(text: mode?.label ?? _mode ?? '—'),
                 if (s.isClaude && live)
-                  TextSpan(text: ' · only Auto switches live', style: TextStyle(color: k.muted, fontSize: 12)),
+                  TextSpan(text: ' · only Auto switches live', style: TextStyle(color: k.muted, fontSize: kSmall)),
               ]),
-              style: const TextStyle(fontSize: 13)),
+              style: TextStyle(fontSize: kText)),
           onTap: s.rigId.isEmpty ? null : _permissions,
         ),
         // A row like the others, its value on the right; the bar sits under it, in the same list item (no divider between).
@@ -518,7 +518,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                 if (pct != null && pct >= 80) compactsSoon,
               ].join(' · '),
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: kText,
                   color: pct == null ? null : contextColor(pct, k),
                   fontWeight: pct == null ? null : contextWeight(pct))),
         ),
@@ -533,7 +533,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                   if (s.costUsd != null) '~\$${s.costUsd!.toStringAsFixed(2)}',
                   if (tin == null && tout == null && s.costUsd == null) '—',
                 ].join(' · '),
-                style: const TextStyle(fontSize: 13))),
+                style: TextStyle(fontSize: kText))),
         if (canClear)
           Padding(
             padding: const EdgeInsets.all(12),
@@ -571,7 +571,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
       DetailRow(
           'Worktree',
           Text(s.cwd == null ? '—' : (worktreeName(s.cwd) ?? 'main checkout'),
-              style: mono(context, size: 12, color: k.ink))),
+              style: mono(context, size: kSmall, color: k.ink))),
       if (git != null && git.isRepo)
         DetailRow(
           'Branch',
@@ -581,11 +581,11 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                 if (git.upstream != null) '↑${git.ahead} ↓${git.behind}' else 'not pushed',
                 '${git.changedFiles} changed',
               ].join(' · '),
-              style: mono(context, size: 12, color: k.ink)),
+              style: mono(context, size: kSmall, color: k.ink)),
           onTap: () => showGitSheet(context, git),
         )
       else if (s.cwd != null && !_gitTried && d == null)
-        DetailRow('Branch', Text('Reading over SSH…', style: TextStyle(fontSize: 13, color: k.muted))),
+        DetailRow('Branch', Text('Reading over SSH…', style: TextStyle(fontSize: kText, color: k.muted))),
       if (d != null)
         DetailRow(
           'This session',
@@ -599,19 +599,19 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                   TextSpan(text: '−$del', style: TextStyle(color: k.removed, fontWeight: FontWeight.w600)),
                 ],
               ]),
-              style: const TextStyle(fontSize: 13)),
+              style: TextStyle(fontSize: kText)),
         ),
       if (git?.pr case final pr?)
         DetailRow(
           'PR',
-          Text('#${pr.number} ${pr.title} · ${prLine(pr)}', style: const TextStyle(fontSize: 13)),
+          Text('#${pr.number} ${pr.title} · ${prLine(pr)}', style: TextStyle(fontSize: kText)),
           onTap: pr.url == null ? null : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),
           external: true,
         ),
       for (final (title, url) in prs)
-        DetailRow('Opened PR', Text(title, style: const TextStyle(fontSize: 13)),
+        DetailRow('Opened PR', Text(title, style: TextStyle(fontSize: kText)),
             onTap: () => launchUrl(url, mode: LaunchMode.externalApplication), external: true),
-      if (s.cwd != null) DetailRow('Folder', Text(displayPath(s.cwd!), style: mono(context, size: 12, color: k.muted))),
+      if (s.cwd != null) DetailRow('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.muted))),
     ];
     return [
       const SizedBox(height: 16),
@@ -640,7 +640,7 @@ class SeatHeader extends StatelessWidget {
           Text(s.logicalId,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700)),
           Text(
             [
               rigName,
@@ -774,7 +774,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
     return Panel(
       borderColor: k.waitLine,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('$title$since', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.wait)),
+        Text('$title$since', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.wait)),
         ...[
           const SizedBox(height: 10),
           Row(children: [

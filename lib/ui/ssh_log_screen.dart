@@ -41,10 +41,10 @@ class SshLogScreen extends StatelessWidget {
                     child: ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: Text(c.command,
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: k.ink)),
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.ink)),
                       subtitle: Text(
                         '$state · ${agoPhrase(c.started)}${c.duration == null ? '' : ' · ${c.duration!.inMilliseconds} ms'}',
-                        style: TextStyle(fontSize: 12, color: failed ? k.removed : k.muted),
+                        style: TextStyle(fontSize: kSmall, color: failed ? k.removed : k.muted),
                       ),
                       children: [
                         Container(

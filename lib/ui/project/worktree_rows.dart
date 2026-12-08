@@ -155,12 +155,12 @@ class NeedsRow extends StatelessWidget {
                   child: const Text('Answer'),
                 ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
         Text(detail,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: code ? mono(context, size: 12) : TextStyle(fontSize: 12, color: k.muted)),
+            style: code ? mono(context, size: kSmall) : TextStyle(fontSize: kSmall, color: k.muted)),
       ]),
     );
   }

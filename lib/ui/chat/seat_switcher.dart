@@ -64,7 +64,7 @@ class _Tab extends StatelessWidget {
             const SizedBox(width: 7),
             Text(seat.logicalId,
                 style: TextStyle(
-                    fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+                    fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
           ]),
         ),
       ),

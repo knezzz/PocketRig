@@ -202,7 +202,7 @@ class _HostStateTileState extends State<HostStateTile> {
                     Expanded(
                       child: Text(h.name,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: off ? k.muted : null)),
+                          style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: off ? k.muted : null)),
                     ),
                   ]),
                   const SizedBox(height: 2),

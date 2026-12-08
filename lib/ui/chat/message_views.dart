@@ -29,7 +29,7 @@ class AssistantBody extends StatelessWidget {
       a: TextStyle(color: t.colorScheme.onSurface, decoration: TextDecoration.underline),
       // A tighter line box than the prose, so the fill doesn't touch the lines above and below.
       code: TextStyle(
-          fontFamily: fontMono, fontSize: 13.5, height: 1.2, backgroundColor: t.colorScheme.surfaceContainerHighest),
+          fontFamily: fontMono, fontSize: kCode, height: 1.2, backgroundColor: t.colorScheme.surfaceContainerHighest),
       blockquoteDecoration: BoxDecoration(
         border: Border(left: BorderSide(color: t.colorScheme.outline, width: 3)),
       ),
@@ -152,7 +152,7 @@ class _ToolGroupState extends State<ToolGroup> {
       child: InfoBar(
         onTap: () => setState(() => _open = !_open),
         trailing: Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 16, color: k.muted),
-        child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.ink), children: [
+        child: Text.rich(TextSpan(style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink), children: [
           TextSpan(text: title),
           // Folding must not hide that something failed.
           if (failed > 0) TextSpan(text: ' · $failed failed', style: TextStyle(color: k.removed)),
@@ -233,8 +233,8 @@ class _ToolSummary extends StatelessWidget {
       Expanded(
         child: c.done
             ? Text(_shortPath(c.target),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: k.ink))
-            : ShimmerText(_shortPath(c.target), style: TextStyle(fontSize: 13, color: k.ink)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))
+            : ShimmerText(_shortPath(c.target), style: TextStyle(fontSize: kText, color: k.ink)),
       ),
       const SizedBox(width: 8),
       if (!c.done)
@@ -245,7 +245,7 @@ class _ToolSummary extends StatelessWidget {
           child: Text(c.shortResult,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: c.isError ? k.removed : k.muted)),
+              style: TextStyle(fontSize: kSmall, color: c.isError ? k.removed : k.muted)),
         ),
     ]);
   }
@@ -301,7 +301,7 @@ class _ToolRowState extends State<ToolRow> {
             color: k.termBg,
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SelectableText(body,
-                onTap: _toggle, style: mono(context, size: 11, color: k.termFg).copyWith(height: 1.5)),
+                onTap: _toggle, style: mono(context, size: kCode, color: k.termFg).copyWith(height: 1.5)),
           ),
         ),
     ]);
@@ -380,12 +380,12 @@ class ArtifactTile extends StatelessWidget {
                         Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(name,
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3),
+                          style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, height: 1.3),
                           overflow: TextOverflow.ellipsis),
                       if (c != null && (c.$1 > 0 || c.$2 > 0))
                         DeltaText(c.$2 == 0 ? '+${c.$1}' : '+${c.$1} −${c.$2}')
                       else
-                        Text('new · ${kindOf(path)}', style: TextStyle(fontSize: 12, color: k.muted, height: 1.3)),
+                        Text('new · ${kindOf(path)}', style: TextStyle(fontSize: kSmall, color: k.muted, height: 1.3)),
                     ]),
                   ),
                 ]),
@@ -563,10 +563,10 @@ class WritingPreview extends StatelessWidget {
               Row(children: [
                 ThinkingDots(color: k.added),
                 const SizedBox(width: 8),
-                Text('writing…', style: TextStyle(fontSize: 12, color: k.muted)),
+                Text('writing…', style: TextStyle(fontSize: kSmall, color: k.muted)),
               ]),
               const SizedBox(height: 6),
-              Text(text, style: TextStyle(fontSize: 14, height: 1.4, fontStyle: FontStyle.italic, color: k.muted)),
+              Text(text, style: TextStyle(fontSize: kText, height: 1.4, fontStyle: FontStyle.italic, color: k.muted)),
             ]),
           ),
         ),
@@ -598,7 +598,7 @@ class WorkingLine extends StatelessWidget {
               switchOutCurve: kEaseOut,
               layoutBuilder: (current, previous) =>
                   Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
-              child: ShimmerText('$label…', key: ValueKey(label), style: TextStyle(fontSize: 13, color: k.muted)),
+              child: ShimmerText('$label…', key: ValueKey(label), style: TextStyle(fontSize: kText, color: k.muted)),
             ),
           ),
         ]),

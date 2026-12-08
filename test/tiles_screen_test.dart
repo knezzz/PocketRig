@@ -414,7 +414,7 @@ void main() {
     await tester.tap(find.byTooltip(RegExp('Actions for ')).first);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(MenuItemButton, 'Open as terminal'), findsOneWidget);
-    // Under the tile's ⋯, not at the window's top left (the popup is 220 wide with a 4dp padding and the border inside).
+    // Under the tile's ⋯, not at the window's top left (the popup is 260 wide with a 4dp padding and the border inside).
     final item = tester.getRect(find.byType(MenuItemButton).first);
     expect(item.top - 5, closeTo(button.bottom + 4, 2), reason: 'just under the button');
     final onLeft = (item.left - 5 - button.left).abs() <= 2, onRight = (item.right + 5 - button.right).abs() <= 2;

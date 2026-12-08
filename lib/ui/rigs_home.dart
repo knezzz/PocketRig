@@ -71,7 +71,7 @@ class HostActiveCount extends StatelessWidget {
         label: '$active active agents${needs > 0 ? ', $needs need you' : ''}',
         excludeSemantics: true,
         child: Text('$active',
-            style: mono(context, size: 12, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
+            style: mono(context, size: kSmall, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
       ),
     );
   }
@@ -196,7 +196,7 @@ class _RigsHomeState extends State<RigsHome> {
                       decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
                       child: Text(
                           '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
-                          style: mono(context, size: 12, color: k.muted)),
+                          style: mono(context, size: kSmall, color: k.muted)),
                     ),
                   ),
                 IconButton(tooltip: 'New…', onPressed: () => showNew(context), icon: const Icon(Icons.add)),
@@ -255,8 +255,8 @@ class _RigsHomeState extends State<RigsHome> {
                   const SizedBox(width: 10),
                   Expanded(
                       child: Text('$n ${n == 1 ? 'agent needs' : 'agents need'} you',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: k.ink))),
-                  Text('Answer ›', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: k.wait)),
+                          style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: k.ink))),
+                  Text('Answer ›', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: k.wait)),
                 ]),
               ),
             ),
@@ -320,10 +320,10 @@ class _RigsHomeState extends State<RigsHome> {
       child: Column(children: [
         AppIcon(AppIconKind.rig, size: 36, color: k.faint),
         const SizedBox(height: 12),
-        const Text('Nothing is running', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Text('Nothing is running', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Text('Stopped rigs and idle projects are under their host in the sidebar.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: k.muted)),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: kText, color: k.muted)),
         const SizedBox(height: 16),
         Wrap(spacing: 12, children: [
           FilledButton(onPressed: () => showNew(context, kind: NewKind.rig), child: const Text('New rig')),
@@ -367,12 +367,12 @@ class _RigsHomeState extends State<RigsHome> {
               const SizedBox(width: 8),
               Expanded(
                   child: Text(host.name,
-                      style: mono(context, size: 12, color: hc).copyWith(fontWeight: FontWeight.w700))),
+                      style: mono(context, size: kSmall, color: hc).copyWith(fontWeight: FontWeight.w700))),
               // Wide: the compact line the sidebar has (they lay out in a width of their own). On a phone: the text, '5h 71% · week 34%', at the right.
               if (compact)
                 ValueListenableBuilder(
                   valueListenable: usageNow,
-                  builder: (context, _, __) => Text(usageText(host), style: mono(context, size: 12, color: k.muted)),
+                  builder: (context, _, __) => Text(usageText(host), style: mono(context, size: kSmall, color: k.muted)),
                 )
               else
                 SizedBox(width: 190, child: HostUsageLine(host: host)),
@@ -407,7 +407,7 @@ class _RigsHomeState extends State<RigsHome> {
           child: Row(children: [
             Expanded(
                 child: Text('${host.name} is offline · ${host.address}:${host.daemonPort}',
-                    style: TextStyle(fontSize: 13, color: k.muted))),
+                    style: TextStyle(fontSize: kText, color: k.muted))),
             TextButton(onPressed: feed.refresh, child: const Text('Retry')),
           ]),
         ),
@@ -456,13 +456,13 @@ class _RigsHomeState extends State<RigsHome> {
                   child: Text(heading.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.nothingHere ? goneColor(k) : null))),
+                      style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: p.nothingHere ? goneColor(k) : null))),
               const SizedBox(width: 8),
               Flexible(
                   child: Text(p.nothingHere ? 'nothing running · ${heading.sub}' : heading.sub,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 12, color: p.nothingHere ? goneColor(k) : k.muted))),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: p.nothingHere ? goneColor(k) : k.muted))),
             ])),
-            if (t.needs > 0) Text('${t.needs}', style: mono(context, size: 12, color: k.wait, weight: FontWeight.w700)),
+            if (t.needs > 0) Text('${t.needs}', style: mono(context, size: kSmall, color: k.wait, weight: FontWeight.w700)),
             // The x: on a hover with a mouse, always for a finger (after a confirm).
             if (p.nothingHere)
               Opacity(
@@ -566,7 +566,7 @@ class _RigsHomeState extends State<RigsHome> {
                             child: Text(label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: k.ink)),
+                                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
                           ),
                           // Always on a rig card: the worktree it runs in.
                           if (r.primaryCwd != null) WorktreeChip(worktreeName(r.primaryCwd) ?? 'main'),
@@ -575,7 +575,7 @@ class _RigsHomeState extends State<RigsHome> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (allIdle) Text('all idle', style: mono(context, size: 12, color: k.muted)) else StatusTally(counts),
+                  if (allIdle) Text('all idle', style: mono(context, size: kSmall, color: k.muted)) else StatusTally(counts),
                 ]),
               ),
             ),
@@ -699,9 +699,9 @@ class _RigsHomeState extends State<RigsHome> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(children: [
-              Text(open ? '$count $noun' : '+$count $noun', style: mono(context, size: 11.5, color: k.muted)),
+              Text(open ? '$count $noun' : '+$count $noun', style: mono(context, size: 11, color: k.muted)),
               const Spacer(),
-              Text(open ? 'fewer ▴' : 'show ▾', style: mono(context, size: 11.5, color: k.muted)),
+              Text(open ? 'fewer ▴' : 'show ▾', style: mono(context, size: 11, color: k.muted)),
             ]),
           ),
         ),

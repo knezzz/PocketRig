@@ -437,7 +437,7 @@ class RigStatusLine extends StatelessWidget {
             ].join(' · '),
           ),
         ]),
-        style: TextStyle(fontSize: 12, color: k.muted),
+        style: TextStyle(fontSize: kSmall, color: k.muted),
     );
   }
 }

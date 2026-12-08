@@ -121,9 +121,9 @@ class _FolderBrowserState extends State<FolderBrowser> {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
         child: Row(children: [
-          Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+          Expanded(child: Text(widget.title, style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700))),
           Text(widget.host.name,
-              style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: hostTextColor(widget.host, k))),
+              style: TextStyle(fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, color: hostTextColor(widget.host, k))),
         ]),
       ),
       Padding(
@@ -132,7 +132,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
           controller: _field,
           autocorrect: false,
           enableSuggestions: false,
-          style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+          style: TextStyle(fontFamily: fontMono, fontSize: kText),
           decoration: InputDecoration(
               isDense: true,
               prefixIcon: const Icon(Icons.search, size: 18),
@@ -155,18 +155,18 @@ class _FolderBrowserState extends State<FolderBrowser> {
                 icon: const Icon(Icons.arrow_upward, size: 16),
                 label: const Text('Up')),
             const Spacer(),
-            Text('folders only', style: TextStyle(fontSize: 13, color: k.muted)),
+            Text('folders only', style: TextStyle(fontSize: kText, color: k.muted)),
           ]),
           const SizedBox(height: 8),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(widget.host.name, style: TextStyle(fontFamily: fontMono, fontSize: 13, color: k.muted)),
+            Text(widget.host.name, style: TextStyle(fontFamily: fontMono, fontSize: kText, color: k.muted)),
             for (final (i, (label, abs)) in _crumbs.indexed) ...[
               Icon(Icons.chevron_right, size: 16, color: k.muted),
               InkWell(
                 onTap: i == _crumbs.length - 1 ? null : () => _open(abs),
                 child: Text(label,
                     style: TextStyle(
-                        fontFamily: fontMono, fontSize: 13, color: i == _crumbs.length - 1 ? k.ink : k.muted, fontWeight: i == _crumbs.length - 1 ? FontWeight.w700 : null)),
+                        fontFamily: fontMono, fontSize: kText, color: i == _crumbs.length - 1 ? k.ink : k.muted, fontWeight: i == _crumbs.length - 1 ? FontWeight.w700 : null)),
               ),
             ],
           ]),
@@ -196,7 +196,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
         child: Row(children: [
           Expanded(
               child: Text(chosen == null ? '' : _tilde(chosen),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 13, color: k.muted))),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: kText, color: k.muted))),
           const SizedBox(width: 12),
           OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           const SizedBox(width: 12),
@@ -212,8 +212,8 @@ class _FolderBrowserState extends State<FolderBrowser> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(text, style: TextStyle(fontSize: 14, color: k.ink)),
-            if (reason != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reason, style: TextStyle(fontSize: 12, color: k.muted))),
+            Text(text, style: TextStyle(fontSize: kText, color: k.ink)),
+            if (reason != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reason, style: TextStyle(fontSize: kSmall, color: k.muted))),
             if (action != null) action,
           ]),
         ),
@@ -237,7 +237,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
             AppIcon(AppIconKind.folder, size: 18, color: git ? k.muted : k.muted),
             const SizedBox(width: 12),
             // The git mark and the chevron sit together at the row's right edge, not after the name.
-            Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: k.ink))),
+            Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))),
             if (git)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

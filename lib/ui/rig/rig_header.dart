@@ -21,7 +21,7 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions) {
   Widget button(String label, Widget icon, VoidCallback? on, {bool filled = false}) {
     final style = (filled ? FilledButton.styleFrom : OutlinedButton.styleFrom)(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      textStyle: const TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600),
     ).merge(compactAction);
     final child = Row(mainAxisSize: MainAxisSize.min, children: [
       IconTheme.merge(data: const IconThemeData(size: 16), child: icon),
@@ -87,7 +87,7 @@ class _RigViewButton extends StatelessWidget {
     final k = Tokens.of(context);
     final style = OutlinedButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      textStyle: const TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600),
       backgroundColor: selected ? k.accent.withValues(alpha: .14) : null,
       foregroundColor: selected ? k.accent : null,
     ).merge(compactAction);

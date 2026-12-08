@@ -98,7 +98,7 @@ class Composer extends StatelessWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (icon != null) Icon(icon, size: 16, color: k.ink),
                       if (label.isNotEmpty)
-                        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: k.ink)),
+                        Text(label, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w500, color: k.ink)),
                       if (onTap != null && label.isNotEmpty)
                         Text(' ▾', style: TextStyle(fontSize: 10, color: k.muted)),
                     ]),
@@ -152,7 +152,7 @@ class Composer extends StatelessWidget {
                       minLines: 1,
                       maxLines: 8,
                       textCapitalization: TextCapitalization.sentences,
-                      style: const TextStyle(fontSize: 14, height: 1.4),
+                      style: TextStyle(fontSize: kText, height: 1.4),
                       decoration: InputDecoration(
                         hintText: working && enabled ? 'Queue a message for after this turn…' : hint,
                         border: InputBorder.none,
@@ -224,7 +224,7 @@ class Unsent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final style = TextStyle(fontSize: 12, color: m.failed ? Theme.of(context).colorScheme.error : k.muted);
+    final style = TextStyle(fontSize: kSmall, color: m.failed ? Theme.of(context).colorScheme.error : k.muted);
     return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
       UserBubble(m.text, pending: true),
       Row(mainAxisAlignment: MainAxisAlignment.end, children: [

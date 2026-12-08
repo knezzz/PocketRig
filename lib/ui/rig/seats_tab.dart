@@ -103,7 +103,7 @@ class SeatList extends StatelessWidget {
     final terminals = seats.where((s) => !s.isAgent).toList();
     if (agents.isEmpty && terminals.isEmpty) {
       return Panel(
-        child: Text('No seats yet.', style: TextStyle(fontSize: 13, color: k.muted)),
+        child: Text('No seats yet.', style: TextStyle(fontSize: kText, color: k.muted)),
       );
     }
     final pods = <String, List<Seat>>{};

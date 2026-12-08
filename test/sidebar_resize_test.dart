@@ -30,18 +30,18 @@ void main() {
   testWidgets('dragging the sidebar border resizes it within 200 and 480 (the panel keeps 560); the width is saved '
       'when the drag ends and restored on the next launch', (tester) async {
     final store = await pump(tester, 1280);
-    expect(sidebarWidth(tester), 264, reason: 'the default');
+    expect(sidebarWidth(tester), 280, reason: 'the default');
     expect(find.byWidgetPredicate((w) => w is MouseRegion && w.cursor == SystemMouseCursors.resizeColumn), findsWidgets);
 
     // Mid-drag nothing is written.
     final g = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('sidebar-resize'))));
     await g.moveBy(const Offset(60, 0));
     await tester.pump();
-    expect(sidebarWidth(tester), 324);
-    expect(store.sidebarWidth, 264, reason: 'saved on drag end, not on every frame');
+    expect(sidebarWidth(tester), 340);
+    expect(store.sidebarWidth, 280, reason: 'saved on drag end, not on every frame');
     await g.up();
     await tester.pump();
-    expect(store.sidebarWidth, 324);
+    expect(store.sidebarWidth, 340);
 
     await drag(tester, 1000);
     expect(sidebarWidth(tester), 480, reason: 'the max');

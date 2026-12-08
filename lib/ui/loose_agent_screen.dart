@@ -274,7 +274,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
     final what = a.tool != null ? '${a.tool} · ${a.detail ?? ''}' : (a.message ?? 'Waiting for your approval');
 
     Widget detail(String label, String value, {bool isMono = false}) => DetailRow(label,
-        Text(value, style: isMono ? mono(context, size: 12, color: k.ink) : const TextStyle(fontSize: 13)),
+        Text(value, style: isMono ? mono(context, size: kSmall, color: k.ink) : TextStyle(fontSize: kText)),
         padding: const EdgeInsets.symmetric(vertical: 4));
 
     final targets = _targets;
@@ -311,12 +311,12 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
               Expanded(
                 child: Text('${status[0].toUpperCase()}${status.substring(1)}${a.inTmux ? '' : ' · read only'}',
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: kText,
                         fontWeight: FontWeight.w600,
                         color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
               ),
               // The runtime's mark, named: it was an unexplained sunburst.
-              Text(RuntimeGlyph.label(a.runtime), style: TextStyle(fontSize: 12, color: k.muted)),
+              Text(RuntimeGlyph.label(a.runtime), style: TextStyle(fontSize: kSmall, color: k.muted)),
               const SizedBox(width: 6),
               RuntimeGlyph(a.runtime),
             ]),
@@ -348,7 +348,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
               const SizedBox(height: 16),
             ],
             if (_answer != null) ...[
-              Panel(child: Text(_answer!, style: const TextStyle(fontSize: 13))),
+              Panel(child: Text(_answer!, style: TextStyle(fontSize: kText))),
               const SizedBox(height: 16),
             ],
             if (widget.details case final d?)
@@ -421,17 +421,17 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                         onTap: () => Navigator.of(context).pushReplacement(
                             MaterialPageRoute(builder: (_) => rigRoute(_rig!.rig, a.project ?? ''))),
                         child: Text('✓ ${a.name} is now $_adopted in ${_rig!.rig.name} · Open rig ›',
-                            style: const TextStyle(fontSize: 14)),
+                            style: TextStyle(fontSize: kText)),
                       )
                     else if (!a.canAdopt)
                       Text(
                           a.inTmux
                               ? 'The daemon hasn\'t seen this tmux session yet. Pull to refresh Projects to scan again.'
                               : 'Only agents running in tmux can join a rig. Start it inside tmux, then rescan.',
-                          style: TextStyle(fontSize: 13, color: k.muted))
+                          style: TextStyle(fontSize: kText, color: k.muted))
                     else if (targets.isEmpty)
                       Text('No running rig to join. Start a rig in ${a.project ?? 'this folder'} first.',
-                          style: TextStyle(fontSize: 13, color: k.muted))
+                          style: TextStyle(fontSize: kText, color: k.muted))
                     else ...[
                       for (final r in targets)
                         Padding(
@@ -461,7 +461,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                         controller: _role,
                         autocorrect: false,
                         enableSuggestions: false,
-                        style: const TextStyle(fontFamily: fontMono, fontSize: 13),
+                        style: TextStyle(fontFamily: fontMono, fontSize: kText),
                         decoration: InputDecoration(
                           labelText: 'Role',
                           prefixText: _pod != null ? '${_pod!.$2}.' : null,
@@ -541,8 +541,8 @@ class _Choice extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                    Text(meta, style: TextStyle(fontSize: 12, color: k.muted)),
+                    Text(title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500)),
+                    Text(meta, style: TextStyle(fontSize: kSmall, color: k.muted)),
                   ]),
             ),
           ),

@@ -84,7 +84,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
     // The permission card's buttons: 36 tall with a mouse, 48 on touch, outlined, radius 4.
     final mouse = navMouse();
     final size = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, mouse ? 36 : 48)));
-    const text = TextStyle(fontFamily: fontSans, fontSize: 14, fontWeight: FontWeight.w600);
+    final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text, side: BorderSide(color: k.border)).merge(size);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text).merge(size);
     final canAnswer = widget.onSubmit != null && ask.answerable && !done;
@@ -94,14 +94,14 @@ class _CoreAskCardState extends State<CoreAskCard> {
           r?.outcome == AnswerOutcome.alreadyAnswered
               ? ['Already answered', if (r!.shown != null) r.shown!].join(' · ')
               : [if (r != null) _sentLabel(r) else ask.answerText, if (r?.message != null) r!.message!].join(' · '),
-          style: TextStyle(fontSize: 13, color: k.muted));
+          style: TextStyle(fontSize: kText, color: k.muted));
     } else if (canAnswer && saved) {
       // Sent but not confirmed: the saved answer is the only one that can go, so it is shown and offered, nothing else.
       answer = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Saved answer: ${_sentLabel(r)}', style: const TextStyle(fontSize: 13)),
+        Text('Saved answer: ${_sentLabel(r)}', style: TextStyle(fontSize: kText)),
         Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Not confirmed yet: ${r.reason ?? 'try again'}', style: TextStyle(fontSize: 12, color: k.muted))),
+            child: Text('Not confirmed yet: ${r.reason ?? 'try again'}', style: TextStyle(fontSize: kSmall, color: k.muted))),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Align(
@@ -130,11 +130,11 @@ class _CoreAskCardState extends State<CoreAskCard> {
                   child: const Text('Send')),
             ]),
           ),
-        if (_busy) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Sending…', style: TextStyle(fontSize: 12, color: k.muted))),
+        if (_busy) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Sending…', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.notSent)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent, try again: ${r!.reason}', style: TextStyle(fontSize: 12, color: k.muted))),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent, try again: ${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.refused)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('${r!.reason}', style: TextStyle(fontSize: 12, color: k.muted))),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
       ]);
     }
     return Semantics(
@@ -149,21 +149,21 @@ class _CoreAskCardState extends State<CoreAskCard> {
             color: done ? k.surface : k.waitFill,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: 12, color: k.muted)),
+              TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+              if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: kSmall, color: k.muted)),
             ]), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (ask.body.isNotEmpty && q?.text != ask.body)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: 13, color: k.muted))),
-              if (q != null) Text(q.text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
+              if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               if (widget.onSubmit == null && q != null)
                 for (final o in q.options)
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: 13, color: k.muted))),
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
               if (ask.unsupportedReason case final why?)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: 12, color: k.faint))),
+                Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
               if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
             ]),
           ),
@@ -188,7 +188,7 @@ class CoreAppNote extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(host == null ? text : '$text ($host)', style: TextStyle(fontSize: 12, color: k.muted)),
+        Text(host == null ? text : '$text ($host)', style: TextStyle(fontSize: kSmall, color: k.muted)),
         if (noPerson)
           Row(children: [
             Expanded(child: SelectableText(registerPersonCommand, style: mono(context, size: 11, color: k.muted))),

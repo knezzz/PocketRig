@@ -193,7 +193,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
                       Text(said ? '▸ $text' : text,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: mono(context, size: 12, color: said ? k.ink : k.muted)),
+                          style: mono(context, size: kSmall, color: said ? k.ink : k.muted)),
                   ]),
                 ),
               ],
@@ -207,7 +207,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
                     SizedBox(width: 120, child: ContextBar(c, height: 4, label: false)),
                     const SizedBox(width: 10),
                     Text(c >= 80 ? '${c.round()}% · $compactsSoon' : '${c.round()}%',
-                        style: mono(context, size: 12, color: contextColor(c, k)).copyWith(fontWeight: contextWeight(c))),
+                        style: mono(context, size: kSmall, color: contextColor(c, k)).copyWith(fontWeight: contextWeight(c))),
                   ]),
                 ),
               ],
@@ -285,7 +285,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
             enabled: !_busy,
             minLines: 1,
             maxLines: 3,
-            style: const TextStyle(fontSize: 13),
+            style: TextStyle(fontSize: kText),
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _sendReply(context),
             decoration: InputDecoration(
@@ -331,14 +331,14 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
         constraints: const BoxConstraints(maxHeight: 140),
         child: SingleChildScrollView(
           child: Text(text,
-              style: isMono ? mono(context, size: 12, color: k.ink) : const TextStyle(fontSize: 14, height: 1.4)),
+              style: isMono ? mono(context, size: kSmall, color: k.ink) : TextStyle(fontSize: kText, height: 1.4)),
         ),
       ),
     );
   }
 
   Widget _note(BuildContext context, String text) =>
-      Text(text, style: TextStyle(fontSize: 12, color: Tokens.of(context).muted));
+      Text(text, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
 
   Widget _grid(BuildContext context) {
     final k = Tokens.of(context);
@@ -346,19 +346,19 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     final p = widget.pending;
     final facts = s.rigId.isEmpty && widget.loose != null ? null : seatFacts(s);
     final rows = <(String, Widget)>[
-      if (p?.why case final why?) ('Why', Text(why, style: const TextStyle(fontSize: 12))),
+      if (p?.why case final why?) ('Why', Text(why, style: TextStyle(fontSize: kSmall))),
       if (s.cwd ?? widget.loose?.cwd case final cwd?)
         ('In', Text(displayPath(cwd), style: mono(context, size: 11, color: k.ink))),
       if (widget.branch case final b?) ('Branch', Text(b, style: mono(context, size: 11, color: k.ink))),
-      if (facts != null && facts.isNotEmpty) ('Seat', Text(facts, style: const TextStyle(fontSize: 12))),
-      if (p?.task case final t?) ('Task', Text(t, style: const TextStyle(fontSize: 12))),
+      if (facts != null && facts.isNotEmpty) ('Seat', Text(facts, style: TextStyle(fontSize: kSmall))),
+      if (p?.task case final t?) ('Task', Text(t, style: TextStyle(fontSize: kSmall))),
       if (widget.lastSaid case final said? when said.trim().isNotEmpty && (p?.recent.isEmpty ?? true))
         (
           'Last said',
           Text('“${said.replaceAll(RegExp(r'\s+'), ' ').trim()}”',
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: k.muted)),
+              style: TextStyle(fontSize: kSmall, fontStyle: FontStyle.italic, color: k.muted)),
         ),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
@@ -388,8 +388,8 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             foregroundColor: quiet ? k.muted : k.ink,
             textStyle: TextStyle(
-                fontFamily: fontSans,
-                fontSize: 12, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
+                fontFamily: fontMono,
+                fontSize: kSmall, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
           ).merge(compactAction),
           child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         );

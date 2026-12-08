@@ -521,7 +521,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
               maxLines: null,
               expands: true,
               textAlignVertical: TextAlignVertical.top,
-              style: mono(context, size: 12, color: k.termFg).copyWith(height: 1.55),
+              style: mono(context, size: kCode, color: k.termFg).copyWith(height: 1.55),
               cursorColor: k.termFg,
               decoration: const InputDecoration(
                 border: InputBorder.none,

@@ -34,14 +34,14 @@ class StartingNotice extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text('Starting ${seat.logicalId}…',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               ),
             ]),
             const SizedBox(height: 8),
             Text(
                 'The chat fills in once it has said something. Send a first message below, or open the terminal '
                 'if it seems stuck: Claude may be asking whether to trust the folder.',
-                style: TextStyle(fontSize: 13, color: k.muted, height: 1.4)),
+                style: TextStyle(fontSize: kText, color: k.muted, height: 1.4)),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: onTerminal,
@@ -217,7 +217,7 @@ class RestartBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Running in a terminal tab, so this chat is read only.',
-                style: TextStyle(fontSize: 13, color: k.muted)),
+                style: TextStyle(fontSize: kText, color: k.muted)),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: onRestart,

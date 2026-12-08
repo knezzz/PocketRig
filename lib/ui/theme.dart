@@ -218,8 +218,16 @@ Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;
 /// animations stop, so an idle app draws no frames.
 final windowActive = ValueNotifier<bool>(true);
 
-const fontSans = 'Inter';
+/// All of the app's text, code or not.
 const fontMono = 'JetBrains Mono';
+
+/// Type sizes, Mac and phone: text and row names, supporting text, page titles.
+double get kText => isDesktop ? 12 : 14;
+double get kSmall => isDesktop ? 11 : 12;
+double get kTitle => isDesktop ? 18 : 22;
+
+/// Code, commands and diffs, on both.
+const kCode = 12.0;
 
 /// Monospace text (paths, branches, ids), JetBrains Mono like the boards.
 TextStyle mono(BuildContext context, {double size = 11, Color? color, FontWeight weight = FontWeight.w400}) =>
@@ -227,8 +235,11 @@ TextStyle mono(BuildContext context, {double size = 11, Color? color, FontWeight
         fontFamily: fontMono,
         fontSize: size,
         fontWeight: weight,
+        fontFeatures: _noLigatures,
         color: color ?? Tokens.of(context).muted,
         height: 1.4);
+
+const _noLigatures = [FontFeature.disable('liga'), FontFeature.disable('calt')];
 
 ThemeData buildTheme(Tokens k, Brightness b) {
   final scheme = ColorScheme(
@@ -256,7 +267,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: fontSans,
+    fontFamily: fontMono,
     // An icon with no colour of its own takes the ink, not Material's black (or white) default.
     iconTheme: IconThemeData(color: k.ink),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -270,24 +281,25 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   // Spacing is never null: MaterialApp merges the M3 text geometry under this
   // theme, and a null would pick up its 0.5 tracking on body text.
   TextStyle s(double size, FontWeight w, {Color? color, double? height, double spacing = 0}) => TextStyle(
-      fontFamily: fontSans,
+      fontFamily: fontMono,
       fontSize: size,
       fontWeight: w,
+      fontFeatures: _noLigatures,
       color: color ?? k.ink,
       height: height,
       letterSpacing: spacing);
   final text = base.textTheme.copyWith(
-    displaySmall: s(28, FontWeight.w700),
-    headlineSmall: s(22, FontWeight.w700),
-    titleLarge: s(16, FontWeight.w600),
-    titleMedium: s(14, FontWeight.w600),
-    titleSmall: s(13, FontWeight.w600),
-    bodyLarge: s(14, FontWeight.w400, height: 1.5),
-    bodyMedium: s(13, FontWeight.w400, height: 1.45),
-    bodySmall: s(12, FontWeight.w400, color: k.muted),
-    labelLarge: s(13, FontWeight.w600),
-    labelMedium: s(12, FontWeight.w400, color: k.muted),
-    labelSmall: s(12, FontWeight.w600, color: k.muted),
+    displaySmall: s(kTitle, FontWeight.w600),
+    headlineSmall: s(kTitle, FontWeight.w600),
+    titleLarge: s(kText, FontWeight.w600),
+    titleMedium: s(kText, FontWeight.w600),
+    titleSmall: s(kText, FontWeight.w600),
+    bodyLarge: s(kText, FontWeight.w400, height: 1.5),
+    bodyMedium: s(kText, FontWeight.w400, height: 1.45),
+    bodySmall: s(kSmall, FontWeight.w400, color: k.muted),
+    labelLarge: s(kText, FontWeight.w600),
+    labelMedium: s(kSmall, FontWeight.w400, color: k.muted),
+    labelSmall: s(kSmall, FontWeight.w600, color: k.muted),
   );
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
   return base.copyWith(
@@ -301,7 +313,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: s(15, FontWeight.w600),
+      titleTextStyle: s(kText, FontWeight.w600),
       shape: Border(bottom: BorderSide(color: k.border)),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -326,7 +338,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
         disabledForegroundColor: k.muted,
         minimumSize: const Size(44, 44),
         shape: rounded,
-        textStyle: s(13, FontWeight.w600),
+        textStyle: s(kText, FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -338,21 +350,22 @@ ThemeData buildTheme(Tokens k, Brightness b) {
         minimumSize: const Size(44, 44),
         side: BorderSide(color: k.border),
         shape: rounded,
-        textStyle: s(13, FontWeight.w400),
+        textStyle: s(kText, FontWeight.w400),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-          visualDensity: VisualDensity.standard, foregroundColor: k.accent, disabledForegroundColor: k.muted, minimumSize: const Size(44, 44), textStyle: s(13, FontWeight.w500)),
+          visualDensity: VisualDensity.standard, foregroundColor: k.accent, disabledForegroundColor: k.muted, minimumSize: const Size(44, 44), textStyle: s(kText, FontWeight.w500)),
     ),
     iconButtonTheme:
         IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: k.ink, minimumSize: const Size(44, 44))),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
+      errorMaxLines: 3,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: s(12, FontWeight.w400, color: k.muted),
-      floatingLabelStyle: s(12, FontWeight.w400, color: k.muted),
-      hintStyle: s(13, FontWeight.w400, color: k.muted),
+      labelStyle: s(kSmall, FontWeight.w400, color: k.muted),
+      floatingLabelStyle: s(kSmall, FontWeight.w400, color: k.muted),
+      hintStyle: s(kText, FontWeight.w400, color: k.muted),
       filled: true,
       fillColor: k.control,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(kRadius), borderSide: BorderSide(color: k.border)),
@@ -372,14 +385,14 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       backgroundColor: k.ground,
       side: BorderSide(color: k.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
-      labelStyle: s(13, FontWeight.w500),
+      labelStyle: s(kText, FontWeight.w500),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: k.accent,
       foregroundColor: k.onAccent,
       elevation: 0,
       highlightElevation: 0,
-      extendedTextStyle: s(13, FontWeight.w600),
+      extendedTextStyle: s(kText, FontWeight.w600),
       shape: rounded,
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -394,7 +407,7 @@ ThemeData buildTheme(Tokens k, Brightness b) {
         backgroundColor: k.surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kDialogRadius))),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: k.ink,
-      contentTextStyle: s(13, FontWeight.w400, color: k.onInk),
+      contentTextStyle: s(kText, FontWeight.w400, color: k.onInk),
       behavior: SnackBarBehavior.floating,
       shape: rounded,
       actionTextColor: k.onInk,
@@ -406,8 +419,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: k.accent, linearTrackColor: k.divider),
     listTileTheme: ListTileThemeData(
-      titleTextStyle: s(13, FontWeight.w500),
-      subtitleTextStyle: s(12, FontWeight.w400, color: k.muted),
+      titleTextStyle: s(kText, FontWeight.w500),
+      subtitleTextStyle: s(kSmall, FontWeight.w400, color: k.muted),
       iconColor: k.ink,
     ),
   );
@@ -417,4 +430,4 @@ ThemeData buildTheme(Tokens k, Brightness b) {
 /// (its tap area still pads out to 48 on touch). Pass as `style:`; the theme supplies the rest.
 const sheetAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(48)));
 const compactAction = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(44, 32)), tapTargetSize: MaterialTapTargetSize.padded);
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)), minimumSize: WidgetStatePropertyAll(Size(44, 32)), tapTargetSize: MaterialTapTargetSize.padded);

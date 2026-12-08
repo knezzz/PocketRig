@@ -559,7 +559,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                         child: Text(a.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                       ),
                       Text('  no rig', style: mono(context, size: 11)),
                     ]),
@@ -579,7 +579,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: k.muted),
+                  style: TextStyle(fontSize: kSmall, color: k.muted),
                 ),
               ]),
             );
@@ -628,7 +628,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   if (rigsHere.isEmpty && looseHere.isEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                      child: Text('Nothing running here.', style: TextStyle(fontSize: 13, color: k.muted)),
+                      child: Text('Nothing running here.', style: TextStyle(fontSize: kText, color: k.muted)),
                     ),
                 ],
               ));
@@ -866,7 +866,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             Text(s.summary.name ?? s.file.checkoutPath,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: mono(context, size: 13, color: k.ink).copyWith(fontWeight: FontWeight.w600)),
+                                style: mono(context, size: kText, color: k.ink).copyWith(fontWeight: FontWeight.w600)),
                             Text([if (s.summary.summary case final sum?) sum, s.summary.oneLine].join(' · '),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,

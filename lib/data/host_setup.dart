@@ -258,8 +258,9 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
   if (v['os'] == 'other') {
     return WatcherHealth([HealthCheck('Computer', false, 'The watcher check only supports macOS computers so far.')], log);
   }
-  const fix = 'Press Set up on this computer.';
   final installed = v['plist'] == 'yes';
+  // Every check's hint names the button on screen: an installed computer has Reinstall, not Set up.
+  final fix = installed ? 'Reinstall watcher & hooks to fix it.' : 'Press Set up on this computer.';
   final state = v['state'] ?? '';
   final lastExit = v['lastexit'] ?? '';
   final stale = [for (final e in bundled.entries) if (shas[e.key] != e.value) e.key];
@@ -301,7 +302,6 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
             _ => 'Unavailable: OpenRig did not answer, or is older than 0.7.30',
           },
           off: v['usage'] != 'true',
-          // It names the button the person sees: an installed computer has Reinstall, not Set up.
           note: v['usage'] != 'false' ? null : 'Account usage off. ${installed ? 'Reinstall watcher & hooks to turn it on.' : 'Press Set up.'}'),
     if (v.containsKey('ntfy'))
       _ntfyCheck(v['ntfy']!, int.tryParse(v['postfail'] ?? '') ?? 0, DateTime.tryParse(v['postfaillast'] ?? '')),

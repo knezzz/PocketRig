@@ -354,6 +354,8 @@ void watcherHealthTests() {
     expect(fresh.note, 'Account usage off. Press Set up.', reason: 'the button there is Set up');
     final noTmux = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux no\n'));
     expect(check(noTmux, 'tmux').ok, isFalse);
+    expect(check(noTmux, 'tmux').detail, endsWith('Reinstall watcher & hooks to fix it.'), reason: 'installed: that is the button');
+    expect(parse(good, topic: 'other').checks.map((c) => c.detail).join(' '), isNot(contains('Press Set up')));
     expect(noTmux.ok, isFalse);
 
     final none = parse('pr-plist no\npr-state \npr-lastexit \npr-http 000\npr-sha pocketrig-watcher.mjs \n'

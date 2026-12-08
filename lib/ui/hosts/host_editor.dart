@@ -867,7 +867,7 @@ class _HostEditorState extends State<HostEditor> {
         child: Panel(
           borderColor: k.removed,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('The computer presented a different SSH key', style: TextStyle(fontWeight: FontWeight.w600)),
+          const Text('The computer\'s SSH host key changed', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Text('Pinned: $_pinFingerprint\nNow:    ${_changedKey!.$2}', style: mono(context, size: kSmall, color: k.ink)),
           const SizedBox(height: 6),

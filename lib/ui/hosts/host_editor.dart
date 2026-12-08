@@ -478,7 +478,7 @@ class _HostEditorState extends State<HostEditor> {
         }
         final bad = h.checks.where((c) => !c.ok).firstOrNull;
         _watcher = bad == null
-            ? (_Verdict.ok, (_topic.text.trim().isEmpty ? 'running · notifications off' : 'running · hooks in place'))
+            ? (_Verdict.ok, h.checks.map((c) => c.note).nonNulls.firstOrNull ?? (_topic.text.trim().isEmpty ? 'running · notifications off' : 'running · hooks in place'))
             : (_Verdict.bad, '${bad.label}: ${bad.detail}');
       });
     } on HostKeyChangedException catch (e) {

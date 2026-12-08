@@ -1431,7 +1431,7 @@ class AgentRow extends StatelessWidget {
 typedef AgentPlace = ({String? project, String? team, String computer});
 
 /// An agent's name and where it runs: on one line when it all fits, else the place under the name (a phone). Short of room
-/// there, the project is cut first, then dropped, and only then the team is cut; the computer stays whole.
+/// there, the project is cut first, then dropped, then the team the same way; the computer stays whole.
 class _NameAndPlace extends StatelessWidget {
   const _NameAndPlace(this.name, this.place);
   final String name;
@@ -1469,11 +1469,11 @@ class _NameAndPlace extends StatelessWidget {
         if (withProject) ...[
           Flexible(child: text(project)),
           text(tail),
-        ] else if (team != null) ...[
+        ] else if (team != null && widthOf('a…', small) + widthOf(' · $computer', small) <= box.maxWidth) ...[
           Flexible(child: text(team)),
-          // A computer name longer than most of the line is cut after all.
-          ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.7), child: text(' · $computer')),
+          text(' · $computer'),
         ] else
+          // No room for any of the team: the computer alone, cut only if the line is shorter than its name.
           Flexible(child: text(computer)),
       ];
       Widget line(List<Widget> children) =>

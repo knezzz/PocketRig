@@ -124,4 +124,26 @@ void main() {
     await at(900, team: null);
     expect(find.text(' · homelab'), findsOneWidget, reason: 'an agent outside a team: project · computer');
   });
+
+  testWidgets('320 wide with the context bar: the project and team give way, the computer is never cut', (tester) async {
+    Future<void> at(String computer, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(
+        home: Material(
+            child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                    width: 320,
+                    child: AgentRow(name: 'lead', status: Status.working, age: '12m', context: 62, place: (project: 'a-long-project-name', team: team, computer: computer)))))));
+    bool whole(Finder f) {
+      final line = tester.renderObject<RenderParagraph>(find.descendant(of: f, matching: find.byType(RichText)));
+      return line.size.width >= line.getMaxIntrinsicWidth(double.infinity) - 0.5;
+    }
+    // Longer and longer names, as far as the line itself holds them.
+    for (final computer in ['homelab', 'mac-studio', 'mac-studio-m4', 'studio-mac-mini']) {
+      for (final team in ['conveyor', null]) {
+        await at(computer, team: team);
+        expect(whole(find.textContaining(computer)), isTrue, reason: '$computer, team $team');
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
 }

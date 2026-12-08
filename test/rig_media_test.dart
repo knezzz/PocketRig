@@ -110,7 +110,7 @@ void main() {
     expect(find.text('phantom.png'), findsNothing);
     expect(find.text('after.png'), findsOneWidget);
     expect(find.text('run.mp4'), findsOneWidget);
-    expect(find.text('Made by the rig · 3'), findsOneWidget);
+    expect(find.text('Made by the team · 3'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -123,7 +123,7 @@ void main() {
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
     expect(find.text('phantom.png'), findsOneWidget);
-    expect(find.text('Made by the rig · 2'), findsOneWidget);
+    expect(find.text('Made by the team · 2'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -134,7 +134,7 @@ void main() {
     final list = find.byType(Scrollable).first;
     await tester.drag(list, const Offset(0, -3000));
     await tester.pump();
-    expect(find.text('Made by the rig'), findsNothing);
+    expect(find.text('Made by the team'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

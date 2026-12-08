@@ -60,8 +60,8 @@ Future<void> startAgentWith(BuildContext context, Host host, NewSessionSpec spec
     final seat = agent.toSeat();
     unawaited((shownDetailPane() ?? nav).push(MaterialPageRoute<void>(
       builder: (_) => spec.runtime.hasChat && !isDesktop
-          ? ChatScreen(rigName: 'no rig', seat: seat, waitForLog: true, pendingMessage: spec.prompt)
-          : TerminalScreen(target: SeatTarget('no rig', seat)),
+          ? ChatScreen(rigName: 'no team', seat: seat, waitForLog: true, pendingMessage: spec.prompt)
+          : TerminalScreen(target: SeatTarget('no team', seat)),
     )));
   } catch (e) {
     if (!nav.mounted) return;

@@ -201,7 +201,7 @@ int _walkScreen(WidgetTester t, String screen, Map<String, Set<String>> failures
 
 /// Every main screen the tests walk, with what to do before looking at each.
 List<ScreenWalk> screenWalks() => <ScreenWalk>[
-    ScreenWalk('Inbox', () => const AppShell(), root: true),
+    ScreenWalk('Needs you', () => const AppShell(), root: true),
     ScreenWalk('Menu', () => const AppShell(), root: true, act: openDrawer),
     ScreenWalk('Menu, rig open', () => const AppShell(),
         root: true, act: openDrawer, prepare: () => fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false)),

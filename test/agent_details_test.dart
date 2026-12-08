@@ -149,13 +149,13 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final list = find.descendant(of: find.byType(SeatSheetBody), matching: find.byType(Scrollable)).first;
-    for (var i = 0; i < 30 && find.text('Remove from rig…').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 30 && find.text('Remove from team…').evaluate().isEmpty; i++) {
       await tester.drag(list, const Offset(0, -200));
       await tester.pump();
     }
     await tester.drag(list, const Offset(0, -2000)); // to the very end
     await tester.pumpAndSettle();
-    final bottom = tester.getBottomLeft(find.ancestor(of: find.text('Remove from rig…'), matching: find.byType(OutlinedButton)).first).dy;
+    final bottom = tester.getBottomLeft(find.ancestor(of: find.text('Remove from team…'), matching: find.byType(OutlinedButton)).first).dy;
     expect(bottom, lessThanOrEqualTo(844 - inset), reason: 'clear of the home indicator at the end of the scroll');
     await tester.pumpWidget(const SizedBox());
   });
@@ -205,9 +205,9 @@ void main() {
     expect(find.text('npm run test'), findsOneWidget);
     expect(find.text('Rate limit login'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('86%'), 200, scrollable: sheet);
-    await tester.scrollUntilVisible(find.text('Remove from rig…'), 200, scrollable: sheet);
+    await tester.scrollUntilVisible(find.text('Remove from team…'), 200, scrollable: sheet);
     expect(find.text('Kill session…'), findsOneWidget);
-    expect(find.text('Edit this seat in the spec'), findsOneWidget);
+    expect(find.text('Edit in team file'), findsOneWidget);
     await tester.drag(sheet, const Offset(0, 2000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chat'));

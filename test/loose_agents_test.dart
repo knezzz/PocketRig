@@ -200,7 +200,7 @@ void main() {
     expect(find.text('scratch needs approval'), findsNothing, reason: 'the heading says needs you: the card has no second title');
     expect(find.text('Needs you'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget, reason: 'the runtime mark is named');
-    expect(find.text('not in a rig'), findsOneWidget);
+    expect(find.text('not in a team'), findsOneWidget);
     expect(find.text('app › homelab'), findsOneWidget);
     await tester.tap(find.text('Allow once'));
     await tester.pump();
@@ -209,8 +209,8 @@ void main() {
     expect(keys.replaceAll("'\\''", "'"), allOf(contains("tmux send-keys -t '%7' '1'"), contains('POCKETRIG_SENT')), reason: 'at its own pane, checked');
     expect(find.textContaining('✓ Allowed once · scratch'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Adopt into a rig'));
-    await tester.tap(find.text('Adopt into a rig'));
+    await tester.ensureVisible(find.text('Adopt into a team'));
+    await tester.tap(find.text('Adopt into a team'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Adopt as scratch in conveyor'));
     await tester.tap(find.text('Adopt as scratch in conveyor'));
@@ -296,7 +296,7 @@ void main() {
       expect(dialogText('connection refused'), findsOneWidget);
       expect(find.text('Restart in tmux?'), findsNothing, reason: 'no confirm for a restart that can\'t work');
 
-      await tester.tap(find.text('Host settings'));
+      await tester.tap(find.text('Computer settings'));
       await tester.pumpAndSettle();
       expect(find.byType(HostEditor), findsOneWidget);
     });
@@ -323,7 +323,7 @@ void main() {
       expect(find.text('Restart didn\'t finish'), findsOneWidget);
       expect(find.textContaining('Stopped at: Stopping the agent…'), findsOneWidget);
       expect(dialogText('left running'), findsOneWidget);
-      expect(find.text('Host settings'), findsNothing, reason: 'settings can\'t fix this one');
+      expect(find.text('Computer settings'), findsNothing, reason: 'settings can\'t fix this one');
     });
   });
 

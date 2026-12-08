@@ -180,22 +180,22 @@ class _RigsHomeState extends State<RigsHome> {
             // The same page header as every other page: the title, the host picker and the + on its line; nothing is pinned under it.
             PageHeader(
               key: const ValueKey('rigs-bar'),
-              title: 'Rigs',
+              title: 'Teams',
               actions: [
                 if (store.hosts.length > 1)
                   PopupMenuButton<String?>(
-                    tooltip: 'Show rigs of',
+                    tooltip: 'Show teams of',
                     initialValue: _host,
                     onSelected: (v) => setState(() => _host = v),
                     itemBuilder: (_) => [
-                      const PopupMenuItem(value: null, child: Text('All hosts')),
+                      const PopupMenuItem(value: null, child: Text('All computers')),
                       for (final h in store.hosts) PopupMenuItem(value: h.id, child: Text(h.name)),
                     ],
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
                       child: Text(
-                          '${_host == null ? 'All hosts' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
+                          '${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾',
                           style: mono(context, size: kSmall, color: k.muted)),
                     ),
                   ),
@@ -322,11 +322,11 @@ class _RigsHomeState extends State<RigsHome> {
         const SizedBox(height: 12),
         Text('Nothing is running', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        Text('Stopped rigs and idle projects are under their host in the sidebar.',
+        Text('Stopped teams and idle projects are under their computer in the sidebar.',
             textAlign: TextAlign.center, style: TextStyle(fontSize: kText, color: k.muted)),
         const SizedBox(height: 16),
         Wrap(spacing: 12, children: [
-          FilledButton(onPressed: () => showNew(context, kind: NewKind.rig), child: const Text('New rig')),
+          FilledButton(onPressed: () => showNew(context, kind: NewKind.rig), child: const Text('New team')),
           OutlinedButton(onPressed: () => showNew(context), child: const Text('New agent')),
         ]),
       ]),

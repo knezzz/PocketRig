@@ -252,7 +252,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Machines this daemon\'s rigs can reach. These are not the hosts PocketRig connects to; '
+                        'Machines this daemon\'s teams can reach. These are not the computers PocketRig connects to; '
                         'those are in Settings.',
                         style: TextStyle(fontSize: kText, color: k.muted, height: 1.4),
                       ),
@@ -369,7 +369,7 @@ class _EntryDialogState extends State<_EntryDialog> {
     final editing = widget.edit != null;
     final ssh = _transport == 'ssh';
     return AlertDialog(
-      title: Text(editing ? 'Edit ${widget.edit!.id}' : 'Add a host'),
+      title: Text(editing ? 'Edit ${widget.edit!.id}' : 'Add a computer'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!editing)
@@ -380,7 +380,7 @@ class _EntryDialogState extends State<_EntryDialog> {
             ),
           _field(_id, 'Id', enabled: !editing),
           if (ssh) ...[_field(_target, 'Target', hint: 'name, ssh alias or IP'), _field(_user, 'User (optional)')] else ...[
-            _field(_url, 'Daemon URL', hint: 'http://host:7433'),
+            _field(_url, 'Daemon URL', hint: 'http://computer:7433'),
             // Pointers only: the name of an env var or the path of a file, never the token.
             if (!editing) ...[
               _field(_env, 'Bearer env var name (optional)'),
@@ -428,13 +428,13 @@ class _PairDialogState extends State<_PairDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Pair with a host'),
+        title: const Text('Pair with a computer'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: _addr,
             autocorrect: false,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Address', hintText: 'host:7433 or http://host:7433'),
+            decoration: const InputDecoration(labelText: 'Address', hintText: 'computer:7433 or http://computer:7433'),
             onSubmitted: (_) => _submit(),
           ),
           TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),

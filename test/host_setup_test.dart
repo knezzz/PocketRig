@@ -201,10 +201,10 @@ printf '%s' "$HOME/.config/pocketrig/claude-hook.sh" > "$HOME/.claude/settings.j
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: HostEditor(host: existing))));
     await tester.pump();
 
-    await tester.scrollUntilVisible(find.text('Set up on this host'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.ensureVisible(find.text('Set up on this host')); // built in the cache area isn't on screen yet
+    await tester.scrollUntilVisible(find.text('Set up on this computer'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Set up on this computer')); // built in the cache area isn't on screen yet
     await tester.pump();
-    await tester.tap(find.text('Set up on this host'));
+    await tester.tap(find.text('Set up on this computer'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     expect(find.textContaining('✓ The watcher is running'), findsOneWidget);
@@ -267,13 +267,13 @@ void watcherHealthTests() {
 
     final none = parse('pr-plist no\npr-state \npr-lastexit \npr-http 000\npr-sha pocketrig-watcher.mjs \n'
         'pr-sha claude-hook.sh \npr-sha install.sh \npr-hooks no\npr-topic \npr-postfail 0\npr-postfaillast \npr-done\n');
-    expect(check(none, 'Installed').detail, contains('Set up on this host'));
+    expect(check(none, 'Installed').detail, contains('Set up on this computer'));
     expect(check(none, 'Running').detail, startsWith('Not loaded'));
     expect(check(none, 'Up to date').detail, startsWith('Files missing'));
     expect(check(none, 'Topic').detail, startsWith('No topic installed'));
 
     expect(check(parse(good, topic: 'other'), 'Topic').detail, contains('this app listens on other'));
-    expect(parse('pr-os other\npr-done\n').checks.single.label, 'Host');
+    expect(parse('pr-os other\npr-done\n').checks.single.label, 'Computer');
     expect(() => parse('Permission denied'), throwsA(isA<OpenRigException>()));
   });
 }

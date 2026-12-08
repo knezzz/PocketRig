@@ -302,7 +302,7 @@ class _HostEditorState extends State<HostEditor> {
         () => setState(() => _color = value));
     Future<void> openPicker() async {
       final chosen = await pickCustomColour(context,
-          initial: custom ? Color(_color!) : (_color == null ? auto : Color(_color!)), hostName: _name.text.trim().isEmpty ? 'Host' : _name.text.trim());
+          initial: custom ? Color(_color!) : (_color == null ? auto : Color(_color!)), hostName: _name.text.trim().isEmpty ? 'Computer' : _name.text.trim());
       if (chosen != null && mounted) setState(() => _color = chosen.toARGB32());
     }
 
@@ -346,7 +346,7 @@ class _HostEditorState extends State<HostEditor> {
   Future<void> _generateKey() async {
     final ok = await confirmSheet(context,
         title: _key.text.trim().isEmpty ? 'Generate a new key?' : 'Replace the saved key?',
-        body: 'Makes an ed25519 key on this device. It only works once its public half is in the host\'s '
+        body: 'Makes an ed25519 key on this device. It only works once its public half is in the computer\'s '
             '~/.ssh/authorized_keys; copy it from here after.',
         action: _key.text.trim().isEmpty ? 'Generate' : 'Replace',
         destructive: false);
@@ -599,7 +599,7 @@ class _HostEditorState extends State<HostEditor> {
         : publicKeyFromPem(_key.text, passphrase: _pass.text.isEmpty ? null : _pass.text);
     final needs = _sshNeeds;
     final (headStatus, headLine) = _headline;
-    final title = widget.host?.name ?? (_name.text.trim().isNotEmpty ? _name.text.trim() : 'Add host');
+    final title = widget.host?.name ?? (_name.text.trim().isNotEmpty ? _name.text.trim() : 'Add computer');
     return Scaffold(
       body: Column(children: [
         PageHeader(
@@ -634,7 +634,7 @@ class _HostEditorState extends State<HostEditor> {
                     valueListenable: busyKeys,
                     builder: (context, busy, _) => SwitchRow(
                       'Enabled',
-                      subtitle: 'Applies now, no need to Save. Off hides the host and stops its notifications; everything saved stays.',
+                      subtitle: 'Applies now, no need to Save. Off hides the computer and stops its notifications; everything saved stays.',
                       value: widget.host!.enabled,
                       // Disabled while its watcher write runs, so a quick off/on can't land out of order.
                       onChanged: busy.contains('host:${widget.host!.id}')
@@ -664,7 +664,7 @@ class _HostEditorState extends State<HostEditor> {
                 _HealthRow('Watcher & hooks', _watcher,
                     onTap: _health == null ? null : () => setState(() => _showWatcherDetails = !_showWatcherDetails)),
               ]),
-              if (_addr.text.trim().isEmpty) note('Add the address to test this host.'),
+              if (_addr.text.trim().isEmpty) note('Add the address to test this computer.'),
               if (_health != null && _showWatcherDetails) ...[
                 const SizedBox(height: 8),
                 _WatcherHealthView(_health!),
@@ -785,11 +785,11 @@ class _HostEditorState extends State<HostEditor> {
               ]),
               note('From a notification you can allow once or deny. Always-allow stays in the app.'),
               if (_topic.text.trim().isNotEmpty && _topic.text.trim() != (widget.host?.ntfyTopic ?? ''))
-                note('The watcher on the host needs the new topic: Save, then Reinstall watcher & hooks.'),
+                note('The watcher on the computer needs the new topic: Save, then Reinstall watcher & hooks.'),
               gap,
 
               // ── Host tools ──
-              const SectionLabel('Host tools'),
+              const SectionLabel('Computer tools'),
               BorderedList(children: [
                 _ToolRow(
                   'Update OpenRig',
@@ -803,7 +803,7 @@ class _HostEditorState extends State<HostEditor> {
                 ),
                 _ToolRow('Restart daemon…', needs: needs, busy: _restarting, onTap: _busy ? null : _restartDaemon),
                 _ToolRow(
-                  _watcherInstalled ? 'Reinstall watcher & hooks' : 'Set up on this host',
+                  _watcherInstalled ? 'Reinstall watcher & hooks' : 'Set up on this computer',
                   value: _settingUp ? 'Setting up…' : null,
                   needs: needs,
                   busy: _settingUp,
@@ -841,7 +841,7 @@ class _HostEditorState extends State<HostEditor> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: k.removed,
                     side: BorderSide(color: k.removed)).merge(sheetAction),
-                  child: const Text('Remove host from this device…'),
+                  child: const Text('Remove computer from this device…'),
                 ),
               ],
             ],
@@ -855,7 +855,7 @@ class _HostEditorState extends State<HostEditor> {
     final host = widget.host!;
     final ok = await confirmSheet(context,
         title: 'Remove ${host.name}?',
-        body: 'Its saved key and settings leave this device. Nothing changes on the host.',
+        body: 'Its saved key and settings leave this device. Nothing changes on the computer.',
         action: 'Remove');
     if (!ok || !mounted) return;
     await AppScope.read(context).remove(host.id);
@@ -867,13 +867,13 @@ class _HostEditorState extends State<HostEditor> {
         child: Panel(
           borderColor: k.removed,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('The host presented a different SSH key', style: TextStyle(fontWeight: FontWeight.w600)),
+          const Text('The computer presented a different SSH key', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Text('Pinned: $_pinFingerprint\nNow:    ${_changedKey!.$2}', style: mono(context, size: kSmall, color: k.ink)),
           const SizedBox(height: 6),
           Text(
               'Expected after reinstalling the OS or regenerating host keys. Otherwise someone may be '
-              'impersonating the host. Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it.',
+              'impersonating the computer. Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it.',
               style: TextStyle(fontSize: kText)),
           const SizedBox(height: 8),
           OutlinedButton(

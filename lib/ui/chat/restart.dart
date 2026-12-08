@@ -114,9 +114,9 @@ Future<void> _showRestartFailed(NavigatorState nav, Host host, Object error,
     body: [
       if (step != null) 'Stopped at: $step',
       '$error',
-      if (unreachable) 'Nothing was stopped. Check the address, SSH port and key in the host\'s settings.',
+      if (unreachable) 'Nothing was stopped. Check the address, SSH port and key in the computer\'s settings.',
     ].join('\n\n'),
-    action: unreachable ? 'Host settings' : null,
+    action: unreachable ? 'Computer settings' : null,
     cancel: 'Close',
     destructive: false,
   );
@@ -192,7 +192,7 @@ Future<void> confirmRestartInTmux(BuildContext context, Seat seat) async {
       transcriptPath: seat.transcriptPath,
     );
     unawaited(nav
-        .pushReplacement(MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'no rig', seat: moved.toSeat(), asChat: true))));
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'no team', seat: moved.toSeat(), asChat: true))));
   } catch (e) {
     if (!nav.mounted) return;
     nav.pop();

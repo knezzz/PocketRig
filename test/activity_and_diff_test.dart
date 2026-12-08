@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete rig'));
+    await tester.tap(find.text('Delete team'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
   });

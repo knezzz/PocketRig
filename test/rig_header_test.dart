@@ -54,18 +54,18 @@ void main() {
     await _open(tester, const Size(390, 900));
     expect(find.widgetWithText(FilledButton, 'New'), findsNothing, reason: 'no Mac buttons on a phone');
     expect(find.bySemanticsLabel('Room'), findsNothing, reason: 'no tiles under the header either');
-    await tester.tap(find.byTooltip('Rig options'));
+    await tester.tap(find.byTooltip('Team options'));
     await tester.pumpAndSettle();
     final y = {for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rename label']) t: tester.getTopLeft(find.text(t).last).dy};
     expect(y['New']! < y['Message all']! && y['Message all']! < y['Room']! && y['Room']! < y['Reminders']! && y['Reminders']! < y['Rename label']!, isTrue,
         reason: 'the rig actions first, then the rig\'s options');
-    expect(find.text('Rig details'), findsNothing, reason: 'this is the rig page');
+    expect(find.text('Team details'), findsNothing, reason: 'this is the rig page');
     await tester.tap(find.text('Room').last);
     await tester.pumpAndSettle();
     expect(find.byType(RigRoomScreen), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Rig options'));
+    await tester.tap(find.byTooltip('Team options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reminders').last);
     await tester.pumpAndSettle();
@@ -95,7 +95,7 @@ void main() {
     // The Danger zone is in the page column, like the header and the content.
     await toDangerZone(tester);
     const column = (1280 - 880) / 2;
-    expect(tester.getTopLeft(find.text('Stop rig…')).dx, greaterThanOrEqualTo(column), reason: 'Stop rig… inside the 880 column');
+    expect(tester.getTopLeft(find.text('Stop team…')).dx, greaterThanOrEqualTo(column), reason: 'Stop rig… inside the 880 column');
     await _close(tester);
   });
 
@@ -105,7 +105,7 @@ void main() {
     await _open(tester, const Size(1280, 800));
     expect(find.text('List'), findsNothing);
     expect(find.text('Tiles'), findsNothing, reason: 'Rig details toggles; there is no Tiles button');
-    final details = find.descendant(of: find.byType(RigScreen), matching: find.widgetWithText(OutlinedButton, 'Rig details'));
+    final details = find.descendant(of: find.byType(RigScreen), matching: find.widgetWithText(OutlinedButton, 'Team details'));
     expect(details, findsOneWidget);
     expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Reminders')).dx),
         reason: 'right after Reminders');
@@ -144,15 +144,15 @@ void main() {
     // The same fixed row on every rig view: the same six controls, in this order, the same widths.
     List<Rect> row() {
       final rects = <Rect>[];
-      for (final label in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) {
+      for (final label in ['New', 'Message all', 'Room', 'Reminders', 'Team details']) {
         final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
             ? find.widgetWithText(OutlinedButton, label)
             : find.widgetWithText(FilledButton, label);
         expect(f, findsOneWidget, reason: label);
         rects.add(tester.getRect(f));
       }
-      expect(find.byTooltip('Rig options'), findsOneWidget);
-      rects.add(tester.getRect(find.byTooltip('Rig options')));
+      expect(find.byTooltip('Team options'), findsOneWidget);
+      rects.add(tester.getRect(find.byTooltip('Team options')));
       final xs = [for (final r in rects) r.left];
       expect([...xs]..sort(), xs, reason: 'left to right in that order');
       return rects;
@@ -174,7 +174,7 @@ void main() {
     Rect sub() => tester.getRect(find.byType(RigSubLine).first);
     final subOnPage = sub();
     expect(find.byType(RigSubLine), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Team details')));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
     expect(row(), onPage, reason: 'the tiles have the same row: every control at the same x and y');
@@ -187,7 +187,7 @@ void main() {
     expect(row(), onPage, reason: 'the enlarged tile has the same rig row');
     expect(title(), titleOnPage, reason: 'and the same title');
     expect(sub(), subOnPage, reason: 'the enlarged tile has the same sub-line');
-    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Team details')));
     await settle();
     expect(find.byType(RigScreen), findsOneWidget);
     // The rig's chat (an agent opened from it takes its place here).
@@ -198,7 +198,7 @@ void main() {
     expect(row(), onPage, reason: 'the chat has the same row: every control at the same x and y, the ⋯ at the same right edge');
     expect(title(), titleOnPage, reason: 'the chat has the same title: its height does not change when you flip between views');
     expect(sub(), subOnPage, reason: 'the chat has the same sub-line');
-    await go(RigChatPager, 'Rig details', RigScreen); // from the chat: the rig's page, in a host
+    await go(RigChatPager, 'Team details', RigScreen); // from the chat: the rig's page, in a host
     expect(depth.routes, before, reason: 'the switches added no route: one Back leaves the rig');
     await _close(tester);
   });
@@ -236,9 +236,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await toDangerZone(tester);
-      final stop = find.widgetWithText(OutlinedButton, 'Stop rig…');
+      final stop = find.widgetWithText(OutlinedButton, 'Stop team…');
       expect(stop, findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Stop rig…'), findsNothing, reason: 'the filled red is for the confirm dialog');
+      expect(find.widgetWithText(FilledButton, 'Stop team…'), findsNothing, reason: 'the filled red is for the confirm dialog');
       final red = tester.widget<OutlinedButton>(stop).style!.foregroundColor!.resolve({})!;
       final ground = (dark ? Tokens.dark : Tokens.light).ground;
       expect(contrastRatio(red, ground), greaterThanOrEqualTo(4.5), reason: dark ? 'dark' : 'light');
@@ -250,7 +250,7 @@ void main() {
     for (final size in [const Size(1280, 700), const Size(390, 700)]) {
       await _open(tester, size);
       await toDangerZone(tester);
-      final stop = tester.getRect(find.widgetWithText(OutlinedButton, 'Stop rig…'));
+      final stop = tester.getRect(find.widgetWithText(OutlinedButton, 'Stop team…'));
       expect(stop.bottom, lessThanOrEqualTo(size.height), reason: 'Stop rig… is reachable at ${size.width}');
       expect(find.byType(KillBar), findsNothing, reason: 'no pinned bar on a running rig');
       await _close(tester);

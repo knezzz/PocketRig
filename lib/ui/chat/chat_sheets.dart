@@ -178,7 +178,7 @@ extension _ChatSheets on _ChatPageState {
   /// details, its terminal, and the red actions pinned under them. What the
   /// session made (files, artifacts, PRs) lives in the pills over the composer.
   Future<void> _showMenu() async {
-    final rigSeat = widget.loose == null && !_subagent && _seat.nodeId != null && widget.rigName != 'no rig';
+    final rigSeat = widget.loose == null && !_subagent && _seat.nodeId != null && widget.rigName != 'no team';
     // A rig seat: the agent's one ⋯ list; Agent details is the seat sheet, as the rig's list and map open it.
     if (rigSeat) {
       final session = _seat.sessionName;
@@ -226,13 +226,13 @@ extension _ChatSheets on _ChatPageState {
     // A subagent has nothing to open or kill.
     await showActionRows(context, null, (items: [
       if (_seat.sessionName != null && !_subagent)
-        (Icons.terminal_outlined, 'Open terminal', 'The seat\'s live pane, for anything the chat can\'t do', _toTerminal),
+        (Icons.terminal_outlined, 'Open terminal', 'The agent\'s live pane, for anything the chat can\'t do', _toTerminal),
       if (!_subagent)
         (Icons.info_outline, 'Agent details', 'Model, context, usage, code and what it\'s doing', _openDetails),
     ], danger: [
-      if (!_subagent && _seat.nodeId != null && widget.rigName != 'no rig') ...[
+      if (!_subagent && _seat.nodeId != null && widget.rigName != 'no team') ...[
         if (_seat.sessionName != null) ('Kill session…', Icons.dangerous_outlined, _killSession),
-        ('Remove from rig…', Icons.delete_outline, _removeSeat),
+        ('Remove from team…', Icons.delete_outline, _removeSeat),
       ],
     ]));
   }
@@ -245,7 +245,7 @@ extension _ChatSheets on _ChatPageState {
       final rig = await api.rig(_seat.rigId);
       final seats = await api.seats(_seat.rigId);
       if (!mounted) return;
-      if (rig == null) return toast(context, 'That rig no longer exists on the daemon.');
+      if (rig == null) return toast(context, 'That team no longer exists on the daemon.');
       await editRigSpec(context, rig, seats,
           projectName: switch (RigWithSeats(rig, seats).primaryCwd) { final c? => folderName(c), _ => widget.rigName }, member: _seat.logicalId);
     } catch (e) {

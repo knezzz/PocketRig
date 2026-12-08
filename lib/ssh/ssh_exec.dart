@@ -30,7 +30,7 @@ Future<SSHClient> _sshConnect(Host host,
     {bool pin = true, void Function(String type, String fingerprint)? onHostKey}) async {
   final pem = host.privateKeyPem;
   if (pem == null) {
-    throw OpenRigException('No SSH key saved for ${host.name}. Add one in Hosts.');
+    throw OpenRigException('No SSH key saved for ${host.name}. Add one in Computers.');
   }
   final socket = await sshSocket(host);
   String? seenType, seen;
@@ -360,7 +360,7 @@ class SshExec {
     }
   }
 
-  OpenRigException _lost() => OpenRigException('Lost the SSH connection to ${_host?.name ?? 'the host'}.');
+  OpenRigException _lost() => OpenRigException('Lost the SSH connection to ${_host?.name ?? 'the computer'}.');
 
   Future<String> _run(String command, void Function(String soFar)? onOutput, void Function()? onStarted) async {
     if (_local) {
@@ -397,7 +397,7 @@ class SshExec {
   Future<String> upload(String name, Uint8List bytes) async {
     const dir = r'"$HOME"/.cache/pocketrig/uploads';
     final abs = (await run('mkdir -p $dir && cd $dir && pwd')).trim();
-    if (!abs.startsWith('/')) throw OpenRigException('Couldn\'t make the upload folder on ${_host?.name ?? 'the host'}.');
+    if (!abs.startsWith('/')) throw OpenRigException('Couldn\'t make the upload folder on ${_host?.name ?? 'the computer'}.');
     final path = '$abs/$name';
     if (_fake != null) {
       await _fake('upload $path ${bytes.length}');
@@ -466,15 +466,15 @@ class SshExec {
     ]..sort((a, b) => a.relativePath.compareTo(b.relativePath));
     final shown = displayPath(projectPath);
     if (lines.contains('pocketrig-no-folder')) {
-      throw OpenRigException('Couldn\'t open $shown on ${_host?.name ?? 'the host'}. It doesn\'t exist there, '
-          'or macOS keeps SSH out of it. On the host: $_fullDiskAccess');
+      throw OpenRigException('Couldn\'t open $shown on ${_host?.name ?? 'the computer'}. It doesn\'t exist there, '
+          'or macOS keeps SSH out of it. On the computer: $_fullDiskAccess');
     }
     final denied =
         int.tryParse(lines.firstWhere((l) => l.startsWith('pocketrig-denied '), orElse: () => '').split(' ').last) ?? 0;
     if (specs.isEmpty && denied > 0) {
       throw OpenRigException(
-          'macOS didn\'t let SSH read $denied folder${denied == 1 ? '' : 's'} in $shown, so rig specs '
-          'there can\'t be found. On the host: $_fullDiskAccess');
+          'macOS didn\'t let SSH read $denied folder${denied == 1 ? '' : 's'} in $shown, so team files '
+          'there can\'t be found. On the computer: $_fullDiskAccess');
     }
     return specs;
   }
@@ -580,9 +580,9 @@ class SshExec {
         .replaceAll('QQ', shQuote(path)));
     if (out.startsWith('pocketrig-unreadable:')) {
       final why = out.substring('pocketrig-unreadable:'.length).split(':').last.trim();
-      throw OpenRigException('Couldn\'t read $path on ${_host?.name ?? 'the host'}: '
+      throw OpenRigException('Couldn\'t read $path on ${_host?.name ?? 'the computer'}: '
           '${why.isEmpty ? 'unknown error' : why}.'
-          '${why.contains('not permitted') ? ' macOS keeps SSH out of its folder. On the host: $_fullDiskAccess, '
+          '${why.contains('not permitted') ? ' macOS keeps SSH out of its folder. On the computer: $_fullDiskAccess, '
               'then turn Remote Login off and on.' : ''}');
     }
     return out;
@@ -608,7 +608,7 @@ class SshExec {
   /// [maxBytes].
   Future<Uint8List> download(String path, {int maxBytes = 100 << 20}) async {
     if (_fake != null) return base64Decode((await _fake('download $path')).trim());
-    final shown = _host?.name ?? 'the host';
+    final shown = _host?.name ?? 'the computer';
     if (_local) {
       final f = File(path);
       final size = await f.length();
@@ -631,7 +631,7 @@ class SshExec {
     } on SftpStatusError catch (e) {
       final denied = e.code == SftpStatusCode.permissionDenied;
       throw OpenRigException('Couldn\'t read $path on $shown: ${e.message}.'
-          '${denied ? ' macOS may keep SSH out of its folder. On the host: $_fullDiskAccess' : ''}');
+          '${denied ? ' macOS may keep SSH out of its folder. On the computer: $_fullDiskAccess' : ''}');
     } finally {
       sftp.close();
     }

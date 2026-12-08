@@ -33,7 +33,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
     await _settle(tester);
-    expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, homelab.id, reason: 'the active host\'s editor is beside the list');
+    expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, homelab.id, reason: 'the active computer\'s editor is beside the list');
     expect(find.text('Usage'), findsNothing, reason: 'the usage card is gone from a wide Settings');
     await tester.tap(find.descendant(of: find.byKey(ValueKey(macbook.id)), matching: find.text(macbook.name)));
     await _settle(tester);
@@ -41,7 +41,7 @@ void main() {
     expect(find.byType(HostEditor), findsOneWidget);
     await tester.tap(find.descendant(of: find.byKey(ValueKey(macbook.id)), matching: find.byType(Switch)));
     await _settle(tester);
-    expect(store.hosts.any((h) => h.id == macbook.id), isFalse, reason: 'off: hidden from the app, its rigs with it');
+    expect(store.hosts.any((h) => h.id == macbook.id), isFalse, reason: 'off: hidden from the app, its teams with it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -58,7 +58,7 @@ void main() {
         home: phone(store, const Row(children: [SizedBox(width: 480), Expanded(child: HostsScreen())]), root: true)));
     await _settle(tester);
     expect(find.byType(HostEditor), findsNothing, reason: 'the narrow layout has no pane editor');
-    await tester.tap(find.text('+ Add host'));
+    await tester.tap(find.text('+ Add computer'));
     await _settle(tester);
     expect(find.byType(HostEditor), findsOneWidget, reason: 'pushed, as on a phone');
     await tester.pumpWidget(const SizedBox());
@@ -71,12 +71,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
     await _settle(tester);
 
-    expect(find.text('Hosts and settings'), findsOneWidget);
+    expect(find.text('Computers and settings'), findsOneWidget);
     expect(find.text('Enabled'), findsOneWidget);
     expect(find.text('Disabled'), findsNothing);
-    expect(find.text('+ Add host'), findsOneWidget);
+    expect(find.text('+ Add computer'), findsOneWidget);
     // homelab answers: online, its running rigs, the version. macbook doesn't: offline, in red, with Retry.
-    expect(find.textContaining(RegExp(r'^online · \d+ rigs? · OpenRig 0\.7\.6$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^online · \d+ teams? · OpenRig 0\.7\.6$')), findsOneWidget);
     final offline = tester.widget<Text>(find.text('offline'));
     expect(offline.style?.color, Tokens.light.removed);
     expect(find.text('Retry'), findsOneWidget);
@@ -134,14 +134,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
     await tester.pump();
 
-    expect(find.text('Connect your first host'), findsOneWidget);
+    expect(find.text('Connect your first computer'), findsOneWidget);
     expect(find.text('Enabled'), findsNothing);
     await tester.tap(find.text('It\'s on'));
     await tester.pump();
 
     expect(find.text('Type the computer\'s name to go on'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
-    await tester.enterText(find.widgetWithText(TextField, 'Host address'), 'mini.tail1234.ts.net');
+    await tester.enterText(find.widgetWithText(TextField, 'Computer address'), 'mini.tail1234.ts.net');
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pump();
@@ -184,7 +184,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Permission requests'), 300, scrollable: _page);
     expect(find.text('Permission requests'), findsOneWidget);
     expect(find.text('From a notification you can allow once or deny. Always-allow stays in the app.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Remove host from this device…'), 300, scrollable: _page);
-    expect(find.text('Remove host from this device…'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Remove computer from this device…'), 300, scrollable: _page);
+    expect(find.text('Remove computer from this device…'), findsOneWidget);
   });
 }

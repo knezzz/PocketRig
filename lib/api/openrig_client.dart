@@ -59,19 +59,19 @@ String daemonErrorMessage(int status, Object? json, {String? host}) {
       (m['reason'] is String ? m['reason'] as String : null);
   final guidance = m['guidance'] is String ? ' ${m['guidance']}' : '';
   final friendly = switch (code) {
-    'rig_not_found' => 'That rig no longer exists on the daemon. Pull to refresh.',
-    'ambiguous_name' => 'More than one rig has that name. Stop or rename one of them, then try again.',
-    'untrusted_host' => 'The daemon refused the name "${host ?? 'this host'}". Use its full MagicDNS name '
-        '(name.tailXXXX.ts.net) or 100.x IP, or add the name to OPENRIG_ALLOWED_HOSTS on the host.',
-    'unauthorized' => 'This host requires its owner token, which PocketRig doesn\'t have.',
+    'rig_not_found' => 'That team no longer exists on the daemon. Pull to refresh.',
+    'ambiguous_name' => 'More than one team has that name. Stop or rename one of them, then try again.',
+    'untrusted_host' => 'The daemon refused the name "${host ?? 'this computer'}". Use its full MagicDNS name '
+        '(name.tailXXXX.ts.net) or 100.x IP, or add the name to OPENRIG_ALLOWED_HOSTS on the computer.',
+    'unauthorized' => 'This computer requires its owner token, which PocketRig doesn\'t have.',
     'conflict' => 'That launch is already in progress.',
-    'rig_not_stopped' => 'The rig is still running. Stop it before restoring.',
-    'rig_name_running' => 'A rig with that name is already running.',
+    'rig_not_stopped' => 'The team is still running. Stop it before restoring.',
+    'rig_name_running' => 'A team with that name is already running.',
     'pre_restore_validation_failed' => 'The snapshot can\'t be restored as it is: ${raw ?? 'validation failed'}.',
-    'seat_not_found' || 'session_missing' => 'That seat isn\'t running any more. Pull to refresh.',
-    'target_needs_input' => 'The seat is waiting on a prompt. Answer it first, then send.',
-    'mid_work' => 'The seat is busy. Try again when it is idle.',
-    'tmux_unavailable' => 'tmux isn\'t available to the daemon on the host.',
+    'seat_not_found' || 'session_missing' => 'That agent isn\'t running any more. Pull to refresh.',
+    'target_needs_input' => 'The agent is waiting on a prompt. Answer it first, then send.',
+    'mid_work' => 'The agent is busy. Try again when it is idle.',
+    'tmux_unavailable' => 'tmux isn\'t available to the daemon on the computer.',
     'qitem_not_found' => 'That work item no longer exists.',
     'context_refresh_failed' => 'The daemon couldn\'t refresh context usage.',
     'not_found' => 'This daemon doesn\'t have that endpoint. Is it OpenRig 0.7.6 or newer?',
@@ -84,7 +84,7 @@ String daemonErrorMessage(int status, Object? json, {String? host}) {
     401 || 403 => 'The daemon refused the request ($status).',
     404 => 'Not found on the daemon.',
     409 => 'The daemon reported a conflict.',
-    >= 500 => 'The daemon hit an error ($status). Check its log on the host.',
+    >= 500 => 'The daemon hit an error ($status). Check its log on the computer.',
     _ => 'Daemon returned $status',
   };
 }
@@ -529,7 +529,7 @@ class OpenRigClient {
     final r = await _post('/api/down', {'rigId': rigId, 'delete': true}, timeout: const Duration(minutes: 2));
     if (r is! Map || r['deleted'] != true) {
       final errors = r is Map && r['errors'] is List ? (r['errors'] as List).join('\n') : '';
-      throw OpenRigException(errors.isEmpty ? 'The rig was not deleted.' : errors);
+      throw OpenRigException(errors.isEmpty ? 'The team was not deleted.' : errors);
     }
   }
 

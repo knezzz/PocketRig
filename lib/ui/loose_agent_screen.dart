@@ -87,7 +87,7 @@ class _LooseRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       arrow: true,
       openLabel:
-          '${a.name}, ${a.runtimeLabel}, not in a rig${a.inTmux ? '' : ', read only'}, ${looseStatus(a, null, jobs, subs)}',
+          '${a.name}, ${a.runtimeLabel}, not in a team${a.inTmux ? '' : ', read only'}, ${looseStatus(a, null, jobs, subs)}',
       onTap: () {
         if (host != null) useHost(context, host!);
         openLooseAgent(detailNavigator(context), a, rigs);
@@ -133,9 +133,9 @@ void openLooseAgent(NavigatorState nav, LooseAgent a, List<RigWithSeats> rigs, {
   final seat = a.toSeat();
   nav.push(MaterialPageRoute(
     builder: (_) => seat.isClaude
-        ? ChatScreen(rigName: 'no rig', seat: seat, loose: a, rigs: rigs, asChat: chat)
+        ? ChatScreen(rigName: 'no team', seat: seat, loose: a, rigs: rigs, asChat: chat)
         : a.inTmux && !chat && openAgentsOn.value == AgentView.terminal
-            ? TerminalScreen(target: SeatTarget('no rig', seat))
+            ? TerminalScreen(target: SeatTarget('no team', seat))
             : LooseAgentScreen(agent: a, rigs: rigs),
   ));
 }
@@ -257,10 +257,10 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
   void _openChat() => widget.fromChat
       ? Navigator.of(context).pop()
       : Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ChatScreen(rigName: 'no rig', seat: a.toSeat(), loose: a, rigs: widget.rigs, asChat: true)));
+          builder: (_) => ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: widget.rigs, asChat: true)));
 
   void _openTerminal() => Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => TerminalScreen(target: SeatTarget('no rig', a.toSeat()))));
+      MaterialPageRoute(builder: (_) => TerminalScreen(target: SeatTarget('no team', a.toSeat()))));
 
   @override
   Widget build(BuildContext context) {
@@ -288,7 +288,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
           subtitle: Row(children: [
             Flexible(child: Text(path, style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 8),
-            const Pill('not in a rig', tone: Tone.dashed),
+            const Pill('not in a team', tone: Tone.dashed),
           ]),
           actions: [
             IconButton(
@@ -335,7 +335,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                       // The one answer bar: Deny on the left, Allow once on the right, as everywhere else.
                       AnswerBar(onAllow: () => _reply(true), onDeny: () => _reply(false), busy: _busy),
                       const SizedBox(height: 6),
-                      Text('Sent as a keypress through tmux, like a rig seat.', style: t.bodySmall),
+                      Text('Sent as a keypress through tmux, like an agent in a team.', style: t.bodySmall),
                     ] else
                       Text(
                           a.inTmux
@@ -412,25 +412,25 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                   tilePadding: EdgeInsets.zero,
                   childrenPadding: const EdgeInsets.only(bottom: 8),
                   expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                  title: Semantics(header: true, child: const Text('Adopt into a rig')),
-                  subtitle: Text('Becomes a seat: graph, queue, permission modes, snapshots.', style: t.bodySmall),
+                  title: Semantics(header: true, child: const Text('Adopt into a team')),
+                  subtitle: Text('Becomes an agent: graph, queue, permission modes, snapshots.', style: t.bodySmall),
                   children: [
                     if (_adopted != null)
                       Panel(
                         borderColor: k.ink,
                         onTap: () => Navigator.of(context).pushReplacement(
                             MaterialPageRoute(builder: (_) => rigRoute(_rig!.rig, a.project ?? ''))),
-                        child: Text('✓ ${a.name} is now $_adopted in ${_rig!.rig.name} · Open rig ›',
+                        child: Text('✓ ${a.name} is now $_adopted in ${_rig!.rig.name} · Open team ›',
                             style: TextStyle(fontSize: kText)),
                       )
                     else if (!a.canAdopt)
                       Text(
                           a.inTmux
                               ? 'The daemon hasn\'t seen this tmux session yet. Pull to refresh Projects to scan again.'
-                              : 'Only agents running in tmux can join a rig. Start it inside tmux, then rescan.',
+                              : 'Only agents running in tmux can join a team. Start it inside tmux, then rescan.',
                           style: TextStyle(fontSize: kText, color: k.muted))
                     else if (targets.isEmpty)
-                      Text('No running rig to join. Start a rig in ${a.project ?? 'this folder'} first.',
+                      Text('No running team to join. Start a team in ${a.project ?? 'this folder'} first.',
                           style: TextStyle(fontSize: kText, color: k.muted))
                     else ...[
                       for (final r in targets)
@@ -440,7 +440,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                             selected: _rig == r,
                             title: r.rig.name,
                             meta: [
-                              '${r.rig.runningCount} of ${r.rig.nodeCount} seats running',
+                              '${r.rig.runningCount} of ${r.rig.nodeCount} agents running',
                               if (r.primaryCwd == a.cwd) 'same folder',
                             ].join(' · '),
                             onTap: () => setState(() => _pick(r)),
@@ -473,7 +473,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                       FilledButton(
                         onPressed: _busy || tmuxSafe(_role.text).isEmpty ? null : _adopt,
                         style: sheetAction,
-                        child: Text('Adopt as ${tmuxSafe(_role.text)} in ${_rig?.rig.name ?? 'rig'}'),
+                        child: Text('Adopt as ${tmuxSafe(_role.text)} in ${_rig?.rig.name ?? 'team'}'),
                       ),
                     ],
                   ],

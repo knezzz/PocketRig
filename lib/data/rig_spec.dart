@@ -139,7 +139,7 @@ class RigSpecSummary {
     // "claude + codex", as the boards and the Projects list write it.
     final short = runtimes.map((r) => r == 'claude-code' ? 'claude' : r);
     final rt = runtimes.isEmpty ? '' : ' · ${short.join(' + ')}';
-    return '${pods.length} pod${pods.length == 1 ? '' : 's'} · $seatCount seat${seatCount == 1 ? '' : 's'}$rt';
+    return '${pods.length} pod${pods.length == 1 ? '' : 's'} · $seatCount agent${seatCount == 1 ? '' : 's'}$rt';
   }
 
   static String? _str(Object? v) => v == null ? null : '$v'.trim().isEmpty ? null : '$v'.trim();

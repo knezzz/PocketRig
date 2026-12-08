@@ -80,7 +80,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Spec is valid'), findsOneWidget);
+    expect(find.text('Team file is valid'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
 
     // Picking the worktree renames the rig and checks again there.
@@ -94,23 +94,23 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Starting lead'), findsOneWidget);
-    expect(find.text('0 of 2 seats ready · first starts often take 2–3 minutes'), findsOneWidget);
+    expect(find.text('0 of 2 agents ready · first starts often take 2–3 minutes'), findsOneWidget);
     expect(find.text('Waiting'), findsOneWidget); // qa isn't on the daemon yet
     expect(find.text('worktree feat · feat'), findsOneWidget, reason: 'where it is starting');
-    expect(find.text('You can close this. The rig keeps starting, and you\'ll get a toast when it\'s up.'), findsOneWidget);
+    expect(find.text('You can close this. The team keeps starting, and you\'ll get a toast when it\'s up.'), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open rig now')).onPressed, isNotNull,
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open team now')).onPressed, isNotNull,
         reason: 'the rig exists, so it can be opened while it starts');
 
     leadReady = true;
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('1 of 2 seats ready · first starts often take 2–3 minutes'), findsOneWidget);
+    expect(find.text('1 of 2 agents ready · first starts often take 2–3 minutes'), findsOneWidget);
 
     launched.complete();
     await tester.pump();
     await tester.pump();
     expect(find.text('crew-feat is running'), findsOneWidget);
-    expect(find.text('Open rig'), findsOneWidget);
+    expect(find.text('Open team'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
   });
 
@@ -182,9 +182,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
-    expect(find.text('Didn\'t start: codex: command not found'), findsOneWidget, reason: 'the reason, in the seat\'s row');
+    expect(find.text('Didn\'t start: codex: command not found'), findsOneWidget, reason: 'the reason, in the agent\'s row');
     expect(tester.widget<Text>(find.text('Didn\'t start: codex: command not found')).style!.color, Tokens.light.removed);
-    expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget, reason: 'only the failed seat has one');
+    expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget, reason: 'only the failed agent has one');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Retry'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -237,7 +237,7 @@ void main() {
     expect(find.text('Installs'), findsOneWidget);
     expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget, reason: 'a skipped stage is a dash mark, not a check');
     expect(find.text('First starts take 2–3 min. You can close this; it keeps starting.'), findsOneWidget);
-    await tester.tap(find.text('Start rig'));
+    await tester.tap(find.text('Start team'));
     await tester.pump();
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();

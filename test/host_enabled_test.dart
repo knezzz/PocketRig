@@ -35,7 +35,7 @@ void main() {
       hostKeyFingerprint: 'SHA256:abc',
       notifyKinds: {'permission'},
       agentNames: {'s': 'Sam'},
-      rigNames: {'r': 'Rig'},
+      rigNames: {'r': 'Team'},
       color: 0xFF112233,
     );
     final other = Host(id: 'b', name: 'other', address: 'other.ts.net', sshUser: 'me');
@@ -59,7 +59,7 @@ void main() {
     expect(saved.pinnedFolders, ['/code/x']);
     expect(saved.notifyKinds, {'permission'});
     expect(saved.agentNames, {'s': 'Sam'});
-    expect(saved.rigNames, {'r': 'Rig'});
+    expect(saved.rigNames, {'r': 'Team'});
 
     await again.setEnabled(saved, true);
     expect(again.hosts.map((h) => h.id), ['a', 'b']);
@@ -145,13 +145,13 @@ void main() {
     expect(find.text('Disabled'), findsOneWidget);
     expect(under('Enabled', 'homelab'), findsOneWidget);
     expect(under('Disabled', 'macbook'), findsOneWidget);
-    expect(find.text('+ Add host'), findsOneWidget, reason: 'once, on the first group');
+    expect(find.text('+ Add computer'), findsOneWidget, reason: 'once, on the first group');
 
     await store.setEnabled(homelab, false);
     await show();
     expect(find.text('Enabled'), findsNothing, reason: 'no enabled host: the group is hidden');
     expect(find.text('Disabled'), findsOneWidget);
-    expect(find.text('+ Add host'), findsOneWidget);
+    expect(find.text('+ Add computer'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

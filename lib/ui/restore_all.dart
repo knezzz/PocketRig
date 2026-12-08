@@ -22,7 +22,7 @@ Future<void> restoreAllStopped(BuildContext context, Host host) async {
   if (rigs.isEmpty) return;
   final n = rigs.length;
   if (!await confirmSheet(context,
-      title: 'Restore $n stopped rig${n == 1 ? '' : 's'} on ${host.name}?',
+      title: 'Restore $n stopped team${n == 1 ? '' : 's'} on ${host.name}?',
       body: '${rigs.map((r) => host.rigLabel(r.name)).join(', ')}.\nThey start from their last snapshots, $restoreAllAtOnce at a time.',
       action: 'Restore $n',
       destructive: false)) {

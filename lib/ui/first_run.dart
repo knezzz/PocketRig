@@ -85,7 +85,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     final t = Theme.of(context).textTheme;
     final blocked = _blocked;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Connect your first host', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+      Text('Connect your first computer', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       Text(
         'PocketRig talks to the OpenRig daemon on your computer over Tailscale, with SSH as a fallback. '
@@ -120,7 +120,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
                 style: mono(context, size: kText, color: k.ink),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _continue(),
-                decoration: const InputDecoration(hintText: 'homelab.tail1234.ts.net', labelText: 'Host address'),
+                decoration: const InputDecoration(hintText: 'homelab.tail1234.ts.net', labelText: 'Computer address'),
               )
             : null,
       ),
@@ -135,7 +135,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         n: 4,
         state: _state(3),
         title: 'Notifications',
-        hint: 'Optional · the watcher pings you when a seat needs you',
+        hint: 'Optional · the watcher pings you when an agent needs you',
         last: true,
         child: _step == 3
             ? SwitchRow(
@@ -160,7 +160,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         ),
       const SizedBox(height: 4),
       TextButton(onPressed: _howToDaemon, child: const Text('How to start the OpenRig daemon')),
-      TextButton(onPressed: widget.onManual, child: const Text('Add host by hand')),
+      TextButton(onPressed: widget.onManual, child: const Text('Add computer by hand')),
     ]);
   }
 

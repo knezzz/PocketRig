@@ -94,22 +94,22 @@ class _SpecScreenState extends State<SpecScreen> {
     return Scaffold(
       body: Column(children: [
         PageHeader(
-          overline: '${widget.projectName} · rig spec',
+          overline: '${widget.projectName} · team file',
           title: _spec.name ?? widget.file.relativePath,
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(where, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
             if (!valid) ...[
               const SizedBox(height: 2),
-              Text('! Not a valid RigSpec', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.removed)),
+              Text('! Not a valid team file', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.removed)),
             ],
           ]),
           actions: [
             IconButton(
-              tooltip: 'Spec options',
+              tooltip: 'Team file options',
               icon: const Icon(Icons.more_horiz),
               onPressed: () => showActionRows(context, null, (items: [
-                (Icons.edit_outlined, 'Edit spec', null, valid ? _editSpec : null),
-                (Icons.rocket_launch_outlined, 'Start rig…', null, valid ? _launch : null),
+                (Icons.edit_outlined, 'Edit team file', null, valid ? _editSpec : null),
+                (Icons.rocket_launch_outlined, 'Start team…', null, valid ? _launch : null),
               ], danger: const [])),
             ),
           ],
@@ -118,7 +118,7 @@ class _SpecScreenState extends State<SpecScreen> {
             labels: const ['Summary', 'Graph', 'YAML'],
             selected: _view,
             onChanged: (v) => setState(() => _view = v),
-            semanticLabel: 'Spec views',
+            semanticLabel: 'Team file views',
           ),
         ),
         Expanded(
@@ -138,8 +138,8 @@ class _SpecScreenState extends State<SpecScreen> {
         ),
         // Starting it is the point of the screen: always in view (also in the ⋯ menu).
         KillBar(const [],
-            primary: ('Start rig', Icons.rocket_launch_outlined, valid ? _launch : null),
-            primaryNote: 'Not a valid RigSpec: fix it before starting a rig'),
+            primary: ('Start team', Icons.rocket_launch_outlined, valid ? _launch : null),
+            primaryNote: 'Not a valid team file: fix it before starting a team'),
       ]),
     );
   }
@@ -238,7 +238,7 @@ class _SummaryState extends State<_Summary> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SectionLabel('Seats · ${spec.seatCount} in $pods pod${pods == 1 ? '' : 's'}'),
+        SectionLabel('Agents · ${spec.seatCount} in $pods pod${pods == 1 ? '' : 's'}'),
         BorderedList(children: [
           for (final pod in spec.pods) ...[
             Container(

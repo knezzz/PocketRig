@@ -65,7 +65,7 @@ void main() {
         child: MaterialApp(home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => restoreAllStopped(c, homelab), child: const Text('go')))))));
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Restore 4 stopped rigs on'), findsOneWidget);
+    expect(find.textContaining('Restore 4 stopped teams on'), findsOneWidget);
     expect(upped, isEmpty, reason: 'nothing before the confirm');
     await tester.tap(find.text('Restore 4'));
     await tester.pump();

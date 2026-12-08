@@ -19,7 +19,7 @@ ActionRows hostActionRows(Host host) => (
         if (stoppedRigs(host).length case final n when n > 0)
           (
             Icons.restore_outlined,
-            'Restore all stopped rigs…',
+            'Restore all stopped teams…',
             '$n stopped on ${host.name}',
             () {
               if (navigatorKey.currentContext case final c? when c.mounted) restoreAllStopped(c, host);

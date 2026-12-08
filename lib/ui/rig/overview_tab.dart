@@ -191,13 +191,13 @@ class RigBody extends StatelessWidget {
       if (stopped) ...[
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('This rig is stopped', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+            Text('This team is stopped', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             // The one Restore rig button is the green bar under the page.
             Text(
                 rig.latestSnapshot == null
-                    ? 'Restore rig starts its seats again from its latest snapshot.'
-                    : 'Restore rig starts its seats again from the snapshot of ${rig.latestSnapshot}.',
+                    ? 'Restore team starts its agents again from its latest snapshot.'
+                    : 'Restore team starts its agents again from the snapshot of ${rig.latestSnapshot}.',
                 style: TextStyle(fontSize: kText, color: k.muted)),
           ]),
         ),
@@ -675,7 +675,7 @@ class _RigMediaSectionState extends State<RigMediaSection> {
         if (media.isEmpty) return const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 16),
-          SectionLabel('Made by the rig · ${media.length}'),
+          SectionLabel('Made by the team · ${media.length}'),
           BorderedList(children: [
             for (final m in _all ? media : media.take(_shown))
               ListTile(
@@ -750,7 +750,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('Setting up the rig · $up of ${agents.length} ${agents.length == 1 ? 'seat' : 'seats'} up · not ready yet',
+              child: Text('Setting up the team · $up of ${agents.length} ${agents.length == 1 ? 'agent' : 'agents'} up · not ready yet',
                   style: TextStyle(fontSize: kText, color: k.ink)),
             ),
           ]),
@@ -769,7 +769,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             ),
           ),
           const SizedBox(height: 8),
-          Text('Rows open a terminal once their seat is ready. Nothing to answer yet.', style: TextStyle(fontSize: kSmall, color: k.muted)),
+          Text('Rows open a terminal once their agent is ready. Nothing to answer yet.', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ]),
       ),
     );

@@ -137,13 +137,13 @@ class _MemberSheetState extends State<_MemberSheet> {
             .firstOrNull ??
         (claude
             ? [for (final (label, v) in [('Agent file', _agentFile.text.trim()), ('System prompt file', _appendPrompt.text.trim()), for (final d in dirs) ('Plugin folder', d)])
-                if (v.isNotEmpty && !safeRelativePath(v)) '$label "$v" must be a path beside the spec (no .., not absolute)'].firstOrNull
+                if (v.isNotEmpty && !safeRelativePath(v)) '$label "$v" must be a path beside the team file (no .., not absolute)'].firstOrNull
             : null) ??
         (codex && _codexProfile.text.trim().isNotEmpty && !RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(_codexProfile.text.trim())
             ? 'Codex profile: letters, numbers, _ . - only'
             : null) ??
         (_compaction == 'apprentice-handover' && _mechanic.text.trim().isNotEmpty && !_mechanic.text.contains('@')
-            ? 'Mechanic is a seat address like mechanic@my-rig'
+            ? 'Mechanic is an agent address like mechanic@my-team'
             : null) ??
         (!_terminal && starter.isNotEmpty && !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]*$').hasMatch(starter)
             ? 'Starter name: letters, digits, - and _'
@@ -200,7 +200,7 @@ class _MemberSheetState extends State<_MemberSheet> {
     final suggestions = modelSuggestions[_runtime] ?? const <String>[];
     final claude = _runtime == 'claude-code';
     final policyItems = <(String?, String)>[
-      (_PolicySheet.inherit, 'Inherit the rig\'s policy'),
+      (_PolicySheet.inherit, 'Inherit the team\'s policy'),
       for (final p in builtinPolicies) ('builtin:$p', p),
       ('none', 'None (deliberately unset)'),
       ('custom', 'Custom policy file…'),
@@ -215,7 +215,7 @@ class _MemberSheetState extends State<_MemberSheet> {
         padding: _sheetPadding(context),
         children: [
           Text(m == null ? 'New role in ${widget.podLabel}' : m!.id, style: t.titleLarge),
-          Text(m == null ? 'A seat the rig starts in this department.' : widget.podLabel, style: t.bodySmall),
+          Text(m == null ? 'An agent the team starts in this department.' : widget.podLabel, style: t.bodySmall),
           gap(16),
           TextField(
             controller: _id,
@@ -319,7 +319,7 @@ class _MemberSheetState extends State<_MemberSheet> {
             controller: _cwd,
             autocorrect: false,
             style: const TextStyle(fontFamily: fontMono),
-            decoration: _decor('Working folder', hint: '. (where the rig starts)'),
+            decoration: _decor('Working folder', hint: '. (where the team starts)'),
           ),
           gap(8),
           Theme(
@@ -356,7 +356,7 @@ class _MemberSheetState extends State<_MemberSheet> {
                       controller: _mechanic,
                       autocorrect: false,
                       style: const TextStyle(fontFamily: fontMono),
-                      decoration: _decor('Mechanic', hint: 'mechanic@my-rig'),
+                      decoration: _decor('Mechanic', hint: 'mechanic@my-team'),
                     ),
                   ],
                   gap(),

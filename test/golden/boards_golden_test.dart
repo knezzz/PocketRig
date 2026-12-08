@@ -187,7 +187,7 @@ void main() {
       showLoose = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
-      await _tabs(tester, 'Specs');
+      await _tabs(tester, 'Team files');
     });
     // A worktree's page: its branch, rigs and agents, with + Start rig on the Rigs label.
     _board('1a_worktree', '1a · Worktree', () {
@@ -432,9 +432,9 @@ void main() {
     _board('2c_stop_bar_variants', '2c · Stop bar, filled and outlined',
         () => Scaffold(
               body: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                KillBar([('Stop rig…', Icons.stop_circle_outlined, () {})]),
+                KillBar([('Stop team…', Icons.stop_circle_outlined, () {})]),
                 const SizedBox(height: 24),
-                KillBar([('Stop rig…', Icons.stop_circle_outlined, () {})]),
+                KillBar([('Stop team…', Icons.stop_circle_outlined, () {})]),
               ]),
             ),
         height: 360);
@@ -459,18 +459,18 @@ void main() {
     // Allow once at the right edge).
     _board('3f_chat_wide_permission', '3 · Chat, 1280 wide · permission', () {
       showLoose = true;
-      return ChatScreen(rigName: 'no rig', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
+      return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, width: 1280, height: 720);
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {
       showLoose = true;
-      return ChatScreen(rigName: 'no rig', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
+      return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, after: (tester) => _openMenu(tester, 'Menu'));
     // ... and ProjectScreen's rig menu (rows with subtitles, red Stop… / Delete…).
     _board('1b_rig_menu', '1a · Project · rig menu', () => const ProjectScreen(path: app), after: (tester) async {
       await _tabs(tester, 'Agents');
       await tester.pump(const Duration(milliseconds: 300));
-      await _openMenu(tester, 'Rig actions');
+      await _openMenu(tester, 'Team actions');
     });
     _board('3b_seat_terminal', '3b · Seat terminal',
         () => TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'lead'))));
@@ -650,7 +650,7 @@ class _CheckRows extends StatelessWidget {
             const SectionLabel('Launch checks'),
             const Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                CheckRow(CheckState.ok, 'Spec is valid', layout: CheckLayout.stacked),
+                CheckRow(CheckState.ok, 'Team file is valid', layout: CheckLayout.stacked),
                 CheckRow(CheckState.bad, 'Runtimes found', detail: 'failed · codex is not installed', layout: CheckLayout.stacked),
                 CheckRow(CheckState.off, 'Installs', detail: 'skipped', layout: CheckLayout.stacked),
               ]),

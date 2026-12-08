@@ -356,7 +356,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   Future<void> _showMenu(bool claude, TerminalTransport? t) async {
     final target = widget.target;
     final extras = <(IconData, String, VoidCallback)>[(Icons.refresh_outlined, 'Reconnect', _reconnect)];
-    if (target is SeatTarget && widget.loose == null && target.seat.nodeId != null && target.rigName != 'no rig') {
+    if (target is SeatTarget && widget.loose == null && target.seat.nodeId != null && target.rigName != 'no team') {
       final seat = _seat ?? target.seat;
       void gone() {
         if (mounted) Navigator.of(context).pop();
@@ -426,7 +426,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final where = switch (target) {
       SeatTarget(:final rigName, :final seat) => [
           if (seat.cwd case final cwd?) folderName(cwd),
-          if (rigName != 'no rig' || seat.cwd == null) rigName,
+          if (rigName != 'no team' || seat.cwd == null) rigName,
         ].join(' › '),
       ProjectShellTarget(:final path) => displayPath(path),
     };
@@ -447,7 +447,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
               AppScope.of(context).active?.rigNames[projectShellSession(path)] ?? target.title,
           },
           subtitle: Text(where, style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-          menuTooltip: 'Seat options',
+          menuTooltip: 'Agent options',
           onMenu: () => _showMenu(claude, t),
           showing: isSeat ? AgentView.terminal : null,
           views: agentViews(isSeat ? (_seat ?? target.seat) : null),

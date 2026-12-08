@@ -67,7 +67,7 @@ ActionRows rigActionRows(
   final stopped = rig.status == 'stopped';
   final cwd = RigWithSeats(rig, seats).primaryCwd;
   return (items: [
-    if (onOpen != null) (Icons.open_in_new_outlined, 'Open rig', null, onOpen),
+    if (onOpen != null) (Icons.open_in_new_outlined, 'Open team', null, onOpen),
     // A rig that runs in a worktree: the worktree's own page (the sidebar has no row for it).
     if (onOpenWorktree != null) (Icons.call_split, 'Open worktree', null, onOpenWorktree),
     if (view != null && onView != null) ...viewRows(view, anyActive, onView),
@@ -75,7 +75,7 @@ ActionRows rigActionRows(
     (Icons.edit_outlined, 'Rename label', 'Only shown in this app', () => renameRigLabel(context, rig)),
     (
       Icons.description_outlined,
-      'Edit spec',
+      'Edit team file',
       null,
       () => exclusive(
           rig.id, () => editRigSpec(context, rig, seats, projectName: projectName ?? projectNameOf(cwd ?? rig.name)))
@@ -96,9 +96,9 @@ ActionRows rigActionRows(
     if (onWorktree != null) (Icons.call_split_outlined, 'Start in another worktree…', null, onWorktree),
   ], danger: [
     if (stopped)
-      ('Delete rig…', Icons.delete_outline, () => deleteRig(context, rig, onDeleted: onDeleted))
+      ('Delete team…', Icons.delete_outline, () => deleteRig(context, rig, onDeleted: onDeleted))
     else
-      ('Stop rig…', Icons.stop_circle_outlined, () => stopRig(context, rig, seats)),
+      ('Stop team…', Icons.stop_circle_outlined, () => stopRig(context, rig, seats)),
   ]);
 }
 
@@ -152,10 +152,10 @@ Future<void> renameRigLabel(BuildContext context, Rig rig) async {
   final host = store.active;
   if (host == null) return;
   final name = await inputSheet(context,
-      title: 'Rename rig',
+      title: 'Rename team',
       initial: host.rigNames[rig.name] ?? '',
       hint: rig.name,
-      helper: 'Only shown in this app. Seats and rig commands keep "${rig.name}".',
+      helper: 'Only shown in this app. Agents and rig commands keep "${rig.name}".',
       capitalization: TextCapitalization.sentences);
   if (name == null) return;
   final clean = name.trim();

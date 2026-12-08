@@ -183,7 +183,7 @@ Future<TerminalTransport> openTerminal(Host host, TerminalTarget target) async {
       final session = seat.sessionName;
       final attach = seatAttachCommand(seat);
       if (attach == null) {
-        throw OpenRigException('This seat has no tmux session to attach to.');
+        throw OpenRigException('This agent has no tmux session to attach to.');
       }
       return SshTerminal.connect(host,
           command: attach, label: 'ssh · ${host.name} · ${session ?? seat.logicalId}');
@@ -260,7 +260,7 @@ String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
 /// [TypedAnswer] among them is typed, then submitted.
 Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys) async {
   final session = seat.sessionName;
-  if (session == null) throw OpenRigException('This seat has no session to answer.');
+  if (session == null) throw OpenRigException('This agent has no session to answer.');
   await SshExec.use(host, (ssh) async {
     // `=name` matches the session exactly: a bare name prefix-matches, so a
     // gone `dev@app` would answer `dev@app-2`. has-session fails loudly first,
@@ -314,7 +314,7 @@ String tmuxHasSession(String session) =>
 // shortcut: matches Claude Code's footer text (2.1.x); if a release renames it, this fails loudly rather than guessing.
 Future<void> switchSeatToAuto(Host host, Seat seat) async {
   final session = seat.sessionName;
-  if (session == null) throw OpenRigException('This seat has no session to switch.');
+  if (session == null) throw OpenRigException('This agent has no session to switch.');
   await SshExec.use(host, (ssh) async {
     final out = await ssh.runLogin(autoSwitchScript(session));
     if (out.contains('POCKETRIG_AUTO')) return;

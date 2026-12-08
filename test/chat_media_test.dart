@@ -81,7 +81,7 @@ void main() {
       }),
     ];
     final seat = Seat(rigId: '', logicalId: 'scratch', sessionName: 'scratch', runtime: 'claude-code', cwd: '/w');
-    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'no rig', seat: seat, asChat: true))));
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'no team', seat: seat, asChat: true))));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

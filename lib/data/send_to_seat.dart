@@ -10,7 +10,7 @@ Future<void> sendToSeat(Host? host, OpenRigClient? api, Seat seat, String text) 
   final session = seat.sessionName;
   if (session == null) throw OpenRigException('${seat.logicalId} has no session to send to.');
   if (seat.rigId.isEmpty) {
-    if (host == null) throw OpenRigException('No host to send to ${seat.logicalId}.');
+    if (host == null) throw OpenRigException('No computer to send to ${seat.logicalId}.');
     await pressSeatKeys(host, seat, [TypedAnswer(text)]);
   } else {
     if (api == null) throw OpenRigException('Not connected to a daemon for ${seat.logicalId}.');

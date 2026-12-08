@@ -37,8 +37,8 @@ Future<void> runSeatAction(
       if (api == null ||
           !await confirmSheet(context,
               title: 'Compact ${s.logicalId}\'s context?',
-              body: 'Runs OpenRig\'s guided compaction (rig compact): the seat writes down where it is, '
-                  'runs /compact, then reads its notes back. It only starts while the seat is idle.',
+              body: 'Runs OpenRig\'s guided compaction (rig compact): the agent writes down where it is, '
+                  'runs /compact, then reads its notes back. It only starts while the agent is idle.',
               action: 'Compact',
               destructive: false) ||
           !context.mounted) {
@@ -61,8 +61,8 @@ String contextLabel(Seat s) => s.contextUsedPercent == null ? 'unknown' : '${s.c
 Future<bool> confirmClear(BuildContext context, Seat s) => confirmSheet(context,
     title: 'Clear ${s.logicalId}\'s context?',
     body: [
-      'Types /clear into the seat. It forgets this conversation (${contextLabel(s)} of its context) '
-          'and starts empty. Files, the queue and the seat itself stay. This can\'t be undone.',
+      'Types /clear into the agent. It forgets this conversation (${contextLabel(s)} of its context) '
+          'and starts empty. Files, the queue and the agent itself stay. This can\'t be undone.',
       if (s.state == SeatState.working) '\n\nIt\'s working right now; clearing mid-task drops what it was doing.',
     ].join(),
     action: 'Clear');
@@ -74,7 +74,7 @@ Future<void> _send(BuildContext context, Seat s, String text, String done, Futur
   final host = AppScope.read(context).active;
   if (host != null) {
     final nav = detailNavigator(context);
-    final rigName = fleet.feedFor(host).rigs.where((r) => r.rig.id == s.rigId).firstOrNull?.rig.name ?? 'no rig';
+    final rigName = fleet.feedFor(host).rigs.where((r) => r.rig.id == s.rigId).firstOrNull?.rig.name ?? 'no team';
     switch (await askBeforeSending(context, host, s)) {
       case SendGuard.cancel:
         return;
@@ -104,7 +104,7 @@ Future<void> editSeatInSpec(BuildContext context, Seat s, String rigName, {bool 
   try {
     final rig = await api.rig(s.rigId);
     final seats = await api.seats(s.rigId);
-    if (rig == null) return toastOn(messenger, k, 'That rig no longer exists on the daemon.');
+    if (rig == null) return toastOn(messenger, k, 'That team no longer exists on the daemon.');
     if (beforeOpen != null && !beforeOpen()) return;
     if (!context.mounted) return;
     await editRigSpec(context, rig, seats,
@@ -171,12 +171,12 @@ ActionRows seatMenuRows(BuildContext context, String rigName, Seat s,
         }
       ),
     if (s.nodeId != null && s.rigId.isNotEmpty)
-      (Icons.edit_outlined, 'Edit this seat in the spec', null, () => editSeatInSpec(context, s, rigName)),
+      (Icons.edit_outlined, 'Edit in team file', null, () => editSeatInSpec(context, s, rigName)),
     // The phone has no rig row above the agent: its rig's ⋯ sheet is one row away. A rig seat only; the Mac leaves it out.
-    if (!isDesktop && s.rigId.isNotEmpty && rigName != 'no rig' && _rigOf(context, s) != null)
+    if (!isDesktop && s.rigId.isNotEmpty && rigName != 'no team' && _rigOf(context, s) != null)
       (
         Icons.account_tree_outlined,
-        'Rig actions…',
+        'Team actions…',
         null,
         () {
           final r = _rigOf(context, s);
@@ -194,7 +194,7 @@ ActionRows seatMenuRows(BuildContext context, String rigName, Seat s,
       ),
     if (s.nodeId != null)
       (
-        'Remove from rig…',
+        'Remove from team…',
         Icons.delete_outline,
         () async {
           if (await removeSeatFromRig(context, s, rigName)) onGone?.call();

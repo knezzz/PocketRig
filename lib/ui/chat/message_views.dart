@@ -283,7 +283,7 @@ class _ToolRowState extends State<ToolRow> {
     final body = [
       _inputText(c),
       if (c.result != null && c.result!.isNotEmpty) _clip(c.result!),
-      if (c.clipped && !_fetching) '… the rest is on the host. Close and reopen this to load it.',
+      if (c.clipped && !_fetching) '… the rest is on the computer. Close and reopen this to load it.',
     ].where((x) => x.isNotEmpty).join('\n\n');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _FoldRow(

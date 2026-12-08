@@ -214,7 +214,7 @@ Future<bool> killSeatSession(BuildContext context, Seat seat, String rigName) as
       !await confirmSheet(context,
           title: 'Kill ${seat.logicalId}\'s session?',
           body: 'Ends the tmux session $session and any running tool, which can leave that work unfinished. '
-              'The seat stays in $rigName; relaunch it from the rig.',
+              'The agent stays in $rigName; relaunch it from the team.',
           action: 'Kill session')) {
     return false;
   }
@@ -222,7 +222,7 @@ Future<bool> killSeatSession(BuildContext context, Seat seat, String rigName) as
   try {
     ssh = await SshExec.connect(host);
     final gone = await ssh.killTmuxSession(session);
-    toastOn(messenger, k, gone ? 'Killed $session' : 'tmux couldn\'t end $session. Check it at the host.');
+    toastOn(messenger, k, gone ? 'Killed $session' : 'tmux couldn\'t end $session. Check it at the computer.');
     if (gone) unawaited(fleet.feedFor(host).refresh());
     return gone;
   } catch (e) {
@@ -258,7 +258,7 @@ Future<bool> removeSeatFromRig(BuildContext context, Seat seat, String rigName) 
   if (api == null ||
       !await confirmSheet(context,
           title: 'Remove ${seat.logicalId}?',
-          body: 'Takes the seat out of $rigName. Its session is shut down, including any running tool. '
+          body: 'Takes the agent out of $rigName. Its session is shut down, including any running tool. '
               'Its queued work is not rerouted.',
           action: 'Remove')) {
     return false;

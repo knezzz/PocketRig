@@ -34,13 +34,13 @@ void main() {
     final stopped =
         Rig.fromJson({'rigId': 'r1', 'name': 'research-team', 'status': 'stopped', 'latestSnapshot': '2d ago'});
     await tester.pumpWidget(overview(stopped));
-    expect(find.text('This rig is stopped'), findsOneWidget);
+    expect(find.text('This team is stopped'), findsOneWidget);
     expect(find.textContaining('snapshot of 2d ago'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing, reason: 'one Restore rig button, in the bar');
 
     final running = Rig.fromJson({'rigId': 'r2', 'name': 'conveyor', 'status': 'running'});
     await tester.pumpWidget(overview(running));
-    expect(find.text('This rig is stopped'), findsNothing);
+    expect(find.text('This team is stopped'), findsNothing);
   });
 
 }

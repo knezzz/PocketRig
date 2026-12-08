@@ -32,9 +32,9 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is Text && (w.data ?? '').contains('…') && (w.data ?? '').endsWith('flaky-ci')), findsOneWidget,
         reason: 'the path under the title is cut in the middle, so the folder still shows');
     // The Changes section is above Rigs now: scroll down to it.
-    await tester.scrollUntilVisible(find.text('+ Start rig'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('+ Start rig'), findsOneWidget);
-    await tester.tap(find.text('+ Start rig'));
+    await tester.scrollUntilVisible(find.text('+ Start team'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('+ Start team'), findsOneWidget);
+    await tester.tap(find.text('+ Start team'));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

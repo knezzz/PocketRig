@@ -32,7 +32,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: phone(store, SpecScreen(file: RigSpecFile(path: '/p/rigs/web.yaml', projectPath: '/p'), text: _spec, projectName: 'p'))));
     await tester.pumpAndSettle();
-    final bar = find.widgetWithText(FilledButton, 'Start rig');
+    final bar = find.widgetWithText(FilledButton, 'Start team');
     expect(bar, findsOneWidget);
     expect(tester.getSize(bar).height, greaterThanOrEqualTo(44));
     expect(tester.getBottomLeft(bar).dy, greaterThan(760), reason: 'pinned at the bottom');
@@ -50,7 +50,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: phone(store, SpecScreen(file: RigSpecFile(path: '/p/rigs/bad.yaml', projectPath: '/p'), text: 'name: [', projectName: 'p'))));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Start rig')).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Start team')).onPressed, isNull);
     expect(find.textContaining('fix it before starting'), findsOneWidget);
   });
 
@@ -70,7 +70,7 @@ void main() {
       }
       // A stopped rig keeps its Restore at the foot (alone: Delete is in the Danger zone); a running one has no bar.
       if (green) {
-        expect(find.descendant(of: find.byType(KillBar), matching: find.text('Restore rig')), findsOneWidget);
+        expect(find.descendant(of: find.byType(KillBar), matching: find.text('Restore team')), findsOneWidget);
         expect(find.descendant(of: find.byType(KillBar), matching: find.byType(OutlinedButton)), findsNothing);
         expect(find.descendant(of: find.byType(KillBar), matching: find.byType(FilledButton)), findsOneWidget);
       } else {

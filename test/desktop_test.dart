@@ -90,7 +90,7 @@ void desktopShellTests() {
   testWidgets('desktop: a project in the sidebar fills the content panel, a seat opens over it', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
-    expect(find.byType(RecentScreen), findsOneWidget, reason: 'the panel opens on the Inbox');
+    expect(find.byType(RecentScreen), findsOneWidget, reason: 'the panel opens on Needs you');
     expect(find.text('Add project folder'), findsWidgets);
     for (final gone in ['Active', 'Sessions']) {
       expect(find.text(gone), findsNothing, reason: 'desktop shows only projects');
@@ -102,7 +102,7 @@ void desktopShellTests() {
     }
     // conveyor: lead and review wait on you, impl and tests work (see the fixtures).
     expect(_bar('app · 2 need you · 2 working'), findsOneWidget);
-    expect(find.text('Inbox'), findsWidgets, reason: 'the Inbox heads the sidebar');
+    expect(find.text('Needs you'), findsWidgets, reason: 'Needs you heads the sidebar');
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
@@ -129,7 +129,7 @@ void desktopShellTests() {
     await again.select(homelab.id);
     final third = HostStore();
     await third.load();
-    expect(third.hosts.length, store.hosts.length + 1, reason: 'a desktop save kept the remote hosts');
+    expect(third.hosts.length, store.hosts.length + 1, reason: 'a desktop save kept the remote computers');
     expect(third.active?.id, homelab.id);
     await third.remove(Host.localId);
     expect(third.hosts.first.isLocal, isTrue, reason: 'this Mac cannot be removed');
@@ -143,9 +143,9 @@ void desktopShellTests() {
     }
     expect(find.text(homelab.name), findsWidgets);
     expect(find.text('This Mac'), findsWidgets);
-    expect(find.text('app'), findsWidgets, reason: 'the remote host lists its projects');
+    expect(find.text('app'), findsWidgets, reason: 'the remote computer lists its projects');
     // The footer, pinned under the list: the whole row opens Hosts and settings.
-    final settings = find.byTooltip('Hosts and settings');
+    final settings = find.byTooltip('Computers and settings');
     expect(settings, findsOneWidget);
     await tester.tap(settings);
     await tester.pump(const Duration(seconds: 1));
@@ -157,7 +157,7 @@ void desktopShellTests() {
   testWidgets('desktop: the Inbox opens in the content panel', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
-    await tester.tap(find.text('Inbox').first);
+    await tester.tap(find.text('Needs you').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1)); // the replaced route leaves
     expect(find.byType(RecentScreen), findsOneWidget);
@@ -173,7 +173,7 @@ void desktopShellTests() {
     }
     await tester.longPress(find.text('app').first);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Unpin'), findsNothing, reason: 'listed because its rigs run there');
+    expect(find.text('Unpin'), findsNothing, reason: 'listed because its teams run there');
     await tester.tapAt(const Offset(5, 5)); // closes the sheet
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -190,7 +190,7 @@ void desktopShellTests() {
     final sidebar = find.byKey(const ValueKey('sidebar'));
     expect(find.descendant(of: sidebar, matching: find.text('dotfiles')), findsNothing);
     expect(store.active!.pinnedFolders, isNot(contains('~/dotfiles')), reason: 'saved, not just hidden');
-    expect(find.byType(RigsHome), findsOneWidget, reason: 'its open project closed: back to the Rigs home');
+    expect(find.byType(RigsHome), findsOneWidget, reason: 'its open project closed: back to the Teams home');
     expect(find.text('Unpinned dotfiles'), findsOneWidget, reason: 'the toast outlives the row');
     await tester.pump(const Duration(seconds: 5));
   });
@@ -202,8 +202,8 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
-    for (final (row, title) in [('Rigs', 'Rigs'), ('Inbox', 'Inbox'), (null, 'Hosts and settings')]) {
-      await tester.tap(row == null ? find.byTooltip('Hosts and settings') : find.descendant(of: sidebar, matching: find.text(row)));
+    for (final (row, title) in [('Teams', 'Teams'), ('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
+      await tester.tap(row == null ? find.byTooltip('Computers and settings') : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       final t = find.descendant(of: find.byType(PageHeader), matching: find.textContaining(title));
@@ -270,7 +270,7 @@ void desktopShellTests() {
         home: SpecEditorScreen(file: RigSpecFile(path: '/w/crew.yaml', projectPath: '/w'), text: text, projectName: 'w'),
       ),
     ));
-    final yaml = find.descendant(of: find.bySemanticsLabel('Spec YAML'), matching: find.byType(TextField));
+    final yaml = find.descendant(of: find.bySemanticsLabel('Team file YAML'), matching: find.byType(TextField));
     expect(yaml, findsOneWidget);
     await tester.enterText(yaml, text.replaceFirst('name: crew', 'name: renamed'));
     await tester.pump();

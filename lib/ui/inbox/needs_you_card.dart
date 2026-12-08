@@ -244,7 +244,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
         ),
       ];
     }
-    if (s.sessionName == null) return [_note(context, 'This seat has no session to answer.')];
+    if (s.sessionName == null) return [_note(context, 'This agent has no session to answer.')];
     final qs = widget.pending?.questions;
     if (qs != null) {
       return [
@@ -350,7 +350,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
       if (s.cwd ?? widget.loose?.cwd case final cwd?)
         ('In', Text(displayPath(cwd), style: mono(context, size: 11, color: k.ink))),
       if (widget.branch case final b?) ('Branch', Text(b, style: mono(context, size: 11, color: k.ink))),
-      if (facts != null && facts.isNotEmpty) ('Seat', Text(facts, style: TextStyle(fontSize: kSmall))),
+      if (facts != null && facts.isNotEmpty) ('Agent', Text(facts, style: TextStyle(fontSize: kSmall))),
       if (p?.task case final t?) ('Task', Text(t, style: TextStyle(fontSize: kSmall))),
       if (widget.lastSaid case final said? when said.trim().isNotEmpty && (p?.recent.isEmpty ?? true))
         (

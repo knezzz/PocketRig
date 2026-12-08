@@ -97,9 +97,9 @@ class _RigMessagesSectionState extends State<RigMessagesSection> with Polling {
     final k = Tokens.of(context);
     final messages = _messages;
     final empty = (_seats ?? const []).isEmpty
-        ? 'No messages to show: ${widget.rig.name} has no Claude seat, and only Claude seats keep a transcript '
+        ? 'No messages to show: ${widget.rig.name} has no Claude agent, and only Claude agents keep a transcript '
             'the app can read.'
-        : 'No messages between seats yet. Messages seats send each other with rig send show here.';
+        : 'No messages between agents yet. Messages agents send each other with rig send show here.';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionLabel(messages == null || messages.isEmpty ? 'Messages' : 'Messages · ${messages.length}'),
       if (_error != null)

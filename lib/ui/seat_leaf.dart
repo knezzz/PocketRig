@@ -78,7 +78,7 @@ class _Leaf extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(flat ? 14 : _seatIndent, 6, 19, 6),
       leading: StatusIcon.agent(status, runtime: runtime),
       openLabel:
-          '$title${rigName == null ? '' : ', rig $rigName'}${tag == null ? '' : ', $tag'}, $meta${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
+          '$title${rigName == null ? '' : ', team $rigName'}${tag == null ? '' : ', $tag'}, $meta${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
       onTap: onTap,
       arrow: !readOnly,
       trailing: readOnly

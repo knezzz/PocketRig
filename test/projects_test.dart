@@ -42,8 +42,8 @@ void main() {
     expect(projects.single.loose.map((a) => a.id), ['main', 'wt', 'sub', 'nested']);
     expect(worktreeName(projects.single.loose[1].cwd), 'design-pass');
     expect(worktreeName(projects.single.loose[0].cwd), isNull);
-    expect(seatTitle('no rig', projects.single.loose[1].toSeat()), 'claude · design-pass');
-    expect(seatTitle('no rig', projects.single.loose[0].toSeat()), 'no rig · claude');
+    expect(seatTitle('no team', projects.single.loose[1].toSeat()), 'claude · design-pass');
+    expect(seatTitle('no team', projects.single.loose[0].toSeat()), 'no team · claude');
     expect(seatTitle('build', seat('build', 'lead', '$repo/.worktrees/fix')), 'build · lead · fix');
 
     // A folder merely called worktrees is not one, and a pinned worktree stays put.
@@ -170,7 +170,7 @@ void main() {
     final p = Project(path: repo, rigs: [rg]);
     final groups = groupByWorktree(p);
     expect(groups.map((g) => g.name), ['x'], reason: 'listed once, under the worktree (the main checkout has nothing)');
-    expect(groups.single.rigs.single, same(rg), reason: 'the rig as it is: all four seats');
+    expect(groups.single.rigs.single, same(rg), reason: 'the team as it is: all four agents');
     expect(groups.single.rigs.single.seats, hasLength(4));
     expect([for (final s in rg.seats) seatPlaceChip(s, rg.primaryCwd)], [null, null, 'in main', null],
         reason: 'one chip, on the seat that runs in main; the unknown one has none');

@@ -87,11 +87,11 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await tester.tap(find.text('Start rig'));
+    await tester.tap(find.text('Start team'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
-    await tester.tap(find.widgetWithText(FilledButton, 'Open rig'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Open team'));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
@@ -99,7 +99,7 @@ void main() {
     expect(find.byType(RigScreen), findsOneWidget);
     // The rig header's line under the title names the project and the host (in its colour).
     expect(find.descendant(of: find.byType(RigScreen), matching: find.text('app')), findsOneWidget, reason: 'the project');
-    expect(find.descendant(of: find.byType(RigScreen), matching: find.text(homelab.name)), findsOneWidget, reason: 'the host');
+    expect(find.descendant(of: find.byType(RigScreen), matching: find.text(homelab.name)), findsOneWidget, reason: 'the computer');
     expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
     expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
@@ -224,7 +224,7 @@ void main() {
     expect(weight('attacker'), FontWeight.w600, reason: 'the enlarged agent is marked');
     expect(weight('adversarial-review'), FontWeight.w600, reason: 'its rig, on the path');
 
-    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Team details')));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(RigScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

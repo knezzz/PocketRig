@@ -97,18 +97,18 @@ void checkHostSetupOutput(String out) {
   final why = RegExp(r'pocketrig-setup-error (\S+)').firstMatch(out)?.group(1);
   final detail = out.replaceAll(RegExp(r'pocketrig-setup-error \S+'), '').trim();
   throw OpenRigException(switch (why) {
-    'not-macos' => 'Setup from the app only supports macOS hosts so far. Nothing was changed.',
-    'no-node' => 'Node isn\'t installed on this host. Nothing was changed.',
+    'not-macos' => 'Setup from the app only supports macOS computers so far. Nothing was changed.',
+    'no-node' => 'Node isn\'t installed on this computer. Nothing was changed.',
     'old-node' => 'The watcher needs Node 22 or newer. Nothing was changed.',
     'no-login' => 'launchd has no desktop session for this user. Log in at the Mac, then try again. Nothing was changed.',
-    'no-tmux' => 'tmux isn\'t installed on this host, and there\'s no Homebrew to install it with. '
+    'no-tmux' => 'tmux isn\'t installed on this computer, and there\'s no Homebrew to install it with. '
         'Install tmux at the Mac (brew install tmux), then try again. Nothing was changed.',
     'tmux-install' => 'Homebrew couldn\'t install tmux. Run brew install tmux at the Mac, then try again. '
         'Nothing was changed.',
     'install' => detail.isEmpty ? 'The installer failed.' : detail,
-    'no-watcher' => 'Installed, but the watcher isn\'t answering. See ~/Library/Logs/pocketrig-watcher.log on the host.',
+    'no-watcher' => 'Installed, but the watcher isn\'t answering. See ~/Library/Logs/pocketrig-watcher.log on the computer.',
     'no-hooks' => 'The watcher is running, but the hooks aren\'t in Claude Code\'s settings.',
-    _ => 'Setup gave no result. Check the host before trying again.',
+    _ => 'Setup gave no result. Check the computer before trying again.',
   });
 }
 
@@ -246,9 +246,9 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
     }
   }
   if (v['os'] == 'other') {
-    return WatcherHealth([HealthCheck('Host', false, 'The watcher check only supports macOS hosts so far.')], log);
+    return WatcherHealth([HealthCheck('Computer', false, 'The watcher check only supports macOS computers so far.')], log);
   }
-  const fix = 'Press Set up on this host.';
+  const fix = 'Press Set up on this computer.';
   final installed = v['plist'] == 'yes';
   final state = v['state'] ?? '';
   final lastExit = v['lastexit'] ?? '';
@@ -298,7 +298,7 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
 HealthCheck _ntfyCheck(String code, int failed, DateTime? last) {
   final up = code.startsWith('2');
   final when = last == null ? '' : ', last ${_ago(last)} ago';
-  if (!up) return HealthCheck('Reaching ntfy', false, 'The host can\'t reach the ntfy server (HTTP ${code.isEmpty ? '—' : code}).');
+  if (!up) return HealthCheck('Reaching ntfy', false, 'The computer can\'t reach the ntfy server (HTTP ${code.isEmpty ? '—' : code}).');
   if (failed > 0) {
     return HealthCheck('Reaching ntfy', false,
         'Reachable now, but $failed notification${failed == 1 ? '' : 's'} failed to send recently$when.');

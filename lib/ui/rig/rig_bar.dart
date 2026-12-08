@@ -39,7 +39,7 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
     if (!onRigPage)
       (
         Icons.info_outline,
-        'Rig details',
+        'Team details',
         null,
         () => Navigator.of(context).pushReplacement(
             MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName)))
@@ -74,7 +74,7 @@ List<Widget> rigBarActions(
       ...rigHeaderButtons(context, set),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage),
     ],
-    IconButton(tooltip: 'Rig options', icon: const Icon(Icons.more_horiz), onPressed: more),
+    IconButton(tooltip: 'Team options', icon: const Icon(Icons.more_horiz), onPressed: more),
   ];
 }
 

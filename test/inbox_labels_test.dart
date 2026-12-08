@@ -18,7 +18,7 @@ void main() {
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.widgetWithText(SectionLabel, 'Needs you · 3'), findsOneWidget);
+    expect(find.text('Needs you 3'), findsOneWidget, reason: 'the page heading names the cards: no second label over them');
     expect(find.widgetWithText(SectionLabel, 'Handoffs'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

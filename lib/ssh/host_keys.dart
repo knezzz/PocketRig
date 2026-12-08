@@ -13,7 +13,7 @@ class HostKeyChangedException extends OpenRigException {
   HostKeyChangedException(this.host, this.seenType, this.seen)
       : super('The SSH host key of ${host.name} changed.\n'
             'Pinned: ${host.hostKeyFingerprint}\nNow:    $seen\n'
-            'If you reinstalled or replaced the machine, open Hosts → ${host.name} and trust the new key. '
+            'If you reinstalled or replaced the machine, open Computers → ${host.name} and trust the new key. '
             'Otherwise, don\'t connect.');
   final Host host;
   final String seenType;

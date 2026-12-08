@@ -231,7 +231,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                         padding: const EdgeInsets.all(32),
                         child: Text(
                             handoffs
-                                ? 'No handoffs in ${widget.rig.name} yet. Work its seats send each other shows up here.'
+                                ? 'No handoffs in ${widget.rig.name} yet. Work its agents send each other shows up here.'
                                 : _filter == _Filter.open
                                     ? 'Nothing open.'
                                     : 'Nothing here yet.',

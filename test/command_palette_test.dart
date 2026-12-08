@@ -26,11 +26,11 @@ Finder _in(Finder f) => find.descendant(of: _palette, matching: f);
 
 void main() {
   test('a query matches when every word is in the group, label or detail', () {
-    const c = PaletteCommand('Seat · lead', 'Remove from rig…', Icons.delete_outline, _noop);
+    const c = PaletteCommand('Seat · lead', 'Remove from team…', Icons.delete_outline, _noop);
     expect(paletteMatches(c, ''), isTrue);
-    expect(paletteMatches(c, 'remove rig'), isTrue);
+    expect(paletteMatches(c, 'remove team'), isTrue);
     expect(paletteMatches(c, 'LEAD remove'), isTrue);
-    expect(paletteMatches(c, 'remove inbox'), isFalse);
+    expect(paletteMatches(c, 'remove Needs you'), isFalse);
   });
 
   testWidgets('⌘⇧P on a selected seat lists exactly the actions the seat sheet has, and one runs', (tester) async {
@@ -52,11 +52,11 @@ void main() {
     for (final l in labels) {
       expect(_in(find.text(l)), findsOneWidget, reason: 'the palette lists $l');
     }
-    expect(_in(find.text('Seat · lead')), findsWidgets, reason: 'under the seat\'s heading');
-    expect(_in(find.textContaining('Rescan')), findsWidgets, reason: 'then each host\'s list');
-    await tester.enterText(_in(find.byType(TextField)), 'inbox'); // the list builds only what is on screen
+    expect(_in(find.text('Agent · lead')), findsWidgets, reason: 'under the agent\'s heading');
+    expect(_in(find.textContaining('Rescan')), findsWidgets, reason: 'then each computer\'s list');
+    await tester.enterText(_in(find.byType(TextField)), 'needs you'); // the list builds only what is on screen
     await tester.pumpAndSettle();
-    expect(_in(find.text('Inbox')), findsOneWidget, reason: 'then where to go');
+    expect(_in(find.text('Needs you')), findsOneWidget, reason: 'then where to go');
     await tester.enterText(_in(find.byType(TextField)), '');
     await tester.pumpAndSettle();
 
@@ -64,7 +64,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(_palette, findsNothing, reason: 'Esc closes it');
-    final shell = tester.element(find.text('Inbox').first);
+    final shell = tester.element(find.text('Needs you').first);
     showSeatSheet(shell, 'conveyor', lead);
     await tester.pumpAndSettle();
     for (final label in labels) {
@@ -76,7 +76,7 @@ void main() {
         await tester.drag(find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)).first, Offset(0, i < 20 ? -150 : 150));
         await tester.pump();
       }
-      expect(find.textContaining(l), findsWidgets, reason: 'the seat sheet has $l too');
+      expect(find.textContaining(l), findsWidgets, reason: 'the agent sheet has $l too');
     }
     await tester.tapAt(const Offset(10, 10)); // the scrim
     await tester.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.byType(TerminalScreen), findsNothing, reason: 'the killed seat\'s screen left the panel');
+    expect(find.byType(TerminalScreen), findsNothing, reason: 'the killed agent\'s screen left the panel');
     expect(find.text('Add project folder'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -127,20 +127,20 @@ void main() {
     await pumpDesktop(tester, store);
     panelShows.value = null;
     await _shortcut(tester);
-    expect(_in(find.text('Hosts and settings')), findsOneWidget);
-    expect(_in(find.text('Terminal')), findsNothing, reason: 'no seat is selected');
+    expect(_in(find.text('Computers and settings')), findsOneWidget);
+    expect(_in(find.text('Terminal')), findsNothing, reason: 'no agent is selected');
     final field = _in(find.byType(TextField));
     await tester.enterText(field, 'rescan');
     await tester.pumpAndSettle();
     final rescans = [
       for (final e in _in(find.textContaining('Rescan')).evaluate()) (e.widget as Text).data!,
     ];
-    expect(rescans.length, store.hosts.length, reason: 'one per host');
-    expect(rescans.toSet().length, rescans.length, reason: 'each named by its host: $rescans');
+    expect(rescans.length, store.hosts.length, reason: 'one per computer');
+    expect(rescans.toSet().length, rescans.length, reason: 'each named by its computer: $rescans');
     for (final h in store.hosts) {
       expect(rescans, contains('Rescan ${h.name}'));
     }
-    expect(_in(find.text('Hosts and settings')), findsNothing);
+    expect(_in(find.text('Computers and settings')), findsNothing);
     await tester.enterText(field, 'zzzz');
     await tester.pumpAndSettle();
     expect(_in(find.text('Nothing matches.')), findsOneWidget);

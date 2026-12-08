@@ -195,7 +195,7 @@ test('results say what happened, replace the ask, and a failure says what to do'
   assert.equal(failed.sequence_id, 'pr-seat-x');
   assert.deepEqual(failed.actions.map((a) => a.label), ['Open']);
   assert.match(answerFix('not_in_tmux'), /Restart in tmux/);
-  assert.match(answerFix("Couldn't reach the seat: timeout."), /Open it in PocketRig/);
+  assert.match(answerFix("Couldn't reach the agent: timeout."), /Open it in PocketRig/);
   assert.equal(snoozedMessage(cfg(), 60, 'pr-item-x').title, 'Snoozed for 1 h');
   assert.equal(snoozedMessage(cfg(), 60, 'pr-item-x').sequence_id, 'pr-item-x');
 });
@@ -400,7 +400,7 @@ test('agents outside a rig: path, actions and links', () => {
   const inTmux = { id: 's1', cwd: '/Users/me/code/app', tmux: 'scratch', pane: '%3', tool: 'Bash', detail: 'rm -rf dist' };
   const m = looseMessage(cfg(), inTmux);
   assert.equal(m.title, 'scratch needs approval');
-  assert.equal(m.message, 'scratch › no rig › app › homelab\nBash · rm -rf dist');
+  assert.equal(m.message, 'scratch › no team › app › homelab\nBash · rm -rf dist');
   assert.deepEqual(m.actions.map((a) => a.label), ['Allow once', 'Deny', 'Open']);
   assert.deepEqual(JSON.parse(m.actions[0].body), {
     loose: 's1', answer: 'allow', seq: m.sequence_id,
@@ -411,7 +411,7 @@ test('agents outside a rig: path, actions and links', () => {
   const tab = { id: 's2', cwd: '/Users/me/code/site', message: 'Claude needs your permission to use Edit' };
   const t = looseMessage(cfg(), tab);
   assert.equal(t.title, 'claude needs approval');
-  assert.equal(t.message, 'claude › no rig › site › homelab\nClaude needs your permission to use Edit. Not in tmux, so answer it at the Mac.');
+  assert.equal(t.message, 'claude › no team › site › homelab\nClaude needs your permission to use Edit. Not in tmux, so answer it at the Mac.');
   assert.deepEqual(t.actions.map((a) => a.label), ['Open chat']);
 });
 
@@ -593,7 +593,7 @@ test('end to end: a waiting seat posts a notification whose Allow button reaches
     await posted;
     assert.equal(posts.length, before + 1, 'only the loose agent notified');
     const ln = posts.at(-1);
-    assert.equal(ln.message, 'scratch › no rig › app › homelab\nBash · rm -rf dist');
+    assert.equal(ln.message, 'scratch › no team › app › homelab\nBash · rm -rf dist');
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'));
     assert.deepEqual(saved.map((a) => [a.id, a.tmux, a.waiting]), [['s9', 'scratch', true]]);
     posted = new Promise((r) => { gotPost = r; });

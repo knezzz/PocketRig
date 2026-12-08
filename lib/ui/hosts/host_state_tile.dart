@@ -144,7 +144,7 @@ class _HostStateTileState extends State<HostStateTile> {
         return [
           'online',
           if (live) 'live',
-          if (_rigs != null) '$_rigs rig${_rigs == 1 ? '' : 's'}',
+          if (_rigs != null) '$_rigs team${_rigs == 1 ? '' : 's'}',
           if (_version != null) 'OpenRig $_version',
         ].join(' · ');
       case HostReach.viaSsh:
@@ -191,7 +191,7 @@ class _HostStateTileState extends State<HostStateTile> {
             Expanded(
               child: Semantics(
                 button: true,
-                label: 'Edit host ${h.name}, $line${widget.active ? ', active' : ''}',
+                label: 'Edit computer ${h.name}, $line${widget.active ? ', active' : ''}',
                 excludeSemantics: true,
                 onTap: edit,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

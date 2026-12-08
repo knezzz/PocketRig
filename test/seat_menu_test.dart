@@ -20,16 +20,16 @@ void main() {
     await tester.runAsync(() => fleet.feedFor(store.active!).refresh());
     final lead = seatFromFixture('r-conveyor', 'lead');
     final rows = seatMenuRows(ctx, 'conveyor', lead);
-    final rig = [for (final r in rows.items) if (r.$2 == 'Rig actions…') r];
+    final rig = [for (final r in rows.items) if (r.$2 == 'Team actions…') r];
     expect(rig, hasLength(1));
     rig.single.$4!();
     await tester.pumpAndSettle();
-    for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Rig details']) {
+    for (final t in ['New', 'Message all', 'Room', 'Reminders', 'Team details']) {
       expect(find.text(t), findsOneWidget, reason: 'the rig sheet has $t');
     }
 
     final loose = Seat(rigId: '', logicalId: 'scratch', sessionName: 'scratch', runtime: 'claude-code');
-    expect([for (final r in seatMenuRows(ctx, 'no rig', loose).items) r.$2], isNot(contains('Rig actions…')));
+    expect([for (final r in seatMenuRows(ctx, 'no team', loose).items) r.$2], isNot(contains('Team actions…')));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

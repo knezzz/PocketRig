@@ -71,12 +71,12 @@ List<PaletteCommand> paletteCommands(
       for (final r in p.rigs) {
         if (shown == 'rig:${r.rig.id}') {
           out.addAll(commandsFromRows(
-              'Rig · ${active.rigLabel(r.rig.name)}', rigActionRows(context, r.rig, r.seats, projectName: p.name)));
+              'Team · ${active.rigLabel(r.rig.name)}', rigActionRows(context, r.rig, r.seats, projectName: p.name)));
         }
         for (final s in r.seats) {
           if (shown == 'seat:${s.rigId}/${s.logicalId}') {
             out.addAll(commandsFromRows(
-                'Seat · ${s.logicalId}', seatMenuRows(context, r.rig.name, s, onRefresh: refresh, onGone: leave)));
+                'Agent · ${s.logicalId}', seatMenuRows(context, r.rig.name, s, onRefresh: refresh, onGone: leave)));
           }
         }
       }
@@ -88,9 +88,9 @@ List<PaletteCommand> paletteCommands(
               'Agent · ${a.name}',
               looseActionRows(context, a,
                   onChat: () => nav.push(MaterialPageRoute(
-                      builder: (_) => ChatScreen(rigName: 'no rig', seat: s, loose: a, rigs: feed.rigs, asChat: true))),
+                      builder: (_) => ChatScreen(rigName: 'no team', seat: s, loose: a, rigs: feed.rigs, asChat: true))),
                   onTerminal: () => nav.push(MaterialPageRoute(
-                      builder: (_) => TerminalScreen(target: SeatTarget('no rig', s)))),
+                      builder: (_) => TerminalScreen(target: SeatTarget('no team', s)))),
                   onRenamed: refresh,
                   onKilled: leave)));
         }
@@ -99,12 +99,12 @@ List<PaletteCommand> paletteCommands(
   }
   for (final h in hosts) {
     // Named by the host here: the palette lists one Rescan per host, and the host's own sheet has its name as title.
-    for (final c in commandsFromRows('Host', hostActionRows(h))) {
+    for (final c in commandsFromRows('Computer', hostActionRows(h))) {
       out.add(PaletteCommand(c.group, '${c.label} ${h.name}', c.icon, c.run, detail: c.detail, danger: c.danger));
     }
   }
-  out.add(PaletteCommand('Go to', 'Inbox', Icons.inbox_outlined, onInbox));
-  out.add(PaletteCommand('Go to', 'Hosts and settings', Icons.settings_outlined, onSettings));
+  out.add(PaletteCommand('Go to', 'Needs you', Icons.inbox_outlined, onInbox));
+  out.add(PaletteCommand('Go to', 'Computers and settings', Icons.settings_outlined, onSettings));
   for (final h in hosts) {
     final feed = fleet.feedFor(h);
     for (final p in feed.projects) {
@@ -113,7 +113,7 @@ List<PaletteCommand> paletteCommands(
       for (final r in p.rigs) {
         if (r.rig.status == 'stopped') continue;
         out.add(PaletteCommand('Go to', h.rigLabel(r.rig.name), Icons.grid_view_outlined, () => onRig(h, p, r),
-            detail: '${p.name} · rig'));
+            detail: '${p.name} · team'));
       }
     }
   }

@@ -283,7 +283,7 @@ class _AppShellState extends State<AppShell> {
       _project = null;
     });
     panelShows.value = null;
-    uxRoutes.tab('Rigs');
+    uxRoutes.tab('Teams');
     if (!isDesktop) {
       // The Rigs home is the bottom of the phone's history.
       _detail.currentState!.popUntil((r) => r.isFirst);
@@ -301,7 +301,7 @@ class _AppShellState extends State<AppShell> {
       _project = null;
     });
     panelShows.value = null;
-    uxRoutes.tab('Inbox');
+    uxRoutes.tab('Needs you');
     _show(const RecentScreen(), id: 'inbox');
   }
 
@@ -631,7 +631,7 @@ class _Sidebar extends StatelessWidget {
             ),
             NavRow(
               leading: const AppIcon(AppIconKind.rig, size: 16),
-              label: 'Rigs',
+              label: 'Teams',
               selected: home,
               onTap: onHome,
             ),
@@ -639,7 +639,7 @@ class _Sidebar extends StatelessWidget {
               valueListenable: needsYouCount,
               builder: (context, needs, _) => NavRow(
                 leading: const Icon(Icons.inbox_outlined, size: 16),
-                label: 'Inbox',
+                label: 'Needs you',
                 count: needs,
                 selected: inbox,
                 onTap: onInbox,
@@ -669,10 +669,10 @@ class _Sidebar extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Tooltip(
-            message: 'Hosts and settings',
+            message: 'Computers and settings',
             child: NavRow(
               leading: Icon(Icons.desktop_windows_outlined, size: 16, color: k.muted),
-              label: hosts.length == 1 ? '1 host' : '${hosts.length} hosts',
+              label: hosts.length == 1 ? '1 computer' : '${hosts.length} computers',
               body: Row(children: [
                 // The swatches clip when there are many; the count after them always shows.
                 Flexible(
@@ -684,7 +684,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(hosts.length == 1 ? '1 host' : '${hosts.length} hosts', maxLines: 1, style: mono(context, size: kSmall, color: k.muted)),
+                Text(hosts.length == 1 ? '1 computer' : '${hosts.length} computers', maxLines: 1, style: mono(context, size: kSmall, color: k.muted)),
               ]),
               selected: settings,
               onTap: onSettings,
@@ -725,7 +725,7 @@ void _hostMenu(BuildContext context, Host host) {
   final rows = hostActionRows(host);
   showActionRows(context, host.name, (
     items: [
-      (Icons.edit_outlined, 'Edit host', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)))),
+      (Icons.edit_outlined, 'Edit computer', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)))),
       ...rows.items,
     ],
     danger: rows.danger,
@@ -775,7 +775,7 @@ class _HostSection extends StatelessWidget {
             onLongPress: () => _hostMenu(context, host),
             onSecondaryTap: () => _hostMenu(context, host),
             child: Semantics(
-              hint: several ? (folded ? 'Unfold ${host.name}' : 'Fold ${host.name}') : 'Hosts and settings',
+              hint: several ? (folded ? 'Unfold ${host.name}' : 'Fold ${host.name}') : 'Computers and settings',
               child: NavRow(
                 leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hc, borderRadius: BorderRadius.circular(2))),
                 leadingWidth: 10,
@@ -838,7 +838,7 @@ class _HostSection extends StatelessWidget {
                 ? null
                 : ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 80),
-                    child: Text('host offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
+                    child: Text('computer offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
             onTap: feed.error != null ? null : onAdd),
           ],
         ]);
@@ -1042,7 +1042,7 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
           showLooseActions(context, a,
               onChat: () => openLooseAgent(detailNavigator(context), a, rigs, chat: true),
               onTerminal: () => detailNavigator(context).push(
-                  MaterialPageRoute<void>(builder: (_) => TerminalScreen(target: SeatTarget('no rig', a.toSeat())))));
+                  MaterialPageRoute<void>(builder: (_) => TerminalScreen(target: SeatTarget('no team', a.toSeat())))));
         },
       ),
       ..._subagentRows(context, host, a.toSeat(), depth, () {

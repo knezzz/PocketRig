@@ -52,7 +52,7 @@ void main() {
 
     await tester.tap(find.text('open shell'));
     await settle();
-    await tester.tap(find.byTooltip('Seat options'));
+    await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     for (final item in ['Reflow', 'Reconnect', 'Copy path', 'Rename…', 'Close shell…']) {
       expect(find.text(item), findsOneWidget, reason: item);
@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, '/Users/me/code/app');
 
-    await tester.tap(find.byTooltip('Seat options'));
+    await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close shell…'));
     await tester.pumpAndSettle();

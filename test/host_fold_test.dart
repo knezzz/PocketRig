@@ -44,7 +44,7 @@ void main() {
     // The long-press list opens the editor, without unfolding.
     await tester.longPress(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Edit host'));
+    await tester.tap(find.text('Edit computer'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(HostEditor), findsOneWidget);

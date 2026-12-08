@@ -48,8 +48,7 @@ void main() {
     expect(badge, seats + loose + 3);
 
     // The Inbox section lists exactly them.
-    final shown = find.textContaining('Needs you ·').evaluate().map((e) => (e.widget as Text).data).toList();
-    expect(shown, ['Needs you · $badge']);
+    expect(find.text('Needs you $badge'), findsOneWidget);
 
     // Cards: the sum of every project's count is the badge, and their tallies say the same.
     final projects = feed.projects;

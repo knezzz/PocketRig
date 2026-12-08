@@ -76,7 +76,7 @@ class _HostsScreenState extends State<HostsScreen> {
           if (store.all.any((h) => !h.enabled))
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('Disabled hosts are not polled and their rigs are hidden from Rigs.',
+              child: Text('Disabled computers are not polled and their teams are hidden from Teams.',
                   style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
             ),
           // On a wide window the usage lives in the sidebar and on the Rigs home; here it is the narrow layout's only place.
@@ -87,7 +87,7 @@ class _HostsScreenState extends State<HostsScreen> {
       );
       return Scaffold(
         body: Column(children: [
-          PageHeader(title: 'Hosts and settings', actions: [if (wide) _addHost(context, wide)]),
+          PageHeader(title: 'Computers and settings', actions: [if (wide) _addHost(context, wide)]),
           Expanded(
             child: wide
                 ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -114,7 +114,7 @@ class _HostsScreenState extends State<HostsScreen> {
   Widget _addHost(BuildContext context, bool wide) => TextButton(
         onPressed: () => wide ? setState(() => _selected = _adding) : HostEditor.open(context, null),
         style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
-        child: const Text('+ Add host', style: TextStyle(fontWeight: FontWeight.w600)),
+        child: const Text('+ Add computer', style: TextStyle(fontWeight: FontWeight.w600)),
       );
 }
 
@@ -234,8 +234,8 @@ class _ChatCacheRowState extends State<_ChatCacheRow> {
   Future<void> _clear(int chats) async {
     final ok = await confirmSheet(context,
         title: 'Clear $chats saved ${chats == 1 ? 'chat' : 'chats'}?',
-        body: 'Removes the copies kept on this device. Nothing changes on your hosts; '
-            'a chat loads again from its host when you open it.',
+        body: 'Removes the copies kept on this device. Nothing changes on your computers; '
+            'a chat loads again from its computer when you open it.',
         action: 'Clear');
     if (ok) await widget.cache.clear();
   }

@@ -44,7 +44,7 @@ void main() {
     final store = await installFakes();
     final agent = scratchAgent();
     await tester.pumpWidget(MaterialApp(
-        home: phone(store, ChatScreen(rigName: 'no rig', seat: agent.toSeat(), loose: agent, rigs: rigsWithSeatsFromFixture(), asChat: true))));
+        home: phone(store, ChatScreen(rigName: 'no team', seat: agent.toSeat(), loose: agent, rigs: rigsWithSeatsFromFixture(), asChat: true))));
     await _settle(tester);
 
     await tester.tap(find.byTooltip('Menu'));
@@ -84,7 +84,7 @@ void main() {
 
     final agent = scratchAgent();
     await tester.pumpWidget(MaterialApp(
-        home: phone(store, ChatScreen(rigName: 'no rig', seat: agent.toSeat(), loose: agent, rigs: rigsWithSeatsFromFixture(), asChat: true))));
+        home: phone(store, ChatScreen(rigName: 'no team', seat: agent.toSeat(), loose: agent, rigs: rigsWithSeatsFromFixture(), asChat: true))));
     await _settle(tester);
     await tester.tap(find.byTooltip('Menu'));
     await _settle(tester);

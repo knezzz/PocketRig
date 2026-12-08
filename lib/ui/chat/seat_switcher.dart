@@ -21,7 +21,7 @@ class SeatSwitcher extends StatelessWidget {
     final k = Tokens.of(context);
     return Semantics(
       container: true,
-      label: 'Seats in this rig',
+      label: 'Agents in this team',
       child: DecoratedBox(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
         child: SizedBox(

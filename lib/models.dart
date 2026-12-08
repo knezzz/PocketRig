@@ -147,7 +147,7 @@ class Host {
 
   factory Host.fromJson(Map<String, Object?> j) => Host(
         id: j['id'] as String,
-        name: j['name'] as String? ?? 'host',
+        name: j['name'] as String? ?? 'computer',
         address: j['address'] as String? ?? '',
         lanAddress: _s(j['lanAddress']),
         daemonPort: _i(j['daemonPort']) == 0 ? 7433 : _i(j['daemonPort']),
@@ -675,7 +675,7 @@ class RigEvent {
   /// One readable line. [names] maps node ids to logical ids.
   String describe([Map<String, String> names = const {}]) {
     final who = (nodeId != null ? names[nodeId] : null) ?? sessionName?.split('@').first ?? _s(data['logicalId']);
-    final w = who ?? 'seat';
+    final w = who ?? 'agent';
     return switch (type) {
       'node.launched' => '$w launched',
       'node.startup_ready' => '$w ready',
@@ -689,12 +689,12 @@ class RigEvent {
       'seat.runtime_changed' => '$w restarted with new runtime settings',
       'agent.activity' => '$w ${_activity(data['activity'])}',
       'snapshot.created' => 'Snapshot taken${_s(data['kind']) != null ? ' (${data['kind']})' : ''}',
-      'rig.created' => 'Rig created',
-      'rig.stopped' => 'Rig stopped',
+      'rig.created' => 'Team created',
+      'rig.stopped' => 'Team stopped',
       'restore.started' => 'Restore started',
       'restore.completed' => 'Restore finished',
       'queue.created' => 'New work item${who != null ? ' for $who' : ''}',
-      'queue.claimed' => '${who ?? 'A seat'} picked up work',
+      'queue.claimed' => '${who ?? 'An agent'} picked up work',
       'queue.handed_off' => 'Work handed off',
       'chat.message' => 'Chat message${who != null ? ' from $who' : ''}',
       final t when t.startsWith('bootstrap.') => 'Launch ${t.substring(10)}',
@@ -777,7 +777,7 @@ String? worktreeName(String? cwd) => cwd == null ? null : _worktreePath.firstMat
 /// the name. "no rig" gives way to it, so the name fits beside the header's switch.
 String seatTitle(String rigName, Seat seat) {
   final worktree = worktreeName(seat.cwd);
-  return [if (worktree == null || rigName != 'no rig') rigName, seat.logicalId, if (worktree != null) worktree].join(' · ');
+  return [if (worktree == null || rigName != 'no team') rigName, seat.logicalId, if (worktree != null) worktree].join(' · ');
 }
 
 /// A folder on a host: either where rigs run, or pinned by hand.
@@ -1075,9 +1075,9 @@ enum PermissionMode {
 /// watcher's (`host/watcher`).
 enum NotifyKind {
   permission('permission', 'Permission requests', 'Allow once or deny from the notification'),
-  question('question', 'Questions', 'Reply opens the seat\'s chat'),
+  question('question', 'Questions', 'Reply opens the agent\'s chat'),
   blocked('blocked', 'Blocked work', 'Open or snooze for an hour'),
-  rig('rig', 'Rig stopped or failed', 'A rig went down without you stopping it');
+  rig('rig', 'Team stopped or failed', 'A team went down without you stopping it');
 
   const NotifyKind(this.id, this.label, this.hint);
   final String id;

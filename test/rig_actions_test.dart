@@ -41,7 +41,7 @@ void main() {
     await _open(tester, store,
         (c) => showRigActions(c, releaseRig, const [], onOpen: () => opened++, view: RigView.active, anyActive: true, onView: chosen.add));
     expect(find.text('Show active only'), findsNothing, reason: 'it is the current view');
-    expect(tester.getTopLeft(find.text('Open rig')).dy, lessThan(tester.getTopLeft(find.text('Show all')).dy));
+    expect(tester.getTopLeft(find.text('Open team')).dy, lessThan(tester.getTopLeft(find.text('Show all')).dy));
     expect(tester.getTopLeft(find.text('Fold')).dy, lessThan(tester.getTopLeft(find.text('Rename label')).dy));
     await tester.tap(find.text('Fold'));
     await tester.pumpAndSettle();
@@ -56,7 +56,7 @@ void main() {
     expect(chosen.last, RigView.all);
 
     await _open(tester, store, (c) => showRigActions(c, releaseRig, const []));
-    expect(find.text('Open rig'), findsNothing);
+    expect(find.text('Open team'), findsNothing);
     expect(find.text('Fold'), findsNothing);
     expect(find.text('Show all'), findsNothing);
   });
@@ -101,8 +101,8 @@ void main() {
     final stopped = Rig(id: 'r-old', name: 'old-train', nodeCount: 3, runningCount: 0, attentionCount: 0, status: 'stopped');
     await _open(tester, store, (c) => showRigActions(c, stopped, const []));
     expect(find.text('Restore'), findsOneWidget);
-    expect(find.text('Delete rig…'), findsOneWidget);
-    expect(find.text('Stop rig…'), findsNothing);
+    expect(find.text('Delete team…'), findsOneWidget);
+    expect(find.text('Stop team…'), findsNothing);
     expect(find.text('Snapshot'), findsNothing);
 
     await tester.tap(find.text('Restore'));

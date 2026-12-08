@@ -18,8 +18,8 @@ import 'golden/fixtures.dart';
 void main() {
   for (final size in [const Size(390, 844), const Size(1280, 800)]) {
     for (final (name, label, other, confirm) in [
-      ('conveyor', 'Stop rig…', 'Delete rig…', 'Snapshot & stop'),
-      ('research-team', 'Delete rig…', 'Stop rig…', 'Delete research-team?'),
+      ('conveyor', 'Stop team…', 'Delete team…', 'Snapshot & stop'),
+      ('research-team', 'Delete team…', 'Stop team…', 'Delete research-team?'),
     ]) {
       testWidgets('the Agents tab ends with the Danger zone: $label, stacked under its text, for $name at $size, tappable, and it asks before it acts; Progress has none; the header ⋯ ends with it too', (tester) async {
         final store = await installFakes();
@@ -35,7 +35,7 @@ void main() {
         }
 
         // The header's ⋯: the last entry is the red Stop (Delete once stopped), the same one-tap way in.
-        await tester.tap(find.byTooltip('Rig options'));
+        await tester.tap(find.byTooltip('Team options'));
         await tester.pumpAndSettle();
         final sheet = find.byType(BottomSheet);
         expect(find.descendant(of: sheet, matching: find.text(label)), findsOneWidget, reason: 'the header ⋯ lists $label');
@@ -100,11 +100,11 @@ void main() {
       await tester.pump();
     }
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete rig…'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete team…'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Continue')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Delete rig')));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Delete team')));
     await tester.pumpAndSettle();
     expect(find.byType(RigScreen), findsNothing, reason: 'the deleted rig is gone from the panel');
     expect(find.byType(RecentScreen), findsOneWidget, reason: 'and the panel shows what it shows with nothing selected');

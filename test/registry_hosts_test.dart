@@ -80,9 +80,9 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.textContaining('These are not the hosts PocketRig connects to'), findsOneWidget);
-    expect(find.text('Machines on homelab'), findsOneWidget, reason: 'not "hosts": Settings keeps that word');
-    expect(find.text('OpenRig hosts'), findsNothing);
+    expect(find.textContaining('These are not the computers PocketRig connects to'), findsOneWidget);
+    expect(find.text('Machines on homelab'), findsOneWidget, reason: 'not "computers": Settings keeps that word');
+    expect(find.text('OpenRig computers'), findsNothing);
     expect(find.text('doctor ok · just now'), findsOneWidget);
     expect(find.text('doctor: bearer token missing'), findsOneWidget);
 

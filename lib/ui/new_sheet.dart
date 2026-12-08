@@ -330,7 +330,7 @@ class _NewSheetState extends State<NewSheet> {
             child: Segmented<NewKind>(
               compact: true,
               values: NewKind.values,
-              labels: const ['Agent', 'Shell', 'Rig'],
+              labels: const ['Agent', 'Shell', 'Team'],
               selected: _kind,
               onChanged: (v) => setState(() => _kind = v),
               semanticLabel: 'What to start',
@@ -462,7 +462,7 @@ class _NewSheetState extends State<NewSheet> {
                 // A new worktree is made when this is pressed, then the thing starts in it.
                 child: Text(_creating
                     ? 'Create worktree and start'
-                    : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start rig…' }, textAlign: TextAlign.center))),
+                    : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start team…' }, textAlign: TextAlign.center))),
           ]),
         ]),
       ),
@@ -531,7 +531,7 @@ class _NewSheetState extends State<NewSheet> {
   /// The check's message under the typed field, in place.
   Widget _typedMessage(Tokens k) {
     final text = _checkedText;
-    final host = _host?.name ?? 'the host';
+    final host = _host?.name ?? 'the computer';
     Widget line(String t, Color c, {Widget? action}) => Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(children: [

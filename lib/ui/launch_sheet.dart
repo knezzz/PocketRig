@@ -95,7 +95,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
     super.dispose();
   }
 
-  String get _rigLabel => _name.text.trim().isEmpty ? (widget.spec.name ?? 'rig') : _name.text.trim();
+  String get _rigLabel => _name.text.trim().isEmpty ? (widget.spec.name ?? 'team') : _name.text.trim();
 
   /// Null when it's the spec's own name, so the daemon uses that.
   String? get _rigNameArg {
@@ -131,7 +131,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
   /// Outside the main checkout the rig gets the worktree's name after its own.
   void _useWorktree(Worktree w) {
     if (w.path == _cwd) return;
-    final spec = widget.spec.name ?? 'rig';
+    final spec = widget.spec.name ?? 'team';
     setState(() {
       _cwd = w.path;
       _name.text = identical(w, widget.worktrees.first) ? spec : worktreeRigName(spec, w.name);
@@ -169,7 +169,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         if (r.ok) {
           _result = r;
           _rigId = r.rigId ?? _rigId;
-          if (r.status == 'partial') _error = r.errors.isEmpty ? 'Some seats didn\'t start.' : r.errors.join('\n');
+          if (r.status == 'partial') _error = r.errors.isEmpty ? 'Some agents didn\'t start.' : r.errors.join('\n');
         } else {
           _startedAt = null;
           _error = r.errors.isEmpty ? 'Launch ${r.status}' : r.errors.join('\n');
@@ -198,7 +198,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
       return;
     }
     final id = r.rigId;
-    toastOn(messenger, k, r.status == 'partial' ? '$name is up, but some seats didn\'t start' : '$name is up',
+    toastOn(messenger, k, r.status == 'partial' ? '$name is up, but some agents didn\'t start' : '$name is up',
         kind: r.status == 'partial' ? ToastKind.problem : ToastKind.done,
         action: id == null ? null : 'Open', onAction: id == null ? null : () async {
       final rig = await api.rig(id);
@@ -284,7 +284,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${launching ? (_starting ? 'Starting' : 'Started') : 'Start'} ${widget.spec.name ?? 'rig'}',
+            Text('${launching ? (_starting ? 'Starting' : 'Started') : 'Start'} ${widget.spec.name ?? 'team'}',
                 style: t.titleLarge?.copyWith(fontSize: kTitle, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(launching ? _whereLine : _seatLine, style: launching ? mono(context) : t.bodySmall?.copyWith(fontSize: kText)),
@@ -335,7 +335,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
           child: FilledButton(
             onPressed: _rigId != null ? _openRig : null,
             style: FilledButton.styleFrom().merge(sheetAction),
-            child: Text(_result != null ? 'Open rig' : 'Open rig now'),
+            child: Text(_result != null ? 'Open team' : 'Open team now'),
           ),
         ),
       ]);
@@ -347,7 +347,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         onPressed: ready ? _start : null,
         style: FilledButton.styleFrom().merge(sheetAction),
         icon: const Icon(Icons.play_arrow_rounded, size: 20),
-        label: Text(widget.worktrees.length > 1 && where != null ? 'Start in ${_worktreeLabel(where)}' : 'Start rig'),
+        label: Text(widget.worktrees.length > 1 && where != null ? 'Start in ${_worktreeLabel(where)}' : 'Start team'),
       ),
       const SizedBox(height: 8),
       Text(
@@ -371,7 +371,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
     }
     final n = widget.spec.seatCount;
     final mix = counts.entries.map((e) => '${e.value} ${e.key}').join(', ');
-    return '$n seat${n == 1 ? '' : 's'}${mix.isEmpty ? '' : ' · $mix'}';
+    return '$n agent${n == 1 ? '' : 's'}${mix.isEmpty ? '' : ' · $mix'}';
   }
 
   List<Widget> _form(BuildContext context) {
@@ -403,13 +403,13 @@ class _LaunchSheetState extends State<LaunchSheet> {
         Text(displayPath(_cwd), style: mono(context, size: kText, color: k.ink)),
         const SizedBox(height: 20),
       ],
-      const SectionLabel('Rig name'),
+      const SectionLabel('Team name'),
       TextField(
         controller: _name,
         autocorrect: false,
         enabled: !_planning,
         style: mono(context, size: kText, color: k.ink),
-        decoration: const InputDecoration(hintText: 'Rig name'),
+        decoration: const InputDecoration(hintText: 'Team name'),
         textInputAction: TextInputAction.done,
         onChanged: (_) => setState(() => _plan = null),
         onSubmitted: (_) => _check(),
@@ -423,7 +423,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
                 ? Text('Ready', style: t.bodySmall?.copyWith(color: k.added, fontWeight: FontWeight.w600))
                 : TextButton(onPressed: _check, child: const Text('Check again')),
       ),
-      if (plan == null && _planning) Text('Checking the spec on your computer…', style: t.bodySmall),
+      if (plan == null && _planning) Text('Checking the team file on your computer…', style: t.bodySmall),
       for (final (stage, status, detail) in plan?.stages ?? const <(String, String, String?)>[])
         _planCheck(stage, status, detail),
     ];
@@ -467,7 +467,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         : _rigId == null
             ? 'Setting up $_rigLabel'
             : busy.isEmpty
-                ? 'Waiting for seats'
+                ? 'Waiting for agents'
                 : 'Starting ${busy.take(2).join(' and ')}${busy.length > 2 ? ' +${busy.length - 2}' : ''}';
     return [
       Semantics(
@@ -493,15 +493,15 @@ class _LaunchSheetState extends State<LaunchSheet> {
             const SizedBox(height: 10),
             Text(
               _result != null
-                  ? '$ready of $total seats ready'
-                  : '$ready of $total seats ready · first starts often take 2–3 minutes',
+                  ? '$ready of $total agents ready'
+                  : '$ready of $total agents ready · first starts often take 2–3 minutes',
               style: t.bodySmall,
             ),
           ]),
         ),
       ),
       const SizedBox(height: 22),
-      const SectionLabel('Seats'),
+      const SectionLabel('Agents'),
       BorderedList(children: [
         for (final (p, m) in members)
           _SeatRow(
@@ -519,7 +519,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
           Icon(Icons.info_outline, size: 16, color: k.muted),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('You can close this. The rig keeps starting, and you\'ll get a toast when it\'s up.',
+            child: Text('You can close this. The team keeps starting, and you\'ll get a toast when it\'s up.',
                 style: t.bodySmall?.copyWith(fontSize: kText)),
           ),
         ]),
@@ -530,11 +530,11 @@ class _LaunchSheetState extends State<LaunchSheet> {
 
 /// One `rig up --plan` stage's plain name.
 String stageLabel(String stage) => switch (stage) {
-      'resolve_spec' => 'Spec is valid',
+      'resolve_spec' => 'Team file is valid',
       'resolve_packages' => 'Packages resolved',
       'verify_runtimes' => 'Runtimes found',
       'services_plan' => 'Services planned',
-      'import_rig' => 'Rig can be created',
+      'import_rig' => 'Team can be created',
       'execute_external_installs' => 'Installs',
       final s => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).replaceAll('_', ' ')}',
     };

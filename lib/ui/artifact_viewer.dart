@@ -120,7 +120,7 @@ class _ArtifactViewerState extends State<ArtifactViewer> {
   Future<void> _load({bool force = false}) async {
     final host = AppScope.read(context).active;
     if (host == null) {
-      setState(() => _error = 'No host selected.');
+      setState(() => _error = 'No computer selected.');
       return;
     }
     setState(() => _error = null);
@@ -207,7 +207,7 @@ class _ArtifactViewerState extends State<ArtifactViewer> {
           actions: [
             IconButton(tooltip: 'Copy path', onPressed: _copyPath, icon: const Icon(Icons.copy_outlined, size: 20)),
             IconButton(
-                tooltip: 'Reload from host',
+                tooltip: 'Reload from computer',
                 onPressed: () => _load(force: true),
                 icon: const Icon(Icons.refresh, size: 20)),
           ],

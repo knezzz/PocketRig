@@ -194,7 +194,7 @@ class _BannerCardState extends State<_BannerCard> {
       explicitChildNodes: true,
       liveRegion: true,
       label: 'Needs you: ${a.seat.logicalId} ${a.isPermission ? 'needs approval' : 'asked a question'}, '
-          'rig ${a.rig.name}, worktree $worktree, ${a.project ?? ''} on ${a.host.name}',
+          'team ${a.rig.name}, worktree $worktree, ${a.project ?? ''} on ${a.host.name}',
       child: Material(
         type: MaterialType.transparency,
         child: Container(
@@ -301,7 +301,7 @@ class _BannerCardState extends State<_BannerCard> {
                 if (more > 0)
                   Semantics(
                     button: true,
-                    label: '$more more waiting. Open the Inbox',
+                    label: '$more more waiting. Open Needs you',
                     onTap: openInboxFromBanner,
                     excludeSemantics: true,
                     child: InkWell(
@@ -312,7 +312,7 @@ class _BannerCardState extends State<_BannerCard> {
                         child: Row(children: [
                           Text('+$more more waiting', style: TextStyle(fontSize: kSmall, color: k.muted)),
                           const SizedBox(width: 6),
-                          Text('Inbox',
+                          Text('Needs you',
                               style: TextStyle(
                                   fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
                         ]),

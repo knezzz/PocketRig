@@ -161,7 +161,7 @@ class _EnvSheetState extends State<_EnvSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.title, style: t.titleLarge),
           const SizedBox(height: 4),
-          Text(widget.note ?? 'Not secret: the values are stored in the spec and in snapshots.', style: t.bodySmall),
+          Text(widget.note ?? 'Not secret: the values are stored in the team file and in snapshots.', style: t.bodySmall),
           const SizedBox(height: 16),
           _EnvRows(_env),
           const SizedBox(height: 12),
@@ -201,7 +201,7 @@ class _BlockSheetState extends State<_BlockSheet> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text('YAML, as in the spec. Clear it to remove the block.', style: Theme.of(context).textTheme.bodySmall),
+            Text('YAML, as in the team file. Clear it to remove the block.', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
             _YamlBox(controller: _text, label: widget.title, hint: widget.hint),
             const SizedBox(height: 16),

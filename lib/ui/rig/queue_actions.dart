@@ -30,7 +30,7 @@ Future<void> reassignItem(BuildContext context, Rig rig, QueueItem item, {requir
     for (final s in fleet.feedFor(host).rigs.where((r) => r.rig.id == rig.id).firstOrNull?.seats ?? const <Seat>[])
       if (s.isAgent && s.sessionName != null && s.sessionName != item.destinationSession) s
   ];
-  if (seats.isEmpty) return toast(context, 'No other seat in ${rig.name} to hand it to', kind: ToastKind.info);
+  if (seats.isEmpty) return toast(context, 'No other agent in ${rig.name} to hand it to', kind: ToastKind.info);
   final messenger = ScaffoldMessenger.of(context);
   final k = Tokens.of(context);
   Seat? to;

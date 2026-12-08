@@ -156,12 +156,12 @@ void main() {
       await tester.tap(find.widgetWithText(TextField, 'Id'));
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('Add a host'), findsOneWidget, reason: 'no id: Enter does nothing');
+      expect(find.text('Add a computer'), findsOneWidget, reason: 'no id: Enter does nothing');
       await tester.enterText(find.widgetWithText(TextField, 'Id'), 'studio');
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('Add a host'), findsNothing, reason: 'with an id: Enter is Add');
+      expect(find.text('Add a computer'), findsNothing, reason: 'with an id: Enter is Add');
       await tester.pump(const Duration(seconds: 10));
     });
 
@@ -171,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.text('Add a host'), findsNothing);
+      expect(find.text('Add a computer'), findsNothing);
       await tester.pump(const Duration(seconds: 10));
     });
   });

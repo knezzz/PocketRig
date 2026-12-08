@@ -82,7 +82,7 @@ void main() {
     }
     int seatReads() => log.where((l) => l == 'GET /api/rigs/r-conveyor/nodes').length;
     final before = seatReads();
-    await tester.tap(find.byTooltip('Rig options'));
+    await tester.tap(find.byTooltip('Team options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Snapshot'));
     for (var i = 0; i < 8; i++) {
@@ -212,14 +212,14 @@ void main() {
     await tester.tapAt(const Offset(195, 60));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Rig options'));
+    await tester.tap(find.byTooltip('Team options'));
     await tester.pumpAndSettle();
-    for (final o in ['Rename label', 'Edit spec', 'Snapshot', 'Shell here', 'Stop rig…']) {
+    for (final o in ['Rename label', 'Edit team file', 'Snapshot', 'Shell here', 'Stop team…']) {
       expect(find.text(o), findsWidgets, reason: o);
     }
-    expect(find.text('Delete rig…'), findsNothing, reason: 'a running rig is stopped first');
+    expect(find.text('Delete team…'), findsNothing, reason: 'a running rig is stopped first');
     // The page's own Stop bar shows the same words: this is the one in the options sheet.
-    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Stop rig…')));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Stop team…')));
     await tester.pumpAndSettle();
     // The stop sheet says what each seat is doing, and snapshots first by default.
     expect(find.text('Stop conveyor?'), findsOneWidget);
@@ -300,7 +300,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('now'), findsOneWidget, reason: 'beside the current mode');
-    expect(find.text('Never asks. Nothing will reach your Inbox.'), findsOneWidget);
+    expect(find.text('Never asks. Nothing will reach Needs you.'), findsOneWidget);
     await tester.tap(find.text('Auto'));
     await tester.pump();
     expect(find.text('Switch now'), findsOneWidget);

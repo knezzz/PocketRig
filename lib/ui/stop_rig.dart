@@ -51,7 +51,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Stop ${rig.name}?', style: Theme.of(ctx).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Text('All $count seat${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
+                Text('All $count agent${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
                     style: TextStyle(fontSize: kText, color: k.muted)),
                 if (agents.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -101,7 +101,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
                     backgroundColor: Tokens.of(ctx).control,
                     foregroundColor: Tokens.of(ctx).kill,
                     side: BorderSide(color: Tokens.of(ctx).border)).merge(sheetAction),
-                  child: Text(snapshot ? 'Snapshot & stop' : 'Stop rig'),
+                  child: Text(snapshot ? 'Snapshot & stop' : 'Stop team'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
@@ -139,14 +139,14 @@ String stopNote(Seat s) => switch (s.state) {
 
 /// Two separate confirmations before [rig] is deleted. True only after both.
 Future<bool> confirmDeleteRig(BuildContext context, Rig rig) async {
-  final running = rig.status == 'stopped' ? '' : 'All ${rig.nodeCount} seats will be shut down. ';
+  final running = rig.status == 'stopped' ? '' : 'All ${rig.nodeCount} agents will be shut down. ';
   if (!await confirmSheet(context,
       title: 'Delete ${rig.name}?',
-      body: '${running}OpenRig forgets this rig, so it can\'t be restored. Project files and rig specs stay.',
+      body: '${running}OpenRig forgets this team, so it can\'t be restored. Project files and team files stay.',
       action: 'Continue')) {
     return false;
   }
   if (!context.mounted) return false;
   return confirmSheet(context,
-      title: 'Delete ${rig.name} for good?', body: 'This can\'t be undone.', action: 'Delete rig');
+      title: 'Delete ${rig.name} for good?', body: 'This can\'t be undone.', action: 'Delete team');
 }

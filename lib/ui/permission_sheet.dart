@@ -17,7 +17,7 @@ bool canSwitchLive(Seat seat, PermissionMode mode) =>
     mode == PermissionMode.auto && seat.isClaude && seat.sessionName != null && seat.state != SeatState.stopped;
 
 /// The hint under each mode; Bypass says what it costs here.
-String modeHint(PermissionMode m) => m == PermissionMode.bypass ? 'Never asks. Nothing will reach your Inbox.' : m.hint;
+String modeHint(PermissionMode m) => m == PermissionMode.bypass ? 'Never asks. Nothing will reach Needs you.' : m.hint;
 
 /// Pick how often a seat stops to ask (`rig seat set-permissions`).
 ///
@@ -90,7 +90,7 @@ Future<void> showPermissionSheet(BuildContext context, Seat seat) async {
                       else
                         'Save applies it the next time ${seat.logicalId} starts.',
                       'Relaunch starts a new conversation in the new mode.',
-                      if (!seat.isClaude) 'Codex seats offer Ask and Bypass only.',
+                      if (!seat.isClaude) 'Codex agents offer Ask and Bypass only.',
                     ].join(' '),
                     style: TextStyle(fontSize: kSmall, color: k.muted, height: 1.4),
                   ),

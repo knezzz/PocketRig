@@ -49,7 +49,7 @@ void main() {
     expect(s.runtimes, {'claude-code', 'codex'});
     expect(s.pods.first.members.first.runtimeBadge, 'CC');
     expect(s.edges.map((e) => '${e.from}>${e.to}'), ['pm.lead>pm.researcher', 'pm.lead>dev.build']);
-    expect(s.oneLine, '2 pods · 3 seats · claude + codex');
+    expect(s.oneLine, '2 pods · 3 agents · claude + codex');
   });
 
   test('broken YAML reports an error instead of throwing', () {

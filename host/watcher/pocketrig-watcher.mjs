@@ -312,7 +312,7 @@ export function attentionMessage(cfg, item, seq = askSeq('item', item.id)) {
     topic: cfg.topic,
     sequence_id: seq,
     rig: rigName || '',
-    title: blocked ? `${role || 'A seat'} is blocked on you` : `${role || 'A seat'} asked a question`,
+    title: blocked ? `${role || 'An agent'} is blocked on you` : `${role || 'An agent'} asked a question`,
     message: `${where}\n${item.summary || 'Open PocketRig'}`,
     priority: blocked ? 3 : 4,
     tags: [blocked ? 'construction' : 'speech_balloon'],
@@ -493,7 +493,7 @@ export function answerHandler(deps) {
     } catch (e) {
       reply(502, { error: 'send_failed', message: e.message });
       spent.delete(msg.ticket);
-      await deps.notify?.(resultMessage(deps.cfg, seat, msg.answer, false, answerFix(`Couldn't reach the seat: ${e.message}.`), seq));
+      await deps.notify?.(resultMessage(deps.cfg, seat, msg.answer, false, answerFix(`Couldn't reach the agent: ${e.message}.`), seq));
       return;
     }
   };
@@ -630,7 +630,7 @@ export function lastToolUse(jsonlTail) {
 /** The ntfy message for an agent outside a rig that wants permission. */
 export function looseMessage(cfg, a, seq = askSeq('agent', a.id)) {
   const name = looseName(a);
-  const where = contextPath(cfg, { project: lastDir(a.cwd), rigName: 'no rig', role: name });
+  const where = contextPath(cfg, { project: lastDir(a.cwd), rigName: 'no team', role: name });
   const what = a.detail ? `${a.tool} · ${a.detail}` : (a.message || 'Waiting for your approval');
   const open = openAction(agentLink(a, cfg.hostName), a.tmux ? 'Open' : 'Open chat');
   const canAnswer = Boolean(a.pane && cfg.answerBase && cfg.answerToken);
@@ -651,7 +651,7 @@ export function looseMessage(cfg, a, seq = askSeq('agent', a.id)) {
 
 export function looseResultMessage(cfg, a, answer, ok, error, seq) {
   const name = looseName(a);
-  const where = contextPath(cfg, { project: lastDir(a.cwd), rigName: 'no rig', role: name });
+  const where = contextPath(cfg, { project: lastDir(a.cwd), rigName: 'no team', role: name });
   if (!ok) {
     return replacing({ topic: cfg.topic, title: `Couldn't answer ${name}`, message: `${error}\n${where}`, priority: 4, tags: ['x'],
       click: agentLink(a, cfg.hostName), actions: [openAction(agentLink(a, cfg.hostName))] }, seq);

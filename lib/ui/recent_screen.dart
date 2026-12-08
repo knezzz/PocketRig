@@ -173,7 +173,7 @@ class _RecentScreenState extends State<RecentScreen> {
     final nav = detailNavigator(context);
     if (terminal) {
       nav.push(MaterialPageRoute(
-          builder: (_) => TerminalScreen(target: SeatTarget('no rig', a.toSeat()))));
+          builder: (_) => TerminalScreen(target: SeatTarget('no team', a.toSeat()))));
     } else {
       openLooseAgent(nav, a, f.rigs, chat: chat);
     }
@@ -270,7 +270,6 @@ class _RecentScreenState extends State<RecentScreen> {
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
                     if (entries.isNotEmpty) ...[
-                      _label(k, 'Needs you · $waiting', shape: Status.needsYou),
                       ...cards,
                       const SizedBox(height: 6),
                     ],
@@ -332,13 +331,13 @@ class _RecentScreenState extends State<RecentScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
                 child: Row(children: [
-                  Text('Inbox · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
+                  Text('Needs you · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
                 ]),
               )
             else
-              PageHeader(title: waiting == 0 ? 'Inbox' : 'Inbox $waiting'),
+              PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
             Expanded(
               child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded)
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
@@ -415,7 +414,7 @@ class _RecentScreenState extends State<RecentScreen> {
       host: f.host,
       seat: s,
       loose: a,
-      where: ['no rig › ${a.project ?? 'agent'}', if (many) f.host.name].join(' · '),
+      where: ['no team › ${a.project ?? 'agent'}', if (many) f.host.name].join(' · '),
       age: a.since ?? a.heardAt,
       pending: _pending[key],
       lastSaid: _lastSaid(f, s),
@@ -461,7 +460,7 @@ class _RecentScreenState extends State<RecentScreen> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: role ?? 'A seat', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
+                TextSpan(text: role ?? 'An agent', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
                 TextSpan(
                     text: '  $wants', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.muted)),
               ])),

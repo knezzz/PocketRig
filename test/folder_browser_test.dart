@@ -155,9 +155,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final side = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
-    expect(find.descendant(of: side, matching: find.textContaining('host offline')), findsOneWidget);
-    await tester.ensureVisible(find.textContaining('host offline'));
-    await tester.tap(find.textContaining('host offline'), warnIfMissed: false);
+    expect(find.descendant(of: side, matching: find.textContaining('computer offline')), findsOneWidget);
+    await tester.ensureVisible(find.textContaining('computer offline'));
+    await tester.tap(find.textContaining('computer offline'), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsNothing, reason: 'an offline host cannot check a path');
     await tester.pumpWidget(const SizedBox());

@@ -307,7 +307,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
           labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label],
           selected: tab,
           onChanged: (t) => setState(() => _tab = t),
-          semanticLabel: 'Rig views',
+          semanticLabel: 'Team views',
           flush: true,
         ),
       ]),
@@ -358,8 +358,8 @@ class _RigScreenState extends State<RigScreen> with Polling {
                       ? RigDangerZone(
                           rig: _rig,
                           action: _rig.status == 'stopped'
-                              ? ('Delete rig…', Icons.delete_outline, () => deleteRig(context, _rig, onDeleted: () => _leaveRig(context, _rig.id)))
-                              : ('Stop rig…', Icons.stop_circle_outlined, () => stopRig(context, _rig, _seats)))
+                              ? ('Delete team…', Icons.delete_outline, () => deleteRig(context, _rig, onDeleted: () => _leaveRig(context, _rig.id)))
+                              : ('Stop team…', Icons.stop_circle_outlined, () => stopRig(context, _rig, _seats)))
                       : null,
                 ),
           ])),
@@ -368,7 +368,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
         ),
         // A stopped rig keeps its green Restore in view; Stop and Delete are in the header's ⋯ and the Agents tab's Danger zone.
         if (_rig.status == 'stopped')
-          PageColumn(alignment: Alignment.topLeft, child: KillBar(primary: ('Restore rig', Icons.play_arrow_rounded, _working ? null : () => restoreRigOnce(context, _rig)), const [])),
+          PageColumn(alignment: Alignment.topLeft, child: KillBar(primary: ('Restore team', Icons.play_arrow_rounded, _working ? null : () => restoreRigOnce(context, _rig)), const [])),
       ]),
     );
   }
@@ -409,7 +409,7 @@ Future<void> editRigSpec(BuildContext context, Rig rig, List<Seat> seats,
       toast(context, why!);
     }
   } catch (e) {
-    if (context.mounted) toast(context, 'Couldn\'t read the spec over SSH: $e');
+    if (context.mounted) toast(context, 'Couldn\'t read the team file over SSH: $e');
   } finally {
     ssh?.close();
   }

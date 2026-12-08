@@ -19,8 +19,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    final n = RegExp(r'Needs you · (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ·')).data!)!.group(1);
-    expect(find.text('Inbox $n'), findsOneWidget, reason: 'the header counts what the list counts');
+    expect(find.textContaining(RegExp(r'^Needs you \d+$')), findsOneWidget, reason: 'one heading with the count');
     // conveyor's lead wants to run a command: the command, then Deny · Always "npm run" · Allow once.
     expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets);
     expect(find.text('npm run test:integration'), findsOneWidget);
@@ -39,7 +38,7 @@ void main() {
     expect(find.text('Context'), findsOneWidget);
     expect(find.text('62%'), findsOneWidget);
     // The old hidden mode picker is gone.
-    expect(find.text('Seat permissions'), findsNothing);
+    expect(find.text('Agent permissions'), findsNothing);
     // Working agents are in the sidebar, not the Inbox.
     expect(find.textContaining('Working now'), findsNothing);
     semantics.dispose();

@@ -92,13 +92,13 @@ void main() {
 
   testWidgets('the Inbox lists a structured question beside the permission cards, in the same frame', (tester) async {
     await mount(tester, caps: 200, person: 'phone@external');
-    expect(find.textContaining('planner asks', findRichText: true), findsWidgets, reason: 'one per host');
+    expect(find.textContaining('planner asks', findRichText: true), findsWidgets, reason: 'one per computer');
     expect(find.text('Which retry policy should the router use?'), findsWidgets);
     expect(find.text('Exponential backoff'), findsWidgets, reason: 'an option button');
     expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets, reason: 'permission cards stay');
     expect(find.textContaining('needs a person'), findsNothing);
     // The tab badge counts them too: the Inbox page says "Inbox N" and the badge says the same N.
-    final n = RegExp(r'Inbox (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Inbox ')).data!)!.group(1);
+    final n = RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1);
     expect(needsYouCount.value.toString(), n, reason: 'badge and page agree');
     // Two cards: Reply… is an outlined button like the options, 48 tall on touch, and the cards are 12 apart.
     expect(tester.getSize(find.widgetWithText(OutlinedButton, 'Reply…').first).height, 48);
@@ -108,7 +108,7 @@ void main() {
 
   testWidgets('an answered card stays as Answered with its choice after a refresh, and the counts drop with the badge', (tester) async {
     await mount(tester, caps: 200, person: 'phone@external');
-    int page() => int.parse(RegExp(r'Inbox (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Inbox ')).data!)!.group(1)!);
+    int page() => int.parse(RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1)!);
     final before = page();
     final buttons = find.widgetWithText(OutlinedButton, 'Fixed delay').evaluate().length;
     await tester.tap(find.text('Fixed delay').first);
@@ -129,7 +129,7 @@ void main() {
 
   testWidgets('no person on the host: one muted line with the exact command and Copy', (tester) async {
     await mount(tester, caps: 200, person: null);
-    expect(find.textContaining('Answering questions here needs a person on this host'), findsOneWidget, reason: 'one line, not one per host');
+    expect(find.textContaining('Answering questions here needs a person on this computer'), findsOneWidget, reason: 'one line, not one per computer');
     expect(find.textContaining('rig gateway human add <id> --display-name'), findsOneWidget);
     expect(find.text('Copy'), findsOneWidget);
     expect(find.textContaining(' asks'), findsNothing);

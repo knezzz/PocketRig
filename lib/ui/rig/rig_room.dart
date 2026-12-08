@@ -82,7 +82,7 @@ class _RigRoomScreenState extends State<RigRoomScreen> with Polling {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
-                        child: Text('Nothing in ${widget.rig.name}\'s room yet. Seats post here with rig chatroom.',
+                        child: Text('Nothing in ${widget.rig.name}\'s room yet. Agents post here with rig chatroom.',
                             textAlign: TextAlign.center, style: TextStyle(color: k.muted)),
                       ),
                     )
@@ -153,8 +153,8 @@ Future<void> broadcastToRig(BuildContext context, Rig rig) async {
   final api = AppScope.clientOf(context);
   if (api == null) return;
   final text = await inputSheet(context,
-      title: 'Message every seat in ${rig.name}',
-      helper: 'Typed into each seat\'s prompt, like rig broadcast. Busy seats get it when they finish.',
+      title: 'Message every agent in ${rig.name}',
+      helper: 'Typed into each agent\'s prompt, like rig broadcast. Busy agents get it when they finish.',
       action: 'Send to all',
       lines: 3,
       capitalization: TextCapitalization.sentences);
@@ -177,7 +177,7 @@ Future<void> broadcastToRig(BuildContext context, Rig rig) async {
       toast(
           context,
           failed.isEmpty
-              ? 'Sent to ${out.length} seat${out.length == 1 ? '' : 's'}'
+              ? 'Sent to ${out.length} agent${out.length == 1 ? '' : 's'}'
               : 'Sent to ${out.length - failed.length} of ${out.length}. Not sent: '
                   '${failed.map((o) => '${o.session.split('@').first}${o.error == null ? '' : ' (${o.error})'}').join(', ')}');
       return;
@@ -195,7 +195,7 @@ Future<void> broadcastToRig(BuildContext context, Rig rig) async {
     toast(
         context,
         [
-          targets.isEmpty ? 'Nothing sent' : 'Sent to ${targets.length - failed.length} of ${targets.length} seat${targets.length == 1 ? '' : 's'}',
+          targets.isEmpty ? 'Nothing sent' : 'Sent to ${targets.length - failed.length} of ${targets.length} agent${targets.length == 1 ? '' : 's'}',
           'Skipped, showing a question: ${names(asking)}',
           if (failed.isNotEmpty) 'Not sent: ${names(failed)}',
         ].join('. '));
@@ -298,7 +298,7 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
               if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 12)),
               if (jobs == null && _error == null) const LinearProgressIndicator(),
               if (jobs != null && jobs.isEmpty)
-                Text('No reminders for this rig\'s seats.', style: TextStyle(color: k.muted, fontSize: kText)),
+                Text('No reminders for this team\'s agents.', style: TextStyle(color: k.muted, fontSize: kText)),
               if (jobs != null && jobs.isNotEmpty)
                 BorderedList(children: [
                   for (final j in jobs)
@@ -364,7 +364,7 @@ class _NewReminderState extends State<_NewReminder> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _session,
-              decoration: const InputDecoration(labelText: 'Seat'),
+              decoration: const InputDecoration(labelText: 'Agent'),
               items: [for (final s in widget.sessions) DropdownMenuItem(value: s, child: Text(s.split('@').first))],
               onChanged: (v) => setState(() => _session = v ?? _session),
             ),

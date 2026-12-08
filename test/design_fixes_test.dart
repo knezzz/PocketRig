@@ -65,7 +65,7 @@ void main() {
       await open(t, (c) => confirmStopRig(c, rig()), (v) => got = v);
       await t.tap(find.byType(CheckboxListTile));
       await t.pump();
-      await t.tap(find.text('Stop rig'));
+      await t.tap(find.text('Stop team'));
       await t.pumpAndSettle();
       expect(got, false);
     });

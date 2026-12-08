@@ -65,7 +65,7 @@ void main() {
     test('known codes read as sentences', () {
       expect(daemonErrorMessage(404, {'error': 'Rig "x" not found', 'code': 'rig_not_found'}), contains('no longer exists'));
       expect(daemonErrorMessage(409, {'error': 'Multiple rigs named "pm"', 'code': 'ambiguous_name'}),
-          contains('More than one rig'));
+          contains('More than one team'));
       expect(daemonErrorMessage(403, {'error': 'Host not allowed', 'code': 'untrusted_host'}, host: 'mini'),
           contains('full MagicDNS name'));
       expect(daemonErrorMessage(401, {'error': 'unauthorized', 'message': 'token'}), contains('owner token'));

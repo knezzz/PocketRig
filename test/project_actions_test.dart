@@ -27,7 +27,7 @@ void main() {
                     TextButton(onPressed: () => showProjectActions(context, app), child: const Text('open'))))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    final labels = ['New agent', 'Start rig…', 'Shell here', 'New worktree…', 'Open on GitHub', 'Connect spec folder…'];
+    final labels = ['New agent', 'Start team…', 'Shell here', 'New worktree…', 'Open on GitHub', 'Connect team file folder…'];
     for (final l in labels) {
       expect(find.text(l), findsOneWidget, reason: l);
     }
@@ -78,7 +78,7 @@ void main() {
                     TextButton(onPressed: () => showProjectActions(context, app), child: const Text('open'))))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start rig…'));
+    await tester.tap(find.text('Start team…'));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

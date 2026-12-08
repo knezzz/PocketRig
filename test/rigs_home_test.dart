@@ -44,8 +44,8 @@ void main() {
     }
     final home = find.byKey(const ValueKey('rigs-cards'));
     Finder inHome(Finder f) => find.descendant(of: home, matching: f);
-    expect(home, findsOneWidget, reason: 'the Rigs home is the start screen');
-    expect(inHome(find.text('homelab')), findsOneWidget, reason: 'a host header when there are several hosts');
+    expect(home, findsOneWidget, reason: 'the Teams home is the start screen');
+    expect(inHome(find.text('homelab')), findsOneWidget, reason: 'a computer header when there are several computers');
     expect(inHome(find.text('app')), findsOneWidget, reason: 'its project, with its path');
     const k = Tokens.light;
     Color? folderOf(String project) => tester
@@ -59,9 +59,9 @@ void main() {
     expect(inHome(find.text('loyalty')), findsNothing);
     await tester.drag(inHome(find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pump();
-    expect(inHome(find.text('~/code/app')), findsOneWidget, reason: 'the path in the host\'s ~ form, not /Users/…');
+    expect(inHome(find.text('~/code/app')), findsOneWidget, reason: 'the path in the computer\'s ~ form, not /Users/…');
     expect(inHome(find.textContaining('/Users/')), findsNothing);
-    expect(inHome(find.text('conveyor')), findsOneWidget, reason: 'the rig as a card');
+    expect(inHome(find.text('conveyor')), findsOneWidget, reason: 'the team as a card');
     expect(inHome(find.byType(AgentRow)), findsWidgets, reason: 'its agents as rows');
     expect(inHome(agentIcon()), findsWidgets);
     expect(find.descendant(of: inHome(find.byType(AgentRow)).first, matching: appIcon(AppIconKind.rig)), findsNothing,
@@ -70,10 +70,10 @@ void main() {
     // No tabs: one list. On a wide window the Inbox is a column beside the cards, in place of the strip.
     expect(inHome(find.byType(TabBar)), findsNothing, reason: 'no All / Needs you / Working tabs');
     expect(inHome(find.textContaining('agents need you')), findsNothing);
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('Inbox · ')), findsOneWidget);
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('Needs you · ')), findsOneWidget);
 
     await tester.scrollUntilVisible(inHome(find.text('scratch')), 200, scrollable: inHome(find.byType(Scrollable)).first);
-    expect(inHome(find.text('scratch')), findsOneWidget, reason: 'an agent outside a rig, directly under the project');
+    expect(inHome(find.text('scratch')), findsOneWidget, reason: 'an agent outside a team, directly under the project');
     await tester.drag(inHome(find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pump();
 

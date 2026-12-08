@@ -231,8 +231,8 @@ void main() {
       expect(slices.left, 20, reason: 'the body padding');
       final slice = tester.getRect(find.byType(Panel).first);
       expect(slice.width, inInclusiveRange(560, 720));
-      expect(find.widgetWithText(OutlinedButton, 'Handoffs between seats'), findsOneWidget);
-      expect(tester.getRect(find.widgetWithText(OutlinedButton, 'Handoffs between seats')).width, 360);
+      expect(find.widgetWithText(OutlinedButton, 'Handoffs between agents'), findsOneWidget);
+      expect(tester.getRect(find.widgetWithText(OutlinedButton, 'Handoffs between agents')).width, 360);
       await close(tester);
     });
   }

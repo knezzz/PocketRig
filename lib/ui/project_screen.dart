@@ -176,11 +176,11 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
       if (mounted) {
         setState(() {
           _specs = entries;
-          if (failed != null) _specError = 'Couldn\'t list specs over SSH: $failed';
+          if (failed != null) _specError = 'Couldn\'t list team files over SSH: $failed';
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _specError = 'Couldn\'t list specs over SSH: $e');
+      if (mounted) setState(() => _specError = 'Couldn\'t list team files over SSH: $e');
     } finally {
       ssh?.close();
     }
@@ -194,7 +194,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   Future<void> _startInWorktree(RigWithSeats r) async {
     final copies = _specGroups.where((c) => c.first.summary.name == r.rig.name).firstOrNull;
     if (copies == null) {
-      toast(context, 'No spec for ${r.rig.name} in this folder.', kind: ToastKind.info);
+      toast(context, 'No team file for ${r.rig.name} in this folder.', kind: ToastKind.info);
       return;
     }
     final all = _worktrees ?? const <Worktree>[];
@@ -391,8 +391,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   void _worktreeMenu(Worktree w, bool main, int agents) => showActionRows(context, main ? 'Main checkout' : w.name, (items: [
         (
           Icons.hub_outlined,
-          'Start a rig here…',
-          _specGroups.isEmpty ? 'No specs in this project' : 'From one of this project\'s specs',
+          'Start a team here…',
+          _specGroups.isEmpty ? 'No team files in this project' : 'From one of this project\'s team files',
           _specGroups.isEmpty ? null : () => _startRigIn(w, main: main)
         ),
         (Icons.add_comment_outlined, 'New agent here', null, () => startAgentInFolder(context, w.path)),
@@ -513,7 +513,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       child: Center(
                           child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
                   : IconButton(
-                      tooltip: 'Rig actions',
+                      tooltip: 'Team actions',
                       icon: const Icon(Icons.more_horiz, size: 20),
                       onPressed: () => _rigMenu(r, label),
                     ),
@@ -550,7 +550,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               onTap: () => _openLoose(a, feed),
               onLongPress: () => showLooseActions(context, a,
                   onChat: () => _openLoose(a, feed),
-                  onTerminal: () => _push(TerminalScreen(target: SeatTarget('no rig', a.toSeat())))),
+                  onTerminal: () => _push(TerminalScreen(target: SeatTarget('no team', a.toSeat())))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
                   Expanded(
@@ -561,7 +561,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                       ),
-                      Text('  no rig', style: mono(context, size: 11)),
+                      Text('  no team', style: mono(context, size: 11)),
                     ]),
                   ),
                   if (withWorktree && a.cwd != null)
@@ -683,7 +683,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               final tally = SeatTally(host, _rigs, loose, project: _project);
               void toAgents() => setState(() => _tab = 1);
               return Row(children: [
-                CountTile('rigs', '${running.length}', color: running.isNotEmpty ? k.added : null, onTap: toAgents),
+                CountTile('teams', '${running.length}', color: running.isNotEmpty ? k.added : null, onTap: toAgents),
                 const SizedBox(width: 8),
                 CountTile('agents', '${tally.up}', color: tally.up > 0 ? k.added : null, onTap: toAgents),
                 const SizedBox(width: 8),
@@ -775,7 +775,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ),
             ],
             if (running.isNotEmpty) ...[
-              SectionLabel('Rigs · ${running.length}', height: 32),
+              SectionLabel('Teams · ${running.length}', height: 32),
               Padding(
                 padding: const EdgeInsets.only(bottom: 22),
                 child: BorderedList(children: [for (final r in running) rigRow(r, withSeats: false)]),
@@ -798,7 +798,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                         : Row(mainAxisSize: MainAxisSize.min, children: [
                             PillButton('Restore', height: 32, onPressed: () => restoreRigOnce(context, r.rig)),
                             IconButton(
-                              tooltip: 'Rig actions',
+                              tooltip: 'Team actions',
                               icon: const Icon(Icons.more_horiz, size: 20),
                               onPressed: () => _rigMenu(r, r.rig.name),
                             ),
@@ -833,7 +833,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           ];
           final specs = <Widget>[
             ...err,
-            SectionLabel('Rig specs${_specs == null ? '' : ' · ${specGroups.length}'}', height: 32),
+            SectionLabel('Team files${_specs == null ? '' : ' · ${specGroups.length}'}', height: 32),
             if (_specError != null) ErrorBanner(_specError!, margin: const EdgeInsets.only(bottom: 8)),
             if (_specs == null && _specError == null)
               const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
@@ -911,7 +911,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ],
               bottom: Segmented<int>(
                 values: [0, 1, 2, 3, if (shells.isNotEmpty) 4],
-                labels: ['Overview', 'Agents', 'Worktrees', 'Specs', if (shells.isNotEmpty) 'Shells ${shells.length}'],
+                labels: ['Overview', 'Agents', 'Worktrees', 'Team files', if (shells.isNotEmpty) 'Shells ${shells.length}'],
                 selected: _tab == 4 && shells.isEmpty ? 0 : _tab,
                 onChanged: (i) => setState(() => _tab = i),
                 semanticLabel: 'Project views',

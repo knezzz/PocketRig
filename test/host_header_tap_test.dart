@@ -20,13 +20,13 @@ void main() {
     final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
     await tester.longPress(find.descendant(of: sidebar, matching: find.text('homelab')));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Edit host'));
+    await tester.tap(find.text('Edit computer'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(tester.widget<HostEditor>(find.byType(HostEditor)).host, homelab, reason: 'the sidebar header opens homelab\'s editor');
 
     // Back to the home, and the host header there does the same.
-    await tester.tap(find.text('Rigs').first);
+    await tester.tap(find.text('Teams').first);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(RigsHome), findsOneWidget);

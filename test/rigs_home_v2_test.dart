@@ -99,9 +99,9 @@ void main() {
     }
     final home = find.byKey(const ValueKey('rigs-cards'));
     expect(find.descendant(of: home, matching: find.text('Nothing is running')), findsOneWidget);
-    expect(find.descendant(of: home, matching: find.text('New rig')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.text('New team')), findsOneWidget);
     expect(find.descendant(of: home, matching: find.text('New agent')), findsOneWidget);
-    expect(find.descendant(of: home, matching: find.textContaining('under their host')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.textContaining('under their computer')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });
@@ -114,11 +114,11 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.textContaining('agents need you'), findsOneWidget);
-    expect(find.textContaining('Inbox · '), findsNothing, reason: 'the column is for a wide window');
+    expect(find.textContaining('Needs you · '), findsNothing, reason: 'the column is for a wide window');
     final before = inboxRequests.value;
     await tester.tap(find.textContaining('agents need you'));
     await tester.pump();
-    expect(inboxRequests.value, before + 1, reason: 'Answer › asks the shell for the Inbox');
+    expect(inboxRequests.value, before + 1, reason: 'Answer › asks the shell for Needs you');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -134,7 +134,7 @@ void main() {
     final before = shown();
     fleet.feedFor(homelab).setCoreAsks(2);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(shown(), before + 2, reason: 'one asking seat plus structured questions: the number the Inbox shows');
+    expect(shown(), before + 2, reason: 'one asking agent plus structured questions: the number Needs you shows');
     fleet.feedFor(homelab).setCoreAsks(0);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -300,7 +300,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('5h 71% · week 34%'), findsOneWidget, reason: 'the phone\'s host header');
+    expect(find.text('5h 71% · week 34%'), findsOneWidget, reason: 'the phone\'s computer header');
     expect(find.byType(HostUsageBars), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -335,13 +335,13 @@ void main() {
     final lab = find.descendant(of: card, matching: find.text('homelab'));
     expect(mac, findsOneWidget);
     expect(lab, findsOneWidget);
-    expect(tester.getTopLeft(mac).dy, lessThan(tester.getTopLeft(lab).dy), reason: 'the live host first, the offline one after');
+    expect(tester.getTopLeft(mac).dy, lessThan(tester.getTopLeft(lab).dy), reason: 'the live computer first, the offline one after');
     expect(find.descendant(of: card, matching: find.textContaining('is offline')), findsOneWidget);
     // The sidebar does the same.
     final side = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
     final sideMac = find.descendant(of: side, matching: find.text('macbook'));
     final sideLab = find.descendant(of: side, matching: find.text('homelab'));
-    expect(tester.getTopLeft(sideMac).dy, lessThan(tester.getTopLeft(sideLab).dy), reason: 'the sidebar lists the live host first too');
+    expect(tester.getTopLeft(sideMac).dy, lessThan(tester.getTopLeft(sideLab).dy), reason: 'the sidebar lists the live computer first too');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });

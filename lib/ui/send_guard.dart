@@ -46,7 +46,7 @@ Future<Set<Seat>> seatsWithOpenQuestion(Host host, Iterable<Seat> seats) async {
 /// Before typing into seats nobody could list: "Can't check whether anyone is showing a question". True for Send anyway.
 Future<bool> confirmUnchecked(BuildContext context) => confirmSheet(context,
     title: 'Can\'t check whether anyone is showing a question',
-    body: 'A message now would answer any question a seat has open.',
+    body: 'A message now would answer any question an agent has open.',
     action: 'Send anyway',
     destructive: false);
 

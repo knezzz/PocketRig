@@ -247,7 +247,7 @@ class _PublicKey extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Public key: add this line to ~/.ssh/authorized_keys on the host', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        Text('Public key: add this line to ~/.ssh/authorized_keys on the computer', style: TextStyle(fontSize: kSmall, color: k.muted)),
         const SizedBox(height: 4),
         Container(
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),

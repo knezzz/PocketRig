@@ -218,7 +218,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
     final r = await _sheet<Map<String, String>>(_EnvSheet(
         title: 'Environment',
         value: _ed.rigValue('env'),
-        note: 'For every seat; a role\'s own variables win. Not secret: the values are stored in the spec.'));
+        note: 'For every agent; a role\'s own variables win. Not secret: the values are stored in the team file.'));
     if (r != null) _change(() => _ed.setRigValue('env', r));
   }
 
@@ -308,7 +308,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
               final narrow = page.maxWidth < 760;
               return Column(children: [
               PageHeader(
-                overline: '${widget.projectName} · edit spec',
+                overline: '${widget.projectName} · edit team file',
                 title: 'Edit ${spec.name ?? widget.file.relativePath}',
                 back: _leave,
                 // Under the title, so the title row is the title and Save.
@@ -351,13 +351,13 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                         ),
                         const SizedBox(height: 12),
                         BorderedList(
-                          header: Text('Rig', style: t.titleSmall),
+                          header: Text('Team', style: t.titleSmall),
                           children: [
                             _Field('Name', spec.name,
-                                onTap: () => _editText('Rig name', 'name', spec.name, hint: 'my-rig')),
+                                onTap: () => _editText('Team name', 'name', spec.name, hint: 'my-team')),
                             _Field('Summary', spec.summary,
                                 onTap: () => _editText('Summary', 'summary', spec.summary,
-                                    hint: 'What this rig is for', lines: 4)),
+                                    hint: 'What this team is for', lines: 4)),
                             _Field('Permission policy', _policyLabel(spec.permissionPolicy, rigLevel: true),
                                 onTap: _editPolicy),
                             // One row: the culture file's name, and it opens the file (or creates it).
@@ -366,12 +366,12 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                         ),
                         const SizedBox(height: 12),
                         BorderedList(
-                          header: Text('Rig options', style: t.titleSmall),
+                          header: Text('Team options', style: t.titleSmall),
                           children: [
                             _Field('Non-interruptive', _onOffLabel(_ed.rigValue('non_interruptive')),
                                 onTap: () => _pick<bool?>('Non-interruptive', _ed.rigValue('non_interruptive') as bool?,
                                     _onOff, (v) => _ed.setRigValue('non_interruptive', v),
-                                    note: 'Accepts the harness\'s supported launch warnings on full-bypass seats. It grants no permissions.')),
+                                    note: 'Accepts the harness\'s supported launch warnings on full-bypass agents. It grants no permissions.')),
                             _Field('Environment', _envLabel(_ed.rigValue('env')), onTap: _editEnv),
                             _Field('Claude instruction file', _managedFile(_ed.rigValue('managed_blocks')) ?? 'CLAUDE.md (default)',
                                 mono: true,
@@ -380,7 +380,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                                     _managedFile(_ed.rigValue('managed_blocks')),
                                     [(null, 'Not set (CLAUDE.md)'), for (final f in managedBlockFiles) (f, f)],
                                     (v) => _ed.setRigValue('managed_blocks', v == null ? null : {'claude-code': v}),
-                                    note: 'Where OpenRig writes its managed blocks for Claude Code seats.')),
+                                    note: 'Where OpenRig writes its managed blocks for Claude Code agents.')),
                             for (final (title, key, hint) in _rigBlocks)
                               _Field(title, _blockLabel(_ed.rigValue(key)), onTap: () => _editBlock(title, key, hint: hint)),
                           ],
@@ -514,7 +514,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
           ),
         Expanded(
           child: Semantics(
-            label: 'Spec YAML',
+            label: 'Team file YAML',
             child: TextField(
               controller: _yaml,
               onChanged: _typed,
@@ -568,7 +568,7 @@ String _onOffLabel(Object? v) => switch (v) {
 String? _managedFile(Object? v) => v is Map ? v['claude-code'] as String? : null;
 
 String _policyLabel(String? ref, {required bool rigLevel}) => switch (ref) {
-      null => rigLevel ? 'runtime default' : 'inherit from rig',
+      null => rigLevel ? 'runtime default' : 'inherit from team',
       'none' => 'none (deliberately unset)',
       final r when r.startsWith('builtin:') => r.substring('builtin:'.length),
       final r => r,

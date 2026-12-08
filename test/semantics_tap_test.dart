@@ -48,7 +48,7 @@ void main() {
     final walks = <ScreenWalk>[
       ...screenWalks(),
       // The project's other tabs (the shared walk only sees the first).
-      for (final label in ['Agents', 'Worktrees', 'Specs'])
+      for (final label in ['Agents', 'Worktrees', 'Team files'])
         ScreenWalk('ProjectScreen > $label', () => const ProjectScreen(path: app),
             prepare: () => showLoose = true, act: (t) => tab(t, label)),
       // The in-app banner over Projects, as PocketRigApp shows it (with another seat waiting, for "N more").

@@ -18,7 +18,7 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('⌘K')), findsOneWidget);
     // Above the Rigs and Inbox rows.
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('Search'))).dy,
-        lessThan(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('Inbox'))).dy));
+        lessThan(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('Needs you')).first).dy));
 
     await tester.tap(find.descendant(of: sidebar, matching: find.text('Search')));
     await tester.pumpAndSettle();

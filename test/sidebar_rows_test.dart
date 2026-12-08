@@ -48,8 +48,8 @@ void main() {
     Finder row(String t) => find.ancestor(of: find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double h(String t) => tester.getSize(row(t)).height;
     double nameY(String t) => tester.getCenter(find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    expect(h('Rigs'), 32, reason: 'a plain row');
-    expect(nameY('Rigs'), closeTo(16, 0.6));
+    expect(h('Teams'), 32, reason: 'a plain row');
+    expect(nameY('Teams'), closeTo(16, 0.6));
     expect(h('plain'), 32, reason: 'an agent in its rig\'s worktree, no bar: plain');
     expect(nameY('plain'), closeTo(16, 0.6));
     expect(h('bar'), 36, reason: 'a context bar');
@@ -114,10 +114,10 @@ void main() {
     final drawer = find.byType(Drawer);
     Finder row(String t) => find.ancestor(of: find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double nameY(String t) => tester.getCenter(find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    for (final t in ['Rigs', 'plain', 'bar', 'inx', 'away']) {
+    for (final t in ['Teams', 'plain', 'bar', 'inx', 'away']) {
       expect(tester.getSize(row(t)).height, 48, reason: t);
     }
-    expect(nameY('Rigs'), closeTo(24, 0.6));
+    expect(nameY('Teams'), closeTo(24, 0.6));
     expect(nameY('plain'), closeTo(24, 0.6));
     expect(nameY('bar'), closeTo(17, 0.6));
     expect(nameY('inx'), closeTo(17, 0.6));

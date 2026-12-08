@@ -30,9 +30,9 @@ Future<LocatedSpec?> locateRigSpec(SshExec ssh, OpenRigClient api, Rig rig, Stri
 
 /// Why [locateRigSpec] came back empty, naming where it looked.
 String specNotFound(Rig rig, String? launched, String? cwd) => [
-      'Couldn\'t find ${rig.name}\'s spec.',
+      'Couldn\'t find ${rig.name}\'s team file.',
       launched != null
           ? 'It was launched from ${displayPath(launched)}, which is gone.'
           : 'OpenRig has no launch record for it.',
-      if (cwd != null) 'No spec named ${rig.name} in ${displayPath(cwd)} either.',
+      if (cwd != null) 'No team file named ${rig.name} in ${displayPath(cwd)} either.',
     ].join(' ');

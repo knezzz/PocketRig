@@ -96,7 +96,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
       final (worktrees, groups, failed) = await readForStart(host, widget.projectPath);
       if (!mounted) return;
       if (!groups.any((c) => c.any((s) => s.summary.error == null))) {
-        toast(context, failed != null ? 'Couldn\'t list specs over SSH: $failed' : 'No rig specs in this project.',
+        toast(context, failed != null ? 'Couldn\'t list team files over SSH: $failed' : 'No team files in this project.',
             kind: ToastKind.info);
         return;
       }
@@ -108,7 +108,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
           worktrees: worktrees,
           push: (screen) => _push(context, screen));
     } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t list specs over SSH: $e', kind: ToastKind.problem);
+      if (mounted) toast(context, 'Couldn\'t list team files over SSH: $e', kind: ToastKind.problem);
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -309,7 +309,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                     if (_changesLoading)
                       Text('Reading changes…', style: TextStyle(color: k.muted))
                     else if (_changes == null)
-                      Text('Couldn\'t read changes on ${host?.name ?? 'the host'}.', style: TextStyle(color: k.muted))
+                      Text('Couldn\'t read changes on ${host?.name ?? 'the computer'}.', style: TextStyle(color: k.muted))
                     else if (_changes!.changeRows.isEmpty)
                       Text('No uncommitted changes.', style: TextStyle(color: k.muted))
                     else
@@ -318,18 +318,18 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                   ],
 
                   SectionLabel(
-                    'Rigs · ${rigs.length}',
+                    'Teams · ${rigs.length}',
                     height: 32,
                     trailing: TextButton(
                       onPressed: _loading || _error != null || _starting ? null : _startRig,
                       style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
-                      child: Text(_starting ? 'Reading specs…' : '+ Start rig',
+                      child: Text(_starting ? 'Reading team files…' : '+ Start team',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
                   if (rigs.isEmpty)
-                    Text('No rigs running here.', style: TextStyle(color: k.muted))
+                    Text('No teams running here.', style: TextStyle(color: k.muted))
                   else
                     BorderedList(children: [
                       for (final r in rigs)
@@ -350,7 +350,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                         ),
                     ]),
                   const SizedBox(height: 22),
-                  SectionLabel('Outside a rig · ${loose.length}'),
+                  SectionLabel('Outside a team · ${loose.length}'),
                   if (loose.isEmpty)
                     Text('No other agents running here.', style: TextStyle(color: k.muted))
                   else

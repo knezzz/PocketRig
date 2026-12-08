@@ -103,7 +103,7 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
             Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'No slices touch ${widget.rig.name} yet. Progress shows here once its seats work on a mission slice.',
+                'No slices touch ${widget.rig.name} yet. Progress shows here once its agents work on a mission slice.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: k.muted),
               ),
@@ -140,7 +140,7 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => WorkScreen(rig: widget.rig, initialTab: 1))),
             icon: const Icon(Icons.forum_outlined, size: 18),
-            label: const Text('Handoffs between seats'),
+            label: const Text('Handoffs between agents'),
             style: sheetAction,
           ),
     ];
@@ -197,7 +197,7 @@ class RigDangerZone extends StatelessWidget {
           Text(
               stopped
                   ? 'Deleting ${rig.name} removes it and its saved state for good. Restore it instead to bring its agents back.'
-                  : 'Stopping ${rig.name} ends its agents and their shells. You can save its state first and restore it later; questions waiting for you stay in the Inbox.',
+                  : 'Stopping ${rig.name} ends its agents and their shells. You can save its state first and restore it later; questions waiting for you stay in Needs you.',
               style: TextStyle(fontSize: kText, color: k.muted, height: 1.4)),
           const SizedBox(height: 12),
           OutlinedButton.icon(

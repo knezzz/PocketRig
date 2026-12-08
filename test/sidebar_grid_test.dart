@@ -28,8 +28,8 @@ void main() {
     expect(box.width, 280);
     double labelX(String t) => tester.getTopLeft(find.descendant(of: sidebar, matching: find.text(t)).first).dx - box.left;
     // Origin 16 (10 + 6): an icon in the 16 slot, then the 9 gap: the label at 41; +12 a level; a logo's 18 gap puts an agent at 50 + 12/level.
-    expect(labelX('Rigs'), 41);
-    expect(labelX('Inbox'), 41);
+    expect(labelX('Teams'), 41);
+    expect(labelX('Needs you'), 41);
     expect(labelX('app'), 41);
     expect(labelX('Add project folder'), 41);
     expect(labelX('conveyor'), 53, reason: 'a rig, one level in');
@@ -85,8 +85,8 @@ void main() {
     final box = tester.getRect(drawer);
     double labelX(String t) => tester.getTopLeft(find.descendant(of: drawer, matching: find.text(t)).first).dx - box.left;
     // Origin 22 (16 + 6): 16 slot + 9 gap = 47; 14 a level.
-    expect(labelX('Rigs'), 47);
-    expect(labelX('Inbox'), 47);
+    expect(labelX('Teams'), 47);
+    expect(labelX('Needs you'), 47);
     expect(labelX('app'), 47);
     expect(labelX('Add project folder'), 47);
     const trailing = 44.0;
@@ -111,7 +111,7 @@ void main() {
     expect(tester.getCenter(more).dx - box.left, 252, reason: 'the 24 column\'s centre, as every trailing icon');
     await tester.tap(more);
     await tester.pumpAndSettle();
-    expect(find.text('Restore all stopped rigs…'), findsOneWidget);
-    expect(find.text('Edit host'), findsOneWidget);
+    expect(find.text('Restore all stopped teams…'), findsOneWidget);
+    expect(find.text('Edit computer'), findsOneWidget);
   });
 }

@@ -15,7 +15,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    await tester.tap(find.byTooltip('Rig options'));
+    await tester.tap(find.byTooltip('Team options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename label'));
     await tester.pumpAndSettle();

@@ -403,7 +403,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
           BorderedList(children: [
             for (final (icon, label, run) in widget.extraActions) DetailRow(label, null, icon: icon, onTap: () => _leave(run)),
             if (canQueue(s)) DetailRow('Add to queue…', null, icon: Icons.playlist_add, onTap: _addToQueue),
-            if (s.nodeId != null && s.rigId.isNotEmpty) DetailRow('Edit this seat in the spec', null, icon: Icons.edit_outlined, onTap: _editSpec),
+            if (s.nodeId != null && s.rigId.isNotEmpty) DetailRow('Edit in team file', null, icon: Icons.edit_outlined, onTap: _editSpec),
           ]),
         ],
         if (s.nodeId != null) ...[
@@ -413,7 +413,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               Expanded(child: _danger('Kill session…', Icons.dangerous_outlined, _kill)),
               const SizedBox(width: 8),
             ],
-            Expanded(child: _danger('Remove from rig…', Icons.delete_outline, _remove)),
+            Expanded(child: _danger('Remove from team…', Icons.delete_outline, _remove)),
           ]),
         ],
       ],
@@ -686,7 +686,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
       needsYouAlerts.answered(_s);
       return true;
     } catch (e) {
-      if (mounted) toast(context, 'Couldn\'t reach the seat: $e');
+      if (mounted) toast(context, 'Couldn\'t reach the agent: $e');
       return false;
     }
   }

@@ -44,7 +44,7 @@ void main() {
     await tester.tap(find.text('Agents'));
     await settle(tester);
     // The rig rows follow the flat list of agents.
-    await tester.scrollUntilVisible(find.textContaining('Rigs ·'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byType(Scrollable).first);
     await settle(tester);
     final home = conveyor(tester);
     expect(home, contains('shell 1'), reason: 'the subagent puts tests on shell');
@@ -82,7 +82,7 @@ void main() {
       await tester.tap(find.text(tab));
       await settle(tester);
       if (tab == 'Agents') {
-        await tester.scrollUntilVisible(find.textContaining('Rigs ·'), 200, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byType(Scrollable).first);
         await settle(tester);
       }
       expect(find.text('sub-pair').evaluate().isNotEmpty, onCard, reason: '$tab tab agrees with the Projects card');

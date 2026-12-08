@@ -183,7 +183,7 @@ Future<LooseAgent> startNewSession(Host host, NewSessionSpec spec) async {
     'no-claude' || 'no-codex' => 'Couldn\'t find $bin on ${host.name}. Nothing was started.',
     'no-folder' => 'The folder ${spec.cwd} doesn\'t exist on ${host.name}. Nothing was started.',
     'name-taken' => 'The tmux session ${spec.name} already exists. Pick another name.',
-    'start-failed' => 'tmux couldn\'t start the session. On the host, run: cd ${shQuote(spec.cwd)} && $bin',
+    'start-failed' => 'tmux couldn\'t start the session. On the computer, run: cd ${shQuote(spec.cwd)} && $bin',
     'exited' => '$bin quit right after starting. Open a shell in ${spec.cwd} and run $bin there to see why.',
     _ => 'The start gave no result. Check ${host.name} before trying again.',
   });

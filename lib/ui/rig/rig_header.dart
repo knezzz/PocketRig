@@ -55,7 +55,7 @@ class RigDetailsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _RigViewButton(
-      label: 'Rig details',
+      label: 'Team details',
       icon: Icons.info_outline,
       selected: selected,
       onPressed: () {

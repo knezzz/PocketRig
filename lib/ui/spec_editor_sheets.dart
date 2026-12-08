@@ -150,10 +150,10 @@ class _PolicySheetState extends State<_PolicySheet> {
       'auto': 'the runtime decides per call',
     };
     final options = [
-      (_PolicySheet.inherit, widget.rigLevel ? 'Runtime default' : 'Inherit the rig\'s policy', 'no policy set here'),
+      (_PolicySheet.inherit, widget.rigLevel ? 'Runtime default' : 'Inherit the team\'s policy', 'no policy set here'),
       for (final p in builtinPolicies) ('builtin:$p', p, notes[p]!),
       ('none', 'None', 'deliberately unset'),
-      ('custom', 'Custom policy file', 'a path beside the spec'),
+      ('custom', 'Custom policy file', 'a path beside the team file'),
     ];
     return Padding(
       padding: _sheetPadding(context),

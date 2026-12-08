@@ -38,14 +38,14 @@ void main() {
             ])))));
     await tester.pump();
     expect(find.text('Starting…'), findsOneWidget);
-    expect(find.text('Setting up the rig · 1 of 2 seats up · not ready yet'), findsOneWidget);
+    expect(find.text('Setting up the team · 1 of 2 agents up · not ready yet'), findsOneWidget);
     expect(find.text('not ready'), findsOneWidget);
     await tester.tap(find.textContaining('impl', findRichText: true).first);
     await tester.pump();
-    expect(opened, 0, reason: 'nothing to open until the seat is up');
+    expect(opened, 0, reason: 'nothing to open until the agent is up');
     await tester.tap(find.textContaining('lead', findRichText: true).first);
     await tester.pump();
-    expect(opened, 1, reason: 'a ready seat opens');
+    expect(opened, 1, reason: 'a ready agent opens');
   });
 
   testWidgets('the starting card is neutral (an ink badge, no accent) and its bar moves; with reduce-motion it is still', (tester) async {

@@ -56,7 +56,7 @@ void main() {
     expect(find.text('Needs you · 2'), findsOneWidget);
     // The count tiles use the one tally; a tap goes to Agents. Code lists the worktrees, with a jump.
     expect(find.text('Running'), findsOneWidget);
-    for (final t in ['rigs', 'agents', 'need you', 'working']) {
+    for (final t in ['teams', 'agents', 'need you', 'working']) {
       expect(find.bySemanticsLabel(RegExp('^\\d+ $t\$')), findsOneWidget, reason: t);
     }
     expect(find.text('All agents ›'), findsOneWidget);
@@ -68,7 +68,7 @@ void main() {
     expect(find.text('By worktree'), findsNothing);
     await _show(tester, find.text('Files'));
     expect(find.text('Files'), findsOneWidget);
-    expect(find.textContaining('Rig specs'), findsNothing);
+    expect(find.textContaining('Team files ·'), findsNothing);
     // The fixture's shell has no `gh`, so there is no pull request section to show.
     expect(find.textContaining('Pull requests'), findsNothing);
 
@@ -97,9 +97,9 @@ void main() {
     expect(find.descendant(of: find.byType(SeatLeaf), matching: appIcon(AppIconKind.rig)), findsNothing,
         reason: 'a seat on the Worktrees tab has no hub badge, as on the rig page and in the sidebar');
 
-    await _tab(tester, 'Specs');
-    await _show(tester, find.text('Rig specs · 3'));
-    expect(find.textContaining('rig folder'), findsNothing);
+    await _tab(tester, 'Team files');
+    await _show(tester, find.text('Team files · 3'));
+    expect(find.textContaining('team folder'), findsNothing);
     await _close(tester);
   });
 
@@ -142,7 +142,7 @@ void main() {
     await tester.tap(find.text('conveyor'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'the phone opens a running rig as its details');
+    expect(find.byType(RigScreen), findsOneWidget, reason: 'the phone opens a running team as its details');
     expect(find.byType(RigChatPager), findsNothing);
     expect(find.byType(TilesScreen), findsNothing);
     await _close(tester);
@@ -157,7 +157,7 @@ void main() {
     expect(leaves.first.seat.state, SeatState.needsYou, reason: 'needs you first');
     final order = [for (final l in leaves) l.seat.state.index];
     expect(order, [...order]..sort(), reason: 'then working, shell, idle, stopped');
-    expect(leaves.every((l) => l.flat), isTrue, reason: 'no rig nesting');
+    expect(leaves.every((l) => l.flat), isTrue, reason: 'no team nesting');
     for (final l in leaves.where((l) => l.seat.cwd != null)) {
       expect(l.tag, isNotNull, reason: '${l.seat.logicalId} carries its worktree');
     }
@@ -171,9 +171,9 @@ void main() {
             .dx
             .round()
     };
-    await _show(tester, find.textContaining('Rigs ·')); // the loose agents are the last rows above it
+    await _show(tester, find.textContaining('Teams ·')); // the loose agents are the last rows above it
     final looseRights = {
-      for (final e in find.textContaining('no rig').evaluate())
+      for (final e in find.textContaining('no team').evaluate())
         tester.getTopRight(find.descendant(of: find.ancestor(of: find.byWidget(e.widget), matching: find.byType(RowTile)).first, matching: find.text('main'))).dx.round()
     };
     expect(looseRights, isNotEmpty);
@@ -185,34 +185,34 @@ void main() {
       '"no rig", and no row has the hub badge', (tester) async {
     await _open(tester, loose: true);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('Rigs ·'));
+    await _show(tester, find.textContaining('Teams ·'));
     final robots = agentIcon(skipOffstage: false);
     expect(robots, findsAtLeastNWidgets(4));
     final xs = {for (final e in robots.evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dx.round()};
-    expect(xs.length, 1, reason: 'one x for every robot, rig and loose: $xs');
+    expect(xs.length, 1, reason: 'one x for every robot, team and loose: $xs');
     expect(find.descendant(of: find.byType(SeatLeaf), matching: appIcon(AppIconKind.rig)), findsNothing,
         reason: 'no rig badge on an agent row of the Agents page');
     final leaf = find.byType(SeatLeaf).first;
     final rig = tester.widget<SeatLeaf>(leaf).rigName;
     // The rig name ends the second line, muted, never beside the name and the worktree tag.
     final line = find.descendant(of: leaf, matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().endsWith(' · $rig')));
-    expect(line, findsOneWidget, reason: 'the rig name ends the second line');
+    expect(line, findsOneWidget, reason: 'the team name ends the second line');
     expect(find.descendant(of: leaf, matching: find.text('  $rig')), findsNothing, reason: 'not beside the name');
-    expect(find.textContaining('no rig'), findsWidgets);
+    expect(find.textContaining('no team'), findsWidgets);
     await _close(tester);
   });
 
   testWidgets('the rig ⋯ has Stop as a red button, and no Delete while it runs; Stop asks with the shared stop sheet', (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('Rigs ·'));
-    await tester.tap(find.byTooltip('Rig actions').first);
+    await _show(tester, find.textContaining('Teams ·'));
+    await tester.tap(find.byTooltip('Team actions').first);
     await tester.pumpAndSettle();
     expect(find.text('Snapshot'), findsOneWidget);
-    final b = tester.widget<OutlinedButton>(find.ancestor(of: find.text('Stop rig…'), matching: find.byWidgetPredicate((w) => w is OutlinedButton)));
+    final b = tester.widget<OutlinedButton>(find.ancestor(of: find.text('Stop team…'), matching: find.byWidgetPredicate((w) => w is OutlinedButton)));
     expect(b.style?.foregroundColor?.resolve({}), Tokens.light.kill);
-    expect(find.text('Delete rig…'), findsNothing);
-    await tester.tap(find.text('Stop rig…'));
+    expect(find.text('Delete team…'), findsNothing);
+    await tester.tap(find.text('Stop team…'));
     await tester.pumpAndSettle();
     expect(find.text('Stop conveyor?'), findsOneWidget);
     expect(find.text('Take a snapshot first'), findsOneWidget);
@@ -226,10 +226,10 @@ void main() {
       (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
-    await _show(tester, find.textContaining('Rigs ·'));
+    await _show(tester, find.textContaining('Teams ·'));
     await tester.longPress(find.text('conveyor').first);
     await tester.pumpAndSettle();
-    expect(find.text('Stop rig…'), findsOneWidget);
+    expect(find.text('Stop team…'), findsOneWidget);
     expect(find.text('Rename label'), findsOneWidget);
     await tester.tapAt(const Offset(200, 20)); // the scrim
     await tester.pumpAndSettle();
@@ -241,7 +241,7 @@ void main() {
     await mouse.up();
     await tester.pumpAndSettle();
     expect(find.text('Delete worktree…'), findsOneWidget);
-    expect(find.text('Start a rig here…'), findsOneWidget);
+    expect(find.text('Start a team here…'), findsOneWidget);
     await _close(tester);
   });
 
@@ -252,7 +252,7 @@ void main() {
     await tester.tap(find.byTooltip('Worktree actions').last);
     await tester.pumpAndSettle();
     expect(find.text('Delete worktree…'), findsOneWidget);
-    await tester.tap(find.text('Start a rig here…'));
+    await tester.tap(find.text('Start a team here…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('conveyor').last); // in the picker, over the rig row
     await tester.pumpAndSettle();
@@ -267,7 +267,7 @@ void main() {
     await _open(tester);
     await _tab(tester, 'Worktrees');
     final head = find.byTooltip('Worktree actions').first;
-    final rig = find.byTooltip('Rig actions').first;
+    final rig = find.byTooltip('Team actions').first;
     expect(tester.getRect(head).right, tester.getRect(rig).right);
     final rule = find.descendant(
         of: find.ancestor(of: head, matching: find.byType(InkWell)).first, matching: find.byType(Divider));
@@ -311,11 +311,11 @@ void main() {
     }
     expect(tester.getTopLeft(find.text('New agent')).dy, lessThan(tester.getTopLeft(find.text('Shell here')).dy),
         reason: 'New agent is the first row');
-    expect(find.text('Connect spec folder…'), findsOneWidget);
+    expect(find.text('Connect team file folder…'), findsOneWidget);
     expect(find.text('Unpin'), findsNothing, reason: 'app is not pinned');
     await tester.tapAt(const Offset(200, 60)); // dismiss
     await tester.pumpAndSettle();
-    await _tab(tester, 'Specs');
+    await _tab(tester, 'Team files');
     await _show(tester, find.textContaining('rigs/release'));
     expect(find.text('Open'), findsNothing, reason: 'no Open button: the whole row opens');
     final live = find.byWidgetPredicate((w) => w is Pill && w.text.startsWith('running as')).first;

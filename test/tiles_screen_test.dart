@@ -46,7 +46,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: given.rig, seats: given.seats, projectName: 'app'))));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(TerminalView), findsNWidgets(4), reason: 'all four seats on first open, before the seats poll');
+    expect(find.byType(TerminalView), findsNWidgets(4), reason: 'all four agents on first open, before the agents poll');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -106,33 +106,33 @@ void main() {
     expect(find.byType(TerminalView), findsNWidgets(n));
     expect(opened, n);
     final tilesState = tester.state(find.byType(TilesScreen));
-    final detailsButton = find.descendant(of: find.byType(TilesScreen), matching: find.text('Rig details'));
+    final detailsButton = find.descendant(of: find.byType(TilesScreen), matching: find.text('Team details'));
 
-    Color? ink(Finder f) => tester.widget<OutlinedButton>(find.descendant(of: f, matching: find.widgetWithText(OutlinedButton, 'Rig details'))).style?.foregroundColor?.resolve({});
+    Color? ink(Finder f) => tester.widget<OutlinedButton>(find.descendant(of: f, matching: find.widgetWithText(OutlinedButton, 'Team details'))).style?.foregroundColor?.resolve({});
     final accent = Tokens.light.accent;
-    expect(ink(find.byType(TilesScreen)), isNot(accent), reason: 'on the tiles Rig details looks normal');
+    expect(ink(find.byType(TilesScreen)), isNot(accent), reason: 'on the tiles Team details looks normal');
     await tester.tap(detailsButton);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'Rig details shows the page');
+    expect(find.byType(RigScreen), findsOneWidget, reason: 'Team details shows the page');
     expect(ink(find.byType(RigScreen)), accent, reason: 'while the page shows it is selected');
-    expect(find.text('Tiles'), findsNothing, reason: 'no Tiles button: Rig details toggles');
+    expect(find.text('Tiles'), findsNothing, reason: 'no Tiles button: Team details toggles');
     expect(find.byType(TilesScreen), findsNothing, reason: 'the tiles are hidden');
     expect(find.byType(TilesScreen, skipOffstage: false), findsOneWidget, reason: 'but still mounted');
     expect(opened, n, reason: 'no new connection while the page shows');
 
-    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Team details')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsOneWidget);
     expect(find.byType(RigScreen), findsNothing);
     expect(tester.state(find.byType(TilesScreen)), same(tilesState), reason: 'the same tiles, not rebuilt');
     expect(find.byType(TerminalView), findsNWidgets(n));
-    expect(opened, n, reason: 'back on the tiles: no reconnect, one client per seat');
-    expect(routes.count, before, reason: 'two screens, one route: Back leaves the rig from either');
+    expect(opened, n, reason: 'back on the tiles: no reconnect, one client per agent');
+    expect(routes.count, before, reason: 'two screens, one route: Back leaves the team from either');
 
     // An agent opened from the page: the tile's client is the only one (it enlarges).
-    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Team details')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tilesEnlarge('r-conveyor', 'lead'), isTrue, reason: 'the host takes it even while the page shows');
+    expect(tilesEnlarge('r-conveyor', 'lead'), isTrue, reason: 'the computer takes it even while the page shows');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsOneWidget, reason: 'the tiles come up');
     expect(find.byType(RigScreen), findsNothing);
@@ -177,10 +177,10 @@ void main() {
     final row = find.byType(AgentHeader);
     expect(row, findsOneWidget, reason: 'the enlarged tile\'s agent row');
     expect(find.descendant(of: row, matching: find.text('lead')), findsOneWidget);
-    expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the rig row above has the Back');
-    final rig0 = tester.getRect(find.byTooltip('Rig options'));
+    expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the team row above has the Back');
+    final rig0 = tester.getRect(find.byTooltip('Team options'));
     final agentMenu = tester.getRect(find.byTooltip('Actions for lead'));
-    expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the rig ⋯ above');
+    expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the team ⋯ above');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
     expect(tester.getRect(find.text('Terminal')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
@@ -217,22 +217,22 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Chat')));
     await settle();
     expect(find.byType(ChatScreen), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Team details')));
     await settle();
-    expect(find.byType(ChatScreen), findsNothing, reason: 'back to the host');
-    expect(find.byType(RigHost, skipOffstage: false), findsOneWidget, reason: 'not a second host');
+    expect(find.byType(ChatScreen), findsNothing, reason: 'back to the computer');
+    expect(find.byType(RigHost, skipOffstage: false), findsOneWidget, reason: 'not a second computer');
     expect(find.byType(RigScreen), findsOneWidget, reason: 'on its page');
     expect(find.byType(TilesScreen, skipOffstage: false), findsOneWidget);
-    expect(opened, n, reason: 'one client per seat');
+    expect(opened, n, reason: 'one client per agent');
 
     // The hidden tiles do not touch the sidebar's selection: it stays on the rig page, poll after poll.
     final shown = panelShows.value;
     await tester.pump(const Duration(seconds: 12));
     expect(panelShows.value, shown, reason: 'the hidden enlarged tile did not take the selection back');
-    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Rig details')));
+    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Team details')));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
-    expect(opened, n, reason: 'still one client per seat after the whole round trip');
+    expect(opened, n, reason: 'still one client per agent after the whole round trip');
 
     // A chat over the host with another page between: Terminal still enlarges the tile, with nothing opened.
     tester.state<NavigatorState>(find.byType(Navigator).last).push(
@@ -295,14 +295,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
     final tab = find.descendant(of: find.byType(SeatSwitcher), matching: find.text('impl'));
-    expect(tab, findsOneWidget, reason: 'the rig\'s agents are tabs');
+    expect(tab, findsOneWidget, reason: 'the team\'s agents are tabs');
     await tester.tap(tab);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TerminalScreen), findsNothing, reason: 'no bare terminal screen');
-    expect(find.byType(RigHost), findsOneWidget, reason: 'the rig\'s host');
-    expect(find.byTooltip('Rig options'), findsOneWidget, reason: 'with the rig row');
+    expect(find.byType(RigHost), findsOneWidget, reason: 'the team\'s computer');
+    expect(find.byTooltip('Team options'), findsOneWidget, reason: 'with the team row');
     expect(find.byType(AgentHeader), findsOneWidget, reason: 'and impl\'s agent row: its tile is enlarged');
     expect(find.descendant(of: find.byType(AgentHeader), matching: find.text('impl')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -361,7 +361,7 @@ void main() {
     expect(cols(resizes.last), greaterThan(small), reason: 'the enlarged tile reflows the window to its size, less the dock');
     expect(find.byType(AgentPanelDock), findsOneWidget, reason: 'the enlarged tile has the full terminal\'s panels');
     expect(find.byType(AgentInfoButton), findsOneWidget);
-    expect(find.textContaining('app › '), findsOneWidget, reason: 'enlarged, the project and rig stay in sight (the agent row\'s line)');
+    expect(find.textContaining('app › '), findsOneWidget, reason: 'enlarged, the project and team stay in sight (the agent row\'s line)');
     await tester.pump(const Duration(milliseconds: 400));
     await doubleClick();
     expect(find.byType(TerminalView), findsNWidgets(n));
@@ -382,7 +382,7 @@ void main() {
     addTearDown(() => isDesktop = false);
     expect(rigHome(r, 'app'), isA<RigHost>());
     isDesktop = false;
-    expect(rigHome(r, 'app'), isA<RigScreen>(), reason: 'a plain rig tap on the phone: its details');
+    expect(rigHome(r, 'app'), isA<RigScreen>(), reason: 'a plain team tap on the phone: its details');
     final lead = seats.firstWhere((s) => s.isClaude && TilesScreen.tiled(s));
     final chat = rigHome(r, 'app', enlarge: lead.logicalId);
     expect(chat, isA<ChatScreen>(), reason: 'an agent: its chat');

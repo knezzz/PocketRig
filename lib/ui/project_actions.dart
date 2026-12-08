@@ -44,8 +44,8 @@ ActionRows projectActionRows(BuildContext context, String path,
     if (host != null)
       (
         Icons.rocket_launch_outlined,
-        'Start rig…',
-        'From this project\'s specs',
+        'Start team…',
+        'From this project\'s team files',
         () => startRigInProject(context, host, path, projectNameOf(path),
             push: (screen) => detailNavigator(context).push(MaterialPageRoute(builder: (_) => screen)))
       ),
@@ -60,7 +60,7 @@ ActionRows projectActionRows(BuildContext context, String path,
     (Icons.open_in_new_outlined, 'Open on GitHub', null, () => openOnGitHub(context, path)),
     (
       Icons.create_new_folder_outlined,
-      specFolder == null ? 'Connect spec folder…' : 'Change spec folder…',
+      specFolder == null ? 'Connect team file folder…' : 'Change team file folder…',
       specFolder ?? 'Another folder with rig.yaml files',
       () => connectSpecFolder(context, path, onChanged)
     ),
@@ -165,7 +165,7 @@ Future<void> connectSpecFolder(BuildContext context, String path, [VoidCallback?
   if (host == null) return;
   final answer = await inputSheet(
     context,
-    title: 'Connect a rig folder',
+    title: 'Connect a team file folder',
     initial: host.specFolders[path] ?? '',
     hint: '~/.openrig/specs',
     helper: 'A folder on ${host.name} with rig.yaml files',

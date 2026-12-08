@@ -30,9 +30,9 @@ void main() {
     final host = store.hosts.first;
     await fleet.feedFor(host).refresh();
     final rows = hostActionRows(host).items;
-    expect(rows.map((r) => r.$2), contains('Restore all stopped rigs…'));
+    expect(rows.map((r) => r.$2), contains('Restore all stopped teams…'));
     expect(rows.firstWhere((r) => r.$2.startsWith('Restore all')).$3, '1 stopped on ${host.name}');
     final empty = Host(id: 'e', name: 'e', address: 'a', sshUser: 'u');
-    expect(hostActionRows(empty).items.map((r) => r.$2), isNot(contains('Restore all stopped rigs…')));
+    expect(hostActionRows(empty).items.map((r) => r.$2), isNot(contains('Restore all stopped teams…')));
   });
 }

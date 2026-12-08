@@ -184,7 +184,7 @@ class CoreAppNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final noPerson = app.state == CoreAppState.noPerson;
-    final text = noPerson ? 'Answering questions here needs a person on this host' : 'Questions can\'t be answered here: ${app.reason}';
+    final text = noPerson ? 'Answering questions here needs a person on this computer' : 'Questions can\'t be answered here: ${app.reason}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

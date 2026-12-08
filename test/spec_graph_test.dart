@@ -63,18 +63,18 @@ pods:
     await tester.pumpAndSettle();
     expect(find.text('Ship the marketing site · rigs/web.yaml · v3'), findsOneWidget);
     expect(find.text('● Valid'), findsNothing, reason: 'the validity line shows only when invalid');
-    expect(find.text('Seats · 3 in 2 pods'), findsOneWidget);
+    expect(find.text('Agents · 3 in 2 pods'), findsOneWidget);
     expect(find.text('lead'), findsOneWidget);
     expect(find.text('Coordinates the work'), findsOneWidget);
     final edge = find.textContaining('dev.builder  delegates_to →  dev.reviewer', findRichText: true);
     await tester.scrollUntilVisible(edge, 200, scrollable: find.byType(Scrollable).last);
     expect(edge, findsOneWidget);
-    expect(find.text('Start rig…'), findsNothing, reason: 'the menu item says Start rig…; the bar says Start rig');
-    expect(find.widgetWithText(FilledButton, 'Start rig'), findsOneWidget);
-    await tester.tap(find.byTooltip('Spec options'));
+    expect(find.text('Start team…'), findsNothing, reason: 'the menu item says Start team…; the bar says Start team');
+    expect(find.widgetWithText(FilledButton, 'Start team'), findsOneWidget);
+    await tester.tap(find.byTooltip('Team file options'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit spec'), findsOneWidget);
-    expect(find.text('Start rig…'), findsOneWidget);
+    expect(find.text('Edit team file'), findsOneWidget);
+    expect(find.text('Start team…'), findsOneWidget);
   });
 
   testWidgets('the summary: runtime icons not CC/CX tiles, a pod named once, the agent path behind a tap', (tester) async {

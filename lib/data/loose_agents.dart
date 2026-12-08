@@ -281,14 +281,14 @@ Future<({String name, bool tabLeftBehind})> restartInTmux(Host host,
   if (out.contains('pocketrig-restart-ok')) return (name: name, tabLeftBehind: out.contains('attach-failed'));
   final why = RegExp(r'pocketrig-restart-error (\S+)').firstMatch(out)?.group(1);
   throw OpenRigException(switch (why) {
-    'no-tmux' => 'tmux isn\'t installed on this host. Nothing was stopped.',
-    'no-claude' => 'Couldn\'t find claude on this host. Nothing was stopped.',
+    'no-tmux' => 'tmux isn\'t installed on this computer. Nothing was stopped.',
+    'no-claude' => 'Couldn\'t find claude on this computer. Nothing was stopped.',
     'no-folder' => 'The agent\'s folder is gone. Nothing was stopped.',
     'name-taken' => 'The tmux session $name already exists. Nothing was stopped.',
     'not-found' => 'Couldn\'t find this session\'s process. Nothing was stopped.',
     'not-claude' => 'The process on record isn\'t Claude any more. Nothing was stopped.',
     'still-running' => 'The agent didn\'t stop, so it was left running in its terminal tab.',
-    'start-failed' => 'The agent stopped, but tmux didn\'t start. On the host, run: '
+    'start-failed' => 'The agent stopped, but tmux didn\'t start. On the computer, run: '
         'cd ${shQuote(cwd)} && claude --resume $sessionId',
     _ => 'The restart gave no result. Check the agent at the Mac before retrying.',
   });
@@ -406,7 +406,7 @@ Future<void> killAgent(Host host, LooseAgent a) async {
   if (out.contains('pocketrig-kill-ok')) return;
   final why = RegExp(r'pocketrig-kill-error (\S+)').firstMatch(out)?.group(1);
   throw OpenRigException(switch (why) {
-    'no-tmux' => 'Couldn\'t find tmux on this host. Nothing was killed.',
+    'no-tmux' => 'Couldn\'t find tmux on this computer. Nothing was killed.',
     'not-found' => 'Couldn\'t find this session\'s process. Nothing was killed. If it\'s still running, stop it at the Mac.',
     'not-claude' => 'The process on record isn\'t Claude any more. Nothing was killed.',
     'pane-moved' => 'Its tmux pane has changed. Nothing was killed. Rescan and try again.',

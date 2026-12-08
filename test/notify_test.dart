@@ -214,7 +214,7 @@ void main() {
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Allow once'), findsNothing);
     expect(find.text('+1 more waiting'), findsOneWidget);
-    expect(find.text('Inbox'), findsOneWidget);
+    expect(find.text('Needs you'), findsOneWidget);
   });
 
   testWidgets('swiping the banner up snoozes it', (tester) async {

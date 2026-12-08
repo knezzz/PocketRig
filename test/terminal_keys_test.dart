@@ -76,7 +76,7 @@ void main() {
     addTearDown(() => isDesktop = false);
     final a = LooseAgent(id: 't', tmuxSession: 't', claudeSessionId: 's', runtime: 'claude-code');
     await tester.pumpWidget(
-        MaterialApp(home: phone(store, ChatScreen(rigName: 'no rig', seat: a.toSeat(), loose: a, rigs: const []))));
+        MaterialApp(home: phone(store, ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: const []))));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.widget<TerminalScreen>(find.byType(TerminalScreen)).loose, same(a));
     await tester.pumpWidget(const SizedBox());
@@ -116,10 +116,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: phone(store, TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'impl'))))));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byTooltip('Seat options'));
+    await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     expect(find.text('Reconnect'), findsOneWidget);
-    expect(find.text('Remove from rig…'), findsOneWidget, reason: 'the same sheet the chat opens');
+    expect(find.text('Remove from team…'), findsOneWidget, reason: 'the same sheet the chat opens');
     expect(find.widgetWithText(OutlinedButton, 'Terminal'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -245,13 +245,13 @@ void main() {
     expect(find.text('lead'), findsWidgets);
     expect(find.text('app › conveyor'), findsOneWidget, reason: 'the path only: the switch already says terminal');
     expect(find.text('Chat'), findsOneWidget, reason: 'the Terminal | Chat switch');
-    expect(find.byTooltip('Seat options'), findsOneWidget);
+    expect(find.byTooltip('Agent options'), findsOneWidget);
     expect(find.byType(PermissionCard), findsNothing, reason: 'answers are in chat, the Inbox and the banner');
     expect(find.byType(AnswerBar), findsNothing);
     expect(find.text('Prompt detected'), findsNothing);
     expect(find.text('Replay prompt'), findsNothing);
 
-    await tester.tap(find.byTooltip('Seat options'));
+    await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
     expect(find.text('Open as chat'), findsOneWidget, reason: 'the agent list, as in the chat and on a tile');
     expect(find.text('Open as terminal'), findsNothing, reason: 'it is the terminal already');

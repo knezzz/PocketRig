@@ -47,7 +47,7 @@ class _JobsSheet extends StatelessWidget {
         children: [
           Text('Running processes', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('What $session started on the host. Updates every 3 seconds.', style: TextStyle(fontSize: kText, color: k.muted)),
+          Text('What $session started on the computer. Updates every 3 seconds.', style: TextStyle(fontSize: kText, color: k.muted)),
           const SizedBox(height: 12),
           JobsList(session: session, jobs: jobs, onChanged: onChanged),
         ],

@@ -129,7 +129,7 @@ class ChatScreen extends StatelessWidget {
           !isSubagentLog(seat.transcriptPath)
       ? TerminalScreen(target: SeatTarget(rigName, seat), loose: loose, rigs: rigs)
       : seat.rigId.isNotEmpty &&
-          rigName != 'no rig' &&
+          rigName != 'no team' &&
           loose == null &&
           pendingMessage == null &&
           !waitForLog &&
@@ -745,7 +745,7 @@ class _ChatPageState extends State<ChatPage> {
     final worktree = worktreeName(cwd);
     final where = [
       if (project != null) project,
-      if (widget.rigName != 'no rig' || project == null) widget.rigName,
+      if (widget.rigName != 'no team' || project == null) widget.rigName,
     ].join(' › ');
     final subtitle = [
       where,

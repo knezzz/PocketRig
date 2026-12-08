@@ -18,9 +18,9 @@ List<GraphNodeIn> graphInput(List<Seat> seats, RigTopology? topo) {
   final byId = {for (final s in seats) s.nodeId ?? s.logicalId: s};
   return [
     if (topo != null && topo.nodes.isNotEmpty)
-      for (final n in topo.nodes) GraphNodeIn(n.id, n.logicalId, byId[n.id]?.podLabel ?? n.podId ?? 'seats')
+      for (final n in topo.nodes) GraphNodeIn(n.id, n.logicalId, byId[n.id]?.podLabel ?? n.podId ?? 'agents')
     else
-      for (final s in seats) GraphNodeIn(s.nodeId ?? s.logicalId, s.logicalId, s.podLabel ?? 'seats'),
+      for (final s in seats) GraphNodeIn(s.nodeId ?? s.logicalId, s.logicalId, s.podLabel ?? 'agents'),
   ];
 }
 
@@ -253,7 +253,7 @@ class SeatNode extends StatelessWidget {
           '${ctx != null ? ', context ${ctx.round()} percent used' : ''}',
       onTap: onTap,
       onLongPress: onLongPress,
-      onLongPressHint: 'seat actions',
+      onLongPressHint: 'agent actions',
       excludeSemantics: true,
       child: Material(
         color: statusTint(k, shape, k.surface),

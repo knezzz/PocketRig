@@ -12,8 +12,8 @@ void main() {
     await tester.pumpWidget(PocketRigApp(store: store, deepLinks: false));
     await tester.pump();
 
-    expect(find.text('Connect your first host'), findsOneWidget);
-    expect(find.text('Add host by hand'), findsOneWidget);
+    expect(find.text('Connect your first computer'), findsOneWidget);
+    expect(find.text('Add computer by hand'), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsOneWidget, reason: 'the drawer opens from the header');
   });
 }

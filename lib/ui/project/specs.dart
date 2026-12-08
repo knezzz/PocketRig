@@ -67,12 +67,12 @@ Future<void> startRigInProject(BuildContext context, Host host, String projectPa
   try {
     (worktrees, groups, failed) = await readForStart(host, projectPath);
   } catch (e) {
-    if (context.mounted) toast(context, 'Couldn\'t list specs over SSH: $e', kind: ToastKind.problem);
+    if (context.mounted) toast(context, 'Couldn\'t list team files over SSH: $e', kind: ToastKind.problem);
     return;
   }
   if (!context.mounted) return;
   if (!groups.any((c) => c.any((s) => s.summary.error == null))) {
-    toast(context, failed != null ? 'Couldn\'t list specs over SSH: $failed' : 'No rig specs in this project.',
+    toast(context, failed != null ? 'Couldn\'t list team files over SSH: $failed' : 'No team files in this project.',
         kind: ToastKind.info);
     return;
   }

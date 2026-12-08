@@ -102,6 +102,7 @@ class AgentHeader extends StatelessWidget {
             const SizedBox(width: 8),
             StatusShape(Status.of(s.state), size: 14),
           ]);
+    final hasBack = showBack && pageHasBack(context);
     return Material(
       color: k.ground,
       child: Stack(children: [
@@ -115,7 +116,7 @@ class AgentHeader extends StatelessWidget {
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
               return Row(children: [
-                if (showBack && pageHasBack(context))
+                if (hasBack)
                   IconButton(
                     tooltip: 'Back',
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -168,9 +169,19 @@ class AgentHeader extends StatelessWidget {
             if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
             if (gitLine != null || (s != null && !isDesktop && pct != null))
               Padding(
-                // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo.
+                // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo (8 inside its slot).
                 padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
                 child: Row(children: [
+                  // The logo sits after Back: the same button, unseen and flat, keeps the line under it.
+                  if (isDesktop && tabs == null && hasBack)
+                    const SizedBox(
+                        height: 0,
+                        child: Visibility(
+                            visible: false,
+                            maintainSize: true,
+                            maintainAnimation: true,
+                            maintainState: true,
+                            child: IconButton(onPressed: null, icon: Icon(Icons.chevron_left, size: 26)))),
                   if (gitLine != null) Expanded(child: gitLine!),
                   if (s != null && !isDesktop && pct != null) ...[
                     if (gitLine != null) ...[const SizedBox(width: 8), SizedBox(width: 32, child: ContextBar(pct, height: 4))]

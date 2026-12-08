@@ -82,7 +82,7 @@ const side=on=>`<div class="side">
 <div class="row" style="padding:0 0 10px"><span class="btn grow">New agent or team</span></div>
 <div class="field" style="height:30px;padding:4px 10px">Search <span style="float:right">⌘K</span></div>
 <div class="nav ${on==='needs'?'on':''}" style="margin-top:10px"><b class="grow">Needs you</b><span class="badge">3</span></div>
-<div class="proj row"><span class="grow">shop-web</span><span class="dim" style="font-weight:400">studio-mac</span></div>
+<div class="proj row" style="${on==='project'?'background:var(--sel);border-radius:7px;margin-top:8px;padding:6px 8px':''}"><span class="grow">shop-web</span><span class="dim" style="font-weight:400">studio-mac</span></div>
 <div class="team"><span>Checkout team</span><span>›</span></div>
 ${nav('wait','lead',on)}${nav('work','builder',on)}${nav('wait','tester',on)}${nav('idle','reviewer',on)}
 <div class="proj row"><span class="grow">mobile-app</span><span class="dim" style="font-weight:400">studio-mac</span></div>
@@ -93,7 +93,7 @@ ${nav('wait','Claude, fix broken links',on)}
 <div class="grow"></div>
 <div class="nav dim"><span class="grow">Claude usage, 5 hours</span>71%</div>
 <div class="nav dim"><span class="grow">3 computers, 1 offline</span></div>
-<div class="nav dim"><span class="grow">Settings</span></div></div>`;
+<div class="nav ${on==='settings'?'on':'dim'}"><span class="grow">Settings</span></div></div>`;
 
 const permission=(who,where,cmd,big,inside)=>`<div class="ask">
 <div class="askh row"><span class="grow"><b>${who} wants to run a command</b><br><span class="dim">${where}</span></span><span class="tw">2 min</span></div>
@@ -107,7 +107,34 @@ const question=(big)=>`<div class="ask">
 <div class="field">Or type your own answer</div></div></div>`;
 
 const computers=`<div><h2>Computer</h2><div class="row" style="margin-top:5px;flex-wrap:wrap"><span class="btn pick">studio-mac</span><span class="btn">build-box</span><span class="btn off">old-laptop, offline</span></div></div>`;
+const row=(title,sub,right='',m='')=>`<div class="li">${m?mark(m):''}<span class="grow"><b>${title}</b><br><span class="dim">${sub}</span></span>${right}</div>`;
+const seg=(on,...x)=>`<span class="seg">${x.map(v=>`<span class="${v===on?'on':''}">${v}</span>`).join('')}</span>`;
+const link=t=>`<span class="link">${t}</span>`;
+const setRow=(name,control)=>`<div class="li" style="min-height:52px"><span class="grow">${name}</span>${control}</div>`;
 const M={
+m_project:()=>side('project')+`<div class="main"><div class="top"><div class="grow"><h2>shop-web</h2><div class="dim"><span class="mono">~/code/shop-web</span> on studio-mac</div></div><span class="btn">New here</span><span class="btn">More</span></div>
+<div class="body" style="display:flex;gap:24px">
+<div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>Teams and agents</h2><div class="list">
+${row('Checkout team','4 agents, 2 need you',link('Open'),'wait')}${row('Payments spike team','Stopped yesterday',link('Start again'),'stop')}</div>
+<div class="row" style="margin-top:8px"><h2 class="grow">Terminals</h2>${link('New terminal')}</div><div class="list">${row('dev server','Running npm run dev',link('Open'))}</div>
+<h2 style="margin-top:8px">Team files</h2><div class="list">${row('Checkout team','4 agents, running now',link('View'))}${row('Release team','2 agents, not running',link('Start'))}</div></div>
+<div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Branches</h2>${link('New branch')}</div><div class="list">
+${row('<span class="mono">feat/409-retry</span>','3 changed files, 2 commits to push, checks 2 of 3',link('Hide'))}
+<div class="li" style="flex-direction:column;align-items:stretch;background:var(--side)"><div class="row"><span class="grow mono">router.ts</span><span class="tg">+18</span><span class="tb">−4</span></div><div class="row"><span class="grow mono">router.test.ts</span><span class="tg">+31</span></div><div class="row"><span class="grow mono">retry-design.md</span><span class="tg">+12</span></div>
+<div class="row" style="margin-top:6px"><span class="btn">New agent here</span><span class="btn">Open terminal</span><span class="grow"></span>${link('Pull request #42')}</div></div>
+${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
+<h2 style="margin-top:8px">Recent pull requests</h2><div class="list">${row('#42 Retry payment on 409','2 of 3 checks passed',link('Open'))}${row('#41 Refund form','Merged',link('Open'))}</div>
+<h2 style="margin-top:8px">Files</h2><div class="list">${row('Browse the folder','3 files changed and not committed',link('Open'))}</div></div></div></div>`,
+
+m_settings:()=>side('settings')+`<div class="main"><div class="top"><h1 class="grow">Settings</h1></div>
+<div class="body" style="display:flex;gap:24px">
+<div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Computers</h2>${link('Add computer')}</div><div class="list">
+${row('studio-mac','Connected, this Mac',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago','<span class="btn">Retry</span>'+link('Edit'))}</div>
+<span class="dim">Notifications, SSH key and tools are set for each computer, under Edit.</span>
+<h2 style="margin-top:12px">Usage</h2><div class="list">${row('Claude, 5 hours','Resets in 2 h','71%')}${row('Claude, week','Resets Monday','34%')}</div></div>
+<div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>This app</h2><div class="list">
+${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',seg('System','System','Light','Dark'))}${setRow('Saved chats, 12 MB of 200 MB',link('Clear'))}</div>
+<h2 style="margin-top:12px">Advanced</h2><div class="list">${setRow('Debug overlay',seg('Off','Off','On'))}</div></div></div></div>`,
 m_needs:()=>side('needs')+`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
 <div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
 ${permission('lead','shop-web, Checkout team','npm run test:integration')}${question()}
@@ -169,6 +196,16 @@ const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bo
 <div style="padding:0 16px 10px"><span class="seg">${['Chat','Terminal','Changes'].map(x=>`<span class="${x===on?'on':''}">${x}</span>`).join('')}</span></div>`;
 
 const P={
+p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>shop-web</h2><div class="dim" style="font-size:13px">studio-mac</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb" style="gap:10px">
+<h2>Teams and agents</h2><div class="list">${row('Checkout team','4 agents, 2 need you',link('Open'),'wait')}${row('Payments spike team','Stopped yesterday',link('Start again'),'stop')}</div>
+<h2>Branches</h2><div class="list">${row('<span class="mono">feat/409-retry</span>','3 changed files, checks 2 of 3',link('Show'))}${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
+<h2>Team files</h2><div class="list">${row('Release team','2 agents, not running',link('Start'))}</div>
+<h2>More in this project</h2><div class="list">${row('Files','3 not committed',link('Open'))}${row('Terminals','1 running',link('Open'))}</div></div>`,
+p_settings:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Settings</h1></div><div class="pb" style="gap:10px">
+<div class="row"><h2 class="grow">Computers</h2>${link('Add')}</div><div class="list">${row('studio-mac','Connected',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago',link('Retry'))}</div>
+<h2>Agents open on</h2>${seg('Chat','Chat','Terminal')}
+<h2>Appearance</h2>${seg('System','System','Light','Dark')}
+<div class="list">${row('Usage','Claude 71% of 5 hours',link('Open'))}${row('Saved chats','12 MB of 200 MB',link('Clear'))}${row('Advanced','Debug tools',link('Open'))}</div></div>${tabs('set')}`,
 p_new:()=>`<div class="status"></div><div class="ph"><h1 class="grow">New</h1><span class="btn" style="border:0;background:none">Cancel</span></div><div class="pb" style="gap:16px">
 <span class="seg"><span class="on">One agent</span><span>A team</span><span>Terminal only</span></span>
 ${computers}

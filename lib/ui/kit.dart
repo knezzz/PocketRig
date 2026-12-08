@@ -167,6 +167,7 @@ class PageHeader extends StatelessWidget {
     this.actions = const [],
     this.bottom,
     this.titleIcon,
+    this.beside,
     this.large = false,
     this.compact = false,
     this.dense = false,
@@ -187,6 +188,9 @@ class PageHeader extends StatelessWidget {
 
   /// Before the title (the rig page's rig icon).
   final Widget? titleIcon;
+
+  /// Right after the title, on its row (Settings › Plugins' host switcher on a wide window). The title is then short.
+  final Widget? beside;
   final bool large;
 
   /// 16 px title (chat and terminal, where the bar carries more).
@@ -268,8 +272,8 @@ class PageHeader extends StatelessWidget {
                     onPressed: back ?? () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.chevron_left, size: 26),
                   ),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                _titleSlot(
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Semantics(
                       header: true,
                       child: Column(
@@ -294,6 +298,7 @@ class PageHeader extends StatelessWidget {
                     if (subtitle != null) subtitle!,
                   ]),
                 ),
+                if (beside != null) ...[const SizedBox(width: 24), Expanded(child: Align(alignment: Alignment.centerLeft, child: beside))],
                 if (actions.isNotEmpty) const SizedBox(width: 8),
                 for (final (i, a) in actions.indexed)
                   // An icon button's glyph sits 12 inside its 48 tap box: the last one is moved out so the glyph, not the box, ends on the gutter.
@@ -310,6 +315,9 @@ class PageHeader extends StatelessWidget {
       ),
     );
   }
+
+  /// The title takes the row's free width, or only its own when [beside] follows it.
+  Widget _titleSlot(Widget title) => beside == null ? Expanded(child: title) : title;
 
   /// [child] across the header, or on a wide window with [inColumn] centred in a [pageColumnWidth] column.
   Widget _headerColumn(bool wide, Widget child) => wide

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
+import '../data/host_store.dart' show isDesktop;
 import 'theme.dart';
 
 /// Plain text tabs on a hairline, the selected one in ink with an underline: the rig page's views and the agent
@@ -14,6 +16,7 @@ class TabStrip<T> extends StatefulWidget {
     this.semanticLabel,
     this.flush = false,
     this.hairline = true,
+    this.reorder,
   });
 
   final List<T> values;
@@ -27,6 +30,10 @@ class TabStrip<T> extends StatefulWidget {
 
   /// False under a [PageHeader.endsWithTabs]: the header's border is the line.
   final bool hairline;
+
+  /// The last [count] tabs can be moved among themselves: dragged with a mouse, long-pressed and dragged with a finger.
+  /// [move] gets both places counted from the first of them.
+  final ({int count, void Function(int from, int to) move})? reorder;
 
   static const height = 40.0;
 
@@ -122,13 +129,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
               child: NotificationListener<ScrollNotification>(
                 onNotification: (n) => _edges(n.metrics),
                 child: ListView(controller: _scroll, scrollDirection: Axis.horizontal, children: [
-                  for (var i = 0; i < widget.values.length; i++)
-                    KeyedSubtree(
-                      key: _keys[i],
-                      child: _tab(context, k, widget.labels[i], widget.values[i] == widget.selected,
-                          () => widget.onChanged(widget.values[i]),
-                          flush: widget.flush && i == 0),
-                    ),
+                  for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
                 ]),
               ),
             ),
@@ -140,7 +141,41 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     );
   }
 
-  Widget _tab(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, {bool flush = false}) => Semantics(
+  /// Tab [i], with its drag and drop when it is one that moves.
+  Widget _place(BuildContext context, Tokens k, int i) {
+    final label = widget.labels[i];
+    void tap() => widget.onChanged(widget.values[i]);
+    final r = widget.reorder;
+    final at = r == null ? -1 : i - (widget.values.length - r.count);
+    if (r == null || r.count < 2 || at < 0) return _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0);
+    final tab = _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, actions: {
+      if (at > 0) const CustomSemanticsAction(label: 'Move earlier'): () => r.move(at, at - 1),
+      if (at < r.count - 1) const CustomSemanticsAction(label: 'Move later'): () => r.move(at, at + 1),
+    });
+    final data = (strip: this, at: at);
+    final feedback = Material(
+      color: k.fill,
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Text(label, style: TextStyle(fontSize: 13, color: k.ink))),
+    );
+    final faded = Opacity(opacity: 0.4, child: tab);
+    return DragTarget<({State strip, int at})>(
+      onWillAcceptWithDetails: (d) => d.data.strip == this,
+      // A mouse click that slipped a pixel or two is a drag onto itself: it still opens the tab.
+      onAcceptWithDetails: (d) => d.data.at == at ? tap() : r.move(d.data.at, at),
+      builder: (context, over, _) => ColoredBox(
+        color: over.any((d) => d != null && d.at != at) ? k.fill : Colors.transparent,
+        child: isDesktop
+            ? Draggable(data: data, feedback: feedback, childWhenDragging: faded, child: tab)
+            : LongPressDraggable(data: data, feedback: feedback, childWhenDragging: faded, child: tab),
+      ),
+    );
+  }
+
+  Widget _tab(BuildContext context, Tokens k, String label, bool on, VoidCallback tap,
+          {bool flush = false, Map<CustomSemanticsAction, VoidCallback>? actions}) =>
+      Semantics(
+        label: actions == null ? null : label,
+        customSemanticsActions: actions,
         selected: on,
         button: true,
         inMutuallyExclusiveGroup: true,

@@ -1,13 +1,19 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
+import 'package:pocket_rig/ui/kit.dart' show RowTile;
+import 'package:pocket_rig/ui/plugin_tab.dart' show pluginReorder;
 import 'package:pocket_rig/ui/plugins_screen.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
 
@@ -86,8 +92,10 @@ void main() {
   testWidgets('lists the host\'s plugins; a broken one says why and has no switch; off hides its tabs and is kept', (tester) async {
     final store = await open(tester);
     expect(find.text('Alpha'), findsWidgets, reason: 'its row, and its tab in the order list');
-    expect(find.text('Alpha does things.'), findsOneWidget);
-    expect(find.textContaining('Unusable: plugin.json is not valid JSON'), findsOneWidget);
+    expect(find.text('Rig tab'), findsNWidgets(2), reason: 'a row says where the plugin shows, in plain words');
+    expect(find.text('UNUSABLE'), findsOneWidget);
+    expect(find.text('plugin.json is not valid JSON'), findsOneWidget);
+    expect(find.text('ON ${store.active!.name.toUpperCase()} · 3'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2), reason: 'a switch for each usable plugin only');
     expect(tester.getRect(find.byTooltip('Look again on ${store.active!.name}')).height, lessThanOrEqualTo(44), reason: 'the refresh button sits in the slot the spinner uses');
     expect(find.byType(ListTile), findsNothing, reason: 'rows are RowTiles');
@@ -95,35 +103,65 @@ void main() {
     final host = store.active!;
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['alpha/t', 'beta/t']);
     await tester.tap(find.byType(Switch).first);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete plugin…'), findsNothing, reason: 'the switch only switches');
+    expect(find.text('Rig tab · off'), findsOneWidget);
     expect(host.pluginsOff, {'alpha'});
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['beta/t']);
     expect(store.all.first.toJson()['pluginsOff'], ['alpha'], reason: 'saved with the host');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('dragging a tab saves the order for that screen, and the screens read it', (tester) async {
+  testWidgets('a screen\'s tab bar: a long press and drag moves a plugin tab and keeps the order for that screen', (tester) async {
     final store = await open(tester);
     final host = store.active!;
-    expect(find.text('Tab order on the rig screen'.toUpperCase()), findsOneWidget);
-    final list = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-    list.onReorderItem!(0, 1); // Alpha's tab dragged below Beta's
-    await tester.pump();
+    expect(find.textContaining('TAB ORDER'), findsNothing, reason: 'the order is no longer set here');
+    await tester.pumpWidget(AppScope(
+      store: store,
+      child: MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: pluginStore,
+            builder: (context, _) {
+              final plugins = pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host));
+              return TabStrip<String>(
+                values: ['agents', for (final p in plugins) p.key],
+                labels: ['Agents', for (final p in plugins) p.title],
+                selected: 'agents',
+                onChanged: (_) {},
+                reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
+              );
+            },
+          ),
+        ),
+      ),
+    ));
+    Future<void> drag(String from, String to) async {
+      final g = await tester.startGesture(tester.getCenter(find.text(from)));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await g.moveTo(tester.getCenter(find.text(to)));
+      await tester.pump();
+      await g.up();
+      await tester.pumpAndSettle();
+    }
+
+    await drag('Beta tab', 'Agents');
+    expect(host.pluginOrder, isEmpty, reason: 'built-in tabs stay first');
+    await drag('Beta tab', 'Alpha tab');
     expect(host.pluginOrder['rig'], ['beta/t', 'alpha/t']);
-    expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['beta/t', 'alpha/t']);
     expect(host.pluginOrder.containsKey('agent'), isFalse, reason: 'the order is per screen');
+    expect(tester.getCenter(find.text('Beta tab')).dx, lessThan(tester.getCenter(find.text('Alpha tab')).dx));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('catalog: lists the built-in plugins, installs one onto the host, and looks again', (tester) async {
+  testWidgets('available in the app: the built-in plugins not on the host are listed, and Install copies one there', (tester) async {
     await open(tester, catalog: true);
-    await tester.tap(find.text('Install from the catalog'));
-    await tester.pumpAndSettle();
-    expect(find.text('Built-in plugins'), findsOneWidget);
+    expect(find.text('AVAILABLE IN THE APP'), findsOneWidget);
     expect(find.text('Caliber'), findsOneWidget);
     expect(find.text('Plannotator'), findsOneWidget);
     ran.clear();
-    await tester.tap(find.text('Caliber'));
+    await tester.tap(find.descendant(of: find.widgetWithText(RowTile, 'Caliber'), matching: find.text('Install')));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.contains('mkdir -p') && c.contains('plugins/caliber')), isTrue);
     expect(ran.any((c) => c.contains('mv -f') && c.contains('plugin.json')), isTrue);
@@ -131,23 +169,98 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('catalog on the Mac: the dialog\'s title is 20 from the top and the left, as the git URL dialog\'s', (tester) async {
-    isDesktop = true;
-    addTearDown(() => isDesktop = false);
-    await open(tester, catalog: true);
-    await tester.tap(find.text('Install from the catalog'));
+  testWidgets('one host at a time: the switcher shows the other host\'s plugins', (tester) async {
+    final store = await open(tester);
+    final other = store.all[1]..enabled = true;
+    pluginStore.seed(other, [Plugin(id: 'delta', dir: '/p/delta', name: 'Delta', problem: 'name is missing')]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Delta'), findsNothing);
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)))));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text(other.name));
     await tester.pumpAndSettle();
-    final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
-    final title = tester.getTopLeft(find.text('Built-in plugins'));
-    expect(title.dy - dialog.top, 20 + (tester.getRect(find.text('Built-in plugins')).top - title.dy));
-    expect(title.dx - dialog.left, 20);
+    expect(find.text('Delta'), findsOneWidget);
+    expect(find.text('Alpha'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a newer built-in version marks the row UPDATE', (tester) async {
+    listing = '@@/p/caliber\n${_manifest('caliber', 'Caliber')}\n'; // version 2; the app carries a later one
+    await open(tester, catalog: true);
+    expect(find.text('UPDATE'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a wide window: the plugin sits beside the list, and a row picks which one', (tester) async {
+    final store = await open(tester);
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('run-alpha --secret-flag'), findsOneWidget, reason: 'the first plugin to start with');
+    expect(find.text('Rig · tab 1 of 2'), findsOneWidget);
+    await tester.tap(find.text('Beta').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
+    expect(find.textContaining('run-alpha'), findsNothing);
+    expect(tester.getRect(find.text('Delete plugin…')).right, greaterThan(1100), reason: 'Delete hugs the right edge');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('list and page side by side only from 880; at 880 nothing runs over, a long name and token included', (tester) async {
+    listing = '@@/p/alpha\n##git\n${jsonEncode({
+          'id': 'alpha',
+          'name': 'Averyveryveryveryveryveryverylongpluginname',
+          'secret': {'label': 'Alpha project access token'},
+          'tabs': [
+            {'id': 't', 'title': 'T', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+          ],
+        })}\n';
+    final store = await open(tester);
+    for (final (width, split) in [(879.0, false), (880.0, true)]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(MaterialApp(home: phone(store, PluginsScreen(key: ValueKey(width)), width: width, height: 900)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('WHERE IT SHOWS'), split ? findsOneWidget : findsNothing, reason: '$width');
+      expect(tester.takeException(), isNull, reason: 'no overflow at $width');
+    }
+    expect(tester.getRect(find.text('Delete plugin…')).right, lessThanOrEqualTo(880 - 32));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the tab-order hint goes by the device, not the width: a narrow Mac window still says drag', (tester) async {
+    addTearDown(() => isDesktop = false);
+    for (final mac in [false, true]) {
+      isDesktop = mac;
+      pluginStore.clear();
+      await open(tester); // 500 wide: the plugin's own page
+      await tester.tap(find.text('Alpha').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('long-press it'), mac ? findsNothing : findsOneWidget);
+      expect(find.textContaining('To change the order, drag'), mac ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a wide window: git install is a button in the header, beside the host switcher', (tester) async {
+    final store = await open(tester);
+    store.all[1].enabled = true;
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final button = tester.getRect(find.text('Install from git URL…'));
+    final switcher = tester.getRect(find.text(store.all[1].name));
+    final title = tester.getRect(find.text('Plugins'));
+    expect(switcher.left, greaterThan(title.right));
+    expect(button.left, greaterThan(switcher.right));
+    expect((switcher.center.dy - title.center.dy).abs(), lessThan(8), reason: 'on the title row');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('git URL: a bad URL is refused on the spot; a good one is cloned aside and shows what it would run before anything is installed',
       (tester) async {
     await open(tester, answer: (c) => c.contains('git clone') ? 'pocketrig-cloned' : c.contains('head -c 65536') ? _manifest('gamma', 'Gamma') : 'pocketrig-moved');
-    await tester.tap(find.text('Install from a git URL'));
+    await tester.tap(find.byTooltip('Install from git URL'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '--upload-pack=x');
     await tester.tap(find.text('Clone and review'));
@@ -172,7 +285,7 @@ void main() {
 
   testWidgets('git URL: Install moves the clone into place', (tester) async {
     await open(tester, answer: (c) => c.contains('git clone') ? 'pocketrig-cloned' : c.contains('head -c 65536') ? _manifest('gamma', 'Gamma') : 'pocketrig-moved');
-    await tester.tap(find.text('Install from a git URL'));
+    await tester.tap(find.byTooltip('Install from git URL'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'https://github.com/you/gamma.git');
     await tester.tap(find.text('Clone and review'));
@@ -183,10 +296,14 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a plugin\'s details show its commands; Delete asks first, then deletes the folder', (tester) async {
+  testWidgets('a plugin\'s page shows its commands; Delete asks first, then deletes the folder', (tester) async {
     await open(tester);
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
+    expect(find.text('v2 · added by hand · on homelab'), findsOneWidget);
+    expect(find.text('WHERE IT SHOWS'), findsOneWidget);
+    expect(find.text('Rig'), findsOneWidget);
+    expect(find.text('Opening the tab'), findsOneWidget);
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
     await tester.tap(find.text('Delete plugin…'));
@@ -197,6 +314,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete plugin'));
     await tester.pumpAndSettle();
     expect(ran.any((c) => c.startsWith('rm -rf') && c.contains('/plugins/beta ') && c.contains('secrets/beta')), isTrue);
+    expect(find.text('Delete plugin…'), findsNothing, reason: 'back on the list');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -223,9 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(ran.where((c) => c.contains('git merge') || c.contains('git pull')), isEmpty, reason: 'declined: HEAD stays');
 
-    await tester.tap(find.text('Alpha').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Check for update…'));
+    await tester.tap(find.text('Check for update…')); // still on the plugin's page
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Update'));
     await tester.pumpAndSettle();
@@ -278,11 +394,12 @@ void secretTests() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    expect(find.text('NEEDS TOKEN'), findsOneWidget);
     await tester.tap(find.text('Sec').first);
     await tester.pumpAndSettle();
     expect(find.text('Sec token'), findsOneWidget);
     expect(find.text('Read-only token'), findsOneWidget);
-    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('NOT SET'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'tok-123-SECRET');
     await tester.pump();
@@ -293,14 +410,14 @@ void secretTests() {
     expect(cmds.where((c) => c.contains('SECRET')), isEmpty, reason: 'the value is never in a command');
     expect(inputs, ['tok-123-SECRET']);
     expect(cmds.any((c) => c.contains('umask 077') && c.contains('.config/pocketrig/secrets/sec') && c.contains('mv ')), isTrue);
-    expect(find.text('Saved on ${store.active!.name}'), findsOneWidget);
+    expect(find.text('SAVED'), findsOneWidget);
     expect(find.textContaining('SECRET'), findsNothing, reason: 'the value is not shown back');
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
 
     await tester.tap(find.text('Clear'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('NOT SET'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

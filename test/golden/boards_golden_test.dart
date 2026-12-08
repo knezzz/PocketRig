@@ -22,7 +22,9 @@ import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
+import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
+import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -286,6 +288,37 @@ void main() {
       addTearDown(t.view.resetViewInsets);
       await t.pump(const Duration(seconds: 1));
     });
+    // Settings › Plugins: the list on a phone, a plugin's own page, and the window with both side by side.
+    void plugins() {
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async => '');
+      pluginStore.seed(homelab, [
+        parsePlugin('/p/artifacts', '{"id":"artifacts","name":"Artifacts","version":"2","tabs":[{"id":"t","title":"Artifacts","on":["agent"],"render":"html","run":"node artifacts.mjs"}]}'),
+        parsePlugin('/p/caliber',
+            '{"id":"caliber","name":"Caliber","version":"16","description":"Your repo\'s Caliber project: each PRD with its status, specs, plans and checks.",'
+            '"secret":{"label":"Caliber token","help":"From the Connect tab in Caliber."},'
+            '"tabs":[{"id":"t","title":"Caliber","on":["project","agent","rig"],"render":"html","run":"node caliber.mjs","act":"node caliber.mjs act"}]}'),
+        parsePlugin('/p/broken', '{nope'),
+      ]);
+      addTearDown(() {
+        SshExec.debugConnect = null;
+        pluginStore.clear();
+      });
+    }
+
+    /// Opens Caliber's row in each scenario (light, then dark).
+    Future<void> caliber(WidgetTester t) async {
+      for (var i = 0; i < find.text('Caliber').evaluate().length; i++) {
+        await t.tap(find.text('Caliber').at(i), warnIfMissed: false);
+      }
+    }
+
+    _board('5_plugins', '5 · Plugins', () => const PluginsScreen(), before: plugins);
+    _board('5_plugins_page', '5 · Plugins · one plugin', () => const PluginsScreen(), before: plugins, after: caliber);
+    _board('5_plugins_mac', '5 · Plugins · window', () => const PluginsScreen(), before: () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      plugins();
+    }, width: 1280, height: 760, after: caliber);
     // The Mac: the same sheet as a 520dp dialog (its Location menu is the app's desktop menu: new_sheet_test).
     _board('1d_new_mac', '1d · New, Mac dialog', () {
       isDesktop = true;

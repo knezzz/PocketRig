@@ -8,7 +8,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../chat/session_log.dart' show locateLogScript;
 import '../data/fleet.dart' show fleet;
+import '../data/host_store.dart' show isDesktop;
 import '../data/plugins.dart';
+import '../main.dart' show AppScope;
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'agent_panels.dart' show PanelEmpty, PanelPreviewHost;
@@ -347,6 +349,24 @@ class PluginTabPage extends StatelessWidget {
       );
 }
 
+/// The reorder of a screen's tab bar: [plugins] are its last tabs, and moving one is kept with [host], per screen. [after]
+/// gets their keys in the new order (for a bar that remembers its tab by place).
+({int count, void Function(int from, int to) move})? pluginReorder(
+        BuildContext context, Host? host, PluginScreen screen, List<PluginTabRef> plugins, {void Function(List<String> keys)? after}) =>
+    host == null
+        ? null
+        : (
+            count: plugins.length,
+            move: (from, to) {
+              final keys = [for (final t in plugins) t.key];
+              keys.insert(to, keys.removeAt(from));
+              host.pluginOrder[screen.name] = keys;
+              AppScope.read(context).save();
+              pluginStore.changed();
+              after?.call(keys);
+            },
+          );
+
 /// The host editor's Plugins section: a row for each tab the host's plugins show on the host screen. Nothing when there are none.
 class HostPluginTabs extends StatelessWidget {
   const HostPluginTabs({super.key, required this.host});
@@ -358,17 +378,34 @@ class HostPluginTabs extends StatelessWidget {
         builder: (context, _) {
           final tabs = pluginStore.tabsFor(host, PluginScreen.host);
           if (tabs.isEmpty) return const SizedBox.shrink();
+          Widget row(PluginTabRef t) => OptionRow(
+                title: Text(t.title),
+                subtitle: Text(t.plugin.title),
+                trailing: const Icon(Icons.chevron_right, size: 20),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => PluginTabPage(host: host, item: t, env: hostPluginEnv(host)))),
+              );
+          // The host screen has rows, not a tab bar: they are dragged the same way.
+          final reorder = pluginReorder(context, host, PluginScreen.host, tabs)!;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SectionLabel('Plugins'),
             BorderedList(children: [
-              for (final t in tabs)
-                OptionRow(
-                  title: Text(t.title),
-                  subtitle: Text(t.plugin.title),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => PluginTabPage(host: host, item: t, env: hostPluginEnv(host)))),
-                ),
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorderItem: reorder.move,
+                children: [
+                  for (final (i, t) in tabs.indexed)
+                    Material(
+                      key: ValueKey(t.key),
+                      color: Colors.transparent,
+                      child: isDesktop
+                          ? ReorderableDragStartListener(index: i, child: row(t))
+                          : ReorderableDelayedDragStartListener(index: i, child: row(t)),
+                    ),
+                ],
+              ),
             ]),
             const SizedBox(height: 18),
           ]);

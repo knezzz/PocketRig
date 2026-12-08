@@ -431,6 +431,9 @@ class PluginStore extends ChangeNotifier {
 
   bool isLoading(Host host) => _loading.contains(host.id);
 
+  /// True once [host] has been read: [pluginsOf] is then what it has, not just nothing yet.
+  bool isKnown(Host host) => _plugins.containsKey(host.id);
+
   /// Looks at [host] when it has not been looked at.
   void ensure(Host host) {
     if (!_plugins.containsKey(host.id) && !_loading.contains(host.id) && !_errors.containsKey(host.id)) refresh(host);

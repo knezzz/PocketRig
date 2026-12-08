@@ -10,6 +10,7 @@ import '../data/git_status.dart';
 import '../data/loose_agents.dart' show remoteControlUrl;
 import '../data/subagents.dart';
 import '../main.dart';
+import 'account_lines.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'common.dart';
@@ -148,6 +149,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
         ),
       ]),
       section('Usage & cost', [
+        if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
         row(
             'Tokens',
             text([

@@ -83,6 +83,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen())));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.scrollUntilVisible(find.text('Plugins'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle(); // the Usage block above arrives once the accounts are read
+    await tester.ensureVisible(find.text('Plugins'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Plugins'));
     await tester.pumpAndSettle();
     expect(find.byType(PluginsScreen), findsOneWidget);

@@ -7,7 +7,8 @@ import '../data/agent_jobs.dart' show AgentJob, capShells;
 import '../data/chat_cache.dart' show chatKey;
 import '../data/fleet.dart';
 import '../data/home_order.dart';
-import '../data/usage_rings.dart' show usageNow;
+import '../data/accounts.dart' show accountsNow;
+import 'account_lines.dart';
 import '../main.dart';
 import '../models.dart';
 import 'app_icon.dart';
@@ -21,7 +22,6 @@ import 'new_sheet.dart' show NewKind, showNew;
 import 'needs_you_banner.dart' show inboxRequests;
 import 'page_column.dart';
 import 'host_actions.dart' show showHostActions;
-import 'usage_strip.dart' show HostUsageBar, HostUsageLine;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions;
 import 'project_screen.dart' show ProjectScreen;
 import 'project_tally.dart';
@@ -47,12 +47,6 @@ String tildePath(String path) => path.replaceFirst(RegExp(r'^/(Users|home)/[^/]+
 ({String title, String sub, bool unknown}) projectHeading(Project p) => p.path == '(no folder)'
     ? (title: 'No folder', sub: 'not a known project', unknown: true)
     : (title: p.name, sub: tildePath(p.path), unknown: false);
-
-/// A host's Claude usage as text, '5h 71% · week 34%' (empty with no reading): the phone's host header.
-String usageText(Host host) => [
-      for (final r in HostUsageBar.claudeReadings(host, HostUsageBar.clock()))
-        '${r.label} ${r.usedPercent}%'
-    ].join(' · ');
 
 /// A folded host's number of active agents (needs you, working or on a shell, and structured questions) at the right of its
 /// header, in the accent when any needs you: the sidebar's host header and the Rigs home's, one count ([hostActiveCounts]).
@@ -171,9 +165,9 @@ class _RigsHomeState extends State<RigsHome> {
     // Live hosts first, offline ones after them (each group in the host list's order).
     final picked = [for (final h in store.hosts) if (_host == null || h.id == _host) h];
     fleet.sync(store.hosts);
-    return Scaffold(
+    return AccountsWatch(child: Scaffold(
       body: ListenableBuilder(
-        listenable: Listenable.merge([fleet, for (final h in picked) fleet.feedFor(h)]),
+        listenable: Listenable.merge([fleet, accountsNow, for (final h in picked) fleet.feedFor(h)]),
         builder: (context, _) {
           // Looked at on every change: a host going offline moves behind the live ones.
           final hosts = liveHostsFirst(picked);
@@ -246,7 +240,7 @@ class _RigsHomeState extends State<RigsHome> {
           ]);
         },
       ),
-    );
+    ));
   }
 
   /// "2 agents need you · Answer ›": the way into the Inbox, where they are answered.
@@ -352,7 +346,7 @@ class _RigsHomeState extends State<RigsHome> {
     final k = Tokens.of(context);
     final feed = fleet.feedFor(host);
     final hc = hostTextColor(host, k);
-    final headed = many || HostUsageBar.labelsFor(host).isNotEmpty;
+    final headed = many || (accountsNow.value[host.id]?.isNotEmpty ?? false);
     // A host folds only where it has a header to unfold it from.
     final folded = headed && fleet.hostFolded(host.id);
     final listed = [
@@ -369,7 +363,7 @@ class _RigsHomeState extends State<RigsHome> {
     // Known projects, then other folders where something runs, the home folder last; the activity order is kept inside each.
     final ordered = [for (final g in [0, 1, 2]) ...projects.where((p) => projectGroup(p) == g)];
     return [
-      if (many || HostUsageBar.labelsFor(host).isNotEmpty)
+      if (headed) ...[
         Padding(
           padding: const EdgeInsets.only(top: 14, bottom: 4),
           // The host's settings (its editor), in the content panel.
@@ -383,14 +377,6 @@ class _RigsHomeState extends State<RigsHome> {
               Expanded(
                   child: Text(host.name,
                       style: mono(context, size: kSmall, color: hc).copyWith(fontWeight: FontWeight.w700))),
-              // Wide: the compact line the sidebar has (they lay out in a width of their own). On a phone: the text, '5h 71% · week 34%', at the right.
-              if (compact)
-                ValueListenableBuilder(
-                  valueListenable: usageNow,
-                  builder: (context, _, __) => Text(usageText(host), style: mono(context, size: kSmall, color: k.muted)),
-                )
-              else
-                SizedBox(width: 190, child: HostUsageLine(host: host)),
               // Folded: the active agents on the host (needs you in the accent); the usage stays. One fold state per host, the
               // sidebar's too (fleet.hostFolded).
               if (folded && feed.error == null) Padding(padding: const EdgeInsets.only(right: 8), child: HostActiveCount(host)),
@@ -412,6 +398,9 @@ class _RigsHomeState extends State<RigsHome> {
             ]),
           ),
         ),
+        // A wide window: the bars stay short rather than crossing the page.
+        Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: AccountLines(host))),
+      ],
       // Always in the list, so the cards' Reveal below keeps its place (and its State) when the host folds or unfolds; the
       // row folds in and out with them.
       Reveal(

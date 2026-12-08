@@ -9,9 +9,8 @@ import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/ui/common.dart' show ToastProblem, debugAgoClock, toastProblems;
-import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine, debugUsageClock;
+import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
@@ -347,23 +346,9 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('on a phone the host header shows its usage as text on the right; wide, the bars', (tester) async {
+  testWidgets('the computer header has its accounts under it, on a phone and wide', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    final t0 = DateTime.utc(2026, 11, 2, 12);
-    debugUsageClock = t0;
-    addTearDown(() {
-      debugUsageClock = null;
-      usageNow.reset();
-    });
-    usageNow.set([
-      (homelab, [
-        HostUsage(host: 'local', provider: 'claude', windows: [
-          UsageWindow(window: 'five_hour', usedPercent: 71, resetsAt: t0.add(const Duration(hours: 1)), asOf: t0),
-          UsageWindow(window: 'weekly', usedPercent: 34, resetsAt: t0.add(const Duration(days: 3)), asOf: t0),
-        ])
-      ])
-    ]);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -371,7 +356,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('5h 71% · week 34%'), findsOneWidget, reason: 'the phone\'s computer header');
+    expect(find.byType(HostUsageLine), findsOneWidget, reason: 'homelab\'s account; the offline macbook has none');
     expect(find.byType(HostUsageBars), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -381,8 +366,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.descendant(of: find.byKey(const ValueKey('rigs-cards')), matching: find.byType(HostUsageLine)), findsWidgets);
-    expect(find.byType(HostUsageBars), findsNothing, reason: 'wide: the sidebar\'s compact line, not the two-bar block');
-    expect(find.text('5h 71% · week 34%'), findsNothing, reason: 'wide: the line, not the phone\'s text');
+    expect(find.byType(HostUsageBars), findsNothing, reason: 'wide: the compact line, not the two-bar block');
     final cards = tester.getRect(find.byKey(const ValueKey('rigs-cards')));
     expect(cards.right, tester.getTopLeft(find.byType(VerticalDivider).last).dx, reason: 'wide: the cards take the width up to the Inbox column');
     final chevron = tester.getRect(find.byTooltip('Fold homelab'));

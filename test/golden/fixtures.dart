@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart' show WidgetTester, find;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/data/accounts.dart' show accountsNow;
 import 'package:pocket_rig/chat/session_log.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
@@ -481,7 +482,20 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
       } else if (p == '/api/provider/status') {
         // Resets a little past the hour so "resets in" reads the same all test long.
         final now = debugUsageClock!;
+        String at(Duration d) => now.add(d).toIso8601String();
         body = {
+          'usage': [
+            {
+              'provider': 'claude',
+              'identity': {'orgId': 'org-1', 'email': 'sam@example.com', 'limitId': 'all models'},
+              'source': {'kind': 'claude_statusline_samples', 'host': 'local'},
+              'latestFromSource': true,
+              'windows': [
+                {'durationMins': 300, 'usedPercent': 71, 'resetsAt': at(const Duration(hours: 2, seconds: 30)), 'observedAt': at(Duration.zero)},
+                {'durationMins': 10080, 'usedPercent': 34, 'resetsAt': at(const Duration(days: 4, hours: 3, seconds: 30)), 'observedAt': at(Duration.zero)},
+              ],
+            },
+          ],
           'hostUsage': [
             {
               'host': 'local',
@@ -755,6 +769,7 @@ Future<HostStore> installFakes() async {
   extraChatLog = [];
   fleet.reset();
   usageNow.reset();
+  accountsNow.reset();
   debugUsageClock = DateTime.utc(2026, 11, 2, 12);
   debugAgoClock = null;
   AppScope.resetClients();

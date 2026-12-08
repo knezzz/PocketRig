@@ -25,20 +25,6 @@ void main() {
   Future<void> pump(WidgetTester tester, Widget w) =>
       tester.pumpWidget(MaterialApp(theme: buildTheme(k, Brightness.light), home: Scaffold(body: w)));
 
-  testWidgets('the strip bar fill is its % text colour: pace colour, faint when stale', (tester) async {
-    // 5h then week; week pace 57%, 5h pace 80%: 20% is under pace (green), 90% far over (red).
-    usageNow.set([(a, [usage(90, 20)])]);
-    await pump(tester, UsageStrip(now: now));
-    expect(fills(tester, find.byType(UsageStrip)), [k.added, k.removed]);
-    Color text(String t) => tester.widget<Text>(find.text(t)).style!.color!;
-    expect(text('90%'), k.removed);
-    expect(text('20%'), k.added);
-
-    usageNow.set([(a, [usage(90, 20, age: const Duration(hours: 2))])]);
-    await tester.pump();
-    expect(fills(tester, find.byType(UsageStrip)), [k.faint, k.faint]);
-  });
-
   testWidgets('a host bar fill is the pace colour too', (tester) async {
     usageNow.set([(a, [usage(43, 80)])]); // exactly on pace: gray
     await pump(tester, HostUsageBar(host: a, window: HostUsageBar.fiveHour, now: now));

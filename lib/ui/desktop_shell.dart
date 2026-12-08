@@ -42,8 +42,9 @@ import 'subagent_open.dart';
 import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
-import '../data/usage_rings.dart' show usageNow;
-import 'usage_strip.dart' show HostUsageBar, HostUsageLine, contextColor, contextWeight;
+import '../data/accounts.dart' show accountsNow;
+import 'account_lines.dart';
+import 'usage_strip.dart' show contextColor, contextWeight;
 import 'rig_screen.dart' show RigScreen;
 import 'tiles_screen.dart';
 
@@ -556,10 +557,8 @@ const _slotW = navSlotW, _agentGap = 18.0;
 double get _indent => _mouse() ? 12 : 14;
 double get _sideInset => navSideInset();
 
-/// Rows are 48dp for a finger, 28 with a mouse. A desktop starts dense, before any pointer event. A [compact] row
-/// (a subagent: read-only) is about half that.
+/// Rows are 48dp for a finger, 28 with a mouse. A desktop starts dense, before any pointer event.
 bool _mouse() => navMouse();
-double _rowHeight({bool compact = false}) => compact ? (_mouse() ? 18 : 28) : (_mouse() ? 32 : 48);
 
 /// The four levels of the tree. Their look is set here and nowhere else.
 enum _Level { host, project, rig, agent }
@@ -623,7 +622,7 @@ class _Sidebar extends StatelessWidget {
     final k = Tokens.of(context);
     // Drops the feeds of removed hosts; each section listens to its own feed, so none restarts on a rebuild.
     fleet.sync(hosts);
-    return ColoredBox(
+    return AccountsWatch(child: ColoredBox(
       color: k.headerFill,
       child: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -722,6 +721,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ]),
         )),
+        if (hosts.length == 1) AccountLines(hosts.single, padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 4, navSideInset() + navFillInset, 4)),
         // The footer: the hosts at a glance; the whole row opens Hosts and settings.
         Divider(height: 1, color: k.border),
         Padding(
@@ -752,7 +752,7 @@ class _Sidebar extends StatelessWidget {
         ),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -819,12 +819,12 @@ class _HostSection extends StatelessWidget {
     final hc = hostTextColor(host, k);
     return ListenableBuilder(
       // The fleet too: a rig and a project fold through it.
-      listenable: Listenable.merge([feed, fleet, panelShows]),
+      listenable: Listenable.merge([feed, fleet, panelShows, accountsNow]),
       builder: (context, _) {
         final projects = feed.projects;
         final panel = active ? panelShows.value : null;
         final folded = fleet.hostFolded(host.id);
-        final hasUsage = HostUsageBar.claudeReadings(host, HostUsageBar.clock()).isNotEmpty;
+        final hasUsage = several && (accountsNow.value[host.id]?.isNotEmpty ?? false);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 12),
           // The name; the address only when it can't be reached.
@@ -871,7 +871,8 @@ class _HostSection extends StatelessWidget {
             ),
           ),
           Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ..._usageRows(context, host),
+          // With one computer its accounts sit above Settings instead.
+          if (several) AccountLines(host, padding: EdgeInsets.symmetric(horizontal: navSideInset() + navFillInset)),
           if (projects.isEmpty)
             _Row(
                 label: feed.error != null ? 'Can\'t load projects.' : feed.loaded ? 'No projects yet.' : 'Loading…',
@@ -1268,32 +1269,6 @@ String viewLabel(String name, RigView v) => switch (v) {
       RigView.all => '$name showing all agents',
     };
 
-/// The host's Claude 5h and week usage as one compact display-only line under its name: '5h ▮▮▮ 71%  wk ▮▮ 34%', each bar in the
-/// pace colour with a tick at the pace, the resets in a tooltip. Nothing for a host with no reading.
-List<Widget> _usageRows(BuildContext context, Host host) => [
-      ValueListenableBuilder(
-        valueListenable: usageNow,
-        builder: (context, _, __) {
-          final now = HostUsageBar.clock();
-          final readings = HostUsageBar.claudeReadings(host, now);
-          if (readings.isEmpty) return const SizedBox.shrink();
-          final said = [for (final w in readings) '${w.label} · resets in ${w.resetsIn(now)}, ${w.usedPercent}% used${w.stale(now) ? ', stale' : ''}'].join('; ');
-          // Level with the host's name (the host row's own icon slot, empty), not the projects' indent.
-          return _Row(
-            level: _Level.host,
-            leading: const SizedBox(width: 10, height: 18),
-            slot: 10,
-            compact: true,
-            label: 'Claude usage',
-            words: said,
-            selected: false,
-            onTap: null,
-            body: ExcludeSemantics(child: HostUsageLine(host: host)),
-          );
-        },
-      ),
-    ];
-
 /// The subagents [seat] is running, as muted child rows under it (running only: a row goes when its subagent
 /// finishes). A tap opens the subagent's log, or the agent, [onOpen], when it has none yet.
 List<Widget> _subagentRows(BuildContext context, Host host, Seat seat, int depth, VoidCallback onOpen, {int? guides}) => [
@@ -1360,14 +1335,12 @@ class _Row extends StatelessWidget {
     this.guides,
     this.leading,
     this.slot = _slotW,
-    this.compact = false,
     this.agentStatus,
     this.kind = StatusKind.agent,
     this.noIcon = false,
     this.runtime,
     this.worktree,
     this.wtLine,
-    this.body,
     required this.label,
     this.labelColor,
     this.words = '',
@@ -1392,7 +1365,7 @@ class _Row extends StatelessWidget {
   final int? guides;
   final Widget? leading;
 
-  /// The icon slot's width: the host's usage line takes the host swatch's 10 so it starts level with the host name.
+  /// The icon slot's width: wider where a label has to start at an agent's name.
   final double slot;
 
   /// An agent's row: its runtime's logo in this status's colour in place of [leading]. No rig badge: the tree nests rig agents.
@@ -1422,8 +1395,6 @@ class _Row extends StatelessWidget {
   /// confirms). It takes the trailing column the fold chevron would.
   final VoidCallback? onRemove;
 
-  /// Drawn in place of the label's text (the host's usage strip); [label] still says it to a screen reader.
-  final Widget? body;
   final Color? labelColor;
 
   /// Said to a screen reader after the label, in place of a visual [tally].
@@ -1436,10 +1407,6 @@ class _Row extends StatelessWidget {
   /// hook event), not the pane's.
   final String? ago;
 
-
-  /// A read-only row: smaller text, about half the height. With a mouse the whole row is the tap target; on touch it
-  /// is display only (the host's usage lines).
-  final bool compact;
 
   /// Agents waiting on you, shown as a count.
   final int count;
@@ -1482,15 +1449,14 @@ class _Row extends StatelessWidget {
       if (count > 0) '$count need you',
     ].join(', ');
     final onTap = this.onTap;
-    final rowH = _rowHeight(compact: compact);
-    final twoLines = !compact && (ctx != null || wtLine != null);
+    final twoLines = ctx != null || wtLine != null;
     final labelGap = agentStatus != null ? _agentGap : navIconGap;
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
     // An agent's state, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
     final mark = kind == StatusKind.agent && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
     // The selected row keeps its ⋯ in the column, so its mark sits beside it.
-    final markInColumn = mark != null && !compact && view == null && onRemove == null && !(selected && onMore != null && moreButton && _mouse());
+    final markInColumn = mark != null && view == null && onRemove == null && !(selected && onMore != null && moreButton && _mouse());
     final row = Semantics(
       selected: selected,
       button: onTap != null,
@@ -1513,14 +1479,14 @@ class _Row extends StatelessWidget {
             foregroundPainter: selected && _needs ? _Edge(k.wait) : null,
             child: Padding(
               // One line: 7 above and below with a mouse; with a second line (context bar, worktree) 4. A finger's row stays 48.
-              padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, compact ? 0 : navRowTop(twoLines: twoLines), navFillInset,
-                  compact || !_mouse() ? 0 : (twoLines ? 4 : 7)),
+              padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, navRowTop(twoLines: twoLines), navFillInset,
+                  !_mouse() ? 0 : (twoLines ? 4 : 7)),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: compact ? rowH : (_mouse() ? 0 : 48 - navRowTop(twoLines: twoLines))),
+                constraints: BoxConstraints(minHeight: _mouse() ? 0 : 48 - navRowTop(twoLines: twoLines)),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // The first line: everything on it is centred on the name line (y 16 plain, 13 with a second line).
                   SizedBox(
-                    height: compact ? rowH : navNameLineH,
+                    height: navNameLineH,
                     child: LayoutBuilder(builder: (context, line) => Row(children: [
                       // The icon and the gap; the fold chevron, where there is one, is at the right edge.
                       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1547,9 +1513,9 @@ class _Row extends StatelessWidget {
                       Expanded(
                         child: Row(children: [
                           Flexible(
-                            child: body ?? Text(label,
+                            child: Text(label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
-                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null), fontSize: compact ? 11 : null),
+                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null)),
                                 overflow: TextOverflow.ellipsis),
                           ),
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
@@ -1570,8 +1536,7 @@ class _Row extends StatelessWidget {
                         ),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
-                      if (!compact)
-                        SizedBox(
+                      SizedBox(
                           width: navTrailW(),
                           child: OverflowBox(
                             minHeight: 0,

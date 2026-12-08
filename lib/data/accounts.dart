@@ -11,7 +11,7 @@ import 'usage_rings.dart';
 ///
 /// The email stays in memory: it never goes into widget storage ([usageRingsJson] knows nothing of this), logs or prints.
 class AccountReading {
-  AccountReading({required this.provider, this.email, this.key, required this.windows});
+  AccountReading({required this.provider, this.email, this.key, required this.windows, this.offline = false});
   final String provider;
   final String? email;
 
@@ -19,8 +19,11 @@ class AccountReading {
   final String? key;
   final List<UsageReading> windows;
 
-  AccountReading withWindows(List<UsageReading> windows) =>
-      AccountReading(provider: provider, email: email, key: key, windows: windows);
+  /// Its computer did not answer: the name is the last one heard, and any numbers are another computer's.
+  final bool offline;
+
+  AccountReading withWindows(List<UsageReading> windows, {bool? offline}) =>
+      AccountReading(provider: provider, email: email, key: key, windows: windows, offline: offline ?? this.offline);
 }
 
 const _windowByMins = {300: 'five_hour', 10080: 'weekly'};
@@ -162,8 +165,8 @@ class AccountsNow extends ValueNotifier<Map<String, List<AccountReading>>> {
       await Future.wait([for (final p in const ['claude', 'codex']) client.refreshUsage(p).catchError((Object _) {})]);
       _put(host, accountReadings(host, await client.providerStatus()));
     } catch (e) {
-      _own.remove(host.id);
-      _publish();
+      // Its names stay, in memory only; its numbers go (an online computer on the same account still gives them).
+      _put(host, [for (final r in _own[host.id] ?? const <AccountReading>[]) r.withWindows(const [], offline: true)]);
       // The type only: the response holds the email, so nothing derived from it goes to a log.
       logWarning('accounts: ${host.name}: ${e.runtimeType}');
     } finally {

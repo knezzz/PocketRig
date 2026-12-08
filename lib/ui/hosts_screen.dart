@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'page_column.dart';
-import '../data/usage_rings.dart';
 import '../main.dart';
 import 'agent_view_switch.dart' show AgentView;
 import 'appearance.dart';
@@ -13,7 +12,7 @@ import 'option_sheet.dart';
 import 'kit.dart';
 import 'open_agents_on.dart';
 import 'theme.dart';
-import 'usage_strip.dart';
+import 'account_lines.dart';
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
 import 'plugins_screen.dart';
@@ -118,21 +117,13 @@ class _HostsScreenState extends State<HostsScreen> {
       );
 }
 
-/// Usage, moved here from the top of the tabs: shown once there are readings.
+/// Usage: each account with the computers that use it, shown once there are readings.
 class _UsageSection extends StatelessWidget {
   const _UsageSection();
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: usageNow,
-        builder: (context, readings, _) {
-          final any = UsageRing.from(readings).isNotEmpty;
-          // The strip is always mounted (keyed, so it stays one element): it fetches the readings when they are stale.
-          return Padding(
-            padding: EdgeInsets.only(top: any ? 18 : 0),
-            child: Section(any ? 'Usage' : null, child: const UsageStrip(key: ValueKey('usage'))),
-          );
-        },
+  Widget build(BuildContext context) => AccountsWatch(
+        child: AccountsList(heading: (child) => Padding(padding: const EdgeInsets.only(top: 18), child: Section('Usage', child: child))),
       );
 }
 

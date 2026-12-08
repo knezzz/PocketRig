@@ -150,4 +150,25 @@ void main() {
     await tester.pump(const Duration(minutes: 20));
     expect([posts, gets], [4, 0], reason: 'gone: nothing more');
   });
+
+  test('a computer that stops answering keeps its account name, and shows numbers only from another on that account', () async {
+    addTearDown(() {
+      accountsNow.reset();
+      OpenRigClient.factory = OpenRigClient.new;
+    });
+    final down = <String>{};
+    OpenRigClient.factory = (h) => OpenRigClient(h, httpClient: MockClient((req) async {
+          if (down.contains(h.id)) throw http.ClientException('gone');
+          return http.Response(jsonEncode({'usage': [claude(used: h.id == 'a' ? 40 : 55)]}), 200);
+        }));
+    await accountsNow.fetch([a, b]);
+    down.add('a');
+    await accountsNow.fetch([a, b]);
+    var r = accountsNow.value['a']!.single;
+    expect([r.email, r.offline, r.windows.single.usedPercent], [email, true, 55], reason: 'borrowed from the online one');
+    down.add('b');
+    await accountsNow.fetch([a, b]);
+    r = accountsNow.value['a']!.single;
+    expect([r.email, r.windows], [email, isEmpty], reason: 'nobody online: the name alone');
+  });
 }

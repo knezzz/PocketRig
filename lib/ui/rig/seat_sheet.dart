@@ -13,6 +13,7 @@ import '../../main.dart';
 import '../../models.dart';
 import '../../ssh/ssh_exec.dart';
 import '../../terminal/transport.dart';
+import '../account_lines.dart';
 import '../agent_details.dart';
 import '../answer_bar.dart';
 import '../chat/jobs_view.dart' show showJobsSheet;
@@ -524,6 +525,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
         ),
         if (pct != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: ContextBar(pct)),
         ]),
+        if (s.isAgent) AccountRow(s.runtime),
         DetailRow(
             'Usage',
             Text(

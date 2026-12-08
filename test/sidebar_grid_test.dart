@@ -67,9 +67,9 @@ void main() {
       expect(c.dx, 252, reason: 'a ⋯ in the sidebar');
     }
     expect(inSidebar, greaterThan(1), reason: 'the footer and an agent row have one');
-    // The first project sits under the usage line (18 tall, 5 gap, a 32 row): 9 + 5 + 16 between their centres.
+    // The first project sits under the account's bars (15 tall, 5 gap, a 32 row): 7.5 + 5 + 16 between their centres.
     expect(tester.getCenter(find.descendant(of: sidebar, matching: find.text('app')).first).dy -
-        tester.getCenter(find.descendant(of: sidebar, matching: find.text('5h')).first).dy, 30);
+        tester.getCenter(find.descendant(of: sidebar, matching: find.text('5h')).first).dy, 28.5);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

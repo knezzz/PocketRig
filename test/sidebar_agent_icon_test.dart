@@ -70,9 +70,9 @@ void main() {
     expect(tester.getSize(sub).height, 32, reason: 'the same row as an agent\'s');
     expect(tester.getTopLeft(find.descendant(of: sub, matching: find.text('Write the parser'))).dx,
         closeTo(tester.getTopLeft(find.descendant(of: lead, matching: find.text('lead'))).dx + 12, 0.5), reason: 'one indent');
-    // The host's usage line keeps its place.
-    final usage = tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('5h')).first).dx;
-    expect(usage, tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab')).first).dx, reason: 'the usage line starts at the host name\'s x');
+    // The account under the computer: its name starts at the computer name's x (the logo and bars sit in the icon's column).
+    final account = tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('sam')).first).dx;
+    expect(account, closeTo(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab')).first).dx, 0.5));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

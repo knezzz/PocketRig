@@ -34,7 +34,11 @@ enum Status {
   unreachable,
 
   /// A computer reached only over SSH: up, so a green ring with a dot; its row says how.
-  degraded;
+  degraded,
+
+  /// Fine and nothing running: an online computer, passed checks, an open PR. The same still ring; [working] spins, so it
+  /// is only for what is working now.
+  ok;
 
   static Status of(SeatState s) => switch (s) {
         SeatState.needsYou => Status.needsYou,
@@ -52,13 +56,14 @@ enum Status {
         Status.stopped => 'Stopped',
         Status.failed => 'Failed',
         Status.unreachable => 'Unreachable',
+        Status.ok => 'OK',
         Status.degraded => 'Degraded',
       };
 
   /// The mark's colour in [k].
   Color color(Tokens k) => switch (this) {
         Status.needsYou => k.waitDot,
-        Status.working || Status.degraded => k.added,
+        Status.working || Status.degraded || Status.ok => k.added,
         Status.shell => k.shell,
         Status.failed => k.removed,
         Status.idle || Status.stopped || Status.unreachable => k.muted,
@@ -219,7 +224,7 @@ class _ShapePainter extends CustomPainter {
               ..addRect(Rect.fromLTRB(d * 0.43, d * 0.36, d * 0.57, d * 0.64))
               ..addRect(Rect.fromLTRB(d * 0.43, d * 0.72, d * 0.57, d * 0.85)),
             fill);
-      case Status.degraded:
+      case Status.degraded || Status.ok:
         canvas.drawCircle(center, (d - line) / 2, ring);
         canvas.drawCircle(center, d * 0.18, fill);
       case Status.idle:

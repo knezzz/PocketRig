@@ -36,9 +36,9 @@ Future<RigProgress> loadRigProgress(OpenRigClient api, Rig rig) async {
   return (slices: mine, missions: files);
 }
 
-/// A slice's status as a shape: active is working, blocked failed, done stopped.
+/// A slice's status as a shape: active is ok, blocked failed, done stopped.
 Status sliceStatus(String status) => switch (status) {
-      'active' => Status.working,
+      'active' => Status.ok,
       'blocked' => Status.failed,
       'done' || 'completed' => Status.stopped,
       _ => Status.idle,

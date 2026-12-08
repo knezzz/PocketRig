@@ -302,14 +302,14 @@ void main() {
     // scratch needs you: always a row. codex-fix is idle and old: folded.
     expect(find.descendant(of: card, matching: find.text('scratch')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.text('codex-fix')), findsNothing);
-    final line = find.descendant(of: card, matching: find.text('+1 idle agents')).hitTestable(); // another project's, below, is built too
+    final line = find.descendant(of: card, matching: find.text('+1 idle agent')).hitTestable(); // another project's, below, is built too
     expect(line, findsOneWidget);
     await tester.tap(line);
     await tester.pump();
     expect(find.descendant(of: card, matching: find.text('codex-fix')), findsOneWidget, reason: 'opened in place');
-    expect(find.descendant(of: card, matching: find.text('1 idle agents')), findsOneWidget, reason: 'the count stays when open');
+    expect(find.descendant(of: card, matching: find.text('1 idle agent')), findsOneWidget, reason: 'the count stays when open');
     expect(find.descendant(of: card, matching: find.text('fewer ▴')), findsWidgets);
-    await tester.tap(find.descendant(of: card, matching: find.text('1 idle agents')));
+    await tester.tap(find.descendant(of: card, matching: find.text('1 idle agent')));
     await tester.pump();
     expect(find.descendant(of: card, matching: find.text('codex-fix')), findsNothing, reason: 'closed again');
     await tester.pumpWidget(const SizedBox());

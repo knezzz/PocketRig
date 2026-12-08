@@ -317,7 +317,7 @@ class _ActivityState extends State<_Activity> {
                 SizedBox(width: 36, child: Text(ago(e.at), style: mono(context, size: 11))),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, right: 8),
-                  child: StatusShape(_eventStatus(e), size: 8, semantics: false),
+                  child: StatusShape(eventStatus(e), size: 8, semantics: false),
                 ),
                 Expanded(
                   child: Builder(builder: (context) {
@@ -339,18 +339,18 @@ class _ActivityState extends State<_Activity> {
 }
 
 /// An event in the status vocabulary: asks are needs-you, starts and running
-/// are working, failures and stops failed, the rest idle.
-Status _eventStatus(RigEvent e) {
+/// are ok, failures and stops failed, the rest idle.
+Status eventStatus(RigEvent e) {
   final t = e.type;
   final activity = e.data['activity'];
   final state = activity is Map ? activity['state'] : null;
   if (t == 'agent.activity') {
-    return switch (state) { 'running' => Status.working, 'needs_input' => Status.needsYou, _ => Status.idle };
+    return switch (state) { 'running' => Status.ok, 'needs_input' => Status.needsYou, _ => Status.idle };
   }
   if (t.endsWith('failed')) return Status.failed;
   if (t == 'session.stopped' || t == 'rig.stopped') return Status.stopped;
   if (t == 'node.launched' || t == 'node.startup_ready' || t == 'rig.created' || t == 'restore.completed') {
-    return Status.working;
+    return Status.ok;
   }
   return Status.idle;
 }
@@ -542,11 +542,11 @@ class _CodeCard extends StatelessWidget {
   }
 }
 
-/// A PR as a status shape: failing checks failed, open working, merged or closed stopped.
+/// A PR as a status shape: failing checks failed, open ok, merged or closed stopped.
 Status prStatus(PullRequest pr) => pr.checks == 'failing'
     ? Status.failed
     : pr.state == 'OPEN'
-        ? Status.working
+        ? Status.ok
         : Status.stopped;
 
 /// "● PR #42": the small PR pill in the chat's git bar.

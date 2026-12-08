@@ -551,7 +551,7 @@ class _HostEditorState extends State<HostEditor> {
     if (_viaSsh) return (Status.degraded, 'Online via SSH · daemon isn\'t on the tailnet');
     final live = widget.host != null && AppScope.clientFor(widget.host!).live.connected.value;
     return (
-      Status.working,
+      Status.ok,
       ['Online', 'tailnet', if (live) 'live events', if (_version != null) 'OpenRig $_version'].join(' · ')
     );
   }

@@ -91,7 +91,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 runtime: a.runtime,
                 needsYou: state == SeatState.needsYou,
                 extra: compact ? null : where('no team'),
-                task: looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a)),
+                task: looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
                 age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
                 onTap: () {
                   useHost(context, host);

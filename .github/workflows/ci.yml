@@ -21,7 +21,7 @@ jobs:
   flutter:
     # Intel macOS: the CI goldens were rendered on an Intel Mac; Linux differs by pixels (51 of 72 fail).
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 

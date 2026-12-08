@@ -149,4 +149,13 @@ void main() {
     await accountsNow.fetch([homelab]);
     expect(accountsNow.value[homelab.id]!.single.email, 'sam@example.com');
   });
+
+  testWidgets('a long account name is cut with no gap before its domain', (tester) async {
+    // Test font: every glyph is 10 wide. 175 less the 60 of '@ex.io' leaves 115, of which the cut name fills 110.
+    await tester.pumpWidget(const MaterialApp(
+        home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 175, child: AccountName('alexandra.longname@ex.io', style: TextStyle(fontSize: 10, letterSpacing: 0, fontFamily: 'FlutterTest'))))));
+    expect(tester.getTopLeft(find.text('@ex.io')).dx, 110);
+  });
 }

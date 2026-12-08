@@ -27,7 +27,7 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 /* status mark: shape and word always together */
 .m{width:9px;height:9px;border-radius:50%;flex:none}
 .wait{background:var(--waitmark)}.work{width:11px;height:11px;margin:0 -1px;border:1.5px solid var(--ok);background:radial-gradient(circle,var(--ok) 0 2.5px,transparent 3px)}
-.idle{border:1.5px solid var(--text2)}.stop{height:2px;border-radius:0;background:var(--text2)}
+.idle{border:1.5px solid var(--text2)}.gone{background:linear-gradient(45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%);border-radius:0}.stop{height:2px;border-radius:0;background:var(--text2)}
 .tw{color:var(--wait);font-weight:500}.tg{color:var(--ok)}.tb{color:var(--bad)}
 .btn{height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--raise);display:inline-flex;align-items:center;justify-content:center;font-weight:500;white-space:nowrap}
 .pri{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
@@ -46,7 +46,12 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .side{width:260px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:38px 8px 8px}
 .nav{padding:5px 8px;border-radius:7px;display:flex;align-items:center;gap:8px;height:30px}
 .nav.on{background:var(--sel)}
-.proj{padding:14px 8px 4px;font-weight:600}.team{padding:6px 8px 2px;color:var(--text2);display:flex;justify-content:space-between}
+.side .nav{height:27px;flex:none}
+.proj{padding:7px 8px 2px;font-weight:600}
+.comp{display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);margin-top:8px;padding:7px 8px 0;font-weight:600}
+.comp svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+.comp small{margin-left:auto;font-size:12px;font-weight:400;color:var(--text2)}
+.phone .comp{margin-top:0;padding:9px 0 0}.team{padding:6px 8px 2px;color:var(--text2);display:flex;justify-content:space-between}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 20px;flex:none}
 .body{padding:20px;overflow:hidden;flex:1}
@@ -63,7 +68,7 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:var(--text2)}
 .tabs div.on{color:var(--accent)} .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
 .badge{background:var(--waitfill);color:var(--wait);border:1px solid var(--waitline);border-radius:10px;padding:0 7px;font-size:12px;font-weight:600}
-.phone .li{min-height:60px}
+.phone .li{min-height:56px;padding-top:7px;padding-bottom:7px}
 .pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
 .off{border-style:dashed;background:none;color:var(--text2)}
 .back{font-size:26px;width:32px;line-height:1;color:var(--accent)}
@@ -72,27 +77,34 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 <script>
 const [screen,theme]=(location.hash.slice(1)||'m_needs-light').split('-');
 if(theme==='dark')document.documentElement.classList.add('dark');
-const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim']};
+const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim'],gone:['gone','Unreachable','dim']};
 const mark=s=>`<i class="m ${st[s][0]}"></i>`;
 const word=s=>`<span class="${st[s][2]}">${st[s][1]}</span>`;
 
 /* ---------- Mac ---------- */
-const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut">${name}</span><span class="${st[s][2]}" style="font-size:12px">${st[s][1]}</span></div>`;
+const monitor='<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>';
+const comp=(name,state)=>`<div class="comp">${monitor}<span>${name}</span><small>${state}</small></div>`;
+const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span><span class="${st[s][2]}" style="font-size:12px">${st[s][1]}</span></div>`;
 const side=on=>`<div class="side">
 <div class="row" style="padding:0 0 10px"><span class="btn grow">New agent or team</span></div>
 <div class="field" style="height:30px;padding:4px 10px">Search <span style="float:right">⌘K</span></div>
 <div class="nav ${on==='needs'?'on':''}" style="margin-top:10px"><b class="grow">Needs you</b><span class="badge">3</span></div>
-<div class="proj row" style="${on==='project'?'background:var(--sel);border-radius:7px;margin-top:8px;padding:6px 8px':''}"><span class="grow">shop-web</span><span class="dim" style="font-weight:400">studio-mac</span></div>
+${comp('studio-mac','Connected')}
+<div class="proj row" style="${on==='project'?'background:var(--sel);border-radius:7px;margin-top:2px;padding:4px 8px':''}">shop-web</div>
 <div class="team"><span>Checkout team</span><span>›</span></div>
 ${nav('wait','lead',on)}${nav('work','builder',on)}${nav('wait','tester',on)}${nav('idle','reviewer',on)}
-<div class="proj row"><span class="grow">mobile-app</span><span class="dim" style="font-weight:400">studio-mac</span></div>
+<div class="proj">mobile-app</div>
 <div class="team"><span>Release team</span><span>›</span></div>
 ${nav('work','builder',on)}${nav('idle','tester',on)}
-<div class="proj row"><span class="grow">docs-site</span><span class="dim" style="font-weight:400">build-box</span></div>
-${nav('wait','Claude, fix broken links',on)}
+${comp('build-box','Connected')}
+<div class="proj">docs-site</div>
+${nav('wait','Claude, fix links',on)}
+${comp('old-laptop','Offline')}
+<div class="row dim" style="padding:0 8px;font-size:12px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
+<div class="proj">legacy-api</div>
+${nav('gone','Codex, upgrade Node',on)}
 <div class="grow"></div>
 <div class="nav dim"><span class="grow">Claude usage, 5 hours</span>71%</div>
-<div class="nav dim"><span class="grow">3 computers, 1 offline</span></div>
 <div class="nav ${on==='settings'?'on':'dim'}"><span class="grow">Settings</span></div></div>`;
 
 const permission=(who,where,cmd,big,inside)=>`<div class="ask">
@@ -101,7 +113,7 @@ const permission=(who,where,cmd,big,inside)=>`<div class="ask">
 <div class="row" ${big?'style="gap:10px"':''}><span class="btn ${big?'grow':''}">Deny</span><span class="btn ${big?'grow':''}">${big?'Always':'Always allow “npm run”'}</span><span class="btn pri ${big?'grow':''}">Allow once</span>${big||inside?'':'<span class="grow"></span><span class="link">Open agent</span>'}</div>
 ${big?'<span class="dim">Always allows “npm run” commands</span>':''}</div></div>`;
 const question=(big)=>`<div class="ask">
-<div class="askh row"><span class="grow"><b>tester has a question</b><br><span class="dim">shop-web, Checkout team</span></span><span class="tw">9 min</span></div>
+<div class="askh row"><span class="grow"><b>tester has a question</b><br><span class="dim">studio-mac, shop-web, Checkout team</span></span><span class="tw">9 min</span></div>
 <div class="askb"><span>Staging rejects the test card. Should I use the sandbox key or skip the payment tests?</span>
 <div class="row" style="${big?'flex-direction:column;align-items:stretch':''}"><span class="btn">Use the sandbox key</span><span class="btn">Skip the payment tests</span></div>
 <div class="field">Or type your own answer</div></div></div>`;
@@ -137,8 +149,8 @@ ${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',s
 <h2 style="margin-top:12px">Advanced</h2><div class="list">${setRow('Debug overlay',seg('Off','Off','On'))}</div></div></div></div>`,
 m_needs:()=>side('needs')+`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
 <div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
-${permission('lead','shop-web, Checkout team','npm run test:integration')}${question()}
-<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
+${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration')}${question()}
+<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
 <div class="askb"><div class="row"><span class="btn">Deny</span><span class="btn pri">Allow once</span><span class="link">See the changes</span></div></div></div></div></div>`,
 
 m_agent:()=>side('lead')+`<div class="main"><div class="top">
@@ -191,7 +203,7 @@ const ico={needs:'<svg viewBox="0 0 24 24"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5
 agents:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>',
 set:'<svg viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>'};
 const tabs=on=>`<div class="tabs">${[['needs','Needs you'],['agents','Agents'],['set','Settings']].map(t=>`<div class="${on===t[0]?'on':''}">${ico[t[0]]}<span>${t[1]}${t[0]==='needs'?' (3)':''}</span></div>`).join('')}</div>`;
-const li=(s,n,sub,right='')=>`<div class="li">${mark(s)}<span class="grow"><b>${n}</b><br><span class="dim cut" style="display:block;font-size:13px">${word(s)}${s==='idle'?'':'. '+sub}${s==='idle'?', '+sub:''}</span></span>${right}</div>`;
+const li=(s,n,sub,right='')=>`<div class="li">${mark(s)}<span class="grow"><b>${n}</b><br><span class="dim cut" style="display:block;font-size:13px">${word(s)}${sub?(s==='idle'?', ':'. ')+sub:''}</span></span>${right}</div>`;
 const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><span class="back">‹</span><div class="grow"><h2>lead</h2><div class="row" style="font-size:13px">${mark('wait')}${word('wait')}<span class="dim cut">shop-web</span></div></div><span class="btn" style="border:0;background:none">More</span></div>
 <div style="padding:0 16px 10px"><span class="seg">${['Chat','Terminal','Changes'].map(x=>`<span class="${x===on?'on':''}">${x}</span>`).join('')}</span></div>`;
 
@@ -214,13 +226,17 @@ ${computers}
 <div><h2 style="margin-bottom:5px">Agent</h2><span class="seg"><span class="on">Claude</span><span>Codex</span></span></div>
 <div class="row dim" style="font-size:13px"><span class="grow">Asks before commands, main branch</span><span class="link">Options</span></div>
 <div class="grow"></div><span class="btn pri" style="margin-bottom:28px">Start agent</span></div>`,
-p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
-p_agents:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb">
+p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
+p_agents:()=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb" style="gap:7px">
+${comp('studio-mac','Connected')}
 <div class="row"><h2 class="grow">shop-web, Checkout team</h2><span class="link">Team</span></div>
-<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}${li('idle','reviewer','reviewed PR #41')}</div>
-<div class="row"><h2 class="grow">mobile-app, Release team</h2><span class="link">Team</span></div>
-<div class="list">${li('work','builder','Bumping the version to 2.4')}${li('idle','tester','since 11:20')}</div>
-<div class="row"><h2 class="grow">docs-site</h2><span class="dim" style="font-size:13px">build-box</span></div><div class="list">${li('wait','Claude','Fix broken links')}</div></div>${tabs('agents')}`,
+<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}</div>
+<div class="row"><h2 class="grow">mobile-app, Release team</h2><span class="link">Show</span></div>
+${comp('build-box','Connected')}
+<h2>docs-site</h2><div class="list">${li('wait','Claude','Fix broken links')}</div>
+${comp('old-laptop','Offline')}
+<div class="row dim" style="font-size:13px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
+<h2>legacy-api</h2><div class="list">${li('gone','Codex','')}</div></div>${tabs('agents')}`,
 p_agent:()=>agentHead('Chat')+`<div class="pb">
 <div style="align-self:flex-end;background:var(--sel);border-radius:12px;padding:9px 13px;max-width:300px">Retry the payment call when it returns 409.</div>
 <div>I added a retry with backoff and a test for it.</div><div class="dim">Ran npm test, 412 passed</div>

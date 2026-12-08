@@ -1431,7 +1431,9 @@ class _NameAndPlace extends StatelessWidget {
     final strong = TextStyle(fontSize: kText, color: k.ink, fontWeight: FontWeight.w600);
     final small = mono(context, size: 10, color: k.muted);
     final (:project, :team, :computer) = place;
-    Text text(String s, [TextStyle? style]) => Text(s, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style ?? small);
+    // As wide as what is drawn: no gap after an ellipsis.
+    Text text(String s, [TextStyle? style]) =>
+        Text(s, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textWidthBasis: TextWidthBasis.longestLine, style: style ?? small);
     double widthOf(String s, TextStyle style) {
       final p = TextPainter(
           text: TextSpan(text: s, style: DefaultTextStyle.of(context).style.merge(style)),

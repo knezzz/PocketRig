@@ -112,9 +112,13 @@ void main() {
     expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [false, false], reason: 'whole, with the line to itself');
     await at(290);
     expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [true, false]);
-    await at(200);
+    await at(203);
     expect(find.text('a-long-project-name'), findsNothing);
     expect([cut('conveyor'), cut(' · homelab')], [true, false]);
+    // No gap after the ellipsis: the cut name is as wide as its glyphs (a whole number of them, in this mono font).
+    final team = tester.renderObject<RenderParagraph>(find.descendant(of: find.text('conveyor'), matching: find.byType(RichText)));
+    final glyphs = team.size.width / (team.getMaxIntrinsicWidth(double.infinity) / 'conveyor'.length);
+    expect(glyphs, closeTo(glyphs.roundToDouble(), 0.05));
     await at(180);
     expect(tester.takeException(), isNull, reason: 'no overflow, well under a phone width');
     await at(900, team: null);

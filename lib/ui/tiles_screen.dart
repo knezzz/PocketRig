@@ -468,7 +468,7 @@ class _TileState extends State<_Tile> {
                   focusNode: _focus,
                   autoResize: true,
                   autofocus: widget.big,
-                  theme: TerminalThemes.defaultTheme,
+                  theme: terminalTheme(k),
                   backgroundOpacity: 0,
                   textStyle: terminalStyle(size),
                   padding: const EdgeInsets.all(pad),

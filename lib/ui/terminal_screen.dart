@@ -488,7 +488,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 focusNode: _focus,
                 autofocus: isDesktop,
                 autoResize: true,
-                theme: TerminalThemes.defaultTheme,
+                theme: terminalTheme(k),
                 backgroundOpacity: 0,
                 textStyle: style,
                 padding: const EdgeInsets.all(pad),

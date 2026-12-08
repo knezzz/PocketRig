@@ -1,6 +1,7 @@
+import 'package:flutter/painting.dart' show Color;
 import 'package:xterm/xterm.dart';
 
-import 'theme.dart' show fontMono;
+import 'theme.dart' show Tokens, fontMono;
 
 /// xterm's own fallback families (its default list is private), kept after ours.
 const _xtermFallbacks = [
@@ -28,4 +29,34 @@ TerminalStyle terminalStyle(double size) => TerminalStyle(
       fontSize: size,
       fontFamily: fontMono,
       fontFamilyFallback: const ['PocketRig Glyphs', 'PocketRig Emoji', ..._xtermFallbacks],
+    );
+
+final _themes = <Color, TerminalTheme>{};
+
+/// The one terminal palette. The terminal is dark in both app themes. It is xterm's default except where that was under
+/// 4.5:1 as text: the grey of dim lines, and red, blue and magenta, which take their bright values.
+TerminalTheme terminalTheme(Tokens k) => _themes[k.termBg] ??= TerminalTheme(
+      cursor: TerminalThemes.defaultTheme.cursor,
+      selection: TerminalThemes.defaultTheme.selection,
+      foreground: k.termFg,
+      background: k.termBg,
+      black: TerminalThemes.defaultTheme.black,
+      red: TerminalThemes.defaultTheme.brightRed,
+      green: TerminalThemes.defaultTheme.green,
+      yellow: TerminalThemes.defaultTheme.yellow,
+      blue: TerminalThemes.defaultTheme.brightBlue,
+      magenta: TerminalThemes.defaultTheme.brightMagenta,
+      cyan: TerminalThemes.defaultTheme.cyan,
+      white: TerminalThemes.defaultTheme.white,
+      brightBlack: const Color(0xFF9AA4B4),
+      brightRed: TerminalThemes.defaultTheme.brightRed,
+      brightGreen: TerminalThemes.defaultTheme.brightGreen,
+      brightYellow: TerminalThemes.defaultTheme.brightYellow,
+      brightBlue: TerminalThemes.defaultTheme.brightBlue,
+      brightMagenta: TerminalThemes.defaultTheme.brightMagenta,
+      brightCyan: TerminalThemes.defaultTheme.brightCyan,
+      brightWhite: TerminalThemes.defaultTheme.brightWhite,
+      searchHitBackground: TerminalThemes.defaultTheme.searchHitBackground,
+      searchHitBackgroundCurrent: TerminalThemes.defaultTheme.searchHitBackgroundCurrent,
+      searchHitForeground: TerminalThemes.defaultTheme.searchHitForeground,
     );

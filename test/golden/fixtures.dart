@@ -481,7 +481,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
         body = attention;
       } else if (p == '/api/provider/status') {
         // Resets a little past the hour so "resets in" reads the same all test long.
-        final now = debugUsageClock!;
+        final now = debugUsageClock ?? DateTime.now(); // the demo runs on the real clock
         String at(Duration d) => now.add(d).toIso8601String();
         body = {
           'usage': [

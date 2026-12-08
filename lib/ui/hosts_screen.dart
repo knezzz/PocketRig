@@ -78,8 +78,7 @@ class _HostsScreenState extends State<HostsScreen> {
               child: Text('Disabled computers are not polled and their teams are hidden from Teams.',
                   style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
             ),
-          // On a wide window the usage lives in the sidebar and on the Rigs home; here it is the narrow layout's only place.
-          if (!wide) const _UsageSection(),
+          const _UsageSection(),
           const SizedBox(height: 22),
           const _AppSection(),
         ],

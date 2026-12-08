@@ -34,7 +34,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
     await _settle(tester);
     expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, homelab.id, reason: 'the active computer\'s editor is beside the list');
-    expect(find.text('Usage'), findsNothing, reason: 'the usage card is gone from a wide Settings');
+    expect(find.text('Usage'), findsOneWidget, reason: 'Usage is under the computers on a wide window too');
     expect(find.text('Settings'), findsNothing, reason: 'the editor has no overline over the host\'s name');
     final host = tester.getRect(find.byKey(ValueKey(homelab.id)));
     expect(host.left, 20, reason: 'the host rows start on the gutter');

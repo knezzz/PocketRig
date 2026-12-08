@@ -107,6 +107,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     super.initState();
     _poll = Timer.periodic(seatPollEvery, (_) => _refresh());
     enlargeRequest.addListener(_onEnlargeRequest);
+    tileViews.addListener(_onTileViews);
   }
 
   void _onEnlargeRequest() {
@@ -134,9 +135,13 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     }
   }
 
+  /// The ground around an enlarged tile follows its view.
+  void _onTileViews() => setState(() {});
+
   @override
   void dispose() {
     enlargeRequest.removeListener(_onEnlargeRequest);
+    tileViews.removeListener(_onTileViews);
     _flip.dispose();
     _poll?.cancel();
     super.dispose();
@@ -230,7 +235,8 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
           onToggle: () => _toggle(s),
         );
     return Scaffold(
-      backgroundColor: k.termBg,
+      // Dark around terminals; an enlarged chat sits on the page's ground.
+      backgroundColor: enlarged >= 0 && _viewOf(_seats[enlarged]) == AgentView.chat ? k.ground : k.termBg,
       body: Column(children: [
         // The rig's fixed row, the one the page and the chat have; Rig details opens the page in this screen's place.
         RigBar(rig: widget.rig, seats: _seats, projectName: widget.projectName, showBack: true),

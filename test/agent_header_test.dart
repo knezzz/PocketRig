@@ -35,7 +35,7 @@ void main() {
       expect(find.descendant(of: header, matching: find.text('${Status.of(seat.state).label} · Claude Code', findRichText: true)), findsOneWidget,
           reason: 'the state and the runtime in words');
       // One button: the other view's name.
-      expect(find.descendant(of: header, matching: find.text(screen is ChatScreen ? 'Switch to terminal' : 'Switch to chat')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.widgetWithText(OutlinedButton, screen is ChatScreen ? 'Terminal' : 'Chat')), findsOneWidget);
       if (seat.contextUsedPercent != null) {
         expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsOneWidget, reason: 'the phone row');
       }

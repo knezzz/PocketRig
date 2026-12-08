@@ -414,7 +414,7 @@ class _PaletteState extends State<_Palette> {
         child: Material(
           key: const ValueKey('command palette'),
           color: k.surface,
-          shape: RoundedRectangleBorder(side: BorderSide(color: k.border)),
+          shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(kDialogRadius)),
           clipBehavior: Clip.antiAlias,
           // Above the field's own keys: the field leaves ↑↓ alone, but Enter must run the selection from the keyboard too.
           child: CallbackShortcuts(

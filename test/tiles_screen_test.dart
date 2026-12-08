@@ -193,6 +193,16 @@ void main() {
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
     expect(tester.getRect(find.text('Switch to chat')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
+    // Around an enlarged chat the ground is the page's, not the terminals' dark one.
+    Color? gutter() => tester.widget<Scaffold>(find.descendant(of: find.byType(TilesScreen), matching: find.byType(Scaffold)).first).backgroundColor;
+    final k = Tokens.of(tester.element(row));
+    expect(gutter(), k.termBg);
+    await tester.tap(find.text('Switch to chat'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(gutter(), k.ground);
+    await tester.tap(find.text('Switch to terminal')); // the choice is remembered across tests
+    await tester.pump(const Duration(seconds: 1));
+    expect(gutter(), k.termBg);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -111,7 +111,7 @@ Future<bool> confirmSheet(
     ) ??
     false;
 
-/// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a square
+/// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a
 /// Dialog [kDialogWidth] wide, at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
 /// and keeps clear of the notch. [fullHeight] makes the sheet as tall as it can be (a browser); the Mac's dialog keeps [maxHeight].
 Future<T?> showDialogOrSheet<T>(
@@ -999,7 +999,7 @@ class PillButton extends StatelessWidget {
         : OutlinedButton(
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
-                minimumSize: Size(44, height), padding: pad, shape: shape, side: BorderSide(color: k.ink)),
+                minimumSize: Size(44, height), padding: pad, shape: shape, side: BorderSide(color: k.border)),
             child: text,
           );
   }
@@ -1331,7 +1331,7 @@ class AgentRow extends StatelessWidget {
             Expanded(
               child: RowTile(
                 minHeight: 56,
-                padding: EdgeInsets.fromLTRB(12 + indent, 8, 4, 8),
+                padding: EdgeInsets.fromLTRB(12 + indent, 8, 12, 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1350,7 +1350,7 @@ class AgentRow extends StatelessWidget {
                         if (action != null) action!,
                         if (meter != null) meter,
                         if (expanded != null) Padding(
-                          padding: const EdgeInsets.only(left: 8, right: 12), // 4 + 12: the glyph ends 16 in, as a RowTile's
+                          padding: const EdgeInsets.only(left: 8, right: 4), // 12 + 4: the glyph ends 16 in, as a RowTile's
                           child: Icon(expanded! ? Icons.expand_less : Icons.expand_more, size: 18, color: k.muted),
                         ),
                       ]),

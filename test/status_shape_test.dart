@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/kit.dart' show labelFor;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, labelFor;
 import 'package:pocket_rig/ui/project_tally.dart';
 import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -178,7 +178,7 @@ void main() {
     expect(subs[0].color, Status.working.color(k), reason: 'green while it works');
     expect(subs[1].color, k.muted, reason: 'grey when idle');
     final shell = tester.widget<AppIcon>(appIcon(AppIconKind.shell));
-    expect(shell.color, k.terminal);
+    expect(shell.color, k.shell);
     expect([subs[0].size, shell.size], [17, 17]);
     expect(find.byType(StatusShape), findsNWidgets(2), reason: 'the subagents\' dots; an agent\'s state is on its row, a shell has none');
     expect(find.descendant(of: find.byType(StatusIcon).last, matching: find.byType(StatusShape)), findsNothing, reason: 'a shell row has no green (or any) dot');
@@ -197,11 +197,22 @@ void main() {
 
     for (final k in [Tokens.light, Tokens.dark]) {
       for (final ground in [k.ground, k.headerFill, k.surface, k.selected]) {
-        expect(ratio(k.terminal, ground), greaterThanOrEqualTo(3));
+        expect(ratio(k.shell, ground), greaterThanOrEqualTo(3));
         for (final st in Status.values) {
           expect(ratio(st.color(k), ground), greaterThanOrEqualTo(3), reason: '$st on $ground');
         }
       }
     }
+  });
+
+  testWidgets('shells and monitors are the accent blue, apart from Working green; the waiting line too', (tester) async {
+    for (final k in [Tokens.light, Tokens.dark]) {
+      expect(k.shell, k.accent);
+      expect(Status.shell.color(k), isNot(Status.working.color(k)));
+    }
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: const Material(child: AgentRow(name: 'lead', status: Status.shell, task: 'monitor: deploy'))));
+    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.shell);
   });
 }

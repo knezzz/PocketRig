@@ -333,7 +333,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
         : p.secret != null && _secrets[_key(host, p)] == false
             ? ('Needs token', k.accent)
             : _updatable(p)
-                ? ('Update', k.shell)
+                ? ('Update', k.added)
                 : null;
     final badge = status == null
         ? null

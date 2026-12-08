@@ -1385,7 +1385,7 @@ class AgentRow extends StatelessWidget {
                     Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? k.shell : k.muted))),
                 ]),
               ),
             ),

@@ -6,6 +6,8 @@
 @font-face{font-family:Inter;font-weight:500;src:url(../../assets/fonts/Inter-500.ttf)}
 @font-face{font-family:Inter;font-weight:600;src:url(../../assets/fonts/Inter-600.ttf)}
 @font-face{font-family:Mono;font-weight:400;src:url(../../assets/fonts/JetBrainsMono-400.ttf)}
+@font-face{font-family:Mono;font-weight:500;src:url(../../assets/fonts/JetBrainsMono-500.ttf)}
+@font-face{font-family:Mono;font-weight:600;src:url(../../assets/fonts/JetBrainsMono-600.ttf)}
 :root{--bg:#FFFFFF;--side:#F1F3F7;--raise:#FFFFFF;--control:#FFFFFF;--sel:#DFE7F7;--line:#D8DDE6;--text:#161B22;--text2:#4C5666;
 --accent:#1D57C9;--onaccent:#FFFFFF;--wait:#7A4300;--waitfill:#FFF0D1;--waitline:#E3A33C;--waitmark:#A86200;--ok:#17693A;--bad:#A8231C;
 --term:#12151A;--termtext:#E6E9EF;--termdim:#9AA4B4;--add:#E3F4E8;--del:#FBE7E5}
@@ -72,10 +74,20 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
 .off{border-style:dashed;background:none;color:var(--text2)}
 .back{font-size:26px;width:32px;line-height:1;color:var(--accent)}
+/* sample only: monospaced app text (#<screen>-dark-mono), one px smaller than Inter, wider sidebar */
+.ui-mono body{font-family:Mono;font-size:12px}
+.ui-mono .phone{font-size:14px}
+.ui-mono h1{font-size:18px}.ui-mono h2{font-size:12px}.ui-mono .phone h1{font-size:22px}.ui-mono .phone h2{font-size:14px}
+.ui-mono .mono{font-size:1em}.ui-mono .cmd{font-size:12px}
+.ui-mono .side{width:280px}
+.ui-mono .side .nav span[style],.ui-mono .comp small{font-size:11px!important}
+.ui-mono .phone .li .dim,.ui-mono .phone .li .cut{font-size:12px!important}
+.ui-mono .tabs div{font-size:11px}
 </style>
 <div id="app"></div>
 <script>
-const [screen,theme]=(location.hash.slice(1)||'m_needs').split('-');
+const [screen,theme,face]=(location.hash.slice(1)||'m_needs').split('-');
+if(face==='mono')document.documentElement.classList.add('ui-mono');
 if(theme!=='light')document.documentElement.classList.add('dark');
 const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim'],gone:['gone','Unreachable','dim']};
 const mark=s=>`<i class="m ${st[s][0]}"></i>`;
@@ -268,8 +280,9 @@ p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</sp
 const app=document.getElementById('app'),mac=screen in M;
 app.className=mac?'mac':'phone';app.innerHTML=(mac?M:P)[screen]();
 /* for render.py: every text run's box, so contrast is sampled from the rendered pixels */
-Promise.all(['400 13px Inter','500 13px Inter','600 13px Inter','400 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
+Promise.all(['400 13px Inter','500 13px Inter','600 13px Inter','400 13px Mono','500 13px Mono','600 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
 for(const e of app.querySelectorAll('.m')){const b=e.getBoundingClientRect();out.push(['(status dot) '+e.className,b.x-3,b.y-3,b.width+6,b.height+6])}
+for(const e of app.querySelectorAll('.cut'))if(e.scrollWidth>e.clientWidth)out.push(['(cut off) '+e.textContent,0,0,0,0]);
 while(n=w.nextNode()){if(!n.textContent.trim())continue;const r=document.createRange();const t=n.textContent;r.setStart(n,t.search(/\S/));r.setEnd(n,t.trimEnd().length);
 for(const b of r.getClientRects())out.push([n.textContent.trim().slice(0,30),b.x,b.y,b.width,b.height])}
 const p=document.createElement('script');p.type='application/json';p.id='rects';p.textContent=JSON.stringify(out).replace(/</g,'\\u003c');document.body.appendChild(p)});

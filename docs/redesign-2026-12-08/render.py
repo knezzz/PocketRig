@@ -1,5 +1,6 @@
 """Renders mockups.html to PNGs with headless Chrome, then samples each text run's contrast from the pixels.
-Run: python3 render.py   (exits 1 if any text is under 4.5:1 or any status dot under 3:1)"""
+Run: python3 render.py   (exits 1 if any text is under 4.5:1 or any status dot under 3:1)
+`python3 render.py mono` renders only the dark monospaced-font samples, into samples-mono/."""
 import collections, json, pathlib, re, subprocess, sys, tempfile
 from PIL import Image
 
@@ -20,20 +21,28 @@ def ratio(a, b):
     return (hi + .05) / (lo + .05)
 
 
+mono = sys.argv[1:] == ['mono']
+themes, suffix, folder = ('dark', 'light'), '', here
+if mono:
+    screens, themes, suffix, folder = ['m_needs', 'm_new', 'p_agents'], ('dark',), '-mono', here / 'samples-mono'
+    folder.mkdir(exist_ok=True)
 low, worst = [], {}
 with tempfile.TemporaryDirectory() as profile:
     for name in screens:
-        for theme in ('dark', 'light'):
+        for theme in themes:
             w, h = (390, 844) if name[0] == 'p' else (1280, 800)
-            out = here / f'{name}-{theme}.png'
+            out = folder / f'{name}-{theme}{suffix}.png'
             args = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--user-data-dir={profile}',
                     '--allow-file-access-from-files', '--force-device-scale-factor=2', '--virtual-time-budget=3000',
                     f'--window-size={max(w, 500)},{h + 100}']
-            url = f'{(here / "mockups.html").as_uri()}#{name}-{theme}'
+            url = f'{(here / "mockups.html").as_uri()}#{name}-{theme}{suffix}'
             subprocess.run(args + [f'--screenshot={out}', url], check=True, capture_output=True, timeout=60)
             dom = subprocess.run(args + ['--dump-dom', url], check=True, capture_output=True, text=True, timeout=60).stdout
             im = Image.open(out).convert('RGB').crop((0, 0, w * 2, h * 2))
             for text, x, y, bw, bh in json.loads(re.search(r'id="rects">(.*?)</script>', dom, re.S).group(1)):
+                if text.startswith('(cut off)'):
+                    print(name, theme, text)
+                    continue
                 box = (int(x * 2), int(y * 2), int((x + bw) * 2), int((y + bh) * 2))
                 if box[3] > h * 2 or box[2] > w * 2:
                     low.append((name, theme, text, 'clipped'))

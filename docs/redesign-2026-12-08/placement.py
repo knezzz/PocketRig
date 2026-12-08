@@ -77,7 +77,7 @@ P = {
   'Scroll history and Back to live': 'Side-by-side terminals', 'Agent list row': SIDE,
   'Read-only agent row': SIDE + ', marked Read only',
   'Agent states': 'Needs you, Working, Idle, Stopped, Failed, and Unreachable while its computer is offline. Shell wait shows as Working; SSH-only is the computer\'s state',
-  'Runtime logos': 'Left of every agent row and header: neutral CC or CX glyph, since neither logo is allowed without approval',
+  'Runtime logos': 'Left of every agent row and header, tinted as today',
   'Subagent and shell icons': DET, 'State tallies': cut('counts per state are noise beside the Needs you count'),
   'Folder / rig colour rule': cut(NOISE), 'Host colour': cut('the computer name is clearer than a colour you have to learn'),
   'Usage panel': 'Settings, Usage',

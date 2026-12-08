@@ -30,6 +30,7 @@ import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
 import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'file_drop.dart';
+import 'kit.dart' show pageHasBack;
 import 'theme.dart';
 import 'rig/rig_host.dart' show RigMode, rigRoute;
 
@@ -466,7 +467,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           child: PanelPreviewHost(
           seat: isDesktop && target is SeatTarget ? target.seat : null,
           focus: _focus,
-          headerBack: Navigator.of(context).canPop(), // AgentHeader's rule
+          headerBack: pageHasBack(context), // AgentHeader's rule
           child: Builder(builder: (context) {
             const pad = 2.0;
             const size = 12.0;

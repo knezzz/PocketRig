@@ -1,3 +1,4 @@
+import '../kit.dart' show pageHasBack;
 import 'package:flutter/material.dart';
 
 import '../../data/fleet.dart' show fleet;
@@ -179,7 +180,7 @@ class _RigChatPagerState extends State<RigChatPager> {
           // The dock and its previews beside the pages (the Mac), following the agent on show.
           child: PanelPreviewHost(
             seat: isDesktop ? _pages.where((s) => s.logicalId == _selected).firstOrNull : null,
-            headerBack: Navigator.of(context).canPop(),
+            headerBack: pageHasBack(context),
             // The page that has stopped moving is the one that runs: not the neighbour a drag is passing through.
             child: NotificationListener<ScrollEndNotification>(
             onNotification: (n) {

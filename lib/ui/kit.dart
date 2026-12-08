@@ -154,6 +154,10 @@ class ShellMenu extends InheritedWidget {
   bool updateShouldNotify(ShellMenu old) => open != old.open;
 }
 
+/// Whether this page has one under it. Not Navigator.canPop(): that is about the top of the stack, so a covered root said yes,
+/// drew Back instead of the menu button, and kept it.
+bool pageHasBack(BuildContext context) => ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+
 /// The top of every board: a back button, an overline (the parent), the
 /// title, an optional mono subtitle, trailing actions, and an optional row
 /// below (tabs, chips, the git bar).
@@ -218,7 +222,7 @@ class PageHeader extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     // A page the Mac's sidebar opened (a panel root) has no back arrow, even over a route that stayed for unsaved edits.
     final panelRoot = isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName;
-    final canPop = showBack && (back != null || (!large && !panelRoot && Navigator.of(context).canPop()));
+    final canPop = showBack && (back != null || (!large && !panelRoot && pageHasBack(context)));
     final menu = canPop ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
     final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.

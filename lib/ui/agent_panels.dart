@@ -14,7 +14,7 @@ import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
-import 'kit.dart' show OptionRow, SectionLabel, panelRouteName;
+import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'tab_strip.dart';
@@ -261,7 +261,7 @@ class _PanelPreviewHostState extends State<PanelPreviewHost> {
     // The screen's header has a Back of its own (it closes the preview, below): then the preview shows none, one arrow in all.
     // Without one the preview keeps its own, or it could not be closed.
     final headerBack = widget.headerBack ??
-        (Navigator.of(context).canPop() && !(isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName));
+        (pageHasBack(context) && !(isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName));
     // Back (the header's, the shell's) closes the preview first: only a bare host lets the screen go.
     return PopScope(
       canPop: page == null,

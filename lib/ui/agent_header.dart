@@ -5,6 +5,7 @@ import '../models.dart';
 import 'agent_view_switch.dart';
 import 'progress_bar.dart';
 import 'status_shape.dart';
+import 'kit.dart' show pageHasBack;
 import 'theme.dart';
 import 'usage_strip.dart' show contextColor, contextWeight;
 
@@ -114,7 +115,7 @@ class AgentHeader extends StatelessWidget {
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
               return Row(children: [
-                if (showBack && Navigator.of(context).canPop())
+                if (showBack && pageHasBack(context))
                   IconButton(
                     tooltip: 'Back',
                     onPressed: () => Navigator.of(context).maybePop(),

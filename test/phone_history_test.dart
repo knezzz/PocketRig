@@ -98,4 +98,29 @@ void main() {
     await _end(tester);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('phone: two pages pushed and popped, the Inbox never grows a Back and its menu button opens the drawer', (tester) async {
+    await _pumpPhone(tester);
+    await tester.tap(find.text('conveyor').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // The status bar changes mid-slide: the Inbox under the new page rebuilds its header.
+    tester.view.padding = const FakeViewPadding(top: 120);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    final inbox = find.byType(RecentScreen, skipOffstage: false);
+    expect(find.descendant(of: inbox, matching: find.byTooltip('Back', skipOffstage: false), skipOffstage: false), findsNothing,
+        reason: 'a covered root has nothing under it');
+    await _lipDrag(tester);
+    await tester.tap(find.text('attacker').first);
+    await tester.pumpAndSettle();
+    await _back(tester);
+    expect(find.byType(RigScreen), findsOneWidget);
+    await _back(tester);
+    expect(find.byType(RecentScreen), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+    await openDrawer(tester);
+    expect(find.byType(Drawer), findsOneWidget);
+    await _end(tester);
+  });
 }

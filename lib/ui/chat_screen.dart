@@ -839,7 +839,7 @@ class _ChatPageState extends State<ChatPage> {
           extraActions: [if (isDesktop) const AgentInfoButton()],
         ),
         if (isDesktop)
-          Expanded(child: PanelPreviewHost(seat: _seat, headerBack: Navigator.of(context).canPop(), child: Column(children: content)))
+          Expanded(child: PanelPreviewHost(seat: _seat, headerBack: pageHasBack(context), child: Column(children: content)))
         else
           ...content,
       ]),

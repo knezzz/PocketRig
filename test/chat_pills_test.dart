@@ -121,7 +121,7 @@ void main() {
     // Sending while it is open asks first: the words could answer the prompt.
     await tester.tap(find.byTooltip('Send'));
     await _settle(tester);
-    expect(find.text('lead is showing a question'), findsOneWidget);
+    expect(find.text('lead wants to run a command'), findsNWidgets(2), reason: 'the dialog names the ask as the card above the field does');
     await tester.tap(find.text('Cancel'));
     await _settle(tester);
     tester.view.physicalSize = const Size(390, 844);

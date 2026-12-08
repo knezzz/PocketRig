@@ -181,12 +181,14 @@ void main() {
                   calls.add(a);
                   final saved = optionAnswer('exp'); // the saved payload wins, whatever was tapped
                   return n++ == 0
-                      ? AnswerResult(AnswerOutcome.pending, reason: 'busy', sent: saved, questionId: 'policy')
+                      ? AnswerResult(AnswerOutcome.pending, reason: 'Request to 100.64.0.1 failed: ClientException, uri=http://100.64.0.1:7433', sent: saved, questionId: 'policy')
                       : AnswerResult(AnswerOutcome.recorded, sent: saved, questionId: 'policy');
                 }))));
     await tester.tap(find.text('Exponential'));
     await tester.pumpAndSettle();
     expect(find.text('Saved answer: Exponential'), findsOneWidget);
+    expect(find.text('Not confirmed yet. Check the agent, or try again.'), findsOneWidget);
+    expect(find.textContaining('100.64'), findsNothing, reason: 'no address or exception on the card');
     expect(find.text('Fixed'), findsNothing, reason: 'no other option can be tapped now');
     expect(find.text('Reply…'), findsNothing);
     await tester.tap(find.text('Send again'));

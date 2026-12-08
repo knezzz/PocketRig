@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/needs_you.dart' show PermissionAsk;
 import '../data/prompt_screen.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'kit.dart' show EnterConfirms, confirmSheet, showDialogOrSheet;
+import 'permission_card.dart' show wantsPhrase;
 import 'theme.dart';
 
 /// Text typed into Claude's prompt while its AskUserQuestion menu or a permission dialog is open becomes the answer. Over SSH
@@ -60,7 +62,9 @@ Future<SendGuard> askBeforeSending(BuildContext context, Host host, Seat seat, {
   // The screen it was asked from has gone: nothing to answer, and nothing was confirmed.
   if (!context.mounted) return SendGuard.cancel;
   final k = Tokens.of(context);
-  final name = seat.logicalId;
+  // A command waiting for permission is named as its card names it; a screen read alone says only that something is open.
+  final ask = PermissionAsk.from(seat);
+  final title = '${seat.logicalId} ${seat.needsInput && ask.isPermission ? wantsPhrase(ask) : 'is showing a question'}';
   final choice = await showDialogOrSheet<SendGuard>(
     context,
     dialogTop: 20,
@@ -71,7 +75,7 @@ Future<SendGuard> askBeforeSending(BuildContext context, Host host, Seat seat, {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('$name is showing a question', style: Theme.of(ctx).textTheme.titleMedium),
+          Text(title, style: Theme.of(ctx).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text('A message now would answer it.', style: TextStyle(fontSize: kText, color: k.muted)),
           const SizedBox(height: 16),

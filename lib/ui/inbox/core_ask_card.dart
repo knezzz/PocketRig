@@ -103,7 +103,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
         Text('Saved answer: ${_sentLabel(r)}', style: TextStyle(fontSize: kText)),
         Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Not confirmed yet: ${r.reason ?? 'try again'}', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            child: Text('Not confirmed yet. Check the agent, or try again.', style: TextStyle(fontSize: kSmall, color: k.muted))),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Align(

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:loggy/loggy.dart';
+
 import '../api/openrig_client.dart';
 import '../models.dart';
 import 'core_app.dart';
@@ -134,6 +136,7 @@ Future<AnswerResult> submitCoreAnswer(HostStore store, Host host, CoreAsk ask, M
       return res(AnswerOutcome.refused, reason: daemonErrorMessage(r.status, r.json, host: host.address));
     } on OpenRigException catch (e) {
       // No response: it may or may not have arrived. Keep the id; Retry sends the same one.
+      logDebug('answer not confirmed: ${e.message}'); // the address stays out of the card
       return res(AnswerOutcome.pending, reason: e.message);
     }
   }

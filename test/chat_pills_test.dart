@@ -29,7 +29,7 @@ void main() {
 
     expect(find.text('3 files'), findsOneWidget);
     expect(find.text('#42 Retry 409s with backoff'), findsNothing, reason: 'the git bar above already shows it');
-    expect(find.text('· PR #42'), findsOneWidget, reason: 'in the git line under the header');
+    expect(find.textContaining('· PR #42', findRichText: true), findsOneWidget, reason: 'in the git line under the header');
 
     await tester.tap(find.text('3 files'));
     await _settle(tester);

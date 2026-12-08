@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/host_store.dart' show isDesktop;
 import '../../models.dart';
 import '../kit.dart' show seatLabel;
 import '../status_shape.dart';
@@ -26,7 +27,8 @@ class SeatSwitcher extends StatelessWidget {
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
         child: SizedBox(
           height: 40,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
+          // A phone's row is edge to edge, so the first tab's mark starts at the header's inset (8 and the tab's 12).
+          child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: isDesktop ? 0 : 8), children: [
             for (final s in seats) _Tab(seat: s, on: s.logicalId == selected, onTap: () => onTap(s)),
           ]),
         ),

@@ -8,7 +8,7 @@ import '../theme.dart';
 import 'git_cards.dart';
 
 /// The chat's AgentHeader, set up once for the single chat page and the rig's paged chat: the title and mono subtitle, the Menu, the
-/// branch, the Chat | Terminal switch, then under it the seat tabs ([tabs], when there are several) and the git bar (a repo).
+/// branch, the Chat | Terminal switch, then under it the seat tabs ([tabs], when there are several) and the git line (a repo).
 /// [onGit] opens the git sheet.
 Widget chatAgentHeader(
   BuildContext context, {
@@ -36,11 +36,7 @@ Widget chatAgentHeader(
     onSwitch: onSwitch,
     extraActions: extraActions,
     showBack: showBack,
-    bottom: repo == null && tabs == null
-        ? null
-        : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (tabs != null) Padding(padding: EdgeInsets.only(bottom: repo != null ? 4 : 0), child: tabs),
-            if (repo != null) GitBar(git: repo, showBranch: false, onTap: () => onGit(repo)),
-          ]),
+    tabs: tabs,
+    gitLine: repo == null ? null : GitBar(git: repo, showBranch: false, onTap: () => onGit(repo)),
   );
 }

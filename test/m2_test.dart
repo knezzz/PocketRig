@@ -210,7 +210,7 @@ void main() {
       home: Builder(builder: (context) => Scaffold(body: GitBar(git: git, onTap: () => showGitSheet(context, git)))),
     ));
     expect(find.text('1 file changed'), findsNothing);
-    await tester.tap(find.text('main'));
+    await tester.tap(find.byType(GitBar));
     await tester.pumpAndSettle();
     expect(find.text('Folder status'), findsOneWidget);
     expect(find.textContaining('whichever session made them'), findsOneWidget);

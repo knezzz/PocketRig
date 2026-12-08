@@ -26,6 +26,8 @@ class AgentHeader extends StatelessWidget {
     this.views = const AgentViews(),
     this.extraActions = const [],
     this.bottom,
+    this.tabs,
+    this.gitLine,
     this.showBack = true,
     this.onShrink,
   });
@@ -46,6 +48,9 @@ class AgentHeader extends StatelessWidget {
   final AgentViews views;
   final List<Widget> extraActions;
   final Widget? bottom;
+
+  /// The team's agent tabs: edge to edge on a phone. [gitLine] sits under them, with the phone's context bar at its right.
+  final Widget? tabs, gitLine;
 
   /// The Mac's enlarged tile: the icon that puts it back in the grid (between the switch and ⋯). Null with one agent: nothing to shrink to.
   final VoidCallback? onShrink;
@@ -101,12 +106,12 @@ class AgentHeader extends StatelessWidget {
       child: Stack(children: [
         Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(20, (showBack ? 4 : 0) + topGap, 20, showBack ? 8 : 4),
+        padding: EdgeInsets.fromLTRB(0, (showBack ? 4 : 0) + topGap, 0, showBack && gitLine == null ? 8 : 4),
         child: SafeArea(
           top: showBack,
           bottom: false,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            LayoutBuilder(builder: (context, box) {
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
               return Row(children: [
                 if (showBack && Navigator.of(context).canPop())
@@ -151,20 +156,27 @@ class AgentHeader extends StatelessWidget {
                   child: IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
                 ),
               ]);
-            }),
+            })),
             if (bottom != null)
               Padding(
-                padding: const EdgeInsets.only(top: 4),
-                // Its edges are the chat cards' edges: the header's own 12 and 8 more, the list's 20.
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: bottom),
+                // Its edges are the chat cards' edges: the header's own 20 and 8 more.
+                padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
+                child: bottom,
               ),
-            if (s != null && !isDesktop && pct != null)
+            // A phone's tabs and their rule run edge to edge; the Mac's keep the cards' edges.
+            if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
+            if (gitLine != null || (s != null && !isDesktop && pct != null))
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                // The Mac's line starts where the first tab's mark does.
+                padding: EdgeInsets.fromLTRB(isDesktop ? 40 : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
                 child: Row(children: [
-                  Expanded(child: ContextBar(pct, height: 6)),
-                  const SizedBox(width: 8),
-                  Text('${pct.round()}%', style: mono(context, size: kSmall, color: k.muted)),
+                  if (gitLine != null) Expanded(child: gitLine!),
+                  if (s != null && !isDesktop && pct != null) ...[
+                    if (gitLine != null) ...[const SizedBox(width: 8), SizedBox(width: 32, child: ContextBar(pct, height: 4))]
+                    else Expanded(child: ContextBar(pct, height: 4)),
+                    const SizedBox(width: 8),
+                    Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k))),
+                  ],
                 ]),
               ),
           ]),

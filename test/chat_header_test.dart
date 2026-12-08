@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/agent_header.dart';
 import 'package:pocket_rig/data/git_status.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
@@ -30,7 +31,9 @@ void main() {
     expect(find.byTooltip('Menu'), findsOneWidget);
     final tabsBox = tester.getRect(find.byKey(const ValueKey('tabs')));
     final bar = tester.getRect(find.byType(GitBar));
-    expect(bar.top - tabsBox.bottom, 4, reason: 'the tabs over the git bar with 4 between');
+    expect(bar.top, tabsBox.bottom, reason: 'the git line right under the tabs');
+    expect(tabsBox.width, tester.getSize(find.byType(AgentHeader)).width, reason: 'a phone\'s tabs run edge to edge');
+    expect(bar.height, lessThanOrEqualTo(36), reason: 'one plain line');
     await tester.tap(find.byType(GitBar));
     expect(opened, 1, reason: 'the git sheet callback gets the status');
     await show(g: git);

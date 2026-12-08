@@ -29,7 +29,7 @@ void main() {
       expect(composer.right, list.right);
       expect(composer.width, greaterThan(720));
       final bars = find.byType(InfoBar);
-      expect(bars, findsNWidgets(2), reason: 'the git line and the tool-call fold');
+      expect(bars, findsOneWidget, reason: 'the tool-call fold; the git line is plain text');
       for (final b in bars.evaluate()) {
         expect((b.renderObject! as RenderBox).size.height, InfoBar.height);
       }

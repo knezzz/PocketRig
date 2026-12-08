@@ -3,8 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'diff_view.dart';
 import '../desktop_shell.dart' show detailNavigator;
 import '../../data/git_status.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../common.dart';
-import '../info_bar.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../status_shape.dart';
@@ -33,37 +33,43 @@ class GitBar extends StatelessWidget {
           );
     final ahead = git.upstream != null && git.ahead + git.behind > 0;
     if (!showBranch && !ahead && delta == null && pr == null && checks == null) return const SizedBox.shrink();
+    final failing = checks?.$1 == Status.failed;
+    // One text, so a narrow line ends in an ellipsis instead of wrapping.
+    final parts = <InlineSpan>[
+      if (showBranch) TextSpan(text: git.branch ?? '?', style: TextStyle(color: k.ink)),
+      if (ahead) TextSpan(text: [if (git.ahead > 0) '↑${git.ahead}', if (git.behind > 0) '↓${git.behind}'].join(' ')),
+      if (delta != null)
+        TextSpan(children: [
+          for (final (i, d) in delta.split(' ').indexed)
+            TextSpan(
+                text: i == 0 ? d : ' $d',
+                style: TextStyle(color: switch (d[0]) { '+' => k.added, '−' => k.removed, _ => k.muted })),
+        ]),
+      if (pr != null) TextSpan(text: '· PR #${pr.number} ${pr.isDraft && pr.state == 'OPEN' ? 'draft' : pr.state.toLowerCase()}'),
+      if (checks case (final status, final label))
+        TextSpan(children: [
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: StatusShape(status, size: 7, semantics: false)),
+          TextSpan(text: ' $label', style: TextStyle(color: failing ? k.removed : null)),
+        ]),
+    ];
     return Semantics(
       button: true,
       hint: 'Show folder status',
-      child: InfoBar(
+      child: InkWell(
         onTap: onTap,
-        child: Row(children: [
-            if (showBranch)
-              Flexible(
-                child: Text(git.branch ?? '?',
-                    style: mono(context, size: 11, color: k.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            if (git.upstream != null && git.ahead + git.behind > 0) ...[
-              if (showBranch) const SizedBox(width: 6),
-              Text([if (git.ahead > 0) '↑${git.ahead}', if (git.behind > 0) '↓${git.behind}'].join(' '),
-                  style: mono(context, size: 11)),
-            ],
-            if (delta != null) ...[
-              const SizedBox(width: 8),
-              delta.startsWith('+') ? DeltaText(delta) : Text('· $delta', style: mono(context, size: 11)),
-            ],
-            if (pr != null) ...[
-              const SizedBox(width: 6),
-              Text('· PR #${pr.number}', style: mono(context, size: 11)),
-            ],
-            if (checks case (final status, final label)) ...[
-              const SizedBox(width: 8),
-              StatusShape(status, size: 7, semantics: false),
-              const SizedBox(width: 5),
-              Text(label, style: mono(context, size: 11, color: status == Status.failed ? k.removed : null)),
-            ],
-        ]),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: isDesktop ? 24 : 36),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            heightFactor: 1,
+            child: Text.rich(
+              TextSpan(children: [for (final (i, p) in parts.indexed) ...[if (i > 0) const TextSpan(text: ' '), p]]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mono(context, size: 11, color: k.muted),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -126,8 +126,8 @@ P = {
   'Stopped panel': TEAM, 'Starting card': TEAM, 'Agent list by pod': TEAM + ', Agents (lead first, no pod bands)',
   'Open agent': TEAM, 'Failed seat Retry': TEAM, 'Nested subagents': DET, 'Nested shells/monitors': DET,
   'Work preview': TEAM + ', Tasks', 'Activity': cut('an event log of OpenRig internals; Tasks and Team messages show what happened'),
-  'Usage': 'Team page, More, Usage', 'Seat graph': cut('draws pods and link kinds that users do not need to know'),
-  'Graph legend': cut('goes with the graph'), 'Add to queue': 'Team page, Add task', 'Edit this seat in the spec': MORE,
+  'Usage': 'Team page, More, Usage', 'Seat graph': TMORE + ', Show graph',
+  'Graph legend': 'With the graph', 'Add to queue': 'Team page, Add task', 'Edit this seat in the spec': MORE,
   'Answer from seat sheet: permission': 'Request card', 'Answer from seat sheet: question': 'Request card',
  }),
  'Work, Code, Progress, Room, Reminders, Shells': (TEAM, {
@@ -151,11 +151,12 @@ P = {
   'Worktree page': cut('a branch row that expands holds the same content'),
  }),
  'New, launch, folders': (NEW, {
+  'Location picker': NEW + ": Computer field, then that computer's project folders",
   'New agent sheet': NEW + ' (one form on Mac and phone; model and mode under Options)',
   'One-click new agent': cut('one New form everywhere, prefilled, so it is still two clicks'),
  }),
  'Spec viewer and editor': (FILE, {
-  'Spec graph': cut('same reason as the team graph'), 'Spec summary': FILE,
+  'Spec graph': FILE + ', More, Show graph', 'Spec summary': FILE,
   'Rig fields': cut('edit the YAML; a form for every OpenRig option is the largest source of internals'),
   'Culture file': FILE + ', edit as text', 'Rig options': cut('edit the YAML'), 'Departments': cut('edit the YAML'),
   'Roles: basics': cut('edit the YAML'), 'Roles: permissions': cut('edit the YAML'),

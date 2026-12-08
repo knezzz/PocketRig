@@ -5,7 +5,7 @@ from PIL import Image
 
 here = pathlib.Path(__file__).resolve().parent
 chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team']
+screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team', 'p_new']
 
 
 def lum(c):

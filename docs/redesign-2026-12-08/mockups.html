@@ -64,6 +64,8 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .tabs div.on{color:var(--accent)} .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
 .badge{background:var(--waitfill);color:var(--wait);border:1px solid var(--waitline);border-radius:10px;padding:0 7px;font-size:12px;font-weight:600}
 .phone .li{min-height:60px}
+.pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
+.off{border-style:dashed;background:none;color:var(--text2)}
 .back{font-size:26px;width:32px;line-height:1;color:var(--accent)}
 </style>
 <div id="app"></div>
@@ -80,17 +82,17 @@ const side=on=>`<div class="side">
 <div class="row" style="padding:0 0 10px"><span class="btn grow">New agent or team</span></div>
 <div class="field" style="height:30px;padding:4px 10px">Search <span style="float:right">⌘K</span></div>
 <div class="nav ${on==='needs'?'on':''}" style="margin-top:10px"><b class="grow">Needs you</b><span class="badge">3</span></div>
-<div class="proj">shop-web</div>
+<div class="proj row"><span class="grow">shop-web</span><span class="dim" style="font-weight:400">studio-mac</span></div>
 <div class="team"><span>Checkout team</span><span>›</span></div>
 ${nav('wait','lead',on)}${nav('work','builder',on)}${nav('wait','tester',on)}${nav('idle','reviewer',on)}
-<div class="proj">mobile-app</div>
+<div class="proj row"><span class="grow">mobile-app</span><span class="dim" style="font-weight:400">studio-mac</span></div>
 <div class="team"><span>Release team</span><span>›</span></div>
 ${nav('work','builder',on)}${nav('idle','tester',on)}
-<div class="proj">docs-site</div>
+<div class="proj row"><span class="grow">docs-site</span><span class="dim" style="font-weight:400">build-box</span></div>
 ${nav('wait','Claude, fix broken links',on)}
 <div class="grow"></div>
 <div class="nav dim"><span class="grow">Claude usage, 5 hours</span>71%</div>
-<div class="nav dim"><span class="grow">studio-mac, connected</span></div>
+<div class="nav dim"><span class="grow">3 computers, 1 offline</span></div>
 <div class="nav dim"><span class="grow">Settings</span></div></div>`;
 
 const permission=(who,where,cmd,big,inside)=>`<div class="ask">
@@ -104,6 +106,7 @@ const question=(big)=>`<div class="ask">
 <div class="row" style="${big?'flex-direction:column;align-items:stretch':''}"><span class="btn">Use the sandbox key</span><span class="btn">Skip the payment tests</span></div>
 <div class="field">Or type your own answer</div></div></div>`;
 
+const computers=`<div><h2>Computer</h2><div class="row" style="margin-top:5px;flex-wrap:wrap"><span class="btn pick">studio-mac</span><span class="btn">build-box</span><span class="btn off">old-laptop, offline</span></div></div>`;
 const M={
 m_needs:()=>side('needs')+`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
 <div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
@@ -148,7 +151,8 @@ ${[['lead','wait','Wants to run the integration tests',62],['builder','work','Wr
 m_new:()=>side('')+`<div class="main" style="align-items:center;justify-content:center;background:var(--side)">
 <div style="width:520px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:14px">
 <h1>Start something new</h1><span class="seg" style="align-self:flex-start"><span class="on">One agent</span><span>A team</span><span>Terminal only</span></span>
-<div><h2>Project folder</h2><div class="field row" style="margin-top:5px;color:var(--text)"><span class="grow mono">~/code/shop-web</span><span class="link">Change</span></div></div>
+${computers}
+<div><h2>Project folder on studio-mac</h2><div class="field row" style="margin-top:5px;color:var(--text)"><span class="grow mono">~/code/shop-web</span><span class="link">Change</span></div></div>
 <div><h2>What should it do?</h2><div class="field" style="margin-top:5px;height:84px">Fix the flaky checkout test</div></div>
 <div class="row"><h2 class="grow">Agent</h2><span class="seg"><span class="on">Claude</span><span>Codex</span></span></div>
 <div class="row dim"><span class="grow">Asks before running commands, uses the main branch</span><span class="link">Options</span></div>
@@ -165,13 +169,21 @@ const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bo
 <div style="padding:0 16px 10px"><span class="seg">${['Chat','Terminal','Changes'].map(x=>`<span class="${x===on?'on':''}">${x}</span>`).join('')}</span></div>`;
 
 const P={
+p_new:()=>`<div class="status"></div><div class="ph"><h1 class="grow">New</h1><span class="btn" style="border:0;background:none">Cancel</span></div><div class="pb" style="gap:16px">
+<span class="seg"><span class="on">One agent</span><span>A team</span><span>Terminal only</span></span>
+${computers}
+<div><h2>Project folder on studio-mac</h2><div class="field row" style="margin-top:5px;color:var(--text);min-height:48px"><span class="grow mono">~/code/shop-web</span><span class="link">Change</span></div></div>
+<div><h2>What should it do?</h2><div class="field" style="margin-top:5px;height:96px">Fix the flaky checkout test</div></div>
+<div><h2 style="margin-bottom:5px">Agent</h2><span class="seg"><span class="on">Claude</span><span>Codex</span></span></div>
+<div class="row dim" style="font-size:13px"><span class="grow">Asks before commands, main branch</span><span class="link">Options</span></div>
+<div class="grow"></div><span class="btn pri" style="margin-bottom:28px">Start agent</span></div>`,
 p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
 p_agents:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb">
 <div class="row"><h2 class="grow">shop-web, Checkout team</h2><span class="link">Team</span></div>
 <div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}${li('idle','reviewer','reviewed PR #41')}</div>
 <div class="row"><h2 class="grow">mobile-app, Release team</h2><span class="link">Team</span></div>
 <div class="list">${li('work','builder','Bumping the version to 2.4')}${li('idle','tester','since 11:20')}</div>
-<div class="row"><h2 class="grow">docs-site</h2></div><div class="list">${li('wait','Claude','Fix broken links')}</div></div>${tabs('agents')}`,
+<div class="row"><h2 class="grow">docs-site</h2><span class="dim" style="font-size:13px">build-box</span></div><div class="list">${li('wait','Claude','Fix broken links')}</div></div>${tabs('agents')}`,
 p_agent:()=>agentHead('Chat')+`<div class="pb">
 <div style="align-self:flex-end;background:var(--sel);border-radius:12px;padding:9px 13px;max-width:300px">Retry the payment call when it returns 409.</div>
 <div>I added a retry with backoff and a test for it.</div><div class="dim">Ran npm test, 412 passed</div>

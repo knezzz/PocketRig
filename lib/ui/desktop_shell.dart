@@ -629,7 +629,9 @@ class _Sidebar extends StatelessWidget {
         Expanded(child: RefreshIndicator(
           onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
           child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(0, 4, 0, 14), children: [
-            // Search (the command palette; the Mac) and the New sheet, above the Rigs and Inbox rows.
+            // Search (the command palette; the Mac) and the New sheet, above the Rigs and Inbox rows. Not in a phone's
+            // drawer: New is on the Teams page there.
+            if (isDesktop || onCollapse != null)
             Padding(
               padding: EdgeInsets.fromLTRB(_sideInset, 4, _sideInset + navFillInset, 6),
               child: Row(children: [

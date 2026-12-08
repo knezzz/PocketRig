@@ -11,6 +11,7 @@ import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'page_column.dart';
 import 'progress_bar.dart';
+import 'project_actions.dart' show projectNameOf;
 import 'project_tally.dart';
 import 'rig/seats_tab.dart' show seatTask;
 import 'rigs_home.dart' show looseTier, seatRowLabel, seatTier;
@@ -19,7 +20,7 @@ import 'theme.dart';
 import 'status_shape.dart';
 import 'usage_strip.dart' show HostUsageBar, usageColor;
 
-/// Under this width the page is the phone's: the rows drop the rig and host, and the list stops at [phoneRows].
+/// Under this width the page is the phone's: the list stops at [phoneRows].
 const dashboardCompactWidth = 560.0;
 const phoneRows = 6;
 
@@ -36,7 +37,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 /// One active agent's row, with what orders it: its tier (0 needs you … 3 idle), then the host and list order.
-typedef _Entry = ({int tier, Widget Function(bool compact) row});
+typedef _Entry = ({int tier, Widget row});
 
 class _DashboardScreenState extends State<DashboardScreen> {
   @override
@@ -48,26 +49,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   List<_Entry> _entries(BuildContext context, List<Host> hosts) {
-    final several = hosts.length > 1;
     final out = <_Entry>[];
     for (final host in hosts) {
       final feed = fleet.feedFor(host);
       // Offline: a failed poll keeps the last lists, which are not live; the host's note says so instead (the sidebar's rule).
       if (feed.error != null) continue;
-      // Where the agent runs: its rig (or no rig), and the host when there are several.
-      String where(String rig) => several ? '$rig · ${host.name}' : rig;
       for (final r in feed.rigs) {
         if (r.rig.status == 'stopped') continue;
         for (final s in r.seats) {
           if (!s.isAgent || !Fleet.seatActive(s)) continue;
           out.add((
             tier: seatTier(s),
-            row: (compact) => AgentRow(
+            row: AgentRow(
                   name: s.logicalId,
                   status: Status.of(s.state),
                   runtime: s.runtime,
                   needsYou: s.state == SeatState.needsYou,
-                  extra: compact ? null : where(host.rigLabel(r.rig.name)),
+                  place: (project: r.primaryCwd == null ? null : projectNameOf(r.primaryCwd!), team: host.rigLabel(r.rig.name), computer: host.name),
                   task: seatTask(s),
                   age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
                   context: s.contextUsedPercent,
@@ -85,12 +83,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final state = looseState(host, a);
         out.add((
           tier: looseTier(host, a),
-          row: (compact) => AgentRow(
+          row: AgentRow(
                 name: a.name,
                 status: Status.of(state),
                 runtime: a.runtime,
                 needsYou: state == SeatState.needsYou,
-                extra: compact ? null : where('no team'),
+                place: (project: a.project, team: null, computer: host.name),
                 task: looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
                 age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
                 onTap: () {
@@ -150,7 +148,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         )
                       else
                         BorderedList(children: [
-                          for (final e in shown) e.row(compact),
+                          for (final e in shown) e.row,
                           if (more > 0)
                             AgentRow(
                               name: '+ $more more · Teams',

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/ui/dashboard_screen.dart';
 import 'package:pocket_rig/ui/project_tally.dart' show hostActiveCounts;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/rigs_home.dart' show RigsHome;
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -23,13 +25,14 @@ void main() {
 
   List<String> names(WidgetTester tester) => [for (final r in tester.widgetList<AgentRow>(find.byType(AgentRow))) r.name];
 
-  testWidgets('every active agent on every host, needs you first; the rig and host on a wide window; the limits per host', (tester) async {
+  testWidgets('every active agent on every host, needs you first; where each runs; the limits per host', (tester) async {
     await open(tester, 1280);
     expect(names(tester), ['lead', 'review', 'impl', 'attacker', 'impl'], reason: 'the two that need you, then the working ones; idle ones are not active');
     // Need you: the sidebar badge's number (the two agents and the daemon's action item), not a recount of the rows.
     expect(find.text('5 active on 2 computers · 3 need you'), findsOneWidget);
     expect(hostActiveCounts(homelab).needs, 3);
-    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).extra, 'conveyor · homelab');
+    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).place, (project: 'app', team: 'conveyor', computer: 'homelab'));
+    expect(find.text(' › conveyor · homelab'), findsWidgets);
     expect(find.text('Claude 5h'), findsOneWidget, reason: 'from /api/provider/status');
     expect(find.text('71%'), findsOneWidget);
     expect(find.text('No usage reading'), findsOneWidget, reason: 'the offline host says so, no 0%');
@@ -38,7 +41,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the phone: no rig or host on the rows, the first 6, then + N more opening the Rigs home', (tester) async {
+  testWidgets('the phone: where each runs too, the first 6, then + N more opening the Rigs home', (tester) async {
     var home = 0;
     // Four more working agents on conveyor: nine active.
     await open(tester, 390, onRigsHome: () => home++, before: () => archivedNodes['r-conveyor'] = [
@@ -48,7 +51,7 @@ void main() {
     ]);
     expect(find.text('9 active · 3 need you'), findsOneWidget);
     expect(names(tester), ['lead', 'review', 'impl', 'w1', 'w2', 'w3', '+ 3 more · Teams']);
-    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).extra, isNull);
+    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).place?.computer, 'homelab');
     await tester.tap(find.text('+ 3 more · Teams'));
     expect(home, 1);
     await tester.pumpWidget(const SizedBox());
@@ -85,5 +88,36 @@ void main() {
     expect(find.byType(RigsHome), findsOneWidget, reason: 'the Rigs home opened');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('short of room the place goes under the name; there the project is cut first, then dropped, then the team', (tester) async {
+    Future<void> at(double width, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(
+        home: Material(
+            child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                    width: width,
+                    child: AgentRow(name: 'lead', status: Status.working, place: (project: 'a-long-project-name', team: team, computer: 'homelab')))))));
+    // Narrower than the whole text wants: it is drawn with an ellipsis.
+    bool cut(String s) {
+      final line = tester.renderObject<RenderParagraph>(find.descendant(of: find.text(s), matching: find.byType(RichText)));
+      return line.size.width < line.getMaxIntrinsicWidth(double.infinity) - 0.5;
+    }
+    await at(900);
+    expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [false, false]);
+    double top(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(top(' › conveyor · homelab'), lessThan(top('lead') + 10), reason: 'all on one line');
+    await at(345);
+    expect(top(' › conveyor · homelab'), greaterThan(top('lead') + 10), reason: 'under the name');
+    expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [false, false], reason: 'whole, with the line to itself');
+    await at(290);
+    expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [true, false]);
+    await at(200);
+    expect(find.text('a-long-project-name'), findsNothing);
+    expect([cut('conveyor'), cut(' · homelab')], [true, false]);
+    await at(180);
+    expect(tester.takeException(), isNull, reason: 'no overflow, well under a phone width');
+    await at(900, team: null);
+    expect(find.text(' · homelab'), findsOneWidget, reason: 'an agent outside a team: project · computer');
   });
 }

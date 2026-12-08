@@ -168,8 +168,8 @@ class AgentHeader extends StatelessWidget {
             if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
             if (gitLine != null || (s != null && !isDesktop && pct != null))
               Padding(
-                // The Mac's line starts where the first tab's mark does.
-                padding: EdgeInsets.fromLTRB(isDesktop ? 40 : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
+                // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo.
+                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
                 child: Row(children: [
                   if (gitLine != null) Expanded(child: gitLine!),
                   if (s != null && !isDesktop && pct != null) ...[

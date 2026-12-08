@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/agent_header.dart';
 import 'package:pocket_rig/data/git_status.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/chat/chat_header.dart';
@@ -47,6 +48,26 @@ void main() {
     await show();
     await tester.pump();
     expect(find.byType(GitBar), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Mac with no agent tabs: the git line starts at the agent mark\'s inset, not between the mark and the name', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    await tester.binding.setSurfaceSize(const Size(1000, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final seat = Seat(rigId: 'r', logicalId: 'lead', sessionName: 'lead@r', runtime: 'claude-code');
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(
+            home: Scaffold(
+                body: Builder(
+                    builder: (c) => chatAgentHeader(c,
+                        seat: seat, title: 'lead', subtitle: 'app', onMenu: () {}, onSwitch: () {}, git: GitStatus(branch: 'main', root: '/w', changedFiles: 1), onGit: (_) {}))))));
+    await tester.pump();
+    final line = tester.getRect(find.byType(GitBar)).left;
+    expect(line, 28);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -268,7 +268,7 @@ void main() {
                 }))));
     await tester.tap(find.text('Exponential'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Not sent, try again'), findsOneWidget);
+    expect(find.text('Not sent. Check the connection to this computer, then try again.'), findsOneWidget);
     expect(find.textContaining('Saved answer'), findsNothing);
     await tester.tap(find.text('Fixed'));
     await tester.pumpAndSettle();
@@ -286,5 +286,12 @@ void main() {
     expect(find.text('Saved answer: Exponential'), findsOneWidget);
     expect(find.text('Send again'), findsOneWidget);
     expect(find.text('Fixed'), findsNothing);
+  });
+
+  testWidgets('a credential that could not be issued is one plain line, with no address or error text', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: CoreAppNote(CoreApp(CoreAppState.failed, reason: 'Can\'t reach the daemon on 100.64.0.1:7433'), host: 'homelab'))));
+    expect(find.text('Questions can\'t be answered here right now (homelab)'), findsOneWidget);
+    expect(find.textContaining('100.64'), findsNothing);
   });
 }

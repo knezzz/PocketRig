@@ -89,7 +89,8 @@ done
 [ -n "\$up" ] || fail no-watcher
 grep -Fq "\$d/claude-hook.sh" "\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/settings.json" 2>/dev/null || fail no-hooks
 # Account names and usage windows. A missing or older rig only leaves that unavailable.
-PATH="\${node%/*}:\$PATH" rig config set provider.usage_windows true >/dev/null 2>&1 || :
+# perl's alarm ends a rig that hangs: macOS has no `timeout`.
+PATH="\${node%/*}:\$PATH" perl -e 'alarm shift; exec @ARGV' 10 rig config set provider.usage_windows true >/dev/null 2>&1 || :
 echo pocketrig-setup-ok
 ''';
 
@@ -217,7 +218,7 @@ for f in pocketrig-watcher.mjs push.mjs claude-hook.sh install.sh; do
 done
 grep -Fq "$d/claude-hook.sh" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null && echo "pr-hooks yes" || echo "pr-hooks no"
 command -v tmux >/dev/null 2>&1 && echo "pr-tmux yes" || echo "pr-tmux no"
-echo "pr-usage $(find_node >/dev/null 2>&1; PATH="${node%/*}:$PATH" rig config get provider.usage_windows 2>/dev/null | head -n 1)"
+echo "pr-usage $(find_node >/dev/null 2>&1; PATH="${node%/*}:$PATH" perl -e 'alarm shift; exec @ARGV' 10 rig config get provider.usage_windows 2>/dev/null | head -n 1)"
 echo "pr-topic $(plutil -extract EnvironmentVariables.POCKETRIG_NTFY_TOPIC raw "$P" 2>/dev/null)"
 s=$(plutil -extract EnvironmentVariables.POCKETRIG_NTFY_SERVER raw "$P" 2>/dev/null)
 [ -n "$s" ] && echo "pr-ntfy $(curl -s -o /dev/null -m 6 -w '%{http_code}' "$s/v1/health" 2>/dev/null)"
@@ -291,7 +292,7 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
           switch (v['usage']) {
             'true' => 'On, so usage is shown by account',
             'false' => 'Off, so usage has no account name. $fix',
-            _ => 'Unavailable: needs OpenRig 0.7.30 or newer',
+            _ => 'Unavailable: OpenRig did not answer, or is older than 0.7.30',
           }),
     if (v.containsKey('ntfy'))
       _ntfyCheck(v['ntfy']!, int.tryParse(v['postfail'] ?? '') ?? 0, DateTime.tryParse(v['postfaillast'] ?? '')),

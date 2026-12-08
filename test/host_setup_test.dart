@@ -166,6 +166,16 @@ printf '%s' "$HOME/.config/pocketrig/claude-hook.sh" > "$HOME/.claude/settings.j
       expect(await line(), 'pr-usage ');
     });
 
+    test('a rig that hangs is cut off: setup still succeeds and the setting reads unavailable', () async {
+      tool('rig', 'exec sleep 60');
+      final clock = Stopwatch()..start();
+      await setUpHost(host, {'install.sh': installer()}, server: 'https://ntfy.sh');
+      final out = await Process.run('/bin/sh', ['-c', watcherHealthScript],
+          environment: {'HOME': home.path, 'OPENRIG_HOME': '${home.path}/.openrig', 'PATH': '${home.path}/bin:/usr/bin:/bin'});
+      expect('${out.stdout}'.split('\n'), contains('pr-usage '));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 45)));
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
     test('an installer failure comes back with its own message', () async {
       await expectLater(
         setUpHost(host, {'install.sh': '#!/bin/sh\necho "launchd wouldn\'t start the watcher" >&2\nexit 1\n'},

@@ -134,7 +134,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
           ),
         if (_busy) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Sending…', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.notSent)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent, try again: ${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('Not sent. Check the connection to this computer, then try again.', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (r?.outcome == AnswerOutcome.refused)
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
       ]);
@@ -162,7 +162,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
 }
 
 /// Why this host shows no questions, as one muted line: no person to answer as (with the command that makes one, and
-/// Copy), or the daemon's reason a credential couldn't be issued.
+/// Copy), or that a credential couldn't be issued (the reason, which can name an address, is in the debug log).
 class CoreAppNote extends StatelessWidget {
   const CoreAppNote(this.app, {super.key, this.host});
   final CoreApp app;
@@ -172,7 +172,7 @@ class CoreAppNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final noPerson = app.state == CoreAppState.noPerson;
-    final text = noPerson ? 'Answering questions here needs a person on this computer' : 'Questions can\'t be answered here: ${app.reason}';
+    final text = noPerson ? 'Answering questions here needs a person on this computer' : 'Questions can\'t be answered here right now';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

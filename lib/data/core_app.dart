@@ -1,3 +1,5 @@
+import 'package:loggy/loggy.dart';
+
 import '../api/openrig_client.dart';
 import '../models.dart';
 import 'core_ask.dart';
@@ -55,6 +57,8 @@ Future<CoreApp> coreAppFor(HostStore store, Host host, {bool forceNew = false}) 
     await store.setAppCredential(host.id, credentialId: c.credentialId, token: c.token, actor: actor);
     return CoreApp(CoreAppState.ready, actor: actor, token: c.token);
   } catch (e) {
+    // Another error's text can quote the response, which may hold the credential: its type only.
+    logDebug('core app: ${e is OpenRigException ? e.message : e.runtimeType}');
     return CoreApp(CoreAppState.failed, reason: e is OpenRigException ? e.message : '$e');
   }
 }
@@ -72,6 +76,7 @@ Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host) async 
         app = await coreAppFor(store, host, forceNew: true);
         continue;
       }
+      logDebug('core app asks: ${e.message}');
       return (CoreApp(CoreAppState.failed, reason: e.message), const <CoreAsk>[]);
     }
   }

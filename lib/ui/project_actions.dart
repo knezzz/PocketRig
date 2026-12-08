@@ -92,8 +92,7 @@ Future<void> removeFolder(BuildContext context, Host host, String path, {VoidCal
   if (!await confirmSheet(context,
       title: 'Remove $name from the list?',
       body: 'Nothing runs in it. Only the entry here goes, not the folder; an agent that runs there again brings it back.',
-      action: 'Remove',
-      destructive: false)) {
+      action: 'Remove')) {
     return;
   }
   await store.unpinFolder(host, path);
@@ -191,11 +190,10 @@ void _problem(BuildContext context, Object e) =>
 /// project screen reload what it shows.
 Future<void> newWorktree(BuildContext context, Host host, String path, [VoidCallback? onChanged, String? typed]) async {
   final store = AppScope.read(context);
-  final made = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => AppScope(store: store, child: NewWorktreeSheet(host: host, project: path, initialName: typed)),
+  final made = await showDialogOrSheet<String>(
+    context,
+    dialogTop: 20,
+    child: AppScope(store: store, child: NewWorktreeSheet(host: host, project: path, initialName: typed)),
   );
   if (made == null || !context.mounted) return;
   onChanged?.call();

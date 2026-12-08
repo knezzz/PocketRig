@@ -382,6 +382,35 @@ class SshExec {
     return utf8.decode(out, allowMalformed: true);
   }
 
+  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. Not logged: the log shows only [command].
+  /// Tests read what a fake was given from [fakeInput].
+  Future<String> runWithInput(String command, String input) async {
+    if (_fake != null) {
+      fakeInput = input;
+      return _fake(command);
+    }
+    return SshLog.instance.track(_host!, command, () => _watched(() async {
+          if (_local) {
+            final p = await Process.start(Platform.environment['SHELL'] ?? '/bin/zsh', ['-c', command]);
+            unawaited(p.stderr.drain<void>());
+            p.stdin.write(input);
+            await p.stdin.close();
+            final out = await p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
+            await p.exitCode;
+            return out;
+          }
+          final session = await _client!.execute(command);
+          unawaited(session.stderr.drain<void>());
+          session.stdin.add(utf8.encode(input));
+          await session.stdin.close();
+          final out = await session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join();
+          return out;
+        }), show: (s) => s);
+  }
+
+  @visibleForTesting
+  String? fakeInput;
+
   /// Runs [command] in the user's login shell, for PATH from the login files
   /// (Homebrew's git, gh and tmux on macOS). It isn't interactive, so anything
   /// added to PATH only in .zshrc is missing, so Homebrew's folders are
@@ -534,8 +563,40 @@ class SshExec {
 
   /// Removes a worktree; git refuses when it has uncommitted changes unless [force]. The branch stays. [path] is quoted for
   /// the shell, and `--` ends git's options, so a name with spaces, quotes or a leading dash is one argument.
-  Future<void> removeWorktree(String repo, String path, {bool force = false}) =>
-      _git(repo, 'worktree remove ${force ? '--force ' : ''}-- ${shQuote(path)}');
+  Future<void> removeWorktree(String repo, String path, {bool force = false}) async {
+    try {
+      await _git(repo, 'worktree remove ${force ? '--force ' : ''}-- ${shQuote(path)}');
+    } on OpenRigException catch (e) {
+      // git passed its own checks and then couldn't empty the folder (something still writing there): it has already
+      // forgotten the worktree, so a second remove would say "not a working tree". Delete what it left.
+      if (!e.message.contains('failed to delete')) rethrow;
+      await _deleteForgotten(repo, path);
+    }
+  }
+
+  /// The rest of a folder git was deleting. `rm -rf`, so the host checks first: git no longer lists it, it is not a
+  /// repository of its own, and it is not the project or above it.
+  Future<void> _deleteForgotten(String repo, String path) async {
+    const ok = '@@pocketrig-git-ok';
+    final p = shQuote(path);
+    // The list first, on its own: piped straight into `!`, a git that failed would read as "not listed".
+    final out = await run('cd ${shellDir(repo)} && l=\$(git worktree list --porcelain) && '
+        '! printf \'%s\\n\' "\$l" | grep -qxF ${shQuote('worktree $path')} && '
+        '[ ! -d $p/.git ] && case "\$(pwd -P)/" in $p/*) false ;; esac && rm -rf -- $p 2>&1 && echo $ok');
+    if (out.contains(ok)) return;
+    // rm's first line names the file that stopped it; the later ones only say its folders aren't empty.
+    final why = out.trim().split('\n').first;
+    // git has dropped it by now, so the app can't offer it again: say what is left and why.
+    throw OpenRigException(why.startsWith('rm:')
+        ? 'Couldn\'t empty $path: something there is still open or being written, or it is not yours to delete ($why). '
+            'Git no longer lists it, so stop that and remove the folder yourself.'
+        : 'Couldn\'t finish deleting $path. $why'.trim());
+  }
+
+  /// Relinks a worktree whose repository was moved, or that lost its `.git`, so git can list its changes and remove it.
+  /// A folder it can't relink (or git before 2.30) is left for `git worktree remove` to refuse.
+  Future<void> repairWorktree(String repo, String path) =>
+      run('cd ${shellDir(repo)} 2>/dev/null && git worktree repair -- ${shQuote(path)} 2>/dev/null');
 
   /// Forgets the worktrees of [repo] whose folder is gone (`git worktree prune`), the way to clear a missing one from the list.
   Future<void> pruneWorktrees(String repo) => _git(repo, 'worktree prune');
@@ -543,14 +604,16 @@ class SshExec {
   /// The uncommitted and untracked files of the worktree at [path] (`git status --porcelain`, minus the status codes). A
   /// folder with only untracked files shows as the folder.
   Future<List<String>> worktreeChanges(String path) async {
-    final out = await run('cd ${shellDir(path)} 2>/dev/null && git status --porcelain 2>/dev/null');
+    // Without a .git here, status would answer for the main checkout around it.
+    final out = await run('cd ${shellDir(path)} 2>/dev/null && [ -e .git ] && git status --porcelain 2>/dev/null');
     return [for (final l in out.split('\n')) if (l.length > 3) l.substring(3)];
   }
 
   /// run() doesn't check exit codes, so a marker tells success from git's error text.
   Future<void> _git(String repo, String args) async {
     const ok = '@@pocketrig-git-ok';
-    final out = await run('cd ${shellDir(repo)} && git $args 2>&1 && echo $ok');
+    // LC_ALL=C: removeWorktree reads git's message.
+    final out = await run('cd ${shellDir(repo)} && LC_ALL=C git $args 2>&1 && echo $ok');
     if (!out.contains(ok)) throw OpenRigException(out.trim().split('\n').last);
   }
 

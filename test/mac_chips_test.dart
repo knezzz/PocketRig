@@ -51,27 +51,20 @@ void main() {
     }
   }
 
+  /// The dock has the Files and Images tabs, so the Mac has no chips at the bottom.
   Future<void> check(WidgetTester tester) async {
     expect(find.byType(AgentPanelDock), findsOneWidget);
-    final strip = tester.getRect(find.byType(PanelsStrip)), dock = tester.getRect(find.byType(AgentPanelDock));
-    expect(strip.right, lessThanOrEqualTo(dock.left), reason: 'the chips sit under the content, beside the dock');
-    expect(tester.getRect(find.bySemanticsLabel('1 file')).left, strip.left + chatGutter, reason: 'left-aligned on the gutter');
-    await tester.tap(find.bySemanticsLabel('2 images & videos'));
-    await tester.pump();
-    expect(agentDockTab.value, DockTab.images, reason: 'a chip opens its dock tab');
-    await tester.tap(find.bySemanticsLabel('1 file'));
-    await tester.pump();
-    expect(agentDockTab.value, DockTab.files);
+    expect(find.byType(PanelsStrip), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   }
 
-  testWidgets('the Mac terminal has the phone\'s chips under the terminal, beside the dock', (tester) async {
+  testWidgets('the Mac terminal has no chips under it: the dock has those tabs', (tester) async {
     await open(tester, TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'lead'))), 1200);
     await check(tester);
   });
 
-  testWidgets('the Mac chat has them above the composer, beside the dock', (tester) async {
+  testWidgets('the Mac chat has no chips above the composer', (tester) async {
     await open(tester, ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true), 1200);
     await check(tester);
   });

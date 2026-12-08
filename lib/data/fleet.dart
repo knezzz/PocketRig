@@ -204,7 +204,16 @@ class HostFeed extends ChangeNotifier {
   bool _disposed = false;
 
   /// What waits on you here (the Inbox's Needs you list); [needsYou] is its length.
-  List<NeedsYouItem> get needsYouItems => needsYouList(rigs, loose, attention);
+  List<NeedsYouItem> get needsYouItems =>
+      needsYouList(rigs, loose, attention, rigsLoaded: rigsSettled, archived: archivedRigs ?? const []);
+
+  /// The archived rigs (with seats for the ones an ask names), or null when they could not be read.
+  List<RigWithSeats>? archivedRigs;
+
+  /// The rig lists are a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
+  /// then the last one read), not empty, and the archived rigs were read too. Only then does a rig in neither list mean the rig is
+  /// deleted.
+  bool get rigsSettled => loaded && error == null && rigs.isNotEmpty && archivedRigs != null;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and
@@ -220,7 +229,7 @@ class HostFeed extends ChangeNotifier {
   int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
 
   /// The host's projects, needs-you first.
-  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells);
+  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, rigsSettled);
 
   /// The host's settings changed (name, pins, notify kinds).
   void updateHost(Host h) {
@@ -360,9 +369,18 @@ class HostFeed extends ChangeNotifier {
     final client = api;
     bool current() => !_disposed && identical(client, api);
     try {
-      final results = await Future.wait([
+      final asks = client.attention().catchError((_) => <AttentionItem>[]);
+      final results = await Future.wait<Object?>([
         client.rigsWithSeats(known: {for (final r in rigs) r.rig.id: r.seats}, reuse: _fresh),
-        client.attention().catchError((_) => <AttentionItem>[]),
+        asks,
+        // The archived rigs, after the asks: seats only for the rigs an ask names. A failure leaves them unread (null).
+        asks.then<List<RigWithSeats>?>((list) async {
+          try {
+            return await client.archivedRigs({for (final i in list) if (askerRig(i.asker) != null) askerRig(i.asker)!});
+          } catch (_) {
+            return null;
+          }
+        }),
       ]);
       if (!current()) return;
       final previous = {for (final r in rigs) r.rig.id: r.seats};
@@ -377,6 +395,7 @@ class HostFeed extends ChangeNotifier {
       _applyLevels();
       _loadLevels(client, current);
       attention = results[1] as List<AttentionItem>;
+      archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;
       _notify();
@@ -387,13 +406,13 @@ class HostFeed extends ChangeNotifier {
       final now = DateTime.now();
       final scan = _forceScan || scannedAt == null || now.difference(scannedAt!) > scanEvery;
       _forceScan = false;
-      var complete = true;
+      var daemonFailed = false, sshFailed = false;
       var subs = subagents;
       var jobsNow = jobs;
       var shellsNow = shells;
       final found = await loadLooseAgents(host, client, rigs,
           scan: scan,
-          onPartial: () => complete = false,
+          onPartial: (daemon) => daemon ? daemonFailed = true : sshFailed = true,
           onSubagents: (l) => subs = Subagent.bySession(l),
           onJobs: (j) => jobsNow = j,
           onShells: (l) => shellsNow = l,
@@ -403,11 +422,12 @@ class HostFeed extends ChangeNotifier {
             loose = l;
             _notify();
           });
+      final complete = !daemonFailed && !sshFailed;
       chatCache?.prune(host.id, rigs, complete ? found : null).catchError((Object e) {
         logWarning('chat cache: $e');
       });
       if (!current()) return;
-      loose = found;
+      loose = keepLooseAgents(loose, found, rigs, daemonFailed: daemonFailed, sshFailed: sshFailed);
       subagents = subs;
       jobs = jobsNow;
       shells = shellsNow;

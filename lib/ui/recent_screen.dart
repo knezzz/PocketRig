@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'animated_cards.dart';
 import 'empty_note.dart';
 import 'page_column.dart';
 import '../data/chat_cache.dart';
@@ -9,7 +10,7 @@ import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, attentionTarget;
+import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -25,13 +26,17 @@ import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'rig/rig_chat.dart';
 import 'status_shape.dart';
+import 'link_button.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
 
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false});
+  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+
+  /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
+  final ValueChanged<bool>? onEmpty;
 
   /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
   final bool column;
@@ -47,6 +52,7 @@ class _RecentScreenState extends State<RecentScreen> {
   List<HostFeed> _feeds = const [];
   Listenable _merged = toastProblems;
   Timer? _messages;
+  bool? _reportedEmpty;
 
   /// The newest queue items on each host, by host id.
   final Map<String, List<QueueItem>> _handoffs = {};
@@ -202,10 +208,14 @@ class _RecentScreenState extends State<RecentScreen> {
 
           // The same list the tab badge counts.
           final entries = <(String, Widget Function(bool expanded, bool selected, VoidCallback? toggle))>[];
+          // hashCode is not unique: the nth item with the same one gets '#n', so two cards never share a key.
+          final attentionSeen = <String, int>{};
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
-                entries.add(('attention|${f.host.id}|${i.hashCode}', (_, __, ___) => _attentionCard(f, i, many)));
+                final base = 'attention|${f.host.id}|${i.hashCode}';
+                final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
+                entries.add((n == 0 ? base : '$base#$n', (_, __, ___) => _attentionCard(f, i, many)));
                 continue;
               }
               final s = item.seat ?? item.loose!.toSeat();
@@ -263,14 +273,15 @@ class _RecentScreenState extends State<RecentScreen> {
               .take(20);
           final keys = [for (final e in entries) e.$1];
           final openKey = keys.contains(_open) ? _open : (_open == '' ? '' : keys.firstOrNull);
-          Widget listFor(List<Widget> cards) => RefreshIndicator(
+          Widget listFor(List<(String, Widget)> cards) => RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
                     if (entries.isNotEmpty) ...[
-                      ...cards,
+                      // Cards come and go with an animation (a new one grows in, one that is answered folds away).
+                      AnimatedCards(cards: cards),
                       const SizedBox(height: 6),
                     ],
                     // Problems the app toasted, still here after the toast went.
@@ -326,10 +337,15 @@ class _RecentScreenState extends State<RecentScreen> {
                   ],
                 ),
               );
+          final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
+          if (widget.onEmpty != null && empty != _reportedEmpty) {
+            _reportedEmpty = empty;
+            WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
+          }
           return Column(children: [
             if (widget.column)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Row(children: [
                   Text('Needs you · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
@@ -339,7 +355,7 @@ class _RecentScreenState extends State<RecentScreen> {
             else
               PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
             Expanded(
-              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded)
+              child: empty
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
                   : LayoutBuilder(builder: (context, box) {
                 // A phone opens an item in place; a wide window lists them on the left and shows the open one on the right.
@@ -347,7 +363,7 @@ class _RecentScreenState extends State<RecentScreen> {
                   return PageColumn(
                     child: listFor([
                       for (final (key, card) in entries)
-                        card(key == openKey, false, () => setState(() => _open = key == openKey ? '' : key)),
+                        (key, card(key == openKey, false, () => setState(() => _open = key == openKey ? '' : key))),
                     ]),
                   );
                 }
@@ -356,7 +372,7 @@ class _RecentScreenState extends State<RecentScreen> {
                   SizedBox(
                     width: 380,
                     child: listFor([
-                      for (final (key, card) in entries) card(false, key == shown?.$1, () => setState(() => _open = key)),
+                      for (final (key, card) in entries) (key, card(false, key == shown?.$1, () => setState(() => _open = key))),
                     ]),
                   ),
                   VerticalDivider(width: 1, color: k.border),
@@ -431,7 +447,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Widget _attentionCard(HostFeed f, AttentionItem i, bool many) {
     final k = Tokens.of(context);
     final role = i.asker?.split('@').first;
-    final rigName = i.asker != null && i.asker!.contains('@') ? i.asker!.split('@').last : null;
+    final rigName = askerRig(i.asker);
     final where = [
       [if (rigName != null) rigName, if (i.projectRoot case final root?) folderName(root)].join(' › '),
       if (many) f.host.name,
@@ -443,14 +459,7 @@ class _RecentScreenState extends State<RecentScreen> {
       _ => 'needs you',
     };
     final target = attentionTarget(f.rigs, i);
-    Widget link(String label, VoidCallback on) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            textStyle: TextStyle(
-                fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-          child: Text(label),
-        );
+    Widget link(String label, VoidCallback on) => LinkButton(label, onPressed: on);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Panel(

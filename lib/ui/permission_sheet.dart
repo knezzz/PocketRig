@@ -39,11 +39,10 @@ Future<void> showPermissionSheet(BuildContext context, Seat seat) async {
   final modes = PermissionMode.forSeat(seat);
   var selected = current;
 
-  final choice = await showModalBottomSheet<(PermissionMode, _Apply)>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
+  final choice = await showDialogOrSheet<(PermissionMode, _Apply)>(
+    context,
+    dialogTop: 20,
+    child: StatefulBuilder(
       builder: (ctx, setSheet) {
         final k = Tokens.of(ctx);
         final picked = selected;

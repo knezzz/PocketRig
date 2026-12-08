@@ -11,7 +11,7 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion;
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
-import 'package:pocket_rig/ui/kit.dart' show Segmented;
+import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 
@@ -41,7 +41,7 @@ void main() {
     final handle = tester.ensureSemantics();
 
     Future<void> tab(WidgetTester t, String label) async {
-      await t.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text(label)).first);
+      await t.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text(label)).first);
       await settleScreen(t);
     }
 

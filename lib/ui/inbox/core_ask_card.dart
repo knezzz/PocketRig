@@ -81,9 +81,8 @@ class _CoreAskCardState extends State<CoreAskCard> {
     final r = _result;
     final saved = r != null && r.outcome == AnswerOutcome.pending && r.sent != null;
     final done = r != null && (r.outcome == AnswerOutcome.recorded || r.outcome == AnswerOutcome.alreadyAnswered) || !ask.answerable && ask.unsupportedReason == null && ask.next == null;
-    // The permission card's buttons: 36 tall with a mouse, 48 on touch, outlined, radius 4.
-    final mouse = navMouse();
-    final size = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, mouse ? 36 : 48)));
+    // The permission card's buttons: the compact 32 with a mouse, 48 on touch, outlined, radius 4.
+    final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
     final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text, side: BorderSide(color: k.border)).merge(size);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text).merge(size);
@@ -147,14 +146,14 @@ class _CoreAskCardState extends State<CoreAskCard> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             color: done ? k.surface : k.waitFill,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Text.rich(TextSpan(children: [
               TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: kSmall, color: k.muted)),
             ]), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (ask.body.isNotEmpty && q?.text != ask.body)
                 Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),

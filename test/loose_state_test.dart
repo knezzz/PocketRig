@@ -6,6 +6,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
@@ -72,7 +73,7 @@ void main() {
       await _settle(tester);
       await _subagent();
       await _settle(tester);
-      await tester.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text('Agents')));
+      await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
       expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: agentIcon())).status, Status.shell);
@@ -111,19 +112,19 @@ void main() {
       final store = await _setup(tester, stale: true);
       await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
       await _settle(tester);
-      await tester.tap(find.descendant(of: find.byType(Segmented<int>), matching: find.text('Agents')));
+      await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
       expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: agentIcon())).status, Status.idle);
       await _close(tester);
     });
 
-    testWidgets('and is not listed in the sidebar: idle for 20 minutes is past the 10-minute window, as for a rig\'s seats', (tester) async {
+    testWidgets('and stays listed in the sidebar: idle is not gone, it leaves only when its session ends', (tester) async {
       final store = await _setup(tester, stale: true);
       await tester.pumpWidget(MaterialApp(home: phone(store, const AppShell())));
       await _settle(tester);
       await openDrawer(tester);
-      expect(find.descendant(of: find.byType(Drawer), matching: find.text('scratch')), findsNothing);
+      expect(find.descendant(of: find.byType(Drawer), matching: find.text('scratch')), findsOneWidget);
       await _close(tester);
     });
 

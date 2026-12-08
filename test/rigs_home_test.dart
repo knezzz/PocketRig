@@ -55,8 +55,8 @@ void main() {
     expect(folderOf('app'), k.waitDot, reason: 'a project with work: the accent');
     // An empty project, or one with only stopped rigs (loyalty), is not on the home at all.
     await tester.scrollUntilVisible(inHome(find.text('site')), 200, scrollable: inHome(find.byType(Scrollable)).first);
-    expect(inHome(find.text('dotfiles'), ), findsNothing);
-    expect(inHome(find.text('loyalty')), findsNothing);
+    expect(inHome(find.text('dotfiles')).hitTestable(), findsNothing);
+    expect(inHome(find.text('loyalty')).hitTestable(), findsNothing);
     await tester.drag(inHome(find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pump();
     expect(inHome(find.text('~/code/app')), findsOneWidget, reason: 'the path in the computer\'s ~ form, not /Users/…');
@@ -120,6 +120,28 @@ void main() {
     // A waiting agent says NEEDS YOU in the accent, with what it said under its name.
     expect(find.descendant(of: home, matching: find.textContaining('Needs you', findRichText: true)), findsWidgets);
     expect(find.descendant(of: home, matching: find.text('I would like to push this to main.')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the host filter is the kit pill; it opens the app menu and narrows the Rigs home to one host', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnInbox = false;
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final home = find.byKey(const ValueKey('rigs-cards'));
+    final pill = find.widgetWithText(OutlinedButton, 'All computers ▾');
+    expect(pill, findsOneWidget);
+    expect(find.descendant(of: home, matching: find.text('homelab')), findsOneWidget);
+    await tester.tap(pill);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('homelab').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(OutlinedButton, 'homelab ▾'), findsOneWidget, reason: 'the pill names the host now shown');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

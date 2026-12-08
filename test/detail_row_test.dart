@@ -51,7 +51,7 @@ void main() {
     test('nothing running, or asking, or stopped: not waiting', () {
       expect(AgentJob.seatWaiting(seat(), jobs: 0, subagents: 0).waiting, isFalse);
       expect(AgentJob.seatWaiting(seat(asks: true), jobs: 1, subagents: 1).waiting, isFalse);
-      expect(AgentJob.seatWaiting(seat(status: 'stopped'), jobs: 1, subagents: 1).waiting, isFalse);
+      expect(AgentJob.seatWaiting(seat(status: 'exited'), jobs: 1, subagents: 1).waiting, isFalse);
     });
   });
 }

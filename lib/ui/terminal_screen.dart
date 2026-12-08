@@ -520,8 +520,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 ),
               ),
             ]);
-            // The Mac: the chips under the terminal, beside the dock, as the phone has them above its keys.
-            return isDesktop && target is SeatTarget ? Column(children: [Expanded(child: terminal), PanelsStrip(seat: target.seat)]) : terminal;
+            return terminal;
           }),
           ),
           ),

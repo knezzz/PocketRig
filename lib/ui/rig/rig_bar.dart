@@ -48,8 +48,8 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
   showActionRows(context, rig.name, (items: [...own, ...rows.items], danger: rows.danger));
 }
 
-/// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Message all] [Room] [Reminders]
-/// [Rig details] and the ⋯ with the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
+/// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Rig details] and the ⋯, whose menu has
+/// Message all, Room and Reminders above the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
 /// options. [onRigPage]: this is the rig page, so Rig details is shown selected. [onDeleted] lets the view leave when the rig goes.
 List<Widget> rigBarActions(
   BuildContext context, {
@@ -58,12 +58,23 @@ List<Widget> rigBarActions(
   required String projectName,
   required bool wide,
   bool onRigPage = false,
+  bool iconOnly = false,
   VoidCallback? onDeleted,
 }) {
   final set = rigActionSet(context, rig, seats);
   void more() {
     if (wide) {
-      showActionRows(context, rig.name, rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted));
+      // New and Rig details are on the bar; Message all, Room and Reminders are the first rows here.
+      final rows = rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted);
+      showActionRows(context, rig.name, (
+        items: [
+          (Icons.campaign_outlined, 'Message all', null, set.onMessageAll),
+          (Icons.forum_outlined, 'Room', null, set.onRoom),
+          (Icons.notifications_none, 'Reminders', null, set.onReminders),
+          ...rows.items,
+        ],
+        danger: rows.danger,
+      ));
     } else {
       showRigSheet(context, rig, seats, projectName: projectName, onRigPage: onRigPage, onDeleted: onDeleted);
     }
@@ -71,8 +82,9 @@ List<Widget> rigBarActions(
 
   return [
     if (wide) ...[
-      ...rigHeaderButtons(context, set),
-      RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage),
+      // New, Rig details and the ⋯ are the bar on every view; Message all, Room and Reminders are in the ⋯ menu.
+      ...rigHeaderButtons(context, set, iconOnly: iconOnly),
+      RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage, iconOnly: iconOnly),
     ],
     IconButton(tooltip: 'Team options', icon: const Icon(Icons.more_horiz), onPressed: more),
   ];
@@ -101,14 +113,22 @@ class RigBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final host = AppScope.of(context).active;
-    return PageHeader(
-      titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
-      title: rigTitle(context, rig),
-      showBack: showBack,
-      // The same line as the rig page's, under the title.
-      bottom: RigSubLine(rig: rig, seats: seats, projectName: projectName),
-      actions: rigBarActions(context,
-          rig: rig, seats: seats, projectName: projectName, wide: true, onDeleted: () => Navigator.of(context).maybePop()),
+    return LayoutBuilder(
+      builder: (context, box) => PageHeader(
+        titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
+        title: rigTitle(context, rig),
+        showBack: showBack,
+        dense: true,
+        // The same line as the rig page's, right under the title.
+        subtitle: RigSubLine(rig: rig, seats: seats, projectName: projectName, tight: true),
+        actions: rigBarActions(context,
+            rig: rig,
+            seats: seats,
+            projectName: projectName,
+            wide: true,
+            iconOnly: box.maxWidth < rigBarIconOnlyBelow,
+            onDeleted: () => Navigator.of(context).maybePop()),
+      ),
     );
   }
 }

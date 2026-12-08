@@ -21,6 +21,7 @@ import '../common.dart';
 import '../host_color.dart';
 import 'colour_picker.dart';
 import '../kit.dart';
+import '../plugin_tab.dart' show HostPluginTabs;
 import '../switch_row.dart';
 import '../ssh_log_screen.dart';
 import '../status_shape.dart';
@@ -195,10 +196,10 @@ class _HostEditorState extends State<HostEditor> {
     if (!_sshReady) return;
     final host = _build();
     final ok = await confirmSheet(context,
-        title: 'Restart the daemon?',
+        title: 'Restart daemon?',
         body: 'Runs rig daemon stop, then rig daemon start on ${host.name}. '
             'The app loses the daemon for a few seconds.',
-        action: 'Restart',
+        action: 'Restart daemon',
         destructive: false);
     if (!ok || !mounted) return;
     setState(() {
@@ -307,7 +308,7 @@ class _HostEditorState extends State<HostEditor> {
     }
 
     return Row(children: [
-      Text('Color', style: TextStyle(fontSize: kText, color: k.muted)),
+      Text('Color', style: TextStyle(fontSize: kSmall, color: k.muted)),
       const SizedBox(width: 8),
       Expanded(
         child: Wrap(children: [
@@ -603,7 +604,6 @@ class _HostEditorState extends State<HostEditor> {
     return Scaffold(
       body: Column(children: [
         PageHeader(
-          overline: 'Settings',
           title: title,
           subtitle: Semantics(
             liveRegion: true,
@@ -625,7 +625,7 @@ class _HostEditorState extends State<HostEditor> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               // ── Enabled ── (This Mac stays on, and a host not saved yet is on.)
               if (widget.host != null && !(isDesktop && widget.host!.isLocal)) ...[
@@ -788,6 +788,9 @@ class _HostEditorState extends State<HostEditor> {
                 note('The watcher on the computer needs the new topic: Save, then Reinstall watcher & hooks.'),
               gap,
 
+              // ── Plugins ──
+              if (widget.host != null) HostPluginTabs(host: widget.host!),
+
               // ── Host tools ──
               const SectionLabel('Computer tools'),
               BorderedList(children: [
@@ -841,7 +844,7 @@ class _HostEditorState extends State<HostEditor> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: k.removed,
                     side: BorderSide(color: k.removed)).merge(sheetAction),
-                  child: const Text('Remove computer from this device…'),
+                  child: const Text('Remove from list…'),
                 ),
               ],
             ],

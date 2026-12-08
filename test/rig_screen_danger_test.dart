@@ -18,7 +18,7 @@ import 'golden/fixtures.dart';
 void main() {
   for (final size in [const Size(390, 844), const Size(1280, 800)]) {
     for (final (name, label, other, confirm) in [
-      ('conveyor', 'Stop team…', 'Delete team…', 'Snapshot & stop'),
+      ('conveyor', 'Stop team…', 'Delete team…', 'Stop team'),
       ('research-team', 'Delete team…', 'Stop team…', 'Delete research-team?'),
     ]) {
       testWidgets('the Agents tab ends with the Danger zone: $label, stacked under its text, for $name at $size, tappable, and it asks before it acts; Progress has none; the header ⋯ ends with it too', (tester) async {
@@ -55,6 +55,8 @@ void main() {
         expect(find.widgetWithText(OutlinedButton, other), findsNothing, reason: 'Stop while it runs, Delete once stopped');
         expect(tester.getSemantics(button).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
         await tester.tap(find.text('Progress'));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(); // the tabs scroll to the pick, and take no taps while they do
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Danger zone'), findsNothing, reason: 'one card: it moved from Progress to the Agents tab');
         await tester.tap(find.text('Agents'));

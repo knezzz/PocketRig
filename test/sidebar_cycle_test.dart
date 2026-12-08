@@ -24,7 +24,10 @@ void main() {
         expect(find.descendant(of: sidebar, matching: find.byTooltip(tip)), findsOneWidget, reason: '$name step $i: $tip');
         expect(turns(tip), rot[i], reason: '$name step $i');
         await tester.tap(find.descendant(of: sidebar, matching: find.byTooltip(tip)));
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300)); // an open waits two frames, then runs 200 ms
       }
     }
 
@@ -35,6 +38,9 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.byTooltip('app collapsed')), findsOneWidget, reason: 'back to collapsed');
     fleet.setView(Fleet.folderKey(homelab, '/Users/me/code/app'), RigView.all);
     await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // the rows open again: two frames, then 200 ms
 
     // The conveyor rig has active agents, so it cycles active, all, collapsed, active.
     await cycle('rig', ['conveyor showing active agents', 'conveyor showing all agents', 'conveyor collapsed'], [0.125, 0.25, 0]);

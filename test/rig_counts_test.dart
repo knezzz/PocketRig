@@ -44,7 +44,7 @@ void main() {
     await tester.tap(find.text('Agents'));
     await settle(tester);
     // The rig rows follow the flat list of agents.
-    await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first);
     await settle(tester);
     final home = conveyor(tester);
     expect(home, contains('shell 1'), reason: 'the subagent puts tests on shell');
@@ -54,7 +54,7 @@ void main() {
         MaterialApp(home: phone(store, WorktreeScreen.load(host: homelab, project: project, name: null))));
     await settle(tester);
     // The Changes section is above the rigs now: scroll down to them.
-    await tester.scrollUntilVisible(find.text('conveyor'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('conveyor'), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first);
     expect(conveyor(tester), home, reason: 'the worktree screen');
 
     await tester.pumpWidget(const SizedBox());
@@ -82,7 +82,7 @@ void main() {
       await tester.tap(find.text(tab));
       await settle(tester);
       if (tab == 'Agents') {
-        await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first);
         await settle(tester);
       }
       expect(find.text('sub-pair').evaluate().isNotEmpty, onCard, reason: '$tab tab agrees with the Projects card');

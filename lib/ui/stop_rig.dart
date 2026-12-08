@@ -30,92 +30,61 @@ Future<bool> restoreRig(BuildContext context, Host host, Rig rig) async {
 /// Asks before stopping [rig], listing what each of its agents in [seats] is
 /// doing right now so nothing is cut off by surprise. Returns null when
 /// cancelled, otherwise whether to take a snapshot first (on by default).
-Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = const []]) {
+Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = const []]) async {
   var snapshot = true;
   final agents = seats.where((s) => s.isAgent).toList()..sort((a, b) => _urgency(a.state).compareTo(_urgency(b.state)));
   final count = agents.isNotEmpty ? agents.length : rig.nodeCount;
-  return showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) {
+  final go = await confirmSheet(context,
+      title: 'Stop ${rig.name}?',
+      body: 'All $count agent${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
+      action: 'Stop team',
+      extra: (ctx, setSheet) {
         final k = Tokens.of(ctx);
-        return EnterConfirms(
-          onEnter: () => Navigator.pop(ctx, true),
-          child: SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Stop ${rig.name}?', style: Theme.of(ctx).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text('All $count agent${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
-                    style: TextStyle(fontSize: kText, color: k.muted)),
-                if (agents.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Panel(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (final s in agents)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(children: [
-                            StatusShape(Status.of(s.state), size: 10, semantics: false),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text.rich(
-                                TextSpan(children: [
-                                  TextSpan(text: s.logicalId, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  TextSpan(
-                                      text: ' ${stopNote(s)}',
-                                      style: TextStyle(
-                                          color: s.state == SeatState.needsYou
-                                              ? k.wait
-                                              : s.state == SeatState.shell
-                                                  ? k.shell
-                                                  : k.muted)),
-                                ]),
-                                style: TextStyle(fontSize: kText),
-                              ),
-                            ),
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (agents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final s in agents)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      StatusShape(Status.of(s.state), size: 10, semantics: false),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: s.logicalId, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            TextSpan(
+                                text: ' ${stopNote(s)}',
+                                style: TextStyle(
+                                    color: s.state == SeatState.needsYou
+                                        ? k.wait
+                                        : s.state == SeatState.shell
+                                            ? k.shell
+                                            : k.muted)),
                           ]),
+                          style: TextStyle(fontSize: kText),
                         ),
+                      ),
                     ]),
                   ),
-                ],
-                const SizedBox(height: 4),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: snapshot,
-                  onChanged: (v) => setSheet(() => snapshot = v ?? true),
-                  title: const Text('Take a snapshot first'),
-                  subtitle: const Text('So Restore brings it back as it is now'),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Tokens.of(ctx).control,
-                    foregroundColor: Tokens.of(ctx).kill,
-                    side: BorderSide(color: Tokens.of(ctx).border)).merge(sheetAction),
-                  child: Text(snapshot ? 'Snapshot & stop' : 'Stop team'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  style: sheetAction,
-                  child: const Text('Cancel'),
-                ),
               ]),
             ),
+          ],
+          const SizedBox(height: 4),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: snapshot,
+            onChanged: (v) => setSheet(() => snapshot = v ?? true),
+            title: const Text('Take a snapshot first'),
+            subtitle: const Text('So Restore brings it back as it is now'),
           ),
-        ));
-      },
-    ),
-  ).then((go) => go == true ? snapshot : null);
+        ]);
+      });
+  return go ? snapshot : null;
 }
 
 int _urgency(SeatState s) => switch (s) {

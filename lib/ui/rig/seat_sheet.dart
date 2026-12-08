@@ -413,7 +413,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               Expanded(child: _danger('Kill session…', Icons.dangerous_outlined, _kill)),
               const SizedBox(width: 8),
             ],
-            Expanded(child: _danger('Remove from team…', Icons.delete_outline, _remove)),
+            Expanded(child: _danger('Remove from team…', Icons.remove_circle_outline, _remove)),
           ]),
         ],
       ],
@@ -767,6 +767,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
           onAllow: () => _run(() => _answer(SeatAnswer.allowOnce, 'Allowed once')),
           onDenyWithNote: () => _run(_denyWithNote),
           onAllowAuto: _s.isClaude ? () => _run(_allowAuto) : null,
+          askKey: (ask.tool, ask.detail, _s.waitingSince),
         ),
       );
     }

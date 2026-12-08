@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../data/agent_jobs.dart' show AgentJob, capShells, maxShellRows;
 import 'app_icon.dart';
+import 'dashboard_screen.dart' show DashboardScreen;
 import '../data/fleet.dart';
 import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
@@ -13,7 +14,7 @@ import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
 import 'progress_bar.dart' show ContextBar;
-import 'command_palette.dart' show paletteCommands, showCommandPalette;
+import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
 import 'host_actions.dart' show hostActionRows;
 import 'hosts/host_editor.dart' show HostEditor;
@@ -23,13 +24,13 @@ import 'project_actions.dart' show openShell, removeFolder, showProjectActions, 
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseRecent, looseState;
+import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -38,6 +39,7 @@ import 'shells_screen.dart';
 import 'host_color.dart';
 import 'status_shape.dart';
 import 'subagent_open.dart';
+import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import '../data/usage_rings.dart' show usageNow;
@@ -106,6 +108,13 @@ String worktreePanelKey(String project, String name) => 'worktree:$project/$name
 
 String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.logicalId}';
 
+/// How the sidebar (and the palette) opens a rig's seat: an agent with a tile opens enlarged in its rig's tiles
+/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen.
+void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig) =>
+    TilesScreen.tiled(s) && !opensAsChat(s)
+        ? openRig(enlarge: s.logicalId)
+        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rigName, s)));
+
 /// The detail pane while a wide desktop window shows one, cleared for a new
 /// screen; null otherwise. For openers outside any list (alerts, the banner).
 NavigatorState? shownDetailPane() => switch (_shown?.currentState) { final n? => _cleared(n), null => null };
@@ -133,6 +142,9 @@ class _AppShellState extends State<AppShell> {
 
   /// The Rigs home fills the panel.
   bool _home = false;
+
+  /// The Dashboard fills the panel.
+  bool _dashboard = false;
 
   /// The sidebar folded away, so the content panel gets the whole width.
   bool _collapsed = false;
@@ -219,13 +231,24 @@ class _AppShellState extends State<AppShell> {
     // The commands are built and run with the content pane's context: screens they open land in the panel (the
     // sidebar stays), as from a row's ⋯, not on the root navigator.
     final pane = _detail.currentContext ?? context;
+    final active = AppScope.read(context).active;
+    final project = active == null ? null : shownProjectPath(active);
     showCommandPalette(
         context,
         paletteCommands(pane,
             onInbox: _openInbox,
             onSettings: _openSettings,
             onProject: _pick,
-            onRig: (host, project, r) => _openRig(host, project.path, project.name, r)));
+            onRig: (host, project, r) => _openRig(host, project.path, project.name, r),
+            onSeat: (host, project, r, s) {
+              useHost(context, host);
+              openSeat(pane, r.rig.name, s, ({enlarge}) => _openRig(host, project.path, project.name, r, enlarge: enlarge));
+            },
+            onLoose: (host, project, a) {
+              useHost(context, host);
+              openLooseAgent(detailNavigator(pane), a, project.rigs);
+            }),
+        files: project == null ? null : projectFileCommands(pane, active!, project));
   }
 
   /// A project of [host]: the screens below read the active host, so it becomes the active one.
@@ -235,6 +258,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -248,6 +272,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -266,6 +291,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _settings = true;
       _inbox = false;
+      _dashboard = false;
       _home = false;
       _project = null;
     });
@@ -279,6 +305,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _home = true;
       _inbox = false;
+      _dashboard = false;
       _settings = false;
       _project = null;
     });
@@ -296,6 +323,7 @@ class _AppShellState extends State<AppShell> {
   void _openInbox() {
     setState(() {
       _inbox = true;
+      _dashboard = false;
       _home = false;
       _settings = false;
       _project = null;
@@ -303,6 +331,19 @@ class _AppShellState extends State<AppShell> {
     panelShows.value = null;
     uxRoutes.tab('Needs you');
     _show(const RecentScreen(), id: 'inbox');
+  }
+
+  void _openDashboard() {
+    setState(() {
+      _dashboard = true;
+      _inbox = false;
+      _home = false;
+      _settings = false;
+      _project = null;
+    });
+    panelShows.value = null;
+    uxRoutes.tab('Dashboard');
+    _show(DashboardScreen(onRigsHome: _openHome), id: 'dashboard');
   }
 
   /// Adds a folder to the project list (a pin, as on the phone) and opens it.
@@ -336,11 +377,13 @@ class _AppShellState extends State<AppShell> {
       active: store.active?.id,
       project: _project,
       inbox: _inbox,
+      dashboard: _dashboard,
       home: _home,
       settings: _settings,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
+      onDashboard: _openDashboard,
       onSettings: _openSettings,
       onPick: _pick,
       onRig: _openRig,
@@ -379,10 +422,14 @@ class _AppShellState extends State<AppShell> {
           drawerEnableOpenDragGesture: !_history.canGoBack,
           body: Stack(children: [
             Row(children: [
-            if (wide && !_collapsed) ...[
-              SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
-              VerticalDivider(width: 1, color: k.border),
-            ],
+            Reveal(
+              open: wide && !_collapsed,
+              axis: Axis.horizontal,
+              child: Row(children: [
+                SizedBox(key: const ValueKey('sidebar'), width: sideW, child: sidebar),
+                VerticalDivider(width: 1, color: k.border),
+              ]),
+            ),
             Expanded(
               // The menu button for the panel's root screen: opens the drawer, or unfolds the sidebar.
               child: wide && !_collapsed
@@ -536,11 +583,13 @@ class _Sidebar extends StatelessWidget {
     required this.active,
     required this.project,
     required this.inbox,
+    required this.dashboard,
     required this.home,
     required this.settings,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
+    required this.onDashboard,
     required this.onSettings,
     required this.onPick,
     required this.onRig,
@@ -551,6 +600,7 @@ class _Sidebar extends StatelessWidget {
   final String? active;
   final String? project;
   final bool inbox;
+  final bool dashboard;
   final bool home;
   final bool settings;
   final VoidCallback onHome;
@@ -558,6 +608,7 @@ class _Sidebar extends StatelessWidget {
   /// Opens the command palette (the Mac); null where there is none.
   final VoidCallback? onSearch;
   final VoidCallback onInbox;
+  final VoidCallback onDashboard;
   final VoidCallback onSettings;
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
@@ -644,6 +695,12 @@ class _Sidebar extends StatelessWidget {
                 selected: inbox,
                 onTap: onInbox,
               ),
+            ),
+            NavRow(
+              leading: const Icon(Icons.space_dashboard_outlined, size: 16),
+              label: 'Dashboard',
+              selected: dashboard,
+              onTap: onDashboard,
             ),
             // What the content panel shows is highlighted, on the active host (paths repeat across hosts).
             // Live hosts first, offline ones after them (each group in the host list's order), looked at on every change.
@@ -812,8 +869,8 @@ class _HostSection extends StatelessWidget {
               ),
             ),
           ),
-          if (!folded) ..._usageRows(context, host),
-          if (!folded) ...[
+          Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ..._usageRows(context, host),
           if (projects.isEmpty)
             _Row(
                 label: feed.error != null ? 'Can\'t load projects.' : feed.loaded ? 'No projects yet.' : 'Loading…',
@@ -840,10 +897,30 @@ class _HostSection extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 80),
                     child: Text('computer offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
             onTap: feed.error != null ? null : onAdd),
-          ],
+          ])),
         ]);
       },
     );
+  }
+}
+
+/// A project's rows in a [Reveal] that opens unless [view] is collapsed. [builder] gets the view to list: the last open one while the
+/// rows fold away, since a collapsed view lists nothing.
+class _KeptView extends StatefulWidget {
+  const _KeptView({required this.view, required this.builder});
+  final RigView view;
+  final Widget Function(RigView shown) builder;
+  @override
+  State<_KeptView> createState() => _KeptViewState();
+}
+
+class _KeptViewState extends State<_KeptView> {
+  RigView _shown = RigView.all;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.view != RigView.collapsed) _shown = widget.view;
+    return Reveal(open: widget.view != RigView.collapsed, child: widget.builder(_shown));
   }
 }
 
@@ -886,7 +963,7 @@ class _ProjectGroup extends StatelessWidget {
           raw: rigTier,
           name: (r) => host.rigLabel(r.rig.name),
           asked: (r) => [for (final s in r.seats) if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!].firstOrNull ?? now);
-      final loose = homeOrder.sorted<LooseAgent>([for (final a in g.loose) if (looseRecent(host, a, now)) a],
+      final loose = homeOrder.sorted<LooseAgent>([...g.loose],
           key: (a) => 'a:${host.id}|${a.id}', raw: (a) => looseTier(host, a), name: (a) => a.name);
       if (rigs.isNotEmpty || loose.isNotEmpty || g.shells.isNotEmpty) groups.add(_WtGroup(g.name, rigs, loose, g.shells));
     }
@@ -946,10 +1023,15 @@ class _ProjectGroup extends StatelessWidget {
         onMore: more,
         moreButton: false,
       ),
-      if (hasKids && view != RigView.collapsed)
-        for (final g in groups)
-          ..._worktreeLevel(context, g, view, rigActive, isLooseActive, anyActive),
-      if (hasKids && view == RigView.active && !anyActive) _noActive(context, 1),
+      if (hasKids)
+        // The rows fold and unfold in Reveal; folding away they keep the view they had (collapsed itself lists nothing).
+        _KeptView(
+          view: view,
+          builder: (shown) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final g in groups) ..._worktreeLevel(context, g, shown, rigActive, isLooseActive, anyActive),
+            if (shown == RigView.active && !anyActive) _noActive(context, 1),
+          ]),
+        ),
     ]);
   }
 
@@ -975,9 +1057,7 @@ class _ProjectGroup extends StatelessWidget {
         onTiles: () => onRig(r),
         // An agent with a tile opens enlarged in the tiles, as a double click there does, unless the setting is Chat
         // (then its chat); a shell its screen.
-        onSeat: (s) => TilesScreen.tiled(s) && !opensAsChat(s)
-            ? onRig(r, enlarge: s.logicalId)
-            : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(r.rig.name, s))));
+        onSeat: (s) => openSeat(context, r.rig.name, s, ({enlarge}) => onRig(r, enlarge: enlarge)));
     final rows = <Widget>[
       for (final r in showRigs) rig(r),
       // Agents outside a rig, level with the rigs.
@@ -1501,10 +1581,9 @@ class _Row extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(kRadius),
                                           onTap: onFold,
                                           child: Center(
-                                            child: AnimatedRotation(
-                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }, // right, slanted (active only), down
-                                                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-                                                child: Icon(Icons.chevron_right, size: 16, color: k.muted)),
+                                            child: FoldChevron(view! != RigView.collapsed,
+                                                size: 16,
+                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
                                           ),
                                         ),
                                       ),

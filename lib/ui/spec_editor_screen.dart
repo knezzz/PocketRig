@@ -147,13 +147,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
 
   // ── Sheets ───────────────────────────────────────────────────────────
 
-  Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-        builder: (_) => SafeArea(top: false, child: child),
-      );
+  Future<T?> _sheet<T>(Widget child) => showDialogOrSheet<T>(context, dialogTop: 20, child: SafeArea(top: false, child: child));
 
   Future<void> _editText(String title, String key, String? value, {String? hint, int lines = 1}) async {
     final v = await _sheet<String>(_TextSheet(title: title, value: value ?? '', hint: hint, lines: lines));
@@ -322,7 +316,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final form = ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                       children: [
                         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
                         if (narrow) // the wide layout shows it beside the YAML

@@ -15,7 +15,7 @@ import 'theme.dart';
 Future<String?> chooseFolder(BuildContext context, Host host, {String title = 'Choose a project folder'}) {
   if (host.isLocal && isDesktop) return FilePicker.getDirectoryPath(dialogTitle: title);
   final browser = FolderBrowser(host: host, title: title);
-  return showDialogOrSheet<String>(context, child: browser, maxWidth: 640, maxHeight: 640, fullHeight: true);
+  return showDialogOrSheet<String>(context, child: browser, maxHeight: 640, fullHeight: true);
 }
 
 /// Folders only, starting at `~`: tap selects a row, its chevron (or a double-click or long press) opens it; the path

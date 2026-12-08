@@ -9,6 +9,7 @@ import '../status_shape.dart';
 import '../usage_strip.dart' show compactsSoon, contextColor, contextWeight;
 import '../permission_card.dart';
 import '../kit.dart' show AgentRow, sectionLabelStyle;
+import '../link_button.dart';
 import '../theme.dart';
 import 'answering.dart';
 import 'question_carousel.dart';
@@ -137,6 +138,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     Widget header() => AgentRow(
           name: name,
           status: status,
+          indent: 4, // the card's body is 16 in, so the row's icon is
           runtime: loose?.runtime ?? s.runtime,
           extra: open ? widget.where : rig,
           task: open ? '${permission ? 'Permission' : 'Question'} · ${permission || detail.isEmpty ? wants : detail}' : summary,
@@ -169,7 +171,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
             if (open) ...[
               Padding(
                 // The links row is drawn 11dp up (below), so its own space under it is not added to the padding.
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (questions == null) ...[
                     if (permission) ...[_label(context, wants), const SizedBox(height: 6), PermissionCode(command)] else _code(context, ask.detail, isMono: false),
@@ -185,7 +187,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               if (widget.pending?.recent case final lines? when lines.isNotEmpty) ...[
                 Divider(height: 1, color: k.border),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     _label(context, 'Recent output'),
                     const SizedBox(height: 6),
@@ -200,7 +202,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               if (s.contextUsedPercent case final c?) ...[
                 Divider(height: 1, color: k.border),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Row(children: [
                     Text('Context', style: mono(context, size: 10, color: k.muted)),
                     const SizedBox(width: 12),
@@ -269,6 +271,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           onAllow: () => _run(() => answerSeatOn(context, host, s, SeatAnswer.allowOnce)),
           onDenyWithNote: () => _run(() => denyWithNoteOn(context, host, s)),
           onAllowAuto: auto ? () => _run(() => allowAndAutoOn(context, host, s)) : null,
+          askKey: (ask.tool, ask.detail, s.waitingSince),
           extras: [
             if (widget.onTerminal != null) ('Terminal', widget.onTerminal),
             if (widget.onChat != null) ('Open in chat ›', widget.onChat),
@@ -381,16 +384,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
   }
 
   Widget _links(BuildContext context) {
-    Widget link(String label, VoidCallback? on, {bool quiet = false}) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            textStyle: TextStyle(
-                fontFamily: fontMono,
-                fontSize: kSmall, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
-          ).merge(compactAction),
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        );
+    Widget link(String label, VoidCallback? on, {bool quiet = false}) => LinkButton(label, onPressed: on, quiet: quiet);
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       if (widget.onTerminal != null) link('Terminal', widget.onTerminal),
       if (widget.onTerminal != null && widget.onChat != null) const SizedBox(width: 10),

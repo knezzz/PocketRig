@@ -6,8 +6,9 @@ import 'package:pocket_rig/data/git_status.dart';
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/project/worktree_delete.dart';
-import 'package:pocket_rig/ui/project/worktree_screen.dart' show WorktreeScreen;
 
 import 'golden/fixtures.dart';
 
@@ -68,6 +69,92 @@ void main() {
       final changes = (await ssh.gitStatus(path)).changeRows.map((r) => r.$2).toSet();
       expect(delete, {'edited.txt', 'other.txt', 'fresh.txt'});
       expect(changes, delete, reason: 'the page lists the files the dialog says will be lost');
+    });
+
+    /// `git worktree remove` fails partway: a folder in it can't be emptied while git runs ([stays]: nor afterwards).
+    SshExec halfway(String path, {bool stays = false}) => SshExec.fake((cmd) async {
+          final remove = cmd.contains('worktree remove');
+          if (remove) await sh(path, 'chmod a-w locked');
+          final r = await Process.run('/bin/sh', ['-c', cmd]);
+          if (remove && !stays) await sh(path, 'chmod u+w locked');
+          return '${r.stdout}${r.stderr}';
+        });
+    Future<String> withLocked(String branch) async {
+      await sh(repo, 'echo locked/ >> .git/info/exclude');
+      final path = await ssh.addWorktree(repo, branch);
+      Directory('$path/locked').createSync();
+      File('$path/locked/f').writeAsStringSync('x');
+      return path;
+    }
+
+    test('git forgets a worktree whose folder it could not finish deleting: the rest is deleted too', () async {
+      final path = await withLocked('feat/half');
+      await halfway(path).removeWorktree(repo, path);
+      expect(Directory(path).existsSync(), isFalse);
+      expect((await ssh.worktrees(repo)).length, 1);
+    });
+
+    test('what can\'t be deleted at all is said, not reported as done', () async {
+      final path = await withLocked('feat/stuck');
+      await expectLater(halfway(path, stays: true).removeWorktree(repo, path),
+          throwsA(predicate((e) => '$e'.contains('Permission denied'))));
+      await sh(path, 'chmod u+w locked');
+    });
+
+    test('the rm after a failed delete refuses what git still lists, a repository, the project or above, and a failed list',
+        () async {
+      final root = tmp.resolveSymbolicLinksSync();
+      final listed = await ssh.addWorktree(repo, 'feat/listed');
+      final clone = '$root/clone';
+      await sh(root, 'git init -q clone');
+      final stray = '$root/stray';
+      Directory(stray).createSync();
+      // git "fails to delete" without running, so only the guard decides what happens to the folder.
+      SshExec after({bool listFails = false}) => SshExec.fake((cmd) async {
+            if (cmd.contains('worktree remove')) return "error: failed to delete 'x': Directory not empty";
+            final r = await Process.run('/bin/sh', ['-c', listFails ? cmd.replaceAll('git worktree list', 'false') : cmd]);
+            return '${r.stdout}${r.stderr}';
+          });
+      for (final path in [listed, clone, repo, root]) {
+        await expectLater(after().removeWorktree(repo, path), throwsA(anything), reason: path);
+        expect(Directory(path).existsSync(), isTrue, reason: path);
+      }
+      await expectLater(after(listFails: true).removeWorktree(repo, stray), throwsA(anything));
+      expect(Directory(stray).existsSync(), isTrue, reason: 'no list, no delete');
+      await after().removeWorktree(repo, stray);
+      expect(Directory(stray).existsSync(), isFalse, reason: 'the same folder goes once git can say it is not listed');
+    });
+
+    test('a listed folder that lost its .git is relinked, so git lists its changes and removes it as usual', () async {
+      final path = await ssh.addWorktree(repo, 'feat/relink');
+      File('$path/new.txt').writeAsStringSync('x');
+      File('$path/.git').deleteSync();
+      await expectLater(ssh.removeWorktree(repo, path, force: true), throwsA(anything));
+      expect(File('$path/new.txt').existsSync(), isTrue, reason: 'git refused: nothing was lost');
+      await ssh.repairWorktree(repo, path);
+      expect(await ssh.worktreeChanges(path), ['new.txt']);
+      await ssh.removeWorktree(repo, path, force: true);
+      expect(Directory(path).existsSync(), isFalse);
+    });
+
+    test('a moved repository\'s worktree is relinked: its uncommitted file is listed and an unforced remove keeps it', () async {
+      final root = tmp.resolveSymbolicLinksSync();
+      final path = '$root/wt';
+      await sh(repo, 'git worktree add -q -b out ${shQuote(path)}');
+      File('$path/mine.txt').writeAsStringSync('x');
+      await sh(root, 'mv app moved');
+      await ssh.repairWorktree('$root/moved', path);
+      expect(await ssh.worktreeChanges(path), ['mine.txt']);
+      await expectLater(ssh.removeWorktree('$root/moved', path), throwsA(anything));
+      expect(File('$path/mine.txt').existsSync(), isTrue);
+    });
+
+    test('a listed folder without its .git is not "missing": it keeps Delete, and shows no one else\'s changes', () async {
+      final path = await ssh.addWorktree(repo, 'feat/nogit2');
+      File('$path/.git').deleteSync();
+      File('$repo/mine.txt').writeAsStringSync('main checkout work');
+      final w = (await ssh.worktrees(repo)).last;
+      expect((w.missing, w.changed), (false, 0));
     });
 
     test('the path is one quoted argument: spaces, quotes, a dollar and a backtick survive', () async {
@@ -153,7 +240,9 @@ void main() {
     expect(rm, isNot(contains('--force')));
     expect(result.last, isTrue);
 
-    await tester.pump(const Duration(seconds: 5)); // the toast goes
+    await tester.pump(const Duration(seconds: 5)); // the toast starts to go
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // and has gone (its exit)
 
     // Dirty: the files are named, the action is Delete anyway, and only then --force.
     ran.clear();
@@ -202,6 +291,50 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final stuck in [false, true]) {
+    testWidgets(
+        'project page: the row leaves once git has dropped the worktree${stuck ? ', and a folder that could not be emptied is said' : ''}',
+        (tester) async {
+      final store = await installFakes();
+      var dropped = false;
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            if (cmd.contains('worktree remove')) {
+              dropped = true;
+              return stuck ? "error: failed to delete 'x': Permission denied\n" : '@@pocketrig-git-ok\n';
+            }
+            if (cmd.contains('rm -rf')) return 'rm: locked/f: Permission denied\nrm: locked: Directory not empty\n';
+            if (cmd.contains('status --porcelain') && !cmd.contains('worktree list')) return '';
+            final out = await fakeShell(cmd);
+            // git's list after the remove: the main checkout only (the first block).
+            return dropped && cmd.contains('worktree list --porcelain') ? out.split('\n\n').first : out;
+          });
+      addTearDown(() => SshExec.debugConnect = null);
+      await tester.binding.setSurfaceSize(const Size(390, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Worktrees')));
+      await tester.pumpAndSettle();
+      final rows = find.byTooltip('Worktree actions').evaluate().length;
+      await tester.tap(find.byTooltip('Worktree actions').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete worktree…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(rows, greaterThan(1));
+      expect(find.byTooltip('Worktree actions'), findsOneWidget, reason: 'only the main checkout is left');
+      if (stuck) {
+        expect(find.textContaining('Couldn\'t empty $app/'), findsOneWidget, reason: 'the folder is named');
+        expect(find.textContaining('rm: locked/f: Permission denied'), findsOneWidget);
+        expect(find.textContaining('remove the folder yourself'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   testWidgets('the worktree page has the ⋯ with Delete worktree… only on a linked worktree, never on the main checkout', (tester) async {
     final store = await installFakes();

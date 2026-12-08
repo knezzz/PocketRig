@@ -27,10 +27,10 @@ Finder _in(Finder f) => find.descendant(of: _palette, matching: f);
 void main() {
   test('a query matches when every word is in the group, label or detail', () {
     const c = PaletteCommand('Seat · lead', 'Remove from team…', Icons.delete_outline, _noop);
-    expect(paletteMatches(c, ''), isTrue);
-    expect(paletteMatches(c, 'remove team'), isTrue);
-    expect(paletteMatches(c, 'LEAD remove'), isTrue);
-    expect(paletteMatches(c, 'remove Needs you'), isFalse);
+    expect(paletteScore(c, ''), isNotNull);
+    expect(paletteScore(c, 'remove team'), isNotNull);
+    expect(paletteScore(c, 'LEAD remove'), isNotNull);
+    expect(paletteScore(c, 'remove Needs you'), isNull);
   });
 
   testWidgets('⌘⇧P on a selected seat lists exactly the actions the seat sheet has, and one runs', (tester) async {
@@ -104,7 +104,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('⌘⇧P on a loose agent lists its own list: Rename, Restart/Open and a red Kill agent…', (tester) async {
+  testWidgets('⌘⇧P on a loose agent lists its own list: Rename, Restart/Open and a red Kill session…', (tester) async {
     final store = await installFakes();
     showLoose = true;
     await pumpDesktop(tester, store);
@@ -116,8 +116,8 @@ void main() {
     panelShows.value = seatPanelKey(loose.toSeat());
     await _shortcut(tester);
     expect(_in(find.text('Agent · ${loose.name}')), findsWidgets);
-    expect(_in(find.text('Rename')), findsOneWidget);
-    expect(_in(find.text('Kill agent…')), findsOneWidget);
+    expect(_in(find.text('Rename…')), findsOneWidget);
+    expect(_in(find.text('Kill session…')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -146,6 +146,60 @@ void main() {
     expect(_in(find.text('Nothing matches.')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  Future<void> host(WidgetTester tester) => tester.pumpWidget(MaterialApp(
+      home: Builder(
+          builder: (c) => Scaffold(
+              body: TextButton(
+                  onPressed: () => showCommandPalette(c, const [PaletteCommand('Go to', 'Inbox', Icons.inbox_outlined, _noop)]),
+                  child: const Text('open'))))));
+
+  testWidgets('the palette fades and scales in (150 ms) and out (120 ms): part way at 50 ms, whole after, gone after the close', (tester) async {
+    await host(tester);
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final fade = tester.widget<FadeTransition>(find.ancestor(of: find.byType(ScaleTransition).last, matching: find.byType(FadeTransition)).first);
+    final scale = tester.widget<ScaleTransition>(find.descendant(of: find.byType(Navigator), matching: find.byType(ScaleTransition)).last);
+    expect(fade.opacity.value, inExclusiveRange(0, 1), reason: 'fading in');
+    expect(scale.scale.value, inExclusiveRange(.97, 1), reason: 'scaling up from .97');
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<FadeTransition>(find.ancestor(of: find.byType(ScaleTransition).last, matching: find.byType(FadeTransition)).first).opacity.value, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.byKey(const ValueKey('command palette')), findsOneWidget, reason: 'leaving, not gone in a frame');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('command palette')), findsNothing, reason: 'gone within 120 ms');
+  });
+
+  testWidgets('reduced motion: the palette opens and closes with no transition', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await host(tester);
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('command palette')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('command palette')), findsNothing);
+  });
+
+  testWidgets('the palette keeps clear of the safe area (a notch, the status bar), as showDialog did', (tester) async {
+    await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600), padding: EdgeInsets.only(top: 350)),
+        child: MaterialApp(
+            home: Builder(
+                builder: (c) => Scaffold(
+                    body: TextButton(
+                        onPressed: () => showCommandPalette(c, const [PaletteCommand('Go to', 'Inbox', Icons.inbox_outlined, _noop)]),
+                        child: const Text('open')))))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const ValueKey('command palette'))).dy, greaterThanOrEqualTo(350));
   });
 }
 

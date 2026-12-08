@@ -47,9 +47,9 @@ class _ShellsScreenState extends State<ShellsScreen> {
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PageHeader(title: '${widget.title} · shells', compact: true, inColumn: true, host: widget.host, overline: crumb.isEmpty ? null : crumb),
         Expanded(
-          child: PageColumn(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+          child: pageBody(
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (showTapped) _ScannedShell(tapped),
                 if (session == null)

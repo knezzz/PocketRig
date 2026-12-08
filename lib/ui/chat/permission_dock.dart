@@ -63,13 +63,16 @@ class PermissionDock extends StatelessWidget {
       alwaysScope: ask.alwaysScope,
       onDenyWithNote: onDenyWithNote,
       onAllowAuto: onAllowAuto,
+      askKey: (ask.tool, ask.detail, question),
     );
     final card = PermissionCard(
       who: who,
       ask: ask,
       note: note,
       semanticsLabel: 'Permission request: $question',
-      margin: const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 10),
+      // The Mac: a full-width row (no margin, no radius); the phone keeps its inset card.
+      flat: isDesktop,
+      margin: isDesktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 10),
       trailing: mode == null ? null : Text('mode: ${mode!.toLowerCase()}', style: mono(context, size: 11)),
       answer: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bar,

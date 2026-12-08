@@ -124,6 +124,19 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('desktop: an idle agent outside a rig stays in the sidebar until its session ends', (tester) async {
+    final store = await installFakes();
+    showLoose = true; // codex-fix: a Codex in tmux, idle, nothing heard from it in 40 minutes
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    expect(find.descendant(of: sidebar, matching: find.text('codex-fix')), findsOneWidget, reason: 'idle is not gone');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('desktop: the sidebar lists running rigs with their working seats; unfold shows all, a seat opens in the panel',
       (tester) async {
     final store = await installFakes();

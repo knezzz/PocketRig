@@ -8,6 +8,7 @@ import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/send_guard.dart';
 import 'package:pocket_rig/ui/stop_rig.dart';
+import 'package:pocket_rig/ui/theme.dart' show kDialogWidth;
 
 import 'golden/fixtures.dart';
 
@@ -108,6 +109,77 @@ void main() {
       final r = await open(tester, ask, desktop: false);
       await enter(tester);
       expect(r.done, isFalse);
+    });
+  });
+
+  group('on the Mac a confirm and an input open as the 520 centred dialog, not a bottom sheet', () {
+    testWidgets('confirm: a dialog 520 wide with no drag handle; the barrier is Cancel; Enter after the guard and the buttons answer',
+        (tester) async {
+      final r = await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, kDialogWidth);
+      await tester.tapAt(const Offset(5, 5)); // the barrier
+      await tester.pumpAndSettle();
+      expect(r.value, isFalse, reason: 'dismissing is Cancel');
+
+      final ok = await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'));
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(ok.value, isTrue);
+
+      final no = await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(no.value, isFalse);
+    });
+
+    testWidgets('input: a dialog; Save returns the text, Escape and the barrier return nothing', (tester) async {
+      final r = await open(tester, (c) => inputSheet(c, title: 'Rename', initial: 'old'));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, kDialogWidth);
+      await tester.enterText(find.byType(TextField), 'new');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(r.value, 'new');
+
+      final esc = await open(tester, (c) => inputSheet(c, title: 'Rename', initial: 'old'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(esc.done, isTrue);
+      expect(esc.value, isNull);
+
+      final bar = await open(tester, (c) => inputSheet(c, title: 'Rename', initial: 'old'));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(bar.value, isNull);
+    });
+
+    testWidgets('the send guard: a dialog on the Mac; the barrier is Cancel (it never sends), Send anyway sends, Enter takes the filled choice',
+        (tester) async {
+      final seat = seatFromFixture('r-conveyor', 'lead');
+      final no = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(no.value, SendGuard.cancel, reason: 'dismissing never sends');
+
+      final send = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      await tester.tap(find.text('Send anyway'));
+      await tester.pumpAndSettle();
+      expect(send.value, SendGuard.send);
+
+      final enterIt = await open(tester, (c) => askBeforeSending(c, homelab, seat));
+      await enter(tester);
+      expect(enterIt.value, SendGuard.answer, reason: 'Enter takes the filled choice, which never sends');
+    });
+
+    testWidgets('the phone keeps the sheet', (tester) async {
+      await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'), desktop: false);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
     });
   });
 

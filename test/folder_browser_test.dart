@@ -232,7 +232,7 @@ void main() {
       expect(find.text('Worktree'), findsOneWidget);
     });
 
-    testWidgets('in the Location menu every row\'s host chip ends at the same x, the checked row\'s too', (tester) async {
+    testWidgets('the Location menu names each location\'s host in its row when there are several hosts', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -245,10 +245,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byTooltip('Location'));
       await tester.pumpAndSettle();
-      final chips = find.descendant(of: find.byType(PopupMenuItem<Object>), matching: find.text('homelab'));
-      expect(chips.evaluate().length, greaterThan(1), reason: 'several locations');
-      final right = {for (final e in chips.evaluate()) tester.getTopRight(find.byWidget(e.widget)).dx.round()};
-      expect(right, hasLength(1), reason: 'the chips are right-aligned at one x, the checked row included');
+      expect(find.textContaining('· homelab'), findsWidgets, reason: 'several locations, each says where');
+      expect(find.byIcon(Icons.check), findsOneWidget, reason: 'the chosen one is checked');
     });
   });
 }

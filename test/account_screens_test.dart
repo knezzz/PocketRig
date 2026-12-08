@@ -12,7 +12,7 @@ import 'package:pocket_rig/ui/account_lines.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
-import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine;
+import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine, debugUsageClock;
 
 import 'golden/fixtures.dart';
 
@@ -132,5 +132,30 @@ void main() {
     expect(find.byType(HostUsageLine), findsNWidgets(2));
     expect(find.bySemanticsLabel(RegExp(r'5h 71%, 11% ahead of pace, resets in 2h 00m')), findsOneWidget, reason: 'Details too');
     await _end(tester);
+  });
+
+  testWidgets('a wide window has Settings, Usage too, under the computers', (tester) async {
+    _size(tester, const Size(1200, 1400));
+    final store = await _bothAnswer();
+    await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), width: 1200, height: 1400)));
+    await _settle(tester);
+    expect(find.text('Claude, on homelab and macbook'), findsOneWidget);
+    await _end(tester);
+  });
+
+  test('the demo, on the real clock, still reads an account from the fake daemon', () async {
+    await installFakes();
+    debugUsageClock = null;
+    await accountsNow.fetch([homelab]);
+    expect(accountsNow.value[homelab.id]!.single.email, 'sam@example.com');
+  });
+
+  testWidgets('a long account name is cut with no gap before its domain', (tester) async {
+    // Test font: every glyph is 10 wide. 175 less the 60 of '@ex.io' leaves 115, of which the cut name fills 110.
+    await tester.pumpWidget(const MaterialApp(
+        home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 175, child: AccountName('alexandra.longname@ex.io', style: TextStyle(fontSize: 10, letterSpacing: 0, fontFamily: 'FlutterTest'))))));
+    expect(tester.getTopLeft(find.text('@ex.io')).dx, 110);
   });
 }

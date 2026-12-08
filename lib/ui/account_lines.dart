@@ -54,7 +54,8 @@ class AccountName extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = name.lastIndexOf('@');
-    Text text(String s) => Text(s, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style);
+    // As wide as what is drawn, not the room offered: a cut name leaves no gap before the domain.
+    Text text(String s) => Text(s, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textWidthBasis: TextWidthBasis.longestLine, style: style);
     if (at <= 0) return text(name);
     return LayoutBuilder(
         builder: (context, box) => Row(mainAxisSize: MainAxisSize.min, children: [

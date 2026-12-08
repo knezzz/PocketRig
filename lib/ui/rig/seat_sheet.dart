@@ -526,16 +526,16 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
         if (pct != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: ContextBar(pct)),
         ]),
         if (s.isAgent) AccountRow(s.runtime),
-        DetailRow(
-            'Usage',
-            Text(
-                [
-                  if (tin != null) 'in ${compactCount(tin)}',
-                  if (tout != null) 'out ${compactCount(tout)}',
-                  if (s.costUsd != null) '~\$${s.costUsd!.toStringAsFixed(2)}',
-                  if (tin == null && tout == null && s.costUsd == null) '—',
-                ].join(' · '),
-                style: TextStyle(fontSize: kText))),
+        if (tin != null || tout != null || s.costUsd != null)
+          DetailRow(
+              'Tokens',
+              Text(
+                  [
+                    if (tin != null) 'in ${compactCount(tin)}',
+                    if (tout != null) 'out ${compactCount(tout)}',
+                    if (s.costUsd != null) '~\$${s.costUsd!.toStringAsFixed(2)}',
+                  ].join(' · '),
+                  style: TextStyle(fontSize: kText))),
         if (canClear)
           Padding(
             padding: const EdgeInsets.all(12),

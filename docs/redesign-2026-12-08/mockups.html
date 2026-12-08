@@ -1,15 +1,15 @@
 <!doctype html>
-<!-- Redesign mockups. Open with #<screen>-<light|dark>, e.g. mockups.html#p_needs-dark. Rendered by render.py. -->
+<!-- Redesign mockups. Dark is the main design: open mockups.html#p_needs, add -light for light. Rendered by render.py. -->
 <meta charset="utf-8">
 <style>
 @font-face{font-family:Inter;font-weight:400;src:url(../../assets/fonts/Inter-400.ttf)}
 @font-face{font-family:Inter;font-weight:500;src:url(../../assets/fonts/Inter-500.ttf)}
 @font-face{font-family:Inter;font-weight:600;src:url(../../assets/fonts/Inter-600.ttf)}
 @font-face{font-family:Mono;font-weight:400;src:url(../../assets/fonts/JetBrainsMono-400.ttf)}
-:root{--bg:#FFFFFF;--side:#F1F3F7;--raise:#FFFFFF;--sel:#DFE7F7;--line:#D8DDE6;--text:#161B22;--text2:#4C5666;
+:root{--bg:#FFFFFF;--side:#F1F3F7;--raise:#FFFFFF;--control:#FFFFFF;--sel:#DFE7F7;--line:#D8DDE6;--text:#161B22;--text2:#4C5666;
 --accent:#1D57C9;--onaccent:#FFFFFF;--wait:#7A4300;--waitfill:#FFF0D1;--waitline:#E3A33C;--waitmark:#A86200;--ok:#17693A;--bad:#A8231C;
 --term:#12151A;--termtext:#E6E9EF;--termdim:#9AA4B4;--add:#E3F4E8;--del:#FBE7E5}
-.dark{--bg:#15181E;--side:#1C2028;--raise:#232833;--sel:#2C3A57;--line:#353C49;--text:#E9ECF1;--text2:#ADB6C5;
+.dark{--bg:#15181E;--side:#1C2028;--raise:#232833;--control:#2E3543;--sel:#2C3A57;--line:#3D4553;--text:#E9ECF1;--text2:#ADB6C5;
 --accent:#8AB0FF;--onaccent:#0C1424;--wait:#FFC266;--waitfill:#3A2D14;--waitline:#9C7024;--waitmark:#FFC266;--ok:#6BD197;--bad:#FF9188;
 --term:#0D0F13;--add:#173523;--del:#40201F}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -29,19 +29,19 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .wait{background:var(--waitmark)}.work{width:11px;height:11px;margin:0 -1px;border:1.5px solid var(--ok);background:radial-gradient(circle,var(--ok) 0 2.5px,transparent 3px)}
 .idle{border:1.5px solid var(--text2)}.gone{background:linear-gradient(45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%);border-radius:0}.stop{height:2px;border-radius:0;background:var(--text2)}
 .tw{color:var(--wait);font-weight:500}.tg{color:var(--ok)}.tb{color:var(--bad)}
-.btn{height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--raise);display:inline-flex;align-items:center;justify-content:center;font-weight:500;white-space:nowrap}
+.btn{height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--control);display:inline-flex;align-items:center;justify-content:center;font-weight:500;white-space:nowrap}
 .pri{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
 .phone .btn{height:48px;border-radius:10px}
 .link{color:var(--accent);font-weight:500;white-space:nowrap}
 .seg{display:inline-flex;background:var(--side);border-radius:8px;padding:3px;gap:2px}
 .seg span{padding:4px 14px;border-radius:6px;color:var(--text2);font-weight:500;text-align:center}
-.seg span.on{background:var(--raise);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.seg span.on{background:var(--control);color:var(--text);box-shadow:0 0 0 1px var(--line)}
 .phone .seg{display:flex}.phone .seg span{flex:1;padding:13px 0}
 .cmd{background:var(--term);color:var(--termtext);font-family:Mono;border-radius:7px;padding:11px 14px;font-size:13px}
 .ask{border:1px solid var(--waitline);border-radius:10px;overflow:hidden;background:var(--raise)}
 .askh{background:var(--waitfill);padding:10px 14px}
 .askb{padding:14px;display:flex;flex-direction:column;gap:10px}
-.field{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--raise);color:var(--text2)}
+.field{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--control);color:var(--text2)}
 /* mac sidebar */
 .side{width:260px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:38px 8px 8px}
 .nav{padding:5px 8px;border-radius:7px;display:flex;align-items:center;gap:8px;height:30px}
@@ -55,7 +55,7 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 20px;flex:none}
 .body{padding:20px;overflow:hidden;flex:1}
-.list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--raise)}
 .li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
 .li:first-child{border-top:0}
 .diff div{font-family:Mono;font-size:12px;padding:1px 10px;white-space:pre;overflow:hidden}
@@ -75,8 +75,8 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em} h2{font-size:13px;font-
 </style>
 <div id="app"></div>
 <script>
-const [screen,theme]=(location.hash.slice(1)||'m_needs-light').split('-');
-if(theme==='dark')document.documentElement.classList.add('dark');
+const [screen,theme]=(location.hash.slice(1)||'m_needs').split('-');
+if(theme!=='light')document.documentElement.classList.add('dark');
 const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim'],gone:['gone','Unreachable','dim']};
 const mark=s=>`<i class="m ${st[s][0]}"></i>`;
 const word=s=>`<span class="${st[s][2]}">${st[s][1]}</span>`;
@@ -145,7 +145,7 @@ ${row('studio-mac','Connected, this Mac',link('Edit'))}${row('build-box','Connec
 <span class="dim">Notifications, SSH key and tools are set for each computer, under Edit.</span>
 <h2 style="margin-top:12px">Usage</h2><div class="list">${row('Claude, 5 hours','Resets in 2 h','71%')}${row('Claude, week','Resets Monday','34%')}</div></div>
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>This app</h2><div class="list">
-${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',seg('System','System','Light','Dark'))}${setRow('Saved chats, 12 MB of 200 MB',link('Clear'))}</div>
+${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',seg('Dark','System','Light','Dark'))}${setRow('Saved chats, 12 MB of 200 MB',link('Clear'))}</div>
 <h2 style="margin-top:12px">Advanced</h2><div class="list">${setRow('Debug overlay',seg('Off','Off','On'))}</div></div></div></div>`,
 m_needs:()=>side('needs')+`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
 <div class="body" style="display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto">
@@ -164,7 +164,7 @@ m_agent:()=>side('lead')+`<div class="main"><div class="top">
 <div class="dim">Ran npm test, 412 passed</div>
 <div>Unit tests pass. I want to run the integration tests against staging before I open the pull request.</div>
 <div class="grow"></div>
-${permission('lead','in ~/code/shop-web','npm run test:integration',0,1)}
+${permission('lead','studio-mac, ~/code/shop-web','npm run test:integration',0,1)}
 <div class="field">Message lead</div><div class="row dim" style="gap:18px;margin-top:-6px"><span class="link">Attach file</span><span class="grow"></span><span>Opus</span><span>Asks before commands</span></div></div>
 <div style="width:360px;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px">
 <div class="row"><h2 class="grow">Changes</h2><span class="dim">3 files</span></div>
@@ -216,7 +216,7 @@ p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹<
 p_settings:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Settings</h1></div><div class="pb" style="gap:10px">
 <div class="row"><h2 class="grow">Computers</h2>${link('Add')}</div><div class="list">${row('studio-mac','Connected',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago',link('Retry'))}</div>
 <h2>Agents open on</h2>${seg('Chat','Chat','Terminal')}
-<h2>Appearance</h2>${seg('System','System','Light','Dark')}
+<h2>Appearance</h2>${seg('Dark','System','Light','Dark')}
 <div class="list">${row('Usage','Claude 71% of 5 hours',link('Open'))}${row('Saved chats','12 MB of 200 MB',link('Clear'))}${row('Advanced','Debug tools',link('Open'))}</div></div>${tabs('set')}`,
 p_new:()=>`<div class="status"></div><div class="ph"><h1 class="grow">New</h1><span class="btn" style="border:0;background:none">Cancel</span></div><div class="pb" style="gap:16px">
 <span class="seg"><span class="on">One agent</span><span>A team</span><span>Terminal only</span></span>
@@ -241,7 +241,7 @@ p_agent:()=>agentHead('Chat')+`<div class="pb">
 <div style="align-self:flex-end;background:var(--sel);border-radius:12px;padding:9px 13px;max-width:300px">Retry the payment call when it returns 409.</div>
 <div>I added a retry with backoff and a test for it.</div><div class="dim">Ran npm test, 412 passed</div>
 <div>I want to run the integration tests before I open the pull request.</div><div class="grow"></div>
-${permission('lead','in ~/code/shop-web','npm run test:integration',1)}<div class="field" style="margin-bottom:28px;padding:13px">Message lead</div></div>`,
+${permission('lead','studio-mac, ~/code/shop-web','npm run test:integration',1)}<div class="field" style="margin-bottom:28px;padding:13px">Message lead</div></div>`,
 p_term:()=>agentHead('Terminal')+`<div style="flex:1;background:var(--term);color:var(--termtext);padding:12px;font:12px/1.6 Mono;white-space:pre-wrap">$ npm test
 <span style="color:var(--termdim)">  412 passing (18s)</span>
 

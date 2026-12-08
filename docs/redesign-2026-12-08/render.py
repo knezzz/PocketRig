@@ -23,7 +23,7 @@ def ratio(a, b):
 low, worst = [], {}
 with tempfile.TemporaryDirectory() as profile:
     for name in screens:
-        for theme in ('light', 'dark'):
+        for theme in ('dark', 'light'):
             w, h = (390, 844) if name[0] == 'p' else (1280, 800)
             out = here / f'{name}-{theme}.png'
             args = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--user-data-dir={profile}',

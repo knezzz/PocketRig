@@ -166,7 +166,7 @@ P = {
  }),
  'Settings screen ("Hosts and settings")': (SET, {
   'Host row': SET + ', Computers', 'Pinned folders count': cut('a read-only number nobody acts on'),
-  'Appearance': SET + ' (default becomes System)', 'Open agents on': SET + ' (default becomes Chat)',
+  'Appearance': SET + ' (default stays Dark; System and Light remain)', 'Open agents on': SET + ' (default becomes Chat)',
   'Debug overlay switch': ADV,
  }),
  'Host editor': (COMP, {

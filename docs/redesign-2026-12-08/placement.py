@@ -93,7 +93,7 @@ P = {
  }),
  'Chat: reading the conversation': (CHAT, {}),
  'Chat: git, session chips, processes': (CHG, {
-  'Git line': CHG, 'Folder status sheet': CHG, 'Subagents chip': DET, 'Shells chip': DET,
+  'Git line': 'Agent header, one line; it opens Changes', 'Folder status sheet': CHG, 'Subagents chip': DET, 'Shells chip': DET,
   'Running processes sheet': DET, 'Stop a shell or monitor': DET,
  }),
  'Chat: writing and sending': (CHAT + ', composer', {}),
@@ -104,7 +104,7 @@ P = {
  'Terminal': (TERM, {'State frame': cut('the answer bar under the terminal already says it is waiting')}),
  'Side panels (files, images, artifacts, running)': (CHG, {
   'Panel chips': cut('Changes is a visible tab; no second way in'), 'Panels sheet': CHG,
-  'Side dock': 'Mac side panel, Changes or Details', 'Dock Info tab': DET, 'Subagents list': DET,
+  'Side dock': 'Mac side panel, Changes or Details, closed until asked for', 'Dock Info tab': DET, 'Subagents list': DET,
   'Tile media counts': cut('counts on a small tile are not actionable'),
  }),
  'Viewers': ('Viewers, unchanged', {}),

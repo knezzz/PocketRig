@@ -1,5 +1,5 @@
 """Renders mockups.html to PNGs with headless Chrome, then samples each text run's contrast from the pixels.
-Run: python3 render.py   (exits 1 if any text is under 4.5:1 or any status dot under 3:1)"""
+Run: python3 render.py   (exits 1 if any text is under 4.5:1, any status dot under 3:1, or text is under 8 px from the side of its box)"""
 import collections, json, pathlib, re, subprocess, sys, tempfile
 from PIL import Image
 
@@ -7,7 +7,7 @@ here = pathlib.Path(__file__).resolve().parent
 chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team', 'p_new',
            'm_project', 'm_settings', 'p_project', 'p_settings',
-           'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts']
+           'm_changes', 'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts']
 
 
 def lum(c):
@@ -35,8 +35,10 @@ with tempfile.TemporaryDirectory() as profile:
             dom = subprocess.run(args + ['--dump-dom', url], check=True, capture_output=True, text=True, timeout=60).stdout
             im = Image.open(out).convert('RGB').crop((0, 0, w * 2, h * 2))
             for text, x, y, bw, bh in json.loads(re.search(r'id="rects">(.*?)</script>', dom, re.S).group(1)):
-                if text.startswith(('(cut off)', '(below fold)')):
+                if text.startswith(('(cut off)', '(below fold)', '(inset')):
                     print(name, theme, text)
+                    if text.startswith('(inset'):
+                        low.append((name, theme, text, 'too close to an edge'))
                     continue
                 box = (int(x * 2), int(y * 2), int((x + bw) * 2), int((y + bh) * 2))
                 if box[3] > h * 2 or box[2] > w * 2:

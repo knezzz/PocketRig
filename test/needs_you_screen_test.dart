@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/models.dart' show LooseAgent;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart';
 import 'package:pocket_rig/ui/inbox/needs_you_card.dart';
@@ -110,6 +111,30 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NotSent), matching: find.text('Retry')));
     await _settle(tester);
     expect(presses(), 2, reason: 'the same answer, sent again');
+    await _end(tester);
+  });
+
+  testWidgets('outside a team: a second identical ask does not inherit the first one\'s Retry', (tester) async {
+    final store = await installFakes();
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => "can't find session\n");
+    Widget card(DateTime since) {
+      final a = LooseAgent(id: 'x', tmuxSession: 'x', waiting: true, waitingKind: 'permission', tool: 'Bash', detail: 'ls', since: since);
+      return MaterialApp(
+          home: phone(
+              store,
+              Scaffold(
+                  body: NeedsYouCard(
+                      key: const ValueKey('x'), host: homelab, seat: a.toSeat(), loose: a, where: 'homelab', age: since))));
+    }
+
+    await tester.pumpWidget(card(DateTime(2026, 12, 8, 10)));
+    await tester.tap(find.text('Allow once'));
+    await _settle(tester);
+    expect(find.byType(NotSent), findsOneWidget);
+    await tester.pumpWidget(card(DateTime(2026, 12, 8, 11)));
+    await tester.pump();
+    expect(find.byType(NotSent), findsNothing);
+    expect(find.text('Allow once'), findsOneWidget);
     await _end(tester);
   });
 

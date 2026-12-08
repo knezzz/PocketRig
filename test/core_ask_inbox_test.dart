@@ -93,6 +93,9 @@ void main() {
   test('a question\'s age comes from its queue item id; another shape of id shows none', () {
     expect(CoreAsk.fromJson({'requestId': 'qitem-20261208155801-6578137e'})!.askedAt, DateTime.utc(2026, 12, 8, 15, 58, 1));
     expect(CoreAsk.fromJson({'requestId': 'ask-1'})!.askedAt, isNull);
+    for (final id in ['qitem-20261399155801-x', 'qitem-20261208256100-x', 'qitem-20260230000000-x']) {
+      expect(CoreAsk.fromJson({'requestId': id})!.askedAt, isNull, reason: id);
+    }
   });
 
   testWidgets('the Inbox lists a structured question beside the permission cards, in the same frame', (tester) async {

@@ -58,8 +58,9 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     super.dispose();
   }
 
-  /// A newer ask on the same agent must never get an old answer.
-  String get _askNow => '${askSig(widget.seat)}|${widget.pending?.call?.id}';
+  /// A newer ask on the same agent must never get an old answer. The time tells an agent outside a team's two asks for the
+  /// same command apart: its seat carries none.
+  String get _askNow => '${askSig(widget.seat)}|${widget.pending?.call?.id}|${widget.age?.toIso8601String()}';
 
   Future<void> _run(Future<bool> Function(ValueChanged<Object> onError) send) async {
     if (_busy) return;

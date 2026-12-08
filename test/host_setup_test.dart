@@ -281,13 +281,13 @@ void accountUsageRowTest() {
     }
     final header = find.ancestor(of: find.text('Watcher & hooks'), matching: find.byType(CheckRow));
     expect(tester.widget<CheckRow>(header).state, CheckState.ok);
-    expect(tester.widget<CheckRow>(header).detail, 'Account usage off. Press Set up.');
+    expect(tester.widget<CheckRow>(header).detail, 'Account usage off. Reinstall watcher & hooks to turn it on.');
     await tester.tap(find.text('Watcher & hooks'));
     await tester.pump();
     expect(find.text('–'), findsOneWidget);
     expect(find.text('✕'), findsNothing);
     await tester.scrollUntilVisible(find.text('Reinstall watcher & hooks'), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Reinstall watcher & hooks'), findsOneWidget, reason: 'Set up stays offered');
+    expect(find.text('Reinstall watcher & hooks'), findsOneWidget, reason: 'the button the note names');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -342,7 +342,7 @@ void watcherHealthTests() {
     // On, off and unavailable: none of them is a failure; the last two are neutral, and only off asks for Set up.
     for (final (line, off, says, note) in [
       ('true', false, 'On,', null),
-      ('false', true, 'Set up on this computer', 'Account usage off. Press Set up.'),
+      ('false', true, 'Reinstall watcher & hooks', 'Account usage off. Reinstall watcher & hooks to turn it on.'),
       ('', true, 'Unavailable', null),
     ]) {
       final h = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage $line\n'));
@@ -350,6 +350,8 @@ void watcherHealthTests() {
       expect([h.ok, check.ok, check.off, check.note], [true, true, off, note], reason: line);
       expect(check.detail, contains(says));
     }
+    final fresh = check(parse(good.replaceFirst('pr-plist yes', 'pr-plist no').replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-usage false\n')), 'Account usage');
+    expect(fresh.note, 'Account usage off. Press Set up.', reason: 'the button there is Set up');
     final noTmux = parse(good.replaceFirst('pr-hooks yes\n', 'pr-hooks yes\npr-tmux no\n'));
     expect(check(noTmux, 'tmux').ok, isFalse);
     expect(noTmux.ok, isFalse);

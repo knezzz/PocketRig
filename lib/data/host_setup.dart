@@ -297,11 +297,12 @@ WatcherHealth parseWatcherHealth(String out, {required Map<String, String> bundl
           true,
           switch (v['usage']) {
             'true' => 'On, so usage is shown by account',
-            'false' => 'Off, so usage has no account name. $fix',
+            'false' => 'Off, so usage has no account name. ${installed ? 'Reinstall watcher & hooks to turn it on.' : fix}',
             _ => 'Unavailable: OpenRig did not answer, or is older than 0.7.30',
           },
           off: v['usage'] != 'true',
-          note: v['usage'] == 'false' ? 'Account usage off. Press Set up.' : null),
+          // It names the button the person sees: an installed computer has Reinstall, not Set up.
+          note: v['usage'] != 'false' ? null : 'Account usage off. ${installed ? 'Reinstall watcher & hooks to turn it on.' : 'Press Set up.'}'),
     if (v.containsKey('ntfy'))
       _ntfyCheck(v['ntfy']!, int.tryParse(v['postfail'] ?? '') ?? 0, DateTime.tryParse(v['postfaillast'] ?? '')),
     if (topic != null)

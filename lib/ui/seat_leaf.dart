@@ -6,7 +6,7 @@ import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
-import 'rig/seats_tab.dart' show askLine;
+import 'rig/seats_tab.dart' show askLine, seatTask;
 import 'theme.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'status_shape.dart';
@@ -218,6 +218,7 @@ class SeatLeaf extends StatelessWidget {
     final what = usageLimitLine(s) ??
         switch (s.state) {
           SeatState.needsYou => askLine(s), // what it wants: the triangle already says it waits
+          SeatState.failed => seatTask(s),
           SeatState.working => 'Working',
           SeatState.shell => s.jobsLine,
           SeatState.idle => 'Idle',

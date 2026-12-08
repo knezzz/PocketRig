@@ -8,11 +8,11 @@ import 'package:pocket_rig/ui/rigs_home.dart' show HostActiveCount;
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
-/// 'Active' is one rule: needs you, working, or waiting on a shell (structured questions add to the counts).
+/// 'Active' is one rule: needs you, failed to start, working, or waiting on a shell (structured questions add to the counts).
 void main() {
-  test('Fleet.stateActive: needs you, working and on a shell are active; idle and stopped are not', () {
+  test('Fleet.stateActive: needs you, failed, working and on a shell are active; idle and stopped are not', () {
     expect([for (final s in SeatState.values) Fleet.stateActive(s)],
-        [for (final s in SeatState.values) s == SeatState.needsYou || s == SeatState.working || s == SeatState.shell]);
+        [for (final s in SeatState.values) s == SeatState.needsYou || s == SeatState.failed || s == SeatState.working || s == SeatState.shell]);
     expect(Fleet.stateActive(SeatState.shell), isTrue);
     expect(Fleet.stateActive(SeatState.idle), isFalse);
   });

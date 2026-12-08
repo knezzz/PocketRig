@@ -405,6 +405,8 @@ class Seat {
 
   /// One live state for tiles and graph colors.
   SeatState get state {
+    // Before anything else: an agent that never started must not read idle on any screen.
+    if (launchFailed) return SeatState.failed;
     if (needsInput) return SeatState.needsYou;
     if (intentionallyStopped || lifecycleState == 'detached' || ended || rawSessionStatus == 'detached') {
       return SeatState.stopped;
@@ -502,7 +504,7 @@ class Seat {
 }
 
 /// [shell]: waiting on a shell or monitor it started, so running but spending no tokens.
-enum SeatState { needsYou, working, shell, idle, stopped }
+enum SeatState { needsYou, failed, working, shell, idle, stopped }
 
 /// "at usage limit · resets 2h": what a seat at its usage limit says, null for any other seat. The reset is left out when the
 /// daemon stated none or it has passed; a seat that needs you says that instead (a permission prompt outranks it).

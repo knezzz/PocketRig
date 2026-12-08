@@ -92,7 +92,7 @@ int _urgency(SeatState s) => switch (s) {
       SeatState.working => 1,
       SeatState.shell => 2,
       SeatState.idle => 3,
-      SeatState.stopped => 4,
+      SeatState.stopped || SeatState.failed => 4,
     };
 
 /// "is waiting for you", "asked a question", "is mid-turn", "has 1 shell running", "is idle".
@@ -104,6 +104,7 @@ String stopNote(Seat s) => switch (s.state) {
           : 'has ${s.jobs.length} ${s.jobs.length == 1 ? 'shell' : 'shells'} running',
       SeatState.idle => 'is idle',
       SeatState.stopped => 'is already stopped',
+      SeatState.failed => 'didn\'t start',
     };
 
 /// Two separate confirmations before [rig] is deleted. True only after both.

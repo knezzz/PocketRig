@@ -77,10 +77,10 @@ class HostActiveCount extends StatelessWidget {
 /// test pins for [ago], so a slow run cannot tip a fixture's 9-minute-old agent over the 10-minute line.
 DateTime homeNow() => debugAgoClock ?? DateTime.now();
 
-/// How urgent a seat is on the Rigs home: 0 needs you, 1 working, 2 on a shell, 3 idle (or stopped).
+/// How urgent a seat is on the Rigs home: 0 needs you, 1 failed or working, 2 on a shell, 3 idle (or stopped).
 int seatTier(Seat s) => switch (s.state) {
       SeatState.needsYou => 0,
-      SeatState.working => 1,
+      SeatState.failed || SeatState.working => 1,
       SeatState.shell => 2,
       SeatState.idle || SeatState.stopped => 3,
     };
@@ -516,11 +516,12 @@ class _RigsHomeState extends State<RigsHome> {
                 status: Status.of(s.state),
                 runtime: s.runtime,
                 needsYou: s.state == SeatState.needsYou,
+                taskColor: s.launchFailed ? k.removed : null,
                 // Only when it runs in another worktree than its rig.
                 extra: seatPlaceChip(s, r.primaryCwd),
-                task: _said(host, s) ?? seatTask(s),
-                age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-                context: s.contextUsedPercent,
+                task: s.launchFailed ? seatTask(s) : _said(host, s) ?? seatTask(s),
+                age: s.lastActivityAt == null || s.launchFailed ? null : ago(s.lastActivityAt),
+                context: s.launchFailed ? null : s.contextUsedPercent,
                 dim: dim,
                 openLabel: seatRowLabel(s),
                 onTap: () {

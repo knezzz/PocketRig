@@ -6,8 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/main.dart';
+import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatRow;
+import 'package:pocket_rig/ui/project_tally.dart';
+import 'package:pocket_rig/ui/rigs_home.dart' show rigTier, seatVisible;
+import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatRow, seatTask;
 import 'package:pocket_rig/ui/progress_bar.dart' show ContextBar;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -15,6 +18,21 @@ import 'package:pocket_rig/ui/theme.dart';
 import 'golden/fixtures.dart';
 
 void main() {
+  test('a seat that did not launch is Failed wherever its state is read, and its team is never all idle', () {
+    // As the daemon reports it: a session, nothing running in it, the launch failed.
+    final failed = Seat.fromJson({'rigId': 'r1', 'logicalId': 'qa', 'runtime': 'codex', 'startupStatus': 'failed', 'latestError': 'codex: command not found'});
+    final idle = Seat.fromJson({'rigId': 'r1', 'logicalId': 'lead', 'runtime': 'claude-code', 'startupStatus': 'ready'});
+    final team = RigWithSeats(Rig(id: 'r1', name: 'crew', nodeCount: 2, runningCount: 2, attentionCount: 0, status: 'running'), [idle, failed]);
+    expect(failed.state, SeatState.failed);
+    expect(Status.of(failed.state), Status.failed);
+    expect(seatTask(failed), 'Didn\'t start: codex: command not found');
+    expect(rigStatus(team, null), Status.failed);
+    expect(rigTier(team), lessThan(3), reason: 'not all idle');
+    expect(SeatTally(null, [team], const []).counts[Status.failed], 1);
+    expect(seatVisible(failed, DateTime.now()), isTrue, reason: 'its row is on the team card');
+    expect(Fleet.seatActive(failed), isTrue, reason: 'the sidebar lists it');
+  });
+
   testWidgets('the rig page: a seat that did not launch is red with the daemon\'s reason and a Retry; a healthy one has neither',
       (tester) async {
     final store = await installFakes();

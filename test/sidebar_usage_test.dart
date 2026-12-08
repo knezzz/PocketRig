@@ -18,8 +18,8 @@ void main() {
         UsageReading(window: 'weekly', windowSeconds: 604800, usedPercent: 90, resetsAt: now.add(const Duration(days: 3, hours: 4)), asOf: now.subtract(age)),
       ]);
 
-  testWidgets('each account is its name and one compact display-only line, red from 80; a stale reading is faint; '
-      'no reading, nothing', (tester) async {
+  testWidgets('each account is its name and one compact display-only line in the pace colour, red from 80; a stale reading '
+      'is faint; no reading, nothing', (tester) async {
     final store = await installFakes();
     isDesktop = true;
     addTearDown(() => isDesktop = false);
@@ -49,10 +49,17 @@ void main() {
     expect(inSide('5h'), findsOneWidget);
     expect(inSide('wk'), findsOneWidget);
     expect(find.descendant(of: sidebar, matching: find.textContaining('resets in')), findsNothing, reason: 'the resets are in the tooltip');
+    expect(colorOf('20%'), k.added, reason: '5h: under pace');
     expect(colorOf('90%'), k.removed, reason: 'week: from 80');
     final line = find.descendant(of: sidebar, matching: find.byType(HostUsageLine));
     final bars = find.descendant(of: line, matching: find.byType(ProgressBar));
     expect(bars, findsNWidgets(2), reason: 'a bar for each window, before its percent');
+    expect(bars.first, paints..rrect()..rrect(color: k.added));
+    // Each tick is where even use would be: 1h 10m of 5h left, and 3d 4h of 7d.
+    final progress = [for (final b in tester.widgetList<ProgressBar>(bars)) b];
+    expect(progress[0].tick, closeTo(1 - 70 / 300, 0.001), reason: '5h pace');
+    expect(progress[1].tick, closeTo(1 - (3 * 24 + 4) / 168, 0.001), reason: 'week pace');
+    expect(progress.every((b) => b.track == k.border), isTrue, reason: 'a visible hairline track');
     expect(tester.getSize(line).height, lessThanOrEqualTo(20), reason: 'one compact row');
     expect(tester.getSize(bars.first).width, greaterThanOrEqualTo(40), reason: 'bars fill the line');
     expect(tester.widget<Tooltip>(find.descendant(of: line, matching: find.byType(Tooltip))).message, '5h: 20% used, resets in 1h 10m\nweek: 90% used, resets in 3d 4h');

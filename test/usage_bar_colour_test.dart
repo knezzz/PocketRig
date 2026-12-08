@@ -26,8 +26,8 @@ void main() {
       tester.pumpWidget(MaterialApp(theme: buildTheme(k, Brightness.light), home: Scaffold(body: w)));
 
   testWidgets('a host bar fill is the pace colour too', (tester) async {
-    usageNow.set([(a, [usage(43, 80)])]); // exactly on pace: gray
+    usageNow.set([(a, [usage(43, 80)])]); // exactly on pace, but at 80: red all the same
     await pump(tester, HostUsageBar(host: a, window: HostUsageBar.fiveHour, now: now));
-    expect(fills(tester, find.byType(HostUsageBar)), [k.muted]);
+    expect(fills(tester, find.byType(HostUsageBar)), [k.removed]);
   });
 }

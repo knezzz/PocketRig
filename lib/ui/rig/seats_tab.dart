@@ -160,7 +160,7 @@ class SeatRow extends StatelessWidget {
     final starting = s.notReady;
     // A seat that did not launch: red, with the daemon's reason, and Retry.
     final failed = s.launchFailed;
-    final status = failed ? Status.failed : (starting ? Status.stopped : Status.of(s.state));
+    final status = starting && !failed ? Status.stopped : Status.of(s.state);
     return AgentRow(
       name: s.logicalId,
       status: status,
@@ -168,9 +168,7 @@ class SeatRow extends StatelessWidget {
       runtime: s.runtime,
       needsYou: s.state == SeatState.needsYou && !starting && !failed,
       extra: seatExtra(s),
-      task: failed
-          ? 'Didn\'t start${s.latestError == null || s.latestError!.isEmpty ? '' : ': ${s.latestError}'}'
-          : s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
+      task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
       age: starting || failed ? null : ago(s.state == SeatState.needsYou ? s.waitingSince : s.lastActivityAt),
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
@@ -315,11 +313,13 @@ String askLine(Seat seat) {
 
 /// "Run npm test?", "asked a question", "working · 1 queued", "idle · queue empty": what a seat is doing, without its age.
 String seatTask(Seat seat) {
+  if (seat.launchFailed) return 'Didn\'t start${seat.latestError == null || seat.latestError!.isEmpty ? '' : ': ${seat.latestError}'}';
   if (seat.notReady) return 'not ready';
   if (usageLimitLine(seat) case final limit?) return limit;
   final queued = seat.activeWorkCount > 0 ? '${seat.activeWorkCount} queued' : null;
   return switch (seat.state) {
     SeatState.needsYou => askLine(seat),
+    SeatState.failed => 'Failed', // said above, with the reason
     SeatState.working => ['Working', if (queued != null) queued].join(' · '),
     SeatState.shell => [seat.jobsLine, if (queued != null) queued].join(' · '),
     SeatState.idle => ['Idle', queued ?? 'queue empty'].join(' · '),

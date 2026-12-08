@@ -38,6 +38,7 @@ enum Status {
 
   static Status of(SeatState s) => switch (s) {
         SeatState.needsYou => Status.needsYou,
+        SeatState.failed => Status.failed,
         SeatState.working => Status.working,
         SeatState.shell => Status.shell,
         SeatState.idle => Status.idle,

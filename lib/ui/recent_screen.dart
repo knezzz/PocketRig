@@ -356,7 +356,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Widget _offline(Tokens k, HostFeed f) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          const StatusShape(Status.failed, size: 10, semantics: false),
+          const StatusShape(Status.unreachable, size: 10, semantics: false),
           const SizedBox(width: 8),
           Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, color: k.muted))),
           TextButton(onPressed: () => f.refresh(), child: const Text('Retry')),

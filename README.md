@@ -165,7 +165,7 @@ This is OpenRig's **internal** API, not a published contract, and it changes oft
 
 ## Notifications
 
-Run the watcher in [`host/watcher/`](host/watcher/README.md) on the host. When a seat starts waiting it sends a native push (APNs on iOS, FCM on Android; the contract is in [`host/watcher/PUSH.md`](host/watcher/PUSH.md)) and also posts to ntfy. Each notification names **role › rig › project › device** and has actions: **Allow once / Deny / Open** for permission prompts, **Reply… / Open** for questions. Allow and Deny answer the seat straight from the lock screen (the phone needs Tailscale on). Set the ntfy topic and what to be notified about under **Hosts → your host → Notifications**.
+Run the watcher in [`host/watcher/`](host/watcher/README.md) on the host. When a seat starts waiting it sends a native push to iOS (APNs; the contract is in [`host/watcher/PUSH.md`](host/watcher/PUSH.md)) and also posts to ntfy. Android gets notifications through ntfy only: the contract describes FCM, but the Android app has no FCM receiver yet. Each notification names **role › rig › project › device** and has actions: **Allow once / Deny / Open** for permission prompts, **Reply… / Open** for questions. Allow and Deny answer the seat straight from the lock screen (the phone needs Tailscale on). Set the ntfy topic and what to be notified about under **Hosts → your host → Notifications**.
 
 Agents started by hand, outside any rig, show up under their project as **Not in a rig**: tmux sessions the daemon finds when it scans, plus any Claude Code session the watcher's hook has seen. Open one to answer it, read its chat, open its terminal, or **adopt** it into a running rig as a new seat. Their permission prompts notify too, as `scratch › no rig › app › homelab`.
 

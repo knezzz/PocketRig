@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:loggy/loggy.dart';
 
 import '../api/openrig_client.dart';
@@ -108,13 +108,37 @@ Map<String, List<AccountReading>> shareAccounts(Map<String, List<AccountReading>
   };
 }
 
-/// The latest accounts by app host id, for the screens. [UsageRingsRefresher] asks for them.
+/// The latest accounts by app host id, for the screens. Nothing is read unless a screen is [watch]ing.
 class AccountsNow extends ValueNotifier<Map<String, List<AccountReading>>> {
   AccountsNow() : super(const {});
 
   final _own = <String, List<AccountReading>>{};
   final _inFlight = <String, Future<void>>{};
   Set<String> _hosts = const {};
+  final _watching = <List<Host> Function()>[];
+  Timer? _timer;
+  static const every = Duration(minutes: 5);
+
+  /// A screen that shows account usage calls this when it comes into view, and the returned function when it leaves.
+  /// It reads once now, then every [every] while such a screen is up and the app is in front.
+  VoidCallback watch(List<Host> Function() hosts) {
+    _watching.add(hosts);
+    // After the caller's frame: the first publish must not land inside its build.
+    scheduleMicrotask(() {
+      if (_watching.contains(hosts)) fetch(hosts());
+    });
+    _timer ??= Timer.periodic(every, (_) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) fetch(_watching.last());
+    });
+    return () {
+      _watching.remove(hosts);
+      if (_watching.isEmpty) {
+        _timer?.cancel();
+        _timer = null;
+      }
+    };
+  }
 
   /// Shows what each computer already has, then has its daemon read the accounts again (Claude about 10 s, Codex up to
   /// 35 s) and shows that. Nothing waits on it; each computer is best effort.
@@ -157,6 +181,9 @@ class AccountsNow extends ValueNotifier<Map<String, List<AccountReading>>> {
 
   @visibleForTesting
   void reset() {
+    _timer?.cancel();
+    _timer = null;
+    _watching.clear();
     _own.clear();
     _inFlight.clear();
     _hosts = const {};

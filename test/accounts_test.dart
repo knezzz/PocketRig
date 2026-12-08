@@ -8,6 +8,8 @@ import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
 
+import 'golden/fixtures.dart' show installFakes;
+
 final a = Host(id: 'a', name: 'studio', address: 'studio.local', sshUser: 'me');
 final b = Host(id: 'b', name: 'build', address: 'build.local', sshUser: 'me');
 
@@ -111,5 +113,41 @@ void main() {
     await accountsNow.fetch([a]);
     expect(posts, 0);
     expect(accountsNow.value['a']!.single.email, isNull);
+  });
+
+  testWidgets('accounts are read only while a screen watches: once as it opens, then every 5 minutes', (tester) async {
+    addTearDown(() {
+      accountsNow.reset();
+      OpenRigClient.factory = OpenRigClient.new;
+    });
+    var posts = 0, gets = 0;
+    OpenRigClient.factory = (h) => OpenRigClient(h, httpClient: MockClient((req) async {
+          req.method == 'POST' ? posts++ : gets++;
+          return http.Response(jsonEncode({'usage': [claude()]}), 200);
+        }));
+    // The app's own usage refresh, with no screen showing accounts: nothing about accounts.
+    final store = await installFakes();
+    OpenRigClient.factory = (h) => OpenRigClient(h, httpClient: MockClient((req) async {
+          req.method == 'POST' ? posts++ : gets++;
+          return http.Response(jsonEncode({'hostUsage': hostUsage, 'usage': [claude()]}), 200);
+        }));
+    await tester.runAsync(() => UsageRingsRefresher(store).refresh());
+    await tester.pump(const Duration(minutes: 11));
+    expect(posts, 0, reason: 'no listener, no refresh');
+
+    gets = 0;
+    final stop = accountsNow.watch(() => [a]);
+    await tester.pump();
+    await tester.pump();
+    expect(posts, 2, reason: 'once as it opens');
+    await tester.pump(const Duration(minutes: 4));
+    expect(posts, 2);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(posts, 4);
+    stop();
+    gets = 0;
+    await tester.pump(const Duration(minutes: 20));
+    expect([posts, gets], [4, 0], reason: 'gone: nothing more');
   });
 }

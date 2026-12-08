@@ -82,7 +82,7 @@ class StepSheet extends StatelessWidget {
                   liveRegion: true,
                   child: ValueListenableBuilder(
                       valueListenable: step,
-                      builder: (_, text, __) => Text(text, style: mono(context, size: 13, color: Tokens.of(context).ink))),
+                      builder: (_, text, __) => Text(text, style: mono(context, size: kText, color: Tokens.of(context).ink))),
                 ),
               ),
             ]),
@@ -111,7 +111,7 @@ Future<void> showStepSheet(BuildContext context, ValueListenable<String> step, {
     // Callers close it with their own navigator's pop, so it must not go on the root one.
     useRootNavigator: false,
     builder: (ctx) => Dialog(
-      shape: const RoundedRectangleBorder(),
+      
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: sheet(ctx)),
     ),
   );

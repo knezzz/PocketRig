@@ -88,7 +88,7 @@ class HeaderSubLine extends StatelessWidget {
       );
 }
 
-TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: 12, color: Tokens.of(context).muted);
+TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: kSmall, color: Tokens.of(context).muted);
 
 /// [text]'s width in [style], at the text scale in force.
 double _textW(BuildContext context, String text, TextStyle style) => (TextPainter(
@@ -182,7 +182,7 @@ class _PrLink extends StatelessWidget {
     final dot = failing ? k.removed : (pr.checksPending > 0 ? k.muted : k.added);
     final checks = 'checks ${pr.checksPassed}/${pr.checksTotal}';
     final url = pr.url;
-    final ink = mono(context, size: 12, color: k.ink);
+    final ink = mono(context, size: kSmall, color: k.ink);
     double w(String t) => _textW(context, t, ink);
     final base = w('PR #${pr.number}') + 4 + 11 + (showChecks ? 6 + 7 : 0);
     final stateW = 6 + w(state), checksW = showChecks ? 5 + w(checks) : 0.0;

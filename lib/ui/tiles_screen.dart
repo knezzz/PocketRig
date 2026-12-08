@@ -575,18 +575,18 @@ class _TileState extends State<_Tile> {
               child: Text(seat.logicalId,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.wait : k.ink)),
+                  style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.wait : k.ink)),
             ),
             const SizedBox(width: 8),
             // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
             // Flexible split the space in two and left the rig's unused half as a gap before the right group.
             Expanded(
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Flexible(child: Text(widget.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted))),
-                if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: k.muted))),
+                Flexible(child: Text(widget.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.muted))),
+                if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
                 if (usageLimitLine(seat) case final limit?)
-                  Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: limitColor(k)))),
+                  Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))),
               ]),
             ),
             // The images and files the agent touched, each opening its dock tab; nothing at zero.
@@ -596,7 +596,7 @@ class _TileState extends State<_Tile> {
             // Unknown: nothing (no 0%).
             if (showPct) ...[
               const SizedBox(width: 8),
-              Text('${pct.round()}%', style: mono(context, size: 11, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+              Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
             ],
             if (showToggle) ...[
               const SizedBox(width: 8),

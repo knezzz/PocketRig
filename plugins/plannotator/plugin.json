@@ -1,7 +1,7 @@
 {
   "id": "plannotator",
   "name": "Plannotator",
-  "description": "The plan review Plannotator has open on the host, over Tailscale.",
+  "description": "The plan review Plannotator has open on the computer, over Tailscale.",
   "version": "1",
   "tabs": [
     { "id": "review", "title": "Plan", "on": ["agent", "project"], "render": "url", "run": "node plannotator.mjs" }

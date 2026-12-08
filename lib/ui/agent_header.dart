@@ -80,13 +80,13 @@ class AgentHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-              child: Text(branch!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(branch!, style: mono(context, size: kSmall, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             // Under the branch: the worktree the seat runs in (nothing in the main checkout).
             if (worktree != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(worktree, style: mono(context, size: 11, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
     final name = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -143,7 +143,7 @@ class AgentHeader extends StatelessWidget {
                 if (isDesktop && s != null && pct != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Text('${pct.round()}%', style: mono(context, size: 11, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+                    child: Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
                   ),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
@@ -170,7 +170,7 @@ class AgentHeader extends StatelessWidget {
                 child: Row(children: [
                   Expanded(child: ContextBar(pct, height: 6)),
                   const SizedBox(width: 8),
-                  Text('${pct.round()}%', style: mono(context, size: 11, color: k.muted)),
+                  Text('${pct.round()}%', style: mono(context, size: kSmall, color: k.muted)),
                 ]),
               ),
           ]),

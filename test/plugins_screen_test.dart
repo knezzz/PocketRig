@@ -92,8 +92,8 @@ void main() {
   testWidgets('lists the host\'s plugins; a broken one says why and has no switch; off hides its tabs and is kept', (tester) async {
     final store = await open(tester);
     expect(find.text('Alpha'), findsWidgets, reason: 'its row, and its tab in the order list');
-    expect(find.text('Rig tab'), findsNWidgets(2), reason: 'a row says where the plugin shows, in plain words');
-    expect(find.text('UNUSABLE'), findsOneWidget);
+    expect(find.text('Team tab'), findsNWidgets(2), reason: 'a row says where the plugin shows, in plain words');
+    expect(find.text('Unusable'), findsOneWidget);
     expect(find.text('plugin.json is not valid JSON'), findsOneWidget);
     expect(find.text('On ${store.active!.name} · 3'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2), reason: 'a switch for each usable plugin only');
@@ -105,7 +105,7 @@ void main() {
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(find.text('Delete plugin…'), findsNothing, reason: 'the switch only switches');
-    expect(find.text('Rig tab · off'), findsOneWidget);
+    expect(find.text('Team tab · off'), findsOneWidget);
     expect(host.pluginsOff, {'alpha'});
     expect(pluginTabsFor(host, PluginScreen.rig, pluginStore.pluginsOf(host)).map((t) => t.key), ['beta/t']);
     expect(store.all.first.toJson()['pluginsOff'], ['alpha'], reason: 'saved with the host');
@@ -188,7 +188,7 @@ void main() {
   testWidgets('a newer built-in version marks the row UPDATE', (tester) async {
     listing = '@@/p/caliber\n${_manifest('caliber', 'Caliber')}\n'; // version 2; the app carries a later one
     await open(tester, catalog: true);
-    expect(find.text('UPDATE'), findsOneWidget);
+    expect(find.text('Update'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(2)), width: 1200, height: 900)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('run-alpha --secret-flag'), findsOneWidget, reason: 'the first plugin to start with');
-    expect(find.text('Rig · tab 1 of 2'), findsOneWidget);
+    expect(find.text('Team · tab 1 of 2'), findsOneWidget);
     await tester.tap(find.text('Beta').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
@@ -273,7 +273,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Install Gamma?'), findsOneWidget);
     expect(find.textContaining('run-gamma --secret-flag'), findsOneWidget, reason: 'the command it would run');
-    expect(find.textContaining('rig · markdown'), findsOneWidget);
+    expect(find.textContaining('team · markdown'), findsOneWidget);
     expect(ran.where((c) => c.contains('mv --')), isEmpty, reason: 'nothing is installed before the person agrees');
 
     await tester.tap(find.text('Cancel'));
@@ -302,7 +302,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('v2 · added by hand · on homelab'), findsOneWidget);
     expect(find.text('Where it shows'), findsOneWidget);
-    expect(find.text('Rig'), findsOneWidget);
+    expect(find.text('Team'), findsOneWidget);
     expect(find.text('Opening the tab'), findsOneWidget);
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.text('Check for update…'), findsNothing, reason: 'a dropped folder has no source to update from');
@@ -394,12 +394,12 @@ void secretTests() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('NEEDS TOKEN'), findsOneWidget);
+    expect(find.text('Needs token'), findsOneWidget);
     await tester.tap(find.text('Sec').first);
     await tester.pumpAndSettle();
     expect(find.text('Sec token'), findsOneWidget);
     expect(find.text('Read-only token'), findsOneWidget);
-    expect(find.text('NOT SET'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'tok-123-SECRET');
     await tester.pump();
@@ -410,14 +410,14 @@ void secretTests() {
     expect(cmds.where((c) => c.contains('SECRET')), isEmpty, reason: 'the value is never in a command');
     expect(inputs, ['tok-123-SECRET']);
     expect(cmds.any((c) => c.contains('umask 077') && c.contains('.config/pocketrig/secrets/sec') && c.contains('mv ')), isTrue);
-    expect(find.text('SAVED'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     expect(find.textContaining('SECRET'), findsNothing, reason: 'the value is not shown back');
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
 
     await tester.tap(find.text('Clear'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('NOT SET'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

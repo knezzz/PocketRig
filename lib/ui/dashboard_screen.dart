@@ -90,7 +90,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 status: Status.of(state),
                 runtime: a.runtime,
                 needsYou: state == SeatState.needsYou,
-                extra: compact ? null : where('no rig'),
+                extra: compact ? null : where('no team'),
                 task: looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a)),
                 age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
                 onTap: () {
@@ -126,13 +126,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final offline = [for (final h in hosts) if (fleet.feedFor(h).error != null) h];
             final count = [
               '${entries.length} active',
-              if (!compact && hosts.length > 1) 'on ${hosts.length} hosts',
+              if (!compact && hosts.length > 1) 'on ${hosts.length} computers',
             ].join(' ');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               PageHeader(
                 title: 'Dashboard',
                 inColumn: true,
-                subtitle: Text([count, if (needs > 0) '$needs need you'].join(' · '), style: mono(context, size: 12, color: k.muted)),
+                subtitle: Text([count, if (needs > 0) '$needs need you'].join(' · '), style: mono(context, size: kSmall, color: k.muted)),
               ),
               Expanded(
                 child: RefreshIndicator(
@@ -146,24 +146,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       if (entries.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('No active agents', style: TextStyle(fontSize: 13, color: k.muted)),
+                          child: Text('No active agents', style: TextStyle(fontSize: kText, color: k.muted)),
                         )
                       else
                         BorderedList(children: [
                           for (final e in shown) e.row(compact),
                           if (more > 0)
                             AgentRow(
-                              name: '+ $more more · Rigs home',
+                              name: '+ $more more · Teams',
                               status: Status.idle,
                               noIcon: true,
-                              openLabel: '$more more active agents, on the Rigs home',
+                              openLabel: '$more more active agents, on the Teams page',
                               onTap: widget.onRigsHome,
                             ),
                         ]),
                       for (final h in offline)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text('${h.name} is offline: its agents are not listed', style: TextStyle(fontSize: 12, color: k.muted)),
+                          child: Text('${h.name} is offline: its agents are not listed', style: TextStyle(fontSize: kSmall, color: k.muted)),
                         ),
                       const SizedBox(height: 22),
                       const SectionLabel('Limits now'),
@@ -204,15 +204,15 @@ class _Limits extends StatelessWidget {
           child: Row(children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: hostTextColor(h, k), borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: 8),
-            Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
             if (_rings(h).expand((r) => r.windows).where((w) => w.window == 'five_hour').firstOrNull case final w?)
-              Text('5h resets ${w.resetsIn(now)}', style: mono(context, size: 11, color: k.muted)),
+              Text('5h resets ${w.resetsIn(now)}', style: mono(context, size: kSmall, color: k.muted)),
           ]),
         ),
         if (_rings(h).isEmpty)
           Padding(
             padding: const EdgeInsets.only(left: 16, bottom: 6),
-            child: Text('No usage reading', style: TextStyle(fontSize: 12, color: k.muted)),
+            child: Text('No usage reading', style: TextStyle(fontSize: kSmall, color: k.muted)),
           ),
         for (final ring in _rings(h))
           for (final w in ring.windows)
@@ -225,7 +225,7 @@ class _Limits extends StatelessWidget {
                   SizedBox(
                       width: 92,
                       child: Text('${ring.providerLabel} ${w.label}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: w.stale(now) ? k.faint : k.muted))),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: w.stale(now) ? k.faint : k.muted))),
                   Expanded(
                     child: ProgressBar(
                         value: w.usedPercent / 100,
@@ -240,7 +240,7 @@ class _Limits extends StatelessWidget {
                     width: 40,
                     child: Text('${w.usedPercent}%',
                         textAlign: TextAlign.right,
-                        style: mono(context, size: 11, color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k))
+                        style: mono(context, size: kSmall, color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k))
                             .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ]),

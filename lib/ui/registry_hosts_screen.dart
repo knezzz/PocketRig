@@ -221,7 +221,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
           ]),
           const SizedBox(height: 2),
           Text('${h.transport} · ${h.where}${h.notes == null ? '' : ' · ${h.notes}'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall)),
           if (line != null)
             Text(line,
                 style: TextStyle(
@@ -437,7 +437,7 @@ class _PairDialogState extends State<_PairDialog> {
             ),
             TextField(controller: _id, autocorrect: false, decoration: const InputDecoration(labelText: 'Id (optional)'), onSubmitted: (_) => _submit()),
             const SizedBox(height: 8),
-            const Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: 12)),
+            Text('Someone has to approve it on the other machine. It waits up to 10 minutes in the background and can\'t be cancelled once started.', style: TextStyle(fontSize: kSmall)),
           ],
         ),
       );

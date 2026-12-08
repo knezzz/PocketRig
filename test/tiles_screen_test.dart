@@ -21,7 +21,7 @@ import 'package:pocket_rig/ui/chat/session_pills.dart' show SessionPills;
 import 'package:pocket_rig/ui/chat/seat_switcher.dart' show SeatSwitcher;
 import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
 import 'package:pocket_rig/ui/status_shape.dart';
-import 'package:pocket_rig/ui/theme.dart' show Tokens, animateStatusSpinners;
+import 'package:pocket_rig/ui/theme.dart' show Tokens, animateStatusSpinners, kText;
 import 'package:pocket_rig/ui/tiles_screen.dart';
 import 'package:xterm/xterm.dart';
 
@@ -345,11 +345,11 @@ void main() {
     final sizes = [for (final v in tester.widgetList<TerminalView>(find.byType(TerminalView))) v.textStyle.fontSize];
     expect(sizes, everyElement(12.0), reason: 'tiles use the terminal\'s readable font');
     expect(find.byType(StatusIcon), findsNWidgets(n), reason: 'each tile bar has the agent mark, the runtime logo in the state colour');
-    // The bar's name: Inter 13 / 600, in the accent when it needs you, else ink.
+    // The bar's name: kText / 600, amber when it needs you, else ink.
     final working = seats.firstWhere((s) => s.state == SeatState.working);
     final name = tester.widget<Text>(find.text(working.logicalId));
     expect(name.style?.fontWeight, FontWeight.w600);
-    expect(name.style?.fontSize, 13);
+    expect(name.style?.fontSize, kText);
     expect(tester.getSize(find.ancestor(of: find.text(working.logicalId), matching: find.byType(Container)).first).height, 36, reason: 'the bar is 36 high: the 28 px row and 4 px above and below');
 
     Future<void> doubleClick() async {

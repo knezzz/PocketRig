@@ -30,9 +30,9 @@ final _busyHosts = ValueNotifier<Set<String>>(const {});
 
 void _setBusy(Host host, bool busy) => _busyHosts.value = busy ? {..._busyHosts.value, host.id} : ({..._busyHosts.value}..remove(host.id));
 
-/// "Project, agent and rig tab": where [p] shows, in the order its manifest names the screens.
+/// "Project, agent and team tab": where [p] shows, in the order its manifest names the screens.
 String pluginWhere(Plugin p) {
-  final s = {for (final t in p.tabs) ...t.on}.map((s) => s.name).toList();
+  final s = {for (final t in p.tabs) ...t.on}.map(screenWord).toList();
   if (s.isEmpty) return '';
   final words = s.length == 1 ? s.first : '${s.sublist(0, s.length - 1).join(', ')} and ${s.last}';
   return '${words[0].toUpperCase()}${words.substring(1)} tab';
@@ -194,7 +194,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(20),
-              child: Align(alignment: Alignment.topLeft, child: Text('Add a host first.', style: TextStyle(color: Tokens.of(context).muted))),
+              child: Align(alignment: Alignment.topLeft, child: Text('Add a computer first.', style: TextStyle(color: Tokens.of(context).muted))),
             ),
           ),
         ]),
@@ -219,7 +219,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
                     selected: host.id,
                     onChanged: (id) => setState(() => _hostId = id),
                     compact: wide,
-                    semanticLabel: 'Host',
+                    semanticLabel: 'Computer',
                   );
             // One slot for the dots and the button, so the header does not move.
             final refresh = SizedBox.square(
@@ -267,7 +267,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
 
   Widget _list(BuildContext context, bool wide, {String? selected}) {
     final k = Tokens.of(context);
-    final muted = TextStyle(fontSize: 12, height: 1.5, color: k.muted);
+    final muted = TextStyle(fontSize: kSmall, height: 1.5, color: k.muted);
     final plugins = pluginStore.pluginsOf(host);
     final error = pluginStore.errorOf(host);
     final known = pluginStore.isKnown(host);
@@ -312,7 +312,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
         child: Text.rich(
           TextSpan(children: [
             TextSpan(
-                text: 'Plugins add tabs to the agent, project, rig and host screens. Each one runs on ${host.name}, as you. '
+                text: 'Plugins add tabs to the agent, project, team and computer screens. Each one runs on ${host.name}, as you. '
                     'You can also drop a plugin folder into '),
             TextSpan(text: '$pluginsDir/', style: mono(context, color: k.muted)),
             const TextSpan(text: ' there.'),
@@ -329,18 +329,18 @@ class _PluginsScreenState extends State<PluginsScreen> {
     final k = Tokens.of(context);
     final off = host.pluginsOff.contains(p.id);
     final (String, Color)? status = p.broken
-        ? ('UNUSABLE', readableOn(k.removed, selected ? k.surface : k.ground))
+        ? ('Unusable', readableOn(k.removed, selected ? k.surface : k.ground))
         : p.secret != null && _secrets[_key(host, p)] == false
-            ? ('NEEDS TOKEN', k.accent)
+            ? ('Needs token', k.accent)
             : _updatable(p)
-                ? ('UPDATE', k.shell)
+                ? ('Update', k.shell)
                 : null;
     final badge = status == null
         ? null
         : Container(
             padding: wide ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2) : EdgeInsets.zero,
-            decoration: wide ? BoxDecoration(border: Border.all(color: status.$2)) : null,
-            child: Text(status.$1, style: mono(context, size: 11, color: status.$2)),
+            decoration: wide ? BoxDecoration(border: Border.all(color: status.$2), borderRadius: BorderRadius.circular(kRadius)) : null,
+            child: Text(status.$1, style: mono(context, size: kSmall, color: status.$2)),
           );
     final row = RowTile(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -464,7 +464,7 @@ class _PluginPage extends StatelessWidget {
       ],
       if (p.broken) ...[
         const SizedBox(height: 16),
-        Text('UNUSABLE', style: mono(context, size: 11, color: readableOn(k.removed, k.ground))),
+        Text('Unusable', style: mono(context, size: kSmall, color: readableOn(k.removed, k.ground))),
         const SizedBox(height: 4),
         Text('${p.problem}.', style: TextStyle(color: readableOn(k.removed, k.ground))),
       ] else ...[
@@ -476,7 +476,7 @@ class _PluginPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-              child: Text(_place(screen), style: const TextStyle(fontSize: 13)),
+              child: Text(_place(screen), style: TextStyle(fontSize: kText)),
             ),
         ]),
         // Only where there is something to order: more than one plugin tab on a screen this one is on.
@@ -486,9 +486,9 @@ class _PluginPage extends StatelessWidget {
           Text(
               // By the device, as the tab bar itself: a narrow Mac window shows the phone's page, and still drags with the mouse.
               isDesktop
-                  ? "To change the order, drag the tab in the screen's tab bar (on a host's page, its row)."
-                  : "To move a tab, long-press it in the screen's tab bar and drag (on a host's page, its row).",
-              style: TextStyle(fontSize: 12, color: k.muted)),
+                  ? "To change the order, drag the tab in the screen's tab bar (on a computer's page, its row)."
+                  : "To move a tab, long-press it in the screen's tab bar and drag (on a computer's page, its row).",
+              style: TextStyle(fontSize: kSmall, color: k.muted)),
         ],
         const SizedBox(height: 20),
         SectionLabel('What it runs on ${host.name}'),
@@ -552,13 +552,13 @@ class _PluginPage extends StatelessWidget {
           minHeight: 48,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           onTap: onTap,
-          child: Text(label, style: TextStyle(fontSize: 15, color: color)),
+          child: Text(label, style: TextStyle(fontSize: kText, color: color)),
         ),
       );
 
   /// "Project · tab 2 of 3": the screen, and on a window where this plugin's tab sits among the host's plugin tabs there.
   String _place(PluginScreen screen) {
-    final name = '${screen.name[0].toUpperCase()}${screen.name.substring(1)}';
+    final name = '${screenWord(screen)[0].toUpperCase()}${screenWord(screen).substring(1)}';
     if (!wide) return name;
     final tabs = pluginTabsFor(host, screen, pluginStore.pluginsOf(host));
     final mine = [for (final (i, t) in tabs.indexed) if (t.plugin.id == plugin.id) i + 1];
@@ -567,7 +567,7 @@ class _PluginPage extends StatelessWidget {
 
   /// One command: what sets it off, and the command itself (selectable), side by side on a window.
   Widget _runs(BuildContext context, String when, String command) {
-    final label = Text(when, style: const TextStyle(fontSize: 13));
+    final label = Text(when, style: TextStyle(fontSize: kText));
     final code = SelectableText(command, textAlign: wide ? TextAlign.right : TextAlign.left, style: mono(context, color: Tokens.of(context).muted));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -578,8 +578,8 @@ class _PluginPage extends StatelessWidget {
   }
 }
 
-/// The plugin's secret: typed here, written to the host, never shown again (only whether one is saved). Outlined in amber
-/// until one is.
+/// The plugin's secret: typed here, written to the host, never shown again (only whether one is saved). Outlined in the accent
+/// colour until one is.
 class _SecretBox extends StatefulWidget {
   const _SecretBox({required this.host, required this.plugin, required this.wide, required this.onSaved});
   final Host host;
@@ -651,14 +651,14 @@ class _SecretBoxState extends State<_SecretBox> {
     );
     final help = Text(
       [if (secret.help.isNotEmpty) secret.help, if (wide) 'Saved on ${widget.host.name}, never shown again.'].join(' '),
-      style: TextStyle(fontSize: 12, color: k.muted),
+      style: TextStyle(fontSize: kSmall, color: k.muted),
     );
     final clear = _saved != true
         ? null
         : TextButton(onPressed: _busy ? null : () => _run(() => clearPluginSecret(widget.host, widget.plugin), false), child: const Text('Clear'));
     final status = switch (_saved) {
-      false => wide ? "NOT SET · the tab can't load yet" : 'NOT SET',
-      true => 'SAVED',
+      false => wide ? "Not set · the tab can't load yet" : 'Not set',
+      true => 'Saved',
       null => '',
     };
     return Container(
@@ -669,7 +669,7 @@ class _SecretBoxState extends State<_SecretBox> {
         // Label left, state right; the state drops under the label when they don't fit on one line.
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
           Text(secret.label, style: const TextStyle(fontWeight: FontWeight.w500)),
-          Text(status, style: mono(context, size: 11, color: _saved == false ? k.accent : k.muted)),
+          Text(status, style: mono(context, size: kSmall, color: _saved == false ? k.accent : k.muted)),
         ]),
         const SizedBox(height: 10),
         if (wide) Row(children: [Expanded(child: field), const SizedBox(width: 8), save]) else field,
@@ -679,7 +679,7 @@ class _SecretBoxState extends State<_SecretBox> {
           if (clear != null) clear,
           if (!wide) ...[const SizedBox(width: 8), save],
         ]),
-        if (_error != null) ...[const SizedBox(height: 4), Text(_error!, style: TextStyle(fontSize: 12, color: readableOn(k.removed, k.surface)))],
+        if (_error != null) ...[const SizedBox(height: 4), Text(_error!, style: TextStyle(fontSize: kSmall, color: readableOn(k.removed, k.surface)))],
       ]),
     );
   }

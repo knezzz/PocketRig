@@ -396,7 +396,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
           ContextBar(pct, height: 6),
           if (line.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(line, style: mono(context, size: 11, color: k.muted)),
+            Text(line, style: mono(context, size: kSmall, color: k.muted)),
           ],
         ]),
       ),
@@ -566,7 +566,7 @@ class AgentMediaCounts extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(icon, size: 12, color: k.muted),
                     const SizedBox(width: 3),
-                    Text('$n', style: mono(context, size: 11, color: k.muted)),
+                    Text('$n', style: mono(context, size: kSmall, color: k.muted)),
                   ]),
                 ),
               ),

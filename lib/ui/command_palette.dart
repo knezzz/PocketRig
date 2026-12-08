@@ -402,7 +402,7 @@ class _PaletteState extends State<_Palette> {
     final selected = selectionFill(k);
     Widget noteLine(String text) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Align(alignment: Alignment.centerLeft, child: Text(text, style: TextStyle(fontSize: 12, color: k.muted))),
+          child: Align(alignment: Alignment.centerLeft, child: Text(text, style: TextStyle(fontSize: kSmall, color: k.muted))),
         );
     // The top edge stays put as the list grows and shrinks, so the field doesn't move while typing.
     final window = MediaQuery.sizeOf(context).height, top = window * 0.12;

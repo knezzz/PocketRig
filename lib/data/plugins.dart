@@ -15,6 +15,9 @@ const pluginsDir = '~/.config/pocketrig/plugins';
 /// Where a plugin's tab shows: the agent's panels (dock and phone sheet), a rig, a project, a host.
 enum PluginScreen { agent, rig, project, host }
 
+/// The screen's name as the app says it: a rig is a team, a host a computer.
+String screenWord(PluginScreen s) => switch (s) { PluginScreen.rig => 'team', PluginScreen.host => 'computer', _ => s.name };
+
 /// How a tab shows what `run` printed.
 enum PluginRender { markdown, html, files, url }
 
@@ -322,7 +325,7 @@ PluginOutput parsePluginOutput(String raw) {
   final nl1 = raw.indexOf('\n');
   final nl2 = nl1 < 0 ? -1 : raw.indexOf('\n', nl1 + 1);
   final code = nl1 < 0 ? null : int.tryParse(raw.substring(0, nl1).trim());
-  if (code == null || nl2 < 0) return const PluginOutput(error: 'The host gave an unexpected answer.');
+  if (code == null || nl2 < 0) return const PluginOutput(error: 'The computer gave an unexpected answer.');
   var err = '';
   try {
     err = utf8.decode(base64.decode(raw.substring(nl1 + 1, nl2).trim()), allowMalformed: true).trim();
@@ -484,6 +487,6 @@ final pluginStore = PluginStore();
 /// What a plugin will do, in words for the confirm: each tab with where it shows, how, and the command it runs on the host.
 String pluginSummary(Plugin p) => [
       for (final t in p.tabs)
-        '${t.title} · ${t.on.map((s) => s.name).join(', ')} · ${t.render.name}\n  ${t.run != null ? 'runs: ${t.run}' : 'opens: ${t.url}'}'
+        '${t.title} · ${t.on.map(screenWord).join(', ')} · ${t.render.name}\n  ${t.run != null ? 'runs: ${t.run}' : 'opens: ${t.url}'}'
             '${t.act != null ? '\n  on request from its page: ${t.act}' : ''}',
     ].join('\n');

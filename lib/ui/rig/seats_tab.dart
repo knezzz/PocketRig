@@ -73,7 +73,7 @@ class SeatList extends StatelessWidget {
             for (final j in shown)
               AgentRow(
                 name: j.short,
-                status: Status.working,
+                status: Status.shell,
                 kind: StatusKind.shell,
                 task: j.isMonitor ? 'monitor' : 'shell',
                 age: 'up ${ago(homeNow().subtract(j.elapsed))}',
@@ -85,7 +85,7 @@ class SeatList extends StatelessWidget {
             if (more > 0)
               AgentRow(
                 name: '+$more more',
-                status: Status.working,
+                status: Status.shell,
                 kind: StatusKind.shell,
                 indent: 28,
                 moreSlot: true,

@@ -316,7 +316,7 @@ class StatusIcon extends StatelessWidget {
               color: switch (kind) {
                 // A subagent takes the state colour of what it is doing; idle and stopped stay grey.
                 StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status!.color(k),
-                StatusKind.shell => k.terminal,
+                StatusKind.shell => k.shell,
                 StatusKind.agent => k.muted,
               }),
         // A shell has no state dot: its blue icon is enough (the agent that waits on it carries the spinner).

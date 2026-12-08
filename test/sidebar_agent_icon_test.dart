@@ -93,7 +93,7 @@ void main() {
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
     final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('sleep 99')), matching: find.byType(InkWell)).first;
     final shell = tester.widget<AppIcon>(find.descendant(of: row, matching: appIcon(AppIconKind.shell)));
-    expect(shell.color, Tokens.light.terminal);
+    expect(shell.color, Tokens.light.shell);
     final agent = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('impl')).first, matching: find.byType(InkWell)).first;
     expect(tester.getTopLeft(find.descendant(of: row, matching: find.text('sleep 99'))).dx,
         closeTo(tester.getTopLeft(find.descendant(of: agent, matching: find.text('impl'))).dx + 12, 0.5), reason: 'one indent');

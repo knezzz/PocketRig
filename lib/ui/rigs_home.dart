@@ -642,9 +642,9 @@ class _RigsHomeState extends State<RigsHome> {
       final (:shown, :more) = capShells(jobsOfLoose(host, a));
       return [
         for (final j in shown)
-          row(Status.working, StatusKind.shell, j.short, j.isMonitor ? 'monitor' : 'shell', indent: 32, age: ago(homeNow().subtract(j.elapsed)),
+          row(Status.shell, StatusKind.shell, j.short, j.isMonitor ? 'monitor' : 'shell', indent: 32, age: ago(homeNow().subtract(j.elapsed)),
               onTap: () => _openShells(context, host, a, p.name, j)),
-        if (more > 0) row(Status.working, StatusKind.shell, '+$more more', '', indent: 32, noIcon: true, onTap: () => _openShells(context, host, a, p.name, null)),
+        if (more > 0) row(Status.shell, StatusKind.shell, '+$more more', '', indent: 32, noIcon: true, onTap: () => _openShells(context, host, a, p.name, null)),
       ];
     }
 

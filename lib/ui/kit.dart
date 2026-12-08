@@ -1241,6 +1241,7 @@ class AgentRow extends StatelessWidget {
     this.runtime,
     this.needsYou = false,
     this.extra,
+    this.place,
     this.task,
     this.age,
     this.context,
@@ -1268,6 +1269,9 @@ class AgentRow extends StatelessWidget {
 
   /// After the name, small mono: its worktree (when not main) or runtime (when not Claude).
   final String? extra;
+
+  /// Where it runs, after the name in place of [extra] (the Dashboard): 'project › team · computer'.
+  final AgentPlace? place;
 
   /// What it is doing or asking.
   final String? task;
@@ -1319,7 +1323,8 @@ class AgentRow extends StatelessWidget {
     // With a mouse the right end is a 48 slot: the mark, and the ⋯ over it on hover.
     final slot = navMouse() && (mark != null || onMore != null || moreSlot);
     final said = openLabel ?? (mark == null || action != null ? null : [name, if (task != null) task].join(', '));
-    final spoken = said == null || mark == null || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
+    final stated = said == null || mark == null || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
+    final spoken = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
     // The age over the context bar and percent, at the right.
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
         ? null
@@ -1377,7 +1382,7 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? _NameAndPlace(name, place!) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                         Flexible(
                           child: Text.rich(
                             TextSpan(children: [
@@ -1397,7 +1402,7 @@ class AgentRow extends StatelessWidget {
                     Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? k.shell : k.muted))),
                 ]),
               ),
             ),
@@ -1420,6 +1425,63 @@ class AgentRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+typedef AgentPlace = ({String? project, String? team, String computer});
+
+/// An agent's name and where it runs: on one line when it all fits, else the place under the name (a phone). Short of room
+/// there, the project is cut first, then dropped, and only then the team is cut; the computer stays whole.
+class _NameAndPlace extends StatelessWidget {
+  const _NameAndPlace(this.name, this.place);
+  final String name;
+  final AgentPlace place;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final strong = TextStyle(fontSize: kText, color: k.ink, fontWeight: FontWeight.w600);
+    final small = mono(context, size: 10, color: k.muted);
+    final (:project, :team, :computer) = place;
+    // As wide as what is drawn: no gap after an ellipsis.
+    Text text(String s, [TextStyle? style]) =>
+        Text(s, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textWidthBasis: TextWidthBasis.longestLine, style: style ?? small);
+    double widthOf(String s, TextStyle style) {
+      final p = TextPainter(
+          text: TextSpan(text: s, style: DefaultTextStyle.of(context).style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1)
+        ..layout();
+      final width = p.width;
+      p.dispose();
+      return width;
+    }
+
+    final rest = [team, computer].nonNulls.join(' · ');
+    final tail = team == null ? ' · $computer' : ' › $rest';
+    return LayoutBuilder(builder: (context, box) {
+      final oneLine = widthOf(name, strong) + 8 + widthOf(project == null ? rest : '$project$tail', small) <= box.maxWidth;
+      final room = oneLine ? box.maxWidth - 8 - widthOf(name, strong) : box.maxWidth;
+      // Room for a letter and the ellipsis, or the project is left out.
+      final withProject = project != null && widthOf('a…', small) + widthOf(tail, small) <= room;
+      final where = <Widget>[
+        if (withProject) ...[
+          Flexible(child: text(project)),
+          text(tail),
+        ] else if (team != null) ...[
+          Flexible(child: text(team)),
+          // A computer name longer than most of the line is cut after all.
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.7), child: text(' · $computer')),
+        ] else
+          Flexible(child: text(computer)),
+      ];
+      Widget line(List<Widget> children) =>
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: children);
+      return oneLine
+          ? line([text(name, strong), const SizedBox(width: 8), ...where])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [text(name, strong), line(where)]);
+    });
   }
 }
 

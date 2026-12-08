@@ -126,10 +126,10 @@ class Tokens extends ThemeExtension<Tokens> {
   final Color addedFill;
   final Color removedFill;
 
-  /// Waiting on a shell or monitor: shown as working.
+  /// Shells and monitors, and an agent waiting on one: the accent's blue. The word is still Working.
   final Color shell;
 
-  /// A shell's icon: a kind, never a state.
+  /// The graph's lines to what an agent started.
   final Color terminal;
 
   /// Buttons, fields, cards.
@@ -165,7 +165,7 @@ class Tokens extends ThemeExtension<Tokens> {
     removed: Color(0xFFA8231C),
     addedFill: Color(0xFFE3F4E8),
     removedFill: Color(0xFFFBE7E5),
-    shell: Color(0xFF17693A),
+    shell: Color(0xFF1D57C9),
     terminal: Color(0xFF4C5666),
     surface: Color(0xFFFFFFFF),
     control: Color(0xFFFFFFFF),
@@ -197,7 +197,7 @@ class Tokens extends ThemeExtension<Tokens> {
     removed: Color(0xFFFF9188),
     addedFill: Color(0xFF173523),
     removedFill: Color(0xFF40201F),
-    shell: Color(0xFF6BD197),
+    shell: Color(0xFF8AB0FF),
     terminal: Color(0xFFADB6C5),
     surface: Color(0xFF232833),
     control: Color(0xFF2E3543),

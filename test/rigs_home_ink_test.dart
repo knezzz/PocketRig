@@ -11,7 +11,7 @@ void main() {
   testWidgets('the Rigs home cards\' rows ripple: no opaque box between a row\'s InkWell and the Material it draws on', (tester) async {
     final store = await installFakes();
     showLoose = true;
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -40,7 +40,7 @@ void main() {
   testWidgets('a card\'s rows sit inside its border: the card\'s outline is not painted over', (tester) async {
     final store = await installFakes();
     showLoose = true;
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

@@ -18,15 +18,16 @@ Future<void> pumpIn(WidgetTester tester, double width, Widget child) async {
 void main() {
   Widget bar() => AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {});
 
-  testWidgets('permission buttons keep their size on a wide card: Deny and Always at the left, Allow once at the right edge', (tester) async {
-    await pumpIn(tester, 900, bar());
+  testWidgets('on a wide card the answers sit together at the left, Always names its scope, Open agent is at the right', (tester) async {
+    await pumpIn(tester, 900, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, alwaysScope: 'npm run', onOpen: () {}));
     final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
-    final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
+    final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always allow “npm run”'));
     final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-    expect([deny.width, always.width, allow.width], [140, 140, 160]);
     expect(deny.left, 0);
-    expect(always.left, 148);
-    expect(allow.right, 900, reason: 'Allow once hugs the right edge');
+    expect(always.left, deny.right + 8);
+    expect(allow.left, always.right + 8);
+    expect(tester.getRect(find.widgetWithText(TextButton, 'Open agent')).right, 900);
+    expect(find.text('Always allows “npm run”'), findsNothing, reason: 'the button says it');
   });
 
   testWidgets('on a phone-width card the three buttons still share the width', (tester) async {
@@ -36,6 +37,7 @@ void main() {
     expect(deny.width, greaterThan(100));
     expect(allow.right, 360);
     expect(deny.left, 0);
+    expect(tester.getSize(find.text('Allow once')).height, lessThan(30), reason: 'one line');
   });
 
   testWidgets('a question card\'s buttons keep their size on a wide card: Decline at the left, Send at the right edge', (tester) async {

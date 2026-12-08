@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/terminal/transport.dart';
-import 'package:pocket_rig/ui/kit.dart';
+import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -22,11 +22,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     // The fixture's item is from implementation-pair's Codex impl: no chat, so its terminal.
-    // Every Needs-you card has a Terminal link: this one is the blocked-on-you card's.
+    // Every Needs-you card has Open agent: this one is the blocked-on-you card's.
     final summary = find.textContaining('Blocked on you');
     await tester.scrollUntilVisible(summary, 100, scrollable: find.byType(Scrollable).first);
     final open = find.descendant(
-        of: find.ancestor(of: summary, matching: find.byType(Panel)).first, matching: find.text('Terminal'));
+        of: find.ancestor(of: summary, matching: find.byType(RequestCard)).first, matching: find.text('Open agent'));
     await tester.ensureVisible(open);
     await tester.pump();
     await tester.tap(open);

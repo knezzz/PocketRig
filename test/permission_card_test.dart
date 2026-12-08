@@ -6,7 +6,7 @@ import 'package:pocket_rig/ui/permission_card.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
-  testWidgets('a permission request: a band that says who wants what, the command in the dark block, three equal buttons; ⌘↵ allows and esc denies',
+  testWidgets('a permission request: a band that says who wants what, the command in the dark block, one filled button; ⌘↵ allows and esc denies',
       (tester) async {
     final semantics = tester.ensureSemantics();
     final log = <String>[];
@@ -29,7 +29,7 @@ void main() {
       ),
     ));
     await tester.pump();
-    expect(find.text('lead wants to run'), findsOneWidget);
+    expect(find.text('lead wants to run a command'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Permission request: Allow lead to run this command\\?')), findsOneWidget,
         reason: 'a screen reader still hears the whole question');
     final code = tester.widget<Container>(

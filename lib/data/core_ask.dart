@@ -43,6 +43,12 @@ class CoreAsk {
             a is Map ? '${a['text'] ?? ''}' : (q.options.where((o) => o.id == a).firstOrNull?.label ?? '$a')
       ].join(' · ');
 
+  /// When it was asked, read from the queue item's id (`qitem-<UTC yyyymmddhhmmss>-…`): the answer carries no time.
+  DateTime? get askedAt {
+    final t = RegExp(r'^qitem-(\d{8})(\d{6})-').firstMatch(requestId);
+    return t == null ? null : DateTime.tryParse('${t[1]}T${t[2]}Z');
+  }
+
   /// The seat's name without the rig: `lead`.
   String get who => asker.split('@').first;
 

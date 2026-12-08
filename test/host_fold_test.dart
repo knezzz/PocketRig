@@ -16,7 +16,7 @@ void main() {
   testWidgets('a host header in the sidebar folds on a tap (the editor is in its long-press list); folded it counts the active '
       'agents, needs-you in the accent; remembered per host', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     HostEditor.checkOnOpen = false;
     addTearDown(() => HostEditor.checkOnOpen = true);
     await pumpDesktop(tester, store);
@@ -61,7 +61,7 @@ void main() {
 
   testWidgets('the Rigs home folds a host on the same chevron, and the fold is one state shared with the sidebar', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('conveyor').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -89,7 +89,7 @@ void main() {
     // This Mac is always listed on the desktop, so with the others gone it is the one host.
     await store.remove(macbook.id);
     await store.remove(homelab.id);
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));

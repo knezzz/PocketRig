@@ -115,9 +115,9 @@ NavigatorState? shownDetailPane() => switch (_shown?.currentState) { final n? =>
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
-  /// Tests of the sidebar and the Inbox start on the Inbox, as the app did before the Rigs home became its start screen.
+  /// The app opens on Needs you. Tests of the Teams home start there instead.
   @visibleForTesting
-  static bool debugStartOnInbox = false;
+  static bool debugStartOnTeams = false;
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -152,8 +152,8 @@ class _AppShellState extends State<AppShell> {
     if (!_started) {
       _started = true;
       _settings = AppScope.of(context).active == null;
-      _home = !_settings && !AppShell.debugStartOnInbox;
-      _inbox = !_settings && AppShell.debugStartOnInbox;
+      _home = !_settings && AppShell.debugStartOnTeams;
+      _inbox = !_settings && !AppShell.debugStartOnTeams;
     }
   }
 
@@ -355,12 +355,12 @@ class _AppShellState extends State<AppShell> {
         observers: [_DrawerCloser(() => _scaffold.currentState?.closeDrawer()), _history, _ux],
         onGenerateRoute: (_) => PageRouteBuilder(
             settings: RouteSettings(
-                name: AppScope.of(context).active == null ? 'settings' : (AppShell.debugStartOnInbox ? 'inbox' : 'rigs')),
+                name: AppScope.of(context).active == null ? 'settings' : (AppShell.debugStartOnTeams ? 'rigs' : 'inbox')),
             pageBuilder: (c, a, b) => AppScope.of(c).active == null
                 ? const HostsScreen()
-                : AppShell.debugStartOnInbox
-                    ? const RecentScreen()
-                    : const RigsHome()),
+                : AppShell.debugStartOnTeams
+                    ? const RigsHome()
+                    : const RecentScreen()),
       ),
     );
     return DetailPane(

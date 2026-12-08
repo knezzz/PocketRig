@@ -13,14 +13,16 @@ import 'package:pocket_rig/ui/chat_screen.dart';
 
 import 'golden/fixtures.dart';
 
+int _pressed = 0;
+
 /// lead asks a permission; Allow once presses keys over SSH, and [keysResult] is what the host says back.
 Future<int> _allow(WidgetTester tester, {required String keysResult, String button = 'Allow once', Completer<void>? gate}) async {
   final store = await installFakes();
-  var presses = 0;
+  _pressed = 0;
   final shell = SshExec.debugConnect!;
   SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
         if (cmd.contains('send-keys')) {
-          presses++;
+          _pressed++;
           // A slow answer: the test lets real time pass before the connection gives up (DateTime.now isn't faked by pump).
           if (gate != null) await gate.future;
           return keysResult;
@@ -60,7 +62,7 @@ Future<int> _allow(WidgetTester tester, {required String keysResult, String butt
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  return presses;
+  return _pressed;
 }
 
 void main() {
@@ -79,6 +81,12 @@ void main() {
     expect(presses, 1);
     expect(find.textContaining('May have arrived'), findsNothing);
     expect(find.byType(PermissionDock), findsOneWidget, reason: 'it can be answered again');
+    expect(find.text('Not sent'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(_pressed, 2, reason: 'Retry presses the same keys again');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

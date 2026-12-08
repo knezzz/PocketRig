@@ -76,7 +76,7 @@ void main() {
   testWidgets('the Rigs home: an agent outside a rig with five shells lists three and \'+2 more\'; a tap opens its shells list', (tester) async {
     final store = await installFakes();
     showLoose = true;
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

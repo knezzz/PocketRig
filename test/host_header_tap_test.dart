@@ -10,7 +10,7 @@ import 'golden/fixtures.dart';
 void main() {
   testWidgets('the sidebar host header long-press list and the Rigs home host header open that host editor', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     HostEditor.checkOnOpen = false;
     addTearDown(() => HostEditor.checkOnOpen = true);
     await pumpDesktop(tester, store);

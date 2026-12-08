@@ -150,9 +150,10 @@ extension _ChatSend on _ChatPageState {
   Future<bool> _pressSteps(List<Object> steps, String label) async {
     final host = AppScope.read(context).active;
     if (host == null || _pressing) return false;
-    final asked = askSig(_seat);
+    final asked = askSig(_seat), askedNow = _askNow();
     _pressing = true;
     _set(() {
+      _notSent = null;
       _decision = label;
       _decisionFor = _permissionCall()?.id;
       _decisionSig = asked;
@@ -180,7 +181,10 @@ extension _ChatSend on _ChatPageState {
           }
         } else {
           // Nothing was typed: the card comes back to be tried again.
-          _set(() => _decision = null);
+          _set(() {
+            _decision = null;
+            _notSent = (askedNow, () => _pressSteps(steps, label));
+          });
           toast(context, 'Couldn\'t answer: $e');
         }
       }
@@ -196,7 +200,10 @@ extension _ChatSend on _ChatPageState {
     final host = AppScope.read(context).active;
     final api = AppScope.clientOf(context);
     if (host == null || api == null) return;
-    if (!await _answer(SeatAnswer.allowOnce, 'Allowed once · switching to Auto')) return; // failed or unconfirmed: said so
+    if (!await _answer(SeatAnswer.allowOnce, 'Allowed once · switching to Auto')) {
+      _retryAs(_allowAndAuto);
+      return; // failed or unconfirmed: said so
+    }
     await Future<void>.delayed(const Duration(milliseconds: 500)); // let the menu close
     try {
       await switchSeatToAuto(host, _seat);
@@ -214,9 +221,18 @@ extension _ChatSend on _ChatPageState {
     }
   }
 
+  /// Retry runs the whole of what was tapped, not only its keypress.
+  void _retryAs(VoidCallback again) {
+    if (mounted && _notSent != null) _set(() => _notSent = (_notSent!.$1, again));
+  }
+
   /// Denies, then sends the seat a note on what to do instead (queued like any message).
   Future<void> _denyWithNote() async {
-    if (!await _answer(SeatAnswer.deny, 'Denied — ${_seat.logicalId} is waiting for instructions') || !mounted) return;
+    if (!await _answer(SeatAnswer.deny, 'Denied — ${_seat.logicalId} is waiting for instructions')) {
+      _retryAs(_denyWithNote);
+      return;
+    }
+    if (!mounted) return;
     final note = await inputSheet(context,
         title: 'Tell ${_seat.logicalId} what to do instead', action: 'Send', cancel: 'Skip', lines: 2);
     final text = note?.trim() ?? '';

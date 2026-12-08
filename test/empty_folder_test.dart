@@ -30,7 +30,7 @@ void main() {
     final store = await installFakes();
     final host = store.active!;
     panelShows.value = null;
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     fleet.remember = store.rememberFolders;
     addTearDown(() => fleet.remember = null);
     await pumpDesktop(tester, store);
@@ -79,7 +79,7 @@ void main() {
   testWidgets('the Rigs home lists a kept empty folder last, greyed, with "nothing running" and an x that is always there on a phone', (tester) async {
     final store = await installFakes();
     store.active!.pinnedFolders.add('/Users/me/code/kept');
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

@@ -728,7 +728,7 @@ Future<HostStore> installFakes() async {
   queueAdded.clear();
   homeOrder.reset();
   homeIdleOpen.clear();
-  AppShell.debugStartOnInbox = true; // the sidebar and Inbox tests; the Rigs home tests turn it off
+  AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;
   showUsageLimit = false;
   showWorktrees = false;

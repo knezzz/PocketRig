@@ -22,7 +22,7 @@ void main() {
   test('the demo setup: the fixture hosts (the second one offline), the Rigs home first, everything on show', () async {
     final store = await demoSetup();
     expect([for (final h in store.hosts) h.name], [homelab.name, macbook.name]);
-    expect(AppShell.debugStartOnInbox, isFalse);
+    expect(AppShell.debugStartOnTeams, isFalse);
     expect([showLoose, showWorktrees, showBarRigs], [true, true, true]);
     // More than the boards have: two idle agents (3 and 25 minutes) in the running conveyor rig, a rig whose seats are all
     // idle in a project of its own, and the scan finds a subagent, a shell under an agent and project shells.

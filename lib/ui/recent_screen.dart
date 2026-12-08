@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'empty_note.dart';
-import 'page_column.dart';
 import '../data/chat_cache.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
@@ -20,6 +19,7 @@ import 'desktop_shell.dart';
 import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
+import 'permission_card.dart' show RequestCard;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
@@ -63,10 +63,6 @@ class _RecentScreenState extends State<RecentScreen> {
   /// Each waiting agent's ask from its log, and what it was loaded for.
   final Map<String, PendingAsk?> _pending = {};
   final Map<String, String> _pendingFor = {};
-
-  /// The open item: on a phone it is open in place (null: the first; '': none), on a wide window it is the one shown beside
-  /// the list.
-  String? _open;
 
   /// Answered from here: hidden until the feed catches up.
   final Map<String, (DateTime, String)> _answered = {};
@@ -159,33 +155,23 @@ class _RecentScreenState extends State<RecentScreen> {
     return true;
   }
 
-  void _openSeat(Host host, String rigName, Seat seat, {bool chat = false}) {
+  /// Open agent: its conversation (a runtime without one: its terminal).
+  void _openSeat(Host host, String rigName, Seat seat) {
     useHost(context, host);
     detailNavigator(context).push(MaterialPageRoute(
-      builder: (_) => chat && seat.isClaude
+      builder: (_) => seat.isClaude
           ? ChatScreen(rigName: rigName, seat: seat, asChat: true)
           : TerminalScreen(target: SeatTarget(rigName, seat)),
     ));
   }
 
-  void _openLoose(HostFeed f, LooseAgent a, {bool terminal = false, bool chat = false}) {
+  void _openLoose(HostFeed f, LooseAgent a) {
     useHost(context, f.host);
-    final nav = detailNavigator(context);
-    if (terminal) {
-      nav.push(MaterialPageRoute(
-          builder: (_) => TerminalScreen(target: SeatTarget('no team', a.toSeat()))));
-    } else {
-      openLooseAgent(nav, a, f.rigs, chat: chat);
-    }
+    openLooseAgent(detailNavigator(context), a, f.rigs, chat: true);
   }
 
   static String? _folder(String? cwd) =>
       cwd == null ? null : folderName(cwd);
-
-  String? _lastSaid(HostFeed f, Seat s) => switch (f.lastMessages[chatKey(s)]) {
-        final m? when !m.fromUser && m.text.trim().isNotEmpty => m.text,
-        _ => null,
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -201,11 +187,11 @@ class _RecentScreenState extends State<RecentScreen> {
           final many = feeds.length > 1;
 
           // The same list the tab badge counts.
-          final entries = <(String, Widget Function(bool expanded, bool selected, VoidCallback? toggle))>[];
+          final entries = <(String, Widget Function())>[];
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
-                entries.add(('attention|${f.host.id}|${i.hashCode}', (_, __, ___) => _attentionCard(f, i, many)));
+                entries.add(('attention|${f.host.id}|${i.hashCode}', () => _attentionCard(f, i)));
                 continue;
               }
               final s = item.seat ?? item.loose!.toSeat();
@@ -214,9 +200,7 @@ class _RecentScreenState extends State<RecentScreen> {
               _wantPending(f, s);
               entries.add((
                 key,
-                (open, selected, toggle) => item.seat != null
-                    ? _seatCard(f, item.rig!, s, many, open, selected, toggle)
-                    : _looseCard(f, item.loose!, s, many, open, selected, toggle)
+                () => item.seat != null ? _seatCard(f, item.rig!, s) : _looseCard(f, item.loose!, s)
               ));
             }
           }
@@ -231,15 +215,19 @@ class _RecentScreenState extends State<RecentScreen> {
             }
             shown.sort((a, b) => _askOrder.indexOf('${f.host.id}|${a.requestId}').compareTo(_askOrder.indexOf('${f.host.id}|${b.requestId}')));
             for (final a in shown) {
+              final target = attentionTarget(f.rigs, a.asker.isEmpty ? null : a.asker);
               entries.add((
                 'ask|${f.host.id}|${a.requestId}',
-                (_, __, ___) => Padding(
+                () => Padding(
                     key: ValueKey('pad|${f.host.id}|${a.requestId}'),
                     padding: const EdgeInsets.only(bottom: 12),
                     child: CoreAskCard(
                       key: ValueKey('ask|${f.host.id}|${a.requestId}'),
                       ask: a,
-                      where: many ? f.host.name : null,
+                      where: target == null
+                          ? f.host.name
+                          : _where(f.host, target.$2.cwd, target.$1.isEmpty ? null : f.host.rigLabel(target.$1)),
+                      onOpen: target == null ? null : () => _openSeat(f.host, target.$1, target.$2),
                       onSubmit: app == null || app.state != CoreAppState.ready
                           ? null
                           : (answer) async {
@@ -261,18 +249,18 @@ class _RecentScreenState extends State<RecentScreen> {
               for (final i in _handoffs[f.host.id] ?? const <QueueItem>[]) (i, f)
           ]..sort((a, b) => (b.$1.created ?? DateTime(0)).compareTo(a.$1.created ?? DateTime(0))))
               .take(20);
-          final keys = [for (final e in entries) e.$1];
-          final openKey = keys.contains(_open) ? _open : (_open == '' ? '' : keys.firstOrNull);
-          Widget listFor(List<Widget> cards) => RefreshIndicator(
+          final list = RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
-                    if (entries.isNotEmpty) ...[
-                      ...cards,
-                      const SizedBox(height: 6),
-                    ],
+                    // A computer that doesn't answer is named: nothing on it can be answered until it does.
+                    for (final f in feeds)
+                      if (f.error != null) _offline(k, f),
+                    for (final (_, card) in entries) card(),
+                    if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
+                      Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
                     // Problems the app toasted, still here after the toast went.
                     if (toastProblems.value case final problems when problems.isNotEmpty) ...[
                       _label(k, 'Problems · ${problems.length}', shape: Status.failed),
@@ -339,37 +327,9 @@ class _RecentScreenState extends State<RecentScreen> {
             else
               PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
             Expanded(
-              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded)
+              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded && f.error == null)
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
-                  : LayoutBuilder(builder: (context, box) {
-                // A phone opens an item in place; a wide window lists them on the left and shows the open one on the right.
-                if (box.maxWidth < 760) {
-                  return PageColumn(
-                    child: listFor([
-                      for (final (key, card) in entries)
-                        card(key == openKey, false, () => setState(() => _open = key == openKey ? '' : key)),
-                    ]),
-                  );
-                }
-                final shown = [for (final e in entries) if (e.$1 == (openKey == '' ? keys.firstOrNull : openKey)) e].firstOrNull;
-                return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  SizedBox(
-                    width: 380,
-                    child: listFor([
-                      for (final (key, card) in entries) card(false, key == shown?.$1, () => setState(() => _open = key)),
-                    ]),
-                  ),
-                  VerticalDivider(width: 1, color: k.border),
-                  Expanded(
-                    child: shown == null
-                        ? Center(child: Text('Select an item', style: TextStyle(color: k.muted)))
-                        : SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                            child: shown.$2(true, false, null),
-                          ),
-                  ),
-                ]);
-              }),
+                  : list,
             ),
           ]);
         },
@@ -377,110 +337,73 @@ class _RecentScreenState extends State<RecentScreen> {
     );
   }
 
+  Widget _offline(Tokens k, HostFeed f) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          const StatusShape(Status.failed, size: 10, semantics: false),
+          const SizedBox(width: 8),
+          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, color: k.muted))),
+          TextButton(onPressed: () => f.refresh(), child: const Text('Retry')),
+        ]),
+      );
+
   /// The kit's section label, as on every other page, with the state's shape before it.
   Widget _label(Tokens k, String text, {Status? shape, Widget? trailing}) => SectionLabel(text,
       leading: shape == null ? null : StatusShape(shape, size: 10, semantics: false), trailing: trailing);
 
-  Widget _seatCard(HostFeed f, RigWithSeats r, Seat s, bool many, bool expanded, bool selected, VoidCallback? toggle) {
+  /// "homelab, app, conveyor": the computer first, so you know where a command will run.
+  static String _where(Host host, String? cwd, [String? team]) =>
+      [host.name, if (_folder(cwd) case final p?) p, if (team != null) team].join(', ');
+
+  Widget _seatCard(HostFeed f, RigWithSeats r, Seat s) {
     final key = _key(f.host, s);
-    final pod = s.podNamespace ?? (s.logicalId.contains('.') ? s.logicalId.substring(0, s.logicalId.indexOf('.')) : null);
-    final cwd = s.cwd ?? r.primaryCwd;
-    final where = [
-      [f.host.rigLabel(r.rig.name), if (pod != null) pod, if (_folder(r.primaryCwd ?? s.cwd) case final p?) p].join(' › '),
-      if (many) f.host.name,
-    ].join(' · ');
     return NeedsYouCard(
       key: ValueKey(key),
       host: f.host,
       seat: s,
-      where: where,
+      where: _where(f.host, r.primaryCwd ?? s.cwd, f.host.rigLabel(r.rig.name)),
       age: s.waitingSince,
       pending: _pending[key],
-      lastSaid: _lastSaid(f, s),
-      branch: f.prs[cwd]?.headRef,
-      onTerminal: () => _openSeat(f.host, r.rig.name, s),
-      onChat: s.isClaude ? () => _openSeat(f.host, r.rig.name, s, chat: true) : null,
+      onOpen: () => _openSeat(f.host, r.rig.name, s),
       onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
-      expanded: expanded,
-      selected: selected,
-      onToggle: toggle,
     );
   }
 
-  Widget _looseCard(HostFeed f, LooseAgent a, Seat s, bool many, bool expanded, bool selected, VoidCallback? toggle) {
+  Widget _looseCard(HostFeed f, LooseAgent a, Seat s) {
     final key = _key(f.host, s);
     return NeedsYouCard(
       key: ValueKey(key),
       host: f.host,
       seat: s,
       loose: a,
-      where: ['no team › ${a.project ?? 'agent'}', if (many) f.host.name].join(' · '),
+      where: _where(f.host, a.cwd, 'no team'),
       age: a.since ?? a.heardAt,
       pending: _pending[key],
-      lastSaid: _lastSaid(f, s),
-      branch: f.prs[a.cwd]?.headRef,
-      onTerminal: a.inTmux ? () => _openLoose(f, a, terminal: true) : null,
-      onChat: () => _openLoose(f, a, chat: true),
+      onOpen: () => _openLoose(f, a),
       onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
-      expanded: expanded,
-      selected: selected,
-      onToggle: toggle,
     );
   }
 
-  Widget _attentionCard(HostFeed f, AttentionItem i, bool many) {
-    final k = Tokens.of(context);
+  Widget _attentionCard(HostFeed f, AttentionItem i) {
     final role = i.asker?.split('@').first;
     final rigName = i.asker != null && i.asker!.contains('@') ? i.asker!.split('@').last : null;
-    final where = [
-      [if (rigName != null) rigName, if (i.projectRoot case final root?) folderName(root)].join(' › '),
-      if (many) f.host.name,
-    ].where((s) => s.isNotEmpty).join(' · ');
     final wants = switch (i.answerVerb) {
       'answer' => 'asked you something',
       'approve' => 'needs approval',
       'resolve' => 'is blocked',
       _ => 'needs you',
     };
-    final target = attentionTarget(f.rigs, i);
-    Widget link(String label, VoidCallback on) => TextButton(
-          onPressed: on,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            textStyle: TextStyle(
-                fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
-          child: Text(label),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Panel(
-        borderColor: k.waitLine,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: role ?? 'An agent', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700)),
-                TextSpan(
-                    text: '  $wants', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.muted)),
-              ])),
-            ),
-            if (i.at != null) Text(ago(i.at), style: mono(context, size: 11, color: k.muted)),
-          ]),
-          if (where.isNotEmpty) Text(where, style: TextStyle(fontSize: kSmall, color: k.muted)),
-          const SizedBox(height: 10),
-          Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
-          const SizedBox(height: 4),
-          if (target case (final rig, final seat))
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              link('Terminal', () => _openSeat(f.host, rig, seat)),
-              if (seat.isClaude) ...[
-                const SizedBox(width: 10),
-                link('Open in chat ›', () => _openSeat(f.host, rig, seat, chat: true)),
-              ],
-            ]),
-        ]),
-      ),
+    final target = attentionTarget(f.rigs, i.asker);
+    return RequestCard(
+      title: '${role ?? 'An agent'} $wants',
+      where: _where(f.host, i.projectRoot, rigName),
+      age: i.at == null ? null : ago(i.at),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
+        if (target case (final rig, final seat))
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _openSeat(f.host, rig, seat), child: const Text('Open agent'))),
+      ]),
     );
   }
 }

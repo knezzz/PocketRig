@@ -96,7 +96,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a pending permission docks in the composer\'s place with the one answer bar', (tester) async {
+  testWidgets('a pending permission sits above the message field, which stays usable', (tester) async {
     final store = await installFakes();
     // conveyor's lead waits on a permission in the fixture.
     await tester.pumpWidget(MaterialApp(
@@ -107,8 +107,26 @@ void main() {
     for (final t in ['Deny', 'Allow once', 'Deny & tell it instead…']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
-    expect(find.byTooltip('Send'), findsNothing, reason: 'the prompt takes the composer\'s place');
-    expect(find.text('Waiting for you'), findsOneWidget);
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget, reason: 'the message field stays');
+    expect(tester.getBottomLeft(find.byType(PermissionDock)).dy, lessThan(tester.getTopLeft(field).dy));
+    // A phone with its keyboard up: the card scrolls instead of overflowing, and its answers stay in view.
+    tester.view.physicalSize = const Size(390, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.enterText(field, 'wait');
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(field, findsOneWidget);
+    // Sending while it is open asks first: the words could answer the prompt.
+    await tester.tap(find.byTooltip('Send'));
+    await _settle(tester);
+    expect(find.text('lead is showing a question'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await _settle(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    await _settle(tester);
+    expect(find.text('Waiting for you'), findsNothing, reason: 'the request card says it');
     expect(find.text(permissionKeysHint), findsNothing, reason: 'the keyboard hint is for desktop');
 
     await tester.pumpWidget(const SizedBox());

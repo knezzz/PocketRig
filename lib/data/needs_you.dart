@@ -63,8 +63,7 @@ List<NeedsYouItem> needsYouList(
 /// The seat an action item points at, as (rig name, seat): the rig's own seat when [rigs] has it, so a Claude seat
 /// opens in its chat; else a seat named by the asker's session (a rig that's gone still opens its terminal). Null
 /// when the item names no asker: there is nobody to open.
-(String, Seat)? attentionTarget(List<RigWithSeats> rigs, AttentionItem i) {
-  final asker = i.asker;
+(String, Seat)? attentionTarget(List<RigWithSeats> rigs, String? asker) {
   if (asker == null) return null;
   final found = [
     for (final r in rigs)

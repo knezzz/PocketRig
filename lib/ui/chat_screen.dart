@@ -219,6 +219,13 @@ class _ChatPageState extends State<ChatPage> {
   String? _decisionSig;
   DateTime? _decisionAt;
 
+  /// The last answer that didn't go out: the ask it was for (see [_askNow]) and how to send it again.
+  (String, VoidCallback)? _notSent;
+  String _askNow() => '${askSig(_seat)}|${_waitingCall()?.id}';
+
+  /// Retry for the ask on screen only: a newer one must never get an old answer.
+  VoidCallback? get _retryAnswer => _notSent != null && _notSent!.$1 == _askNow() ? _notSent!.$2 : null;
+
   /// The keys of an answer are still being pressed: the old ask stays hidden and nothing else is pressed.
   bool _pressing = false;
 
@@ -647,7 +654,7 @@ class _ChatPageState extends State<ChatPage> {
     // seat's (possibly lagging) state says; it needs tmux to be answered.
     final askingNow = questions != null && _seat.sessionName != null && _seat.state != SeatState.stopped;
     final working = _seat.state == SeatState.working && !askingNow && _decision == null;
-    // A permission (not a question) docks where the composer was.
+    // A permission (not a question) has its card above the message field.
     final permission = _seat.needsInput && _decision == null && questions == null && !_subagent;
     final rows = <Widget>[
       if (_tail?.truncated ?? _cached?.truncated ?? false) const NoteLine('Earlier messages not loaded'),
@@ -664,6 +671,9 @@ class _ChatPageState extends State<ChatPage> {
           key: ValueKey('q${asking!.id}'),
           seatName: _seat.logicalId,
           questions: questions,
+          where: _askWhere(),
+          age: _askAge(),
+          onRetry: _retryAnswer,
           onSend: (picks, other) => _pressSteps(questionSteps(questions, picks, other), [
             'Answered',
             for (var i = 0; i < questions.length; i++)
@@ -671,7 +681,8 @@ class _ChatPageState extends State<ChatPage> {
           ].join(' · ')),
           onDecline: () => _answer(SeatAnswer.deny, 'Denied — ${_seat.logicalId} is waiting for instructions'),
         ),
-      if ((_seat.needsInput || askingNow) && _decision == null)
+      // With no request card on screen (a subagent's page), say it is waiting.
+      if ((_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)
         Padding(
           key: const ValueKey('waiting'),
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -755,15 +766,26 @@ class _ChatPageState extends State<ChatPage> {
     ].join(' · ');
     if (widget.embedded && widget.active) _publishHeader(subtitle, git);
     final content = <Widget>[
-        Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
+        // A pending permission sits between the conversation and the message field. It takes at most three quarters of that
+        // room and scrolls to keep its answers in view, so a phone keyboard can't push it off the screen.
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => Column(children: [
+              Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
+              if (permission && !canRestartInTmux(_seat))
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
+                  child: SingleChildScrollView(reverse: true, child: _permissionDock(_permissionCall(), modeLabel)),
+                ),
+            ]),
+          ),
+        ),
         if (_sessionPills() case final pills?) pills
         // The agent's files and images, a tap from the sheet or the Mac's dock (nothing when it has none). Not under the pills: they say the same.
         else PanelsStrip(seat: _seat),
         canRestartInTmux(_seat)
               ? RestartBar(onRestart: () => confirmRestartInTmux(context, _seat))
-              : permission
-                  ? _permissionDock(_permissionCall(), modeLabel)
-                  : Composer(
+              : Composer(
             controller: _msg,
             sending: _sending,
             onSend: _send,
@@ -824,8 +846,15 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
-  /// The pending permission, docked in the composer's place: the logged call
+  /// The pending permission, above the message field: the logged call
   /// when there is one, else what the daemon says it's asking.
+  String? _askWhere() => [
+        if (AppScope.of(context).active case final h?) h.name,
+        if (_seat.cwd case final d?) displayPath(d),
+      ].join(', ');
+
+  String? _askAge() => _seat.waitingSince == null ? null : ago(_seat.waitingSince);
+
   Widget _permissionDock(ToolCall? call, String? modeLabel) {
     final c = call;
     final ask = c == null ? PermissionAsk.from(_seat) : PermissionAsk(tool: c.name, detail: _detail(c));
@@ -836,7 +865,9 @@ class _ChatPageState extends State<ChatPage> {
       ask: ask,
       question: ask.question(_seat.logicalId),
       note: note is String ? note : null,
-      mode: modeLabel,
+      where: _askWhere(),
+      age: _askAge(),
+      onRetry: _retryAnswer,
       onAllow: () => _answer(SeatAnswer.allowOnce, 'Allowed once'),
       onDeny: () => _answer(SeatAnswer.deny, 'Denied — ${_seat.logicalId} is waiting for instructions'),
       onAlways: _loose ? null : () => _answer(SeatAnswer.allowAlways, 'Always allowed for ${_seat.logicalId}'),

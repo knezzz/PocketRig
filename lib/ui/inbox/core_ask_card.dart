@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../../data/core_answer.dart';
 import '../../data/core_app.dart';
 import '../../data/core_ask.dart';
+import '../common.dart' show ago;
 import '../kit.dart' show navMouse;
+import '../permission_card.dart' show RequestCard;
 import '../theme.dart';
 
 /// An agent's structured question (OpenRig's Core app job) in the permission card's frame: an accent band "<agent> asks",
@@ -12,7 +14,8 @@ import '../theme.dart';
 /// [onSubmit] sends the answer and says how it ended; [onChanged] asks the screen to re-read (a partial answer to a
 /// several-question ask: the next question is there).
 class CoreAskCard extends StatefulWidget {
-  const CoreAskCard({super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved});
+  const CoreAskCard({super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved, this.onOpen});
+  final VoidCallback? onOpen;
   final CoreAsk ask;
   final Future<AnswerResult> Function(Map<String, Object?> answer)? onSubmit;
   final VoidCallback? onChanged;
@@ -137,38 +140,24 @@ class _CoreAskCardState extends State<CoreAskCard> {
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('${r!.reason}', style: TextStyle(fontSize: kSmall, color: k.muted))),
       ]);
     }
-    return Semantics(
-      container: true,
-      label: '${ask.who} asks: ${q?.text ?? ask.body}',
-      child: Container(
-        decoration: BoxDecoration(
-            color: k.surface, border: Border.all(color: done ? k.border : k.wait), borderRadius: BorderRadius.circular(kRadius)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            color: done ? k.surface : k.waitFill,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: done ? '${ask.who} asked · Answered' : '${ask.who} asks', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-              if (widget.where != null) TextSpan(text: '  ${widget.where}', style: TextStyle(fontSize: kSmall, color: k.muted)),
-            ]), maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (ask.body.isNotEmpty && q?.text != ask.body)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
-              if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-              if (widget.onSubmit == null && q != null)
-                for (final o in q.options)
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
-              if (ask.unsupportedReason case final why?)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
-              if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
-            ]),
-          ),
-        ]),
-      ),
+    return RequestCard(
+      title: done ? '${ask.who} asked · Answered' : '${ask.who} asks',
+      where: widget.where,
+      age: ask.askedAt == null ? null : ago(ask.askedAt),
+      done: done,
+      semanticsLabel: '${ask.who} asks: ${q?.text ?? ask.body}',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (ask.body.isNotEmpty && q?.text != ask.body)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
+        if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+        if (widget.onSubmit == null && q != null)
+          for (final o in q.options)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
+        if (ask.unsupportedReason case final why?)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
+        if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
+        if (widget.onOpen != null) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: widget.onOpen, child: const Text('Open agent'))),
+      ]),
     );
   }
 }

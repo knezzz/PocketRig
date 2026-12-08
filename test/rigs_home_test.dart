@@ -36,7 +36,7 @@ void main() {
   testWidgets('Rigs home: every host, its projects with their rigs as cards of agent rows (no rig badge), then what runs '
       'outside a rig; the strip leads to the Inbox', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     showLoose = true;
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5; i++) {
@@ -89,7 +89,7 @@ void main() {
   testWidgets('a row\'s context bar ends its first line (one width, the % beside it), and its second line says what the agent '
       'last did when the chat log is cached, else its state', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnInbox = false;
+    AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     final feed = fleet.feedFor(homelab);
     for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {

@@ -20,18 +20,19 @@ void main() {
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('Search'))).dy,
         lessThan(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('Needs you')).first).dy));
 
+    final fields = find.byType(TextField).evaluate().length; // the cards' reply fields on Needs you
     await tester.tap(find.descendant(of: sidebar, matching: find.text('Search')));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget, reason: 'the palette\'s field');
+    expect(find.byType(TextField), findsNWidgets(fields + 1), reason: 'the palette\'s field');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsNWidgets(fields));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget, reason: '⌘K opens it too');
+    expect(find.byType(TextField), findsNWidgets(fields + 1), reason: '⌘K opens it too');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 

@@ -7,10 +7,10 @@
 @font-face{font-family:Mono;font-weight:600;src:url(../../assets/fonts/JetBrainsMono-600.ttf)}
 :root{--bg:#FFFFFF;--side:#F1F3F7;--raise:#FFFFFF;--control:#FFFFFF;--sel:#DFE7F7;--line:#D8DDE6;--text:#161B22;--text2:#4C5666;
 --accent:#1D57C9;--onaccent:#FFFFFF;--wait:#7A4300;--waitfill:#FFF0D1;--waitline:#E3A33C;--waitmark:#A86200;--ok:#17693A;--bad:#A8231C;
---term:#12151A;--termtext:#E6E9EF;--termdim:#9AA4B4;--add:#E3F4E8;--del:#FBE7E5}
+--merged:#7135C9;--term:#12151A;--termtext:#E6E9EF;--termdim:#9AA4B4;--add:#E3F4E8;--del:#FBE7E5}
 .dark{--bg:#15181E;--side:#1C2028;--raise:#232833;--control:#2E3543;--sel:#2C3A57;--line:#3D4553;--text:#E9ECF1;--text2:#ADB6C5;
 --accent:#8AB0FF;--onaccent:#0C1424;--wait:#FFC266;--waitfill:#3A2D14;--waitline:#9C7024;--waitmark:#FFC266;--ok:#6BD197;--bad:#FF9188;
---term:#0D0F13;--add:#173523;--del:#40201F}
+--merged:#C297FF;--term:#0D0F13;--add:#173523;--del:#40201F}
 *{box-sizing:border-box;margin:0;padding:0}
 *{font-variant-ligatures:none!important}
 body{font:12px/1.45 Mono;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
@@ -23,10 +23,22 @@ h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
 .phone h1{font-size:22px} .phone h2{font-size:14px}
 .row{display:flex;align-items:center;gap:8px}.grow{flex:1;min-width:0}
 .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* status mark: shape and word always together */
-.m{width:9px;height:9px;border-radius:50%;flex:none}
-.wait{background:var(--waitmark)}.work{width:11px;height:11px;margin:0 -1px;border:1.5px solid var(--ok);background:radial-gradient(circle,var(--ok) 0 2.5px,transparent 3px)}
-.idle{border:1.5px solid var(--text2)}.gone{background:linear-gradient(45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--text2) 42% 58%,transparent 58%);border-radius:0}.stop{height:2px;border-radius:0;background:var(--text2)}
+/* status icon: six shapes, told apart without colour; the word is its tooltip and spoken label */
+.m{width:14px;height:14px;flex:none;display:block}
+.phone .m{width:18px;height:18px}
+.wait{color:var(--waitmark)}.work{color:var(--ok)}.fail{color:var(--bad)}.idle,.stop,.gone,.done{color:var(--text2)}
+.ai{width:20px;height:18px;flex:none;border:1px solid var(--line);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;line-height:1;color:var(--text2)}
+.phone .ai{width:26px;height:24px;font-size:12px;border-radius:7px}
+.bar{display:inline-block;height:4px;border-radius:2px;background:var(--line);overflow:hidden;vertical-align:middle}
+.bar i{display:block;height:4px;background:var(--text2)}.bar i.hot{background:var(--bad)}
+.g{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;vertical-align:-2px}
+.phone .g{width:14px;height:14px}
+.gok{color:var(--ok)}.gbad{color:var(--bad)}.gdim{color:var(--text2)}.gpur{color:var(--merged)}
+.chip{position:relative;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--control);font-size:11px;white-space:nowrap;flex:none}
+.phone .chip{height:28px;font-size:12px;gap:4px}
+.chips{display:flex;gap:6px}.phone .chips{gap:4px}
+.tip{position:absolute;top:30px;right:0;width:260px;z-index:2;display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:var(--raise);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0007;font-size:11px}
+.ib{width:32px;padding:0}.phone .ib{width:48px}.ib svg,.clip{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
 .tw{color:var(--wait);font-weight:500}.tg{color:var(--ok)}.tb{color:var(--bad)}
 .btn{height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--control);display:inline-flex;align-items:center;justify-content:center;font-weight:500;white-space:nowrap}
 .pri{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
@@ -66,7 +78,9 @@ h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
 .tabs{display:flex;border-top:1px solid var(--line);background:var(--side);height:82px;flex:none;padding-bottom:20px}
 .tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--text2)}
 .tabs div.on{color:var(--accent)} .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
-.badge{background:var(--waitfill);color:var(--wait);border:1px solid var(--waitline);border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}
+.badge{background:var(--waitfill);color:var(--wait);border:1px solid var(--waitline);border-radius:10px;padding:0 8px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.badge .m{width:12px;height:12px}
+.phone .diff+.list+.list .li{min-height:48px}
 .phone .li{min-height:56px;padding-top:7px;padding-bottom:7px}
 .pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
 .off{border-style:dashed;background:none;color:var(--text2)}
@@ -85,67 +99,99 @@ h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
 <script>
 const [screen,theme]=(location.hash.slice(1)||'m_needs').split('-');
 if(theme!=='light')document.documentElement.classList.add('dark');
-const st={wait:['wait','Needs you','tw'],work:['work','Working','tg'],idle:['idle','Idle','dim'],stop:['stop','Stopped','dim'],gone:['gone','Unreachable','dim']};
-const mark=s=>`<i class="m ${st[s][0]}"></i>`;
-const word=s=>`<span class="${st[s][2]}">${st[s][1]}</span>`;
+const st={wait:['Needs you','<path fill="currentColor" fill-rule="evenodd" d="M7 .8 13.8 13H.2zM6.2 5v4h1.6V5zm0 5v1.6h1.6V10z"/>'],
+work:['Working','<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 1.8A5.2 5.2 0 1 1 1.8 7"/>'],
+idle:['Idle','<circle fill="currentColor" cx="7" cy="7" r="2.5"/>'],
+stop:['Stopped','<rect fill="currentColor" x="3" y="3" width="8" height="8" rx="1"/>'],
+fail:['Failed','<path fill="currentColor" fill-rule="evenodd" d="M7 .6a6.4 6.4 0 1 1 0 12.8A6.4 6.4 0 0 1 7 .6zM4.8 3.7 3.7 4.8 5.9 7 3.7 9.2l1.1 1.1L7 8.1l2.2 2.2 1.1-1.1L8.1 7l2.2-2.2-1.1-1.1L7 5.9z"/>'],
+gone:['Unreachable','<path fill="none" stroke="currentColor" stroke-width="1.7" d="M7 1.6a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 7 1.6zM3.2 10.8l7.6-7.6"/>'],
+done:['Done','<path fill="none" stroke="currentColor" stroke-width="2" d="M2.5 7.5 5.8 10.5 11.8 3.8"/>']};
+const mark=(s,label=st[s][0])=>`<svg class="m ${s}" viewBox="0 0 14 14" role="img" aria-label="${label}"><title>${label}</title>${st[s][1]}</svg>`;
+/* neutral glyphs: neither Anthropic nor OpenAI allows its logo without approval */
+const ai=(k='CC')=>`<span class="ai" title="${k==='CX'?'Codex':'Claude Code'}">${k}</span>`;
+const bar=(pct,w=40)=>`<span class="bar" style="width:${w}px"><i class="${pct>=80?'hot':''}" style="width:${pct}%"></i></span>`;
+const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.8"/>`;
+const gi={branch:dot(4,3.5)+dot(4,12.5)+dot(12,4.5)+'<path d="M4 5.3v5.4M12 6.3c0 3.5-8 2-8 4.4"/>',
+file:'<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>',
+pr:dot(4,3.5)+dot(4,12.5)+dot(12,12.5)+'<path d="M4 5.3v5.4M12 10.7V6c0-1.5-1-2.5-2.5-2.5H8M9.8 1.5l-2 2 2 2"/>',
+draft:dot(4,3.5)+dot(4,12.5)+dot(12,12.5)+'<path d="M4 5.3v5.4M12 3v1M12 7v1"/>',
+merged:dot(4,3.5)+dot(4,12.5)+dot(12,9)+'<path d="M4 5.3v5.4M4.3 5.5C5.5 8.5 7.5 9 10.2 9"/>',
+closed:dot(4,3.5)+dot(4,12.5)+dot(12,12.5)+'<path d="M4 5.3v5.4M12 10.7V8M10 2l4 4M14 2l-4 4"/>',
+pass:'<path d="M3 8.5 6.5 12 13 4.5"/>',fail:'<path d="M4 4l8 8M12 4l-8 8"/>',run:'<path d="M8 2.5A5.5 5.5 0 1 1 2.5 8"/>',
+approved:'<circle cx="5.5" cy="5" r="2.5"/><path d="M1.5 14c0-5 8-5 8 0M10 7.5l1.8 1.8L15 5.5"/>',
+changes:'<circle cx="5.5" cy="5" r="2.5"/><path d="M1.5 14c0-5 8-5 8 0M10.5 5.5l4 4M14.5 5.5l-4 4"/>'};
+const G=(n,tone='gdim',label=n)=>`<svg class="g ${tone}" viewBox="0 0 16 16" role="img" aria-label="${label}"><title>${label}</title>${gi[n]}</svg>`;
+const checks=G('run','gdim','Checks running, 2 of 3 passed');
+const chip=(inner,title,open,tip='')=>`<span class="chip ${open?'pick':''}" title="${title}">${inner}${tip}</span>`;
+const prStates={open:['pr','gok','Open'],draft:['draft','gdim','Draft'],merged:['merged','gpur','Merged'],closed:['closed','gbad','Closed']};
+const prChip=(s,open)=>chip(`${G(prStates[s][0],prStates[s][1],prStates[s][2])}<span class="${prStates[s][1]}">#42</span>`,'Pull request, '+prStates[s][2],open);
+const ciStates={pass:['pass','gok','3/3'],fail:['fail','gbad','2/3'],run:['run','gdim','2/3']};
+const ciChip=(s,open,tip)=>chip(`${G(ciStates[s][0],ciStates[s][1],'Checks '+s)}<span>${ciStates[s][2]}</span>`,'Checks',open,tip);
+const reviewChip=(s,open)=>chip(G(s,s==='approved'?'gok':'gbad',s==='approved'?'Approved':'Changes requested'),'Review',open);
+const gitChips=(o={})=>`<span class="chips">${o.noBranch?'':chip(`${G('branch')}<span>${o.branch||'feat/409-retry'}</span>`,'Branch',o.open)}${chip(`${G('file','gdim','Files changed')}<span>${o.files||3}</span><span class="tg">+${o.add||61}</span>${o.del===0?'':'<span class="tb">−4</span>'}`,'Changes',o.open)}${o.noPr?'':prChip('open',o.open)+ciChip('run',o.open,o.tip)+reviewChip('approved',o.open)}</span>`;
+const need=n=>`<span class="badge" title="${n} need you">${mark('wait')}${n}</span>`;
+const more='<span class="btn ib" title="More">⋯</span>';
+const clip='<svg class="clip link" viewBox="0 0 16 16" aria-label="Attach file"><path d="M12.5 7 7.8 11.7a3 3 0 0 1-4.2-4.2l5-5a2 2 0 0 1 2.8 2.8l-5 5a1 1 0 0 1-1.4-1.4L9.6 4.3"/></svg>';
 
 /* ---------- Mac ---------- */
 const monitor='<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>';
-const comp=(name,state)=>`<div class="comp">${monitor}<span>${name}</span><small>${state}</small></div>`;
-const nav=(s,name,on)=>`<div class="nav ${on===name?'on':''}">${mark(s)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span><span class="${st[s][2]}" style="font-size:11px">${st[s][1]}</span></div>`;
+const comp=(name,state='')=>`<div class="comp">${monitor}<span>${name}</span><small class="row">${state}</small></div>`;
+const offline=`${mark('gone','Offline, last seen 2 days ago')}<span>2 d</span><span class="link" style="font-size:12px">Retry</span>`;
+const nav=(s,name,on,k)=>`<div class="nav ${on===name?'on':''}">${ai(k)}<span class="grow cut ${s==='gone'?'dim':''}">${name}</span>${mark(s)}</div>`;
 const chev=open=>`<svg class="chev" viewBox="0 0 10 10"><path d="${open?'M2 3.5l3 3 3-3':'M3.5 2l3 3-3 3'}"/></svg>`;
-const team=(name,agents,open,wait)=>`<div class="team">${chev(open)}<span class="grow cut">${name}</span>${open?'':`<small>${agents} agents</small>${wait?`<span class="badge">${wait}</span>`:''}`}<span class="link">Open</span></div>`;
+const team=(name,agents,open,wait)=>`<div class="team">${chev(open)}<span class="grow cut">${name}</span>${open?'':wait?need(wait+'/'+agents):`<small>${agents} agents</small>`}<span class="link">Open</span></div>`;
 /* every computer shows its account's usage; one account reads the same everywhere */
-const acct=(who,h5,week)=>`<div class="acct"><div class="cut">${who}</div>${h5?`<div class="row"><span class="grow">5 hours ${h5}%</span><span>week ${week}%</span></div>`:''}</div>`;
-const mine='Claude sam@example.com', work='Claude sam@acme.example';
+const meter=(label,pct)=>`<span class="row" style="gap:4px">${label} ${bar(pct,40)} ${pct}%</span>`;
+const acct=(who,h5,week,k)=>`<div class="acct"><div class="row" style="gap:6px">${ai(k)}<span class="cut">${who}</span></div>${h5?`<div class="row" style="justify-content:space-between">${meter('5h',h5)}${meter('wk',week)}</div>`:''}</div>`;
+const mine='sam@example.com', work='sam@acme.example';
 const side=(on,o={})=>`<div class="side">
-<div class="row" style="padding:0 0 10px"><span class="btn grow">New agent or team</span></div>
+<div class="row" style="padding:0 0 10px"><span class="btn grow">+ New</span></div>
 <div class="field" style="height:30px;padding:5px 10px">Search <span style="float:right">⌘K</span></div>
 <div class="nav ${on==='needs'?'on':''}" style="margin-top:10px;flex:none"><b class="grow">Needs you</b><span class="badge">3</span></div>
 <div class="scroll" style="flex:1;min-height:0;overflow:hidden">
-${comp('studio-mac','Connected')}${acct(mine,71,34)}${o.all?acct('Codex sam@example.com',22,9):''}
+${comp('studio-mac')}${acct(mine,71,34)}${o.all?acct(mine,22,9,'CX'):''}
 <div class="proj row" style="${on==='project'?'background:var(--sel);border-radius:7px;margin-top:2px;padding:4px 8px':''}">shop-web</div>
 ${team('Checkout team',4,!o.collapsed,2)}
-${o.collapsed?'':nav('wait','lead',on)+nav('work','builder',on)+nav('wait','tester',on)+nav('idle','reviewer',on)}
+${o.collapsed?'':nav('wait','lead',on)+nav('work','builder',on)+nav('wait','tester',on,'CX')+nav('idle','reviewer',on)}
 <div class="proj">mobile-app</div>
 ${team('Release team',2,false)}
-${comp('build-box','Connected')}${acct(mine,71,34)}
+${comp('build-box')}${acct(mine,71,34)}
 <div class="proj">docs-site</div>
-${nav('wait','Claude, fix links',on)}
-${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<div class="proj">billing-api</div>${nav('work','Claude, audit logs',on)}`
-:`${comp('old-laptop','Offline')}${acct(work)}
-<div class="row dim" style="padding:0 8px;font-size:11px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
-<div class="proj">legacy-api</div>${nav('gone','Claude, upgrade Node',on)}`}
+${nav('wait','Fix links',on)}
+${o.all?`${comp('work-laptop')}${acct(work,12,48)}<div class="proj">billing-api</div>${nav('work','Audit logs',on)}`
+:`${comp('old-laptop',offline)}${acct(work)}
+<div class="proj">legacy-api</div>${nav('gone','Upgrade Node',on)}`}
 </div>
 <div class="nav ${on==='settings'?'on':'dim'}" style="flex:none"><span class="grow">Settings</span></div></div>`;
 
 const permission=(who,where,cmd,big,inside)=>`<div class="ask">
-<div class="askh row"><span class="grow"><b>${who} wants to run a command</b><br><span class="dim">${where}</span></span><span class="tw">2 min</span></div>
+<div class="askh row">${ai()}<span class="grow"><b>${who} wants to run a command</b><br><span class="dim">${where}</span></span><span class="tw">2 min</span></div>
 <div class="askb"><div class="cmd">${cmd}</div>
 <div class="row" ${big?'style="gap:10px"':''}><span class="btn ${big?'grow':''}">Deny</span><span class="btn ${big?'grow':''}">${big?'Always':'Always allow “npm run”'}</span><span class="btn pri ${big?'grow':''}">Allow once</span>${big||inside?'':'<span class="grow"></span><span class="link">Open agent</span>'}</div>
 ${big?'<span class="dim">Always allows “npm run” commands</span>':''}</div></div>`;
 const question=(big)=>`<div class="ask">
-<div class="askh row"><span class="grow"><b>tester has a question</b><br><span class="dim">studio-mac, shop-web, Checkout team</span></span><span class="tw">9 min</span></div>
+<div class="askh row">${ai('CX')}<span class="grow"><b>tester has a question</b><br><span class="dim">studio-mac, shop-web, Checkout team</span></span><span class="tw">9 min</span></div>
 <div class="askb"><span>Staging rejects the test card. Should I use the sandbox key or skip the payment tests?</span>
 <div class="row" style="${big?'flex-direction:column;align-items:stretch':''}"><span class="btn">Use the sandbox key</span><span class="btn">Skip the payment tests</span></div>
 <div class="field">Or type your own answer</div></div></div>`;
 
 const computers=`<div><h2>Computer</h2><div class="row" style="margin-top:5px;flex-wrap:wrap"><span class="btn pick">studio-mac</span><span class="btn">build-box</span><span class="btn off">old-laptop, offline</span></div></div>`;
-const row=(title,sub,right='',m='')=>`<div class="li">${m?mark(m):''}<span class="grow"><b>${title}</b><br><span class="dim">${sub}</span></span>${right}</div>`;
+const row=(title,sub,right='',m='')=>`<div class="li"><span class="grow"><b>${title}</b><br><span class="dim">${sub}</span></span>${m?mark(m):''}${right}</div>`;
 const seg=(on,...x)=>`<span class="seg">${x.map(v=>`<span class="${v===on?'on':''}">${v}</span>`).join('')}</span>`;
 const link=t=>`<span class="link">${t}</span>`;
 const setRow=(name,control)=>`<div class="li" style="min-height:52px"><span class="grow">${name}</span>${control}</div>`;
-const gitBtn=(files,add,del,pr,open)=>`<span class="btn ${open?'pick':''}" style="gap:8px;font-weight:400"><span>${files} file${files>1?'s':''}</span><span class="tg">+${add}</span>${del?`<span class="tb">−${del}</span>`:''}${pr?`<span class="dim" style="margin-left:6px">${pr}</span>`:''}</span>`;
-const changesPanel=`<div style="width:360px;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px">
-<div class="row"><h2 class="grow">Changes</h2><span class="dim">feat/409-retry</span></div>
-<div class="list"><div class="li"><span class="grow mono">router.ts</span><span class="tg">+18</span><span class="tb">−4</span></div>
-<div class="li"><span class="grow mono">router.test.ts</span><span class="tg">+31</span></div>
-<div class="li"><span class="grow mono">retry-design.md</span><span class="tg">+12</span></div></div>
-<div class="diff list" style="padding:6px 0"><div class="dim">router.ts</div><div>  const res = await send(req)</div><div class="d">- return res</div><div class="a">+ if (res.status !== 409) return res</div><div class="a">+ await sleep(2 ** n * 100)</div><div class="a">+ return retry(req, n + 1)</div></div>
-<h2>Pull request</h2><div class="list"><div class="li"><span class="grow">#42 Retry payment on 409<br><span class="dim">2 of 3 checks passed</span></span><span class="link">Open</span></div></div></div>`;
-const agentMain=open=>`<div class="main"><div class="top">
-<div class="grow"><div class="row"><h2>lead</h2>${mark('wait')}${word('wait')}</div><div class="dim">Claude, Checkout team, shop-web on studio-mac</div></div>
-${gitBtn(3,61,4,'PR #42, 2 of 3 checks',open)}<span class="seg"><span class="on">Chat</span><span>Terminal</span></span><span class="btn">More</span></div>
+const files=[['router.ts','+18','−4'],['router.test.ts','+31',''],['retry-design.md','+12','']];
+const ciList=[['pass','gok','build','1m 12s'],['pass','gok','unit tests','2m 03s'],['run','gdim','integration','4m, running']];
+const fileList=`<div class="list">${files.map(f=>`<div class="li"><span class="grow">${f[0]}</span><span class="tg">${f[1]}</span><span class="tb">${f[2]}</span></div>`).join('')}</div>`;
+const diff=`<div class="diff list" style="padding:6px 0"><div class="dim">router.ts</div><div>  const res = await send(req)</div><div class="d">- return res</div><div class="a">+ if (res.status !== 409) return res</div><div class="a">+ await sleep(2 ** n * 100)</div><div class="a">+ return retry(req, n + 1)</div></div>`;
+const prCard=`<div class="list"><div class="li">${G('pr','gok','Open')}<span class="grow"><b>#42 Retry payment on 409</b><br><span class="dim"><span class="gok">Open</span> by sam, ${G('approved','gok','Approved')} approved</span></span><span class="link">Open</span></div></div>`;
+const ciCard=`<div class="list">${ciList.map(c=>`<div class="li">${G(c[0],c[1])}<span class="grow">${c[2]}</span><span class="dim">${c[3]}</span><span class="link">Log</span></div>`).join('')}</div>`;
+const changesPanel=`<div style="width:360px;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:8px">
+<div class="row">${G('branch')}<h2 class="grow">feat/409-retry</h2><span class="dim">2 to push</span></div>
+${fileList}${diff}${prCard}${ciCard}</div>`;
+const agentMain=(open,tip)=>`<div class="main"><div class="top">
+<div class="grow"><div class="row">${ai()}<h2>lead</h2>${mark('wait')}</div><div class="dim">Checkout team, shop-web on studio-mac</div></div>
+${gitChips({open,tip})}<span class="seg"><span class="on">Chat</span><span>Terminal</span></span>${more}</div>
 <div style="flex:1;display:flex;min-height:0">
 <div class="grow chat" style="display:flex;flex-direction:column;padding:16px;gap:12px"><div class="grow"></div>
 <div style="align-self:flex-end;background:var(--sel);border-radius:10px;padding:9px 13px">Retry the payment call when it returns 409.</div>
@@ -154,17 +200,17 @@ ${gitBtn(3,61,4,'PR #42, 2 of 3 checks',open)}<span class="seg"><span class="on"
 <div class="dim">Ran npm test, 412 passed</div>
 <div>Unit tests pass. I want to run the integration tests against staging before I open the pull request.</div>
 ${permission('lead','studio-mac, ~/code/shop-web','npm run test:integration',0,1)}
-<div class="field">Message lead</div><div class="row dim" style="gap:18px;margin-top:-6px"><span class="link">Attach file</span><span class="grow"></span><span>Opus</span><span>Asks before commands</span></div></div>
+<div class="field">Message lead</div><div class="row dim" style="gap:18px;margin-top:-6px">${clip}<span class="grow"></span><span>Opus</span><span>Asks before commands</span></div></div>
 ${open?changesPanel:''}</div></div>`;
-const needsMain=()=>`<div class="main"><div class="top"><h1 class="grow">Needs you</h1><span class="dim">3 agents are waiting for an answer</span></div>
+const needsMain=()=>`<div class="main"><div class="top"><h1 class="grow">Needs you</h1></div>
 <div class="body" style="display:flex;flex-direction:column;gap:12px">
 ${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration')}${question()}
-<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
+<div class="ask"><div class="askh row">${ai()}<span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div>
 <div class="askb"><div class="row"><span class="btn">Deny</span><span class="btn pri">Allow once</span><span class="link">See the changes</span></div></div></div></div></div>`;
 const M={
-m_accounts:()=>side('Claude, audit logs',{all:1})+`<div class="main"><div class="top">
-<div class="grow"><div class="row"><h2>Claude, audit logs</h2>${mark('work')}${word('work')}</div><div class="dim">billing-api on work-laptop</div></div>
-${gitBtn(1,9,0,'')}<span class="seg"><span class="on">Chat</span><span>Terminal</span></span><span class="btn">Hide details</span><span class="btn">More</span></div>
+m_accounts:()=>side('Audit logs',{all:1})+`<div class="main"><div class="top">
+<div class="grow"><div class="row">${ai()}<h2>Audit logs</h2>${mark('work')}</div><div class="dim">billing-api on work-laptop</div></div>
+${gitChips({branch:'main',files:1,add:9,del:0,noPr:1})}<span class="seg"><span class="on">Chat</span><span>Terminal</span></span><span class="btn">Hide details</span>${more}</div>
 <div style="flex:1;display:flex;min-height:0">
 <div class="grow chat" style="display:flex;flex-direction:column;padding:16px;gap:12px"><div class="grow"></div>
 <div style="align-self:flex-end;background:var(--sel);border-radius:10px;padding:9px 13px">Check which endpoints write no audit log.</div>
@@ -172,19 +218,19 @@ ${gitBtn(1,9,0,'')}<span class="seg"><span class="on">Chat</span><span>Terminal<
 <div class="dim">Edited invoices.ts, 9 lines added</div>
 <div class="field">Message Claude</div></div>
 <div style="width:320px;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px">
-<h2>Details</h2><div class="list">${row('Account','sam@acme.example<br>Claude, 5 hours 12%, week 48%')}${row('Computer','work-laptop')}${row('Folder','~/code/billing-api')}${row('Model','Opus, asks before commands')}${row('Context','31% used')}</div></div></div></div>`,
-m_project:()=>side('project')+`<div class="main"><div class="top"><div class="grow"><h2>shop-web</h2><div class="dim"><span class="mono">~/code/shop-web</span> on studio-mac</div></div><span class="btn">New here</span><span class="btn">More</span></div>
+<h2>Details</h2><div class="list">${row('Account',`sam@acme.example<br>${meter('5h',12)}${meter('wk',48)}`)}${row('Computer','work-laptop')}${row('Folder','~/code/billing-api')}${row('Model','Opus, asks before commands')}${row('Context',`<span class="row">${bar(31,160)} 31%</span>`)}</div></div></div></div>`,
+m_project:()=>side('project')+`<div class="main"><div class="top"><div class="grow"><h2>shop-web</h2><div class="dim"><span class="mono">~/code/shop-web</span> on studio-mac</div></div><span class="btn">New here</span>${more}</div>
 <div class="body" style="display:flex;gap:24px">
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>Teams and agents</h2><div class="list">
-${row('Checkout team','4 agents, 2 need you',link('Open'),'wait')}${row('Payments spike team','Stopped yesterday',link('Start again'),'stop')}</div>
+${row('Checkout team','4 agents',need(2)+link('Open'))}${row('Payments spike team','Yesterday',link('Start again'),'stop')}</div>
 <div class="row" style="margin-top:8px"><h2 class="grow">Terminals</h2>${link('New terminal')}</div><div class="list">${row('dev server','Running npm run dev',link('Open'))}</div>
 <h2 style="margin-top:8px">Team files</h2><div class="list">${row('Checkout team','4 agents, running now',link('View'))}${row('Release team','2 agents, not running',link('Start'))}</div></div>
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Branches</h2>${link('New branch')}</div><div class="list">
-${row('<span class="mono">feat/409-retry</span>','3 changed files, 2 commits to push, checks 2 of 3',link('Hide'))}
+${row('<span class="mono">feat/409-retry</span>',`3 files, 2 to push, ${checks} 2/3`,link('Hide'))}
 <div class="li" style="flex-direction:column;align-items:stretch;background:var(--side)"><div class="row"><span class="grow mono">router.ts</span><span class="tg">+18</span><span class="tb">−4</span></div><div class="row"><span class="grow mono">router.test.ts</span><span class="tg">+31</span></div><div class="row"><span class="grow mono">retry-design.md</span><span class="tg">+12</span></div>
 <div class="row" style="margin-top:6px"><span class="btn">New agent here</span><span class="btn">Open terminal</span><span class="grow"></span>${link('Pull request #42')}</div></div>
 ${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
-<h2 style="margin-top:8px">Recent pull requests</h2><div class="list">${row('#42 Retry payment on 409','2 of 3 checks passed',link('Open'))}${row('#41 Refund form','Merged',link('Open'))}</div>
+<h2 style="margin-top:8px">Recent pull requests</h2><div class="list">${row('#42 Retry payment on 409',`${checks} 2/3`,link('Open'))}${row('#41 Refund form','Merged',link('Open'))}</div>
 <h2 style="margin-top:8px">Files</h2><div class="list">${row('Browse the folder','3 files changed and not committed',link('Open'))}</div></div></div></div>`,
 
 m_settings:()=>side('settings')+`<div class="main"><div class="top"><h1 class="grow">Settings</h1></div>
@@ -192,7 +238,7 @@ m_settings:()=>side('settings')+`<div class="main"><div class="top"><h1 class="g
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Computers</h2>${link('Add computer')}</div><div class="list">
 ${row('studio-mac','Connected, this Mac',link('Edit'))}${row('build-box','Connected',link('Edit'))}${row('old-laptop','Offline, last seen 2 days ago','<span class="btn">Retry</span>'+link('Edit'))}</div>
 <span class="dim">Notifications, SSH key and tools are set for each computer, under Edit.</span>
-<h2 style="margin-top:12px">Usage</h2><div class="list">${row('sam@example.com','Claude, on studio-mac and build-box<br>5 hours 71%, resets in 2 h. Week 34%')}${row('sam@acme.example','Claude, on old-laptop<br>No reading while it is offline')}</div></div>
+<h2 style="margin-top:12px">Usage</h2><div class="list">${row('sam@example.com',`Claude, on studio-mac and build-box<br><span class="row">5h ${bar(71,100)} 71%, resets in 2 h</span><span class="row">wk ${bar(34,100)} 34%</span>`)}${row('sam@acme.example','Claude, on old-laptop<br>No reading while it is offline')}</div></div>
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><h2>This app</h2><div class="list">
 ${setRow('Agents open on',seg('Chat','Chat','Terminal'))}${setRow('Appearance',seg('Dark','System','Light','Dark'))}${setRow('Saved chats, 12 MB of 200 MB',link('Clear'))}</div>
 <h2 style="margin-top:12px">Advanced</h2><div class="list">${setRow('Debug overlay',seg('Off','Off','On'))}</div></div></div></div>`,
@@ -201,18 +247,19 @@ m_collapsed:()=>side('needs',{collapsed:1})+needsMain(),
 
 m_agent:()=>side('lead')+agentMain(0),
 m_changes:()=>side('lead')+agentMain(1),
+m_hover:()=>side('lead')+agentMain(0,`<span class="tip">${ciList.map(c=>`<span class="row">${G(c[0],c[1])}<span class="grow">${c[2]}</span><span class="dim">${c[0]==='run'?'running':'passed'}</span></span>`).join('')}</span>`),
 
-m_team:()=>side('')+`<div class="main"><div class="top"><div class="grow"><h2>Checkout team</h2><div class="dim">shop-web on studio-mac, running 3 h</div></div><span class="btn">Open terminals side by side</span><span class="btn">Stop team</span><span class="btn">More</span></div>
+m_team:()=>side('')+`<div class="main"><div class="top"><div class="grow"><h2>Checkout team</h2><div class="dim">shop-web on studio-mac, running 3 h</div></div><span class="btn">Open terminals side by side</span><span class="btn">Stop team</span>${more}</div>
 <div class="body" style="display:flex;gap:24px">
 <div style="width:420px;display:flex;flex-direction:column;gap:10px"><h2>Agents</h2><div class="list">
-${[['lead','wait','Wants to run the integration tests',62],['builder','work','Writing the refund endpoint',84],['tester','wait','Asked about the staging card',31],['reviewer','idle','Reviewed PR #41',12]].map(a=>`<div class="li">${mark(a[1])}<span class="grow"><b>${a[0]}</b> ${word(a[1])}<br><span class="dim">${a[2]}</span></span><span class="${a[3]>=80?'tb':'dim'}">${a[3]}% context</span></div>`).join('')}</div>
+${[['lead','wait','Wants to run the integration tests',62],['builder','work','Writing the refund endpoint',84],['tester','wait','Asked about the staging card',31,'CX'],['reviewer','idle','Reviewed PR #41',12]].map(a=>`<div class="li">${ai(a[4])}<span class="grow"><b>${a[0]}</b><br><span class="dim">${a[2]}</span></span><span class="row ${a[3]>=80?'tb':'dim'}" title="Context used">${bar(a[3])} ${a[3]}%</span>${mark(a[1])}</div>`).join('')}</div>
 <h2 style="margin-top:8px">Message the team</h2><div class="field" style="height:72px">Describe what you want done. lead receives it.</div><div class="row"><span class="link">Send to everyone instead</span><span class="grow"></span><span class="btn pri">Send to lead</span></div></div>
 <div class="grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow">Tasks</h2><span class="link">Add task</span></div><div class="list">
-<div class="li"><span class="grow"><b>Integration tests on staging</b><br><span class="dim">lead</span></span><span class="tw">Waiting for you</span></div>
-<div class="li"><span class="grow"><b>Refund endpoint</b><br><span class="dim">builder</span></span><span class="tg">In progress, 41 min</span></div>
-<div class="li"><span class="grow"><b>Review the retry change</b><br><span class="dim">reviewer</span></span><span class="dim">Not started</span></div>
-<div class="li"><span class="grow"><b>Retry payment calls on 409</b><br><span class="dim">builder</span></span><span class="dim">Done</span></div></div>
-<h2 style="margin-top:8px">Code</h2><div class="list"><div class="li"><span class="grow"><span class="mono">feat/409-retry</span><br><span class="dim">3 changed files, 2 commits to push</span></span><span class="link">See changes</span></div><div class="li"><span class="grow">Pull request #42<br><span class="dim">2 of 3 checks passed</span></span><span class="link">Open</span></div></div>
+<div class="li"><span class="grow"><b>Integration tests on staging</b><br><span class="dim">lead</span></span>${mark('wait','Waiting for you')}</div>
+<div class="li"><span class="grow"><b>Refund endpoint</b><br><span class="dim">builder</span></span><span class="dim">41 min</span>${mark('work','In progress')}</div>
+<div class="li"><span class="grow"><b>Review the retry change</b><br><span class="dim">reviewer</span></span>${mark('idle','Not started')}</div>
+<div class="li"><span class="grow"><b>Retry payment calls on 409</b><br><span class="dim">builder</span></span>${mark('done')}</div></div>
+<h2 style="margin-top:8px">Code</h2><div class="list"><div class="li"><span class="grow"><span class="mono">feat/409-retry</span><br><span class="dim">3 changed files, 2 commits to push</span></span><span class="link">See changes</span></div><div class="li"><span class="grow">Pull request #42<br><span class="dim">${checks} 2/3</span></span><span class="link">Open</span></div></div>
 <h2 style="margin-top:8px">Team messages</h2><div class="list"><div class="li"><span class="grow"><b>builder to reviewer</b><br><span class="dim">Retry is in, ready for review.</span></span><span class="dim">12 min</span></div></div></div></div></div>`,
 
 m_new:()=>side('')+`<div class="main" style="align-items:center;justify-content:center;background:var(--side)">
@@ -231,28 +278,27 @@ const ico={needs:'<svg viewBox="0 0 24 24"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5
 agents:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>',
 set:'<svg viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>'};
 const tabs=on=>`<div class="tabs">${[['needs','Needs you'],['agents','Agents'],['set','Settings']].map(t=>`<div class="${on===t[0]?'on':''}">${ico[t[0]]}<span>${t[1]}${t[0]==='needs'?' (3)':''}</span></div>`).join('')}</div>`;
-const li=(s,n,sub,right='')=>`<div class="li">${mark(s)}<span class="grow"><b>${n}</b><br><span class="dim cut" style="display:block;font-size:12px">${word(s)}${sub?(s==='idle'?', ':'. ')+sub:''}</span></span>${right}</div>`;
-const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><span class="back">‹</span><div class="grow"><h2>lead</h2><div class="row" style="font-size:12px">${mark('wait')}${word('wait')}<span class="dim cut">shop-web</span></div></div><span class="btn" style="border:0;background:none">More</span></div>
-${on==='Changes'?'':'<div class="row" style="margin:0 16px 8px;min-height:30px;font-size:12px"><span>3 files</span><span class="tg">+61</span><span class="tb">−4</span><span class="grow"></span><span class="link">PR #42, 2 of 3 checks ›</span></div>'}
+const li=(s,n,sub,right='',k)=>`<div class="li">${ai(k)}<span class="grow"><b>${n}</b>${sub?`<br><span class="dim cut" style="display:block;font-size:12px">${sub}</span>`:''}</span>${right}${mark(s)}</div>`;
+const agentHead=on=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><span class="back">‹</span>${ai()}<div class="grow"><h2>lead</h2><div class="dim cut" style="font-size:12px">shop-web</div></div>${mark('wait')}<span class="btn ib" style="border:0;background:none">⋯</span></div>
+${on==='Changes'?'':`<div class="row" style="margin:0 16px;min-height:48px">${gitChips({branch:'feat/409…'})}</div>`}
 <div style="padding:0 16px 10px"><span class="seg">${['Chat','Terminal','Changes'].map(x=>`<span class="${x===on?'on':''}">${x}</span>`).join('')}</span></div>`;
 
-const pteam=(name,agents,open,wait)=>`<div class="fold"><div class="row">${chev(open)}<h2 class="grow cut">${name}</h2><span class="link">Team</span></div>${open?'':`<div class="row dim" style="font-size:12px;padding-left:18px"><span class="grow">${agents} agents</span>${wait?`<span class="badge">${wait} need you</span>`:''}</div>`}</div>`;
+const pteam=(name,agents,open,wait)=>`<div class="fold"><div class="row">${chev(open)}<h2 class="grow cut">${name}</h2><span class="link">Team</span></div>${open?'':`<div class="row dim" style="font-size:12px;padding-left:18px"><span class="grow">${agents} agents</span>${wait?need(wait):''}</div>`}</div>`;
 const agentsList=(o={})=>`<div class="status"></div><div class="ph" style="padding-bottom:8px"><h1 class="grow">Agents</h1><span class="btn pri">New</span></div><div class="pb scroll" style="gap:6px">
-${comp('studio-mac','Connected')}${acct(mine,71,34)}${o.all?acct('Codex sam@example.com',22,9):''}
+${comp('studio-mac')}${acct(mine,71,34)}${o.all?acct(mine,22,9,'CX'):''}
 ${pteam('shop-web, Checkout team',4,!o.collapsed,2)}
-${o.collapsed?'':`<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card')}</div>`}
+${o.collapsed?'':`<div class="list">${li('wait','lead','Wants to run the integration tests','<span class="link">3 files</span>')}${li('work','builder','Writing the refund endpoint')}${li('wait','tester','Asked about the staging card','','CX')}</div>`}
 ${pteam('mobile-app, Release team',2,false)}
-${comp('build-box','Connected')}${acct(mine,71,34)}
-<h2>docs-site</h2><div class="list">${li('wait','Claude','Fix broken links')}</div>
-${o.all?`${comp('work-laptop','Connected')}${acct(work,12,48)}<h2>billing-api</h2><div class="list">${li('work','Claude','Audit logs')}</div>`
-:`${comp('old-laptop','Offline')}${acct(work)}
-<div class="row dim" style="font-size:12px"><span class="grow">Last seen 2 days ago</span><span class="link">Retry</span></div>
-<h2>legacy-api</h2><div class="list">${li('gone','Claude','')}</div>`}</div>${tabs('agents')}`;
+${comp('build-box')}${acct(mine,71,34)}
+<h2>docs-site</h2><div class="list">${li('wait','Fix broken links','')}</div>
+${o.all?`${comp('work-laptop')}${acct(work,12,48)}<h2>billing-api</h2><div class="list">${li('work','Audit logs','')}</div>`
+:`${comp('old-laptop',offline)}${acct(work)}
+<h2>legacy-api</h2><div class="list">${li('gone','Upgrade Node','')}</div>`}</div>${tabs('agents')}`;
 
 const P={
-p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>shop-web</h2><div class="dim" style="font-size:12px">studio-mac</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb" style="gap:10px">
-<h2>Teams and agents</h2><div class="list">${row('Checkout team','4 agents, 2 need you',link('Open'),'wait')}${row('Payments spike team','Stopped yesterday',link('Start again'),'stop')}</div>
-<h2>Branches</h2><div class="list">${row('<span class="mono">feat/409-retry</span>','3 changed files, checks 2 of 3',link('Show'))}${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
+p_project:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>shop-web</h2><div class="dim" style="font-size:12px">studio-mac</div></div><span class="btn ib" style="border:0;background:none">⋯</span></div><div class="pb" style="gap:10px">
+<h2>Teams and agents</h2><div class="list">${row('Checkout team','4 agents',need(2)+link('Open'))}${row('Payments spike team','Yesterday',link('Start again'),'stop')}</div>
+<h2>Branches</h2><div class="list">${row('<span class="mono">feat/409-retry</span>',`3 files, ${checks} 2/3`,link('Show'))}${row('<span class="mono">main</span>','Up to date',link('Show'))}</div>
 <h2>Team files</h2><div class="list">${row('Release team','2 agents, not running',link('Start'))}</div>
 <h2>More in this project</h2><div class="list">${row('Files','3 not committed',link('Open'))}${row('Terminals','1 running',link('Open'))}</div></div>`,
 p_settings:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Settings</h1></div><div class="pb" style="gap:10px">
@@ -268,7 +314,7 @@ ${computers}
 <div><h2 style="margin-bottom:5px">Agent</h2><span class="seg"><span class="on">Claude</span><span>Codex</span></span></div>
 <div class="row dim" style="font-size:12px"><span class="grow">Asks before commands, main branch</span><span class="link">Options</span></div>
 <div class="grow"></div><span class="btn pri" style="margin-bottom:28px">Start agent</span></div>`,
-p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row"><span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
+p_needs:()=>`<div class="status"></div><div class="ph"><h1 class="grow">Needs you</h1></div><div class="pb">${permission('lead','studio-mac, shop-web, Checkout team','npm run test:integration',1)}${question(1)}<div class="ask"><div class="askh row">${ai()}<span class="grow"><b>Claude wants to edit 4 files</b><br><span class="dim">build-box, docs-site, fix broken links</span></span><span class="tw">41 min</span></div></div></div>${tabs('needs')}`,
 p_agents:()=>agentsList(),
 p_collapsed:()=>agentsList({collapsed:1}),
 p_accounts:()=>agentsList({all:1}),
@@ -287,32 +333,33 @@ Next: integration tests against staging.
 Waiting for your permission…</div>
 <div class="ph" style="background:var(--waitfill);padding:12px 16px"><span class="grow tw">lead is waiting for an answer</span><span class="link">Answer</span></div>
 <div class="row" style="padding:8px 8px 28px;gap:5px">${['esc','tab','ctrl','↑','↓','↵'].map(k=>`<span class="btn mono" style="width:48px;padding:0;font-size:12px">${k}</span>`).join('')}<span class="btn grow">Type</span></div>`,
-p_changes:()=>agentHead('Changes')+`<div class="pb"><div class="list">${[['router.ts','+18','−4'],['router.test.ts','+31',''],['retry-design.md','+12','']].map(f=>`<div class="li"><span class="grow mono">${f[0]}</span><span class="tg">${f[1]}</span><span class="tb">${f[2]}</span></div>`).join('')}</div>
-<div class="diff list" style="padding:8px 0"><div class="dim">router.ts</div><div>  const res = await send(req)</div><div class="d">- return res</div><div class="a">+ if (res.status !== 409) return res</div><div class="a">+ await sleep(2 ** n * 100)</div><div class="a">+ return retry(req, n + 1)</div></div>
-<div class="list"><div class="li"><span class="grow"><b>Pull request #42</b><br><span class="dim">2 of 3 checks passed</span></span><span class="link">Open</span></div></div>
+p_changes:()=>agentHead('Changes')+`<div class="pb" style="gap:8px">${fileList}${diff}${prCard}${ciCard}
 <span class="btn">Ask lead about these changes</span></div>`,
-p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>Checkout team</h2><div class="dim" style="font-size:12px">shop-web, running 3 h</div></div><span class="btn" style="border:0;background:none">More</span></div><div class="pb">
+p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>Checkout team</h2><div class="dim" style="font-size:12px">shop-web, running 3 h</div></div><span class="btn ib" style="border:0;background:none">⋯</span></div><div class="pb">
 <h2>Tasks</h2><div class="list">
-<div class="li"><span class="grow"><b>Integration tests on staging</b><br><span class="tw">Waiting for you</span><span class="dim">, lead</span></span></div>
-<div class="li"><span class="grow"><b>Refund endpoint</b><br><span class="tg">In progress</span><span class="dim">, builder</span></span></div>
-<div class="li"><span class="grow"><b>Review the retry change</b><br><span class="dim">Not started, reviewer</span></span></div>
-<div class="li"><span class="grow"><b>Retry payment calls on 409</b><br><span class="dim">Done, builder</span></span></div></div>
+<div class="li"><span class="grow"><b>Integration tests on staging</b><br><span class="dim">lead</span></span>${mark('wait','Waiting for you')}</div>
+<div class="li"><span class="grow"><b>Refund endpoint</b><br><span class="dim">builder</span></span>${mark('work','In progress')}</div>
+<div class="li"><span class="grow"><b>Review the retry change</b><br><span class="dim">reviewer</span></span>${mark('idle','Not started')}</div>
+<div class="li"><span class="grow"><b>Retry payment calls on 409</b><br><span class="dim">builder</span></span>${mark('done')}</div></div>
 <span class="link">Add task</span>
 <h2>Team messages</h2><div class="list">${row('builder to reviewer','Retry is in, ready for review.')}</div>
-<h2>Code</h2><div class="list">${row('Pull request #42','2 of 3 checks passed',link('Open'))}</div><div class="grow"></div>
+<h2>Code</h2><div class="list">${row('Pull request #42',`${checks} 2/3`,link('Open'))}</div><div class="grow"></div>
 <div class="field" style="height:88px">Describe what you want done. lead receives it.</div><span class="btn pri" style="margin-bottom:28px">Send to lead</span></div>`,
 };
-const app=document.getElementById('app'),mac=screen in M;
-app.className=mac?'mac':'phone';app.innerHTML=(mac?M:P)[screen]();
+const S={s_status:()=>`<div class="row" style="filter:grayscale(1);justify-content:space-around;height:100%">${['wait','work','idle','stop','fail','gone'].map(s=>`<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><span style="zoom:2">${mark(s)}</span><span>${st[s][0]}</span></div>`).join('')}</div>`};
+S.s_git=()=>`<div style="display:flex;flex-direction:column;justify-content:center;gap:12px;height:100%;padding:0 16px"><div class="chips" style="justify-content:space-between">${Object.keys(prStates).map(s=>`<span class="row">${prChip(s)}<span class="dim">${prStates[s][2]}</span></span>`).join('')}</div>
+<div class="chips" style="justify-content:space-between">${['pass','fail','run'].map(s=>`<span class="row">${ciChip(s)}<span class="dim">${{pass:'Passed',fail:'Failed',run:'Running'}[s]}</span></span>`).join('')}<span class="row">${reviewChip('approved')}<span class="dim">Approved</span></span><span class="row">${reviewChip('changes')}<span class="dim">Changes asked</span></span></div></div>`;
+const app=document.getElementById('app'),mac=screen in M,strip=screen in S;
+app.className=mac?'mac':strip?'':'phone';if(strip)app.style.cssText='width:640px;height:100px';app.innerHTML=(mac?M:strip?S:P)[screen]();
 /* for render.py: every text run's box, so contrast is sampled from the rendered pixels */
 Promise.all(['400 13px Mono','500 13px Mono','600 13px Mono'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{const out=[],w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;
 const boxed=e=>{for(;e!==app;e=e.parentElement){const c=getComputedStyle(e);if(c.backgroundColor!=='rgba(0, 0, 0, 0)'||parseFloat(c.borderLeftWidth))return e}return app};
 const below=(e,b)=>{const c=e.closest('.scroll');return c&&b.bottom>c.getBoundingClientRect().bottom+1};
-for(const e of app.querySelectorAll('.m')){const b=e.getBoundingClientRect();if(below(e,b))continue;out.push(['(status dot) '+e.className,b.x-3,b.y-3,b.width+6,b.height+6])}
+for(const e of app.querySelectorAll('.m,.g')){const b=e.getBoundingClientRect();if(below(e,b))continue;out.push(['(icon) '+e.getAttribute('class'),b.x-3,b.y-3,b.width+6,b.height+6])}
 for(const e of app.querySelectorAll('.cut'))if(e.scrollWidth>e.clientWidth)out.push(['(cut off) '+e.textContent,0,0,0,0]);
-while(n=w.nextNode()){if(!n.textContent.trim())continue;const r=document.createRange();const t=n.textContent;r.setStart(n,t.search(/\S/));r.setEnd(n,t.trimEnd().length);
+while(n=w.nextNode()){if(!n.textContent.trim()||n.parentElement.closest('title'))continue;const r=document.createRange();const t=n.textContent;r.setStart(n,t.search(/\S/));r.setEnd(n,t.trimEnd().length);
 const f=boxed(n.parentElement).getBoundingClientRect();
-for(const b of r.getClientRects()){const gap=Math.min(b.left-f.left,f.right-b.right);if(gap<7.5&&!n.parentElement.closest('.cut')&&!below(n.parentElement,b))out.push(['(inset '+Math.round(gap)+') '+n.textContent.trim().slice(0,30),0,0,0,0]);}
+for(const b of r.getClientRects()){const gap=Math.min(b.left-f.left,f.right-b.right);if(gap<7.5&&!n.parentElement.closest('.cut,.ai,title')&&!below(n.parentElement,b))out.push(['(inset '+Math.round(gap)+') '+n.textContent.trim().slice(0,30),0,0,0,0]);}
 for(const b of r.getClientRects())out.push([(below(n.parentElement,b)?'(below fold) ':'')+n.textContent.trim().slice(0,30),b.x,b.y,b.width,b.height])}
 const p=document.createElement('script');p.type='application/json';p.id='rects';p.textContent=JSON.stringify(out).replace(/</g,'\\u003c');document.body.appendChild(p)});
 </script>

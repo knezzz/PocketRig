@@ -27,7 +27,7 @@ def cut(why):
 
 PHONE_TABS = 'the phone gets a tab bar, so there is no drawer to open'
 TWICE = 'the sidebar (Mac) and Agents tab (phone) already list this'
-NOISE = 'colour and fold state repeat what the status word says'
+NOISE = 'colour and fold state repeat what the status icon says'
 
 P = {
  'App shell, window and sidebar': (SIDE, {
@@ -58,7 +58,7 @@ P = {
   'New…': NEW, 'Inbox column': cut('Needs you is one click away and counted in the sidebar'),
   '"N agents need you · Answer"': cut('the Needs you count is always on screen'),
   'Host header': COMP, 'Host header actions and fold': COMP, 'Project actions': 'Project page, More',
-  'Rig card': TEAM, 'Rig card agent row': SIDE + ': status word and last activity',
+  'Rig card': TEAM, 'Rig card agent row': SIDE + ': status icon; last activity in Details',
   '"+N idle" fold': cut('idle agents stay listed, quietly'),
  }),
  'Inbox, needs-you banner and strip, deep links': (NEEDS, {
@@ -73,11 +73,11 @@ P = {
  'Tiles, agent rows, status marks, host colour, usage': (SIDE, {
   'Terminal tile grid': TEAM + ', Open terminals side by side', 'Focus a tile': 'Side-by-side terminals',
   'Enlarge / shrink': 'Side-by-side terminals; enlarging opens the agent screen',
-  'Tile header': 'Side-by-side terminals: status word and name', 'Tile menu': MORE,
+  'Tile header': 'Side-by-side terminals: status icon and name', 'Tile menu': MORE,
   'Scroll history and Back to live': 'Side-by-side terminals', 'Agent list row': SIDE,
   'Read-only agent row': SIDE + ', marked Read only',
   'Agent states': 'Needs you, Working, Idle, Stopped, Failed, and Unreachable while its computer is offline. Shell wait shows as Working; SSH-only is the computer\'s state',
-  'Runtime logos': 'Agent header says Claude or Codex in words',
+  'Runtime logos': 'Left of every agent row and header: neutral CC or CX glyph, since neither logo is allowed without approval',
   'Subagent and shell icons': DET, 'State tallies': cut('counts per state are noise beside the Needs you count'),
   'Folder / rig colour rule': cut(NOISE), 'Host colour': cut('the computer name is clearer than a colour you have to learn'),
   'Usage panel': 'Settings, Usage',
@@ -93,7 +93,7 @@ P = {
  }),
  'Chat: reading the conversation': (CHAT, {}),
  'Chat: git, session chips, processes': (CHG, {
-  'Git line': 'Agent header, one line; it opens Changes', 'Folder status sheet': CHG, 'Subagents chip': DET, 'Shells chip': DET,
+  'Git line': 'Agent header, a row of git chips; a chip opens Changes', 'Folder status sheet': CHG, 'Subagents chip': DET, 'Shells chip': DET,
   'Running processes sheet': DET, 'Stop a shell or monitor': DET,
  }),
  'Chat: writing and sending': (CHAT + ', composer', {}),

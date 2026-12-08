@@ -1,5 +1,5 @@
 """Renders mockups.html to PNGs with headless Chrome, then samples each text run's contrast from the pixels.
-Run: python3 render.py   (exits 1 if any text is under 4.5:1, any status dot under 3:1, or text is under 8 px from the side of its box)"""
+Run: python3 render.py   (exits 1 if any text is under 4.5:1, any status or git icon under 3:1, or text is under 8 px from the side of its box)"""
 import collections, json, pathlib, re, subprocess, sys, tempfile
 from PIL import Image
 
@@ -7,7 +7,7 @@ here = pathlib.Path(__file__).resolve().parent
 chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team', 'p_new',
            'm_project', 'm_settings', 'p_project', 'p_settings',
-           'm_changes', 'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts']
+           'm_changes', 'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts', 's_status', 'm_hover', 's_git']
 
 
 def lum(c):
@@ -25,7 +25,7 @@ low, worst = [], {}
 with tempfile.TemporaryDirectory() as profile:
     for name in screens:
         for theme in ('dark', 'light'):
-            w, h = (390, 844) if name[0] == 'p' else (1280, 800)
+            w, h = {'p': (390, 844), 'm': (1280, 800), 's': (640, 100)}[name[0]]
             out = here / f'{name}-{theme}.png'
             args = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--user-data-dir={profile}',
                     '--allow-file-access-from-files', '--force-device-scale-factor=2', '--virtual-time-budget=3000',
@@ -50,8 +50,8 @@ with tempfile.TemporaryDirectory() as profile:
                 bg = px.most_common(1)[0][0]
                 # the ink is the colour furthest from the background that covers more than a stray pixel
                 best = max((ratio(c, bg) for c, n in px.items() if n >= 3), default=1)
-                dot = text.startswith('(status dot)')
-                key = 'status dot' if dot else 'text'
+                dot = text.startswith('(icon)')
+                key = 'icon' if dot else 'text'
                 worst[key, theme] = min(best, worst.get((key, theme), 99))
                 if best < (3 if dot else 4.5):
                     low.append((name, theme, text, round(best, 2)))

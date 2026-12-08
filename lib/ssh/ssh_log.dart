@@ -76,7 +76,7 @@ class SshBorealisPage extends BorealisPage {
             itemBuilder: (context, i) {
               final c = calls[i];
               final status = !c.done ? '…' : (c.error != null ? 'failed' : 'ok');
-              final color = c.error != null ? Colors.redAccent : (c.done ? Colors.greenAccent : Colors.amber);
+              final color = c.error != null ? Colors.redAccent : (c.done ? Colors.greenAccent : Colors.white70);
               const mono = TextStyle(fontFamily: 'monospace', fontSize: 12);
               return ExpansionTile(
                 dense: true,

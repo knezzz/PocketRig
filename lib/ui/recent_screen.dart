@@ -20,7 +20,7 @@ import 'desktop_shell.dart';
 import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
-import 'permission_card.dart' show RequestCard;
+import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
@@ -418,7 +418,7 @@ class _RecentScreenState extends State<RecentScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
         if (target case (final rig, final seat))
-          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _openSeat(f.host, rig, seat), child: const Text('Open agent'))),
+          OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
       ]),
     );
   }

@@ -216,7 +216,5 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
 
   Widget _note(String text) => Text(text, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
 
-  Widget _openRow() => widget.onOpen == null
-      ? const SizedBox.shrink()
-      : Align(alignment: Alignment.centerRight, child: TextButton(onPressed: widget.onOpen, child: const Text('Open agent')));
+  Widget _openRow() => widget.onOpen == null ? const SizedBox.shrink() : OpenAgent(onPressed: widget.onOpen);
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/needs_you.dart' show PermissionAsk;
+import 'link_button.dart';
 import 'status_shape.dart';
 import 'theme.dart';
 
@@ -120,6 +121,18 @@ class NotSent extends StatelessWidget {
           Expanded(child: Text('Not sent', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).removed))),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
         ]),
+      );
+}
+
+/// "Open agent" under a card that has no answer bar to carry it: the same link, at the right, with a full-height tap row.
+class OpenAgent extends StatelessWidget {
+  const OpenAgent({super.key, required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 2 * LinkButton.tapSlop() + 14,
+        child: Align(alignment: Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
       );
 }
 

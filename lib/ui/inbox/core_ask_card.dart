@@ -6,7 +6,7 @@ import '../../data/core_app.dart';
 import '../../data/core_ask.dart';
 import '../common.dart' show ago;
 import '../kit.dart' show navMouse;
-import '../permission_card.dart' show RequestCard;
+import '../permission_card.dart' show OpenAgent, RequestCard;
 import '../theme.dart';
 
 /// An agent's structured question (OpenRig's Core app job) in the permission card's frame: an accent band "<agent> asks",
@@ -155,7 +155,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
         if (ask.unsupportedReason case final why?)
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
         if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),
-        if (widget.onOpen != null) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: widget.onOpen, child: const Text('Open agent'))),
+        if (widget.onOpen != null) OpenAgent(onPressed: widget.onOpen),
       ]),
     );
   }

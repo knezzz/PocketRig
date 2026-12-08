@@ -136,7 +136,7 @@ enum ToastKind { done, info, problem }
 /// Guesses the kind from the wording, for call sites that don't say.
 ToastKind toastKindOf(String msg) {
   final m = msg.toLowerCase();
-  if (m.contains("couldn't") || m.startsWith('not sent') || m.contains('failed') || m.contains('error')) {
+  if (m.contains("couldn't") || m.startsWith('not sent') || m.startsWith('not confirmed') || m.contains('failed') || m.contains('error')) {
     return ToastKind.problem;
   }
   if (m.startsWith('model') ||

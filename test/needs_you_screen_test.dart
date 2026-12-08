@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/models.dart' show LooseAgent;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/common.dart' show ToastKind, toastKindOf;
+import 'package:pocket_rig/ui/link_button.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart';
 import 'package:pocket_rig/ui/inbox/needs_you_card.dart';
 import 'package:pocket_rig/ui/permission_card.dart';
@@ -54,6 +56,18 @@ void main() {
       await _end(tester);
     });
   }
+
+  test('an answer that may not have landed is reported as a problem, never with the success tick', () {
+    expect(toastKindOf('Not confirmed: No confirmation from homelab; it may have arrived.'), ToastKind.problem);
+  });
+
+  testWidgets('every Open agent is the one link style, on permission and question cards alike', (tester) async {
+    await _pump(tester, const Size(390, 2400), () => const RecentScreen(visible: false));
+    final all = find.text('Open agent');
+    expect(all.evaluate().length, greaterThan(1));
+    expect(find.ancestor(of: all, matching: find.byType(LinkButton)).evaluate().length, all.evaluate().length);
+    await _end(tester);
+  });
 
   testWidgets('the app opens on Needs you', (tester) async {
     await _pump(tester, const Size(390, 844), () => const AppShell());

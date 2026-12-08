@@ -759,7 +759,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           // themselves are on the Worktrees tab.
           int rank(SeatState s) => switch (s) {
                 SeatState.needsYou => 0,
-                SeatState.working => 1,
+                SeatState.failed || SeatState.working => 1,
                 SeatState.shell => 2,
                 SeatState.idle => 3,
                 SeatState.stopped => 4,

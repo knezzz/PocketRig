@@ -1207,7 +1207,7 @@ class _RigGroup extends StatelessWidget {
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
         // The icon's colour in words (same order); a rig that needs you says so through its count.
-        words: t.needs > 0 ? '' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
+        words: t.needs > 0 ? '' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
         count: t.needs,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
@@ -1222,7 +1222,7 @@ class _RigGroup extends StatelessWidget {
           _Row(
             level: _Level.agent,
             depth: depth + 1,
-            agentStatus: s.launchFailed ? Status.failed : Status.of(s.state),
+            agentStatus: Status.of(s.state),
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),

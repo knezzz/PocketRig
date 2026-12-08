@@ -642,7 +642,7 @@ class Fleet extends ChangeNotifier {
 
   /// The one rule for 'active': needs you, working, or waiting on a shell (an agent on a shell is not folded away). Every
   /// active-only view and every active count (host, project, rig) goes through it; the structured questions add to the counts.
-  static bool stateActive(SeatState s) => s == SeatState.needsYou || s == SeatState.working || s == SeatState.shell;
+  static bool stateActive(SeatState s) => s == SeatState.needsYou || s == SeatState.failed || s == SeatState.working || s == SeatState.shell;
 
   /// The view of row [key] whose children are [anyActive] or not: an active view with nothing active shows as
   /// collapsed. A rig starts on active, a folder on all.

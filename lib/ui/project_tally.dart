@@ -24,12 +24,12 @@ SeatState looseState(Host? host, LooseAgent a) {
 bool looseActive(Host? host, LooseAgent a) => Fleet.stateActive(looseState(host, a));
 
 /// A host's needs-you count (agents and the daemon's action items, plus its structured questions) and its active count (those plus
-/// working and on a shell): the number on a folded host's header, the sidebar's and the Rigs home's alike.
+/// failed, working and on a shell): the number on a folded host's header, the sidebar's and the Rigs home's alike.
 ({int needs, int active}) hostActiveCounts(Host host) {
   final feed = fleet.feedFor(host);
   final t = SeatTally(host, [for (final r in feed.rigs) r], [for (final p in feed.projects) ...p.loose], wholeHost: true);
   final needs = t.needs + feed.coreAsks;
-  return (needs: needs, active: needs + t.working + t.shell);
+  return (needs: needs, active: needs + t.failed + t.working + t.shell);
 }
 
 /// How long an idle agent stays listed after it last did something: 10 minutes, for rig seats and agents outside a rig alike (the
@@ -67,23 +67,25 @@ class SeatTally {
     int n(SeatState s) => states.where((x) => x == s).length;
     needs = n(SeatState.needsYou) + asks.length;
     _agentNeeds = n(SeatState.needsYou);
+    failed = n(SeatState.failed);
     working = n(SeatState.working);
     // Waiting on a shell or monitor: running, not needing the person, but not mid-turn either.
     shell = n(SeatState.shell);
     idle = n(SeatState.idle);
   }
-  late final int needs, working, shell, idle, _agentNeeds;
+  late final int needs, failed, working, shell, idle, _agentNeeds;
 
   /// Agents up in any state.
   int get up => _agentNeeds + working + shell + idle;
 
   /// Per state, for [StatusTally] (zeros are hidden there).
   Map<Status, int> get counts =>
-      {Status.needsYou: needs, Status.working: working, Status.shell: shell, Status.idle: idle};
+      {Status.needsYou: needs, Status.failed: failed, Status.working: working, Status.shell: shell, Status.idle: idle};
 
   /// "2 need you · 3 working · 1 waiting on shell · 1 idle", zeros left out: what a screen reader hears.
   String words([String plain = '']) => [
         if (needs > 0) '$needs ${needs == 1 ? 'needs' : 'need'} you',
+        if (failed > 0) '$failed failed',
         if (working > 0) '$working working',
         if (shell > 0) '$shell waiting on shell',
         if (idle > 0) '$idle idle',
@@ -91,11 +93,12 @@ class SeatTally {
       ].join(' · ');
 }
 
-/// A rig's one shape: stopped, needs you (a waiting seat or an action item from it), working, only on shells, or idle.
+/// A rig's one shape: stopped, needs you (a waiting seat or an action item from it), failed, working, only on shells, or idle.
 Status rigStatus(RigWithSeats r, Host? host) {
   if (r.rig.status == 'stopped') return Status.stopped;
   final t = SeatTally(host, [r], const []);
   if (t.needs > 0) return Status.needsYou;
+  if (t.failed > 0) return Status.failed;
   if (t.working > 0) return Status.working;
   if (t.shell > 0) return Status.shell;
   return Status.idle;
@@ -105,7 +108,7 @@ Status rigStatus(RigWithSeats r, Host? host) {
 /// state's (needs you accent, working green, only on shells cyan); idle and stopped read muted (stopped's faint grey is under 3:1). With no [host] the daemon's action items
 /// are not counted (the Rigs home card, whose tally is its agents only).
 Color rigIconColor(Tokens k, RigWithSeats r, Host? host) {
-  if (r.rig.status != 'stopped' && r.seats.any((s) => s.launchFailed)) return k.removed;
+  if (r.rig.status != 'stopped' && r.seats.any((s) => s.launchFailed)) return k.removed; // even over needs you
   final status = rigStatus(r, host);
   return status == Status.needsYou || status == Status.working || status == Status.shell ? status.color(k) : k.muted;
 }
@@ -114,7 +117,7 @@ Color rigIconColor(Tokens k, RigWithSeats r, Host? host) {
 String rigCountWords(Host? host, RigWithSeats r) {
   final t = SeatTally(host, [r], const []);
   return t.words([
-    if (t.up == 0) 'no agents running',
+    if (t.up == 0 && t.failed == 0) 'no agents running',
     if (r.lastActivityAt case final at?) agoPhrase(at),
   ].join(' · '));
 }
@@ -141,7 +144,7 @@ class RigCountLine extends StatelessWidget {
       label: rigCountWords(host, rig),
       excludeSemantics: true,
       child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (t.up > 0)
+        if (t.up > 0 || t.failed > 0)
           StatusTally(t.counts)
         else
           Text('no agents running', style: TextStyle(fontSize: kSmall, color: k.muted)),

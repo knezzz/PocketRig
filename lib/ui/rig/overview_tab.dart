@@ -29,7 +29,7 @@ abstract final class OverviewTab {
     var running = 0, needs = 0, working = 0, idle = 0, shell = 0;
     for (final s in seats) {
       final st = s.state;
-      if (st != SeatState.stopped) running++;
+      if (st != SeatState.stopped && st != SeatState.failed) running++;
       switch (st) {
         case SeatState.needsYou:
           needs++;
@@ -39,7 +39,7 @@ abstract final class OverviewTab {
           idle++;
         case SeatState.shell:
           shell++;
-        case SeatState.stopped:
+        case SeatState.stopped || SeatState.failed:
           break;
       }
     }

@@ -471,7 +471,7 @@ class _TileState extends State<_Tile> {
                   theme: terminalTheme(k),
                   backgroundOpacity: 0,
                   textStyle: terminalStyle(size),
-                  padding: const EdgeInsets.fromLTRB(8, pad, pad, pad),
+                  padding: const EdgeInsets.fromLTRB(8, pad, 8, pad),
                   simulateScroll: false,
                   onTapUp: (d, cell) => openLinkOnModClick(_terminal, d, cell),
                   onKeyEvent: shiftEnterNewline(_input),

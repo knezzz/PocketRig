@@ -846,7 +846,7 @@ function docClient() {
   function ask(action, args) {
     return new Promise(function (ok, no) {
       var id = 'r' + (++seq);
-      wait[id] = { ok: ok, no: no, t: setTimeout(function () { if (wait[id]) { delete wait[id]; no('No answer from the host.'); } }, 45000) };
+      wait[id] = { ok: ok, no: no, t: setTimeout(function () { if (wait[id]) { delete wait[id]; no('No answer from the computer.'); } }, 45000) };
       B.postMessage(JSON.stringify({ id: id, action: action, args: args || {} }));
     });
   }
@@ -907,7 +907,7 @@ function docClient() {
     ask('pin', { key: key }).then(function () {
       [].slice.call(document.querySelectorAll('[data-pin]')).forEach(function (o) { if (o !== b && o.getAttribute('data-pin')) { o.disabled = false; o.textContent = 'Pin'; } });
       var row = b.closest('.row'), first = document.querySelector('.cb > .row, .cb > .grp, .cb > details.others');
-      if (key && row && first) { first.parentNode.insertBefore(row, first); b.textContent = 'Pinned'; say('Pinned to this rig. Pull down to refresh and load its checks.', row); }
+      if (key && row && first) { first.parentNode.insertBefore(row, first); b.textContent = 'Pinned'; say('Pinned to this team. Pull down to refresh and load its checks.', row); }
       else { b.textContent = key ? 'Pinned' : 'Unpinned'; say(key ? 'Pinned. Pull down to refresh.' : 'Unpinned. Pull down to refresh.', b.closest('.note') || b.closest('.row') || b); }
     }, function (err) { b.disabled = false; b.textContent = was; say(String(err), b.closest('.row') || b.closest('.note') || b, true); });
   }, true);
@@ -1749,7 +1749,7 @@ const vMeta = (m) => {
     const good = prs.length && prs.every((p) => p.check?.tone === 'ok');
     c.push(`<span${bad ? ' class="bad"' : ''}>${plural(nPr, 'PR')}${bad ? ` · ${bad} failing` : good ? ' ✓' : ''}</span>`);
   }
-  if ((m.branches?.items ?? []).some((b) => b.running)) c.push('<span class="rig">rig</span>');
+  if ((m.branches?.items ?? []).some((b) => b.running)) c.push('<span class="rig">team</span>');
   if (m.totals?.not_met) c.push(`<span class="bad">${m.totals.not_met} not met</span>`);
   if (m.totals?.unclaimed) c.push(`${m.totals.unclaimed} unclaimed`);
   if (m.acsNote) c.push('<span class="differs">differs</span>');
@@ -1842,7 +1842,7 @@ function projectView(models, ctx) {
 
 /** The rig and agent screens: the matched PRD open, then every other PRD to pin. */
 function rigView(model, ctx, pinCandidates = [], { pinned = false } = {}) {
-  let out = model ? cardOf(model, { open: true, legend: true }) : '<p class="note">No PRD matches this rig clearly. Pin one to show it here.</p>';
+  let out = model ? cardOf(model, { open: true, legend: true }) : '<p class="note">No PRD matches this team clearly. Pin one to show it here.</p>';
   if (pinCandidates.length) {
     out += `<details class="others"${model ? '' : ' open'}><summary class="sl"><span>${pinned ? 'Other PRDs' : 'Pin a PRD'} (${pinCandidates.length}) · tap to choose</span><span></span></summary>${pinCandidates.map((c) => `<div class="pick"><span class="title">${esc(c.title || c.key)}</span>${pinButton(c.key)}<span class="cap nb">Pin works in the app</span></div>`).join('')}</details>`;
   }
@@ -1905,7 +1905,7 @@ export function renderModel({ models, ctx, pinCandidates = [] }, { branch = '', 
   let out = `<div class="hd"><h1>Caliber${slug ? ` · <span class="mono">${esc(slug)}</span>` : ''}</h1><nav>${links.join('')}</nav></div>`;
   const data = {};
   if (focused(screen)) {
-    const who = rig ? `rig <span class="mono">${esc(rig)}</span>` : branch ? `branch <span class="mono">${esc(branch)}</span>` : 'this rig';
+    const who = rig ? `team <span class="mono">${esc(rig)}</span>` : branch ? `branch <span class="mono">${esc(branch)}</span>` : 'this team';
     const m = models[0] ?? null;
     if (m && ctx.match?.pinned) out += `<p class="note">Pinned to ${who}. ${pinButton('')}</p>`;
     else if (m && ctx.match?.fuzzy) out += `<p class="note">Best guess for ${who}, from the specs' text (${esc((ctx.match.hits ?? []).join(', '))}). Not it? Pin the right PRD below.</p>`;
@@ -2384,7 +2384,7 @@ Caliber project \`multipluscard\` (MultiPlusCard) holds this repo's specs (\`.ca
     eq(pinAct(env, { key: '' }), { key: null }); eq(load({ dir, branch: '', screen: 'rig', rig: 'team' }).match.pinned, undefined);
     const pinRefused = (e2, a) => { try { pinAct(e2, a); } catch (x) { return x.message; } return 'not refused'; };
     eq([pinRefused({ ...env, PR_SCREEN: 'project' }, { key: 'pop-ups' }), pinRefused(env, { key: 'nope' }), pinRefused(env, { key: '../x' }), pinRefused(env, { key: 3 })],
-      ['A PRD is pinned on a rig or an agent', 'No PRD nope here', 'No PRD given', 'No PRD given']);
+      ['A PRD is pinned on a team or an agent', 'No PRD nope here', 'No PRD given', 'No PRD given']);
     writeFileSync(PINS, 'not json'); eq(readPins(), {}); // a broken file is no pins
     // acVerdict: the first check with a real verdict wins, elsewhere only when none has one, a partial check is silent on unlisted ACs
     spec('five.md', `---\nkey: five\nkind: prd\ntitle: Five\nstatus: approved\nversion: 4\nresource: ${R}/five\n---\n${[1, 2, 3, 4, 5, 6].map((n) => `- **AC-${n}** Criterion ${n}.`).join('\n')}\n`);
@@ -2498,7 +2498,7 @@ async function pageFor(e) {
  * only. Saves it for this rig; the next draw of the tab shows it as the rig's PRD.
  */
 export function pinAct(e, args) {
-  if (e.PR_SCREEN !== 'rig' && e.PR_SCREEN !== 'agent') throw new CaliberSaid('A PRD is pinned on a rig or an agent');
+  if (e.PR_SCREEN !== 'rig' && e.PR_SCREEN !== 'agent') throw new CaliberSaid('A PRD is pinned on a team or an agent');
   const key = args?.key === '' || args?.key == null ? null : typeof args.key === 'string' && /^[\w.-]{1,100}$/.test(args.key) ? args.key : undefined;
   if (key === undefined) throw new CaliberSaid('No PRD given');
   const dir = e.PR_CWD || e.PR_PROJECT || process.cwd();

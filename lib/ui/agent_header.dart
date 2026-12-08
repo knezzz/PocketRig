@@ -150,7 +150,7 @@ class AgentHeader extends StatelessWidget {
                 if (showing != null && onSwitch != null)
                   Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: AgentViewSwitch(showing: showing!, views: views, onChanged: (_) => onSwitch!())),
+                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, onChanged: (_) => onSwitch!())),
                 if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
                 Padding(
                   padding: const EdgeInsets.only(right: 4),

@@ -60,12 +60,12 @@ void main() {
 
   testWidgets('chat screen: the switch is there for a Claude seat, and for one with no tmux session the Terminal side says why', (tester) async {
     await _pump(tester, ChatScreen(key: UniqueKey(), rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
-    expect(find.text('Switch to terminal'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Terminal'), findsOneWidget);
     expect(find.byTooltip('No tmux session'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
     await _pump(tester, ChatScreen(key: UniqueKey(), rigName: 'conveyor', seat: _seat('claude-code', session: false), asChat: true));
-    expect(find.text('Switch to terminal'), findsOneWidget, reason: 'not hidden');
+    expect(find.widgetWithText(OutlinedButton, 'Terminal'), findsOneWidget, reason: 'not hidden');
     expect(find.byTooltip('No tmux session'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('terminal screen: a Codex seat has the switch too, with Chat dimmed and the reason on it', (tester) async {
     await _pump(tester, TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'impl'))));
-    expect(find.text('Switch to chat'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsOneWidget);
     expect(find.byTooltip(noChat), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -81,7 +81,7 @@ void main() {
 
   testWidgets('terminal screen: a Claude seat can go to Chat (no reason on it)', (tester) async {
     await _pump(tester, TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'lead'))));
-    expect(find.text('Switch to chat'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsOneWidget);
     expect(find.byTooltip(noChat), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -94,7 +94,7 @@ void main() {
             key: UniqueKey(),
             rigName: 'conveyor',
             seat: seatFromFixture('r-conveyor', 'lead')));
-    expect(find.text('Switch to terminal'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Terminal'), findsOneWidget);
     expect(find.byTooltip('No tmux session'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

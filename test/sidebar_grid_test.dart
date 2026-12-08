@@ -95,7 +95,7 @@ void main() {
       expect(tester.getRect(find.byWidget(e.widget)).right - box.left, box.width - 22 - trailing, reason: 'the count ends at the number edge');
     }
     for (final e in find.descendant(of: drawer, matching: find.byIcon(Icons.chevron_right)).evaluate()) {
-      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, box.width - 22 - trailing / 2);
+      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, box.width - 22 - 8, reason: 'the glyph ends at the row\'s inset; its tap room is to its left');
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

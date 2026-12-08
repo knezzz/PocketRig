@@ -521,7 +521,8 @@ Color goneColor(Tokens k) => k.faint;
 
 /// The x that takes a greyed row out of its list.
 class RemoveX extends StatelessWidget {
-  const RemoveX({super.key, required this.tooltip, required this.onPressed, this.width = 32, this.height = 32});
+  const RemoveX({super.key, required this.tooltip, required this.onPressed, this.width = 32, this.height = 32, this.alignment = Alignment.center});
+  final Alignment alignment;
   final String tooltip;
   final VoidCallback? onPressed;
   final double width;
@@ -530,6 +531,7 @@ class RemoveX extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: IconButton(
           tooltip: tooltip,
+          alignment: alignment,
           padding: EdgeInsets.zero,
           constraints: BoxConstraints.tightFor(width: width, height: height),
           style: IconButton.styleFrom(minimumSize: Size(width, height), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -750,6 +752,10 @@ const navSlotW = 16.0, navIconGap = 9.0;
 /// centred in it (24 with a mouse, a finger's 44 otherwise). Counts and ages end at its left edge, so one x for all of them.
 double navTrailW() => navMouse() ? 24 : 44;
 
+/// Where a glyph sits in that column: centred with a mouse; for a finger at its right end, so the 44 of tap room is all to its
+/// left and the row ends at the same inset it starts with.
+Alignment navTrailAlign() => navMouse() ? Alignment.center : Alignment.centerRight;
+
 /// A row's content sits this far inside its selected fill, so the icon doesn't touch the fill's edge.
 const navFillInset = 6.0;
 
@@ -849,10 +855,12 @@ class NavRow extends StatelessWidget {
                           child: OverflowBox(
                             minHeight: 0,
                             maxHeight: h - 4,
-                            child: Center(
+                            child: Align(
+                              alignment: navTrailAlign(),
                               child: onMore != null
                                   ? IconButton(
                                       tooltip: 'Actions for $label',
+                                      alignment: navTrailAlign(),
                                       padding: EdgeInsets.zero,
                                       constraints: BoxConstraints.tightFor(width: navTrailW(), height: h - 4),
                                       style: IconButton.styleFrom(minimumSize: Size(navTrailW(), h - 4), tapTargetSize: MaterialTapTargetSize.shrinkWrap),

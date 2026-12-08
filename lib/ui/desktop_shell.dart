@@ -24,7 +24,7 @@ import 'project_actions.dart' show openShell, removeFolder, showProjectActions, 
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -855,6 +855,7 @@ class _HostSection extends StatelessWidget {
                 trailing: feed.error == null
                     ? IconButton(
                         tooltip: 'Actions for ${host.name}',
+                        alignment: navTrailAlign(),
                         visualDensity: VisualDensity.standard,
                         padding: EdgeInsets.zero,
                         constraints: BoxConstraints.tightFor(width: navTrailW(), height: _mouse() ? 24 : 44),
@@ -863,6 +864,7 @@ class _HostSection extends StatelessWidget {
                         icon: Icon(Icons.more_horiz, size: 16, color: k.muted))
                     : IconButton(
                         tooltip: 'Retry',
+                        alignment: navTrailAlign(),
                         visualDensity: VisualDensity.standard,
                         padding: EdgeInsets.zero,
                         constraints: BoxConstraints.tightFor(width: navTrailW(), height: _mouse() ? 24 : 44),
@@ -1455,6 +1457,7 @@ class _Row extends StatelessWidget {
     final labelGap = agentStatus != null ? _agentGap : navIconGap;
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
+    final trailW = _mouse() || view != null || onRemove != null ? navTrailW() : 28.0;
     // An agent's state, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
     final mark = kind == StatusKind.agent && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
     // The selected row keeps its ⋯ in the column, so its mark sits beside it.
@@ -1539,12 +1542,12 @@ class _Row extends StatelessWidget {
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
                       SizedBox(
-                          width: navTrailW(),
+                          width: trailW,
                           child: OverflowBox(
                             minHeight: 0,
                             maxHeight: tapH,
                             child: SizedBox(
-                              width: navTrailW(),
+                              width: trailW,
                               height: tapH,
                               child: view != null
                                   ? Semantics(
@@ -1557,7 +1560,8 @@ class _Row extends StatelessWidget {
                                         child: InkWell(
                                           borderRadius: BorderRadius.circular(kRadius),
                                           onTap: onFold,
-                                          child: Center(
+                                          child: Align(
+                                            alignment: navTrailAlign(),
                                             child: FoldChevron(view! != RigView.collapsed,
                                                 size: 16,
                                                 turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
@@ -1570,7 +1574,7 @@ class _Row extends StatelessWidget {
                                           opacity: hovered || selected || !_mouse() ? 1 : 0,
                                           child: IgnorePointer(
                                               ignoring: _mouse() && !(hovered || selected),
-                                              child: RemoveX(tooltip: 'Remove $label from the list', onPressed: onRemove, width: navTrailW(), height: tapH)))
+                                              child: RemoveX(tooltip: 'Remove $label from the list', onPressed: onRemove, width: navTrailW(), height: tapH, alignment: navTrailAlign())))
                                   : (onMore != null && moreButton && _mouse())
                                       ? Stack(alignment: Alignment.center, children: [
                                           if (markInColumn) Opacity(opacity: hovered ? 0 : 1, alwaysIncludeSemantics: true, child: mark),
@@ -1591,7 +1595,7 @@ class _Row extends StatelessWidget {
                                           ),
                                         )])
                                       : markInColumn
-                                          ? Center(child: mark)
+                                          ? Align(alignment: navTrailAlign(), child: mark)
                                           : null,
                             ),
                           ),
@@ -1604,7 +1608,7 @@ class _Row extends StatelessWidget {
                     SizedBox(
                       height: navSecondLineH,
                       child: Padding(
-                        padding: EdgeInsets.only(left: slot + labelGap, right: ctx == null ? navTrailW() : 0),
+                        padding: EdgeInsets.only(left: slot + labelGap, right: ctx == null ? trailW : 0),
                         child: Row(children: [
                           Expanded(
                             child: Row(children: [
@@ -1613,7 +1617,7 @@ class _Row extends StatelessWidget {
                               Flexible(child: Text(wtLine!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ]),
                           ),
-                          if (ctx != null) ExcludeSemantics(child: _ctxPercent(context, k, ctx!)),
+                          if (ctx != null) ExcludeSemantics(child: _ctxPercent(context, k, ctx!, trailW)),
                         ]),
                       ),
                     ),
@@ -1629,9 +1633,9 @@ class _Row extends StatelessWidget {
                             Expanded(child: ContextBar(c, height: 3, base: k.muted, label: false)),
                             const SizedBox(width: 6),
                             wtLine != null
-                                ? SizedBox(width: navTrailW())
+                                ? SizedBox(width: trailW)
                                 // The percent is centred on the bar's own height, under the row's ⋯.
-                                : SizedBox(width: navTrailW(), height: 3, child: OverflowBox(minHeight: 0, maxHeight: 14, child: _ctxPercent(context, k, c))),
+                                : SizedBox(width: trailW, height: 3, child: OverflowBox(minHeight: 0, maxHeight: 14, child: _ctxPercent(context, k, c, trailW))),
                           ]),
                         ),
                       ),
@@ -1647,10 +1651,12 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The context's percent in the one trailing column's width, centred under the row's ⋯, coloured by how full it is.
-Widget _ctxPercent(BuildContext context, Tokens k, double c) => SizedBox(
-      width: navTrailW(),
-      child: Center(
+/// The context's percent in the row's trailing column, under its mark, coloured by how full it is.
+Widget _ctxPercent(BuildContext context, Tokens k, double c, double width) => SizedBox(
+      width: width,
+      child: Align(
+        alignment: navTrailAlign(),
+        heightFactor: 1,
         child: Text('${c.round()}%',
             maxLines: 1,
             softWrap: false,

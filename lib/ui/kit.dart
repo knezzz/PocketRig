@@ -1250,7 +1250,7 @@ class AgentRow extends StatelessWidget {
   final Status status;
   final StatusKind kind;
 
-  /// The agent's runtime: its logo is the icon, in the state's colour.
+  /// The agent's runtime: its logo is the icon.
   final String? runtime;
   final bool needsYou;
 
@@ -1302,6 +1302,12 @@ class AgentRow extends StatelessWidget {
     final k = Tokens.of(context);
     final ctx = this.context;
     final ground = tint ?? k.surface;
+    final task = withoutStatusWord(status, this.task);
+    final mark = kind == StatusKind.shell || noIcon ? null : StatusShape(status, size: 14);
+    // With a mouse the right end is a 48 slot: the mark, and the ⋯ over it on hover.
+    final slot = navMouse() && (mark != null || onMore != null || moreSlot);
+    final said = openLabel ?? (mark == null || action != null ? null : [name, if (task != null) task].join(', '));
+    final spoken = said == null || mark == null || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
     // The age over the context bar and percent, at the right.
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
         ? null
@@ -1336,26 +1342,27 @@ class AgentRow extends StatelessWidget {
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
                 longPressHint: onMore == null ? null : (moreTooltip ?? 'more actions'),
-                openLabel: openLabel,
+                openLabel: spoken,
                 leading: noIcon
                     ? const SizedBox.square(dimension: 18)
                     : switch (kind) {
-                        StatusKind.agent => StatusIcon.agent(status, ground: ground, runtime: runtime),
+                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime),
                         StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
                         StatusKind.shell => StatusIcon.shell(status, ground: ground),
                       },
-                trailing: meter == null && expanded == null && action == null
+                trailing: meter == null && expanded == null && action == null && (mark == null || slot)
                     ? null
                     : Row(mainAxisSize: MainAxisSize.min, children: [
                         if (action != null) action!,
                         if (meter != null) meter,
+                        if (mark != null && !slot) Padding(padding: const EdgeInsets.only(left: 8), child: mark),
                         if (expanded != null) Padding(
                           padding: const EdgeInsets.only(left: 8, right: 4), // 12 + 4: the glyph ends 16 in, as a RowTile's
                           child: Icon(expanded! ? Icons.expand_less : Icons.expand_more, size: 18, color: k.muted),
                         ),
                       ]),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  // The name and the state's word, which survives a long name; then the age when it sits on this line.
+                  // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
                       child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -1370,27 +1377,32 @@ class AgentRow extends StatelessWidget {
                             style: TextStyle(fontSize: kText, color: k.ink),
                           ),
                         ),
-                        if (kind != StatusKind.shell && !noIcon && !(task?.startsWith(status.label) ?? false)) ...[const SizedBox(width: 8), StatusWord(status)],
                       ]),
                     ),
                     if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: 11, color: k.muted))],
                   ]),
                   if (task != null)
-                    Text(task!,
+                    Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : k.muted))),
                 ]),
               ),
             ),
-            if (onMore == null && moreSlot && navMouse()) const SizedBox(width: 48),
-            if (onMore != null && navMouse())
-              Opacity(
-                opacity: hovered ? 1 : 0,
-                child: IgnorePointer(
-                  ignoring: !hovered,
-                  child: IconButton(tooltip: moreTooltip ?? 'Details', onPressed: onMore, icon: const Icon(Icons.more_horiz, size: 20)),
-                ),
+            if (slot)
+              SizedBox(
+                width: 48,
+                child: Stack(alignment: Alignment.center, children: [
+                  if (mark != null) Opacity(opacity: hovered && onMore != null ? 0 : 1, alwaysIncludeSemantics: true, child: mark),
+                  if (onMore != null)
+                    Opacity(
+                      opacity: hovered ? 1 : 0,
+                      child: IgnorePointer(
+                        ignoring: !hovered,
+                        child: IconButton(tooltip: moreTooltip ?? 'Details', onPressed: onMore, icon: const Icon(Icons.more_horiz, size: 20)),
+                      ),
+                    ),
+                ]),
               ),
           ]),
         ),

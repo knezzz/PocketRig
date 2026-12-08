@@ -82,25 +82,26 @@ class _LooseRow extends StatelessWidget {
     final jobs = jobsOfLoose(host ?? AppScope.of(context).active, a);
     final subs = subagentsWaitingOf(host ?? AppScope.of(context).active, a);
     final k = Tokens.of(context);
+    final status = Status.of(looseState(host ?? AppScope.of(context).active, a));
     return RowTile(
       minHeight: 60,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      arrow: true,
-      openLabel:
-          '${a.name}, ${a.runtimeLabel}, not in a team${a.inTmux ? '' : ', read only'}, ${looseStatus(a, null, jobs, subs)}',
+      openLabel: '${a.name}, ${a.runtimeLabel}, not in a team${a.inTmux ? '' : ', read only'}, ${status.label}'
+          '${switch (withoutStatusWord(status, looseStatus(a, null, jobs, subs))) { final line? => ', $line', null => '' }}',
       onTap: () {
         if (host != null) useHost(context, host!);
         openLooseAgent(detailNavigator(context), a, rigs);
       },
-      leading: StatusIcon.agent(Status.of(looseState(host ?? AppScope.of(context).active, a)), runtime: a.runtime),
+      leading: StatusIcon.agent(runtime: a.runtime),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         // Not in tmux, so the app can't send it anything.
         if (!a.inTmux) ...[
           Tooltip(message: 'Read only: not in tmux', child: Icon(Icons.edit_off_outlined, size: 16, color: k.muted)),
           const SizedBox(width: 6),
         ],
-        if (a.waiting) ...[const Pill('1', tone: Tone.hot, semanticsLabel: '1 need you'), const SizedBox(width: 6)],
         Text(agoOrDash(a.lastActivityAt), style: mono(context)),
+        const SizedBox(width: 8),
+        StatusShape(status, size: 14),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -117,7 +118,7 @@ class _LooseRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
             [
-              looseStatus(a, null, jobs, subs),
+              if (withoutStatusWord(status, looseStatus(a, null, jobs, subs)) case final line?) line,
               if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
             ].join(' · '),
             style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),

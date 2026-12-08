@@ -14,7 +14,6 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/status_shape.dart';
 
 import 'desktop_test.dart' show pumpDesktop;
-import 'app_icon_finders.dart';
 import 'golden/fixtures.dart';
 
 /// One rule for a loose agent's state (looseState), on every screen that shows it.
@@ -76,7 +75,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
-      expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: agentIcon())).status, Status.shell);
+      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status, Status.shell);
       await _close(tester);
     });
 
@@ -101,7 +100,7 @@ void main() {
       await _settle(tester);
       await openDrawer(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(InkWell)).first;
-      expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: agentIcon())).status,
+      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status,
           Status.shell);
       await _close(tester);
     });
@@ -115,7 +114,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
-      expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: agentIcon())).status, Status.idle);
+      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status, Status.idle);
       await _close(tester);
     });
 

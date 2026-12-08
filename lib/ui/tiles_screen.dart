@@ -574,7 +574,7 @@ class _TileState extends State<_Tile> {
           padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
           child: Row(children: [
             // The runtime's logo in the state colour: the mark every agent row has.
-            SizedBox.square(dimension: 16, child: FittedBox(child: StatusIcon.agent(state, runtime: seat.runtime, compact: true))),
+            SizedBox.square(dimension: 16, child: FittedBox(child: StatusIcon.agent(runtime: seat.runtime, compact: true))),
             const SizedBox(width: 8),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: nameRoom),
@@ -583,6 +583,8 @@ class _TileState extends State<_Tile> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.wait : k.ink)),
             ),
+            const SizedBox(width: 6),
+            StatusShape(state, size: 12),
             const SizedBox(width: 8),
             // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
             // Flexible split the space in two and left the rig's unused half as a gap before the right group.

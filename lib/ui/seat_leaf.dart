@@ -6,6 +6,7 @@ import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
+import 'rig/seats_tab.dart' show askLine;
 import 'theme.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'status_shape.dart';
@@ -14,7 +15,7 @@ import 'usage_strip.dart' show contextColor, contextWeight;
 
 export 'project_tally.dart' show RigCountLine, SeatTally, rigCountWords;
 
-/// The look of an agent row: its status shape, name and runtime, and what it's doing. Filled and marked
+/// The look of an agent row: its runtime's logo, name, what it's doing, and its status mark at the right. Filled and marked
 /// "read only" when you can only watch (no tmux to type into).
 /// Left padding of a rig agent's row inside its seat list (see the seat list's own inset).
 const double _seatIndent = 34;
@@ -75,14 +76,14 @@ class _Leaf extends StatelessWidget {
     final row = RowTile(
       minHeight: 44,
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
-      padding: EdgeInsets.fromLTRB(flat ? 14 : _seatIndent, 6, 19, 6),
-      leading: StatusIcon.agent(status, runtime: runtime),
+      padding: EdgeInsets.fromLTRB(flat ? 14 : _seatIndent, 6, 16, 6),
+      leading: StatusIcon.agent(runtime: runtime),
       openLabel:
-          '$title${rigName == null ? '' : ', team $rigName'}${tag == null ? '' : ', $tag'}, $meta${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
+          '$title${rigName == null ? '' : ', team $rigName'}${tag == null ? '' : ', $tag'}, ${status.label}${meta.isEmpty ? '' : ', $meta'}${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
       onTap: onTap,
-      arrow: !readOnly,
-      trailing: readOnly
-          ? Container(
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (readOnly) ...[
+          Container(
               height: 22,
               padding: const EdgeInsets.symmetric(horizontal: 7),
               decoration: BoxDecoration(
@@ -92,10 +93,13 @@ class _Leaf extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.visibility_outlined, size: 12, color: k.muted),
                 const SizedBox(width: 4),
-                Text('read only', style: TextStyle(fontSize: 11, color: k.muted)),
+                Text('read only', style: TextStyle(fontSize: kSmall, color: k.muted)),
               ]),
-            )
-          : null,
+            ),
+          const SizedBox(width: 8),
+        ],
+        StatusShape(status, size: 14),
+      ]),
       child: SizedBox(
         width: double.infinity,
         child: Stack(clipBehavior: Clip.none, children: [
@@ -140,28 +144,16 @@ class _Leaf extends StatelessWidget {
                   child: Text(tag!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted)),
                 ),
             ]),
-            if (said != null)
+            if (said != null || meta.isNotEmpty || rigName != null)
               Text.rich(
                   TextSpan(children: [
-                    // The state stays in front, so it survives the line being cut.
-                    TextSpan(text: '${status.label} · ', style: TextStyle(color: status.textColor(k))),
-                    TextSpan(text: said),
+                    TextSpan(text: said ?? meta),
+                    // The rig, at the end of the line, where a loose agent's line says 'read only' or its runtime.
+                    if (rigName case final r? when said == null) TextSpan(text: meta.isEmpty ? r : ' · $r'),
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: kSmall, color: k.muted))
-            else
-            Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: meta),
-                  // The rig, at the end of the line in muted grey, where a loose agent's line says 'read only' or its runtime.
-                  if (rigName case final r?) TextSpan(text: ' · $r', style: TextStyle(color: k.muted)),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: kSmall,
-                    color: status.textColor(k))),
+                  style: TextStyle(fontSize: kSmall, color: k.muted)),
           ]),
           // The graph node's bar, in the row's bottom padding so the row keeps its height.
           if (ctx != null && !rightBar)
@@ -225,15 +217,15 @@ class SeatLeaf extends StatelessWidget {
     final s = seat;
     final what = usageLimitLine(s) ??
         switch (s.state) {
-          SeatState.needsYou => 'Needs you',
+          SeatState.needsYou => askLine(s), // what it wants: the triangle already says it waits
           SeatState.working => 'Working',
           SeatState.shell => s.jobsLine,
           SeatState.idle => 'Idle',
           SeatState.stopped => 'Stopped',
         };
-    final state = [what, if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt)].join(' · ');
     final meta = [
-      state,
+      if (withoutStatusWord(Status.of(s.state), what) case final w?) w,
+      if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt),
       if (subagentsOn(host, s) case final subs?) subs,
       if (s.shortModel != null) s.shortModel!,
     ].join(' · ');

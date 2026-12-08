@@ -392,7 +392,8 @@ class _AppShellState extends State<AppShell> {
     );
     final panel = NavigatorPopHandler(
       onPopWithResult: (_) => _detail.currentState?.maybePop(),
-      child: Navigator(
+      // Its own node: the route barrier inside would otherwise hide the sidebar from screen readers.
+      child: Semantics(container: true, child: Navigator(
         key: _detail,
         // A pick closes the drawer, whichever way it got there.
         observers: [_DrawerCloser(() => _scaffold.currentState?.closeDrawer()), _history, _ux],
@@ -404,7 +405,7 @@ class _AppShellState extends State<AppShell> {
                 : AppShell.debugStartOnInbox
                     ? const RecentScreen()
                     : const RigsHome()),
-      ),
+      )),
     );
     return DetailPane(
       nav: _detail,
@@ -1096,7 +1097,7 @@ class _WtGroup {
 }
 
 StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime) => switch (kind) {
-      StatusKind.agent => StatusIcon.agent(status, compact: true, ground: ground, runtime: runtime),
+      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime),
       StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
       StatusKind.shell => StatusIcon.shell(status, ground: ground),
     };
@@ -1473,13 +1474,23 @@ class _Row extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
-    final said = [if (words.isNotEmpty) words, if (count > 0) '$count need you'].join(', ');
+    // An agent's state is spoken with the row; its mark at the right shows it.
+    final state = kind == StatusKind.agent && !noIcon ? agentStatus?.label : null;
+    final said = [
+      if (state != null && !words.toLowerCase().contains(state.toLowerCase())) state,
+      if (words.isNotEmpty) words,
+      if (count > 0) '$count need you',
+    ].join(', ');
     final onTap = this.onTap;
     final rowH = _rowHeight(compact: compact);
     final twoLines = !compact && (ctx != null || wtLine != null);
     final labelGap = agentStatus != null ? _agentGap : navIconGap;
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
+    // An agent's state, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
+    final mark = kind == StatusKind.agent && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
+    // The selected row keeps its ⋯ in the column, so its mark sits beside it.
+    final markInColumn = mark != null && !compact && view == null && onRemove == null && !(selected && onMore != null && moreButton && _mouse());
     final row = Semantics(
       selected: selected,
       button: onTap != null,
@@ -1548,10 +1559,9 @@ class _Row extends StatelessWidget {
                         ExcludeSemantics(
                           child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
                         ),
-                      if (agentStatus case final st? when kind == StatusKind.agent && !noIcon && line.maxWidth >= 180)
-                        ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: StatusWord(st, size: 11))),
+                      if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
-                      if (ago case final a? when kind != StatusKind.agent || noIcon || line.maxWidth >= 240 || line.maxWidth < 180)
+                      if (ago case final a?)
                         ExcludeSemantics(
                           // A column of its own (right-aligned), so the age never runs into what sits beside it.
                           child: Padding(
@@ -1595,7 +1605,9 @@ class _Row extends StatelessWidget {
                                               ignoring: _mouse() && !(hovered || selected),
                                               child: RemoveX(tooltip: 'Remove $label from the list', onPressed: onRemove, width: navTrailW(), height: tapH)))
                                   : (onMore != null && moreButton && _mouse())
-                                      ? Opacity(
+                                      ? Stack(alignment: Alignment.center, children: [
+                                          if (markInColumn) Opacity(opacity: hovered ? 0 : 1, alwaysIncludeSemantics: true, child: mark),
+                                          Opacity(
                                           opacity: hovered || selected ? 1 : 0,
                                           child: IgnorePointer(
                                             ignoring: !(hovered || selected),
@@ -1610,8 +1622,10 @@ class _Row extends StatelessWidget {
                                               ),
                                             ),
                                           ),
-                                        )
-                                      : null,
+                                        )])
+                                      : markInColumn
+                                          ? Center(child: mark)
+                                          : null,
                             ),
                           ),
                         ),

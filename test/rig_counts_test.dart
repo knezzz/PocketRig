@@ -27,7 +27,7 @@ void main() {
       for (final c in tester.widgetList<StatusCount>(find.descendant(of: row, matching: find.byType(StatusCount))))
         (c.status, c.count),
     ];
-    return '${badge.name}: ${counts.map((c) => '${c.$1.name} ${c.$2}').join(', ')}';
+    return '${badge!.name}: ${counts.map((c) => '${c.$1.name} ${c.$2}').join(', ')}';
   }
 
   testWidgets('a rig shows the same counts and badge on its project and its worktree', (tester) async {

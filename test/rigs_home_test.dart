@@ -9,6 +9,7 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
+import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 
 import 'app_icon_finders.dart';
@@ -117,8 +118,8 @@ void main() {
       expect(tester.getSize(find.byWidget(e.widget)).width, 56);
     }
     expect(find.descendant(of: home, matching: find.text('62%')), findsOneWidget);
-    // A waiting agent says NEEDS YOU in the accent, with what it said under its name.
-    expect(find.descendant(of: home, matching: find.textContaining('Needs you', findRichText: true)), findsWidgets);
+    // A waiting agent has the triangle, with what it said under its name.
+    expect(find.descendant(of: home, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou)), findsWidgets);
     expect(find.descendant(of: home, matching: find.text('I would like to push this to main.')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

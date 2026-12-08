@@ -182,9 +182,9 @@ class SeatNode extends StatelessWidget {
       child:
           Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          // An agent: its runtime's logo in the state colour, as on every row; anything else keeps the state shape.
+          // An agent: its runtime's logo, with the state at the right as on every row; anything else keeps the state shape here.
           if (agent)
-            StatusIcon.agent(shape, runtime: seat!.runtime, compact: true)
+            StatusIcon.agent(runtime: seat!.runtime, compact: true)
           else
             StatusShape(shape, size: 10, semantics: false),
           SizedBox(width: agent ? 6 : 8),
@@ -201,6 +201,7 @@ class SeatNode extends StatelessWidget {
               style: const TextStyle(height: 1.25),
             ),
           ),
+          if (agent) ...[const SizedBox(width: 6), StatusShape(shape, size: 12, semantics: false)],
         ]),
         if (line != null)
           text(
@@ -495,7 +496,7 @@ class GraphLegend extends StatelessWidget {
           Text(label, style: style),
         ]);
     // The legend shows what a node shows: the agent's logo in each state's colour.
-    Widget state(Status s) => item(StatusIcon.agent(s, runtime: 'claude-code', compact: true), s.label);
+    Widget state(Status s) => item(StatusShape(s, size: 12, semantics: false), s.label);
     final variants = edgeVariants(kinds);
     return Wrap(spacing: 12, runSpacing: 6, children: [
       for (final s in const [Status.needsYou, Status.working, Status.idle, Status.stopped]) state(s),

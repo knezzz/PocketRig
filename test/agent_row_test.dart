@@ -44,7 +44,10 @@ void main() {
     await tester.tap(find.text('asks to run git push'));
     await tester.longPress(find.text('asks to run git push'));
     expect((tapped, more), (1, 1), reason: 'a long press opens its list');
-    expect(find.text('Needs you'), findsOneWidget, reason: 'the word beside the name');
+    expect(find.text('Needs you'), findsNothing, reason: 'no word: the mark at the right says it');
+    final mark = find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou);
+    expect(tester.getCenter(mark).dx, greaterThan(tester.getTopRight(find.text('62%')).dx), reason: 'at the right end');
+    expect(find.byTooltip('Needs you'), findsOneWidget);
   });
 
   testWidgets('an AgentRow that opens in place shows a chevron, up when open', (tester) async {

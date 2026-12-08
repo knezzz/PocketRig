@@ -68,9 +68,9 @@ void main() {
       (tester) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, seat('impl', 'codex', activity: 'working'));
-    expect(find.byType(StatusShape), findsOneWidget, reason: 'the icon is the state mark');
-    final icon = tester.widget<StatusIcon>(find.byType(StatusIcon));
-    expect((icon.status, icon.runtime), (Status.working, 'codex'));
+    expect(find.byType(StatusShape), findsOneWidget, reason: 'one state mark');
+    expect(tester.widget<StatusShape>(find.byType(StatusShape)).status, Status.working);
+    expect(tester.widget<StatusIcon>(find.byType(StatusIcon)).runtime, 'codex');
     expect(find.text('impl  codex', findRichText: true), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('impl, Codex')), findsOneWidget);
     expect(find.text('Working'), findsOneWidget);
@@ -179,9 +179,7 @@ void main() {
       theme: buildTheme(Tokens.light, Brightness.light),
       home: const Scaffold(body: GraphLegend()),
     ));
-    final icons = tester.widgetList<StatusIcon>(find.byType(StatusIcon)).toList();
-    expect([for (final i in icons) i.status], [Status.needsYou, Status.working, Status.idle, Status.stopped]);
-    expect(icons.every((i) => i.runtime == 'claude-code'), isTrue);
-    expect(find.byType(StatusShape), findsNWidgets(4));
+    final marks = tester.widgetList<StatusShape>(find.byType(StatusShape)).toList();
+    expect([for (final m in marks) m.status], [Status.needsYou, Status.working, Status.idle, Status.stopped]);
   });
 }

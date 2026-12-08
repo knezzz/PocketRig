@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
-import 'kit.dart' show RuntimeGlyph;
 import 'agent_view_switch.dart';
 import 'progress_bar.dart';
 import 'status_shape.dart';
@@ -63,8 +62,8 @@ class AgentHeader extends StatelessWidget {
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     // Under another header (no Back of its own: the rig's bar), it sits right against it.
     final topGap = showBack && MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
-    // The same state mark as every agent row; the runtime is said in words beside the name.
-    final mark = s == null ? null : StatusIcon.agent(Status.of(s.state), runtime: s.runtime);
+    // The runtime's logo, as on every agent row; the state's mark follows the name.
+    final mark = s == null ? null : StatusIcon.agent(runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
     final limit = s == null ? null : usageLimitLine(s);
     final sub = limit == null
@@ -89,18 +88,14 @@ class AgentHeader extends StatelessWidget {
                 child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
-    final name = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
-    final status = s == null ? null : Status.of(s.state);
-    final says = s == null || !s.isAgent
-        ? null
-        : Text.rich(
-            TextSpan(children: [
-              TextSpan(text: status!.label, style: TextStyle(color: status.textColor(k))),
-              TextSpan(text: ' · ${RuntimeGlyph.label(s.runtime)}'),
-            ]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: kSmall, color: k.muted));
+    final heading = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final name = s == null || !s.isAgent
+        ? heading
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: heading),
+            const SizedBox(width: 8),
+            StatusShape(Status.of(s.state), size: 14),
+          ]);
     return Material(
       color: k.ground,
       child: Stack(children: [
@@ -128,12 +123,11 @@ class AgentHeader extends StatelessWidget {
                         ? Row(children: [
                             Flexible(flex: 0, child: name),
                             const SizedBox(width: 12),
-                            Expanded(child: says == null ? sub : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [says, sub])),
+                            Expanded(child: sub),
                             if (chip != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: chip)],
                           ])
                         : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                             name,
-                            if (says != null) says,
                             sub,
                           ]),
                   ),

@@ -20,7 +20,7 @@ void main() {
         body: AgentRow(name: 'impl', status: Status.working, onTap: () {}, onMore: () {}, moreTooltip: 'impl details', openLabel: 'impl'),
       ),
     ));
-    final node = tester.getSemantics(find.bySemanticsLabel('impl'));
+    final node = tester.getSemantics(find.bySemanticsLabel('impl, Working'));
     expect(node.hintOverrides?.onLongPressHint, 'impl details', reason: 'the long press has a name');
     handle.dispose();
   });

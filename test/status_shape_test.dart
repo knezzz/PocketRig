@@ -29,28 +29,58 @@ Future<RenderObject> _paint(WidgetTester tester, Status s) async {
 void main() {
   group('each status has its own mark', () {
     const k = Tokens.light;
-    testWidgets('needs you is an amber dot', (tester) async {
-      final r = await _paint(tester, Status.needsYou);
-      expect(r, paints..circle(color: k.waitDot, style: PaintingStyle.fill));
-      expect(r, paintsExactlyCountTimes(#drawCircle, 1));
-    });
-
-    testWidgets('working (and waiting on a shell) is a green ring with a centre dot, drawn whole', (tester) async {
-      for (final s in [Status.working, Status.shell]) {
-        final r = await _paint(tester, s);
-        expect(r, paints..circle(color: k.added, style: PaintingStyle.stroke)..circle(color: k.added, style: PaintingStyle.fill));
-        expect(r, paintsExactlyCountTimes(#drawArc, 0), reason: 'an arc\'s seam read as a C');
+    testWidgets('needs you is an amber triangle, working (and waiting on a shell) a green three-quarter ring', (tester) async {
+      final needs = await _paint(tester, Status.needsYou);
+      expect(needs, paints..path(color: k.waitDot));
+      expect(needs, paintsExactlyCountTimes(#drawCircle, 0));
+      for (final st in [Status.working, Status.shell]) {
+        final r = await _paint(tester, st);
+        expect(r, paints..arc(color: st.color(k), style: PaintingStyle.stroke, sweepAngle: 1.5 * math.pi));
       }
     });
 
-    testWidgets('idle is a grey ring, stopped a grey dash, failed a red dot with a bar', (tester) async {
+    testWidgets('idle is a grey dot, stopped a grey square, failed a red disc with a cross, unreachable a slashed circle', (tester) async {
       final idle = await _paint(tester, Status.idle);
-      expect(idle, paints..circle(color: k.muted, style: PaintingStyle.stroke));
+      expect(idle, paints..circle(color: k.muted, style: PaintingStyle.fill));
       expect(idle, paintsExactlyCountTimes(#drawCircle, 1));
       final stopped = await _paint(tester, Status.stopped);
-      expect(stopped, paints..rect(color: k.muted));
+      expect(stopped, paints..rrect(color: k.muted));
       expect(stopped, paintsExactlyCountTimes(#drawCircle, 0));
-      expect(await _paint(tester, Status.failed), paints..circle(color: k.removed)..rect());
+      expect(await _paint(tester, Status.failed), paints..circle(color: k.removed)..line()..line());
+      final gone = await _paint(tester, Status.unreachable);
+      expect(gone, paints..circle(color: k.muted, style: PaintingStyle.stroke)..line(color: k.muted));
+      expect(gone, paintsExactlyCountTimes(#drawLine, 1));
+    });
+
+    testWidgets('the spinner is still with reduce motion and in the background, and turns otherwise', (tester) async {
+      animateStatusSpinners = true;
+      addTearDown(() {
+        animateStatusSpinners = false;
+        windowActive.value = true;
+      });
+      Future<int> tickers({required bool still}) async {
+        await tester.pumpWidget(MaterialApp(
+            builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
+            home: const Center(child: StatusShape(Status.working, size: 12))));
+        await tester.pump();
+        return tester.binding.transientCallbackCount;
+      }
+
+      expect(await tickers(still: true), 0, reason: 'reduce motion');
+      expect(tester.renderObject(find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint))),
+          paints..arc(sweepAngle: 1.5 * math.pi), reason: 'a still three-quarter ring');
+      expect(await tickers(still: false), 1);
+      windowActive.value = false;
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0, reason: 'in the background');
+    });
+
+    testWidgets('the mark is read out and shown on hover as its word', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(const MaterialApp(home: Center(child: StatusShape(Status.unreachable))));
+      expect(find.bySemanticsLabel('Unreachable'), findsOneWidget);
+      expect(find.byTooltip('Unreachable'), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('the word is in the state colour', (tester) async {
@@ -86,27 +116,30 @@ void main() {
     expect(Status.stopped.textColor(k), k.muted, reason: 'not the mark\'s faint');
   });
 
-  testWidgets('the rig and agent icons differ and carry one labelled status badge', (tester) async {
+  testWidgets('the rig icon carries a labelled status badge; the agent icon is the runtime logo alone', (tester) async {
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(const MaterialApp(
-      home: Column(children: [StatusIcon.rig(Status.working), StatusIcon.agent(Status.needsYou)]),
+      home: Column(children: [StatusIcon.rig(Status.working), StatusIcon.agent(runtime: 'codex')]),
     ));
     expect(appIcon(AppIconKind.rig), findsOneWidget);
     expect(appIcon(AppIconKind.agent), findsNothing);
-    expect(find.bySemanticsLabel('Working'), findsOneWidget);
-    expect(find.bySemanticsLabel('Agent, Needs you'), findsOneWidget, reason: 'an agent\'s icon is its state mark');
+    expect(find.bySemanticsLabel('Codex'), findsOneWidget);
+    expect(find.byTooltip('Codex'), findsOneWidget);
+    expect(find.descendant(of: find.byType(StatusIcon).last, matching: find.byType(StatusShape)), findsNothing);
     expect(tester.getSize(find.byType(StatusIcon).first), const Size(28, 28));
     // The badge is at the icon's top right, not level with a tally under the title.
     final box = tester.getRect(find.byType(StatusIcon).first);
     final badge = tester.getCenter(find.descendant(of: find.byType(StatusIcon).first, matching: find.byType(StatusShape)));
     expect(badge.dx, greaterThan(box.center.dx));
     expect(badge.dy, lessThan(box.center.dy));
+    handle.dispose();
   });
 
   testWidgets('a subagent takes its state colour (grey when idle) and a shell is blue, both 17dp; the subagent has a state dot, the shell none: its blue icon is enough',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Column(children: [
-        StatusIcon.agent(Status.working, compact: true),
+        StatusIcon.agent(compact: true),
         StatusIcon.subagent(Status.working),
         StatusIcon.subagent(Status.idle),
         StatusIcon.shell(Status.working),
@@ -119,11 +152,11 @@ void main() {
     final shell = tester.widget<AppIcon>(appIcon(AppIconKind.shell));
     expect(shell.color, k.terminal);
     expect([subs[0].size, shell.size], [17, 17]);
-    expect(find.byType(StatusShape), findsNWidgets(3), reason: 'the agent\'s mark and the subagents\' dots; a shell has none');
+    expect(find.byType(StatusShape), findsNWidgets(2), reason: 'the subagents\' dots; an agent\'s state is on its row, a shell has none');
     expect(find.descendant(of: find.byType(StatusIcon).last, matching: find.byType(StatusShape)), findsNothing, reason: 'a shell row has no green (or any) dot');
   });
 
-  test('the shell icon reads on every ground the rows sit on: at least 3:1', () {
+  test('the shell icon and every status mark read on every ground the rows sit on: at least 3:1', () {
     double lum(Color c) {
       double f(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
       return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
@@ -135,8 +168,11 @@ void main() {
     }
 
     for (final k in [Tokens.light, Tokens.dark]) {
-      for (final ground in [k.ground, k.headerFill, k.surface]) {
+      for (final ground in [k.ground, k.headerFill, k.surface, k.selected]) {
         expect(ratio(k.terminal, ground), greaterThanOrEqualTo(3));
+        for (final st in Status.values) {
+          expect(ratio(st.color(k), ground), greaterThanOrEqualTo(3), reason: '$st on $ground');
+        }
       }
     }
   });

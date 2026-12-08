@@ -547,7 +547,7 @@ class _HostEditorState extends State<HostEditor> {
           ? (Status.idle, 'Checking…')
           : (Status.idle, widget.host == null ? 'Not saved yet · not checked' : 'Not checked yet');
     }
-    if (_online == false) return (Status.failed, 'Offline · the daemon doesn\'t answer');
+    if (_online == false) return (Status.unreachable, 'Offline · the daemon doesn\'t answer');
     if (_viaSsh) return (Status.degraded, 'Online via SSH · daemon isn\'t on the tailnet');
     final live = widget.host != null && AppScope.clientFor(widget.host!).live.connected.value;
     return (

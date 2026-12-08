@@ -51,8 +51,8 @@ void main() {
     ));
     expect(find.text('Didn\'t start: codex: command not found'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Didn\'t start: codex: command not found')).style!.color, Tokens.light.removed);
-    final icons = tester.widgetList<StatusIcon>(find.byType(StatusIcon)).toList();
-    expect([for (final i in icons) i.status], [Status.failed, Status.idle], reason: 'the failed seat\'s icon is red');
+    final marks = tester.widgetList<StatusShape>(find.byType(StatusShape)).toList();
+    expect([for (final m in marks) m.status], [Status.failed, Status.idle], reason: 'the failed seat\'s mark is the red one');
     expect(find.byType(ContextBar), findsNothing, reason: 'it never started: no context bar (the healthy seat has no reading either)');
     expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Retry'));

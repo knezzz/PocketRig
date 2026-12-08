@@ -13,8 +13,9 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('sidebar: an agent row has its state mark, no rig badge (the tree nests it), a row keeps 32dp',
+  testWidgets('sidebar: an agent row has its logo and a state mark at the right, no rig badge (the tree nests it), a row keeps 32dp',
       (tester) async {
+    final handle = tester.ensureSemantics();
     final store = await installFakes();
     showLoose = true;
     await pumpDesktop(tester, store);
@@ -28,17 +29,22 @@ void main() {
     for (final name in ['impl', 'scratch']) {
       final icon = iconIn(name);
       expect(icon, findsOneWidget, reason: name);
-      expect(find.descendant(of: icon, matching: find.byType(StatusShape)), findsOneWidget, reason: name);
       expect(find.descendant(of: icon, matching: appIcon(AppIconKind.rig)), findsNothing, reason: name);
       final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(InkWell)).first;
+      final mark = find.descendant(of: row, matching: find.byType(StatusShape));
+      expect(mark, findsOneWidget, reason: name);
+      expect(tester.getRect(mark).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text(name))).right), reason: '$name: at the right');
+      final word = tester.widget<StatusShape>(mark).status.label;
+      expect(find.bySemanticsLabel(RegExp('$name[\\s\\S]*$word|$word[\\s\\S]*$name')), findsWidgets, reason: '$name: one node says the name and the state');
       // A row with a context bar under its name is taller by the bar's line; one without stays 32.
       if (name == 'scratch') expect(tester.getSize(row).height, 32, reason: 'row height unchanged');
     }
+    handle.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('sidebar icon: an 18dp slot with the state mark; a subagent is the same row, '
+  testWidgets('sidebar icon: an 18dp slot with the logo; a subagent is the same row, '
       'one indent in, with its own icon in its state colour and a state dot', (tester) async {
     final store = await installFakes();
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
@@ -53,7 +59,7 @@ void main() {
     final lead = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('lead')).first, matching: find.byType(InkWell)).first;
     final icon = find.descendant(of: lead, matching: find.byType(StatusIcon));
     expect(tester.getSize(icon), const Size(18, 18));
-    expect(tester.widget<StatusShape>(find.descendant(of: icon, matching: find.byType(StatusShape))).status, Status.needsYou,
+    expect(tester.widget<StatusShape>(find.descendant(of: lead, matching: find.byType(StatusShape))).status, Status.needsYou,
         reason: 'lead waits on you');
 
     final sub = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('Write the parser')), matching: find.byType(InkWell)).first;

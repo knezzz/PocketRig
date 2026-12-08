@@ -30,10 +30,11 @@ void main() {
       expect(find.byType(AgentHeader), findsOneWidget, reason: '${screen.runtimeType}');
       final header = find.byType(AgentHeader);
       expect(find.descendant(of: header, matching: find.text('lead')), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the agent icon: its state mark');
-      expect(find.descendant(of: find.byType(StatusIcon), matching: find.byType(StatusShape)), findsOneWidget);
-      expect(find.descendant(of: header, matching: find.text('${Status.of(seat.state).label} · Claude Code', findRichText: true)), findsOneWidget,
-          reason: 'the state and the runtime in words');
+      expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the runtime logo');
+      expect(find.descendant(of: header, matching: find.byTooltip('Claude Code')), findsOneWidget);
+      final mark = find.descendant(of: header, matching: find.byType(StatusShape)).first; // the name row comes first
+      expect(tester.widget<StatusShape>(mark).status, Status.of(seat.state));
+      expect(tester.getCenter(mark).dx, greaterThan(tester.getTopRight(find.descendant(of: header, matching: find.text('lead'))).dx), reason: 'after the name');
       // One button: the other view's name.
       expect(find.descendant(of: header, matching: find.widgetWithText(OutlinedButton, screen is ChatScreen ? 'Terminal' : 'Chat')), findsOneWidget);
       if (seat.contextUsedPercent != null) {

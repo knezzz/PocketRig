@@ -112,8 +112,8 @@ void main() {
   testWidgets('a rig that only an action item asks about (q9 on implementation-pair) reads the same on every surface',
       (tester) async {
     final store = await installFakes();
-    Finder rigRow() => find.ancestor(of: find.text('implementation-pair'), matching: find.byType(RowTile)).first;
-    Status icon() => tester.widget<StatusIcon>(find.descendant(of: rigRow(), matching: find.byType(StatusIcon))).status;
+    Finder rigRow() => find.ancestor(of: find.byWidgetPredicate((w) => w is Text && w.data == 'implementation-pair'), matching: find.byType(RowTile)).first;
+    Status icon() => tester.widget<StatusIcon>(find.descendant(of: rigRow(), matching: find.byType(StatusIcon))).status!;
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));

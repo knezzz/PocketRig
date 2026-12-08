@@ -547,12 +547,11 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             final subs = subagentsWaitingOf(host, a);
             return RowTile(
               minHeight: 56,
-              padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+              padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
               // In the flat Agents list it has no fold slot, so its robot is at the rig agents' x.
               reserveFold: !withWorktree,
-              // In the flat Agents list it has the chevron the other agent rows have, so the worktree tags line up.
-              arrow: withWorktree,
-              leading: StatusIcon.agent(Status.of(looseState(host, a)), runtime: a.runtime),
+              leading: StatusIcon.agent(runtime: a.runtime),
+              trailing: StatusShape(Status.of(looseState(host, a)), size: 14),
               onTap: () => _openLoose(a, feed),
               onLongPress: () => showLooseActions(context, a,
                   onChat: () => _openLoose(a, feed),
@@ -580,7 +579,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 Text(
                   [
                     a.runtimeLabel,
-                    looseStatus(a, null, jobs, subs),
+                    if (withoutStatusWord(Status.of(looseState(host, a)), looseStatus(a, null, jobs, subs)) case final line?) line,
                     if (!a.inTmux) 'read only',
                   ].join(' · '),
                   maxLines: 1,

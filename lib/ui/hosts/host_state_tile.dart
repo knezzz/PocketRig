@@ -171,7 +171,7 @@ class _HostStateTileState extends State<HostStateTile> {
       HostReach.checking => Status.idle,
       HostReach.direct => Status.working,
       HostReach.viaSsh => Status.degraded,
-      HostReach.offline => Status.failed,
+      HostReach.offline => Status.unreachable,
     };
     final line = _line;
     final off = !h.enabled;

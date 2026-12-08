@@ -305,8 +305,8 @@ class HostUsageBars extends StatelessWidget {
       );
 }
 
-/// A host's Claude usage as one compact line, '5h ▮▮▮ 71%  wk ▮▮ 34%': each bar in the pace colour with a tick at the pace, on a
-/// hairline track, the resets in a tooltip. The sidebar's and the Rigs home's. Nothing for a host with no reading.
+/// A host's Claude usage as one compact line, '5h ▮▮▮ 71%  wk ▮▮ 34%': grey bars, red from 80 ([contextColor]), the resets in a
+/// tooltip. The sidebar's and the Rigs home's. Nothing for a host with no reading.
 class HostUsageLine extends StatelessWidget {
   const HostUsageLine({super.key, required this.host});
   final Host host;
@@ -329,16 +329,14 @@ class HostUsageLine extends StatelessWidget {
                 Expanded(
                   child: ProgressBar(
                       value: w.usedPercent / 100,
-                      color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k),
+                      color: w.stale(now) ? k.faint : contextColor(w.usedPercent.toDouble(), k),
                       track: k.border,
-                      tick: w.pace(now),
-                      tickColor: w.stale(now) ? k.faint : k.ink,
                       height: 3,
                       boxHeight: 9),
                 ),
                 const SizedBox(width: 5),
                 Text('${w.usedPercent}%',
-                    style: mono(context, size: 11, color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k))
+                    style: mono(context, size: kSmall, color: w.stale(now) ? k.faint : contextColor(w.usedPercent.toDouble(), k))
                         .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ]),

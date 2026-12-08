@@ -135,15 +135,16 @@ void main() {
   testWidgets('a rig row shows its state shape and tally and opens the running rig\'s details on tap, never its tiles', (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
-    await _show(tester, find.text('conveyor'));
-    final row = find.ancestor(of: find.text('conveyor'), matching: find.byType(RowTile)).first;
+    final title = find.byWidgetPredicate((w) => w is Text && w.data == 'conveyor'); // not an agent's second line
+    await _show(tester, title);
+    final row = find.ancestor(of: title, matching: find.byType(RowTile)).first;
     expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape)).first).status,
         Status.needsYou);
     final tally = tester.widget<StatusTally>(find.descendant(of: row, matching: find.byType(StatusTally)));
     expect(tally.counts[Status.needsYou], 2);
     expect(tally.counts[Status.working], 1);
     expect(tally.counts[Status.idle], 1);
-    await tester.tap(find.text('conveyor'));
+    await tester.tap(title);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(RigScreen), findsOneWidget, reason: 'the phone opens a running team as its details');
@@ -231,7 +232,7 @@ void main() {
     await _open(tester);
     await _tab(tester, 'Agents');
     await _show(tester, find.textContaining('Teams ·'));
-    await tester.longPress(find.text('conveyor').first);
+    await tester.longPress(find.byWidgetPredicate((w) => w is Text && w.data == 'conveyor').first);
     await tester.pumpAndSettle();
     expect(find.text('Stop team…'), findsOneWidget);
     expect(find.text('Rename…'), findsOneWidget);

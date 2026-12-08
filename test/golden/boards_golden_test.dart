@@ -136,6 +136,8 @@ void _board(
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 100)); // the fold animation needs frames, not one jump
         }
+        await precacheImages(tester); // the logos of rows the step above brought in
+        await tester.pump();
       }
     },
     builder: () => GoldenTestGroup(
@@ -725,7 +727,7 @@ class _StatusMarks extends StatelessWidget {
                       const SizedBox(width: 20),
                       StatusIcon.rig(s),
                       const SizedBox(width: 16),
-                      StatusIcon.agent(s),
+                      const StatusIcon.agent(runtime: 'claude-code'),
                       const SizedBox(width: 16),
                       Expanded(child: Text(s.label, style: const TextStyle(fontSize: 14))),
                     ]),

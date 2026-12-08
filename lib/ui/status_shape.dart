@@ -4,32 +4,36 @@ import 'package:flutter/material.dart';
 
 import 'app_icon.dart';
 
+import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
 import 'kit.dart' show RuntimeGlyph;
 import 'theme.dart';
 
-/// Every state a seat, agent, rig or host can be in. A mark and a word ([StatusWord]) say it: the marks differ by shape
-/// too, so the state reads without colour.
+/// Every state a seat, agent, rig or host can be in. One mark says it ([StatusShape]), with the word as its tooltip and
+/// screen-reader label: the marks differ by shape, so the state reads without colour.
 enum Status {
-  /// Amber dot.
+  /// Amber warning triangle.
   needsYou,
 
-  /// Green ring with a centre dot.
+  /// Green spinner.
   working,
 
   /// Waiting on a shell or monitor: shown as working.
   shell,
 
-  /// Grey ring.
+  /// Small grey dot.
   idle,
 
-  /// Grey dash.
+  /// Grey square.
   stopped,
 
-  /// Red dot with a bar: failed, offline. The row says why.
+  /// Red disc with a cross: it broke, and the row says why.
   failed,
 
-  /// A computer reached only over SSH: up, so drawn as working; its row says how.
+  /// Grey circle with a slash: a computer that doesn't answer.
+  unreachable,
+
+  /// A computer reached only over SSH: up, so a green ring with a dot; its row says how.
   degraded;
 
   static Status of(SeatState s) => switch (s) {
@@ -46,6 +50,7 @@ enum Status {
         Status.idle => 'Idle',
         Status.stopped => 'Stopped',
         Status.failed => 'Failed',
+        Status.unreachable => 'Unreachable',
         Status.degraded => 'Degraded',
       };
 
@@ -55,7 +60,7 @@ enum Status {
         Status.working || Status.degraded => k.added,
         Status.shell => k.shell,
         Status.failed => k.removed,
-        Status.idle || Status.stopped => k.muted,
+        Status.idle || Status.stopped || Status.unreachable => k.muted,
       };
 
   /// A terminal frame's edge: only the states worth noticing (needs you, working, on a shell) color it; the rest stay neutral.
@@ -71,20 +76,102 @@ enum Status {
   Color textColor(Tokens k) => this == Status.needsYou ? k.wait : color(k);
 }
 
-/// The status mark.
+/// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.
 class StatusShape extends StatelessWidget {
   const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true});
   final Status status;
   final double size;
 
-  /// Reads the state out; off where the row already says it in words.
+  /// Reads the state out and shows it on hover; off where the row already says it in words.
   final bool semantics;
 
   @override
   Widget build(BuildContext context) {
-    final shape = SizedBox.square(dimension: max(size, 10), child: CustomPaint(painter: _ShapePainter(status, Tokens.of(context))));
-    return semantics ? Semantics(label: status.label, child: shape) : ExcludeSemantics(child: shape);
+    final k = Tokens.of(context);
+    final shape = SizedBox.square(
+        dimension: max(size, 10),
+        child: status == Status.working || status == Status.shell ? _Spinner(status.color(k)) : CustomPaint(painter: _ShapePainter(status, k)));
+    if (!semantics) return ExcludeSemantics(child: shape);
+    // Manual: a mouse still gets it on hover, and a finger's long press stays the row's.
+    return Tooltip(
+        message: status.label,
+        triggerMode: TooltipTriggerMode.manual,
+        excludeFromSemantics: true,
+        child: Semantics(label: status.label, child: shape));
   }
+}
+
+/// Three quarters of a ring, turning; still with reduce motion or in the background.
+class _Spinner extends StatefulWidget {
+  const _Spinner(this.color);
+  final Color color;
+
+  @override
+  State<_Spinner> createState() => _SpinnerState();
+}
+
+class _SpinnerState extends State<_Spinner> with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+
+  void _sync() {
+    if (animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context)) {
+      if (!_turn.isAnimating) _turn.repeat();
+    } else {
+      _turn
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    windowActive.addListener(_sync);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    windowActive.removeListener(_sync);
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+      child: RotationTransition(turns: _turn, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color))));
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = max(1.5, size.width * 0.16);
+    canvas.drawArc((Offset.zero & size).deflate(line / 2), -pi / 2, 1.5 * pi, false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = line
+          ..strokeCap = StrokeCap.round
+          ..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) => old.color != color;
+}
+
+/// [line] without the state's word, which the row's icon already says: 'Idle · queue empty' reads 'queue empty'.
+String? withoutStatusWord(Status status, String? line) {
+  if (line == null) return null;
+  final word = status.label.toLowerCase(), said = line.toLowerCase();
+  if (said == word) return null;
+  return said.startsWith('$word · ') ? line.substring(word.length + 3) : line;
 }
 
 /// The state's word in its colour.
@@ -120,18 +207,36 @@ class _ShapePainter extends CustomPainter {
       ..color = c;
     switch (status) {
       case Status.needsYou:
-        canvas.drawCircle(center, d / 2, fill);
-      case Status.working || Status.shell || Status.degraded:
-        // A whole circle, not an arc: an arc's seam read as a "C".
+        // The ! is cut out of the triangle (even-odd), so it shows the row behind.
+        canvas.drawPath(
+            Path()
+              ..fillType = PathFillType.evenOdd
+              ..moveTo(d / 2, d * 0.04)
+              ..lineTo(d, d * 0.94)
+              ..lineTo(0, d * 0.94)
+              ..close()
+              ..addRect(Rect.fromLTRB(d * 0.43, d * 0.36, d * 0.57, d * 0.64))
+              ..addRect(Rect.fromLTRB(d * 0.43, d * 0.72, d * 0.57, d * 0.85)),
+            fill);
+      case Status.degraded:
         canvas.drawCircle(center, (d - line) / 2, ring);
         canvas.drawCircle(center, d * 0.18, fill);
       case Status.idle:
-        canvas.drawCircle(center, (d - line) / 2, ring);
+        canvas.drawCircle(center, d * 0.22, fill);
       case Status.stopped:
-        canvas.drawRect(Rect.fromCenter(center: center, width: d * 0.9, height: line), fill);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: d * 0.7, height: d * 0.7), Radius.circular(d * 0.08)), fill);
       case Status.failed:
         canvas.drawCircle(center, d / 2, fill);
-        canvas.drawRect(Rect.fromCenter(center: center, width: d * 0.55, height: 2), Paint()..color = k.ground);
+        final cross = Paint()
+          ..strokeWidth = line
+          ..color = k.ground;
+        canvas.drawLine(Offset(d * 0.32, d * 0.32), Offset(d * 0.68, d * 0.68), cross);
+        canvas.drawLine(Offset(d * 0.68, d * 0.32), Offset(d * 0.32, d * 0.68), cross);
+      case Status.unreachable:
+        canvas.drawCircle(center, (d - line) / 2, ring);
+        canvas.drawLine(Offset(d * 0.22, d * 0.78), Offset(d * 0.78, d * 0.22), ring);
+      case Status.working || Status.shell:
+        break; // [_Spinner] draws these.
     }
   }
 
@@ -150,8 +255,9 @@ class StatusIcon extends StatelessWidget {
         runtime = null,
         compact = false,
         kind = StatusKind.agent;
-  const StatusIcon.agent(this.status, {super.key, this.ground, this.compact = false, this.runtime})
-      : icon = AppIconKind.agent,
+  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime})
+      : status = null,
+        icon = AppIconKind.agent,
         kind = StatusKind.agent;
 
   /// A subagent: a fork in blue, with the same state dot as an agent.
@@ -168,9 +274,10 @@ class StatusIcon extends StatelessWidget {
         compact = true,
         kind = StatusKind.shell;
   final AppIconKind icon;
-  final Status status;
+  /// Null for an agent: its row says the state at the right end.
+  final Status? status;
 
-  /// An agent's runtime ('claude-code', 'codex', ...): its logo is the icon, in the state's colour. One with no logo gets
+  /// An agent's runtime ('claude-code', 'codex', ...): its logo is the icon, in one colour. One with no logo gets
   /// the generic agent icon.
   final String? runtime;
   final StatusKind kind;
@@ -191,21 +298,22 @@ class StatusIcon extends StatelessWidget {
       dimension: d,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
         if (kind == StatusKind.agent && icon == AppIconKind.agent)
-          Semantics(
-            label: '${runtime == null ? 'Agent' : RuntimeGlyph.label(runtime)}, ${status.label}',
-            child: ExcludeSemantics(child: StatusShape(status, size: compact ? 10 : 12)),
+          Tooltip(
+            message: RuntimeGlyph.label(runtime),
+            triggerMode: TooltipTriggerMode.manual,
+            excludeFromSemantics: true,
+            child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: k.muted),
           )
         else
           AppIcon(icon,
               size: kind == StatusKind.agent || icon == AppIconKind.rig ? (compact ? 18 : 22) : 17,
               color: switch (kind) {
                 // A subagent takes the state colour of what it is doing; idle and stopped stay grey.
-                StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status.color(k),
+                StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status!.color(k),
                 StatusKind.shell => k.terminal,
                 StatusKind.agent => k.muted,
               }),
-        // A shell has no state dot: its blue icon is enough (the agent that waits on it carries the ring); an agent's state
-        // is its icon's colour.
+        // A shell has no state dot: its blue icon is enough (the agent that waits on it carries the spinner).
         if (kind == StatusKind.subagent || icon == AppIconKind.rig)
         Positioned(
           right: off,
@@ -217,7 +325,7 @@ class StatusIcon extends StatelessWidget {
             // The thin ring keeps the faint states (stopped's dashes, idle's grey) readable over the glyph's edge.
             decoration: BoxDecoration(
                 color: ground ?? k.surface, shape: BoxShape.circle, border: compact ? null : Border.all(color: k.border)),
-            child: StatusShape(status, size: compact ? 8 : 12),
+            child: StatusShape(status!, size: compact ? 8 : 12, semantics: false),
           ),
         ),
       ]),

@@ -33,6 +33,14 @@ Color contextColor(double percent, Tokens k) => percent >= 80 ? k.removed : k.mu
 Color usageColor(UsageReading w, DateTime now, Tokens k) =>
     w.stale(now) ? k.faint : (w.usedPercent >= 80 ? k.removed : paceColor(w.ahead(now), k));
 
+/// One window in words, for a tooltip and a screen reader (which hear neither the colour nor the tick):
+/// '5h 71%, 11% ahead of pace, resets in 1h 48m'. Within 2 points of even use it is on pace.
+String usageSays(UsageReading w, DateTime now) {
+  final ahead = w.ahead(now);
+  final pace = ahead > 2 ? '$ahead% ahead of pace' : (ahead < -2 ? '${-ahead}% under pace' : 'on pace');
+  return '${w.label} ${w.usedPercent}%, $pace, resets in ${w.resetsIn(now)}${w.stale(now) ? ', old reading' : ''}';
+}
+
 /// The % text of context in use: bolder from 60.
 FontWeight? contextWeight(double percent) => percent >= 60 ? FontWeight.w700 : null;
 
@@ -182,8 +190,12 @@ class HostUsageLine extends StatelessWidget {
           final k = Tokens.of(context);
           final now = HostUsageBar.clock();
           if (readings.isEmpty) return const SizedBox.shrink();
-          return Tooltip(
-            message: [for (final w in readings) '${w.label}: ${w.usedPercent}% used, resets in ${w.resetsIn(now)}'].join('\n'),
+          return Semantics(
+            label: [for (final w in readings) usageSays(w, now)].join('; '),
+            excludeSemantics: true,
+            child: Tooltip(
+            message: [for (final w in readings) usageSays(w, now)].join('\n'),
+            excludeFromSemantics: true,
             child: Row(children: [
               for (final (i, w) in readings.indexed) ...[
                 if (i > 0) const SizedBox(width: 10),
@@ -205,7 +217,7 @@ class HostUsageLine extends StatelessWidget {
                         .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ]),
-          );
+          ));
         },
       );
 }

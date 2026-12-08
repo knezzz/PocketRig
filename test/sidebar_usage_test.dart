@@ -62,14 +62,14 @@ void main() {
     expect(progress.every((b) => b.track == k.border), isTrue, reason: 'a visible hairline track');
     expect(tester.getSize(line).height, lessThanOrEqualTo(20), reason: 'one compact row');
     expect(tester.getSize(bars.first).width, greaterThanOrEqualTo(40), reason: 'bars fill the line');
-    expect(tester.widget<Tooltip>(find.descendant(of: line, matching: find.byType(Tooltip))).message, '5h: 20% used, resets in 1h 10m\nweek: 90% used, resets in 3d 4h');
+    expect(tester.widget<Tooltip>(find.descendant(of: line, matching: find.byType(Tooltip))).message, '5h 20%, 57% under pace, resets in 1h 10m\nweek 90%, 35% ahead of pace, resets in 3d 4h');
     bool said(String l) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == l).evaluate().isNotEmpty;
-    expect(said('Claude, Claude usage, 5h · resets in 1h 10m, 20% used; week · resets in 3d 4h, 90% used'), isTrue);
+    expect(said('Claude, Claude usage, 5h 20%, 57% under pace, resets in 1h 10m, week 90%, 35% ahead of pace, resets in 3d 4h'), isTrue);
 
     await show({homelab.id: [account(age: const Duration(hours: 2)), account(provider: 'codex', email: 'sam@example.com')]});
     expect(inSide('5h'), findsNWidgets(2), reason: 'one per account, Codex too');
     expect(tester.widget<Text>(inSide('90%').first).style!.color, k.faint, reason: 'stale');
-    expect(said('sam@example.com, Codex usage, 5h · resets in 1h 10m, 20% used; week · resets in 3d 4h, 90% used'), isTrue);
+    expect(said('sam@example.com, Codex usage, 5h 20%, 57% under pace, resets in 1h 10m, week 90%, 35% ahead of pace, resets in 3d 4h'), isTrue);
 
     await show(const {});
     expect(inSide('5h'), findsNothing, reason: 'no reading, no line');

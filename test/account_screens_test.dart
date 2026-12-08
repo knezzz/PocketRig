@@ -90,6 +90,7 @@ void main() {
     await _settle(tester);
     expect(find.text('Claude, on homelab and macbook'), findsOneWidget);
     expect(find.text('resets in 2h 00m'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'5h 71%, 11% ahead of pace, resets in 2h 00m')), findsOneWidget, reason: 'Settings: said in words');
 
     final r = accountsNow.value[homelab.id]!.single;
     accountsNow.value = {macbook.id: [r.withWindows(const [], offline: true)]};
@@ -129,6 +130,7 @@ void main() {
     expect(find.text('Account'), findsOneWidget, reason: 'homelab has no Codex reading');
     expect(find.text('@example.com'), findsOneWidget);
     expect(find.byType(HostUsageLine), findsNWidgets(2));
+    expect(find.bySemanticsLabel(RegExp(r'5h 71%, 11% ahead of pace, resets in 2h 00m')), findsOneWidget, reason: 'Details too');
     await _end(tester);
   });
 }

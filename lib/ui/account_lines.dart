@@ -6,7 +6,7 @@ import '../models.dart' show Host;
 import 'detail_row.dart';
 import 'kit.dart' show Panel, RuntimeGlyph;
 import 'theme.dart';
-import 'usage_strip.dart' show HostUsageBar, HostUsageLine;
+import 'usage_strip.dart' show HostUsageBar, HostUsageLine, usageSays;
 
 /// Has the accounts read while [child] is on screen (not while another route covers it): see [AccountsNow.watch]. Every
 /// screen that shows account usage is wrapped in one.
@@ -45,10 +45,6 @@ class _AccountsWatchState extends State<AccountsWatch> {
 
 String _providerName(String provider) => switch (provider) { 'claude' => 'Claude', 'codex' => 'Codex', final p => p };
 
-String _said(AccountReading r, DateTime now) => [
-      for (final w in r.windows) '${w.label} · resets in ${w.resetsIn(now)}, ${w.usedPercent}% used${w.stale(now) ? ', stale' : ''}'
-    ].join('; ');
-
 /// An email cut in the middle, so its domain stays readable.
 class AccountName extends StatelessWidget {
   const AccountName(this.name, {super.key, required this.style});
@@ -80,7 +76,7 @@ class AccountEntry extends StatelessWidget {
     final provider = _providerName(reading.provider);
     return Semantics(
       container: true,
-      label: [reading.email ?? provider, '$provider usage', if (reading.windows.isNotEmpty) _said(reading, HostUsageBar.clock())].join(', '),
+      label: [reading.email ?? provider, '$provider usage', for (final w in reading.windows) usageSays(w, HostUsageBar.clock())].join(', '),
       excludeSemantics: true,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -136,7 +132,8 @@ class AccountWindows extends StatelessWidget {
           Expanded(child: HostUsageLine(readings: [w])),
           if (resets) ...[
             const SizedBox(width: 8),
-            SizedBox(width: 120, child: Text('resets in ${w.resetsIn(now)}', maxLines: 1, style: TextStyle(fontSize: kSmall, color: k.muted))),
+            // The bar already says the reset to a screen reader.
+            ExcludeSemantics(child: SizedBox(width: 120, child: Text('resets in ${w.resetsIn(now)}', maxLines: 1, style: TextStyle(fontSize: kSmall, color: k.muted)))),
           ],
         ]),
     ]);

@@ -79,6 +79,10 @@ Color paceColor(int ahead, Tokens k) {
 /// for every place context shows (the seat bars, the sidebar rows, the seat details); the % text is bolder from 60 ([contextWeight]).
 Color contextColor(double percent, Tokens k) => percent >= 80 ? k.removed : k.muted;
 
+/// An account window's bar and percent: its pace colour, always red from 80, faint when the reading is old.
+Color usageColor(UsageReading w, DateTime now, Tokens k) =>
+    w.stale(now) ? k.faint : (w.usedPercent >= 80 ? k.removed : paceColor(w.ahead(now), k));
+
 /// The % text of context in use: bolder from 60.
 FontWeight? contextWeight(double percent) => percent >= 60 ? FontWeight.w700 : null;
 
@@ -140,7 +144,7 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final stale = reading.stale(now);
-    final color = stale ? k.faint : paceColor(reading.ahead(now), k); // the fill and the % text share it
+    final color = usageColor(reading, now, k); // the fill and the % text share it
     return Row(children: [
       SizedBox(
           width: 42,
@@ -250,7 +254,7 @@ class HostUsageBar extends StatelessWidget {
           final bar = ProgressBar(
             value: w.usedPercent / 100,
             tick: w.pace(t),
-            color: w.stale(t) ? k.faint : paceColor(w.ahead(t), k),
+            color: usageColor(w, t, k),
             tickColor: w.stale(t) ? k.faint : k.ink,
             track: k.border,
             height: 4,
@@ -305,7 +309,7 @@ class HostUsageBars extends StatelessWidget {
       );
 }
 
-/// A host's Claude usage as one compact line, '5h ▮▮▮ 71%  wk ▮▮ 34%': grey bars, red from 80 ([contextColor]), the resets in a
+/// A host's Claude usage as one compact line, '5h ▮▮▮ 71%  wk ▮▮ 34%': [usageColor] bars with a pace tick, the resets in a
 /// tooltip. The sidebar's and the Rigs home's. Nothing for a host with no reading.
 class HostUsageLine extends StatelessWidget {
   const HostUsageLine({super.key, required this.host});
@@ -329,14 +333,16 @@ class HostUsageLine extends StatelessWidget {
                 Expanded(
                   child: ProgressBar(
                       value: w.usedPercent / 100,
-                      color: w.stale(now) ? k.faint : contextColor(w.usedPercent.toDouble(), k),
+                      color: usageColor(w, now, k),
                       track: k.border,
+                      tick: w.pace(now),
+                      tickColor: w.stale(now) ? k.faint : k.ink,
                       height: 3,
                       boxHeight: 9),
                 ),
                 const SizedBox(width: 5),
                 Text('${w.usedPercent}%',
-                    style: mono(context, size: kSmall, color: w.stale(now) ? k.faint : contextColor(w.usedPercent.toDouble(), k))
+                    style: mono(context, size: kSmall, color: usageColor(w, now, k))
                         .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ]),

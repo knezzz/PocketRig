@@ -17,7 +17,7 @@ import 'rigs_home.dart' show looseTier, seatRowLabel, seatTier;
 import 'chat_screen.dart' show seatScreen;
 import 'theme.dart';
 import 'status_shape.dart';
-import 'usage_strip.dart' show HostUsageBar, paceColor;
+import 'usage_strip.dart' show HostUsageBar, usageColor;
 
 /// Under this width the page is the phone's: the rows drop the rig and host, and the list stops at [phoneRows].
 const dashboardCompactWidth = 560.0;
@@ -229,7 +229,7 @@ class _Limits extends StatelessWidget {
                   Expanded(
                     child: ProgressBar(
                         value: w.usedPercent / 100,
-                        color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k),
+                        color: usageColor(w, now, k),
                         track: k.border,
                         tick: w.pace(now),
                         tickColor: w.stale(now) ? k.faint : k.ink,
@@ -240,7 +240,7 @@ class _Limits extends StatelessWidget {
                     width: 40,
                     child: Text('${w.usedPercent}%',
                         textAlign: TextAlign.right,
-                        style: mono(context, size: kSmall, color: w.stale(now) ? k.faint : paceColor(w.ahead(now), k))
+                        style: mono(context, size: kSmall, color: usageColor(w, now, k))
                             .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ]),

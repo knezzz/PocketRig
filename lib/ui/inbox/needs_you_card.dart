@@ -166,6 +166,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           onAllow: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.allowOnce, onError: onError)),
           onDenyWithNote: () => _run((onError) => denyWithNoteOn(context, host, s, onError: onError)),
           onAllowAuto: auto ? () => _run((onError) => allowAndAutoOn(context, host, s, onError: onError)) : null,
+          askKey: (ask.tool, ask.detail, s.waitingSince),
           onOpen: widget.onOpen,
         ),
       ];

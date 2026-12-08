@@ -3,10 +3,12 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../chat/transcript.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../common.dart';
 import '../info_bar.dart';
 import '../kit.dart' show DashedBorder, Panel, RowTile;
 import '../thinking_dots.dart';
+import '../reveal.dart';
 import '../theme.dart';
 import 'code_view.dart';
 import 'media_view.dart';
@@ -85,13 +87,14 @@ class UserBubble extends StatelessWidget {
               ),
             if (rest.isNotEmpty)
               Container(
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                // The Mac's tight chat: 4 apart, 8 x 4 inside.
+                margin: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
+                padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: k.selected, borderRadius: BorderRadius.circular(kCardRadius)),
                 child: SelectableText(rest, style: Theme.of(context).textTheme.bodyLarge),
               )
             else
-              const SizedBox(height: 6),
+              SizedBox(height: isDesktop ? 4 : 6),
           ]),
         ),
       )),
@@ -118,11 +121,14 @@ class NoteLine extends StatelessWidget {
 /// card folds to a count. Tap a call for its input and output. A lone call is
 /// just its row.
 class ToolGroup extends StatefulWidget {
-  const ToolGroup(this.calls, {super.key, this.fetchFull});
+  const ToolGroup(this.calls, {super.key, this.fetchFull, this.flat = false});
   final List<ToolCall> calls;
 
   /// Restores a call the cache cut short.
   final Future<void> Function(ToolCall)? fetchFull;
+
+  /// The Mac's chat, edge to edge: a full-width row, the count on the fill, a hairline above and below, no radius or side borders.
+  final bool flat;
   @override
   State<ToolGroup> createState() => _ToolGroupState();
 }
@@ -150,9 +156,11 @@ class _ToolGroupState extends State<ToolGroup> {
       onTap: () => setState(() => _open = !_open),
       excludeSemantics: true,
       child: InfoBar(
+        dense: widget.flat,
+        color: widget.flat ? k.fill : null,
         onTap: () => setState(() => _open = !_open),
         trailing: Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 16, color: k.muted),
-        child: Text.rich(TextSpan(style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink), children: [
+        child: Text.rich(TextSpan(style: TextStyle(fontSize: widget.flat ? kSmall : kText, fontWeight: FontWeight.w600, color: k.ink), children: [
           TextSpan(text: title),
           // Folding must not hide that something failed.
           if (failed > 0) TextSpan(text: ' · $failed failed', style: TextStyle(color: k.removed)),
@@ -160,26 +168,38 @@ class _ToolGroupState extends State<ToolGroup> {
       ),
     );
     final hasToggle = calls.length > 1 && finished > 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: kEaseOut,
-        alignment: Alignment.topCenter,
-        child: Material(
-          color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (hasToggle && running.isEmpty) toggle,
+    final head = toggle;
+    Widget rows(List<ToolCall> list, {bool first = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < list.length; i++) ...[
+            if (i > 0 || !first) Divider(color: k.divider),
+            ToolRow(list[i], key: ValueKey(list[i].id), fetchFull: widget.fetchFull),
+          ],
+        ]);
+    // All done: the count, and the calls fold open under it in a Reveal (its clock starts after the heavy frame; AnimatedSize's
+    // runs from the frame the rows are built, and a long one ate the 200 ms). Still running: the AnimatedSize as before.
+    final doneFold = hasToggle && running.isEmpty;
+    final body = doneFold
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, Reveal(open: _open, child: rows(calls, first: false))])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0 || (hasToggle && running.isEmpty)) Divider(color: k.divider),
+              if (i > 0) Divider(color: k.divider),
               ToolRow(shown[i], key: ValueKey(shown[i].id), fetchFull: widget.fetchFull),
             ],
-            if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), toggle],
-          ]),
-        ),
-      ),
+            if (hasToggle && running.isNotEmpty) ...[Divider(color: k.divider), head],
+          ]);
+    final card = widget.flat
+        ? DecoratedBox(
+            decoration: BoxDecoration(color: k.surface, border: Border(top: BorderSide(color: k.divider), bottom: BorderSide(color: k.divider))),
+            child: body)
+        : Material(
+            color: k.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+            clipBehavior: Clip.antiAlias,
+            child: body,
+          );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: doneFold ? card : AnimatedSize(duration: motionOf(context), curve: kEaseOut, alignment: Alignment.topCenter, child: card),
     );
   }
 }
@@ -292,18 +312,23 @@ class _ToolRowState extends State<ToolRow> {
         onTap: _toggle,
         child: _ToolSummary(c),
       ),
-      if (_open && _fetching) const LinearProgressIndicator(minHeight: 2),
-      if (_open && body.isNotEmpty)
-        // A tap anywhere on the output folds it; a long press selects text.
-        GestureDetector(
-          onTap: _toggle,
-          child: Container(
-            color: k.termBg,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: SelectableText(body,
-                onTap: _toggle, style: mono(context, size: kCode, color: k.termFg).copyWith(height: 1.5)),
-          ),
-        ),
+      Reveal(
+        open: _open && (_fetching || body.isNotEmpty),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_fetching) const LinearProgressIndicator(minHeight: 2),
+          if (body.isNotEmpty)
+            // A tap anywhere on the output folds it; a long press selects text.
+            GestureDetector(
+              onTap: _toggle,
+              child: Container(
+                color: k.termBg,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: SelectableText(body,
+                    onTap: _toggle, style: mono(context, size: kCode, color: k.termFg).copyWith(height: 1.5)),
+              ),
+            ),
+        ]),
+      ),
     ]);
   }
 
@@ -415,7 +440,7 @@ class Appear extends StatefulWidget {
 
 class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   // A new message, tens a day: under 300ms, on the app's ease-out.
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  late final _c = AnimationController(vsync: this, duration: kMotion);
   late final _grow = CurvedAnimation(parent: _c, curve: kEaseOut);
   late final _fade = CurvedAnimation(parent: _c, curve: const Interval(0.2, 1, curve: kEaseOut));
 
@@ -593,9 +618,9 @@ class WorkingLine extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: motionOf(context),
               switchInCurve: kEaseOut,
-              switchOutCurve: kEaseOut,
+              switchOutCurve: kEaseOut.flipped,
               layoutBuilder: (current, previous) =>
                   Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
               child: ShimmerText('$label…', key: ValueKey(label), style: TextStyle(fontSize: kText, color: k.muted)),

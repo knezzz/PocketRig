@@ -34,8 +34,9 @@ void main() {
     expect(tester.getTopLeft(side('docs-duo')).dx, rigX, reason: 'both worktree rigs at the same level');
     expect(rigX - tester.getTopLeft(side('atlas')).dx, 12, reason: 'one level under the project');
     // The worktree is the second line of the rig's row: its name, from the rig name\'s x, with the worktree glyph before it.
-    final line = side('api-retry');
-    expect(line, findsOneWidget);
+    // retry-pair's own line: the idle agent retry-scratch in the same worktree has one too.
+    final line = find.descendant(of: sidebar, matching: find.text('api-retry', findRichText: true)).evaluate().map((e) => find.byWidget(e.widget))
+        .firstWhere((f) => (tester.getTopLeft(f).dy - tester.getTopLeft(side('retry-pair')).dy).abs() < 24);
     expect(tester.getTopLeft(line).dx - rigX, 0 + 16, reason: 'the glyph 12 + 4, then the name, from the label column');
     expect(find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is Icon || w.runtimeType.toString() == 'AppIcon')), findsWidgets);
     expect(tester.getTopLeft(line).dy, greaterThan(tester.getTopLeft(side('retry-pair')).dy), reason: 'under the name');
@@ -64,6 +65,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Fold'));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(side('retry-pair'), findsOneWidget, reason: 'still folding: the pick lands a frame after the menu closes, then the fold runs 200 ms');
     await tester.pump(const Duration(milliseconds: 400));
     expect(side('retry-pair'), findsNothing);
     expect(side('docs-duo'), findsNothing);

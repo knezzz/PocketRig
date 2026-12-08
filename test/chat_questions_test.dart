@@ -46,7 +46,7 @@ void main() {
     expect(AskQuestion.from(ask([])), isNull);
   });
 
-  test('transcript lists changed files, published artifacts and opened PRs', () {
+  test('transcript lists changed files and opened PRs', () {
     final t = ChatTranscript()
       ..addAll([
         line('1', [
@@ -64,7 +64,6 @@ void main() {
       ]);
     expect(t.changedFiles.keys, ['/w/a.dart']);
     expect(t.changedFiles['/w/a.dart'], isNotNull);
-    expect(t.publishedArtifacts, [('report.html', Uri.parse('https://claude.ai/artifact/AbC123'))]);
     expect(t.openedPrs, [Uri.parse('https://github.com/o/r/pull/12')]);
   });
 

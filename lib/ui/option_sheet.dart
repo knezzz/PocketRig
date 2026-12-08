@@ -21,7 +21,7 @@ class OptionSheet<T> extends StatelessWidget {
     final k = Tokens.of(context);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: Theme.of(context).textTheme.titleLarge),
           if (note != null) ...[
@@ -35,7 +35,7 @@ class OptionSheet<T> extends StatelessWidget {
               checked: value == current,
               child: RowTile(
                 minHeight: hint == null ? 48 : 52,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 6), // the title's 20 edge is the rows' text edge
                 onTap: () => Navigator.pop(context, wrap ? (value,) : value),
                 trailing: value == current ? Icon(Icons.check, size: 20, color: k.ink) : null,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

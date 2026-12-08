@@ -218,7 +218,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     // One column below 1000dp (the phone and a narrow pane); from 1000 the list at the left and the chosen item's card beside it.
     final body = LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= 1000) return _wide(context, box, shown, handoffs, empty, filterRow);
-      return PageColumn(child: RefreshIndicator(
+      return pageBody(RefreshIndicator(
             onRefresh: load,
             child: _items == null || empty
                 ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: [
@@ -244,7 +244,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                     ? ListView.builder(
                         reverse: true,
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                         itemCount: shown.length + (_error != null ? 1 : 0),
                         itemBuilder: (context, i) => i == shown.length
                             ? ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 12))
@@ -253,7 +253,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                                 child: RigChatMessage(item: shown[i], onTap: () => showHandoff(context, shown[i])),
                               ),
                       )
-                    : ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                    : ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
                         filterRow,
                         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
                         BorderedList(children: [for (final q in shown) QueueRow(q)]),
@@ -263,7 +263,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     if (widget.embedded) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Row(children: [SizedBox(width: 280, child: switcher), const Spacer(), addButton]),
         ),
         Expanded(child: body),
@@ -322,7 +322,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
             onRefresh: load,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 12, 16, 28), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
               if (!handoffs) filterRow,
               if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
               if (empty)

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/prompt_screen.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
-import 'kit.dart' show EnterConfirms, confirmSheet;
+import 'kit.dart' show EnterConfirms, confirmSheet, showDialogOrSheet;
 import 'theme.dart';
 
 /// Text typed into Claude's prompt while its AskUserQuestion menu or a permission dialog is open becomes the answer. Over SSH
@@ -61,10 +61,10 @@ Future<SendGuard> askBeforeSending(BuildContext context, Host host, Seat seat, {
   if (!context.mounted) return SendGuard.cancel;
   final k = Tokens.of(context);
   final name = seat.logicalId;
-  final choice = await showModalBottomSheet<SendGuard>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => EnterConfirms(
+  final choice = await showDialogOrSheet<SendGuard>(
+    context,
+    dialogTop: 20,
+    child: Builder(builder: (ctx) => EnterConfirms(
       // The filled button: it never sends.
       onEnter: () => Navigator.pop(ctx, inChat ? SendGuard.cancel : SendGuard.answer),
       child: SafeArea(
@@ -83,7 +83,7 @@ Future<SendGuard> askBeforeSending(BuildContext context, Host host, Seat seat, {
           OutlinedButton(onPressed: () => Navigator.pop(ctx, SendGuard.send), style: sheetAction, child: const Text('Send anyway')),
         ]),
       ),
-    )),
+    ))),
   );
   return choice ?? SendGuard.cancel;
 }

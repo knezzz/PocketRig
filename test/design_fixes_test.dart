@@ -10,7 +10,7 @@ Seat seat(String id, {String activity = 'idle-at-prompt', bool shell = false, bo
   final s = Seat.fromJson({
     'rigId': 'r1',
     'logicalId': id,
-    'sessionStatus': stopped ? 'stopped' : 'running',
+    'sessionStatus': stopped ? 'exited' : 'running',
     'activityState': {'activity': activity},
   });
   if (shell) {

@@ -27,6 +27,7 @@ import 'ui/needs_you_banner.dart';
 import 'ui/desktop_menu.dart' show trackMenuAnchor;
 import 'ui/open_agents_on.dart';
 import 'ui/theme.dart';
+import 'ui/tile_views.dart' show loadTileViews;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,7 @@ Future<void> main() async {
   await loadAppearance();
   await loadDebugOverlay();
   await loadOpenAgentsOn();
+  await loadTileViews();
   await loadAgentPanels();
   persistHostKeys = store.save;
   chatCache = ChatCache.open();

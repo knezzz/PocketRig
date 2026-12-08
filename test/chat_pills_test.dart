@@ -50,8 +50,8 @@ void main() {
     await tester.tap(find.byTooltip('Menu'));
     await _settle(tester);
     expect(find.text('Open terminal'), findsOneWidget);
-    expect(find.ancestor(of: find.text('Kill agent…'), matching: find.byWidgetPredicate((w) => w is OutlinedButton)), findsOneWidget, reason: 'a red button pinned at the bottom');
-    expect(find.widgetWithText(OptionRow, 'Kill agent…'), findsNothing);
+    expect(find.ancestor(of: find.text('Kill session…'), matching: find.byWidgetPredicate((w) => w is OutlinedButton)), findsOneWidget, reason: 'a red button pinned at the bottom');
+    expect(find.widgetWithText(OptionRow, 'Kill session…'), findsNothing);
     expect(find.text('Files changed · 3'), findsNothing, reason: 'the files pill covers them');
     expect(find.textContaining('Artifacts ·'), findsNothing);
     expect(find.textContaining('Pull requests ·'), findsNothing);

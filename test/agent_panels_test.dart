@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
+import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/models.dart' show Seat;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/agent_panels.dart';
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
-import 'package:pocket_rig/ui/chat/session_pills.dart' show chatGutter;
+import 'package:pocket_rig/ui/chat/session_pills.dart' show chatTextGutter;
 import 'package:pocket_rig/ui/agent_view_switch.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer, groundIfUnstyled, withDarkScheme;
 import 'package:pocket_rig/main.dart' show AppScope;
@@ -53,6 +54,40 @@ void main() {
     expect(withDarkScheme('<HTML lang="en"><body>a</body></HTML>'), '<HTML lang="en"><head>$meta</head><body>a</body></HTML>');
     expect(withDarkScheme('<!DOCTYPE html>\n<p>a</p>'), '<!DOCTYPE html>$meta\n<p>a</p>', reason: 'after the doctype, which must stay first');
     expect(withDarkScheme('<p>a</p>'), '$meta<p>a</p>');
+  });
+
+  test('an Artifact call\'s claude.ai link counts once (the artifacts.mjs rule); another tool\'s link and a failed call count none',
+      () async {
+    final c = ChatCache(NativeDatabase.memory());
+    addTearDown(c.close);
+    Map<String, Object?> call(String id, String name) => {'type': 'tool_use', 'id': id, 'name': name, 'input': {'file_path': '/w/page.html'}};
+    Map<String, Object?> result(String id, String text, {bool error = false}) =>
+        {'type': 'tool_result', 'tool_use_id': id, 'is_error': error, 'content': [{'type': 'text', 'text': text}]};
+    const url = 'https://claude.ai/code/artifact/abc-123', other = 'https://claude.ai/artifact/zzz-9';
+    await c.restart('h', 'r1/lead', '/a');
+    await c.append('h', 'r1/lead', '/a', 0, 10, false, [
+      _line('assistant', [call('a1', 'Artifact')], '2026-11-12T10:00:00Z'),
+      _line('user', [result('a1', 'Published: $url (private)')], '2026-11-12T10:00:01Z'),
+      // The same artifact published again: still one.
+      _line('assistant', [call('a2', 'Artifact')], '2026-11-12T10:01:00Z'),
+      _line('user', [result('a2', 'Updated $url')], '2026-11-12T10:01:01Z'),
+      // A link in another tool's output (a grep, a read): not an artifact it published.
+      _line('assistant', [call('b1', 'Bash')], '2026-11-12T10:02:00Z'),
+      _line('user', [result('b1', 'see $other')], '2026-11-12T10:02:01Z'),
+      // A failed Artifact call.
+      _line('assistant', [call('a3', 'Artifact')], '2026-11-12T10:03:00Z'),
+      _line('user', [result('a3', 'Refused: $other', error: true)], '2026-11-12T10:03:01Z'),
+      // A call whose result comes in the next batch.
+      _line('assistant', [call('a4', 'Artifact')], '2026-11-12T10:04:00Z'),
+    ]);
+    var got = await c.watchChatMedia('h', 'r1/lead').first;
+    expect([for (final m in got) if (m.kind == 'artifact') m.ref], [url], reason: 'no pending call, no other link');
+    await c.append('h', 'r1/lead', '/a', 10, 20, false, [
+      _line('user', [result('a4', 'Published: $other')], '2026-11-12T10:04:01Z'),
+    ]);
+    got = await c.watchChatMedia('h', 'r1/lead').first;
+    expect([for (final m in got) if (m.kind == 'artifact') m.ref], [other, url], reason: 'the result finds its call from an earlier batch');
+    expect(AgentMediaCounts.countsOf(got).artifacts, 2);
   });
 
   test('an agent\'s panels list the images its tools touched and the files it wrote, not prose mentions', () async {
@@ -173,10 +208,6 @@ void main() {
         RigMedia('file', '/w/c.dart', null, now, key),
         RigMedia('image', '/w/b.png', null, now, key),
         RigMedia('image', '/w/a.png', null, now, key),
-        RigMedia('file', '/w/notes.md', null, now, key),
-        RigMedia('file', '/w/report.html', null, now, key),
-        // Written after any dock was opened: "new" the second time the dock shows.
-        RigMedia('file', '/w/fresh.md', null, now.add(const Duration(hours: 1)), key),
       ]);
       // Thumbnails stay placeholders: no host to download from.
       SshExec.debugConnect = (_) async => throw StateError('no route to host');
@@ -185,34 +216,34 @@ void main() {
       expect(cache.asked, '${store.active!.id}/$key');
     }
 
-    testWidgets('a tile shows how many images and files', (tester) async {
-      await pump(tester, Center(child: AgentMediaCounts(seat: seatFromFixture('r-conveyor', 'lead'))));
+    testWidgets('a tile shows how many images and files, each opening its tab; nothing at zero', (tester) async {
+      cache = _Cache(const []); // the group's tearDown closes it
+      final now = DateTime.now();
+      final counts = AgentMediaCounts.countsOf([
+        RigMedia('file', '/w/c.dart', null, now, 'k'),
+        RigMedia('image', '/w/b.png', null, now, 'k'),
+        RigMedia('video', '/w/a.mp4', null, now, 'k'),
+        RigMedia('artifact', 'https://claude.ai/artifact/a', null, now, 'k'),
+      ]);
+      expect(counts, (images: 2, files: 1, artifacts: 1), reason: 'counted as the dock\'s Images and Files tabs count');
+      final opened = <DockTab>[];
+      // The tile owns the stream (one per tile); the counts are a plain view of it.
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(
+          images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: DockTab.plugin('artifacts/list'), onOpen: opened.add)))));
       expect(find.bySemanticsLabel('2 images'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget, reason: 'a .md or .html is not a code edit');
-      expect(find.bySemanticsLabel('3 artifacts'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('Artifacts shows cards with their kind, marks what is new on a second look, and a tap opens the viewer',
-        (tester) async {
-      await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('Document'), findsNWidgets(2));
-      expect(find.text('Page'), findsOneWidget);
-      expect(find.textContaining('new'), findsNothing, reason: 'the first look has no earlier one to compare with');
-      await tester.pumpWidget(const SizedBox.shrink());
+      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('2 images'));
+      await tester.tap(find.bySemanticsLabel('1 file changed'));
+      await tester.tap(find.bySemanticsLabel('1 artifact'));
+      expect(opened, [DockTab.images, DockTab.files, DockTab.plugin('artifacts/list')]);
+      // No artifacts plugin tab on the host: no artifacts count, nothing to open.
       await tester.pumpWidget(MaterialApp(
-          home: phone(await installFakes(), Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))])))));
-      await tester.pump();
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('1 new'), findsOneWidget);
-      expect(find.text('Document · new'), findsOneWidget);
-
-      await tester.tap(find.text('report.html'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(ArtifactViewer), findsOneWidget);
+          theme: buildTheme(Tokens.dark, Brightness.dark),
+          home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, artifacts: 3, onOpen: opened.add)))));
+      expect(find.bySemanticsLabel('3 artifacts'), findsNothing);
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, onOpen: opened.add)))));
+      expect(find.byType(Icon), findsNothing, reason: 'no 0 counts');
+      expect(AgentMediaCounts.widthOf(0, 0), 0);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -227,7 +258,7 @@ void main() {
       expect(focus.hasFocus, isTrue);
       final live = tester.state(find.byType(_Live));
       final mainRight = tester.getTopRight(find.byType(_Live)).dx;
-      for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Artifacts 3', 'report.html', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
+      for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
         await tester.tap(find.text(tab));
         await tester.pump();
         await tester.tap(find.text(item));
@@ -394,13 +425,59 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the dock is tabs: Info first, then Files, Images and Artifacts with their counts; it drags wider and hides',
+    /// A plugin on the active host with a Markdown tab on the agent screen, found already.
+    Plugin caliber() => parsePlugin('/p/caliber', jsonEncode({
+          'id': 'caliber',
+          'name': 'Caliber',
+          'tabs': [
+            {'id': 'progress', 'title': 'Progress', 'on': ['agent'], 'render': 'markdown', 'run': 'caliber status'},
+            {'id': 'rigonly', 'title': 'Rig only', 'on': ['rig'], 'render': 'markdown', 'run': 'x'},
+          ],
+        }));
+
+    testWidgets('the dock lists a plugin\'s tab after Images, runs it when opened, and drops it when the plugin is off', (tester) async {
+      tester.view.physicalSize = const Size(1000, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(pluginStore.clear);
+      await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
+      final host = AppScope.read(tester.element(find.byType(AgentPanelDock))).active!;
+      final commands = <String>[];
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+            commands.add(c);
+            return '0\n${base64.encode(utf8.encode(''))}\n# 3 of 5 done';
+          });
+      pluginStore.seed(host, [caliber()]);
+      await tester.pump();
+      expect(find.text('Progress'), findsOneWidget);
+      expect(find.text('Rig only'), findsNothing, reason: 'a rig tab is not an agent tab');
+      expect(commands, isEmpty, reason: 'nothing runs until its tab is opened');
+      final tabs = [for (final t in ['Info', 'Files 1', 'Images 2', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+      expect(tabs, [...tabs]..sort(), reason: 'plugin tabs follow the built-in ones');
+
+      await tester.tap(find.text('Progress'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('3 of 5 done'), findsOneWidget);
+      expect(commands.where((c) => c.contains('caliber status')), hasLength(1));
+      expect(commands.single, contains('PR_SESSION='));
+
+      addTearDown(() => host.pluginsOff = {}); // the fixture's host is shared by later tests
+      host.pluginsOff = {'caliber'};
+      pluginStore.seed(host, [caliber()]);
+      await tester.pump();
+      expect(find.text('Progress'), findsNothing);
+      expect(find.text('Running here'), findsOneWidget, reason: 'its open tab falls back to Info');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the dock is tabs: Info first, then Files and Images with their counts; it drags wider and hides',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      for (final t in ['Info', 'Files 1', 'Images 2', 'Artifacts 3']) {
+      for (final t in ['Info', 'Files 1', 'Images 2']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
@@ -409,10 +486,6 @@ void main() {
       await tester.tap(find.text('Files 1'));
       await tester.pump();
       expect(find.text('c.dart'), findsOneWidget);
-      expect(find.text('notes.md'), findsNothing, reason: 'a Markdown file shows in Artifacts only, not also in Files');
-      await tester.tap(find.text('Artifacts 3'));
-      await tester.pump();
-      expect(find.text('notes.md'), findsOneWidget, reason: 'a card in the Artifacts grid');
 
       // The dock's left edge drags it wider; the width is kept.
       final left = tester.getTopLeft(find.byType(AgentPanelDock));
@@ -424,6 +497,7 @@ void main() {
       // The header's Info button closes it from its Info tab.
       setAgentPanels(agentPanels.value.copyWith(open: false));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Files 1'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -440,12 +514,15 @@ void main() {
           Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
         ]));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
       }
 
       Future<void> resize(WidgetTester tester, double width) async {
         tester.view.physicalSize = Size(width, 700);
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
       }
 
       final dock = find.text('Files 1');
@@ -467,16 +544,20 @@ void main() {
         expect(dock, findsNothing);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(dock, findsOneWidget);
         expect(tester.getRect(find.byWidgetPredicate((w) => w is AgentPanelDock && w.shown == true)).right, 700, reason: 'over the content\'s right edge');
         expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(dock, findsNothing, reason: 'the same button closes the peek');
         expect(agentPanels.value.open, isTrue);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await resize(tester, 1200);
         expect(dock, findsOneWidget, reason: 'wide again: the saved open shows it, beside the content');
         expect(agentPanelsPeek.value, isFalse);
@@ -487,6 +568,7 @@ void main() {
         await open(tester, 1200);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(agentPanels.value.open, isFalse);
         await resize(tester, 700);
         await resize(tester, 1200);
@@ -515,7 +597,7 @@ void main() {
       testWidgets('with the dock showing, each chip opens its tab; they start at the left gutter', (tester) async {
         await open(tester, 1200);
         final chip = find.bySemanticsLabel('1 file');
-        expect(tester.getRect(chip).left, chatGutter, reason: 'left-aligned, the chat\'s gutter');
+        expect(tester.getRect(chip).left, chatTextGutter, reason: 'left-aligned, the Mac chat\'s text gutter');
         await tester.tap(chip);
         await tester.pump();
         expect(agentDockTab.value, DockTab.files);
@@ -523,9 +605,6 @@ void main() {
         await tester.tap(find.bySemanticsLabel('2 images & videos'));
         await tester.pump();
         expect(agentDockTab.value, DockTab.images);
-        await tester.tap(find.bySemanticsLabel('3 artifacts'));
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.artifacts);
         expect(find.byType(BottomSheet), findsNothing, reason: 'the dock is the way in, not the sheet');
         await tester.pumpWidget(const SizedBox.shrink());
       });
@@ -590,6 +669,28 @@ void main() {
         expect(agentDockTab.value, DockTab.info);
         await tester.pumpWidget(const SizedBox.shrink());
       });
+
+      testWidgets('the phone\'s sheet ends with the same plugin tabs and runs one when it is opened', (tester) async {
+        addTearDown(pluginStore.clear);
+        await pump(tester, Column(children: [const Spacer(), PanelsStrip(seat: lead)]));
+        final host = AppScope.read(tester.element(find.byType(PanelsStrip))).active!;
+        pluginStore.seed(host, [caliber()]);
+        final commands = <String>[];
+        SshExec.debugConnect = (_) async => SshExec.fake((c) async {
+              commands.add(c);
+              return '0\n${base64.encode(utf8.encode(''))}\nall green';
+            });
+        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.pumpAndSettle();
+        final tabs = [for (final t in ['Files 1', 'Images 2', 'Subagents 0', 'Shells 0', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+        expect(tabs, [...tabs]..sort(), reason: 'built-in tabs, then plugins');
+        expect(commands.where((c) => c.contains('caliber status')), isEmpty, reason: 'nothing runs until its tab is opened');
+        await tester.tap(find.text('Progress'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('all green'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
     });
   });
 
@@ -601,25 +702,26 @@ void main() {
     expect(PanelLayout.fromJson({'order': ['images'], 'folded': ['files'], 'known': ['images']}).open, isTrue);
   });
 
-  test('artifacts are the documents and pages; File edits keeps code', () {
+  test('Files lists every file the agent wrote, documents and pages too', () {
     final t = DateTime(2026);
     RigMedia f(String path) => RigMedia('file', path, null, t, 'k');
-    final all = [f('/w/a.md'), f('/w/b.html'), f('/w/c.dart'), f('/w/d.txt'), f('/w/e.png'), RigMedia('image', '/w/i.png', null, t, 'k')];
-    expect(artifactsOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/d.txt']);
-    expect(filesOf(all).map((m) => m.ref), ['/w/c.dart', '/w/e.png']);
+    final all = [f('/w/a.md'), f('/w/b.html'), f('/w/c.dart'), RigMedia('image', '/w/i.png', null, t, 'k')];
+    expect(filesOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/c.dart']);
   });
 
-  testWidgets('the Terminal | Chat switch tells which one shows and fires only for the other side', (tester) async {
+  testWidgets('the switch is one button to the other view; a missing view dims it and goes nowhere', (tester) async {
     final went = <AgentView>[];
     await tester.pumpWidget(MaterialApp(
         home: Center(child: AgentViewSwitch(showing: AgentView.terminal, onChanged: went.add))));
-    await tester.tap(find.text('Terminal'));
-    expect(went, isEmpty);
-    await tester.tap(find.text('Chat'));
+    expect(find.text('Terminal'), findsNothing);
+    await tester.tap(find.text('Switch to chat'));
     expect(went, [AgentView.chat]);
-    expect(
-        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Terminal' && w.properties.selected == true),
-        findsOneWidget);
+    await tester.pumpWidget(MaterialApp(
+        home: Center(
+            child: AgentViewSwitch(
+                showing: AgentView.chat, views: const AgentViews(terminalWhy: 'No tmux session'), onChanged: went.add))));
+    await tester.tap(find.text('Switch to terminal'), warnIfMissed: false);
+    expect(went, [AgentView.chat], reason: 'unavailable: nothing happens');
   });
 }
 

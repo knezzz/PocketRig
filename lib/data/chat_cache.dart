@@ -78,7 +78,7 @@ class ChatLines extends Table {
   IntColumn get size => integer()();
 }
 
-/// An image, video, file or artifact a chat made or mentions.
+/// An image, video or file a chat made or mentions.
 class ChatMedia extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get chatId => integer()();
@@ -86,7 +86,7 @@ class ChatMedia extends Table {
   /// `image | video | file | artifact`.
   TextColumn get kind => text()();
 
-  /// The host path, or an artifact's claude.ai URL ('pending:<toolId>' until it is known).
+  /// The host path.
   TextColumn get ref => text()();
   TextColumn get name => text().nullable()();
   TextColumn get toolId => text().nullable()();
@@ -303,6 +303,15 @@ class ChatCache extends _$ChatCache {
     final hits = index.hits.where((h) => h.toolId == null || !failed.contains(h.toolId));
     await batch((b) {
       for (final h in hits) {
+        if (h.kind == 'artifact' && h.ref.isNotEmpty) {
+          // An artifact's URL counts only for an Artifact call (its pending row, from this batch or an earlier one), once per URL.
+          b.customStatement(
+              'INSERT OR IGNORE INTO chat_media (chat_id, kind, ref, name, tool_id, touched_at) '
+              "SELECT chat_id, 'artifact', ?, NULL, tool_id, ? FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND ref = ?",
+              [h.ref, h.at, chatId, 'pending:${h.toolId}']);
+          b.customStatement("DELETE FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND ref = ?", [chatId, 'pending:${h.toolId}']);
+          continue;
+        }
         final ref = h.ref.isEmpty ? 'pending:${h.toolId}' : h.ref;
         b.insert(
           chatMedia,
@@ -320,16 +329,6 @@ class ChatCache extends _$ChatCache {
     });
     if (failed.isNotEmpty) {
       await (delete(chatMedia)..where((m) => m.chatId.equals(chatId) & m.toolId.isIn(failed))).go();
-    }
-    for (final e in index.artifactUrls.entries) {
-      await customStatement(
-        "UPDATE OR IGNORE chat_media SET ref = ? WHERE chat_id = ? AND kind = 'artifact' AND tool_id = ? AND ref LIKE 'pending:%'",
-        [e.value, chatId, e.key],
-      );
-      await customStatement(
-        "DELETE FROM chat_media WHERE chat_id = ? AND kind = 'artifact' AND tool_id = ? AND ref LIKE 'pending:%'",
-        [chatId, e.key],
-      );
     }
   }
 
@@ -442,7 +441,7 @@ class ChatCache extends _$ChatCache {
     return customSelect(
       'SELECT m.kind AS kind, m.ref AS ref, m.name AS name, MAX(m.touched_at) AS at, c.chat_key AS chat_key '
       'FROM chat_media m JOIN chats c ON c.id = m.chat_id '
-      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' "
+      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' AND m.kind != 'artifact' "
       'GROUP BY m.kind, m.ref ORDER BY at DESC',
       variables: [Variable<String>(hostId), Variable<int>(prefix.length), Variable<String>(prefix)],
       readsFrom: {chats, chatMedia},
@@ -453,13 +452,14 @@ class ChatCache extends _$ChatCache {
         ]);
   }
 
-  /// The images and videos chat [key]'s tool calls touched (read, wrote, named), and the files it wrote, newest first.
+  /// The images and videos chat [key]'s tool calls touched (read, wrote, named), the files it wrote and the artifacts it
+  /// published, newest first.
   /// Names only in the agent's prose are left out: they are often of files that never existed.
   Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => customSelect(
         'SELECT m.kind AS kind, m.ref AS ref, m.name AS name, m.touched_at AS at, c.chat_key AS chat_key '
         'FROM chat_media m JOIN chats c ON c.id = m.chat_id '
         "WHERE c.host_id = ? AND c.chat_key = ? AND (m.kind = 'file' OR (m.kind IN ('image', 'video') "
-        'AND m.tool_id IS NOT NULL)) ORDER BY at DESC',
+        "AND m.tool_id IS NOT NULL) OR (m.kind = 'artifact' AND m.ref NOT LIKE 'pending:%')) ORDER BY at DESC",
         variables: [Variable<String>(hostId), Variable<String>(key)],
         readsFrom: {chats, chatMedia},
       ).watch().map((rows) => [

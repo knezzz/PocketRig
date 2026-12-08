@@ -195,7 +195,7 @@ ActionRows seatMenuRows(BuildContext context, String rigName, Seat s,
     if (s.nodeId != null)
       (
         'Remove from team…',
-        Icons.delete_outline,
+        Icons.remove_circle_outline,
         () async {
           if (await removeSeatFromRig(context, s, rigName)) onGone?.call();
         }

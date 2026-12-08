@@ -41,6 +41,7 @@ void main() {
     term.onOutput!('x');
     expect(typed, ['x']);
     term.onResize!(100, 30, 0, 0);
+    await Future<void>.delayed(TerminalLink.resizeSettle + const Duration(milliseconds: 60)); // the window follows once the size has settled
     expect(t.resizes.last, '100x30');
     t.out.add('hello');
     await Future<void>.delayed(Duration.zero);

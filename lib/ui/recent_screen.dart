@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'animated_cards.dart';
 import 'empty_note.dart';
 import '../data/chat_cache.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, attentionTarget;
+import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -31,7 +32,10 @@ import 'terminal_screen.dart';
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false});
+  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+
+  /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
+  final ValueChanged<bool>? onEmpty;
 
   /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
   final bool column;
@@ -47,6 +51,7 @@ class _RecentScreenState extends State<RecentScreen> {
   List<HostFeed> _feeds = const [];
   Listenable _merged = toastProblems;
   Timer? _messages;
+  bool? _reportedEmpty;
 
   /// The newest queue items on each host, by host id.
   final Map<String, List<QueueItem>> _handoffs = {};
@@ -188,10 +193,14 @@ class _RecentScreenState extends State<RecentScreen> {
 
           // The same list the tab badge counts.
           final entries = <(String, Widget Function())>[];
+          // hashCode is not unique: the nth item with the same one gets '#n', so two cards never share a key.
+          final attentionSeen = <String, int>{};
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
-                entries.add(('attention|${f.host.id}|${i.hashCode}', () => _attentionCard(f, i)));
+                final base = 'attention|${f.host.id}|${i.hashCode}';
+                final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
+                entries.add((n == 0 ? base : '$base#$n', () => _attentionCard(f, i)));
                 continue;
               }
               final s = item.seat ?? item.loose!.toSeat();
@@ -258,7 +267,8 @@ class _RecentScreenState extends State<RecentScreen> {
                     // A computer that doesn't answer is named: nothing on it can be answered until it does.
                     for (final f in feeds)
                       if (f.error != null) _offline(k, f),
-                    for (final (_, card) in entries) card(),
+                    // Cards come and go with an animation (a new one grows in, one that is answered folds away).
+                    if (entries.isNotEmpty) AnimatedCards(cards: [for (final (key, card) in entries) (key, card())]),
                     if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
                       Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
                     // Problems the app toasted, still here after the toast went.
@@ -314,10 +324,15 @@ class _RecentScreenState extends State<RecentScreen> {
                   ],
                 ),
               );
+          final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
+          if (widget.onEmpty != null && empty != _reportedEmpty) {
+            _reportedEmpty = empty;
+            WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
+          }
           return Column(children: [
             if (widget.column)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Row(children: [
                   Text('Needs you · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
@@ -327,7 +342,8 @@ class _RecentScreenState extends State<RecentScreen> {
             else
               PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
             Expanded(
-              child: entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded && f.error == null)
+              // The page names a computer that doesn't answer; the Teams home already does, so that alone brings no column.
+              child: empty && feeds.every((f) => f.error == null)
                   ? const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.')
                   : list,
             ),
@@ -386,7 +402,7 @@ class _RecentScreenState extends State<RecentScreen> {
 
   Widget _attentionCard(HostFeed f, AttentionItem i) {
     final role = i.asker?.split('@').first;
-    final rigName = i.asker != null && i.asker!.contains('@') ? i.asker!.split('@').last : null;
+    final rigName = askerRig(i.asker);
     final wants = switch (i.answerVerb) {
       'answer' => 'asked you something',
       'approve' => 'needs approval',

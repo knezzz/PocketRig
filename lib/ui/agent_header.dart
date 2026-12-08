@@ -7,6 +7,7 @@ import 'agent_view_switch.dart';
 import 'progress_bar.dart';
 import 'status_shape.dart';
 import 'theme.dart';
+import 'usage_strip.dart' show contextColor, contextWeight;
 
 /// The one header of an agent's chat and terminal, one row: back, the runtime's mark with the state's shape at its
 /// corner, the name, the meta line, the branch, then Terminal | Chat, the panels toggle and ⋯. On a narrow window the meta
@@ -27,6 +28,7 @@ class AgentHeader extends StatelessWidget {
     this.extraActions = const [],
     this.bottom,
     this.showBack = true,
+    this.onShrink,
   });
 
   /// Null for a project shell: no mark, no context.
@@ -46,6 +48,9 @@ class AgentHeader extends StatelessWidget {
   final List<Widget> extraActions;
   final Widget? bottom;
 
+  /// The Mac's enlarged tile: the icon that puts it back in the grid (between the switch and ⋯). Null with one agent: nothing to shrink to.
+  final VoidCallback? onShrink;
+
   /// False under another header that has the Back (the rig's, over an enlarged tile's row).
   final bool showBack;
 
@@ -56,7 +61,8 @@ class AgentHeader extends StatelessWidget {
     final pct = s?.contextUsedPercent;
     final t = Theme.of(context).textTheme;
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
-    final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
+    // Under another header (no Back of its own: the rig's bar), it sits right against it.
+    final topGap = showBack && MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     // The same state mark as every agent row; the runtime is said in words beside the name.
     final mark = s == null ? null : StatusIcon.agent(Status.of(s.state), runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
@@ -74,13 +80,13 @@ class AgentHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-              child: Text(branch!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(branch!, style: mono(context, size: kSmall, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             // Under the branch: the worktree the seat runs in (nothing in the main checkout).
             if (worktree != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(worktree, style: mono(context, size: 11, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
     final name = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -97,10 +103,12 @@ class AgentHeader extends StatelessWidget {
             style: TextStyle(fontSize: kSmall, color: k.muted));
     return Material(
       color: k.ground,
-      child: Container(
+      child: Stack(children: [
+        Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(12, 4 + topGap, 12, 8),
+        padding: EdgeInsets.fromLTRB(20, (showBack ? 4 : 0) + topGap, 20, showBack ? 8 : 4),
         child: SafeArea(
+          top: showBack,
           bottom: false,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             LayoutBuilder(builder: (context, box) {
@@ -131,12 +139,19 @@ class AgentHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                // The Mac: the context % right before the Info icon (and a 2 px line along the header's bottom edge, below).
+                if (isDesktop && s != null && pct != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+                  ),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
                 if (showing != null && onSwitch != null)
                   Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: AgentViewSwitch(showing: showing!, views: views, onChanged: (_) => onSwitch!())),
+                if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
@@ -155,12 +170,25 @@ class AgentHeader extends StatelessWidget {
                 child: Row(children: [
                   Expanded(child: ContextBar(pct, height: 6)),
                   const SizedBox(width: 8),
-                  Text('${pct.round()}%', style: mono(context, size: 11, color: k.muted)),
+                  Text('${pct.round()}%', style: mono(context, size: kSmall, color: k.muted)),
                 ]),
               ),
           ]),
         ),
       ),
+        // The Mac: the context as a 2 px line along the bottom edge (over its 1 px border), from the left, no track.
+        if (isDesktop && s != null && pct != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 2,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(widthFactor: (pct / 100).clamp(0.0, 1.0), child: ColoredBox(color: contextColor(pct, k), child: const SizedBox.expand())),
+            ),
+          ),
+      ]),
     );
   }
 }

@@ -8,6 +8,10 @@ import '../common.dart';
 import '../kit.dart';
 import '../theme.dart' show Tokens;
 
+/// Bumped after every delete attempt, failed ones too (git may have dropped the worktree anyway): an open project page reads
+/// git's list again, wherever the delete was started from.
+final worktreesChanged = ValueNotifier(0);
+
 /// What the Delete worktree dialog says, apart from the dialog. A clean worktree gets a plain confirm; one with uncommitted or
 /// untracked files lists a few and its action is "Delete anyway" (git's --force). Agents and shells running in it are named:
 /// deleting does not stop them. The branch is always kept, and the dialog says so.
@@ -57,6 +61,7 @@ Future<bool> deleteWorktree(
     SshExec? ssh;
     try {
       ssh = await SshExec.connect(host);
+      await ssh.repairWorktree(repo, w.path);
       return await ssh.worktreeChanges(w.path);
     } catch (e) {
       toastOn(messenger, k, e is OpenRigException ? e.message : '$e');
@@ -90,10 +95,12 @@ Future<bool> deleteWorktree(
     ssh = await SshExec.connect(host);
     await ssh.removeWorktree(repo, w.path, force: dirty);
   } catch (e) {
-    toastOn(messenger, k, e is OpenRigException ? e.message : '$e');
+    // A problem toast stays until read, and is kept in the Inbox.
+    toastOn(messenger, k, e is OpenRigException ? e.message : '$e', kind: ToastKind.problem);
     return false;
   } finally {
     ssh?.close();
+    worktreesChanged.value++;
   }
   toastOn(messenger, k, 'Deleted $name', kind: ToastKind.done);
   return true;

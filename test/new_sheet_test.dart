@@ -114,6 +114,28 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Shell in ~ starts a shell in the host\'s home folder, with no location picked', (tester) async {
+    installedStore = await installFakes();
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains(r'cd "$HOME" && pwd') ? '/home/me\n' : fakeShell(cmd));
+    addTearDown(() => SshExec.debugConnect = null);
+    // A narrow phone: the bottom row must not overflow with the third button.
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final result = await open(tester, NewSheet(host: homelab));
+    await tester.pump();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shell in ~'), findsNothing, reason: 'only with Shell picked');
+    await tester.tap(find.text('Shell'));
+    await tester.pump();
+    await tester.tap(find.text('Shell in ~'));
+    await tester.pumpAndSettle();
+    final c = (await result())!;
+    expect((c.kind, c.host, c.project, c.worktree), (NewKind.shell, homelab, '/home/me', null));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   test('createWorktree adds a worktree on the new branch from the main checkout and returns its path', () async {
     final ran = <String>[];
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
@@ -160,7 +182,7 @@ void main() {
     await tester.tap(find.byTooltip('Location'));
     await tester.pumpAndSettle();
     expect(find.text('Choose another folder…'), findsOneWidget);
-    expect(find.byType(PopupMenuDivider), findsOneWidget, reason: 'a hairline above it');
+    expect(find.text('Type a path…'), findsOneWidget, reason: 'the typed path is the row above it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

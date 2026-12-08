@@ -49,8 +49,8 @@ void main() {
     expect(bubble.width, lessThanOrEqualTo(500 * 0.8), reason: 'the box is 500 wide in a 1800 window');
   });
 
-  for (final (desktop, inset) in [(true, 20.0), (false, 10.0)]) {
-    testWidgets('the composer box\'s edges: ${desktop ? 'on the Mac the chat gutter, as the transcript\'s and the cards\'' : 'on the phone 10'}', (tester) async {
+  for (final (desktop, inset) in [(true, 0.0), (false, 10.0)]) {
+    testWidgets('the composer box\'s edges: ${desktop ? 'on the Mac edge to edge, a full-width row (no outer margin)' : 'on the phone 10'}', (tester) async {
       final store = await installFakes();
       isDesktop = desktop;
       addTearDown(() => isDesktop = false);

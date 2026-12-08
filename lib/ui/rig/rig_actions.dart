@@ -72,7 +72,7 @@ ActionRows rigActionRows(
     if (onOpenWorktree != null) (Icons.call_split, 'Open worktree', null, onOpenWorktree),
     if (view != null && onView != null) ...viewRows(view, anyActive, onView),
     if (onOpen != null || onOpenWorktree != null || (view != null && onView != null)) menuBreak,
-    (Icons.edit_outlined, 'Rename label', 'Only shown in this app', () => renameRigLabel(context, rig)),
+    (Icons.edit_outlined, 'Rename…', 'Only shown in this app', () => renameRigLabel(context, rig)),
     (
       Icons.description_outlined,
       'Edit team file',

@@ -105,19 +105,6 @@ extension _ChatSheets on _ChatPageState {
         ]);
   }
 
-  void _showArtifacts() {
-    final artifacts = _transcript.publishedArtifacts.reversed.toList();
-    _showList('Artifacts · ${artifacts.length}', (ctx, then) => [
-          for (final (name, url) in artifacts)
-            OptionRow(
-              leading: const Icon(Icons.web_asset, size: 20),
-              title: Text(name, overflow: TextOverflow.ellipsis),
-              subtitle: Text(url.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: then(() => _openUrl(url)),
-            ),
-        ]);
-  }
-
   void _showPrs() {
     final prs = _prs;
     _showList('Pull requests · ${prs.length}', (ctx, then) => [
@@ -232,7 +219,7 @@ extension _ChatSheets on _ChatPageState {
     ], danger: [
       if (!_subagent && _seat.nodeId != null && widget.rigName != 'no team') ...[
         if (_seat.sessionName != null) ('Kill session…', Icons.dangerous_outlined, _killSession),
-        ('Remove from team…', Icons.delete_outline, _removeSeat),
+        ('Remove from team…', Icons.remove_circle_outline, _removeSeat),
       ],
     ]));
   }

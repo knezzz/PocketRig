@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart';
@@ -30,14 +32,62 @@ void main() {
     expect(find.text('Always allows “npm run”'), findsNothing, reason: 'the button says it');
   });
 
+  testWidgets('permission buttons: narrow, they share the width 3:4:6 by their labels and Allow once stays the widest, one filled line (320 and 480)',
+      (tester) async {
+    for (final width in [320.0, 480.0]) {
+      await pumpIn(tester, width, bar());
+      final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
+      final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
+      final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
+      expect(always.width / deny.width, closeTo(4 / 3, 0.05), reason: '$width');
+      expect(allow.width, greaterThan(always.width), reason: 'Allow once is the widest');
+      expect(allow.right, closeTo(width, 0.01));
+      expect(tester.getSize(find.text('Allow once')).height, lessThan(24), reason: 'one line, not wrapped to an outline-looking block');
+      expect({deny.top, always.top, allow.top}, hasLength(1), reason: 'one row');
+    }
+  });
+
+  testWidgets('no label is cut in the Inbox column\'s card (about 340 wide, the bar 284), with the ⋯, on the Mac and on touch', (tester) async {
+    for (final (desktop, width) in [(true, 284.0), (true, 340.0), (false, 312.0)]) {
+      isDesktop = desktop;
+      addTearDown(() => isDesktop = false);
+      await pumpIn(tester, width, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, onAllowAuto: () {}, alwaysScope: 'npm run'));
+      for (final label in ['Deny', 'Always', 'Allow once']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(label));
+        expect(p.didExceedMaxLines, isFalse, reason: '$label at $width (${desktop ? 'Mac' : 'touch'})');
+        expect(tester.getSize(find.text(label)).width, lessThanOrEqualTo(tester.getSize(find.ancestor(of: find.text(label), matching: find.byType(Material)).first).width));
+      }
+    }
+  });
+
+  testWidgets('on a wide card the ⋯ follows Allow once', (tester) async {
+    await pumpIn(tester, 900, AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, onAllowAuto: () {}));
+    final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
+    expect(tester.getRect(find.byTooltip('More ways to answer')).left, allow.right + 8);
+  });
+
+  testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {
+    for (final (desktop, h) in [(true, 32.0), (false, 48.0)]) {
+      isDesktop = desktop;
+      addTearDown(() => isDesktop = false);
+      await pumpIn(tester, 320, bar());
+      // The button's drawn box (its tap area pads out to 48 on touch regardless).
+      Rect drawn(Finder button) => tester.getRect(find.descendant(of: button, matching: find.byType(InkWell)).first);
+      final deny = drawn(find.widgetWithText(OutlinedButton, 'Deny'));
+      final always = drawn(find.widgetWithText(OutlinedButton, 'Always'));
+      final allow = drawn(find.widgetWithText(FilledButton, 'Allow once'));
+      expect([deny.height, always.height, allow.height], [h, h, h]);
+      expect({deny.top, always.top, allow.top}, hasLength(1), reason: 'one row');
+    }
+  });
+
   testWidgets('on a phone-width card the three buttons still share the width', (tester) async {
     await pumpIn(tester, 360, bar());
     final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
     final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-    expect(deny.width, greaterThan(100));
+    expect(deny.width, greaterThan(70));
     expect(allow.right, 360);
     expect(deny.left, 0);
-    expect(tester.getSize(find.text('Allow once')).height, lessThan(30), reason: 'one line');
   });
 
   testWidgets('a question card\'s buttons keep their size on a wide card: Decline at the left, Send at the right edge', (tester) async {

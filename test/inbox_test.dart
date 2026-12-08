@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/link_button.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart';
 import 'package:pocket_rig/ui/inbox/answering.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -27,10 +28,14 @@ void main() {
     expect(find.textContaining('Always allows'), findsNothing, reason: 'no scope is guessed: only a screen\'s option 2 names one');
     expect(find.text('Allow once'), findsWidgets);
     expect(find.text('Deny & tell it instead…'), findsWidgets);
+    // The switch to auto is behind the answer's ⋯; Open agent is on the card.
+    expect(find.byTooltip('More ways to answer'), findsWidgets);
     expect(find.text('Open agent'), findsWidgets);
-    // The card's underlined link is 48dp to tap on a phone, as the other links' are (compactAction).
-    final button = find.ancestor(of: find.text('Open agent').first, matching: find.byType(TextButton)).first;
-    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    // The links are 48dp to tap on a phone (their text plus the tap slop above and below).
+    for (final label in ['Deny & tell it instead…', 'Open agent']) {
+      final link = find.ancestor(of: find.text(label).first, matching: find.byType(TextButton)).first;
+      expect(tester.getSize(link).height + 2 * LinkButton.tapSlop(), greaterThanOrEqualTo(48), reason: label);
+    }
     // The rest is in the agent: no context bar and no recent output on a card.
     expect(find.text('Context'), findsNothing);
     expect(find.text('Recent output'), findsNothing);

@@ -2,6 +2,8 @@ import 'package:borealis/borealis.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../ui/theme.dart' show fontMono;
+
 import '../data/ux_log.dart';
 import '../models.dart';
 
@@ -77,7 +79,7 @@ class SshBorealisPage extends BorealisPage {
               final c = calls[i];
               final status = !c.done ? '…' : (c.error != null ? 'failed' : 'ok');
               final color = c.error != null ? Colors.redAccent : (c.done ? Colors.greenAccent : Colors.white70);
-              const mono = TextStyle(fontFamily: 'monospace', fontSize: 12);
+              const mono = TextStyle(fontFamily: fontMono, fontSize: 12);
               return ExpansionTile(
                 dense: true,
                 title: Text(c.command, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono),

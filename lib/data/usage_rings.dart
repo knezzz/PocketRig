@@ -7,6 +7,7 @@ import 'package:loggy/loggy.dart';
 
 import '../api/openrig_client.dart';
 import '../models.dart';
+import 'accounts.dart';
 import 'host_store.dart';
 
 /// One rate-limit window from the daemon's `hostUsage[].windows[]`.
@@ -304,6 +305,7 @@ class UsageRingsRefresher with WidgetsBindingObserver {
   /// One fetch-reduce-write pass; returns the JSON it wrote.
   Future<String> refresh() async {
     await writeHosts();
+    unawaited(accountsNow.fetch(store.hosts)); // reading an account takes up to 35 s: nothing here waits for it
     final readings = await fetchUsage(store.hosts);
     usageNow.set(readings);
     final json = jsonEncode(usageRingsJson(readings));

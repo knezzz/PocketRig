@@ -392,6 +392,15 @@ class OpenRigClient {
   Future<List<HostUsage>> providerUsage() async =>
       _rows(await _get('/api/provider/status'), 'hostUsage').map(HostUsage.fromJson).toList();
 
+  /// GET /api/provider/status, whole: `hostUsage[]` and, with `provider.usage_windows` on, `usage[]` by account.
+  Future<Map<String, Object?>> providerStatus() async =>
+      switch (await _get('/api/provider/status')) { final Map j => j.cast<String, Object?>(), _ => const {} };
+
+  /// Has the daemon read [provider]'s (claude or codex) account again; the result is in [providerStatus].
+  Future<void> refreshUsage(String provider) async {
+    await _post('/api/provider/usage/refresh', {'provider': provider}, timeout: const Duration(seconds: 45));
+  }
+
   /// POST /api/transport/send — the same delivery `rig send` uses.
   Future<void> send(String session, String text) async {
     final res = await _post('/api/transport/send', {

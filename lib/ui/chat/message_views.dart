@@ -26,7 +26,7 @@ class AssistantBody extends StatelessWidget {
     final t = Theme.of(context);
     final sheet = MarkdownStyleSheet.fromTheme(t).copyWith(
       p: t.textTheme.bodyLarge,
-      a: TextStyle(color: t.colorScheme.onSurface, decoration: TextDecoration.underline),
+      a: TextStyle(color: t.colorScheme.primary, decoration: TextDecoration.underline),
       // A tighter line box than the prose, so the fill doesn't touch the lines above and below.
       code: TextStyle(
           fontFamily: fontMono, fontSize: kCode, height: 1.2, backgroundColor: t.colorScheme.surfaceContainerHighest),

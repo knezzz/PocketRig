@@ -314,7 +314,7 @@ class _BannerCardState extends State<_BannerCard> {
                           const SizedBox(width: 6),
                           Text('Inbox',
                               style: TextStyle(
-                                  fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
+                                  fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
                         ]),
                       ),
                     ),

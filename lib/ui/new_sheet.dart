@@ -544,7 +544,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.missing => line('No folder at $text on $host', k.removed),
       _PathCheck.file => line('That is a file, not a folder', k.removed),
       _PathCheck.transport => line('Can\'t reach $host: try again', _transportRed(k),
-          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: kSmall, color: k.ink, decoration: TextDecoration.underline)))),
+          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: kSmall, color: k.accent, decoration: TextDecoration.underline)))),
       _ => const SizedBox.shrink(),
     };
   }

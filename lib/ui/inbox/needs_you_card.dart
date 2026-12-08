@@ -381,12 +381,10 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
   }
 
   Widget _links(BuildContext context) {
-    final k = Tokens.of(context);
     Widget link(String label, VoidCallback? on, {bool quiet = false}) => TextButton(
           onPressed: on,
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            foregroundColor: quiet ? k.muted : k.ink,
             textStyle: TextStyle(
                 fontFamily: fontMono,
                 fontSize: kSmall, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),

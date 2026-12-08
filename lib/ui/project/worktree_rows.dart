@@ -57,7 +57,7 @@ class WorktreeHead extends StatelessWidget {
                     // Aligned right with the ⋯ column of the rows below.
                     ? TextButton(
                         onPressed: busy ? null : onRemove,
-                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), foregroundColor: k.muted).merge(compactAction),
+                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)).merge(compactAction),
                         child: const Text('Remove from list'))
                     : busy
                     ? const SizedBox(

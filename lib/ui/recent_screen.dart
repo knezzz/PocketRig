@@ -448,7 +448,6 @@ class _RecentScreenState extends State<RecentScreen> {
           onPressed: on,
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            foregroundColor: k.ink,
             textStyle: TextStyle(
                 fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
           child: Text(label),

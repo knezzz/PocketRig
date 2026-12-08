@@ -145,7 +145,7 @@ class _PrLink extends StatelessWidget {
         borderRadius: BorderRadius.circular(kRadius),
         onTap: url == null ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('PR #${pr.number}', style: mono(context, size: kSmall, color: k.ink)),
+          Text('PR #${pr.number}', style: mono(context, size: kSmall, color: url == null ? k.ink : k.accent)),
           const SizedBox(width: 6),
           Text(state, style: mono(context, size: kSmall, color: open ? k.ink : k.muted)),
           const SizedBox(width: 4),

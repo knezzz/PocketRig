@@ -122,7 +122,6 @@ class _Link extends StatelessWidget {
         onPressed: onTap,
         style: TextButton.styleFrom(
           padding: EdgeInsets.zero,
-          foregroundColor: Tokens.of(context).muted,
           textStyle: TextStyle(
               fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w500, decoration: TextDecoration.underline)).merge(compactAction),
         child: Text(label),

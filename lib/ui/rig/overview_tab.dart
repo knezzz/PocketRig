@@ -285,7 +285,6 @@ class _Link extends StatelessWidget {
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: Tokens.of(context).ink,
           textStyle: TextStyle(
               fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)).merge(compactAction),
         child: Text(label),
@@ -698,7 +697,7 @@ class _RigMediaSectionState extends State<RigMediaSection> {
               ListTile(
                 dense: true,
                 title: Text('Show more',
-                    style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
+                    style: TextStyle(color: k.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
                 onTap: () => setState(() => _all = true),
               ),
           ]),

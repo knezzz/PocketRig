@@ -641,7 +641,7 @@ class _RigsHomeState extends State<RigsHome> {
           for (final a in folded)
             Opacity(
               opacity: 0.6,
-              child: row(Status.of(looseState(host, a)), StatusKind.agent, a.name, looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a)),
+              child: row(Status.of(looseState(host, a)), StatusKind.agent, a.name, looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
                   age: a.lastActivityAt == null ? null : ago(a.lastActivityAt), runtime: a.runtime, branch: worktreeName(a.cwd), onTap: () {
                 useHost(context, host);
                 openLooseAgent(detailNavigator(context), a, p.rigs);
@@ -662,7 +662,7 @@ class _RigsHomeState extends State<RigsHome> {
     final rows = <Widget>[
       for (final a in loose) ...[
         row(Status.of(looseState(host, a)), StatusKind.agent, a.name,
-            looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a)),
+            looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
             age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
             // Outside a rig the project's main checkout is the default: only another worktree is named.
             runtime: a.runtime, branch: worktreeName(a.cwd), onTap: () {
@@ -691,7 +691,7 @@ class _RigsHomeState extends State<RigsHome> {
             if (i > 0) Divider(height: 1, color: k.border),
             rows[i],
           ],
-          if (folded.isNotEmpty) _foldLine(context, foldKey, folded.length, 'idle agents', p.name, divider: rows.isNotEmpty),
+          if (folded.isNotEmpty) _foldLine(context, foldKey, folded.length, folded.length == 1 ? 'idle agent' : 'idle agents', p.name, divider: rows.isNotEmpty),
         ]),
       ),
     );

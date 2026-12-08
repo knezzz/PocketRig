@@ -579,7 +579,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 Text(
                   [
                     a.runtimeLabel,
-                    if (withoutStatusWord(Status.of(looseState(host, a)), looseStatus(a, null, jobs, subs)) case final line?) line,
+                    if (withoutStatusWord(Status.of(looseState(host, a)), looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
                     if (!a.inTmux) 'read only',
                   ].join(' · '),
                   maxLines: 1,

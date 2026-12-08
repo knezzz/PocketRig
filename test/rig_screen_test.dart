@@ -327,9 +327,9 @@ void main() {
     expect(find.text('Open 4'), findsOneWidget);
     expect(find.text('Closed 0'), findsOneWidget);
     expect(find.byType(QueueRow), findsNWidgets(4));
-    // Blocked is the failed shape, in progress the working one.
+    // Blocked is the failed shape, in progress the still ok ring.
     final shapes = tester.widgetList<StatusShape>(find.byType(StatusShape)).map((s) => s.status).toSet();
-    expect(shapes, containsAll([Status.failed, Status.working, Status.idle]));
+    expect(shapes, containsAll([Status.failed, Status.ok, Status.idle]));
     await tester.tap(find.text('Handoffs'));
     await tester.pump();
     expect(find.byType(RigChatMessage), findsNWidgets(4));

@@ -28,7 +28,7 @@ class GitBar extends StatelessWidget {
     final checks = pr == null || pr.checksTotal == 0
         ? null
         : (
-            pr.checksFailed > 0 ? Status.failed : (pr.checksPending > 0 ? Status.idle : Status.working),
+            pr.checksFailed > 0 ? Status.failed : (pr.checksPending > 0 ? Status.idle : Status.ok),
             'checks ${pr.checksPassed}/${pr.checksTotal}'
           );
     final ahead = git.upstream != null && git.ahead + git.behind > 0;

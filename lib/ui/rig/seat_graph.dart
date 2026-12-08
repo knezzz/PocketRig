@@ -499,7 +499,7 @@ class GraphLegend extends StatelessWidget {
     Widget state(Status s) => item(StatusShape(s, size: 12, semantics: false), s.label);
     final variants = edgeVariants(kinds);
     return Wrap(spacing: 12, runSpacing: 6, children: [
-      for (final s in const [Status.needsYou, Status.working, Status.idle, Status.stopped]) state(s),
+      for (final s in const [Status.needsYou, Status.failed, Status.working, Status.idle, Status.stopped]) state(s),
       item(
           Container(
               width: 18, height: 3, decoration: BoxDecoration(color: k.muted, borderRadius: BorderRadius.circular(2))),

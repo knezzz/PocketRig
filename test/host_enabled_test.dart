@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/needs_you.dart' show needsYouCount;
@@ -138,6 +139,9 @@ void main() {
     expect(under('Enabled', 'homelab'), findsOneWidget);
     expect(under('Enabled', 'macbook'), findsOneWidget);
     expect(find.descendant(of: find.byType(HostStateTile), matching: find.byType(Switch)), findsNothing);
+    final marks = tester.widgetList<StatusShape>(find.descendant(of: find.byType(HostStateTile), matching: find.byType(StatusShape)));
+    expect(marks.map((m) => m.status), contains(Status.ok), reason: 'an online computer is the still ring');
+    expect(marks.map((m) => m.status), isNot(contains(Status.working)), reason: 'and never spins');
 
     await store.setEnabled(macbook, false);
     await show();

@@ -19,10 +19,10 @@ import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
 /// States an item can still move out of.
 bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
 
-/// A queue item's state as a status shape: in progress is working, blocked or
+/// A queue item's state as a status shape (a work item, not an agent, so nothing spins): in progress is ok, blocked or
 /// failed is failed, pending is idle, anything closed is stopped.
 Status queueStatus(String state) => switch (state) {
-      'in-progress' => Status.working,
+      'in-progress' => Status.ok,
       'blocked' || 'failed' => Status.failed,
       'pending' => Status.idle,
       _ => Status.stopped,

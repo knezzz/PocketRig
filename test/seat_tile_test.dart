@@ -180,6 +180,6 @@ void main() {
       home: const Scaffold(body: GraphLegend()),
     ));
     final marks = tester.widgetList<StatusShape>(find.byType(StatusShape)).toList();
-    expect([for (final m in marks) m.status], [Status.needsYou, Status.working, Status.idle, Status.stopped]);
+    expect([for (final m in marks) m.status], [Status.needsYou, Status.failed, Status.working, Status.idle, Status.stopped]);
   });
 }

@@ -58,7 +58,9 @@ class LooseAgentList extends StatelessWidget {
 }
 
 /// The line under an agent's name: what it's doing, not where it runs.
-String looseStatus(LooseAgent a, [DateTime? at, List<AgentJob> jobs = const [], int subagents = 0]) {
+String looseStatus(LooseAgent a, [DateTime? at, List<AgentJob> jobs = const [], int subagents = 0, bool gone = false]) {
+  // Its session ended: whatever it last waited on or did is stale ([looseGone]).
+  if (gone) return 'stopped';
   final now = at ?? DateTime.now();
   if (a.waiting) return 'needs you';
   // Working wins over on-shell, as in looseState: the text is the icon's state.
@@ -87,7 +89,7 @@ class _LooseRow extends StatelessWidget {
       minHeight: 60,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       openLabel: '${a.name}, ${a.runtimeLabel}, not in a team${a.inTmux ? '' : ', read only'}, ${status.label}'
-          '${switch (withoutStatusWord(status, looseStatus(a, null, jobs, subs))) { final line? => ', $line', null => '' }}',
+          '${switch (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped))) { final line? => ', $line', null => '' }}',
       onTap: () {
         if (host != null) useHost(context, host!);
         openLooseAgent(detailNavigator(context), a, rigs);
@@ -118,7 +120,7 @@ class _LooseRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
             [
-              if (withoutStatusWord(status, looseStatus(a, null, jobs, subs)) case final line?) line,
+              if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
               if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
             ].join(' · '),
             style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
@@ -271,7 +273,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
     final path = [a.project, host?.name].whereType<String>().join(' › ');
     final jobs = jobsOfLoose(host, a);
     final subs = subagentsWaitingOf(host, a);
-    final status = looseStatus(a, null, jobs, subs);
+    final status = looseStatus(a, null, jobs, subs, looseGone(host, a));
     final what = a.tool != null ? '${a.tool} · ${a.detail ?? ''}' : (a.message ?? 'Waiting for your approval');
 
     Widget detail(String label, String value, {bool isMono = false}) => DetailRow(label,

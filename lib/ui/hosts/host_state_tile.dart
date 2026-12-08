@@ -169,7 +169,7 @@ class _HostStateTileState extends State<HostStateTile> {
     final h = widget.host;
     final status = switch (_reach) {
       HostReach.checking => Status.idle,
-      HostReach.direct => Status.working,
+      HostReach.direct => Status.ok,
       HostReach.viaSsh => Status.degraded,
       HostReach.offline => Status.unreachable,
     };

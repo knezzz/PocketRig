@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
+import 'package:pocket_rig/models.dart' show LooseAgent;
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
@@ -65,6 +66,12 @@ Future<void> _close(WidgetTester tester) async {
 }
 
 void main() {
+  test('a stopped agent outside a team says stopped, not what it last waited on', () {
+    final a = LooseAgent(id: 's', runtime: 'claude-code', waiting: true);
+    expect(looseStatus(a), 'needs you');
+    expect(looseStatus(a, null, const [], 0, true), 'stopped');
+  });
+
   group('a loose agent idle at its prompt with a subagent running is on shell', () {
     testWidgets('on its project page', (tester) async {
       final store = await _setup(tester, stale: false);

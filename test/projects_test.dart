@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/fleet.dart' show recordWorktreeLook;
 import 'package:pocket_rig/data/git_status.dart';
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/models.dart';
@@ -157,6 +158,17 @@ void main() {
     expect(groups[2].shells.single.name, 'rp-only', reason: 'a worktree with only a shell is a group');
     expect(byWorktree(p).map((g) => g.$1), [null, 'fix-ci'], reason: 'the Worktrees tab has no shell-only group');
     expect(groupByWorktree(Project(path: '/w/empty')), isEmpty);
+  });
+
+  test('a worktree folder gone on one computer stays when another computer has it', () {
+    addTearDown(() => recordWorktreeLook('a', const {}, const {}));
+    addTearDown(() => recordWorktreeLook('b', const {}, const {}));
+    recordWorktreeLook('a', {'/w/app/.claude/worktrees/x'}, {'/w/app/.claude/worktrees/x'});
+    expect(goneWorktrees, {'/w/app/.claude/worktrees/x'});
+    recordWorktreeLook('b', {'/w/app/.claude/worktrees/x'}, {});
+    expect(goneWorktrees, isEmpty);
+    recordWorktreeLook('b', const {}, const {});
+    expect(goneWorktrees, {'/w/app/.claude/worktrees/x'});
   });
 
   test('a worktree whose folder is gone has no group: its rig and shell stay, under the main checkout', () {

@@ -557,8 +557,6 @@ class HostFeed extends ChangeNotifier {
     }
   }
 
-  /// Looks up [folders]' pull requests over SSH: all of them at most every
-  /// [every], folders not seen before right away.
   Set<String> _rootsSeen = {};
   DateTime? _rootsAt;
 
@@ -574,20 +572,22 @@ class HostFeed extends ChangeNotifier {
       ])
         if (worktreeRoot(cwd) case final root?) root
     };
-    if (roots.isEmpty || host.privateKeyPem == null) return;
+    if (roots.isEmpty) return recordWorktreeLook(host.id, const {}, const {});
+    if (!host.isLocal && host.privateKeyPem == null) return;
     final now = DateTime.now();
     if (setEquals(roots, _rootsSeen) && _rootsAt != null && now.difference(_rootsAt!) < const Duration(minutes: 1)) return;
     try {
-      final out = await SshExec.use(host, (ssh) => ssh.run('for p in ${roots.map(shQuote).join(' ')}; do [ -d "\$p" ] || echo "\$p"; done'));
+      final out = await SshExec.use(host, (ssh) => ssh.run('for p in ${roots.map(shQuote).join(' ')}; do [ -d "\$p" ] || printf "%s\\n" "\$p"; done'));
       _rootsSeen = roots;
       _rootsAt = now;
-      final gone = {for (final l in out.split('\n')) if (roots.contains(l.trim())) l.trim()};
-      goneWorktrees = {...goneWorktrees.where((p) => !roots.contains(p)), ...gone};
+      recordWorktreeLook(host.id, roots, {for (final l in out.split('\n')) if (roots.contains(l.trim())) l.trim()});
     } catch (e) {
       logWarning('worktree folders on ${host.name}: $e');
     }
   }
 
+  /// Looks up [folders]' pull requests over SSH: all of them at most every
+  /// [every], folders not seen before right away.
   Future<void> refreshPrs(Iterable<String> folders, {Duration every = const Duration(minutes: 5)}) async {
     final host = _host;
     if (_loadingPrs || host.privateKeyPem == null) return;
@@ -799,6 +799,20 @@ class Fleet extends ChangeNotifier {
 }
 
 final fleet = Fleet();
+
+final Map<String, ({Set<String> roots, Set<String> gone})> _worktreeLooks = {};
+
+/// Records which of the worktree folders [roots] that [hostId] runs things in are [gone], and publishes [goneWorktrees]: a
+/// folder is hidden only when no computer has it, so one path gone on one computer never hides the live one on another.
+void recordWorktreeLook(String hostId, Set<String> roots, Set<String> gone) {
+  if (roots.isEmpty) {
+    _worktreeLooks.remove(hostId);
+  } else {
+    _worktreeLooks[hostId] = (roots: roots, gone: gone);
+  }
+  final there = {for (final l in _worktreeLooks.values) ...l.roots.difference(l.gone)};
+  goneWorktrees = {for (final l in _worktreeLooks.values) ...l.gone}.difference(there);
+}
 
 /// Whether [a]'s tmux session is gone from [host]'s last scan of its sessions (a record the watcher still keeps). Not known
 /// before a scan, or when the host lists no session at all.

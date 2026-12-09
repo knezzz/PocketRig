@@ -24,8 +24,8 @@ class Worktree {
   /// Files changed or untracked, not yet committed.
   final int changed;
 
-  /// Git still lists it but its folder is gone (deleted by hand): no folder at its path (or `prunable` and not seen). It is
-  /// cleared with `git worktree prune`, not removed.
+  /// Git still lists it but its folder is gone (deleted by hand): no folder at its path (or `prunable` and not seen).
+  /// SshExec.worktrees leaves these out.
   final bool missing;
 
   /// What's not on the remote yet: "pushed", "2 to push · 3 changed", "not pushed".

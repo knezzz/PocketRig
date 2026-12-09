@@ -433,6 +433,8 @@ class HostFeed extends ChangeNotifier {
       shells = shellsNow;
       await _checkScreens();
       if (!current()) return;
+      await _checkWorktrees();
+      if (!current()) return;
       applyShells([for (final r in rigs) ...r.seats]);
       if (scan) scannedAt = now;
       _notify();
@@ -557,6 +559,35 @@ class HostFeed extends ChangeNotifier {
 
   /// Looks up [folders]' pull requests over SSH: all of them at most every
   /// [every], folders not seen before right away.
+  Set<String> _rootsSeen = {};
+  DateTime? _rootsAt;
+
+  /// Which of the worktree folders something here runs in are gone (one ssh call, when the folders changed or a minute has
+  /// passed), published as [goneWorktrees]. A failed look keeps the last answer.
+  Future<void> _checkWorktrees() async {
+    final host = _host;
+    final roots = {
+      for (final cwd in [
+        for (final r in rigs) for (final s in r.seats) s.cwd,
+        for (final a in loose) a.cwd,
+        for (final sh in shells) sh.cwd,
+      ])
+        if (worktreeRoot(cwd) case final root?) root
+    };
+    if (roots.isEmpty || host.privateKeyPem == null) return;
+    final now = DateTime.now();
+    if (setEquals(roots, _rootsSeen) && _rootsAt != null && now.difference(_rootsAt!) < const Duration(minutes: 1)) return;
+    try {
+      final out = await SshExec.use(host, (ssh) => ssh.run('for p in ${roots.map(shQuote).join(' ')}; do [ -d "\$p" ] || echo "\$p"; done'));
+      _rootsSeen = roots;
+      _rootsAt = now;
+      final gone = {for (final l in out.split('\n')) if (roots.contains(l.trim())) l.trim()};
+      goneWorktrees = {...goneWorktrees.where((p) => !roots.contains(p)), ...gone};
+    } catch (e) {
+      logWarning('worktree folders on ${host.name}: $e');
+    }
+  }
+
   Future<void> refreshPrs(Iterable<String> folders, {Duration every = const Duration(minutes: 5)}) async {
     final host = _host;
     if (_loadingPrs || host.privateKeyPem == null) return;

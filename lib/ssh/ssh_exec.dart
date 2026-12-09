@@ -535,8 +535,11 @@ class SshExec {
   }
 
   /// [folder]'s git worktrees with what's not pushed, main checkout first;
-  /// empty outside a git checkout.
-  Future<List<Worktree>> worktrees(String folder) async => Worktree.parse(await run(Worktree.script(shellDir(folder))));
+  /// empty outside a git checkout. One git lists but whose folder is gone is left out (nothing is pruned in the repo).
+  Future<List<Worktree>> worktrees(String folder) async {
+    final all = Worktree.parse(await run(Worktree.script(shellDir(folder))));
+    return [for (final (i, w) in all.indexed) if (i == 0 || !w.missing) w];
+  }
 
   /// The repo's local branch names (what `git worktree add -b` would collide with).
   Future<Set<String>> localBranches(String repo) async => {
@@ -597,9 +600,6 @@ class SshExec {
   /// A folder it can't relink (or git before 2.30) is left for `git worktree remove` to refuse.
   Future<void> repairWorktree(String repo, String path) =>
       run('cd ${shellDir(repo)} 2>/dev/null && git worktree repair -- ${shQuote(path)} 2>/dev/null');
-
-  /// Forgets the worktrees of [repo] whose folder is gone (`git worktree prune`), the way to clear a missing one from the list.
-  Future<void> pruneWorktrees(String repo) => _git(repo, 'worktree prune');
 
   /// The uncommitted and untracked files of the worktree at [path] (`git status --porcelain`, minus the status codes). A
   /// folder with only untracked files shows as the folder.

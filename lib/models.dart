@@ -796,8 +796,15 @@ String? worktreeRoot(String? cwd) => cwd == null ? null : RegExp('^(.+?/$worktre
 String? seatPlaceChip(Seat s, String? rigCwd) =>
     s.cwd == null || rigCwd == null || worktreeName(s.cwd) == worktreeName(rigCwd) ? null : 'in ${worktreeName(s.cwd) ?? 'main'}';
 
-/// The worktree's name, or null when [cwd] isn't in one.
-String? worktreeName(String? cwd) => cwd == null ? null : _worktreePath.firstMatch(cwd)?.group(2);
+/// Worktree folders (`<project>/.claude/worktrees/<name>`) the host no longer has, from HostFeed's last look. What ran in
+/// one is filed under its main checkout (worktreeName is null), so no worktree shows for a folder that is gone.
+Set<String> goneWorktrees = const {};
+
+/// The worktree's name, or null when [cwd] isn't in one, or its folder is gone.
+String? worktreeName(String? cwd) {
+  final m = cwd == null ? null : _worktreePath.firstMatch(cwd);
+  return m == null || goneWorktrees.contains(worktreeRoot(cwd)) ? null : m.group(2);
+}
 
 /// A chat or terminal title: "app-build · lead", with the worktree next to
 /// the name. "no rig" gives way to it, so the name fits beside the header's switch.

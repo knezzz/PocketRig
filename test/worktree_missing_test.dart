@@ -1,12 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/git_status.dart';
-import 'package:pocket_rig/data/projects.dart';
+import 'package:pocket_rig/data/projects.dart' show shQuote;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
-import 'package:pocket_rig/ui/project/worktree_rows.dart' show WorktreeHead;
-import 'package:pocket_rig/ui/theme.dart';
 
 
 void main() {
@@ -31,19 +28,19 @@ void main() {
     });
     tearDown(() => tmp.delete(recursive: true));
 
-    test('a worktree whose folder was deleted by hand is listed as missing; one click (git worktree prune) clears it', () async {
+    test('a worktree whose folder was deleted by hand is not listed, and nothing is pruned in the repo', () async {
       final keep = await ssh.addWorktree(repo, 'feat/keep');
       final path = await ssh.addWorktree(repo, 'feat/gone');
       Directory(path).deleteSync(recursive: true); // by hand, not through git
       var list = await ssh.worktrees(repo);
-      expect(list.firstWhere((w) => w.path == path).missing, isTrue, reason: 'git lists it, its folder is gone');
-      expect(list.firstWhere((w) => w.path == keep).missing, isFalse, reason: 'the others are untouched');
-      expect(list.first.missing, isFalse, reason: 'the main checkout');
-      await ssh.pruneWorktrees(repo);
-      list = await ssh.worktrees(repo);
-      expect(list.map((w) => w.path), isNot(contains(path)), reason: 'cleared from the list');
-      expect(list.map((w) => w.path), contains(keep));
+      expect(list.map((w) => w.path), isNot(contains(path)), reason: 'git lists it, its folder is gone');
+      expect(list.map((w) => w.path), contains(keep), reason: 'the others are untouched');
+      expect(list.first.path, repo, reason: 'the main checkout stays first');
+      expect(await sh(repo, 'git worktree list --porcelain'), contains(path), reason: 'git\'s own record is left alone');
       expect(await sh(repo, 'git branch --list feat/gone'), contains('feat/gone'), reason: 'the branch stays');
+      Directory(keep).deleteSync(recursive: true);
+      list = await ssh.worktrees(repo); // the next refresh
+      expect(list.map((w) => w.path), [repo]);
     });
   });
 
@@ -52,28 +49,5 @@ void main() {
         'worktree /r/w1\nHEAD b\nbranch refs/heads/w1\nprunable gitdir file points to non-existent location\n\n'
         'worktree /r/w2\nmissing 1\nHEAD c\nbranch refs/heads/w2\n');
     expect([for (final w in list) w.missing], [false, true, true]);
-  });
-
-  testWidgets('a missing worktree\'s header is greyed, says missing, and has Remove from list instead of ⋯ (and opens nothing)', (tester) async {
-    var removed = 0, opened = 0, menu = 0;
-    Widget head(Worktree w) => MaterialApp(
-        theme: buildTheme(Tokens.light, Brightness.light),
-        home: Scaffold(
-            body: WorktreeHead(
-                title: w.name, main: false, worktree: w, onOpen: () => opened++, onMenu: () => menu++, onRemove: () => removed++)));
-    await tester.pumpWidget(head(Worktree('/r/w1', 'w1', missing: true)));
-    expect(find.text('Remove from list…'), findsOneWidget);
-    expect(find.byTooltip('Worktree actions'), findsNothing);
-    expect(find.textContaining('missing: its folder is gone'), findsOneWidget);
-    expect(tester.widget<Text>(find.text('w1')).style?.color, Tokens.light.faint);
-    await tester.tap(find.text('w1'));
-    expect(opened, 0, reason: 'nothing to open');
-    await tester.tap(find.text('Remove from list…'));
-    expect(removed, 1);
-    // A worktree that is there keeps its ⋯.
-    await tester.pumpWidget(head(Worktree('/r/w2', 'w2')));
-    expect(find.text('Remove from list…'), findsNothing);
-    expect(find.byTooltip('Worktree actions'), findsOneWidget);
-    expect(menu, 0);
   });
 }

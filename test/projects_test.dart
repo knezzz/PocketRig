@@ -159,6 +159,22 @@ void main() {
     expect(groupByWorktree(Project(path: '/w/empty')), isEmpty);
   });
 
+  test('a worktree whose folder is gone has no group: its rig and shell stay, under the main checkout', () {
+    const repo = '/w/app';
+    final p = Project(path: repo, rigs: [
+      rig('wt', 0, [seat('wt', 'lead', '$repo/.claude/worktrees/fix-ci')]),
+      rig('kept', 1, [seat('kept', 'lead', '$repo/.claude/worktrees/kept')]),
+    ]);
+    p.shells.add(const ProjectShell('rp-fix', '$repo/.claude/worktrees/fix-ci/lib'));
+    goneWorktrees = {'$repo/.claude/worktrees/fix-ci'};
+    addTearDown(() => goneWorktrees = const {});
+    final groups = groupByWorktree(p);
+    expect(groups.map((g) => g.name), [null, 'kept']);
+    expect(groups[0].rigs.single.rig.id, 'wt', reason: 'the rig is not dropped');
+    expect(groups[0].shells.single.name, 'rp-fix');
+    expect(folderName(p.rigs.first.primaryCwd!), 'app', reason: 'still the project\'s rig');
+  });
+
   test('a rig belongs to one place, the worktree where most of its seats with a known folder run, with every seat; a seat elsewhere gets a chip, an unknown folder never moves it', () {
     const repo = '/w/app', wt = '$repo/.claude/worktrees/x';
     final rg = rig('wtrig', 4, [

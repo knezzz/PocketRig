@@ -45,7 +45,12 @@ extension _ChatSheets on _ChatPageState {
                   if (live != null) 'running${live.started == null ? '' : ' · ${ago(live.started)}'}' else 'finished',
                 ].join(' · '),
                 style: TextStyle(color: live != null ? k.added : k.muted)),
-            trailing: live?.path == null ? null : const Chevron(),
+            trailing: live == null
+                ? null
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    const StatusShape(Status.working, size: 14, semantics: false),
+                    if (live.path != null) ...[const SizedBox(width: 8), const Chevron()],
+                  ]),
             onTap: live?.path == null ? null : then(() => _openSubagent(live!)),
           );
       return [

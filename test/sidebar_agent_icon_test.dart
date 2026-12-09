@@ -66,7 +66,13 @@ void main() {
     final fork = find.descendant(of: sub, matching: appIcon(AppIconKind.subagent));
     expect(tester.widget<AppIcon>(fork).color, Status.working.color(Tokens.light), reason: 'its state colour: it is working');
     expect(tester.widget<AppIcon>(fork).size, 17);
-    expect(find.descendant(of: sub, matching: find.byType(StatusShape)), findsOneWidget, reason: 'a subagent keeps its state dot');
+    // Its state is at the row's right end like an agent's, not a badge on the fork.
+    final mark = find.descendant(of: sub, matching: find.byType(StatusShape));
+    expect(mark, findsOneWidget);
+    expect(find.descendant(of: find.descendant(of: sub, matching: find.byType(StatusIcon)), matching: find.byType(StatusShape)), findsNothing,
+        reason: 'no dot on the icon');
+    expect(tester.getRect(mark).left, greaterThan(tester.getRect(find.descendant(of: sub, matching: find.text('Write the parser'))).right),
+        reason: 'at the right');
     expect(tester.getSize(sub).height, 32, reason: 'the same row as an agent\'s');
     expect(tester.getTopLeft(find.descendant(of: sub, matching: find.text('Write the parser'))).dx,
         closeTo(tester.getTopLeft(find.descendant(of: lead, matching: find.text('lead'))).dx + 12, 0.5), reason: 'one indent');

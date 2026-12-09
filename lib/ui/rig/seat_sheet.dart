@@ -129,11 +129,13 @@ Future<void> showSubagentsSheet(BuildContext context, List<Subagent> subs, Value
           ),
           for (final a in subs)
             OptionRow(
-              leading: const StatusShape(Status.working, size: 10, semantics: false),
               title: Text(a.title, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle:
                   Text([if (a.type != null) a.type!, if (a.started != null) 'started ${ago(a.started)}'].join(' · ')),
-              trailing: a.path == null ? null : const Chevron(),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                const StatusShape(Status.working, size: 14, semantics: false),
+                if (a.path != null) ...[const SizedBox(width: 8), const Chevron()],
+              ]),
               onTap: a.path == null
                   ? null
                   : () {

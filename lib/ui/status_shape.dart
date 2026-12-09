@@ -266,7 +266,7 @@ class StatusIcon extends StatelessWidget {
         icon = AppIconKind.agent,
         kind = StatusKind.agent;
 
-  /// A subagent: a fork in blue, with the same state dot as an agent.
+  /// A subagent: a fork in its state's colour; its row shows the state at the right end, like an agent's.
   const StatusIcon.subagent(this.status, {super.key, this.ground})
       : icon = AppIconKind.subagent,
         runtime = null,
@@ -319,8 +319,8 @@ class StatusIcon extends StatelessWidget {
                 StatusKind.shell => k.shell,
                 StatusKind.agent => k.muted,
               }),
-        // A shell has no state dot: its blue icon is enough (the agent that waits on it carries the spinner).
-        if (kind == StatusKind.subagent || icon == AppIconKind.rig)
+        // Only a rig has the badge: a subagent's state is at its row's right end, like an agent's; a shell has none.
+        if (icon == AppIconKind.rig)
         Positioned(
           right: off,
           top: off,

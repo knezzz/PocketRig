@@ -163,7 +163,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('a subagent takes its state colour (grey when idle) and a shell is blue, both 17dp; the subagent has a state dot, the shell none: its blue icon is enough',
+  testWidgets('a subagent takes its state colour (grey when idle) and a shell is blue, both 17dp; neither has a dot: the state is at the right end of the row',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Column(children: [
@@ -180,8 +180,7 @@ void main() {
     final shell = tester.widget<AppIcon>(appIcon(AppIconKind.shell));
     expect(shell.color, k.shell);
     expect([subs[0].size, shell.size], [17, 17]);
-    expect(find.byType(StatusShape), findsNWidgets(2), reason: 'the subagents\' dots; an agent\'s state is on its row, a shell has none');
-    expect(find.descendant(of: find.byType(StatusIcon).last, matching: find.byType(StatusShape)), findsNothing, reason: 'a shell row has no green (or any) dot');
+    expect(find.byType(StatusShape), findsNothing, reason: 'the state is on the row, at its right end, for agent and subagent; a shell has none');
   });
 
   test('the shell icon and every status mark read on every ground the rows sit on: at least 3:1', () {

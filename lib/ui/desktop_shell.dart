@@ -1459,7 +1459,7 @@ class _Row extends StatelessWidget {
     final tapH = _mouse() ? 28.0 : 44.0;
     final trailW = _mouse() || view != null || onRemove != null ? navTrailW() : 28.0;
     // An agent's state, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
-    final mark = kind == StatusKind.agent && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
+    final mark = kind != StatusKind.shell && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
     // The selected row keeps its ⋯ in the column, so its mark sits beside it.
     final markInColumn = mark != null && view == null && onRemove == null && !(selected && onMore != null && moreButton && _mouse());
     final row = Semantics(

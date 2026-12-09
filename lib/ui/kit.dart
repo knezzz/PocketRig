@@ -1368,7 +1368,7 @@ class AgentRow extends StatelessWidget {
                 leading: noIcon
                     ? const SizedBox.square(dimension: 18)
                     : switch (kind) {
-                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo ? status.color(k) : null),
+                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo ? status.color(k) : null, word: stateInLogo ? status.label : null),
                         StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
                         StatusKind.shell => StatusIcon.shell(status, ground: ground),
                       },

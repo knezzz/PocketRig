@@ -1101,8 +1101,8 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint) => switch (kind) {
-      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint),
+StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint, String word) => switch (kind) {
+      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint, word: word),
       StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
       StatusKind.shell => StatusIcon.shell(status, ground: ground),
     };
@@ -1516,7 +1516,7 @@ class _Row extends StatelessWidget {
                                             maxWidth: 18,
                                             minHeight: 18,
                                             maxHeight: 18,
-                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k)))))),
+                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k), agentStatus!.label))))),
                         // An agent's icon is wider than a folder's or rig's, so its name sits further out.
                         SizedBox(width: labelGap),
                       ]),

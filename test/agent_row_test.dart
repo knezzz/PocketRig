@@ -25,6 +25,13 @@ void main() {
     expect(find.byType(StatusShape), findsNothing);
     expect(tester.widget<RuntimeGlyph>(find.byType(RuntimeGlyph)).color, Status.needsYou.color(Tokens.light));
     expect(find.bySemanticsLabel(RegExp('lead, .*Needs you')), findsWidgets);
+    // On hover the logo says the state in words.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(RuntimeGlyph)));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Needs you'), findsOneWidget);
+    await mouse.removePointer();
     handle.dispose();
   });
 

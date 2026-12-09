@@ -260,9 +260,10 @@ class StatusIcon extends StatelessWidget {
       : icon = AppIconKind.rig,
         runtime = null,
         tint = null,
+        word = null,
         compact = false,
         kind = StatusKind.agent;
-  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint})
+  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint, this.word})
       : status = null,
         icon = AppIconKind.agent,
         kind = StatusKind.agent;
@@ -272,6 +273,7 @@ class StatusIcon extends StatelessWidget {
       : icon = AppIconKind.subagent,
         runtime = null,
         tint = null,
+        word = null,
         compact = true,
         kind = StatusKind.subagent;
 
@@ -280,6 +282,7 @@ class StatusIcon extends StatelessWidget {
       : icon = AppIconKind.shell,
         runtime = null,
         tint = null,
+        word = null,
         compact = true,
         kind = StatusKind.shell;
   final AppIconKind icon;
@@ -292,6 +295,9 @@ class StatusIcon extends StatelessWidget {
 
   /// The logo's colour in place of the muted grey: the sidebar shows an agent's state this way.
   final Color? tint;
+
+  /// The state's word, shown as the logo's tooltip on hover (the colour is not the only signal).
+  final String? word;
   final StatusKind kind;
 
   /// The sidebar's size: an 18dp robot in a lighter grey with an 8dp state dot on a ring in the row's colour, no
@@ -311,8 +317,8 @@ class StatusIcon extends StatelessWidget {
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
         if (kind == StatusKind.agent && icon == AppIconKind.agent)
           Tooltip(
-            message: RuntimeGlyph.label(runtime),
-            triggerMode: TooltipTriggerMode.manual,
+            message: word ?? RuntimeGlyph.label(runtime),
+            triggerMode: word == null ? TooltipTriggerMode.manual : null,
             excludeFromSemantics: true,
             child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: tint ?? k.muted),
           )

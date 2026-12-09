@@ -52,8 +52,9 @@ class SubagentsList extends StatelessWidget {
           leading: Icon(Icons.account_tree_outlined, size: 18, color: k.muted),
           title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: const StatusShape(Status.working, size: 14),
+          // The Info pane is narrow: with the mark at the right the line wraps whole rather than cut.
           subtitle: Text([if (s.type != null && s.description != null) s.type!, _since(s.started)].join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
           // One without a log yet has nothing to open: the parent is the screen already showing.
           onTap: !canOpenSubagent(s)
               ? null

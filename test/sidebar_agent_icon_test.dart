@@ -5,6 +5,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/models.dart' show SeatState;
 import 'package:pocket_rig/ui/app_icon.dart';
+import 'package:pocket_rig/ui/kit.dart' show RuntimeGlyph;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -13,7 +14,7 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('sidebar: an agent row has its logo and a state mark at the right, no rig badge (the tree nests it), a row keeps 32dp',
+  testWidgets('sidebar: an agent row has its logo in the state colour and nothing at the right, no rig badge (the tree nests it), a row keeps 32dp',
       (tester) async {
     final handle = tester.ensureSemantics();
     final store = await installFakes();
@@ -31,11 +32,11 @@ void main() {
       expect(icon, findsOneWidget, reason: name);
       expect(find.descendant(of: icon, matching: appIcon(AppIconKind.rig)), findsNothing, reason: name);
       final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(InkWell)).first;
-      final mark = find.descendant(of: row, matching: find.byType(StatusShape));
-      expect(mark, findsOneWidget, reason: name);
-      expect(tester.getRect(mark).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text(name))).right), reason: '$name: at the right');
-      final word = tester.widget<StatusShape>(mark).status.label;
-      expect(find.bySemanticsLabel(RegExp('$name[\\s\\S]*$word|$word[\\s\\S]*$name')), findsWidgets, reason: '$name: one node says the name and the state');
+      // No mark at the right: the logo is the state's colour, the state is still spoken with the row.
+      expect(find.descendant(of: row, matching: find.byType(StatusShape)), findsNothing, reason: name);
+      final glyph = tester.widget<RuntimeGlyph>(find.descendant(of: icon, matching: find.byType(RuntimeGlyph)));
+      final status = Status.values.firstWhere((x) => find.bySemanticsLabel(RegExp('^$name, .*${x.label}')).evaluate().isNotEmpty);
+      expect(glyph.color, status.color(Tokens.light), reason: '$name: the logo is the state colour (${status.label})');
       // A row with a context bar under its name is taller by the bar's line; one without stays 32.
       if (name == 'scratch') expect(tester.getSize(row).height, 32, reason: 'row height unchanged');
     }
@@ -59,20 +60,19 @@ void main() {
     final lead = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('lead')).first, matching: find.byType(InkWell)).first;
     final icon = find.descendant(of: lead, matching: find.byType(StatusIcon));
     expect(tester.getSize(icon), const Size(18, 18));
-    expect(tester.widget<StatusShape>(find.descendant(of: lead, matching: find.byType(StatusShape))).status, Status.needsYou,
-        reason: 'lead waits on you');
+    expect(find.descendant(of: lead, matching: find.byType(StatusShape)), findsNothing, reason: 'an agent row has nothing at the right');
+    expect(tester.widget<RuntimeGlyph>(find.descendant(of: lead, matching: find.byType(RuntimeGlyph))).color, Status.needsYou.color(Tokens.light),
+        reason: 'lead waits on you: amber logo');
+    // The team carries the one mark: its agents' top state, needs you winning.
+    final team = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('conveyor')).first, matching: find.byType(InkWell)).first;
+    expect(tester.widget<StatusShape>(find.descendant(of: team, matching: find.byType(StatusShape))).status, Status.needsYou);
 
     final sub = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('Write the parser')), matching: find.byType(InkWell)).first;
     final fork = find.descendant(of: sub, matching: appIcon(AppIconKind.subagent));
     expect(tester.widget<AppIcon>(fork).color, Status.working.color(Tokens.light), reason: 'its state colour: it is working');
     expect(tester.widget<AppIcon>(fork).size, 17);
-    // Its state is at the row's right end like an agent's, not a badge on the fork.
-    final mark = find.descendant(of: sub, matching: find.byType(StatusShape));
-    expect(mark, findsOneWidget);
-    expect(find.descendant(of: find.descendant(of: sub, matching: find.byType(StatusIcon)), matching: find.byType(StatusShape)), findsNothing,
-        reason: 'no dot on the icon');
-    expect(tester.getRect(mark).left, greaterThan(tester.getRect(find.descendant(of: sub, matching: find.text('Write the parser'))).right),
-        reason: 'at the right');
+    // Its state is the fork's colour: no badge on it and nothing at the right end.
+    expect(find.descendant(of: sub, matching: find.byType(StatusShape)), findsNothing);
     expect(tester.getSize(sub).height, 32, reason: 'the same row as an agent\'s');
     expect(tester.getTopLeft(find.descendant(of: sub, matching: find.text('Write the parser'))).dx,
         closeTo(tester.getTopLeft(find.descendant(of: lead, matching: find.text('lead'))).dx + 12, 0.5), reason: 'one indent');

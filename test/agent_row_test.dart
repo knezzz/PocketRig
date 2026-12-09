@@ -17,6 +17,17 @@ import 'package:pocket_rig/ui/usage_strip.dart' show contextColor;
 import 'golden/fixtures.dart';
 
 void main() {
+  testWidgets('an AgentRow with the state in its logo has the logo in the state colour and no mark at the right, and still says the state', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: AgentRow(name: 'lead', status: Status.needsYou, needsYou: true, stateInLogo: true, onTap: null)),
+    ));
+    expect(find.byType(StatusShape), findsNothing);
+    expect(tester.widget<RuntimeGlyph>(find.byType(RuntimeGlyph)).color, Status.needsYou.color(Tokens.light));
+    expect(find.bySemanticsLabel(RegExp('lead, .*Needs you')), findsWidgets);
+    handle.dispose();
+  });
+
   testWidgets('an AgentRow shows icon, name, Needs you, the task, age and context; its ⋯ and tap both work; starting is inert', (tester) async {
     var tapped = 0, more = 0;
     await tester.pumpWidget(MaterialApp(

@@ -1101,8 +1101,8 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime) => switch (kind) {
-      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime),
+StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint) => switch (kind) {
+      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint),
       StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
       StatusKind.shell => StatusIcon.shell(status, ground: ground),
     };
@@ -1214,6 +1214,7 @@ class _RigGroup extends StatelessWidget {
         // The icon's colour in words (same order); a rig that needs you says so through its count.
         words: t.needs > 0 ? '' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
         count: t.needs,
+        rigStatus: t.needs > 0 ? Status.needsYou : t.working > 0 ? Status.working : null,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
         selected: selected,
@@ -1340,6 +1341,7 @@ class _Row extends StatelessWidget {
     this.leading,
     this.slot = _slotW,
     this.agentStatus,
+    this.rigStatus,
     this.kind = StatusKind.agent,
     this.noIcon = false,
     this.runtime,
@@ -1374,6 +1376,9 @@ class _Row extends StatelessWidget {
 
   /// An agent's row: its runtime's logo in this status's colour in place of [leading]. No rig badge: the tree nests rig agents.
   final Status? agentStatus;
+
+  /// A rig's one mark at the right end: needs you, else working, else none. Agent rows have none: their logo is the state's colour.
+  final Status? rigStatus;
 
   /// The icon's kind: an agent's logo, a subagent's fork, a shell's terminal. A subagent has the state dot; an agent's state is
   /// its icon's colour.
@@ -1458,8 +1463,8 @@ class _Row extends StatelessWidget {
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
     final trailW = _mouse() || view != null || onRemove != null ? navTrailW() : 28.0;
-    // An agent's state, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
-    final mark = kind != StatusKind.shell && !noIcon && agentStatus != null ? ExcludeSemantics(child: StatusShape(agentStatus!, size: 12)) : null;
+    // A rig's mark, at the row's right end: in the trailing column, where the ⋯ takes its place under the pointer.
+    final mark = rigStatus == null ? null : ExcludeSemantics(child: StatusShape(rigStatus!, size: 12));
     // The selected row keeps its ⋯ in the column, so its mark sits beside it.
     final markInColumn = mark != null && view == null && onRemove == null && !(selected && onMore != null && moreButton && _mouse());
     final row = Semantics(
@@ -1511,7 +1516,7 @@ class _Row extends StatelessWidget {
                                             maxWidth: 18,
                                             minHeight: 18,
                                             maxHeight: 18,
-                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime))))),
+                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k)))))),
                         // An agent's icon is wider than a folder's or rig's, so its name sits further out.
                         SizedBox(width: labelGap),
                       ]),

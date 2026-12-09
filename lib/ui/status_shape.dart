@@ -259,9 +259,10 @@ class StatusIcon extends StatelessWidget {
   const StatusIcon.rig(this.status, {super.key, this.ground})
       : icon = AppIconKind.rig,
         runtime = null,
+        tint = null,
         compact = false,
         kind = StatusKind.agent;
-  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime})
+  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint})
       : status = null,
         icon = AppIconKind.agent,
         kind = StatusKind.agent;
@@ -270,6 +271,7 @@ class StatusIcon extends StatelessWidget {
   const StatusIcon.subagent(this.status, {super.key, this.ground})
       : icon = AppIconKind.subagent,
         runtime = null,
+        tint = null,
         compact = true,
         kind = StatusKind.subagent;
 
@@ -277,6 +279,7 @@ class StatusIcon extends StatelessWidget {
   const StatusIcon.shell(this.status, {super.key, this.ground})
       : icon = AppIconKind.shell,
         runtime = null,
+        tint = null,
         compact = true,
         kind = StatusKind.shell;
   final AppIconKind icon;
@@ -286,6 +289,9 @@ class StatusIcon extends StatelessWidget {
   /// An agent's runtime ('claude-code', 'codex', ...): its logo is the icon, in one colour. One with no logo gets
   /// the generic agent icon.
   final String? runtime;
+
+  /// The logo's colour in place of the muted grey: the sidebar shows an agent's state this way.
+  final Color? tint;
   final StatusKind kind;
 
   /// The sidebar's size: an 18dp robot in a lighter grey with an 8dp state dot on a ring in the row's colour, no
@@ -308,7 +314,7 @@ class StatusIcon extends StatelessWidget {
             message: RuntimeGlyph.label(runtime),
             triggerMode: TooltipTriggerMode.manual,
             excludeFromSemantics: true,
-            child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: k.muted),
+            child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: tint ?? k.muted),
           )
         else
           AppIcon(icon,

@@ -1254,6 +1254,7 @@ class AgentRow extends StatelessWidget {
     this.action,
     this.ageOnTitle = false,
     this.tint,
+    this.stateInLogo = false,
     this.onTap,
     this.onMore,
     this.moreTooltip,
@@ -1304,6 +1305,9 @@ class AgentRow extends StatelessWidget {
 
   /// The row's fill (its state's tint); the surface when null.
   final Color? tint;
+
+  /// The state is the logo's colour and nothing sits at the right end (the Dashboard); the state word is still spoken.
+  final bool stateInLogo;
   final VoidCallback? onTap;
   final VoidCallback? onMore;
   final String? moreTooltip;
@@ -1319,11 +1323,12 @@ class AgentRow extends StatelessWidget {
     final ctx = this.context;
     final ground = tint ?? k.surface;
     final task = withoutStatusWord(status, this.task);
-    final mark = kind == StatusKind.shell || noIcon ? null : StatusShape(status, size: 14);
+    final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: 14);
+    final saysState = mark != null || (stateInLogo && kind == StatusKind.agent && !noIcon);
     // With a mouse the right end is a 48 slot: the mark, and the ⋯ over it on hover.
     final slot = navMouse() && (mark != null || onMore != null || moreSlot);
-    final said = openLabel ?? (mark == null || action != null ? null : [name, if (task != null) task].join(', '));
-    final stated = said == null || mark == null || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
+    final said = openLabel ?? (!saysState || action != null ? null : [name, if (task != null) task].join(', '));
+    final stated = said == null || !saysState || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
     final spoken = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
     // The age over the context bar and percent, at the right.
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
@@ -1363,7 +1368,7 @@ class AgentRow extends StatelessWidget {
                 leading: noIcon
                     ? const SizedBox.square(dimension: 18)
                     : switch (kind) {
-                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime),
+                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo ? status.color(k) : null),
                         StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
                         StatusKind.shell => StatusIcon.shell(status, ground: ground),
                       },

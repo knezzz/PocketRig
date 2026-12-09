@@ -13,6 +13,7 @@ import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/status_shape.dart';
+import 'package:pocket_rig/ui/theme.dart';
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -107,8 +108,8 @@ void main() {
       await _settle(tester);
       await openDrawer(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(InkWell)).first;
-      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status,
-          Status.shell);
+      expect(tester.widget<RuntimeGlyph>(find.descendant(of: row, matching: find.byType(RuntimeGlyph))).color, Status.shell.color(Tokens.light),
+          reason: 'its logo is the on-a-shell colour; nothing at the right');
       await _close(tester);
     });
   });

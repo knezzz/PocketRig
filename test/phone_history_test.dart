@@ -8,7 +8,6 @@ import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 
 import 'package:pocket_rig/ui/kit.dart' show FoldChevron, navFillInset, navSideInset;
-import 'package:pocket_rig/ui/status_shape.dart' show StatusShape;
 
 import 'golden/fixtures.dart';
 
@@ -138,12 +137,9 @@ void main() {
     await _pumpPhone(tester);
     final drawer = tester.getRect(find.byType(Drawer));
     final inset = navSideInset() + navFillInset;
-    final marks = find.descendant(of: find.byType(Drawer), matching: find.byType(StatusShape));
     final chevrons = find.descendant(of: find.byType(Drawer), matching: find.byType(FoldChevron));
-    for (final f in [marks, chevrons]) {
-      expect(f, findsWidgets);
-      expect(drawer.right - tester.getRect(f.first).right, inset);
-    }
+    expect(chevrons, findsWidgets);
+    expect(drawer.right - tester.getRect(chevrons.first).right, inset);
     await _end(tester);
   });
 }

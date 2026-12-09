@@ -49,7 +49,8 @@ void main() {
     final count = find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.data == '2'));
     expect(count, findsWidgets);
     for (final e in count.evaluate()) {
-      expect(tester.getRect(find.byWidget(e.widget)).right - box.left, edge, reason: 'the Inbox count too');
+      // A team's count has its one mark (12 + 6 gap) between it and the chevron; the Inbox's has none.
+      expect([edge, edge - 18], contains(tester.getRect(find.byWidget(e.widget)).right - box.left), reason: 'the Inbox count too');
     }
     final chevrons = find.descendant(of: sidebar, matching: find.byIcon(Icons.chevron_right));
     expect(chevrons, findsWidgets);
@@ -92,7 +93,8 @@ void main() {
     const trailing = 44.0;
     final inboxCount = find.descendant(of: drawer, matching: find.byWidgetPredicate((w) => w is Text && w.data == '2'));
     for (final e in inboxCount.evaluate()) {
-      expect(tester.getRect(find.byWidget(e.widget)).right - box.left, box.width - 22 - trailing, reason: 'the count ends at the number edge');
+      expect([box.width - 22 - trailing, box.width - 22 - trailing - 18], contains(tester.getRect(find.byWidget(e.widget)).right - box.left),
+          reason: 'the count ends at the number edge, or a team\'s 18 left of it (its one mark)');
     }
     for (final e in find.descendant(of: drawer, matching: find.byIcon(Icons.chevron_right)).evaluate()) {
       expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, box.width - 22 - 8, reason: 'the glyph ends at the row\'s inset; its tap room is to its left');

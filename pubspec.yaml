@@ -30,7 +30,12 @@ dependencies:
   home_widget: ^0.10.0
   file_picker: ^11.0.3
   video_player: ^2.14.1
-  flutter_pty: ^0.4.2
+  # Fork of 0.4.2 that closes each pty's descriptors when its process exits (upstream leaks two per terminal,
+  # so a long-running Mac app ran out of descriptors). Back to `^0.4.x` once upstream has the fix.
+  flutter_pty:
+    git:
+      url: https://github.com/knezzz/flutter_pty.git
+      ref: 636de077a4516fca3f79dafa4e821046791f32c6
   share_plus: ^12.0.2
   desktop_drop: ^0.8.4
 

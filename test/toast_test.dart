@@ -126,6 +126,23 @@ void main() {
     expect(find.text('Relaunching'), findsNothing);
   });
 
+  testWidgets('an info toast has no mark in front of its words; a done one has the check', (tester) async {
+    await app(tester, (c) => toast(c, 'Removed app from the list', kind: ToastKind.info));
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('·'), findsNothing, reason: 'no stray dot');
+    expect(find.text('Removed app from the list'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await app(tester, (c) => toast(c, 'Saved', kind: ToastKind.done));
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('✓'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('reduced motion: a toast goes at once, with no exit', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);

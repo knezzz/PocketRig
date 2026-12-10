@@ -66,7 +66,7 @@ ActionRows projectActionRows(BuildContext context, String path,
     ),
     if (host != null && path != '(no folder)') // the bucket for agents with no folder is no entry to remove
       (
-        Icons.push_pin_outlined,
+        Icons.remove_circle_outline,
         'Remove from list',
         'Only this list, not the folder. It stays while agents run here',
         () async {

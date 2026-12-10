@@ -246,15 +246,16 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(children: [
-              SizedBox(
-                width: 16,
-                child: problem
-                    ? const Center(child: StatusShape(Status.failed, size: 10, semantics: false))
-                    : Text(kind0 == ToastKind.done ? '✓' : '·',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w700, color: fg)),
-              ),
-              const SizedBox(width: 10),
+              // A setting that changed (info) has no mark: a lone dot read as a stray character.
+              if (kind0 != ToastKind.info) ...[
+                SizedBox(
+                  width: 16,
+                  child: problem
+                      ? const Center(child: StatusShape(Status.failed, size: 10, semantics: false))
+                      : Text('✓', textAlign: TextAlign.center, style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w700, color: fg)),
+                ),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),

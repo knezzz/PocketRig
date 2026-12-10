@@ -60,6 +60,86 @@ void main() {
     expect(ring(tester), isNull);
   });
 
+  testWidgets('Enter or Space moving the focus shows the ring, as Tab does', (tester) async {
+    final next = FocusNode();
+    addTearDown(next.dispose);
+    await tester.pumpWidget(MaterialApp(
+      builder: (_, child) => FocusRing(child: child!),
+      home: Scaffold(
+        body: Column(children: [
+          TextButton(autofocus: true, onPressed: () => next.requestFocus(), child: const Text('first')),
+          TextButton(focusNode: next, onPressed: () {}, child: const Text('second')),
+        ]),
+      ),
+    ));
+    await tester.pump();
+    expect(ring(tester), isNull, reason: 'autofocus alone is not the keyboard');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(next.hasPrimaryFocus, isTrue);
+    expect(ring(tester)!.outerRect, next.rect.deflate(1));
+  });
+
+  testWidgets('arrows in a text field turn nothing on: a key holder that then takes the focus is not ringed, nor is it after Tab',
+      (tester) async {
+    final holder = FocusNode();
+    addTearDown(holder.dispose);
+    await tester.pumpWidget(MaterialApp(
+      builder: (_, child) => FocusRing(child: child!),
+      home: Scaffold(
+        body: Column(children: [
+          const TextField(),
+          // As the permission dock and a confirm dialog hold their keys.
+          Focus(focusNode: holder, child: const SizedBox(width: 300, height: 100)),
+        ]),
+      ),
+    ));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    holder.requestFocus();
+    await tester.pump();
+    await tester.pump();
+    expect(ring(tester), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // a real keyboard move, still not a thing to activate
+    await tester.pump();
+    await tester.pump();
+    expect(ring(tester), isNull);
+  });
+
+  testWidgets('the ring is cut to every list it is in, not just the nearest', (tester) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(MaterialApp(
+      builder: (_, child) => FocusRing(child: child!),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            height: 60,
+            child: ListView(children: [
+              SizedBox(
+                height: 100,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  TextButton(focusNode: node, onPressed: () {}, child: const SizedBox(width: 80, height: 100)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    node.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    await tester.pump();
+    expect(ring(tester)!.outerRect.bottom, 59, reason: 'the outer list ends at 60');
+  });
+
   testWidgets('a text field has its own mark, and typing rings nothing', (tester) async {
     await pump(tester);
     await tester.tap(find.byType(TextField));

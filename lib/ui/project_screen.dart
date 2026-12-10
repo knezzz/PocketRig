@@ -43,6 +43,7 @@ import 'tiles_screen.dart' show rigHome;
 import 'spec_screen.dart';
 import 'terminal_screen.dart';
 import 'project/specs.dart';
+import 'project/team_tiles.dart';
 import 'project/worktree_delete.dart';
 import 'project/worktree_rows.dart';
 import 'project/worktree_screen.dart';
@@ -68,6 +69,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   String? _specError;
   final Set<String> _busy = {};
   late int _tab = widget.tab;
+  bool _showStopped = false;
 
   /// The views are numbered: Overview 0 … Shells 4, then the host's plugin tabs from here.
   static const _firstPluginTab = 5;
@@ -478,7 +480,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 _actionRow(item.action!, feed),
           ];
 
-          Widget rigRow(RigWithSeats r, {bool withSeats = true}) {
+          Widget rigRow(RigWithSeats r) {
             final label = host?.rigLabel(r.rig.name) ?? r.rig.name;
             // Folds like the Projects rows: its working seats show until the person unfolds or folds it.
             final seats = r.seats.where((s) => s.isAgent || s.state != SeatState.stopped).toList();
@@ -488,10 +490,10 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             final row = RowTile(
               minHeight: 56,
               padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-              fold: key == null || seats.isEmpty || !withSeats
+              fold: key == null || seats.isEmpty
                   ? null
                   : (name: label, open: all, onTap: () => fleet.toggleRig(key, allShown: all)),
-              reserveFold: key == null || seats.isEmpty || !withSeats,
+              reserveFold: key == null || seats.isEmpty,
               leading: StatusIcon.rig(rigStatus(r, host)),
               onTap: () => _push(rigHome(r, _name)),
               onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, label),
@@ -513,7 +515,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 RigCountLine(host: host, rig: r),
               ]),
             );
-            if (shown.isEmpty || !withSeats) return row;
+            if (shown.isEmpty) return row;
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               row,
               Padding(
@@ -529,13 +531,19 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           Widget looseRow(LooseAgent a, {bool withWorktree = false}) {
             final jobs = jobsOfLoose(host, a);
             final subs = subagentsWaitingOf(host, a);
+            final status = Status.of(looseState(host, a));
             return RowTile(
               minHeight: 56,
               padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
-              // In the flat Agents list it has no fold slot, so its robot is at the rig agents' x.
+              // The Agents tab (withWorktree) has no fold slot; there the logo is the state's colour, as in the sidebar.
               reserveFold: !withWorktree,
-              leading: StatusIcon.agent(runtime: a.runtime),
-              trailing: StatusShape(Status.of(looseState(host, a)), size: 14),
+              leading: withWorktree
+                  ? StatusIcon.agent(runtime: a.runtime, tint: status.color(k), word: status.label)
+                  : StatusIcon.agent(runtime: a.runtime),
+              trailing: withWorktree ? null : StatusShape(status, size: 14),
+              openLabel: withWorktree
+                  ? [a.name, status.label, worktreeName(a.cwd) ?? 'main', a.runtimeLabel, if (!a.inTmux) 'read only'].join(', ')
+                  : null,
               onTap: () => _openLoose(a, feed),
               onLongPress: () => showLooseActions(context, a,
                   onChat: () => _openLoose(a, feed),
@@ -550,7 +558,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                       ),
-                      Text('  no team', style: mono(context, size: 11)),
+                      if (!withWorktree) Text('  no team', style: mono(context, size: 11)),
                     ]),
                   ),
                   if (withWorktree && a.cwd != null)
@@ -563,7 +571,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 Text(
                   [
                     a.runtimeLabel,
-                    if (withoutStatusWord(Status.of(looseState(host, a)), looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
+                    if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
                     if (!a.inTmux) 'read only',
                   ].join(' · '),
                   maxLines: 1,
@@ -738,75 +746,79 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ),
             ]),
           ];
-          // Agents: one flat list, the ones waiting on you first, each with its worktree as a muted tag. The rigs
-          // themselves are on the Worktrees tab.
-          int rank(SeatState s) => switch (s) {
-                SeatState.needsYou => 0,
-                SeatState.failed || SeatState.working => 1,
-                SeatState.shell => 2,
-                SeatState.idle => 3,
-                SeatState.stopped => 4,
-              };
-          final flat = <(int, Widget)>[
-            if (host != null)
-              for (final r in running)
-                for (final s in r.seats.where((s) => s.isAgent || s.state != SeatState.stopped))
-                  (
-                    rank(s.state),
-                    SeatLeaf(
-                        host: host,
-                        rigName: r.rig.name,
-                        seat: s,
-                        flat: true,
-                        tag: s.cwd == null ? null : (worktreeName(s.cwd) ?? 'main'))
-                  ),
-            for (final a in loose) (rank(looseState(host, a)), looseRow(a, withWorktree: true)),
-          ];
-          final order = [for (final (i, e) in flat.indexed) (e.$1, i, e.$2)]
+          // Agents: the running teams as tiles, the stopped ones folded under them, then the agents outside a team (the ones
+          // waiting on you first).
+          final solo = [for (final (i, a) in loose.indexed) (looseState(host, a).index, i, a)]
             ..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+          void toggleStopped() => setState(() => _showStopped = !_showStopped);
           final agents = <Widget>[
             ...err,
-            if (order.isNotEmpty) ...[
-              SectionLabel('Agents · ${order.length}'),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: BorderedList(children: [for (final e in order) e.$3]),
-              ),
-            ],
-            if (running.isNotEmpty) ...[
+            if (host != null && running.isNotEmpty) ...[
               SectionLabel('Teams · ${running.length}'),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: BorderedList(children: [for (final r in running) rigRow(r, withSeats: false)]),
+              TeamTiles(
+                host: host,
+                rigs: running,
+                busy: busyKeys.value,
+                onOpen: (r) => _push(rigHome(r, _name)),
+                onMenu: (r) => _rigMenu(r, host.rigLabel(r.rig.name)),
               ),
+              const SizedBox(height: 12),
             ],
-            if (order.isEmpty && running.isEmpty && stopped.isEmpty)
-              Text('Nothing running here.', style: TextStyle(color: k.muted)),
             if (stopped.isNotEmpty) ...[
-              SectionLabel('Stopped · ${stopped.length}'),
-              BorderedList(children: [
-                for (final r in stopped)
-                  RowTile(
-                    minHeight: 56,
-                    padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-                    leading: const StatusShape(Status.stopped),
-                    title: r.rig.name,
-                    meta: r.rig.latestSnapshot != null ? 'snapshot ${r.rig.latestSnapshot}' : 'no snapshot',
-                    trailing: busyKeys.value.contains(r.rig.id)
-                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Row(mainAxisSize: MainAxisSize.min, children: [
-                            PillButton('Restore', height: 32, onPressed: () => restoreRigOnce(context, r.rig)),
-                            IconButton(
-                              tooltip: 'Team actions',
-                              icon: const Icon(Icons.more_horiz, size: 20),
-                              onPressed: () => _rigMenu(r, r.rig.name),
-                            ),
-                          ]),
-                    onTap: () => _push(rigRoute(r.rig, _name, seats: r.seats)),
-                    onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, r.rig.name),
+              Semantics(
+                button: true,
+                expanded: _showStopped,
+                label: 'Stopped · ${stopped.length}, ${stopped.map((r) => r.rig.name).join(', ')}',
+                excludeSemantics: true,
+                onTap: toggleStopped,
+                child: InkWell(
+                  onTap: toggleStopped,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(children: [
+                      Icon(_showStopped ? Icons.expand_more : Icons.chevron_right, size: 18, color: k.muted),
+                      const SizedBox(width: 6),
+                      Text('Stopped · ${stopped.length}', style: TextStyle(fontSize: kText, color: k.muted)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(_showStopped ? '' : stopped.map((r) => r.rig.name).join(', '),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
+                      ),
+                    ]),
                   ),
-              ]),
+                ),
+              ),
+              if (_showStopped)
+                BorderedList(children: [
+                  for (final r in stopped)
+                    RowTile(
+                      minHeight: 56,
+                      padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                      leading: const StatusShape(Status.stopped),
+                      title: r.rig.name,
+                      meta: r.rig.latestSnapshot != null ? 'snapshot ${r.rig.latestSnapshot}' : 'no snapshot',
+                      trailing: busyKeys.value.contains(r.rig.id)
+                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Row(mainAxisSize: MainAxisSize.min, children: [
+                              PillButton('Restore', height: 32, onPressed: () => restoreRigOnce(context, r.rig)),
+                              IconButton(
+                                tooltip: 'Team actions',
+                                icon: const Icon(Icons.more_horiz, size: 20),
+                                onPressed: () => _rigMenu(r, r.rig.name),
+                              ),
+                            ]),
+                      onTap: () => _push(rigRoute(r.rig, _name, seats: r.seats)),
+                      onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, r.rig.name),
+                    ),
+                ]),
+              const SizedBox(height: 12),
             ],
+            if (solo.isNotEmpty) ...[
+              SectionLabel('Agents · ${solo.length}'),
+              BorderedList(children: [for (final e in solo) looseRow(e.$3, withWorktree: true)]),
+            ],
+            if (solo.isEmpty && running.isEmpty && stopped.isEmpty)
+              Text('Nothing running here.', style: TextStyle(color: k.muted)),
           ];
           final worktreeTab = <Widget>[
             ...err,

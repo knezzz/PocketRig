@@ -41,10 +41,9 @@ void main() {
     await feed.refresh();
     await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
     await settle(tester);
-    await tester.tap(find.text('Agents'));
+    await tester.tap(find.text('Worktrees'));
     await settle(tester);
-    // The rig rows follow the flat list of agents.
-    await tester.scrollUntilVisible(find.textContaining('Teams ·'), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first);
+    await tester.scrollUntilVisible(find.text('conveyor'), 200, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first);
     await settle(tester);
     final home = conveyor(tester);
     expect(home, contains('shell 1'), reason: 'the subagent puts tests on shell');

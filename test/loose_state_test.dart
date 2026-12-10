@@ -83,7 +83,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
-      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status, Status.shell);
+      expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: find.byType(StatusIcon))).tint, Status.shell.color(Tokens.light));
       await _close(tester);
     });
 
@@ -122,7 +122,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TabStrip<int>), matching: find.text('Agents')));
       await _settle(tester);
       final row = find.ancestor(of: find.text('scratch'), matching: find.byType(RowTile)).first;
-      expect(tester.widget<StatusShape>(find.descendant(of: row, matching: find.byType(StatusShape))).status, Status.idle);
+      expect(tester.widget<StatusIcon>(find.descendant(of: row, matching: find.byType(StatusIcon))).word, Status.idle.label);
       await _close(tester);
     });
 

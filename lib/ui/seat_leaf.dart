@@ -29,9 +29,6 @@ class _Leaf extends StatelessWidget {
     required this.onTap,
     this.readOnly = false,
     this.contextUsed,
-    this.tag,
-    this.rigName,
-    this.flat = false,
     this.said,
     this.rightBar = false,
     this.age,
@@ -46,16 +43,6 @@ class _Leaf extends StatelessWidget {
 
   /// Percent of the context window used: a thin bar under the text, no label.
   final double? contextUsed;
-
-  /// Muted text at the end of the name line (its worktree, in a flat list of agents).
-  final String? tag;
-
-  /// The rig this agent runs in, muted at the end of its second line: the flat Agents list, whose robot then carries
-  /// no rig badge (a loose agent's name says 'no rig'). Null under its rig row, where the badge says it.
-  final String? rigName;
-
-  /// Not nested under a rig row: the row starts at the list's own padding.
-  final bool flat;
 
   /// What the agent last said or did ("EDIT lib/ui/kit.dart"), muted, in place of the state words on the second line.
   final String? said;
@@ -76,10 +63,10 @@ class _Leaf extends StatelessWidget {
     final row = RowTile(
       minHeight: 44,
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
-      padding: EdgeInsets.fromLTRB(flat ? 14 : _seatIndent, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(_seatIndent, 6, 16, 6),
       leading: StatusIcon.agent(runtime: runtime),
       openLabel:
-          '$title${rigName == null ? '' : ', team $rigName'}${tag == null ? '' : ', $tag'}, ${status.label}${meta.isEmpty ? '' : ', $meta'}${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
+          '$title, ${status.label}${meta.isEmpty ? '' : ', $meta'}${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
       onTap: onTap,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (readOnly) ...[
@@ -137,20 +124,9 @@ class _Leaf extends StatelessWidget {
                   ),
                 ),
               ],
-              // Right-aligned: every row's worktree ends at the same x, just before the chevron.
-              if (tag != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 96),
-                  child: Text(tag!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted)),
-                ),
             ]),
-            if (said != null || meta.isNotEmpty || rigName != null)
-              Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: said ?? meta),
-                    // The rig, at the end of the line, where a loose agent's line says 'read only' or its runtime.
-                    if (rigName case final r? when said == null) TextSpan(text: meta.isEmpty ? r : ' · $r'),
-                  ]),
+            if (said != null || meta.isNotEmpty)
+              Text(said ?? meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: kSmall, color: k.muted)),
@@ -192,14 +168,10 @@ class _Leaf extends StatelessWidget {
 /// A rig's agent: opens its chat (Claude Code) or terminal.
 class SeatLeaf extends StatelessWidget {
   const SeatLeaf(
-      {super.key, required this.host, required this.rigName, required this.seat, this.tag, this.flat = false, this.said, this.rightBar = false, this.branch});
+      {super.key, required this.host, required this.rigName, required this.seat, this.said, this.rightBar = false, this.branch});
   final Host host;
   final String rigName;
   final Seat seat;
-
-  /// See [_Leaf.tag] and [_Leaf.flat].
-  final String? tag;
-  final bool flat;
 
   /// See [_Leaf.said] and [_Leaf.rightBar].
   final String? said;
@@ -237,13 +209,10 @@ class SeatLeaf extends StatelessWidget {
       state: s.state,
       readOnly: s.sessionName == null,
       contextUsed: s.contextUsedPercent,
-      tag: tag,
-      rigName: flat ? rigName : null,
       said: said,
       rightBar: rightBar,
       branch: branch,
       age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-      flat: flat,
       onTap: () {
         useHost(context, host);
         detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(rigName, s)));

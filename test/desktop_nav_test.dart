@@ -9,7 +9,6 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/launch_sheet.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
-import 'package:pocket_rig/ui/seat_leaf.dart' show SeatLeaf;
 import 'package:pocket_rig/ui/rig/seat_sheet.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
@@ -188,13 +187,15 @@ void main() {
     expect(find.byType(TilesScreen), findsNothing);
     expect(find.descendant(of: find.byType(ProjectScreen), matching: find.text(homelab.name)), findsOneWidget);
 
-    // The project's Agents tab is one flat list of agents (not folded by rig), each tagged with its worktree.
+    // The project's Agents tab has a tile per team with a chip per agent.
     await tester.tap(find.descendant(of: find.byType(ProjectScreen), matching: find.text('Agents')));
     await tester.pump(const Duration(milliseconds: 500));
-    Finder seatsOf(String rig) => find.descendant(
-        of: find.byType(ProjectScreen), matching: find.byWidgetPredicate((w) => w is SeatLeaf && w.rigName == rig));
-    expect(seatsOf('conveyor'), findsWidgets);
-    expect(seatsOf('adversarial-review'), findsWidgets);
+    Finder chip(String rig, String agent) => find.descendant(of: find.byKey(ValueKey('team-tile:$rig')), matching: find.text(agent));
+    expect(chip('r-conveyor', 'lead'), findsOneWidget);
+    // Two columns on the Mac.
+    final teams = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('team-tile:'));
+    expect(tester.getTopLeft(teams.at(0)).dy, tester.getTopLeft(teams.at(1)).dy);
+    expect(tester.getSize(teams.at(0)), tester.getSize(teams.at(1)));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

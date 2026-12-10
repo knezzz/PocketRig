@@ -505,7 +505,9 @@ void main() {
     _board('1b_rig_menu', '1a · Project · rig menu', () => const ProjectScreen(path: app), after: (tester) async {
       await _tabs(tester, 'Agents');
       await tester.pump(const Duration(milliseconds: 300));
-      await _openMenu(tester, 'Team actions');
+      await tester.longPress(find.text('conveyor').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
     });
     _board('3b_seat_terminal', '3b · Seat terminal',
         () => TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'lead'))));

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/project/team_tiles.dart' show TeamTiles;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/kit.dart' show RowTile;
 import 'package:pocket_rig/ui/project_screen.dart' show ProjectScreen;
 import 'package:pocket_rig/ui/project_tally.dart';
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show CountTile;
@@ -112,8 +112,6 @@ void main() {
   testWidgets('a rig that only an action item asks about (q9 on implementation-pair) reads the same on every surface',
       (tester) async {
     final store = await installFakes();
-    Finder rigRow() => find.ancestor(of: find.byWidgetPredicate((w) => w is Text && w.data == 'implementation-pair'), matching: find.byType(RowTile)).first;
-    Status icon() => tester.widget<StatusIcon>(find.descendant(of: rigRow(), matching: find.byType(StatusIcon))).status!;
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -127,7 +125,7 @@ void main() {
     expect(tester.widget<CountTile>(find.byWidgetPredicate((w) => w is CountTile && w.label == 'need you')).value, '1');
     await tester.tap(find.text('Agents'));
     await settle();
-    expect(icon(), Status.needsYou);
+    expect(tester.widget<StatusShape>(find.descendant(of: find.byType(TeamTiles), matching: find.byType(StatusShape))).status, Status.needsYou);
 
     // The desktop sidebar.
     tester.view.physicalSize = const Size(1280, 800);

@@ -33,7 +33,8 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.text('Send'));
       // Real time: wait for the upload and the send, not a fixed 500ms, which a busy machine overruns.
-      for (var i = 0; i < 100 && !ran.any((c) => c.contains('send-keys')); i++) {
+      // Up to 30 s: a slow CI runner overran 5 s. It leaves as soon as the send is seen.
+      for (var i = 0; i < 600 && !ran.any((c) => c.contains('send-keys')); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
     });

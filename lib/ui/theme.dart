@@ -314,6 +314,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
   return base.copyWith(
     scaffoldBackgroundColor: k.ground,
+    // Focus is the root's [FocusRing], not a fill: a fill was faint, and a focused chip filled its whole tile.
+    focusColor: Colors.transparent,
     textTheme: text,
     extensions: [k],
     dividerTheme: DividerThemeData(color: k.divider, thickness: 1, space: 1),

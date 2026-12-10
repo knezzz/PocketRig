@@ -18,6 +18,7 @@ import 'data/ux_log.dart';
 import 'models.dart';
 import 'ssh/host_keys.dart';
 import 'ssh/ssh_log.dart';
+import 'ui/focus_ring.dart';
 import 'ui/agent_panels.dart';
 import 'ui/appearance.dart';
 import 'ui/debug_overlay_setting.dart';
@@ -159,7 +160,7 @@ class _PocketRigAppState extends State<PocketRigApp> {
                 ],
                 // The "needs you" banner floats over whichever screen is open.
                 child: UxTaps(
-                  child: Stack(children: [
+                  child: FocusRing(child: Stack(children: [
                   child!,
                   // Desktop shows needs-you by the orange marks and counts alone.
                   if (!isDesktop)
@@ -169,7 +170,7 @@ class _PocketRigAppState extends State<PocketRigApp> {
                     top: MediaQuery.paddingOf(context).top + 6,
                     child: const NeedsYouBanner(),
                   ),
-                ]),
+                ])),
                 ),
               ),
             ),

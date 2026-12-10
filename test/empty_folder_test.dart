@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ui/project_actions.dart' show projectActionRows;
 import 'package:pocket_rig/ui/rigs_home.dart' show RigsHome;
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
@@ -74,6 +75,20 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('app')), findsNothing, reason: 'gone from the list');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Remove from list is on every folder\'s menu, but not on the (no folder) bucket', (tester) async {
+    final store = await installFakes();
+    late List<String> real, bucket;
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, Builder(builder: (context) {
+      List<String> labels(String path) => [for (final i in projectActionRows(context, path).items) i.$2];
+      real = labels('/Users/me/code/app');
+      bucket = labels('(no folder)');
+      return const SizedBox();
+    }))));
+    expect(real, contains('Remove from list'));
+    expect(bucket, isNot(contains('Remove from list')));
   });
 
   testWidgets('the Rigs home lists a kept empty folder last, greyed, with "nothing running" and an x that is always there on a phone', (tester) async {

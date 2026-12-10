@@ -64,7 +64,7 @@ ActionRows projectActionRows(BuildContext context, String path,
       specFolder ?? 'Another folder with rig.yaml files',
       () => connectSpecFolder(context, path, onChanged)
     ),
-    if (host != null)
+    if (host != null && path != '(no folder)') // the bucket for agents with no folder is no entry to remove
       (
         Icons.push_pin_outlined,
         'Remove from list',

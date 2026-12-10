@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, promptOnScreen, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, promptOnScreen, PROMPT_AWK, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -82,10 +82,23 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
   test('what the screen has up', () => {
     for (const name of ['permission', 'permission_bash']) assert.equal(promptOnScreen(pane(name)), 'permission', name);
     for (const name of ['question', 'question_option2', 'trust']) assert.equal(promptOnScreen(pane(name)), 'dialog', name);
-    for (const name of ['idle', 'interrupted', 'tool_running', 'mid_reply']) assert.equal(promptOnScreen(pane(name)), 'none', name);
+    for (const name of ['idle', 'interrupted', 'echoed_yes', 'tool_running', 'mid_reply']) assert.equal(promptOnScreen(pane(name)), 'none', name);
+    // The person's own words are never a menu: echoed above the input box, or still being typed in it.
+    assert.equal(promptOnScreen(pane('echoed_yes').replace('1. Yes, and then', '1. First,')), 'none');
+    assert.equal(promptOnScreen(`──────────────\n❯ 1. Yes\n──────────────\n  manual mode on\n`), 'none');
+    // A real menu under an echoed one, and a menu with text after it.
+    assert.equal(promptOnScreen(pane('echoed_yes') + pane('permission')), 'permission');
+    assert.equal(promptOnScreen(`${pane('permission').trimEnd()}\n\nthen it said something else\n`), 'dialog');
+    assert.equal(promptOnScreen('❯ 1. Yes\n  2. No\n'), 'dialog', 'no question above it');
     assert.equal(promptOnScreen('Plan:\n  1. Yes, first\n❯\n'), 'none', 'a numbered list in a reply is no dialog');
     assert.equal(promptOnScreen(''), null);
     assert.equal(promptOnScreen(null), null);
+    assert.equal(promptOnScreen('⏺ Bash(ls)\n  Showing detailed transcript · ctrl+o to toggle\n'), 'dialog', 'it hides a live prompt');
+  });
+
+  test('the app runs the same screen reader, word for word', () => {
+    const dart = fs.readFileSync(fileURLToPath(new URL('../../lib/data/prompt_screen.dart', import.meta.url)), 'utf8');
+    assert.ok(dart.includes(`r'''\n${PROMPT_AWK}''';`), 'update lib/data/prompt_screen.dart and PROMPT_AWK together');
   });
 
   const agent = () => ({ id: 's1', pane: '%7', tmux: 'scratch', cwd: '/x/app', waiting: true, kind: 'permission', activity: 'working', tool: 'Bash', detail: 'touch m5' });
@@ -98,14 +111,14 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     notify: async (m) => notes.push(m.message),
   });
 
-  test('a stale Allow or Deny sends nothing, says it was answered and stops the waiting', async () => {
+  test('a stale Allow or Deny sends nothing and says it was answered; the sweep clears it', async () => {
     for (const answer of ['allow', 'deny']) {
       const a = agent(), sent = [], notes = [];
       const res = await call(handlerFor(a, pane('interrupted'), sent, notes), { body: { loose: 's1', answer } });
       assert.deepEqual([res.status, res.body.error], [409, 'not_waiting']);
       assert.deepEqual(sent, []);
       assert.match(notes.at(-1), /Already answered/);
-      assert.deepEqual([a.waiting, a.activity], [false, 'idle']);
+      assert.equal(a.waiting, true, 'one read clears nothing');
     }
   });
 
@@ -135,30 +148,86 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     assert.match(notes.at(-1), /Already answered/);
   });
 
-  test('Esc, No or the app Deny fire no hook: the watcher sees the prompt gone, saves it and takes the ask off the phone', { timeout: 20000 }, async () => {
+  /** A watcher with one loose agent asking for permission, its screen read by [see] every 20 ms. */
+  async function watching(see) {
     const dir = tmp();
     fs.writeFileSync(path.join(dir, 'watcher.json'), JSON.stringify({ hostName: 'homelab', address: '127.0.0.1', devices: [{ platform: 'ios', token: 'ab', env: 'sandbox' }] }));
     const port = await new Promise((r) => { const s = http.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
-    let screen = pane('permission');
     const dismissed = [];
+    const ntfy = http.createServer((req, res) => res.end('{}'));
+    await new Promise((r) => ntfy.listen(0, '127.0.0.1', r));
+    ntfy.unref();
     const w = await main({
-      POCKETRIG_NTFY_TOPIC: 't', POCKETRIG_NTFY_SERVER: 'http://127.0.0.1:1', OPENRIG_URL: 'http://127.0.0.1:1',
+      POCKETRIG_NTFY_TOPIC: 't', POCKETRIG_NTFY_SERVER: `http://127.0.0.1:${ntfy.address().port}`, OPENRIG_URL: 'http://127.0.0.1:1',
       POCKETRIG_POLL_MS: '60000', POCKETRIG_ANSWER_PORT: String(port), POCKETRIG_ANSWER_BIND: '127.0.0.1',
-    }, { configDir: dir, looseMs: 20, screen: async () => screen, dismiss: (seqs) => dismissed.push(...seqs) });
-    const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'))[0];
-    const until = async (ok) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); };
-    try {
+    }, { configDir: dir, looseMs: 20, screen: see, dismiss: (seqs) => dismissed.push(...seqs) });
+    for (const [event, message] of [['PreToolUse'], ['Notification', 'Claude needs your permission to use Bash']]) {
       await fetch(`http://127.0.0.1:${port}/hook`, {
-        method: 'POST', body: JSON.stringify({ session_id: 's1', cwd: '/x/app', hook_event_name: 'Notification', message: 'Claude needs your permission to use Bash' }),
+        method: 'POST', body: JSON.stringify({ session_id: 's1', cwd: '/x/app', hook_event_name: event, message }),
         headers: { Authorization: `Bearer ${fs.readFileSync(path.join(dir, 'answer-token'), 'utf8').trim()}`, 'X-Tmux-Pane': '%7', 'X-Tmux-Session': 'scratch' },
       });
-      await new Promise((r) => setTimeout(r, 200));
+    }
+    const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'))[0];
+    return { w, saved, dismissed };
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (ok) => { for (let i = 0; i < 200 && !ok(); i++) await wait(20); };
+
+  test('Esc, No or the app Deny fire no hook: the watcher sees the prompt gone, saves it and takes the ask off the phone', { timeout: 20000 }, async () => {
+    let screen = pane('permission');
+    const { w, saved, dismissed } = await watching(async () => screen);
+    try {
+      await wait(200);
       assert.equal(saved().waiting, true, 'the prompt is up: still waiting');
       assert.deepEqual(dismissed, []);
       screen = pane('interrupted');
       await until(() => !saved().waiting);
       assert.deepEqual([saved().waiting, saved().activity], [false, 'idle']);
       assert.equal(dismissed.length, 1);
+    } finally { w.stop(); }
+  });
+
+  test('one read without the prompt (a half-drawn redraw) clears nothing, and slow reads never overlap', { timeout: 20000 }, async () => {
+    let reads = 0, now = 0, most = 0;
+    const { w, saved } = await watching(async () => {
+      most = Math.max(most, ++now);
+      await wait(60);
+      now--;
+      return ++reads % 2 ? pane('idle') : pane('permission');
+    });
+    try {
+      await until(() => reads >= 5);
+      assert.equal(saved().waiting, true);
+      assert.equal(most, 1);
+    } finally { w.stop(); }
+  });
+
+  test('with the prompt gone, only a spinner keeps the agent working, however narrow the pane', { timeout: 20000 }, async () => {
+    for (const [screen, activity] of [
+      [pane('interrupted').replace('What should Claude do instead?', 'What should Claude d…'), 'idle'],
+      [pane('idle'), 'idle'],
+      [pane('tool_running'), 'working'],
+      [pane('mid_reply'), 'working'],
+    ]) {
+      let up = true;
+      const { w, saved } = await watching(async () => (up ? pane('permission') : screen));
+      try {
+        up = false;
+        await until(() => !saved().waiting);
+        assert.equal(saved().activity, activity);
+      } finally { w.stop(); }
+    }
+  });
+
+  test('a pane that is gone stops waiting and is not polled again', { timeout: 20000 }, async () => {
+    let reads = 0;
+    const { w, saved } = await watching(async () => { reads++; return null; });
+    try {
+      await until(() => !saved().waiting);
+      assert.deepEqual([saved().waiting, saved().activity], [false, 'idle']);
+      const then = reads;
+      await wait(200);
+      assert.equal(reads, then);
     } finally { w.stop(); }
   });
 });

@@ -197,14 +197,17 @@ Future<TerminalTransport> openTerminal(Host host, TerminalTarget target) async {
 enum SeatAnswer {
   allowOnce('1'),
   allowAlways('2'),
-  deny('Escape');
+  deny('Escape'),
+
+  /// Turns down a question menu rather than a permission request.
+  decline('Escape');
 
   const SeatAnswer(this.tmuxKey);
   final String tmuxKey;
 }
 
 /// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH. For Claude, nothing is typed
-/// unless its screen still shows a prompt for that answer: a card can outlive its prompt, and "1" would land in the chat.
+/// unless its screen still shows the prompt that answer is for: a card can outlive its prompt, and "1" would land in the chat.
 Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer) =>
     pressSeatKeys(host, seat, [answer.tmuxKey], answering: seat.isClaude ? answer : null);
 
@@ -231,7 +234,7 @@ String tmuxTarget(String session, {String? pane}) => shQuote(pane ?? '=$session:
 /// restart it can be another session's pane, and keys sent to it would land in the wrong agent or a shell.
 String tmuxPaneInSession(String session, String pane) =>
     '[ "\$(tmux display-message -p -t ${shQuote(pane)} \'#{session_name}\' 2>/dev/null)" = ${shQuote(session)} ] || '
-    '{ echo "(pane $pane is no longer in session $session)"; false; }';
+    '{ echo ${shQuote('(pane $pane is no longer in session $session)')}; false; }';
 
 /// [text] as one bracketed paste into [target], in a tmux buffer of its own: one tmux server holds every send's buffer, so a shared
 /// name would let two sends at once paste each other's text. `-d` frees it after a good paste; a failed one deletes it here.
@@ -272,7 +275,7 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {SeatAnswer?
     // without POCKETRIG_SENT means keys may have been typed, so the caller must not send again on its own.
     final check = answering == null
         ? ''
-        : '{ ${promptCheckScript(tmuxTarget(session, pane: pane), allow: answering != SeatAnswer.deny)}; } && ';
+        : '{ ${promptCheckScript(tmuxTarget(session, pane: pane), permission: answering != SeatAnswer.decline)}; } && ';
     final script = '${tmuxHasSession(session)} && ${pane == null ? '' : '${tmuxPaneInSession(session, pane)} && '}$check'
         'echo POCKETRIG_READY && ${tmuxPressCommand(session, keys, pane: pane)} && echo POCKETRIG_SENT';
     final String out;

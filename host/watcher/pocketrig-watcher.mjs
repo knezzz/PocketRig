@@ -23,7 +23,7 @@
 //   OPENRIG_URL              default http://127.0.0.1:7433
 //   POCKETRIG_POLL_MS        safety-net poll, default 8000
 //   POCKETRIG_NOTIFY_EXISTING=1  also notify for seats already waiting at start
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -70,23 +70,54 @@ export function capture(target) {
 /** The visible screen of tmux session [session], or null when it can't be read. */
 export const readScreen = (session) => capture(`=${session}:`);
 
+/** The screen reader, an awk program so the app can run the very same one on the host (lib/data/prompt_screen.dart). */
+export const PROMPT_AWK = String.raw`# What a Claude screen has up: permission, dialog or none. Only what is below the last solid line counts: above it the
+# person own words ("1. Yes ...") look like a menu, and the input box sits between two such lines.
+/^[ \t]*──────────(─)*[ \t]*$/ { n = 0; next }
+{ line[++n] = $0 }
+END {
+  for (i = 1; i <= n; i++) {
+    l = line[i]
+    option = (l ~ /^[ \t]*(❯[ \t]*)?[1-9]\.[ \t]/)
+    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || l ~ /Esc to cancel/) dialog = 1
+    if (l ~ /Showing detailed transcript/) transcript = 1
+    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
+    if (!asked) continue
+    if (!menu) {
+      if (!option) continue
+      if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
+      menu = 1
+    } else if (hint ? option : !(option || l ~ /^[ \t]*$/ || l ~ /^    / || l ~ /Esc to cancel/)) {
+      asked = menu = selected = 0
+      continue
+    }
+    if (option && l ~ /❯/) selected = 1
+    if (l ~ /Esc to cancel/) hint = 1
+  }
+  out = "none"
+  if (dialog) out = "dialog"
+  if (menu && selected) out = "permission"
+  if (transcript) out = "dialog"
+  print out
+}
+`;
+
 /**
- * What [screen] has up right now: 'permission' (a menu whose first choice is Yes), 'dialog' (a question, trust or any
- * other), 'none', or null when it can't be read. Stricter than [CHOICE_LINE]: a numbered list in a reply is no dialog.
- * The app checks the same before it types an answer (lib/data/prompt_screen.dart): change both together.
+ * What [screen] has up right now: 'permission' (a menu: its question, numbered options from Yes, one selected), 'dialog'
+ * (a question, trust or any other), 'none', or null when it can't be read.
  */
 export function promptOnScreen(screen) {
   if (typeof screen !== 'string' || !screen.trim()) return null;
-  const cursor = /^\s*❯\s*[1-9]\.\s+\S/m.test(screen);
-  if (!cursor && !/\bEsc to cancel\b/.test(screen)) return 'none';
-  return cursor && /^\s*(?:❯\s*)?1\.\s+Yes\b/m.test(screen) && !/Enter to select/.test(screen) ? 'permission' : 'dialog';
+  return spawnSync('awk', [PROMPT_AWK], { input: screen, encoding: 'utf8' }).stdout?.trim() || null;
 }
 
-/** The prompt left [a]'s screen: it no longer waits, and one that was turned down sits idle (no hook says either). */
+/** Claude's spinner line, or a tool still running. */
+const WORKING = /^\s*(?:·|✢|✳|✶|✻|✽|\*)\s[^\n]*…|esc to interrupt|⎿\s+Running…/m;
+
+/** The prompt left [a]'s screen: it no longer waits, and with nothing spinning it is idle (no hook says either). */
 function settle(a, screen) {
   Object.assign(a, { waiting: false, kind: null, message: null, detail: null });
-  // Only right above the input box: an older "Interrupted" higher up says nothing about now.
-  if (/Interrupted · What should Claude do instead\?\s*\n\s*─/.test(screen)) a.activity = 'idle';
+  if (screen === null || !WORKING.test(screen)) a.activity = 'idle';
 }
 
 /**
@@ -478,9 +509,7 @@ export function answerHandler(deps) {
       if (shows !== 'permission') {
         const message = looseResultMessage(deps.cfg, a, msg.answer, false, answerFix(refusal[shows]), seq);
         reply(shows === null ? 502 : 409, { error: refused[shows] });
-        const told = deps.notify?.(message); // first: it forgets this ask, so settling doesn't take the result off the phone
-        if (shows === 'none') { settle(a, screen); deps.looseChanged?.(); }
-        await told;
+        await deps.notify?.(message); // clearing the ask is the sweep's job: it wants two reads
         return;
       }
       if (!spend()) return reply(409, { error: 'already_answered' });
@@ -939,18 +968,26 @@ export async function main(env = process.env, opts = {}) {
     }
     saveLoose();
   }
-  /** Esc, No and the app's Deny fire no hook, so a waiting agent's screen is read until its prompt is gone. */
+  const missed = new Map(); // id → the ask (its hook time) the last read found no prompt for
+  let sweeping = false;
+  /** Esc, No and the app's Deny fire no hook, so a waiting agent's screen is read until its prompt, or its pane, is gone. */
   async function sweepLoose() {
-    let changed = false;
-    for (const a of loose.values()) {
-      if (!a.waiting || a.kind !== 'permission' || !a.pane) continue;
-      const at = a.at;
-      const screen = await see(a.pane);
-      if (a.at !== at || promptOnScreen(screen) !== 'none') continue; // a hook got in first, or it's still up
-      settle(a, screen);
-      changed = true;
-    }
-    if (changed) saveLoose();
+    if (sweeping) return; // a slow capture outlasts the interval
+    sweeping = true;
+    try {
+      let changed = false;
+      for (const a of loose.values()) {
+        if (!a.waiting || a.kind !== 'permission' || !a.pane) continue;
+        const at = a.at;
+        const screen = await see(a.pane); // null: no such pane
+        if (a.at !== at || (screen !== null && promptOnScreen(screen) !== 'none')) { missed.delete(a.id); continue; }
+        if (missed.get(a.id) !== at) { missed.set(a.id, at); continue; } // two reads in a row: one can catch a redraw
+        missed.delete(a.id);
+        settle(a, screen);
+        changed = true;
+      }
+      if (changed) saveLoose();
+    } finally { sweeping = false; }
   }
   let seeded = cfg.notifyExisting;
   let running = false;

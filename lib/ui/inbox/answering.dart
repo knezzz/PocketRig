@@ -80,7 +80,7 @@ PermissionAsk askOf(Seat seat, PendingAsk? pending) {
 String answerLabel(SeatAnswer a, {String? scope}) => switch (a) {
       SeatAnswer.allowOnce => 'Allowed once',
       SeatAnswer.allowAlways => scope == null ? 'Always allowed' : 'Always allowed “$scope”',
-      SeatAnswer.deny => 'Denied',
+      SeatAnswer.deny || SeatAnswer.decline => 'Denied',
     };
 
 /// Answers [seat] on [host] (any host, not only the active one) the way the
@@ -178,7 +178,7 @@ Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, Lis
     if (!typed) {
       await pressSeatKeys(host, seat, questionKeys(qs, picks));
     } else {
-      await answerSeat(host, seat, SeatAnswer.deny);
+      await answerSeat(host, seat, SeatAnswer.decline);
       declined = true;
       await Future<void>.delayed(const Duration(milliseconds: 400));
       await api.send(seat.sessionName!, [

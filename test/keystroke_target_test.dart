@@ -62,26 +62,41 @@ void main() {
     expect(ran!.indexOf("capture-pane -p -t '%3'"), inExclusiveRange(0, ran!.indexOf("send-keys -t '%3' '1'")));
   });
 
-  test('the check, run in a shell: allow only into a permission menu, deny into any dialog, nothing otherwise', () async {
+  test('Deny wants the permission menu like Allow; only declining a question takes another dialog', () async {
+    final ran = <String>[];
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+          ran.add(cmd.replaceAll("'\\''", "'"));
+          return 'POCKETRIG_SENT\n';
+        });
+    for (final a in [SeatAnswer.deny, SeatAnswer.allowOnce, SeatAnswer.decline]) {
+      await answerSeat(host, agent().toSeat(), a);
+    }
+    expect([for (final c in ran) c.contains('in permission)')], [true, true, false]);
+    expect(ran.last, contains('in permission|dialog)'));
+    expect(ran.last, contains('capture-pane'));
+  });
+
+  test('the check, run in a shell: a permission menu, or any dialog to decline a question, nothing otherwise', () async {
     final dir = await Directory.systemTemp.createTemp('tmuxprompt');
     addTearDown(() => dir.delete(recursive: true));
     File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\ncat "\$SCREEN"\n');
     Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
-    Future<bool> passes(String pane, bool allow) async => (await Process.run('sh', ['-c', promptCheckScript("'%3'", allow: allow)],
+    Future<bool> passes(String pane, bool permission) async => (await Process.run('sh', ['-c', promptCheckScript("'%3'", permission: permission)],
             environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'SCREEN': 'test/fixtures/panes/$pane.txt', 'LC_ALL': 'C'}))
         .exitCode ==
         0;
-    for (final (pane, allow, deny) in [
+    for (final (pane, menu, dialog) in [
       ('permission', true, true),
       ('permission_bash', true, true),
       ('question', false, true),
       ('question_option2', false, true),
       ('trust', false, true),
       ('interrupted', false, false),
+      ('echoed_yes', false, false),
       ('idle', false, false),
       ('tool_running', false, false),
     ]) {
-      expect((await passes(pane, true), await passes(pane, false)), (allow, deny), reason: pane);
+      expect((await passes(pane, true), await passes(pane, false)), (menu, dialog), reason: pane);
     }
   });
 
@@ -103,6 +118,18 @@ void main() {
   test('a seat attaches to its exact session name: a gone dev must not attach dev2', () {
     final seat = Seat.fromJson({'rigId': 'r', 'logicalId': 'x', 'canonicalSessionName': 'dev', 'runtime': 'claude-code', 'sessionStatus': 'running'});
     expect(seatAttachCommand(seat), "exec tmux -u attach -t '=dev'");
+  });
+
+  test('a session name with shell syntax is only ever text in the pane check', () async {
+    final dir = await Directory.systemTemp.createTemp('tmuxinject');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\n');
+    Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
+    const name = r'x$(touch pwned)`touch pwned2`';
+    final r = await Process.run('sh', ['-c', tmuxPaneInSession(name, '%3')],
+        workingDirectory: dir.path, environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}'});
+    expect(r.stdout, contains(name));
+    expect(File('${dir.path}/pwned').existsSync() || File('${dir.path}/pwned2').existsSync(), isFalse);
   });
 
   test('before pressing at a %pane the host confirms it is still in that session (a stale %N after a tmux restart)', () async {

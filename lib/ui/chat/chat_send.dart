@@ -141,15 +141,12 @@ extension _ChatSend on _ChatPageState {
   /// gives the full chat, when `/remote-control` was run in it.
   Future<void> _openInClaude() => openInClaude(context, _seat);
 
-  Future<bool> _answer(SeatAnswer a, String label) => _press([a.tmuxKey], label);
+  Future<bool> _answer(SeatAnswer a, String label) => _pressSteps([a.tmuxKey], label, answer: a);
 
-  /// Answers the seat's menu with [keys], showing [label] in its place. True only when the host confirmed the keys.
-  Future<bool> _press(List<String> keys, String label) => _pressSteps(keys, label);
-
-  /// Like [_press], where a step may also be words typed into the menu
+  /// Answers the seat's menu with [steps], showing [label] in its place. A step is a key, or words typed into the menu
   /// ([TypedAnswer]): the keys before it go first, then the text and Enter. True only when the host confirmed them: a failed
   /// answer and one that may have arrived are both false, and what follows an answer (a note, a switch to Auto) must wait for true.
-  Future<bool> _pressSteps(List<Object> steps, String label) async {
+  Future<bool> _pressSteps(List<Object> steps, String label, {SeatAnswer? answer}) async {
     final host = AppScope.read(context).active;
     if (host == null || _pressing) return false;
     final asked = askSig(_seat), askedNow = _askNow();
@@ -162,7 +159,8 @@ extension _ChatSend on _ChatPageState {
       _decisionAt = DateTime.now();
     });
     try {
-      await pressSeatKeys(host, _seat, steps);
+      // An answer goes through answerSeat, which looks for its prompt first.
+      await (answer == null ? pressSeatKeys(host, _seat, steps) : answerSeat(host, _seat, answer));
       _decisionAt = DateTime.now(); // the settle time runs from the last key, not the tap
       needsYouAlerts.answered(_seat);
       // Look for the next ask without waiting for the 3 s poll.
@@ -185,7 +183,7 @@ extension _ChatSend on _ChatPageState {
           // Nothing was typed: the card comes back to be tried again.
           _set(() {
             _decision = null;
-            _notSent = (askedNow, () => _pressSteps(steps, label));
+            _notSent = (askedNow, () => _pressSteps(steps, label, answer: answer));
           });
           toast(context, 'Couldn\'t answer: $e');
         }

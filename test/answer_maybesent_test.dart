@@ -14,6 +14,7 @@ import 'package:pocket_rig/ui/chat_screen.dart';
 import 'golden/fixtures.dart';
 
 int _pressed = 0;
+String _command = '';
 
 /// lead asks a permission; Allow once presses keys over SSH, and [keysResult] is what the host says back.
 Future<int> _allow(WidgetTester tester, {required String keysResult, String button = 'Allow once', Completer<void>? gate}) async {
@@ -23,6 +24,7 @@ Future<int> _allow(WidgetTester tester, {required String keysResult, String butt
   SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
         if (cmd.contains('send-keys')) {
           _pressed++;
+          _command = cmd;
           // A slow answer: the test lets real time pass before the connection gives up (DateTime.now isn't faked by pump).
           if (gate != null) await gate.future;
           return keysResult;
@@ -66,6 +68,14 @@ Future<int> _allow(WidgetTester tester, {required String keysResult, String butt
 }
 
 void main() {
+  testWidgets("the chat's Allow looks for the prompt too, and says when it was already answered", (tester) async {
+    await _allow(tester, keysResult: 'POCKETRIG_NO_PROMPT\n');
+    expect(_command.indexOf('capture-pane'), inExclusiveRange(0, _command.indexOf('send-keys')));
+    expect(find.textContaining('Already answered'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('an answer that may have arrived keeps the card resolved: a second tap cannot press the keys again', (tester) async {
     // The session check passed (READY) but the confirmation never came back: the connection dropped mid-answer.
     final presses = await _allow(tester, keysResult: 'POCKETRIG_READY\n');

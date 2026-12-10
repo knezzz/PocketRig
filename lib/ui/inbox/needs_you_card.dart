@@ -150,7 +150,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           busy: _busy,
           onSend: (picks, others) =>
               _run((onError) => sendQuestionAnswers(context, host, s, qs, picks, [for (final o in others) o ?? ''], onError: onError)),
-          onDecline: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.deny, onError: onError)),
+          onDecline: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.decline, onError: onError)),
         ),
         _openRow(),
       ];

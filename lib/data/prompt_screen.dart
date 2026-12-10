@@ -21,21 +21,46 @@ const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:spac
 /// [_realDialog] rule; an empty screen answers no. [noDialogOnScreen] is the watcher's rule and leans the other way on purpose.
 bool dialogOnScreen(String screen) => screen.trim().isNotEmpty && _realDialog.hasMatch(screen);
 
-/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for: a permission menu
-/// (first choice Yes) to allow, any dialog to deny. Otherwise it prints POCKETRIG_NO_PROMPT and fails, so no key is typed.
-/// The watcher checks the same before it types (promptOnScreen): change both together. `-u`: with no locale, ❯ prints as `_`.
-String promptCheckScript(String target, {required bool allow}) {
-  String has(String pattern) => 'printf %s "\$screen" | grep -qE ${shQuote(pattern)}';
-  final checks = [
-    has(realDialogGrep),
-    if (allow) ...[
-      has(r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]'),
-      has(r'^[[:space:]]*(❯[[:space:]]*)?1\.[[:space:]]+Yes'),
-      '! ${has('Enter to select')}',
-    ],
-  ];
-  return 'screen=\$(tmux -u capture-pane -p -t $target 2>/dev/null) && ${checks.join(' && ')} || { echo POCKETRIG_NO_PROMPT; false; }';
+/// The watcher's screen reader (PROMPT_AWK in host/watcher/pocketrig-watcher.mjs), word for word: change both together.
+/// It prints permission, dialog or none.
+const promptAwk = r'''
+# What a Claude screen has up: permission, dialog or none. Only what is below the last solid line counts: above it the
+# person own words ("1. Yes ...") look like a menu, and the input box sits between two such lines.
+/^[ \t]*──────────(─)*[ \t]*$/ { n = 0; next }
+{ line[++n] = $0 }
+END {
+  for (i = 1; i <= n; i++) {
+    l = line[i]
+    option = (l ~ /^[ \t]*(❯[ \t]*)?[1-9]\.[ \t]/)
+    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || l ~ /Esc to cancel/) dialog = 1
+    if (l ~ /Showing detailed transcript/) transcript = 1
+    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
+    if (!asked) continue
+    if (!menu) {
+      if (!option) continue
+      if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
+      menu = 1
+    } else if (hint ? option : !(option || l ~ /^[ \t]*$/ || l ~ /^    / || l ~ /Esc to cancel/)) {
+      asked = menu = selected = 0
+      continue
+    }
+    if (option && l ~ /❯/) selected = 1
+    if (l ~ /Esc to cancel/) hint = 1
+  }
+  out = "none"
+  if (dialog) out = "dialog"
+  if (menu && selected) out = "permission"
+  if (transcript) out = "dialog"
+  print out
 }
+''';
+
+/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for: [permission] wants
+/// a permission menu, else any dialog does. Otherwise it prints POCKETRIG_NO_PROMPT and fails, so no key is typed.
+/// `-u`: with no locale, tmux prints ❯ as `_`.
+String promptCheckScript(String target, {required bool permission}) =>
+    'case "\$(tmux -u capture-pane -p -t $target 2>/dev/null | awk ${shQuote(promptAwk)})" in '
+    'permission${permission ? '' : '|dialog'}) true;; *) echo POCKETRIG_NO_PROMPT; false;; esac';
 
 /// Each session's screen text in [out] ([screensScript]'s output), by session name.
 Map<String, String> screensBySession(String out) => {

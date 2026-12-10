@@ -131,6 +131,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   });
 
+  testWidgets('opened from the keyboard it sits under the focused widget, not where the mouse was last pressed', (tester) async {
+    trackMenuAnchor();
+    ran.clear();
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(
+          body: Builder(
+              builder: (c) => Stack(children: [
+                    Positioned(
+                      left: 120,
+                      top: 80,
+                      width: 200,
+                      height: 90,
+                      child: CallbackShortcuts(
+                        bindings: {const SingleActivator(LogicalKeyboardKey.contextMenu): () => showDesktopMenu(c, rows())},
+                        child: Focus(focusNode: node, child: const Text('tile')),
+                      ),
+                    ),
+                  ]))),
+    ));
+    await tester.tapAt(const Offset(700, 500)); // the mouse was somewhere else
+    node.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final box = node.rect;
+    final item = tester.getRect(find.widgetWithText(MenuItemButton, 'Open chat'));
+    expect(item.left - 5, closeTo(box.left, 2));
+    expect(item.top - 5, closeTo(box.bottom + 4, 2));
+  });
+
   testWidgets('a rebuild while the popup is open keeps the arrow-focused row focused', (tester) async {
     final dark = ValueNotifier(false);
     ran.clear();

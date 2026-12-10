@@ -8,6 +8,7 @@ import '../../models.dart';
 import '../app_icon.dart';
 import '../chat_screen.dart' show seatScreen;
 import '../common.dart';
+import '../desktop_menu.dart' show anchorNextMenu;
 import '../desktop_shell.dart' show detailNavigator;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
@@ -88,18 +89,30 @@ class _Tile extends StatelessWidget {
         raw: seatTier,
         name: (s) => s.logicalId,
         asked: (s) => s.waitingSince ?? now);
+    final nameRow = isDesktop ? 32.0 : 40.0;
+    // The menu with no pointer behind it (a key, a screen reader): under the name row, or under the chip that has the focus.
+    void menuHere() {
+      if (busy) return;
+      final box = context.findRenderObject()! as RenderBox;
+      final tile = box.localToGlobal(Offset.zero) & box.size;
+      final f = FocusManager.instance.primaryFocus?.rect;
+      final onChip = f != null && f.height < tile.height && tile.contains(f.center);
+      if (!onChip) anchorNextMenu(tile.topLeft & Size(tile.width, 8 + nameRow));
+      onMenu();
+    }
+
     return Semantics(
       container: true,
       explicitChildNodes: true,
       button: true,
       label: [name, host.name, if (needs) '${t.needs} ${t.needs == 1 ? 'needs' : 'need'} you' else if (mark != null) mark.label].join(', '),
       onTap: onOpen,
-      onLongPress: busy ? null : onMenu,
+      onLongPress: busy ? null : menuHere,
       // The tile has no menu button: the keyboard's menu keys open it, from the tile or one of its chips.
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.contextMenu): () => busy ? null : onMenu(),
-          const SingleActivator(LogicalKeyboardKey.f10, shift: true): () => busy ? null : onMenu(),
+          const SingleActivator(LogicalKeyboardKey.contextMenu): menuHere,
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true): menuHere,
         },
         child: Material(
         color: ground,
@@ -115,7 +128,7 @@ class _Tile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               ExcludeSemantics(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: isDesktop ? 32 : 40),
+                  constraints: BoxConstraints(minHeight: nameRow),
                   child: Row(children: [
                     AppIcon(AppIconKind.rig, size: isDesktop ? 18 : 20, color: rigIconColor(k, rig, host)),
                     const SizedBox(width: 8),

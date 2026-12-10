@@ -13,6 +13,8 @@ import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/seat_leaf.dart' show SeatLeaf;
 import 'package:pocket_rig/data/fleet.dart' show fleet;
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/ui/desktop_menu.dart' show trackMenuAnchor;
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
@@ -206,6 +208,40 @@ void main() {
       await tester.tapAt(const Offset(200, 20)); // the scrim
       await tester.pumpAndSettle();
     }
+    await _close(tester);
+  });
+
+  testWidgets('on the Mac the team menu from the keyboard sits under the tile\'s name row; a right click keeps the pointer',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    trackMenuAnchor();
+    await _open(tester);
+    await _tab(tester, 'Agents');
+    final tile = find.byKey(const ValueKey('team-tile:r-conveyor'));
+    await _show(tester, tile);
+    final item = find.byType(MenuItemButton).first;
+
+    await tester.tapAt(const Offset(5, 880)); // the mouse was somewhere else
+    Focus.of(tester.element(find.descendant(of: tile, matching: find.text('homelab')))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.pumpAndSettle();
+    final box = tester.getRect(tile);
+    // 5: the menu's padding and border. 8 + 32: the tile's top padding and name row.
+    expect(tester.getRect(item).top - 5, closeTo(box.top + 8 + 32 + 4, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    final at = box.bottomLeft + const Offset(30, -10);
+    final mouse = await tester.startGesture(at, kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(item).left - 5, closeTo(at.dx, 2));
+    expect(tester.getRect(item).top - 5, closeTo(at.dy, 2));
     await _close(tester);
   });
 

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 
 import 'action_rows.dart';
 import 'theme.dart';
@@ -17,15 +17,27 @@ Rect? _button;
 DateTime _downAt = DateTime(0);
 bool _tracking = false;
 
+/// A key went down since the last pointer press: a menu opened now was opened from the keyboard.
+bool _keyed = false;
+bool _onKey(KeyEvent e) {
+  if (e is KeyDownEvent) _keyed = true;
+  return false;
+}
+
 /// Where the pointer last went down, and the outermost small box (a button: 48dp or less) a primary press landed on. A menu opened
-/// by that press sits under the button; one opened by a right click or a long press starts at the pointer. Call sites
-/// stay the same for a ⋯ button, a row's right click and a long press. Installed once, at launch (main).
+/// by that press sits under the button; one opened by a right click or a long press starts at the pointer; one opened by a
+/// key sits under the focused widget. Call sites stay the same for all of them. Installed at launch (main).
 void trackMenuAnchor() {
+  // Added again on each call (the removal makes that harmless): a test run clears the keyboard's handlers between tests.
+  HardwareKeyboard.instance
+    ..removeHandler(_onKey)
+    ..addHandler(_onKey);
   if (_tracking) return;
   _tracking = true;
   GestureBinding.instance.pointerRouter.addGlobalRoute((e) {
     if (e is! PointerDownEvent) return;
     _pointer = e.position;
+    _keyed = false;
     _downAt = DateTime.now();
     _button = null;
     if (e.buttons != kPrimaryButton) return;
@@ -43,17 +55,30 @@ void trackMenuAnchor() {
   });
 }
 
+Rect? _next;
+
+/// Puts the next menu under [box], for a caller that knows better than the focus or the pointer where it belongs.
+void anchorNextMenu(Rect box) => _next = box;
+
 const _menuWidth = 260.0;
 
 /// The hovered or arrow-focused row: the ink laid over the menu's own ground, so it reads in both themes (the plain fill
 /// token is almost the dark menu's ground).
 Color menuHighlight(Tokens k) => Color.alphaBlend(k.ink.withValues(alpha: 0.14), k.surface);
 
-/// Under the button, its right edge on the menu's when the button is in the right half of the window, else the left
-/// edges together; at the pointer for a right click or a press held long enough to be a long press.
+/// The focused widget's box; null when nothing in particular has the focus.
+Rect? _focused() {
+  final f = FocusManager.instance.primaryFocus;
+  return f == null || f is FocusScopeNode || f.context?.mounted != true ? null : f.rect;
+}
+
+/// Under the button (or the focused widget, for a key), its right edge on the menu's when it is in the right half of the
+/// window, else the left edges together; at the pointer for a right click or a press held long enough to be a long press.
 Offset _startFor(BuildContext context) {
-  final b = _button;
-  if (b == null || DateTime.now().difference(_downAt) > const Duration(milliseconds: 450)) return _pointer;
+  var b = _next ?? (_keyed ? _focused() : null);
+  _next = null;
+  if (b == null && DateTime.now().difference(_downAt) <= const Duration(milliseconds: 450)) b = _button;
+  if (b == null) return _pointer;
   final right = b.center.dx > MediaQuery.sizeOf(context).width / 2;
   return Offset(right ? b.right - _menuWidth : b.left, b.bottom + 4);
 }

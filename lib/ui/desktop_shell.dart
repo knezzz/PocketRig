@@ -785,7 +785,7 @@ class _HostNeeds extends StatelessWidget {
 
 /// A host's list: Edit host (its editor, in the content panel) and Rescan.
 void _hostMenu(BuildContext context, Host host) {
-  final rows = hostActionRows(host);
+  final rows = hostActionRows(host, context);
   showActionRows(context, host.name, (
     items: [
       (Icons.edit_outlined, 'Edit computer', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)))),

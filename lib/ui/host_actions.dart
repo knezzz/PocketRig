@@ -4,11 +4,21 @@ import '../data/fleet.dart';
 import '../main.dart' show navigatorKey;
 import '../models.dart';
 import 'action_rows.dart';
+import 'desktop_shell.dart' show detailNavigator;
 import 'restore_all.dart';
+import 'schedules.dart';
 
 /// The one ⋯ list for a host, whichever row asks. Rescan is the only manual rescan of what's running there.
-ActionRows hostActionRows(Host host) => (
+ActionRows hostActionRows(Host host, [BuildContext? context]) => (
       items: [
+        // Opens a page, so only from a menu that has one to open it from (not ⌘K).
+        if (context != null)
+          (
+            Icons.schedule,
+            'Schedules',
+            null,
+            () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ComputerSchedulesScreen(host: host)))
+          ),
         (
           Icons.refresh_outlined,
           'Rescan',
@@ -30,4 +40,4 @@ ActionRows hostActionRows(Host host) => (
     );
 
 Future<void> showHostActions(BuildContext context, Host host) =>
-    showActionRows(context, host.name, hostActionRows(host));
+    showActionRows(context, host.name, hostActionRows(host, context));

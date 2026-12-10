@@ -3,7 +3,7 @@ import 'projects.dart' show shQuote;
 
 /// A Claude Code dialog (permission, question, trust) has numbered choices (`❯ 1. Yes`) or, without numbers, an
 /// `Esc to cancel` footer. The watcher uses the same rule: change host/watcher/pocketrig-watcher.mjs together.
-final _choice = RegExp(r'^\s*(?:❯\s*)?[1-9]\.\s+\S|\bEsc to cancel\b', multiLine: true);
+final _choice = RegExp(r'^\s*(?:❯\s*)?[1-9]\.\s+\S|\b[Ee]sc to cancel\b', multiLine: true);
 
 /// Whether [screen], the visible text of a Claude pane, shows no dialog. An empty screen proves nothing. A numbered
 /// list in the chat counts as a dialog: that only keeps the daemon's word.
@@ -11,11 +11,11 @@ bool noDialogOnScreen(String screen) => screen.trim().isNotEmpty && !_choice.has
 
 /// A real dialog, for the send guard: the option under the cursor (`❯ 1.`) or the `Esc to cancel` footer. A numbered list in
 /// the agent's own output ('1. Fix x') is not one, or ordinary replies would stop every message.
-final _realDialog = RegExp(r'^\s*❯\s*[1-9]\.\s+\S|\bEsc to cancel\b', multiLine: true);
+final _realDialog = RegExp(r'^\s*❯\s*[1-9]\.\s+\S|\b[Ee]sc to cancel\b', multiLine: true);
 
 /// [_realDialog] as the extended regex `grep -E` takes, for scripts that look at a pane on the host (the Auto switch): one rule in
 /// two syntaxes, tested against the same fixture panes. Bytes only, so it works under a shell with no UTF-8 locale.
-const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]|Esc to cancel';
+const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]|[Ee]sc to cancel';
 
 /// Whether [screen] shows a Claude dialog (a permission prompt, an AskUserQuestion menu, the trust dialog), by the stricter
 /// [_realDialog] rule; an empty screen answers no. [noDialogOnScreen] is the watcher's rule and leans the other way on purpose.
@@ -32,7 +32,12 @@ END {
   for (i = 1; i <= n; i++) {
     l = line[i]
     option = (l ~ /^[ \t]*(❯[ \t]*)?[1-9]\.[ \t]/)
-    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || l ~ /Esc to cancel/) dialog = 1
+    # The footer wording changes between versions: any case, anywhere on its line.
+    cancel = (tolower(l) ~ /esc to cancel/)
+    footer = (cancel || index(l, "·") > 0)
+    # A short pane scrolls the menu: "↑ 1 more line" sits between the options and the footer.
+    scrolled = (l ~ /^[ \t]*(↑|↓)[ \t]+[0-9]+ more line/)
+    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || cancel) dialog = 1
     if (l ~ /Showing detailed transcript/) transcript = 1
     if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
     if (!asked) continue
@@ -40,12 +45,12 @@ END {
       if (!option) continue
       if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
       menu = 1
-    } else if (hint ? option : !(option || l ~ /^[ \t]*$/ || l ~ /^    / || l ~ /Esc to cancel/)) {
+    } else if (hint ? option : !(option || footer || scrolled || l ~ /^[ \t]*$/ || l ~ /^    /)) {
       asked = menu = selected = 0
       continue
     }
     if (option && l ~ /❯/) selected = 1
-    if (l ~ /Esc to cancel/) hint = 1
+    if (footer && !option) hint = 1
   }
   out = "none"
   if (dialog) out = "dialog"

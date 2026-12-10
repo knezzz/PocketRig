@@ -88,6 +88,8 @@ void main() {
     for (final (pane, menu, dialog) in [
       ('permission', true, true),
       ('permission_bash', true, true),
+      ('permission_lowercase_footer', true, true),
+      ('permission_narrow_scrolled', true, true),
       ('question', false, true),
       ('question_option2', false, true),
       ('trust', false, true),

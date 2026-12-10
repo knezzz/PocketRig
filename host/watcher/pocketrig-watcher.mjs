@@ -54,7 +54,7 @@ export function needsReason(node) {
  * `Esc to cancel` footer. The same rule, in the same words, as the app's noDialogOnScreen in
  * lib/data/prompt_screen.dart; change both together.
  */
-export const CHOICE_LINE = /^\s*(?:❯\s*)?[1-9]\.\s+\S|\bEsc to cancel\b/m;
+export const CHOICE_LINE = /^\s*(?:❯\s*)?[1-9]\.\s+\S|\b[Ee]sc to cancel\b/m;
 
 /** Whether [screen], the visible text of a Claude pane, shows no dialog. An empty screen proves nothing. */
 export function noDialogOnScreen(screen) {
@@ -89,7 +89,12 @@ END {
   for (i = 1; i <= n; i++) {
     l = line[i]
     option = (l ~ /^[ \t]*(❯[ \t]*)?[1-9]\.[ \t]/)
-    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || l ~ /Esc to cancel/) dialog = 1
+    # The footer wording changes between versions: any case, anywhere on its line.
+    cancel = (tolower(l) ~ /esc to cancel/)
+    footer = (cancel || index(l, "·") > 0)
+    # A short pane scrolls the menu: "↑ 1 more line" sits between the options and the footer.
+    scrolled = (l ~ /^[ \t]*(↑|↓)[ \t]+[0-9]+ more line/)
+    if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || cancel) dialog = 1
     if (l ~ /Showing detailed transcript/) transcript = 1
     if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
     if (!asked) continue
@@ -97,12 +102,12 @@ END {
       if (!option) continue
       if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
       menu = 1
-    } else if (hint ? option : !(option || l ~ /^[ \t]*$/ || l ~ /^    / || l ~ /Esc to cancel/)) {
+    } else if (hint ? option : !(option || footer || scrolled || l ~ /^[ \t]*$/ || l ~ /^    /)) {
       asked = menu = selected = 0
       continue
     }
     if (option && l ~ /❯/) selected = 1
-    if (l ~ /Esc to cancel/) hint = 1
+    if (footer && !option) hint = 1
   }
   out = "none"
   if (dialog) out = "dialog"

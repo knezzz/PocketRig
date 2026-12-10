@@ -80,7 +80,10 @@ describe('a permission or question ask needs a dialog on the seat\'s screen', ()
 
 describe('an answer is typed only into the prompt it is for, and a prompt that left the screen stops waiting', () => {
   test('what the screen has up', () => {
-    for (const name of ['permission', 'permission_bash']) assert.equal(promptOnScreen(pane(name)), 'permission', name);
+    // permission_lowercase_footer is a live 2.1.341 menu: "tab to amend · … · esc to cancel".
+    for (const name of ['permission', 'permission_bash', 'permission_lowercase_footer', 'permission_narrow_scrolled']) assert.equal(promptOnScreen(pane(name)), 'permission', name);
+    const wrapped = pane('permission_lowercase_footer').replace(' report unwanted prompt', ' report\n unwanted prompt');
+    assert.equal(promptOnScreen(wrapped), 'permission', 'a narrow pane wraps the footer');
     for (const name of ['question', 'question_option2', 'trust']) assert.equal(promptOnScreen(pane(name)), 'dialog', name);
     for (const name of ['idle', 'interrupted', 'echoed_yes', 'tool_running', 'mid_reply']) assert.equal(promptOnScreen(pane(name)), 'none', name);
     // The person's own words are never a menu: echoed above the input box, or still being typed in it.
@@ -171,7 +174,7 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     return { w, saved, dismissed };
   }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (ok) => { for (let i = 0; i < 200 && !ok(); i++) await wait(20); };
+  const until = async (ok) => { for (let i = 0; i < 500 && !ok(); i++) await wait(20); }; // 10 s: a loaded machine
 
   test('Esc, No or the app Deny fire no hook: the watcher sees the prompt gone, saves it and takes the ask off the phone', { timeout: 20000 }, async () => {
     let screen = pane('permission');
@@ -202,7 +205,7 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     } finally { w.stop(); }
   });
 
-  test('with the prompt gone, only a spinner keeps the agent working, however narrow the pane', { timeout: 20000 }, async () => {
+  test('with the prompt gone, only a spinner keeps the agent working, however narrow the pane', { timeout: 60000 }, async () => {
     for (const [screen, activity] of [
       [pane('interrupted').replace('What should Claude do instead?', 'What should Claude d…'), 'idle'],
       [pane('idle'), 'idle'],

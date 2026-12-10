@@ -505,7 +505,12 @@ void main() {
     _board('1b_rig_menu', '1a · Project · rig menu', () => const ProjectScreen(path: app), after: (tester) async {
       await _tabs(tester, 'Agents');
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.longPress(find.text('conveyor').first);
+      final names = find.text('conveyor');
+      final n = names.evaluate().length;
+      // Both places first: the light half's sheet adds another 'conveyor' to the finder.
+      for (final at in [for (final i in [0, n ~/ 2]) tester.getCenter(names.at(i))]) {
+        await tester.longPressAt(at);
+      }
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
     });

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../data/fleet.dart';
+import '../../data/home_order.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../models.dart';
 import '../app_icon.dart';
@@ -8,6 +11,7 @@ import '../common.dart';
 import '../desktop_shell.dart' show detailNavigator;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
+import '../rigs_home.dart' show homeNow, seatTier;
 import '../status_shape.dart';
 import '../theme.dart';
 
@@ -77,9 +81,13 @@ class _Tile extends StatelessWidget {
     // The sidebar's team mark: needs you, else working, else none.
     final mark = needs ? Status.needsYou : (t.working > 0 ? Status.working : null);
     final ground = needs ? k.waitFill : k.surface;
-    // The same seats as the sidebar lists, by state (the enum is in that order), rig order within one.
-    final seats = [for (final (i, s) in rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped).indexed) (i, s)]
-      ..sort((a, b) => a.$2.state != b.$2.state ? a.$2.state.index.compareTo(b.$2.state.index) : a.$1.compareTo(b.$1));
+    // The same seats as the sidebar lists, in its order.
+    final now = homeNow();
+    final seats = homeOrder.sorted<Seat>(rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped),
+        key: (s) => '${Fleet.rigKey(host, rig)}/${s.logicalId}',
+        raw: seatTier,
+        name: (s) => s.logicalId,
+        asked: (s) => s.waitingSince ?? now);
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -87,7 +95,13 @@ class _Tile extends StatelessWidget {
       label: [name, host.name, if (needs) '${t.needs} ${t.needs == 1 ? 'needs' : 'need'} you' else if (mark != null) mark.label].join(', '),
       onTap: onOpen,
       onLongPress: busy ? null : onMenu,
-      child: Material(
+      // The tile has no menu button: the keyboard's menu keys open it, from the tile or one of its chips.
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.contextMenu): () => busy ? null : onMenu(),
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true): () => busy ? null : onMenu(),
+        },
+        child: Material(
         color: ground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: needs ? k.waitLine : k.border)),
         clipBehavior: Clip.antiAlias,
@@ -124,10 +138,9 @@ class _Tile extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (_, s) in seats)
+                for (final s in seats)
                   _AgentChip(
                       seat: s,
-                      ground: ground,
                       onTap: () {
                         useHost(context, host);
                         detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rig.rig.name, s)));
@@ -137,6 +150,7 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -144,9 +158,8 @@ class _Tile extends StatelessWidget {
 /// An agent's name in its state's colour over a wash of it; a stopped one has a dashed edge, so it is not told by colour alone.
 /// The state's word is the tooltip and what a screen reader hears.
 class _AgentChip extends StatelessWidget {
-  const _AgentChip({required this.seat, required this.ground, required this.onTap});
+  const _AgentChip({required this.seat, required this.onTap});
   final Seat seat;
-  final Color ground;
   final VoidCallback onTap;
 
   @override
@@ -155,10 +168,11 @@ class _AgentChip extends StatelessWidget {
     final status = Status.of(seat.state);
     final c = status.textColor(k);
     final height = isDesktop ? 28.0 : 32.0;
-    final edge = Color.alphaBlend(c.withValues(alpha: 0.45), ground);
+    // Over the plain surface on an amber tile too, so an idle chip stays grey and is not taken for one that needs you.
+    final edge = Color.alphaBlend(c.withValues(alpha: 0.45), k.surface);
     final dashed = status == Status.stopped;
     final chip = Material(
-      color: Color.alphaBlend(c.withValues(alpha: 0.16), ground),
+      color: Color.alphaBlend(c.withValues(alpha: 0.16), k.surface),
       shape: StadiumBorder(side: dashed ? BorderSide.none : BorderSide(color: edge)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

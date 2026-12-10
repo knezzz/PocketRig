@@ -795,8 +795,6 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       minHeight: 56,
                       padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
                       leading: const StatusShape(Status.stopped),
-                      title: r.rig.name,
-                      meta: r.rig.latestSnapshot != null ? 'snapshot ${r.rig.latestSnapshot}' : 'no snapshot',
                       trailing: busyKeys.value.contains(r.rig.id)
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                           : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -809,6 +807,18 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             ]),
                       onTap: () => _push(rigRoute(r.rig, _name, seats: r.seats)),
                       onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, r.rig.name),
+                      // A name stays on one line beside Restore and the menu, cut when it must be.
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        RigName(r.rig.name),
+                        const SizedBox(height: 2),
+                        // Shrunk a little at 320 rather than wrapped or cut: the age is at its end.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(r.rig.latestSnapshot != null ? 'snapshot ${r.rig.latestSnapshot}' : 'no snapshot',
+                              maxLines: 1, style: t.bodySmall?.copyWith(color: k.muted)),
+                        ),
+                      ]),
                     ),
                 ]),
               const SizedBox(height: 12),

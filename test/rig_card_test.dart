@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -11,7 +12,6 @@ import 'package:pocket_rig/ui/project_files.dart' show ProjectFilesScreen;
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/seat_leaf.dart' show SeatLeaf;
-import 'package:pocket_rig/models.dart' show SeatState;
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -152,10 +152,12 @@ void main() {
       expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).textColor(Tokens.light));
       expect(inTile(find.byTooltip(Status.of(s.state).label)), findsWidgets, reason: 'the word on hover');
     }
-    // Needs you first.
-    final first = seats.reduce((a, b) => a.state.index <= b.state.index ? a : b);
-    expect(first.state, SeatState.needsYou);
-    expect(tester.getTopLeft(inTile(find.text(first.logicalId))).dx, tester.getTopLeft(inTile(find.text('homelab'))).dx + 12);
+    // The sidebar's order: needs you (the oldest ask first), then working, then idle.
+    final xs = [for (final n in ['review', 'lead', 'impl', 'tests']) tester.getTopLeft(inTile(find.text(n))).dx];
+    expect(xs, [...xs]..sort());
+    // An idle chip's wash is grey over the surface, not over the amber of its tile.
+    final wash = tester.widget<Material>(find.ancestor(of: inTile(find.text('tests')), matching: find.byType(Material)).first).color;
+    expect(wash, Color.alphaBlend(Status.idle.textColor(Tokens.light).withValues(alpha: 0.16), Tokens.light.surface));
     expect(find.byType(SeatLeaf), findsNothing, reason: 'a team\'s agents are only its chips');
     await tester.tap(inTile(find.text('conveyor')));
     await tester.pump();
@@ -182,6 +184,31 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('the keyboard\'s menu key and Shift+F10 on a focused tile open the team menu', (tester) async {
+    await _open(tester);
+    await _tab(tester, 'Agents');
+    final tile = find.byKey(const ValueKey('team-tile:r-conveyor'));
+    await _show(tester, tile);
+    for (final keys in [
+      [LogicalKeyboardKey.contextMenu],
+      [LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.f10],
+    ]) {
+      Focus.of(tester.element(find.descendant(of: tile, matching: find.text('homelab')))).requestFocus();
+      await tester.pump();
+      for (final k in keys) {
+        await tester.sendKeyDownEvent(k);
+      }
+      for (final k in keys.reversed) {
+        await tester.sendKeyUpEvent(k);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Stop team…'), findsOneWidget, reason: '$keys');
+      await tester.tapAt(const Offset(200, 20)); // the scrim
+      await tester.pumpAndSettle();
+    }
+    await _close(tester);
+  });
+
   testWidgets('a chip opens its agent, not the team', (tester) async {
     await _open(tester);
     await _tab(tester, 'Agents');
@@ -200,6 +227,9 @@ void main() {
     // A stopped team in this folder (the fixtures keep theirs in another).
     rigs.add({'rigId': 'r-old', 'name': 'legacy-sync', 'nodeCount': 1, 'runningCount': 0, 'attentionCount': 0, 'status': 'stopped'});
     nodes['r-old'] = [{...nodes['r-conveyor']!.last, 'nodeId': 'n-old', 'rigId': 'r-old', 'rigName': 'legacy-sync'}];
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     addTearDown(() {
       rigs.removeLast();
       nodes.remove('r-old');
@@ -213,6 +243,8 @@ void main() {
     await tester.pump();
     await _show(tester, find.text('Restore').first);
     expect(find.text('Restore'), findsWidgets);
+    expect(tester.widget<Text>(find.text('legacy-sync')).maxLines, 1);
+    expect(tester.widget<Text>(find.text('no snapshot')).maxLines, 1);
 
     await _show(tester, find.textContaining('Agents ·'));
     await _show(tester, find.text('scratch'));

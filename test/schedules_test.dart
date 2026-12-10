@@ -33,6 +33,13 @@ class Box {
           'kickstart) /bin/sh "${real.dir}/run.sh" "\${2##*.}" ;; esac')
       ..tool('tmux', 'case "\$1" in has-session) [ -f "${real.root.path}/alive" ] ;; '
           'kill-session) echo "\$*" >> "${real.root.path}/killed" ;; '
+          // Who is attached and how wide the window is; what its screen shows (an idle Claude, unless a test says).
+          'display-message) case "\$*" in *attached*) cat "${real.root.path}/attached" 2>/dev/null || echo 0 ;; '
+          '*) cat "${real.root.path}/width" 2>/dev/null || echo 120 ;; esac ;; '
+          'resize-window|set-window-option) echo "\$*" >> "${real.root.path}/resized" ;; '
+          '-u) [ "\$2" = capture-pane ] && { cat "${real.root.path}/pane" 2>/dev/null || '
+          'cat "${Directory.current.path}/test/fixtures/panes/sched_idle.txt"; exit; }; '
+          'printf "%s\\n" "\$@" > "${real.root.path}/tmux.args" ;; '
           '*) printf "%s\\n" "\$@" > "${real.root.path}/tmux.args" ;; esac')
       // The watcher: never the real one.
       ..tool('curl', 'cat > /dev/null; echo "\$*" >> "${real.root.path}/curl.log"')
@@ -356,6 +363,43 @@ pr-done
       expect(box.file('killed').readAsStringSync(), 'kill-session -t =$session\n');
       // A killed Claude may not say it ended, so the watcher is told.
       expect(box.file('curl.log').readAsStringSync(), contains('"session_id":"claude-0","hook_event_name":"SessionEnd"'));
+    });
+
+    test('run.sh leaves an idle run alone when someone is attached or its screen is not an empty prompt', () {
+      final s = schedule(at: clock(Duration.zero));
+      box.trust(box.put(s));
+      expect(box.run(s.id), 'Started');
+      final session = box.file('${box.dir}/${s.id}.session').readAsStringSync().trim();
+      box.file('alive').writeAsStringSync('');
+      // The watcher says idle, possibly stale: the screen and the clients have the last word.
+      box.file('${box.home}/.config/pocketrig/loose.json')
+          .writeAsStringSync(jsonEncode([{'id': 'c', 'tmux': session, 'activity': 'idle', 'waiting': false, 'at': 1}]));
+      const open = 'Skipped: the previous run is still open';
+      String screen(String name) => File('test/fixtures/panes/sched_$name.txt').readAsStringSync();
+
+      box.file('attached').writeAsStringSync('1\n');
+      expect(box.run(s.id), open, reason: 'attached');
+      box.file('attached').deleteSync();
+      for (final name in ['draft', 'dialog', 'working', 'background']) {
+        box.file('pane').writeAsStringSync(screen(name));
+        expect(box.run(s.id), open, reason: name);
+      }
+      box.file('pane').writeAsStringSync('');
+      expect(box.run(s.id), open, reason: 'a screen that cannot be read');
+      expect(box.file('killed').existsSync(), isFalse);
+
+      // Greyed suggestion text is not a draft.
+      box.file('pane').writeAsStringSync(screen('placeholder'));
+      expect(box.run(s.id), 'Started, closed the previous run');
+      expect(box.file('resized').existsSync(), isFalse);
+      // A window a phone left narrow is widened first, so the footer can be read, and its sizing handed back.
+      box.file('pane').writeAsStringSync(screen('idle'));
+      box.file('width').writeAsStringSync('40\n');
+      final now = box.file('${box.dir}/${s.id}.session').readAsStringSync().trim();
+      box.file('${box.home}/.config/pocketrig/loose.json')
+          .writeAsStringSync(jsonEncode([{'id': 'c', 'tmux': now, 'activity': 'idle', 'waiting': false, 'at': 1}]));
+      expect(box.run(s.id), 'Started, closed the previous run');
+      expect(box.file('resized').readAsLinesSync(), ['resize-window -t =$now: -x 120 -y 40', 'set-window-option -u -t =$now: window-size']);
     });
 
     test('run.sh never closes a session whose name this schedule did not make', () {

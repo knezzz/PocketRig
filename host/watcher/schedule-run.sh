@@ -140,6 +140,29 @@ idle_claude() {
       return r.every((x) => x.activity === "idle" && !x.waiting) ? r.map((x) => x.id).join(" ") : "";
     }' "$HOME/.config/pocketrig/loose.json" "$1" 2>/dev/null
 }
+# "Idle" there only means the last turn ended, and may be stale. So right before
+# closing: nobody is attached, and the screen itself shows Claude's empty input box,
+# with no draft, dialog, work in progress or background shell (Claude Code 2.1).
+untouched() {
+  [ "$(tmux display-message -p -t "=$1:" '#{session_attached}' 2>/dev/null)" = 0 ] || return 1
+  # A phone leaves the window narrow, where the footer is cut off: widen it
+  # (nobody is looking), hand sizing back, and let Claude redraw.
+  if [ "$(tmux display-message -p -t "=$1:" '#{window_width}' 2>/dev/null)" -lt 100 ] 2>/dev/null; then
+    tmux resize-window -t "=$1:" -x 120 -y 40 2>/dev/null && tmux set-window-option -u -t "=$1:" window-size 2>/dev/null
+    sleep 2
+  fi
+  tmux -u capture-pane -p -e -t "=$1:" 2>/dev/null | perl -CSD -e '
+    my $s = do { local $/; <STDIN> };
+    $s =~ s/\e\[2m[^\e\n]*//g;  # greyed text in an empty box is a suggestion, not a draft
+    $s =~ s/\e\[[0-9;]*m//g;
+    my @l = split /\n/, $s;
+    my @rule = grep { $l[$_] =~ /^\x{2500}{10}/ } 0 .. $#l;
+    exit 1 unless @rule >= 2;
+    my ($top, $end) = @rule[-2, -1];
+    exit 1 unless $end == $top + 2 && $l[$top + 1] =~ /^\x{276f}[\s\x{a0}]*$/;
+    exit(join("\n", @l[$end + 1 .. $#l]) =~ /esc to interrupt|\d+ (shell|agent|task|monitor)/ ? 1 : 0);
+  '
+}
 closed=
 prev=$(head -n 1 "$DIR/$id.session" 2>/dev/null)
 # Only a name this job made (sched-<id>-<14 digits>) can ever be closed, and tmux's
@@ -149,6 +172,7 @@ case "$stamp" in *[!0-9]*) stamp= ;; esac
 if [ "$stamp" != "$prev" ] && [ ${#stamp} -eq 14 ] && tmux has-session -t "=$prev" 2>/dev/null; then
   ids=$(idle_claude "$prev")
   [ -n "$ids" ] || stop 'Skipped: the previous run is still working or needs you'
+  untouched "$prev" || stop 'Skipped: the previous run is still open'
   tmux kill-session -t "=$prev" 2>/dev/null || stop 'Skipped: the previous run could not be closed'
   closed=', closed the previous run'
   # A killed Claude may not say it ended, so tell the watcher, as the app's Kill does.

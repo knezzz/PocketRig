@@ -8,7 +8,7 @@ import '../models.dart';
 import 'action_rows.dart';
 import 'common.dart';
 import 'desktop_menu.dart' show menuBreak;
-import 'desktop_shell.dart' show showsInPanel;
+import 'desktop_shell.dart' show panelShows, schedulesPanel, showsInPanel;
 import 'folder_browser.dart' show chooseFolder;
 import 'kit.dart';
 import 'page_column.dart';
@@ -91,7 +91,11 @@ class _SchedulesSectionState extends State<SchedulesSection> {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       SectionLabel('Schedules${data == null ? '' : ' · ${shown.length}'}',
-          trailing: TextButton(onPressed: () => _form(), child: const Text('New schedule'))),
+          // No padding on its right, so its text ends on the card's edge.
+          trailing: TextButton(
+              onPressed: () => _form(),
+              style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 12), minimumSize: const Size(44, 32)),
+              child: const Text('New schedule'))),
       if (data != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -121,16 +125,22 @@ class _SchedulesSectionState extends State<SchedulesSection> {
             ? (Icons.block, k.muted, 'Not installed')
             : failed
                 ? (Icons.cancel, k.removed, 'Failed')
-                : e.last == 'Started'
+                : (e.last?.startsWith('Started') ?? false)
                     ? (Icons.radio_button_checked, k.added, 'Started')
                     : e.last != null
                         ? (Icons.remove_circle_outline, k.muted, 'Skipped')
                         : (null, k.muted, '');
-    Widget action(String label, VoidCallback? onPressed, {Color? color}) => TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(foregroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 10)),
-        child: Text(label));
-    final actions = _busy.contains(s.id)
+    List<Widget> buttons(bool wide) {
+      // Under the text on a phone: each label starts where the text column does, with the gap after it.
+      Widget action(String label, VoidCallback? onPressed, {Color? color}) => TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+              foregroundColor: color,
+              padding: wide ? const EdgeInsets.symmetric(horizontal: 10) : const EdgeInsets.only(right: 24),
+              minimumSize: const Size(44, 40),
+              alignment: Alignment.centerLeft),
+          child: Text(label));
+      return _busy.contains(s.id)
         ? const <Widget>[Padding(padding: EdgeInsets.all(10), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))]
         : <Widget>[
             if (s.paused)
@@ -144,6 +154,8 @@ class _SchedulesSectionState extends State<SchedulesSection> {
             ],
             action('Delete', () => _delete(s), color: k.kill),
           ];
+    }
+
     Widget fact(String label, String value, {Color? color}) => Padding(
           padding: const EdgeInsets.only(top: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -153,10 +165,13 @@ class _SchedulesSectionState extends State<SchedulesSection> {
         );
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 600;
+      final actions = buttons(wide);
+      final guarded = protectedFolder(s.folder);
       return InkWell(
         onTap: () => _form(s),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          // The buttons are taller than their text, so on a phone they are the space under it.
+          padding: EdgeInsets.fromLTRB(14, 10, 10, wide ? 10 : 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               RuntimeGlyph(s.agent == 'codex' ? 'codex' : 'claude-code'),
@@ -168,7 +183,8 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                       style: mono(context, size: kText, color: k.ink).copyWith(fontWeight: FontWeight.w600))),
               if (wide) ...actions,
               const SizedBox(width: 8),
-              if (mark.$1 != null) Icon(mark.$1, size: 18, color: mark.$2, semanticLabel: mark.$3),
+              // A row that never ran keeps the mark's place, so Delete doesn't move into it.
+              SizedBox(width: 18, child: mark.$1 == null ? null : Icon(mark.$1, size: 18, color: mark.$2, semanticLabel: mark.$3)),
             ]),
             Padding(
               padding: const EdgeInsets.only(left: 26),
@@ -179,6 +195,7 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                       [if (widget.folder == null) folderName(s.folder), displayPath(s.folder)].join(' · '),
                       style: mono(context, size: kSmall, color: k.muted)),
                 ),
+                if (guarded != null) _Guarded(guarded),
                 fact('When', whenText(s, data.zone)),
                 fact('Next run', nextText(e, data.now, data.zone), color: e.installed ? null : k.removed),
                 fact('Last run', lastText(e, data.now), color: failed ? k.removed : null),
@@ -216,7 +233,8 @@ class _ScheduleFormState extends State<ScheduleForm> {
   late Host _host = widget.host;
   late String? _zone = widget.zone;
   late String _agent = widget.edit?.agent ?? 'claude';
-  late String? _folder = widget.edit?.folder ?? widget.folder ?? _folders.firstOrNull;
+  /// Only a project's page fills it in: picking one for the person could run an agent in the wrong repository.
+  late String? _folder = widget.edit?.folder ?? widget.folder;
   late final _task = TextEditingController(text: widget.edit?.task);
   late final _time = TextEditingController(text: widget.edit?.at ?? '03:00');
   late final Set<int> _days = {...?widget.edit?.days};
@@ -322,7 +340,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 setState(() {
                   _host = h;
                   _zone = null;
-                  _folder = _folders.firstOrNull;
+                  _folder = null;
                 });
                 _readZone();
               }
@@ -356,8 +374,8 @@ class _ScheduleFormState extends State<ScheduleForm> {
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 44),
+            padding: EdgeInsets.zero,
             backgroundColor: on ? k.accent.withValues(alpha: 0.18) : k.control,
             foregroundColor: on ? k.ink : k.muted,
             side: BorderSide(color: on ? k.accent : k.border)),
@@ -371,9 +389,12 @@ class _ScheduleFormState extends State<ScheduleForm> {
     final k = Tokens.of(context);
     Widget label(String text) => Padding(padding: const EdgeInsets.only(top: 8), child: SectionLabel(text));
     final ready = !_saving && _folder != null && _at != null && _task.text.trim().isNotEmpty;
+    // The fields scroll; Cancel and Add stay in view under them, with a failed save's reason.
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Flexible(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
@@ -401,6 +422,8 @@ class _ScheduleFormState extends State<ScheduleForm> {
               widget.edit == null && widget.hosts.length > 1 ? _pickHost : null),
           label('Folder'),
           _picker('Folder', _folder == null ? 'Choose a folder' : displayPath(_folder!), _pickFolder),
+          if (_folder != null)
+            if (protectedFolder(_folder!) case final guarded?) _Guarded(guarded),
           label('Task'),
           TextField(
             controller: _task,
@@ -419,32 +442,60 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 hintText: 'HH:MM', suffixText: _zone, errorText: _at == null ? 'A time like 03:00' : null),
           ),
           label('Days'),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            _day('Every', _days.isEmpty, () => setState(_days.clear)),
-            for (final (i, d) in const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].indexed)
-              _day(d, _days.contains(i + 1), () => setState(() => _days.contains(i + 1) ? _days.remove(i + 1) : _days.add(i + 1))),
-          ]),
+          LayoutBuilder(builder: (context, box) {
+            final every = _day('Every', _days.isEmpty, () => setState(_days.clear));
+            final week = [
+              for (final (i, d) in const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                    child: _day(d, _days.contains(i + 1),
+                        () => setState(() => _days.contains(i + 1) ? _days.remove(i + 1) : _days.add(i + 1)))),
+              ]
+            ];
+            // One row where it fits; on a narrow phone Every has its own line and the week stays together.
+            return box.maxWidth >= 320
+                ? Row(children: [Expanded(flex: 2, child: every), const SizedBox(width: 6), Expanded(flex: 7, child: Row(children: week))])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [every, const SizedBox(height: 6), Row(children: week)]);
+          }),
           const SizedBox(height: 12),
           Text(
               'Runs when the computer is awake. If it was asleep and wakes within 2 hours of the time, it still runs; '
               'later than that it is skipped and says so.',
               style: TextStyle(fontSize: kSmall, color: k.muted)),
-          if (_error != null) ErrorBanner('$_error', margin: const EdgeInsets.only(top: 12)),
-          const SizedBox(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: ready ? _submit : null,
-              child: _saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(widget.edit == null ? 'Add schedule' : 'Save'),
-            ),
-          ]),
         ]),
-      ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.viewInsetsOf(context).bottom + 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_error != null) ErrorBanner('$_error', margin: const EdgeInsets.only(bottom: 12)),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: ready ? _submit : null,
+                child: _saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(widget.edit == null ? 'Add schedule' : 'Save'),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
     );
   }
+}
+
+/// Said up front, before a run there fails: a muted line, not a warning colour.
+class _Guarded extends StatelessWidget {
+  const _Guarded(this.folder);
+  final String folder;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text('macOS may block scheduled runs in $folder', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
+      );
 }
 
 /// A computer's Schedules page, from the "Schedules" item in its menu.
@@ -459,11 +510,23 @@ class ComputerSchedulesScreen extends StatefulWidget {
 class _ComputerSchedulesScreenState extends State<ComputerSchedulesScreen> {
   HostSchedules? _data;
 
+  String get _panelKey => '$schedulesPanel${widget.host.id}';
+
+  @override
+  void dispose() {
+    final key = _panelKey;
+    // Back to what was under it: the sidebar's own selection shows again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (panelShows.value == key) panelShows.value = null;
+    });
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final host = widget.host;
     // No sidebar row stands for this page, so none stays lit.
-    showsInPanel(context, 'schedules:${host.id}');
+    showsInPanel(context, _panelKey);
     return Scaffold(
       body: Column(children: [
         PageHeader(

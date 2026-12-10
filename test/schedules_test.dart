@@ -32,7 +32,10 @@ class Box {
           'bootout) rm -f "${real.root.path}/loaded" ;; print) case "\$2" in */*/*) [ -f "${real.root.path}/loaded" ] ;; esac ;; '
           'kickstart) /bin/sh "${real.dir}/run.sh" "\${2##*.}" ;; esac')
       ..tool('tmux', 'case "\$1" in has-session) [ -f "${real.root.path}/alive" ] ;; '
+          'kill-session) echo "\$*" >> "${real.root.path}/killed" ;; '
           '*) printf "%s\\n" "\$@" > "${real.root.path}/tmux.args" ;; esac')
+      // The watcher: never the real one.
+      ..tool('curl', 'cat > /dev/null; echo "\$*" >> "${real.root.path}/curl.log"')
       ..tool('claude', 'printf "%s\\0" "\$@" > "${real.root.path}/claude.args"')
       ..tool('codex', '[ "\$1 \$2" = "login status" ] && { [ -f "${real.root.path}/signed-in" ]; exit; }; :');
     return real;
@@ -132,6 +135,17 @@ pr-done
     expect(lastText(c, data.now), 'Never run');
     expect(data.absolute('~/code/app'), '/Users/me/code/app');
     expect(() => parseSchedules('zsh: command not found'), throwsA(anything));
+  });
+
+  test('Documents, Desktop and Downloads are the folders macOS may keep a scheduled run out of', () {
+    expect(protectedFolder('~/Documents/app'), 'Documents');
+    expect(protectedFolder('/Users/me/Desktop'), 'Desktop');
+    expect(protectedFolder('~/Downloads/x/y'), 'Downloads');
+    for (final fine in ['~/code/app', '~/Documentsx', '~/code/Documents', '/srv/Desktop']) {
+      expect(protectedFolder(fine), isNull, reason: fine);
+    }
+    expect(lastText(ScheduleEntry(schedule(), loaded: true, lastAt: DateTime.utc(2026, 12, 10, 3), last: 'Started, closed the previous run'),
+        DateTime.utc(2026, 12, 10, 13)), 'Started 03:00 today, closed the previous run');
   });
 
   group('on a fake Mac', () {
@@ -316,22 +330,45 @@ pr-done
       expect(box.run(s.id), 'Started');
     });
 
-    test('run.sh skips only while the previous run is working or needs the person', () {
+    test('run.sh closes an idle previous run, and skips while it is working or needs the person', () {
       final s = schedule(at: clock(Duration.zero));
       box.trust(box.put(s));
       expect(box.run(s.id), 'Started');
       final session = box.file('${box.dir}/${s.id}.session').readAsStringSync().trim();
+      expect(session, matches(r'^sched-stest-\d{14}$'));
       box.file('alive').writeAsStringSync('');
       const busy = 'Skipped: the previous run is still working or needs you';
       expect(box.run(s.id), busy, reason: 'open and nothing says it is idle');
-      void loose(String activity, bool waiting) => box.file('${box.home}/.config/pocketrig/loose.json').writeAsStringSync(
-          jsonEncode([{'tmux': session, 'activity': activity, 'waiting': waiting, 'at': 1}]));
-      loose('working', false);
+      void loose(List<(String, bool)> states) => box.file('${box.home}/.config/pocketrig/loose.json').writeAsStringSync(jsonEncode([
+            for (final (i, (activity, waiting)) in states.indexed)
+              {'id': 'claude-$i', 'tmux': session, 'activity': activity, 'waiting': waiting, 'at': i}
+          ]));
+      loose([('working', false)]);
       expect(box.run(s.id), busy);
-      loose('idle', true);
+      loose([('idle', true)]);
       expect(box.run(s.id), busy);
-      loose('idle', false);
-      expect(box.run(s.id), 'Started');
+      loose([('working', false), ('idle', false)]);
+      expect(box.run(s.id), busy, reason: 'anything busy in the session counts');
+      expect(box.file('killed').existsSync(), isFalse);
+
+      loose([('idle', false)]);
+      expect(box.run(s.id), 'Started, closed the previous run');
+      expect(box.file('killed').readAsStringSync(), 'kill-session -t =$session\n');
+      // A killed Claude may not say it ended, so the watcher is told.
+      expect(box.file('curl.log').readAsStringSync(), contains('"session_id":"claude-0","hook_event_name":"SessionEnd"'));
+    });
+
+    test('run.sh never closes a session whose name this schedule did not make', () {
+      final s = schedule(at: clock(Duration.zero));
+      box.trust(box.put(s));
+      box.file('alive').writeAsStringSync('');
+      for (final other in ['work', 'sched-other-20261210030000', 'sched-stest-x', 'sched-stest-1-20261210030000', 'sched-stest-2026121003000*', '']) {
+        box.file('${box.dir}/${s.id}.session').writeAsStringSync('$other\n');
+        box.file('${box.home}/.config/pocketrig/loose.json')
+            .writeAsStringSync(jsonEncode([{'id': 'c', 'tmux': other, 'activity': 'idle', 'waiting': false, 'at': 1}]));
+        expect(box.run(s.id), 'Started', reason: other);
+        expect(box.file('killed').existsSync(), isFalse, reason: other);
+      }
     });
   }, skip: Platform.isMacOS ? false : 'plutil, launchd and osascript are macOS');
 }

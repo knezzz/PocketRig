@@ -126,11 +126,16 @@ String nextText(ScheduleEntry e, DateTime now, String zone) {
 String lastText(ScheduleEntry e, DateTime now) {
   final last = e.last, at = e.lastAt;
   if (last == null) return 'Never run';
-  if (last != 'Started' || at == null) return last;
-  if (_sameDay(at, now)) return 'Started ${_hm(at)} today';
-  if (now.difference(at) < const Duration(days: 7)) return 'Started ${_days[at.weekday - 1]} ${_hm(at)}';
-  return 'Started ${at.day} ${_months[at.month - 1]} ${_hm(at)}';
+  if (!last.startsWith('Started') || at == null) return last;
+  // `Started, closed the previous run` keeps its second half after the time.
+  final then = last.substring('Started'.length);
+  if (_sameDay(at, now)) return 'Started ${_hm(at)} today$then';
+  if (now.difference(at) < const Duration(days: 7)) return 'Started ${_days[at.weekday - 1]} ${_hm(at)}$then';
+  return 'Started ${at.day} ${_months[at.month - 1]} ${_hm(at)}$then';
 }
+
+/// The folder macOS guards that [path] is in (a launchd job may be refused there), or null.
+String? protectedFolder(String path) => RegExp(r'^~/(Documents|Desktop|Downloads)(/|$)').firstMatch(displayPath(path))?.group(1);
 
 /// `CET (UTC+1)`.
 String zoneText(String zone, String offset) {

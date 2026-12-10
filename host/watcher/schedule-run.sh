@@ -127,23 +127,40 @@ case "$agent" in
 esac
 command -v tmux >/dev/null 2>&1 || stop 'Failed: tmux is not installed'
 
-# The one rule for the previous run: skip while it is still working or needs the
-# person. An interactive agent never exits, so "open" alone would block every
-# later run. The watcher's loose.json says when Claude is idle; with no word on
-# it (Codex, no watcher), an open session counts as busy.
-previous_busy() {
-  prev=$(head -n 1 "$DIR/$id.session" 2>/dev/null)
-  [ -n "$prev" ] && tmux has-session -t "=$prev" 2>/dev/null || return 1
-  ! osascript -l JavaScript -e 'function run(a) {
+# The previous run: an interactive agent never exits, so one that is idle at its
+# prompt is closed before the new one starts. One still working or waiting for the
+# person stays, and this run is skipped. Only the watcher's loose.json says "idle";
+# with no word on it (Codex, no watcher), an open session counts as busy.
+# Prints the Claude session ids in tmux session $1 when every one of them is idle.
+idle_claude() {
+  osascript -l JavaScript -e 'function run(a) {
       ObjC.import("Foundation");
       const s = $.NSString.stringWithContentsOfFileEncodingError(a[0], $.NSUTF8StringEncoding, null);
-      const r = JSON.parse(ObjC.unwrap(s) || "[]").filter((x) => x.tmux === a[1]).sort((x, y) => y.at - x.at)[0];
-      return r && r.activity === "idle" && !r.waiting ? "idle" : "busy";
-    }' "$HOME/.config/pocketrig/loose.json" "$prev" 2>/dev/null | grep -qx idle
+      const r = JSON.parse(ObjC.unwrap(s) || "[]").filter((x) => x.tmux === a[1]);
+      return r.every((x) => x.activity === "idle" && !x.waiting) ? r.map((x) => x.id).join(" ") : "";
+    }' "$HOME/.config/pocketrig/loose.json" "$1" 2>/dev/null
 }
-previous_busy && stop 'Skipped: the previous run is still working or needs you'
+closed=
+prev=$(head -n 1 "$DIR/$id.session" 2>/dev/null)
+# Only a name this job made (sched-<id>-<14 digits>) can ever be closed, and tmux's
+# "=" matches it exactly.
+stamp=${prev#"sched-$id-"}
+case "$stamp" in *[!0-9]*) stamp= ;; esac
+if [ "$stamp" != "$prev" ] && [ ${#stamp} -eq 14 ] && tmux has-session -t "=$prev" 2>/dev/null; then
+  ids=$(idle_claude "$prev")
+  [ -n "$ids" ] || stop 'Skipped: the previous run is still working or needs you'
+  tmux kill-session -t "=$prev" 2>/dev/null || stop 'Skipped: the previous run could not be closed'
+  closed=', closed the previous run'
+  # A killed Claude may not say it ended, so tell the watcher, as the app's Kill does.
+  for c in $ids; do
+    case "$c" in *[!A-Za-z0-9_-]*) continue ;; esac
+    printf 'header = "Authorization: Bearer %s"\n' "$(cat "$HOME/.config/pocketrig/answer-token" 2>/dev/null)" |
+      curl -s -m 2 -K - -X POST "http://127.0.0.1:${POCKETRIG_ANSWER_PORT:-7434}/hook" -H 'Content-Type: application/json' \
+        -d "{\"session_id\":\"$c\",\"hook_event_name\":\"SessionEnd\"}" >/dev/null 2>&1
+  done
+fi
 
 name="sched-$id-$(date +%Y%m%d%H%M%S)"
 tmux -u new-session -d -s "$name" -x 120 -y 40 /bin/sh "$SELF" --exec "$id" || stop 'Failed: tmux could not start'
 printf '%s\n' "$name" >"$DIR/$id.session"
-record Started
+record "Started$closed"

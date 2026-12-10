@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, promptOnScreen, PROMPT_AWK, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, paneGone, promptOnScreen, PROMPT_AWK, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -149,7 +149,7 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
   });
 
   /** A watcher with one loose agent asking for permission, its screen read by [see] every 20 ms. */
-  async function watching(see) {
+  async function watching(see, paneGone = async () => false) {
     const dir = tmp();
     fs.writeFileSync(path.join(dir, 'watcher.json'), JSON.stringify({ hostName: 'homelab', address: '127.0.0.1', devices: [{ platform: 'ios', token: 'ab', env: 'sandbox' }] }));
     const port = await new Promise((r) => { const s = http.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -160,7 +160,7 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     const w = await main({
       POCKETRIG_NTFY_TOPIC: 't', POCKETRIG_NTFY_SERVER: `http://127.0.0.1:${ntfy.address().port}`, OPENRIG_URL: 'http://127.0.0.1:1',
       POCKETRIG_POLL_MS: '60000', POCKETRIG_ANSWER_PORT: String(port), POCKETRIG_ANSWER_BIND: '127.0.0.1',
-    }, { configDir: dir, looseMs: 20, screen: see, dismiss: (seqs) => dismissed.push(...seqs) });
+    }, { configDir: dir, looseMs: 20, screen: see, paneGone, dismiss: (seqs) => dismissed.push(...seqs) });
     for (const [event, message] of [['PreToolUse'], ['Notification', 'Claude needs your permission to use Bash']]) {
       await fetch(`http://127.0.0.1:${port}/hook`, {
         method: 'POST', body: JSON.stringify({ session_id: 's1', cwd: '/x/app', hook_event_name: event, message }),
@@ -219,9 +219,29 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     }
   });
 
-  test('a pane that is gone stops waiting and is not polled again', { timeout: 20000 }, async () => {
+  test('a read that fails while the pane is there keeps waiting and tries again', { timeout: 20000 }, async () => {
     let reads = 0;
     const { w, saved } = await watching(async () => { reads++; return null; });
+    try {
+      await until(() => reads >= 5);
+      assert.ok(reads >= 5);
+      assert.equal(saved().waiting, true);
+    } finally { w.stop(); }
+  });
+
+  test('gone means tmux answered without the pane, or runs no server; a timeout is not that', async () => {
+    const tmux = (e, out = '', err = '') => paneGone('%7', (cmd, args, o, done) => done(e, out, err));
+    assert.equal(await tmux(null, '%1\n%7\n'), false);
+    assert.equal(await tmux(null, '%1\n%70\n'), true);
+    assert.equal(await tmux(new Error(), '', 'no server running on /tmp/tmux-501/default\n'), true);
+    assert.equal(await tmux(new Error(), '', 'error connecting to /tmp/tmux-501/default (No such file or directory)\n'), true);
+    assert.equal(await tmux(Object.assign(new Error('killed'), { killed: true })), false);
+    assert.equal(await tmux(Object.assign(new Error('spawn tmux ENOENT'), { code: 'ENOENT' })), false);
+  });
+
+  test('a pane that is gone stops waiting and is not polled again', { timeout: 20000 }, async () => {
+    let reads = 0;
+    const { w, saved } = await watching(async () => { reads++; return null; }, async () => true);
     try {
       await until(() => !saved().waiting);
       assert.deepEqual([saved().waiting, saved().activity], [false, 'idle']);

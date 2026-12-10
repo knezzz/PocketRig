@@ -67,6 +67,16 @@ export function capture(target) {
     execFile('tmux', ['-u', 'capture-pane', '-p', '-t', target], { timeout: 3000 }, (e, out) => resolve(e ? null : out)));
 }
 
+/**
+ * Whether tmux pane [pane] surely no longer exists: it answered without it, or no server runs. A timeout or any other
+ * failure is not proof. (`display -t` can't ask this: it succeeds, empty, for a missing pane.)
+ */
+export function paneGone(pane, run = execFile) {
+  return new Promise((resolve) =>
+    run('tmux', ['list-panes', '-a', '-F', '#{pane_id}'], { timeout: 3000 }, (e, out, err) =>
+      resolve(e ? /no server running|No such file or directory\)/.test(err || '') : !out.split('\n').includes(pane))));
+}
+
 /** The visible screen of tmux session [session], or null when it can't be read. */
 export const readScreen = (session) => capture(`=${session}:`);
 
@@ -117,7 +127,7 @@ const WORKING = /^\s*(?:·|✢|✳|✶|✻|✽|\*)\s[^\n]*…|esc to interrupt|�
 /** The prompt left [a]'s screen: it no longer waits, and with nothing spinning it is idle (no hook says either). */
 function settle(a, screen) {
   Object.assign(a, { waiting: false, kind: null, message: null, detail: null });
-  if (screen === null || !WORKING.test(screen)) a.activity = 'idle';
+  if (screen === null || !WORKING.test(screen)) a.activity = 'idle'; // null: the pane is gone
 }
 
 /**
@@ -927,6 +937,7 @@ export async function main(env = process.env, opts = {}) {
   const looseFile = path.join(dir, 'loose.json');
   const looseAsks = new Map(); // Claude session id → seq of the ask on the phone
   const see = opts.screen || capture;
+  const isGone = opts.paneGone || paneGone;
   const dismiss = opts.dismiss || ((seqs) => senderFor(cfg).dismiss(cfg.devices, seqs).catch((e) => log('dismiss failed:', e.message)));
   const sendKeysToPane = opts.sendPaneKeys || sendPaneKeys;
   const transcriptRoots = opts.transcriptRoots || [path.join(os.homedir(), '.claude')];
@@ -979,8 +990,10 @@ export async function main(env = process.env, opts = {}) {
       for (const a of loose.values()) {
         if (!a.waiting || a.kind !== 'permission' || !a.pane) continue;
         const at = a.at;
-        const screen = await see(a.pane); // null: no such pane
-        if (a.at !== at || (screen !== null && promptOnScreen(screen) !== 'none')) { missed.delete(a.id); continue; }
+        const screen = await see(a.pane);
+        const gone = screen === null && await isGone(a.pane);
+        // A read that failed with the pane still there proves nothing: keep waiting and read again.
+        if (a.at !== at || (!gone && promptOnScreen(screen) !== 'none')) { missed.delete(a.id); continue; }
         if (missed.get(a.id) !== at) { missed.set(a.id, at); continue; } // two reads in a row: one can catch a redraw
         missed.delete(a.id);
         settle(a, screen);

@@ -140,6 +140,24 @@ void main() {
     expect(ring(tester)!.outerRect.bottom, 59, reason: 'the outer list ends at 60');
   });
 
+  testWidgets('Tab out of a text field rings what it lands on', (tester) async {
+    final button = FocusNode();
+    addTearDown(button.dispose);
+    await tester.pumpWidget(MaterialApp(
+      builder: (_, child) => FocusRing(child: child!),
+      home: Scaffold(
+        body: Column(children: [const TextField(), TextButton(focusNode: button, onPressed: () {}, child: const Text('Send'))]),
+      ),
+    ));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tab(tester);
+    expect(button.hasPrimaryFocus, isTrue);
+    expect(ring(tester)!.outerRect, button.rect.deflate(1));
+  });
+
   testWidgets('a text field has its own mark, and typing rings nothing', (tester) async {
     await pump(tester);
     await tester.tap(find.byType(TextField));

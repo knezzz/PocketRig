@@ -7,7 +7,7 @@ import 'theme.dart';
 
 /// The app's one keyboard focus mark: a 2px accent ring around whatever has the focus, drawn over everything from the root, so
 /// no widget styles its own. It shows while Flutter's highlight mode is traditional and the last thing the person did was a key,
-/// not a press of a mouse or finger; typing in a field or terminal does not count. Only what Enter can activate is ringed (every
+/// not a press of a mouse or finger; typing in a field or terminal does not count (Tab and Escape do). Only what Enter can activate is ringed (every
 /// InkWell and button), never a bare Focus that holds keys for a card, panel or dialog. A field and a terminal keep their cursor.
 class FocusRing extends StatefulWidget {
   const FocusRing({super.key, required this.child});
@@ -51,13 +51,16 @@ class _FocusRingState extends State<FocusRing> {
     super.dispose();
   }
 
+  /// These leave a field or close what holds it, so they count even from one.
+  static final _leaving = {LogicalKeyboardKey.tab, LogicalKeyboardKey.escape};
+
   bool _onKey(KeyEvent e) {
     final keys = HardwareKeyboard.instance;
     if (e is KeyDownEvent &&
         !_modifiers.contains(e.logicalKey) &&
         !keys.isMetaPressed &&
         !keys.isControlPressed &&
-        !_typing(FocusManager.instance.primaryFocus?.context)) {
+        (_leaving.contains(e.logicalKey) || !_typing(FocusManager.instance.primaryFocus?.context))) {
       _keyboard = true;
       _look();
     }

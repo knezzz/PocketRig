@@ -219,6 +219,7 @@ class _MediaViewerState extends State<MediaViewer> {
             },
             child: Focus(
               autofocus: true,
+              skipTraversal: true,
               child: PageView.builder(
                 controller: _pages,
                 itemCount: count,

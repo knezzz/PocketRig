@@ -296,6 +296,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
         },
         child: Focus(
           autofocus: true,
+          skipTraversal: true,
           child: Scaffold(
             // One width decides both the side pane and the YAML button.
             body: LayoutBuilder(builder: (context, page) {

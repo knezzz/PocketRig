@@ -140,6 +140,7 @@ class Composer extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Focus(
+                    skipTraversal: true,
                     // Desktop: Enter sends, Shift+Enter falls through to the field as a newline.
                     onKeyEvent: (_, e) {
                       if (!isDesktop || e is KeyUpEvent) return KeyEventResult.ignored;

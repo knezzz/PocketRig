@@ -294,6 +294,7 @@ class _PanelPreviewHostState extends State<PanelPreviewHost> {
                     // The preview holds the keyboard, so Escape reaches it.
                     child: Focus(
                       autofocus: true,
+                      skipTraversal: true,
                       child: Navigator(
                         key: _nav,
                         observers: [if (!headerBack) _BaseObserver(_close)],

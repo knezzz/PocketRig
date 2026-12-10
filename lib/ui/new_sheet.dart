@@ -512,6 +512,7 @@ class _NewSheetState extends State<NewSheet> {
       const SizedBox(width: 10),
       Expanded(
         child: Focus(
+          skipTraversal: true,
           onKeyEvent: (_, e) {
             if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
               _stopTyping();

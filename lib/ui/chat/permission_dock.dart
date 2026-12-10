@@ -107,7 +107,7 @@ class PermissionDock extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.numpadEnter, control: true): onAllow,
         const SingleActivator(LogicalKeyboardKey.escape): onDeny,
       },
-      child: Focus(autofocus: true, child: card),
+      child: Focus(autofocus: true, skipTraversal: true, child: card),
     );
   }
 }

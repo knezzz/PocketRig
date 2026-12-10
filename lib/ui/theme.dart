@@ -425,6 +425,11 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       actionTextColor: k.onInk,
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     ),
+    // Material paints a focused or hovered switch's knob in primaryContainer, which here is the accent: knob and track become one.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+          (st) => st.contains(WidgetState.selected) && !st.contains(WidgetState.disabled) ? k.onAccent : null),
+    ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? k.accent : null),
       checkColor: WidgetStatePropertyAll(k.onAccent),

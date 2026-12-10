@@ -225,6 +225,7 @@ class _MenuHostState extends State<_MenuHost> {
     }
     return Focus(
       focusNode: _focus,
+      skipTraversal: true,
       onKeyEvent: _key,
       child: MenuAnchor(
       controller: _controller,

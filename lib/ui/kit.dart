@@ -51,6 +51,7 @@ class _EnterConfirmsState extends State<EnterConfirms> {
       ? widget.child
       : Focus(
           autofocus: true,
+          skipTraversal: true,
           onKeyEvent: (node, e) {
             if (!node.hasPrimaryFocus || e is! KeyDownEvent) return KeyEventResult.ignored;
             if (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
@@ -376,7 +377,12 @@ class Segmented<T> extends StatelessWidget {
     }
     final items = [
       for (var i = 0; i < values.length; i++)
-        _segment(context, k, labels[i], values[i] == selected, () => onChanged(values[i]), size),
+        _segment(context, k, labels[i], values[i] == selected, () => onChanged(values[i]), size, (by) {
+          if (i + by < 0 || i + by >= values.length) return;
+          onChanged(values[i + by]);
+          final at = FocusManager.instance.primaryFocus;
+          by < 0 ? at?.previousFocus() : at?.nextFocus();
+        }),
     ];
     return Semantics(
       label: semanticLabel,
@@ -392,30 +398,41 @@ class Segmented<T> extends StatelessWidget {
     );
   });
 
-  Widget _segment(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, double size) => Semantics(
+  Widget _segment(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, double size, void Function(int) step) =>
+      Semantics(
         selected: on,
         button: true,
         inMutuallyExclusiveGroup: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: tap,
-          child: AnimatedContainer(
-            duration: motionOf(context, kMotionFlip),
-            curve: kEaseOut,
-            height: compact ? 30 : 34,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? k.control : Colors.transparent,
-              borderRadius: BorderRadius.circular(kRadius),
-            ),
-            // Shrinks rather than wraps when a narrow phone has many segments.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: size, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+        // Enter and Space pick it; left and right pick the neighbour and move there.
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => step(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () => step(1),
+          },
+          child: FocusableActionDetector(
+            actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => tap())},
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: tap,
+              child: AnimatedContainer(
+                duration: motionOf(context, kMotionFlip),
+                curve: kEaseOut,
+                height: compact ? 30 : 34,
+                padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on ? k.control : Colors.transparent,
+                  borderRadius: BorderRadius.circular(kRadius),
+                ),
+                // Shrinks rather than wraps when a narrow phone has many segments.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: size, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+                ),
+              ),
             ),
           ),
         ),

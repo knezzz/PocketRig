@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/focus_ring.dart';
+import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
@@ -156,6 +159,64 @@ void main() {
     await tab(tester);
     expect(button.hasPrimaryFocus, isTrue);
     expect(ring(tester)!.outerRect, button.rect.deflate(1));
+  });
+
+  testWidgets('the segmented control takes Tab, picks with Enter and Space, and moves with left and right', (tester) async {
+    var picked = 'Agent';
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.dark, Brightness.dark),
+      builder: (_, child) => FocusRing(child: child!),
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (_, set) => Segmented<String>(
+              values: const ['Agent', 'Shell', 'Team'], labels: const ['Agent', 'Shell', 'Team'], selected: picked, onChanged: (v) => set(() => picked = v)),
+        ),
+      ),
+    ));
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    await tab(tester);
+    await tab(tester);
+    expect(ring(tester), isNotNull);
+    await press(LogicalKeyboardKey.enter);
+    expect(picked, 'Shell');
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(picked, 'Team');
+    await press(LogicalKeyboardKey.arrowRight); // the end stays put
+    await press(LogicalKeyboardKey.arrowLeft);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(picked, 'Agent');
+    await tab(tester);
+    await press(LogicalKeyboardKey.space);
+    expect(picked, 'Shell', reason: 'the arrows moved the focus too');
+  });
+
+  test('a focused or hovered switch that is on keeps a knob its track does not swallow', () {
+    for (final (k, b) in [(Tokens.dark, Brightness.dark), (Tokens.light, Brightness.light)]) {
+      final theme = buildTheme(k, b);
+      for (final extra in [<WidgetState>{}, {WidgetState.focused}, {WidgetState.hovered}]) {
+        final knob = theme.switchTheme.thumbColor!.resolve({WidgetState.selected, ...extra});
+        expect(knob, theme.colorScheme.onPrimary);
+        expect(knob, isNot(theme.colorScheme.primary));
+      }
+    }
+  });
+
+  test('a Focus that only holds keys is never a Tab stop', () {
+    final bare = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      final src = f.readAsStringSync();
+      for (final m in RegExp(r'(?<![\w.])Focus\(').allMatches(src)) {
+        if (!src.substring(m.start, (m.start + 160).clamp(0, src.length)).contains('skipTraversal: true')) {
+          bare.add('${f.path}:${'\n'.allMatches(src.substring(0, m.start)).length + 1}');
+        }
+      }
+    }
+    expect(bare, isEmpty);
   });
 
   testWidgets('a text field has its own mark, and typing rings nothing', (tester) async {

@@ -64,19 +64,19 @@ ActionRows projectActionRows(BuildContext context, String path,
       specFolder ?? 'Another folder with rig.yaml files',
       () => connectSpecFolder(context, path, onChanged)
     ),
-    if (host?.pinnedFolders.contains(path) ?? false)
+    if (host != null)
       (
         Icons.push_pin_outlined,
-        'Unpin',
-        'Drop it from Projects when nothing runs here',
+        'Remove from list',
+        'Only this list, not the folder. It stays while agents run here',
         () async {
           final store = AppScope.read(context);
           // The row that opened this unmounts with the unpin, so the toast goes through a messenger taken before it.
           final messenger = ScaffoldMessenger.of(context);
           final k = Tokens.of(context);
-          await store.unpinFolder(host!, path);
+          await store.unpinFolder(host, path);
           onUnpinned?.call();
-          toastOn(messenger, k, 'Unpinned ${projectNameOf(path)}', kind: ToastKind.info);
+          toastOn(messenger, k, 'Removed ${projectNameOf(path)} from the list', kind: ToastKind.info);
         }
       ),
   ], danger: const []);

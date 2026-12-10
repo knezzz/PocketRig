@@ -165,7 +165,7 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('desktop: an added folder can be removed; a project found from its agents cannot', (tester) async {
+  testWidgets('desktop: every folder has Remove from list; an added one goes at once', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('dotfiles').evaluate().isEmpty; i++) {
@@ -173,7 +173,7 @@ void desktopShellTests() {
     }
     await tester.longPress(find.text('app').first);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Unpin'), findsNothing, reason: 'listed because its teams run there');
+    expect(find.text('Remove from list'), findsOneWidget, reason: 'every listed folder has it, one found from its teams too');
     await tester.tapAt(const Offset(5, 5)); // closes the sheet
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -184,14 +184,14 @@ void desktopShellTests() {
 
     await tester.longPress(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('dotfiles')));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Unpin'));
+    await tester.tap(find.text('Remove from list'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     expect(find.descendant(of: sidebar, matching: find.text('dotfiles')), findsNothing);
     expect(store.active!.pinnedFolders, isNot(contains('~/dotfiles')), reason: 'saved, not just hidden');
     expect(find.byType(RigsHome), findsOneWidget, reason: 'its open project closed: back to the Teams home');
-    expect(find.text('Unpinned dotfiles'), findsOneWidget, reason: 'the toast outlives the row');
+    expect(find.text('Removed dotfiles from the list'), findsOneWidget, reason: 'the toast outlives the row');
     await tester.pump(const Duration(seconds: 5));
   });
 

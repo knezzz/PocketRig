@@ -22,7 +22,8 @@ List<Project> groupIntoProjects(List<RigWithSeats> rigs, List<String> pinned,
     [List<LooseAgent> loose = const [],
         List<AttentionItem> attention = const [],
         List<ProjectShell> allShells = const [],
-        bool rigsLoaded = false]) {
+        bool rigsLoaded = false,
+        Set<String> dismissed = const {}]) {
   // One tmux session, one row: a shell session that an agent runs in (it was started in the shell) is the agent's row.
   final taken = {for (final a in loose) a.tmuxSession};
   final shells = [for (final s in allShells) if (!taken.contains(s.name)) s];
@@ -68,6 +69,8 @@ List<Project> groupIntoProjects(List<RigWithSeats> rigs, List<String> pinned,
   for (final p in [...byPath.values, noFolder]) {
     p.attention = asks.where((i) => i.inProject(p)).length;
   }
+  // A folder the person removed stays only while something runs in it (a stopped team does not count).
+  byPath.removeWhere((path, p) => !p.pinned && dismissed.contains(path) && !p.anyRunning);
   final list = byPath.values.toList()
     ..sort((a, b) {
       // Known projects (pinned, or with a rig) first, then the other folders where something runs, the home folder last;

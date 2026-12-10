@@ -26,6 +26,7 @@ class Host {
     this.privateKeyPem,
     this.keyPassphrase,
     List<String>? pinnedFolders,
+    Set<String>? dismissedFolders,
     this.ntfyTopic,
     this.ntfyServer,
     this.hostKeyType,
@@ -41,6 +42,7 @@ class Host {
   })  : pluginsOff = pluginsOff ?? {},
         pluginOrder = pluginOrder ?? {},
         pinnedFolders = pinnedFolders ?? [],
+        dismissedFolders = dismissedFolders ?? {},
         agentNames = agentNames ?? {},
         specFolders = specFolders ?? {},
         rigNames = rigNames ?? {},
@@ -99,6 +101,10 @@ class Host {
   /// Folders to offer a shell in even when no rig runs there.
   List<String> pinnedFolders;
 
+  /// Folders the person took out of the list (Unpin, Remove): they show only while something runs there, and nothing
+  /// puts them back by itself. Pinning one again clears it.
+  Set<String> dismissedFolders;
+
   /// Names given in the app to agents outside a rig, by [LooseAgent.id].
   /// shortcut: entries for ended agents are never pruned; prune when this grows noticeably.
   Map<String, String> agentNames;
@@ -143,6 +149,7 @@ class Host {
         'privateKeyPem': privateKeyPem,
         'keyPassphrase': keyPassphrase,
         'pinnedFolders': pinnedFolders,
+        'dismissedFolders': dismissedFolders.toList(),
         'ntfyTopic': ntfyTopic,
         'ntfyServer': ntfyServer,
         'hostKeyType': hostKeyType,
@@ -168,6 +175,7 @@ class Host {
         privateKeyPem: _s(j['privateKeyPem']),
         keyPassphrase: _s(j['keyPassphrase']),
         pinnedFolders: (j['pinnedFolders'] as List?)?.whereType<String>().toList() ?? [],
+        dismissedFolders: (j['dismissedFolders'] as List?)?.whereType<String>().toSet(),
         ntfyTopic: _s(j['ntfyTopic']),
         ntfyServer: _s(j['ntfyServer']),
         hostKeyType: _s(j['hostKeyType']),
@@ -833,6 +841,9 @@ class Project {
   String get name => isHomeFolder(path) ? 'Home' : folderName(path);
 
   /// A folder kept in the list with no rig, agent or shell in it: shown greyed until the person removes it.
+  /// A team that is not stopped, an agent outside a team, or a shell is in it.
+  bool get anyRunning => rigs.any((r) => r.rig.status != 'stopped') || loose.isNotEmpty || shells.isNotEmpty;
+
   bool get nothingHere => path != '(no folder)' && rigs.isEmpty && loose.isEmpty && shells.isEmpty;
 
   /// How many needs-you items are in this project: set by `groupIntoProjects`, which orders cards by it.

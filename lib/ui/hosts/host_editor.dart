@@ -332,6 +332,7 @@ class _HostEditorState extends State<HostEditor> {
         privateKeyPem: _key.text.trim().isEmpty ? null : '${_key.text.trim()}\n',
         keyPassphrase: _pass.text.isEmpty ? null : _pass.text,
         pinnedFolders: widget.host?.pinnedFolders,
+        dismissedFolders: widget.host?.dismissedFolders,
         notifyKinds: {..._kinds},
         ntfyTopic: _topic.text.trim().isEmpty ? null : _topic.text.trim(),
         ntfyServer: _ntfyServer.text.trim().isEmpty ? null : _ntfyServer.text.trim(),

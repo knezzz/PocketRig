@@ -201,13 +201,14 @@ class HostStore extends ChangeNotifier {
     final clean = await _absolute(host, path.trim());
     if (clean.isEmpty || host.pinnedFolders.contains(clean)) return;
     host.pinnedFolders.add(clean);
+    host.dismissedFolders.remove(clean);
     await _save();
   }
 
   /// Keeps [paths] (absolute, as the host's agents report them) in the host's project list, as a pin does: the list holds a
   /// folder where something ran until the person removes it. Saves only when one is new.
   Future<void> rememberFolders(Host host, List<String> paths) async {
-    final fresh = [for (final p in paths) if (!host.pinnedFolders.contains(p)) p];
+    final fresh = [for (final p in paths) if (!host.pinnedFolders.contains(p) && !host.dismissedFolders.contains(p)) p];
     if (fresh.isEmpty) return;
     host.pinnedFolders.addAll(fresh);
     await _save();
@@ -215,6 +216,7 @@ class HostStore extends ChangeNotifier {
 
   Future<void> unpinFolder(Host host, String path) async {
     host.pinnedFolders.remove(path);
+    host.dismissedFolders.add(path);
     await _save();
   }
 }

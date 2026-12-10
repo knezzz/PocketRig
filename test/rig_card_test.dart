@@ -317,7 +317,7 @@ void main() {
     expect(tester.getTopLeft(find.text('New agent')).dy, lessThan(tester.getTopLeft(find.text('Shell here')).dy),
         reason: 'New agent is the first row');
     expect(find.text('Connect team file folder…'), findsOneWidget);
-    expect(find.text('Unpin'), findsNothing, reason: 'app is not pinned');
+    expect(find.text('Remove from list'), findsOneWidget, reason: 'every folder has it, pinned or not');
     await tester.tapAt(const Offset(200, 60)); // dismiss
     await tester.pumpAndSettle();
     await _tab(tester, 'Team files');

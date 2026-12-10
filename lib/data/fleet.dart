@@ -229,7 +229,7 @@ class HostFeed extends ChangeNotifier {
   int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
 
   /// The host's projects, needs-you first.
-  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, rigsSettled);
+  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, rigsSettled, _host.dismissedFolders);
 
   /// The host's settings changed (name, pins, notify kinds).
   void updateHost(Host h) {

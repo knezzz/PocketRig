@@ -160,6 +160,16 @@ void main() {
     expect(groupByWorktree(Project(path: '/w/empty')), isEmpty);
   });
 
+  test('a folder the person removed is listed only while something runs there; a stopped team does not count', () {
+    final live = rig('live', 0, [seat('live', 'lead', '/w/app')]);
+    final stopped = RigWithSeats(Rig(id: 'old', name: 'old', nodeCount: 1, runningCount: 0, attentionCount: 0, status: 'stopped'), [seat('old', 'lead', '/w/old')]);
+    expect(groupIntoProjects([live, stopped], const [], const [], const [], const [], false, {'/w/app', '/w/old', '/w/pin'}).map((p) => p.path), ['/w/app'],
+        reason: 'the running one stays while it runs; the stopped one is gone');
+    expect(groupIntoProjects([stopped], const ['/w/pin'], const [], const [], const [], false, {'/w/pin', '/w/old'}).map((p) => p.path), ['/w/pin'],
+        reason: 'pinned again is pinned');
+    expect(groupIntoProjects([live], const [], const [], const [], const [], false).map((p) => p.path), ['/w/app'], reason: 'nothing removed: as before');
+  });
+
   test('a worktree folder gone on one computer stays when another computer has it', () {
     addTearDown(() => recordWorktreeLook('a', const {}, const {}));
     addTearDown(() => recordWorktreeLook('b', const {}, const {}));

@@ -92,6 +92,9 @@ void dropPanelRoutes(String rigId) {
 /// `seat:<rig id>/<seat>` (a loose agent's rig id is empty). Null for anything else.
 final panelShows = ValueNotifier<String?>(null);
 
+/// [panelShows] for a computer's Schedules page: no sidebar row stands for it, so none is lit.
+const schedulesPanel = 'schedules:';
+
 /// Called from a screen's build: while it's the top screen of the content panel, the sidebar highlights [key].
 /// Depends on the route, so a screen uncovered by a pop reports itself again.
 void showsInPanel(BuildContext context, String key) {
@@ -376,14 +379,18 @@ class _AppShellState extends State<AppShell> {
     final k = Tokens.of(context);
     final store = AppScope.of(context);
     final sideW = _clampWidth(_dragWidth ?? store.sidebarWidth, window);
-    final sidebar = _Sidebar(
+    final sidebar = ValueListenableBuilder<String?>(
+        valueListenable: panelShows,
+        builder: (context, shows, _) {
+          final aside = shows?.startsWith(schedulesPanel) ?? false;
+          return _Sidebar(
       hosts: store.hosts,
       active: store.active?.id,
       project: _project,
-      inbox: _inbox,
-      dashboard: _dashboard,
-      home: _home,
-      settings: _settings,
+      inbox: _inbox && !aside,
+      dashboard: _dashboard && !aside,
+      home: _home && !aside,
+      settings: _settings && !aside,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
@@ -394,6 +401,7 @@ class _AppShellState extends State<AppShell> {
       onAdd: _addFolder,
       onCollapse: wide ? _toggleCollapsed : null,
     );
+        });
     final panel = NavigatorPopHandler(
       onPopWithResult: (_) => _detail.currentState?.maybePop(),
       // Its own node: the route barrier inside would otherwise hide the sidebar from screen readers.
@@ -785,7 +793,7 @@ class _HostNeeds extends StatelessWidget {
 
 /// A host's list: Edit host (its editor, in the content panel) and Rescan.
 void _hostMenu(BuildContext context, Host host) {
-  final rows = hostActionRows(host);
+  final rows = hostActionRows(host, context);
   showActionRows(context, host.name, (
     items: [
       (Icons.edit_outlined, 'Edit computer', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)))),

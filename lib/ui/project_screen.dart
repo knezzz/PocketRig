@@ -27,6 +27,7 @@ import 'permission_card.dart';
 import 'project_files.dart' show ProjectFilesScreen;
 import 'seat_leaf.dart' show SeatLeaf;
 import 'plugin_tab.dart';
+import 'schedules.dart';
 import 'tab_strip.dart';
 import 'rig/overview_tab.dart' show CountTile, SectionLink;
 import 'rig/rig_subline.dart' show HeaderSubLine, headerSubLineStyle;
@@ -71,8 +72,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   late int _tab = widget.tab;
   bool _showStopped = false;
 
-  /// The views are numbered: Overview 0 … Shells 4, then the host's plugin tabs from here.
-  static const _firstPluginTab = 5;
+  /// The views are numbered: Overview 0 … Shells 4, Schedules 5, then the host's plugin tabs from here.
+  static const _schedulesTab = 5, _firstPluginTab = 6;
 
   /// From `git worktree list`, main checkout first; null until loaded.
   /// What git listed, read with the page.
@@ -645,9 +646,10 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           // Shells ended while open, or a plugin turned off while open: back to Overview.
           final shown = _tab == 4 && shells.isEmpty || _tab >= _firstPluginTab + plugins.length ? 0 : _tab;
           final plugin = shown >= _firstPluginTab ? plugins[shown - _firstPluginTab] : null;
-          final values = [0, 1, 2, 3, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
+          final values = [0, 1, 2, 3, if (host != null) _schedulesTab, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
           final labels = [
             'Overview', 'Agents', 'Worktrees', 'Team files',
+            if (host != null) 'Schedules',
             if (shells.isNotEmpty) 'Shells ${shells.length}',
             for (final p in plugins) p.title,
           ];
@@ -927,7 +929,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 ),
               ],
               // Under the title row, across the whole width: path · host · N worktrees; then the tabs, as on the rig page. The
-              // built-in views are 0-4 (Shells only while there are some); the host's plugin tabs follow, from 5.
+              // built-in views are 0-5 (Shells only while there are some); the host's plugin tabs follow, from 6.
               bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 HeaderSubLine(children: [
                   Text(displayPath(widget.path), style: headerSubLineStyle(context)),
@@ -967,7 +969,14 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 },
                 child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                    children: [overview, agents, worktreeTab, specs, shellsTab][shown]),
+                    children: [
+                      overview,
+                      agents,
+                      worktreeTab,
+                      specs,
+                      shellsTab,
+                      [if (host != null) SchedulesSection(key: ValueKey('${host.id}|${widget.path}'), host: host, folder: _absPath ?? widget.path)],
+                    ][shown]),
               ),
               )),
             ),

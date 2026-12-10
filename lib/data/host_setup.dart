@@ -19,7 +19,7 @@ Future<Map<String, String>> loadWatcherFiles() async =>
 /// Commands that write [text] to the setup folder, then move it into place so
 /// a dropped connection never leaves half a script. Chunked on line boundaries
 /// because one SSH command can only be so long.
-List<String> uploadCommands(String name, String text, {int chunkSize = 16000, String dir = _dir}) {
+List<String> uploadCommands(String name, String text, {int chunkSize = 16000, String dir = _dir, String mode = '755'}) {
   final tmp = '$dir/$name.tmp';
   final chunks = <String>[];
   final b = StringBuffer();
@@ -36,7 +36,7 @@ List<String> uploadCommands(String name, String text, {int chunkSize = 16000, St
   return [
     'mkdir -p $dir && rm -f $tmp',
     for (final c in chunks) "printf '%s' ${shQuote(c)} >> $tmp",
-    'chmod 755 $tmp && mv -f $tmp $dir/$name',
+    'chmod $mode $tmp && mv -f $tmp $dir/$name',
   ];
 }
 

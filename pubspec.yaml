@@ -55,6 +55,7 @@ flutter:
     - host/watcher/push.mjs
     - host/watcher/claude-hook.sh
     - host/watcher/install.sh
+    - host/watcher/schedule-run.sh
     # The built-in plugin catalog (Settings > Plugins > Install): each folder is uploaded to the host as it is.
     - plugins/artifacts/
     - plugins/caliber/

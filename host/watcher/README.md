@@ -76,6 +76,15 @@ Remove the watcher with `./host/watcher/install.sh --uninstall`.
 
 The third argument to `install.sh` is the host name the app matches links against. It defaults to `scutil --get LocalHostName`, which matches a host saved as `mini.tailXXXX.ts.net`. If the app knows the host by a different name, pass that name.
 
+## Schedules
+
+A project's **Schedules** view, or **Schedules** in a computer's menu, starts Claude Code or Codex there at set times (macOS). The app writes, over SSH:
+
+- `~/.config/pocketrig/schedules/<id>.json` (the schedule) and `run.sh` (`schedule-run.sh`, shared);
+- `~/Library/LaunchAgents/dev.pocketrig.schedule.<id>.plist`, only while it isn't paused.
+
+`run.sh` starts the agent in a tmux session `sched-<id>-<time>`, so it shows in the app like any agent started by hand, and a Claude permission prompt notifies as usual. It records `Started`, `Skipped: …` or `Failed: …` in `<id>.last`. A run more than 2 hours late (the Mac was asleep) is skipped, as is one whose previous run is still working or waiting. A previous run is closed first only if it is idle, nobody is attached to it, and its screen shows an empty prompt with nothing running (only the tmux session that schedule recorded); otherwise the new run is skipped. It never trusts a folder or signs in for you, and does not start where macOS keeps a scheduled job from reading the folder. Deleting a schedule removes its files; the last one removes `run.sh` and the folder.
+
 ## Configuration
 
 | Variable | Default | |

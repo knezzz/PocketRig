@@ -20,6 +20,8 @@ import 'package:http/testing.dart';
 
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/host_store.dart';
+import 'package:pocket_rig/data/schedules.dart' show Schedule;
+import 'package:pocket_rig/ui/schedules.dart' show ComputerSchedulesScreen;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -131,6 +133,19 @@ String _implJobs(String snap) => [
 /// 'attacker' and a shell it started (flutter run), conveyor's idle 'impl' waiting on five shells (a list capped at three and
 /// '+2 more'), the loose
 /// 'codex-fix' waiting on 'npm run dev', and a project shell in each of two projects.
+String _demoSchedules() {
+  String job(String id, String agent, String task, String at, {List<int> days = const [], bool paused = false, bool loaded = true, String? last}) =>
+      'pr-json ${jsonEncode(Schedule(id: id, agent: agent, folder: app, task: task, at: at, days: days, paused: paused).toJson())}\n'
+      '${loaded ? 'pr-loaded\n' : ''}${last == null ? '' : 'pr-last $last\n'}';
+  return 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
+      '${job('a', 'claude', 'Check build, tidy branch', '03:00', last: '2026-12-10T03:00 Started')}'
+      '${job('b', 'claude', 'Morning pull request summary', '07:00', days: [1, 3, 5], last: '2026-12-09T09:30 Skipped: computer was asleep at 07:00')}'
+      '${job('c', 'codex', 'Run integration suite', '22:30', last: '2026-12-09T22:30 Failed: folder not found')}'
+      '${job('d', 'claude', 'Weekly dependency check', '09:00', days: [1], paused: true, loaded: false, last: '2026-12-07T09:00 Started')}'
+      '${job('e', 'claude', 'Clean up stale worktrees', '04:00', days: [7], loaded: false)}'
+      'pr-done\n';
+}
+
 Future<String> _demoScan(String cmd) async {
   // The Shells page and pane ask for one agent's processes (AgentJob.script: `set -- '<session>' <lines>; …`): the same shells the
   // host scan lists, with an output tail, so the page can be checked live.
@@ -149,6 +164,9 @@ Future<String> _demoScan(String cmd) async {
       _ => '',
     };
   }
+  // Schedules: the list the mockups show, and any change "works" (nothing is changed).
+  if (cmd.contains('pr-json')) return _demoSchedules();
+  if (cmd.contains('pocketrig-schedule-ok')) return 'pr-home /Users/me\npocketrig-schedule-ok\n';
   final base = await fakeShell(cmd);
   if (!cmd.contains('@@pocketrig-subagents') && !cmd.contains('@@pocketrig-jobs')) return base;
   final now = DateTime.now();
@@ -414,6 +432,8 @@ void _open(String screen) {
     'chat-worktree' => ChatScreen(rigName: 'retry-pair', seat: seatFromFixture('r-wa', 'lead'), asChat: true),
     // app has a project shell in the demo scan: its page on the Shells tab.
     'project-shells' => const ProjectScreen(path: app, tab: 4),
+    'project-schedules' => const ProjectScreen(path: app, tab: 5),
+    'schedules' => ComputerSchedulesScreen(host: homelab),
     // The Worktrees tab (ending in the dashed New worktree row), and a worktree's page (its Changes, and the ⋯ with Delete worktree…).
     'project-worktrees' => const ProjectScreen(path: app, tab: 2),
     'worktree' => WorktreeScreen.load(host: homelab, project: Project(path: app), name: 'flaky-ci'),

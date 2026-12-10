@@ -148,7 +148,7 @@ untouched() {
   # A phone leaves the window narrow, where the footer is cut off: widen it
   # (nobody is looking), hand sizing back, and let Claude redraw.
   if [ "$(tmux display-message -p -t "=$1:" '#{window_width}' 2>/dev/null)" -lt 100 ] 2>/dev/null; then
-    tmux resize-window -t "=$1:" -x 120 -y 40 2>/dev/null && tmux set-window-option -u -t "=$1:" window-size 2>/dev/null
+    tmux resize-window -t "=$1:" -x 120 -y 40 2>/dev/null; tmux set-window-option -u -t "=$1:" window-size 2>/dev/null
     sleep 2
   fi
   tmux -u capture-pane -p -e -t "=$1:" 2>/dev/null | perl -CSD -e '

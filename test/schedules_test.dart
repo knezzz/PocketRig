@@ -36,7 +36,8 @@ class Box {
           // Who is attached and how wide the window is; what its screen shows (an idle Claude, unless a test says).
           'display-message) case "\$*" in *attached*) cat "${real.root.path}/attached" 2>/dev/null || echo 0 ;; '
           '*) cat "${real.root.path}/width" 2>/dev/null || echo 120 ;; esac ;; '
-          'resize-window|set-window-option) echo "\$*" >> "${real.root.path}/resized" ;; '
+          'resize-window|set-window-option) echo "\$*" >> "${real.root.path}/resized"; '
+          '[ "\$1" != resize-window ] || [ ! -f "${real.root.path}/resize-fails" ] ;; '
           '-u) [ "\$2" = capture-pane ] && { cat "${real.root.path}/pane" 2>/dev/null || '
           'cat "${Directory.current.path}/test/fixtures/panes/sched_idle.txt"; exit; }; '
           'printf "%s\\n" "\$@" > "${real.root.path}/tmux.args" ;; '
@@ -398,7 +399,9 @@ pr-done
       final now = box.file('${box.dir}/${s.id}.session').readAsStringSync().trim();
       box.file('${box.home}/.config/pocketrig/loose.json')
           .writeAsStringSync(jsonEncode([{'id': 'c', 'tmux': now, 'activity': 'idle', 'waiting': false, 'at': 1}]));
+      box.file('resize-fails').writeAsStringSync('');
       expect(box.run(s.id), 'Started, closed the previous run');
+      // Sizing is handed back even when the resize reports a failure.
       expect(box.file('resized').readAsLinesSync(), ['resize-window -t =$now: -x 120 -y 40', 'set-window-option -u -t =$now: window-size']);
     });
 

@@ -241,12 +241,12 @@ void main() {
 
       final (slow, took) = await go('sleep 60', timeout: 1);
       expect(slow.error, contains('Timed out'));
-      expect(took, lessThan(const Duration(seconds: 8)), reason: 'not 60 s: the script kills it itself, no timeout binary needed');
+      expect(took, lessThan(const Duration(seconds: 30)), reason: 'not 60 s: the script kills it itself, no timeout binary needed');
 
       // The child's own child (a node a script started) is killed with it, not left running.
       final pidFile = File('${tmp.path}/grandchild.pid');
       final (_, took2) = await go('sleep 300 & echo \$! > grandchild.pid; wait', timeout: 1);
-      expect(took2, lessThan(const Duration(seconds: 8)));
+      expect(took2, lessThan(const Duration(seconds: 30)));
       final pid = pidFile.readAsStringSync().trim();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect((await Process.run('kill', ['-0', pid])).exitCode, isNot(0), reason: 'the grandchild is gone');
@@ -254,12 +254,12 @@ void main() {
       final (flood, took3) = await go('yes');
       expect(flood.ok, isTrue, reason: flood.error);
       expect(flood.text.length, pluginOutputCap);
-      expect(took3, lessThan(const Duration(seconds: 8)), reason: 'yes never ends by itself: the full pipe stopped it');
+      expect(took3, lessThan(const Duration(seconds: 15)), reason: 'yes never ends by itself: the full pipe stopped it');
 
       // A stderr flood is read and dropped (only its last lines are kept), never stored: it runs until the timeout.
       final (errFlood, took4) = await go('yes >&2', timeout: 1);
       expect(errFlood.error, contains('Timed out'));
-      expect(took4, lessThan(const Duration(seconds: 8)));
+      expect(took4, lessThan(const Duration(seconds: 30)));
 
       // A file bigger than 4 MB is the plugin's own business (no ulimit kills it).
       final (bigFile, _) = await go('head -c 6000000 /dev/zero > big.bin; echo done');

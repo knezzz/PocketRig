@@ -120,6 +120,9 @@ void openSeat(BuildContext context, String rigName, Seat s, void Function({Strin
 /// screen; null otherwise. For openers outside any list (alerts, the banner).
 NavigatorState? shownDetailPane() => switch (_shown?.currentState) { final n? => _cleared(n), null => null };
 
+/// The page of a project that left the list was the panel's root: the shell goes back to the Rigs home, as for a sidebar row.
+void leaveRemovedProject(BuildContext context, String path) => context.findAncestorStateOfType<_AppShellState>()?._unpinned(path);
+
 /// The one shell, on desktop and phone: the sidebar tree (permanent when wide, else a drawer) beside the content
 /// panel, which opens on the Inbox, or on Settings until a host exists.
 class AppShell extends StatefulWidget {

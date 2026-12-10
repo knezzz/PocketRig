@@ -376,6 +376,11 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
 
   void _projectMenu() => showProjectActions(context, widget.path, onChanged: () {
         if (mounted) _loadSpecs();
+      }, onUnpinned: () {
+        // Removed from the list: this page goes, back one screen or, as the panel's root, to the home.
+        if (!mounted) return;
+        final nav = Navigator.of(context);
+        nav.canPop() ? nav.pop() : leaveRemovedProject(context, widget.path);
       });
 
   void _rigMenu(RigWithSeats r, String label) => showRigActions(context, r.rig, r.seats,

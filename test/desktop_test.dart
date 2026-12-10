@@ -174,8 +174,17 @@ void desktopShellTests() {
     await tester.longPress(find.text('app').first);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Remove from list'), findsOneWidget, reason: 'every listed folder has it, one found from its teams too');
-    await tester.tapAt(const Offset(5, 5)); // closes the sheet
-    await tester.pump(const Duration(milliseconds: 400));
+    const why = 'Only this list, not the folder. It stays while agents run here';
+    expect(find.byTooltip(why).evaluate().isNotEmpty || find.text(why).evaluate().isNotEmpty, isTrue, reason: 'the menu says why it stays');
+    // Its teams run there: the folder stays, and the toast says so rather than that it was removed.
+    await tester.tap(find.text('Remove from list'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('app stays in the list while agents run there'), findsOneWidget);
+    expect(find.text('Removed app from the list'), findsNothing);
+    expect(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('app')), findsOneWidget, reason: 'still listed');
+    await tester.pump(const Duration(seconds: 5));
+    store.active!.dismissedFolders.clear(); // the fixture host is shared
 
     await tester.tap(find.text('dotfiles'));
     await tester.pump(const Duration(seconds: 1));
@@ -192,6 +201,29 @@ void desktopShellTests() {
     expect(store.active!.pinnedFolders, isNot(contains('~/dotfiles')), reason: 'saved, not just hidden');
     expect(find.byType(RigsHome), findsOneWidget, reason: 'its open project closed: back to the Teams home');
     expect(find.text('Removed dotfiles from the list'), findsOneWidget, reason: 'the toast outlives the row');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('desktop: Remove from list on an open project page closes the page', (tester) async {
+    final store = await installFakes();
+    // The fixture host is shared with the tests above, which remove its folder.
+    store.active!.pinnedFolders = ['~/dotfiles'];
+    store.active!.dismissedFolders.clear();
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5 && find.text('dotfiles').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.tap(find.text('dotfiles'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ProjectScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Project options'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Remove from list'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(RigsHome), findsOneWidget, reason: 'its folder left the list: back to the Teams home, as for a sidebar row');
     await tester.pump(const Duration(seconds: 5));
   });
 

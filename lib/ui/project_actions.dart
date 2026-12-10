@@ -75,8 +75,12 @@ ActionRows projectActionRows(BuildContext context, String path,
           final messenger = ScaffoldMessenger.of(context);
           final k = Tokens.of(context);
           await store.unpinFolder(host, path);
-          onUnpinned?.call();
-          toastOn(messenger, k, 'Removed ${projectNameOf(path)} from the list', kind: ToastKind.info);
+          // Still listed: something runs there, so it stays until that stops and the page stays open.
+          final stays = fleet.feedFor(host).projects.any((p) => p.path == path);
+          if (!stays) onUnpinned?.call();
+          toastOn(messenger, k,
+              stays ? '${projectNameOf(path)} stays in the list while agents run there' : 'Removed ${projectNameOf(path)} from the list',
+              kind: ToastKind.info);
         }
       ),
   ], danger: const []);

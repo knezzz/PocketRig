@@ -148,10 +148,10 @@ class _MenuHostState extends State<_MenuHost> {
   }
 
   Widget _item(Tokens k, ActionRow r, {bool danger = false}) {
-    final (icon, label, _, run) = r;
+    final (icon, label, why, run) = r;
     final node = run == null ? null : _nodes[_next++];
     final fg = danger ? k.kill : k.ink;
-    return MenuItemButton(
+    final item = MenuItemButton(
       focusNode: node,
       onPressed: run,
       leadingIcon: Icon(icon, size: 16),
@@ -171,6 +171,8 @@ class _MenuHostState extends State<_MenuHost> {
       ),
       child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
+    // The popup has no subtitle line: a row's subtitle is its tooltip.
+    return why == null ? item : Tooltip(message: why, waitDuration: const Duration(milliseconds: 600), child: item);
   }
 
   @override

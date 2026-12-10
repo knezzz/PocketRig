@@ -8,11 +8,12 @@ import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
-  RRect? ring(WidgetTester tester) => (tester
+  Ring? painted(WidgetTester tester) => (tester
           .widget<CustomPaint>(find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is FocusRingPainter))
           .foregroundPainter as FocusRingPainter)
       .ring
       .value;
+  RRect? ring(WidgetTester tester) => painted(tester)?.$1;
 
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
@@ -217,6 +218,33 @@ void main() {
       }
     }
     expect(bare, isEmpty);
+  });
+
+  testWidgets('a ring the fill would swallow stands outside it; elsewhere it is inside', (tester) async {
+    for (final (k, b) in [(Tokens.dark, Brightness.dark), (Tokens.light, Brightness.light)]) {
+      final filled = FocusNode(), red = FocusNode(), text = FocusNode();
+      addTearDown(filled.dispose);
+      addTearDown(red.dispose);
+      addTearDown(text.dispose);
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(b),
+        theme: buildTheme(k, b),
+        builder: (_, child) => FocusRing(child: child!),
+        home: Scaffold(
+          body: Column(children: [
+            FilledButton(focusNode: filled, onPressed: () {}, child: const Text('Start shell')),
+            FilledButton(focusNode: red, style: FilledButton.styleFrom(backgroundColor: k.removed), onPressed: () {}, child: const Text('Delete')),
+            TextButton(focusNode: text, onPressed: () {}, child: const Text('Shell in ~')),
+          ]),
+        ),
+      ));
+      for (final (node, outside) in [(filled, true), (red, true), (text, false)]) {
+        await tab(tester);
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(painted(tester)!.$2, outside, reason: '$b');
+        expect(ring(tester)!.outerRect, outside ? node.rect.inflate(3) : node.rect.deflate(1));
+      }
+    }
   });
 
   testWidgets('a text field has its own mark, and typing rings nothing', (tester) async {

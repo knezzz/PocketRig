@@ -349,7 +349,7 @@ String autoSwitchScript(String session) {
       'foot=\$(printf "%s\\n" "\$pane" | awk \'/^─/{f="";next}{f=f \$0 "\\n"}END{printf "%s",f}\'); '
       // A dialog (a permission prompt, a question menu, the trust dialog) is open: the same rule as the send guard's. The last 15
       // non-blank lines, so an old dialog scrolled up the conversation, or the blank rows under the box, don't decide it.
-      'if printf "%s\\n" "\$pane" | grep -v "^[[:space:]]*\$" | tail -n 15 | grep -Eq ${shQuote(realDialogGrep)}; then echo POCKETRIG_PROMPT; exit; fi; '
+      'if printf "%s\\n" "\$pane" | grep -v "^[[:space:]]*\$" | tail -n 15 | grep -Eiq ${shQuote(realDialogGrep)}; then echo POCKETRIG_PROMPT; exit; fi; '
       'case "\$foot" in *"auto mode on"*) echo POCKETRIG_AUTO; exit;; esac; '
       '[ \$i = 6 ] || { tmux send-keys -t $t BTab; sleep 0.5; }; '
       'done; echo POCKETRIG_NOAUTO';

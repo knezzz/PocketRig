@@ -3,7 +3,7 @@ import 'projects.dart' show shQuote;
 
 /// A Claude Code dialog (permission, question, trust) has numbered choices (`❯ 1. Yes`) or, without numbers, an
 /// `Esc to cancel` footer. The watcher uses the same rule: change host/watcher/pocketrig-watcher.mjs together.
-final _choice = RegExp(r'^\s*(?:❯\s*)?[1-9]\.\s+\S|\b[Ee]sc to cancel\b', multiLine: true);
+final _choice = RegExp(r'^\s*(?:❯\s*)?[1-9]\.\s+\S|\bEsc to cancel\b', multiLine: true, caseSensitive: false);
 
 /// Whether [screen], the visible text of a Claude pane, shows no dialog. An empty screen proves nothing. A numbered
 /// list in the chat counts as a dialog: that only keeps the daemon's word.
@@ -11,11 +11,11 @@ bool noDialogOnScreen(String screen) => screen.trim().isNotEmpty && !_choice.has
 
 /// A real dialog, for the send guard: the option under the cursor (`❯ 1.`) or the `Esc to cancel` footer. A numbered list in
 /// the agent's own output ('1. Fix x') is not one, or ordinary replies would stop every message.
-final _realDialog = RegExp(r'^\s*❯\s*[1-9]\.\s+\S|\b[Ee]sc to cancel\b', multiLine: true);
+final _realDialog = RegExp(r'^\s*❯\s*[1-9]\.\s+\S|\bEsc to cancel\b', multiLine: true, caseSensitive: false);
 
-/// [_realDialog] as the extended regex `grep -E` takes, for scripts that look at a pane on the host (the Auto switch): one rule in
+/// [_realDialog] as the extended regex `grep -Ei` takes, for scripts that look at a pane on the host (the Auto switch): one rule in
 /// two syntaxes, tested against the same fixture panes. Bytes only, so it works under a shell with no UTF-8 locale.
-const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]|[Ee]sc to cancel';
+const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]|Esc to cancel';
 
 /// Whether [screen] shows a Claude dialog (a permission prompt, an AskUserQuestion menu, the trust dialog), by the stricter
 /// [_realDialog] rule; an empty screen answers no. [noDialogOnScreen] is the watcher's rule and leans the other way on purpose.
@@ -39,22 +39,26 @@ END {
     scrolled = (l ~ /^[ \t]*(↑|↓)[ \t]+[0-9]+ more line/)
     if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || cancel) dialog = 1
     if (l ~ /Showing detailed transcript/) transcript = 1
-    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
+    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; foot = ""; continue }
     if (!asked) continue
     if (!menu) {
       if (!option) continue
       if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
       menu = 1
     } else if (hint ? option : !(option || footer || scrolled || l ~ /^[ \t]*$/ || l ~ /^    /)) {
-      asked = menu = selected = 0
+      asked = menu = selected = hint = 0
+      foot = ""
       continue
     }
     if (option && l ~ /❯/) selected = 1
-    if (footer && !option) hint = 1
+    # A middle dot alone proves nothing (a status line has them): what follows the options must end up saying esc to cancel.
+    if (footer && !option && (cancel || l !~ /^    /)) hint = 1
+    if (hint) foot = foot " " l
   }
   out = "none"
   if (dialog) out = "dialog"
-  if (menu && selected) out = "permission"
+  gsub(/[ \t]+/, " ", foot)
+  if (menu && selected && (!hint || tolower(foot) ~ /esc to cancel/)) out = "permission"
   if (transcript) out = "dialog"
   print out
 }

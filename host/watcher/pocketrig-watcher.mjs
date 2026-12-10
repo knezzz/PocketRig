@@ -54,7 +54,7 @@ export function needsReason(node) {
  * `Esc to cancel` footer. The same rule, in the same words, as the app's noDialogOnScreen in
  * lib/data/prompt_screen.dart; change both together.
  */
-export const CHOICE_LINE = /^\s*(?:❯\s*)?[1-9]\.\s+\S|\b[Ee]sc to cancel\b/m;
+export const CHOICE_LINE = /^\s*(?:❯\s*)?[1-9]\.\s+\S|\bEsc to cancel\b/im;
 
 /** Whether [screen], the visible text of a Claude pane, shows no dialog. An empty screen proves nothing. */
 export function noDialogOnScreen(screen) {
@@ -96,22 +96,26 @@ END {
     scrolled = (l ~ /^[ \t]*(↑|↓)[ \t]+[0-9]+ more line/)
     if (l ~ /^[ \t]*❯[ \t]*[1-9]\.[ \t]/ || cancel) dialog = 1
     if (l ~ /Showing detailed transcript/) transcript = 1
-    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; continue }
+    if (l ~ /Do you want|Would you like/) { asked = 1; menu = selected = hint = 0; foot = ""; continue }
     if (!asked) continue
     if (!menu) {
       if (!option) continue
       if (l !~ /^[ \t]*(❯[ \t]*)?1\.[ \t]+Yes/) { asked = 0; continue }
       menu = 1
     } else if (hint ? option : !(option || footer || scrolled || l ~ /^[ \t]*$/ || l ~ /^    /)) {
-      asked = menu = selected = 0
+      asked = menu = selected = hint = 0
+      foot = ""
       continue
     }
     if (option && l ~ /❯/) selected = 1
-    if (footer && !option) hint = 1
+    # A middle dot alone proves nothing (a status line has them): what follows the options must end up saying esc to cancel.
+    if (footer && !option && (cancel || l !~ /^    /)) hint = 1
+    if (hint) foot = foot " " l
   }
   out = "none"
   if (dialog) out = "dialog"
-  if (menu && selected) out = "permission"
+  gsub(/[ \t]+/, " ", foot)
+  if (menu && selected && (!hint || tolower(foot) ~ /esc to cancel/)) out = "permission"
   if (transcript) out = "dialog"
   print out
 }

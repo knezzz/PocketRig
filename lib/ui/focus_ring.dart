@@ -30,7 +30,7 @@ class _FocusRingState extends State<FocusRing> {
     LogicalKeyboardKey.metaRight,
   };
 
-  final _ring = ValueNotifier<RRect?>(null);
+  final _ring = ValueNotifier<Ring?>(null);
   bool _keyboard = false;
 
   @override
@@ -89,14 +89,15 @@ class _FocusRingState extends State<FocusRing> {
       at.mounted &&
       (at.findAncestorWidgetOfExactType<EditableText>() != null || at.findAncestorWidgetOfExactType<TerminalView>() != null);
 
-  RRect? _around(FocusNode? f) {
+  Ring? _around(FocusNode? f) {
     final at = f?.context;
     if (f == null || f is FocusScopeNode || at == null || !at.mounted || _typing(at)) return null;
     if (at.findAncestorWidgetOfExactType<Actions>()?.actions.containsKey(ActivateIntent) != true) return null;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
     var rect = f.rect;
-    final shape = at.findAncestorWidgetOfExactType<Material>()?.shape;
+    final material = at.findAncestorWidgetOfExactType<Material>();
+    final shape = material?.shape;
     final radius = switch (shape) {
       StadiumBorder() || CircleBorder() => rect.height / 2,
       RoundedRectangleBorder(:final borderRadius) => borderRadius.resolve(TextDirection.ltr).topLeft.x,
@@ -108,33 +109,47 @@ class _FocusRingState extends State<FocusRing> {
       if (list is RenderBox && list.hasSize) rect = rect.intersect(list.localToGlobal(Offset.zero) & list.size);
     }
     if (rect.width <= 2 || rect.height <= 2) return null;
-    // Inside the widget's own edge, so a row flush with the window keeps all four sides.
-    return RRect.fromRectAndRadius(rect.shift(-box.localToGlobal(Offset.zero)), Radius.circular(radius)).deflate(1);
+    final edge = RRect.fromRectAndRadius(rect.shift(-box.localToGlobal(Offset.zero)), Radius.circular(radius));
+    // A solid fill the accent would vanish into (a primary or red button) gets the ring outside, past a gap of surface.
+    final fill = material?.color;
+    final outside = fill != null && fill.a == 1 && _contrast(fill, Tokens.of(context).accent) < 3;
+    // Else inside the widget's own edge, so a row flush with the window keeps all four sides.
+    return (outside ? edge.inflate(3) : edge.deflate(1), outside);
+  }
+
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+    return x > y ? x / y : y / x;
   }
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(foregroundPainter: FocusRingPainter(_ring, Tokens.of(context).accent), child: widget.child);
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return CustomPaint(foregroundPainter: FocusRingPainter(_ring, k.accent, k.surface), child: widget.child);
+  }
 }
+
+/// Where the accent stroke goes, and whether it stands outside its widget with a gap to fill.
+typedef Ring = (RRect, bool);
 
 @visibleForTesting
 class FocusRingPainter extends CustomPainter {
-  FocusRingPainter(this.ring, this.color) : super(repaint: ring);
-  final ValueNotifier<RRect?> ring;
-  final Color color;
+  FocusRingPainter(this.ring, this.color, this.gap) : super(repaint: ring);
+  final ValueNotifier<Ring?> ring;
+  final Color color, gap;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = ring.value;
     if (r == null) return;
-    canvas.drawRRect(
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = color);
+    final (at, outside) = r;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    if (outside) canvas.drawRRect(at.deflate(2), stroke..color = gap);
+    canvas.drawRRect(at, stroke..color = color);
   }
 
   @override
-  bool shouldRepaint(FocusRingPainter old) => old.color != color || old.ring != ring;
+  bool shouldRepaint(FocusRingPainter old) => old.color != color || old.gap != gap || old.ring != ring;
 }

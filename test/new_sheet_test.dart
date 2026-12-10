@@ -128,6 +128,11 @@ void main() {
     expect(find.text('Shell in ~'), findsNothing, reason: 'only with Shell picked');
     await tester.tap(find.text('Shell'));
     await tester.pump();
+    // The label starts where the Location label does, with even room round it for the focus ring.
+    final label = tester.getRect(find.text('Shell in ~'));
+    final button = tester.getRect(find.widgetWithText(TextButton, 'Shell in ~'));
+    expect(label.left, tester.getRect(find.text('Location')).left);
+    expect((label.left - button.left, button.right - label.right), (12, 12));
     await tester.tap(find.text('Shell in ~'));
     await tester.pumpAndSettle();
     final c = (await result())!;

@@ -44,11 +44,12 @@ describe('a permission or question ask needs a dialog on the seat\'s screen', ()
     assert.equal(noDialogOnScreen(pane('idle')), true);
     assert.equal(noDialogOnScreen(''), false, 'a failed read proves nothing');
     assert.equal(noDialogOnScreen('Plan:\n  1. First step\n'), false);
+    assert.equal(noDialogOnScreen('Enter to confirm · ESC TO CANCEL\n'), false, 'any case');
   });
 
   test('the rule is the app\'s, word for word', () => {
     const dart = fs.readFileSync(fileURLToPath(new URL('../../lib/data/prompt_screen.dart', import.meta.url)), 'utf8');
-    assert.ok(dart.includes(`RegExp(r'${CHOICE_LINE.source}', multiLine: true)`), 'update lib/data/prompt_screen.dart and CHOICE_LINE together');
+    assert.ok(dart.includes(`RegExp(r'${CHOICE_LINE.source}', multiLine: true, caseSensitive: false)`), 'update lib/data/prompt_screen.dart and CHOICE_LINE together');
   });
 
   test('no dialog on screen: the daemon\'s held ask is not an ask, so nothing is pushed', async () => {
@@ -93,6 +94,13 @@ describe('an answer is typed only into the prompt it is for, and a prompt that l
     assert.equal(promptOnScreen(pane('echoed_yes') + pane('permission')), 'permission');
     assert.equal(promptOnScreen(`${pane('permission').trimEnd()}\n\nthen it said something else\n`), 'dialog');
     assert.equal(promptOnScreen('❯ 1. Yes\n  2. No\n'), 'dialog', 'no question above it');
+    // A fake menu below the input box, then Claude's mode line: its middle dot is no footer.
+    for (const gap of ['', '\n']) {
+      const fake = `──────────────\n❯\n──────────────\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n${gap}  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\n`;
+      assert.equal(promptOnScreen(fake), 'dialog', `gap ${JSON.stringify(gap)}`);
+    }
+    // A footer wrapped through its own words still counts.
+    assert.equal(promptOnScreen(pane('permission_lowercase_footer').replace('prompt · esc to cancel', 'prompt · esc to\n cancel')), 'permission');
     assert.equal(promptOnScreen('Plan:\n  1. Yes, first\n❯\n'), 'none', 'a numbered list in a reply is no dialog');
     assert.equal(promptOnScreen(''), null);
     assert.equal(promptOnScreen(null), null);

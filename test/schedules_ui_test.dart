@@ -24,6 +24,7 @@ final list = 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
 
 void main() {
   late List<String> commands;
+  late List<String> inputs;
 
   Future<void> show(WidgetTester tester, Widget child, {Size size = const Size(1000, 1400)}) async {
     tester.view.physicalSize = size;
@@ -31,13 +32,19 @@ void main() {
     addTearDown(tester.view.reset);
     final store = await installFakes();
     commands = [];
-    SshExec.debugConnect = (h) async => SshExec.fake((c) async {
-          commands.add(c);
-          if (c.contains('pr-json')) return list;
-          if (c.contains('pr-')) return 'pr-home /Users/me\npocketrig-schedule-ok\n';
-          if (c.contains('pocketrig-schedule-ok')) return 'pocketrig-schedule-ok\n';
-          return fakeShell(c);
-        });
+    inputs = [];
+    SshExec.debugConnect = (h) async {
+      late final SshExec ssh;
+      return ssh = SshExec.fake((c) async {
+        commands.add(c);
+        if (ssh.fakeInput case final input?) inputs.add(input);
+        ssh.fakeInput = null;
+        if (c.contains('pr-json')) return list;
+        if (c.contains('pr-')) return 'pr-home /Users/me\npocketrig-schedule-ok\n';
+        if (c.contains('pocketrig-schedule-ok')) return 'pocketrig-schedule-ok\n';
+        return fakeShell(c);
+      });
+    };
     addTearDown(() => SshExec.debugConnect = null);
     await tester.pumpWidget(MaterialApp(home: phone(store, child)));
     await tester.pumpAndSettle();
@@ -96,7 +103,9 @@ void main() {
     await tester.tap(add);
     await tester.pumpAndSettle();
     expect(find.text('New schedule'), findsOneWidget, reason: 'the form closed, the link is left');
-    final written = commands.where((c) => c.startsWith('printf') && c.contains('Run the suite')).single;
+    final written = inputs.single;
+    expect(written, contains('Run the suite'));
+    expect(commands.where((c) => c.contains('Run the suite')), isEmpty);
     expect(written, contains('"agent":"codex"'));
     expect(written, contains('"days":[1]'));
     expect(commands.where((c) => c.contains('launchctl bootstrap')), hasLength(1));

@@ -140,7 +140,10 @@ String zoneText(String zone, String offset) {
   return '$zone (UTC${m[1]}${int.parse(m[2]!)}$min)';
 }
 
-String scheduleLabel(String id) => 'dev.pocketrig.schedule.$id';
+/// An id goes into file names, `rm -f` and the plist, so anything else stops here, in release builds too.
+String _checkedId(String id) => Schedule.idPattern.hasMatch(id) ? id : throw ArgumentError.value(id, 'id', 'not a schedule id');
+
+String scheduleLabel(String id) => 'dev.pocketrig.schedule.${_checkedId(id)}';
 
 String _xml(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -201,16 +204,15 @@ echo pocketrig-schedule-ok
 String scheduleLoadScript(Schedule s) {
   final label = scheduleLabel(s.id);
   return '$_head'
-      'chmod 700 "\$d"\n'
       'launchctl bootout "\$u/$label" 2>/dev/null\n'
-      '${s.paused ? 'rm -f "\$a/$label.plist"\n' : 'launchctl bootstrap "\$u" "\$a/$label.plist" 2>/dev/null || fail load\n'}'
+      // launchd refuses (error 5) while the old job is still going down, so it gets a few seconds.
+      '${s.paused ? 'rm -f "\$a/$label.plist"\n' : 'i=0; until launchctl bootstrap "\$u" "\$a/$label.plist" 2>/dev/null; do i=\$((i + 1)); [ "\$i" -lt 10 ] || fail load; sleep 0.5; done\n'}'
       'echo pocketrig-schedule-ok\n';
 }
 
 /// Takes everything of one schedule off the computer; the last one takes the
 /// shared script and the folder with it.
 String scheduleDeleteScript(String id) {
-  assert(Schedule.idPattern.hasMatch(id));
   final label = scheduleLabel(id);
   return '$_head'
       'launchctl bootout "\$u/$label" 2>/dev/null\n'
@@ -221,14 +223,30 @@ String scheduleDeleteScript(String id) {
       'echo pocketrig-schedule-ok\n';
 }
 
-/// Kicks the same job the clock would, with a marker that says "don't judge the time".
+/// Kicks the same job the clock would, with a marker that says "don't judge the time" (it carries when it was
+/// left, so one nothing picked up doesn't do that later). Waits for a new result: run.sh moves a new file into place.
 String scheduleRunNowScript(String id) {
-  assert(Schedule.idPattern.hasMatch(id));
+  final label = scheduleLabel(id);
   return '$_head'
-      'rm -f "\$d/$id.last"\n'
-      ': > "\$d/$id.now"\n'
-      'launchctl kickstart "\$u/${scheduleLabel(id)}" >/dev/null 2>&1 || { rm -f "\$d/$id.now"; fail not-loaded; }\n'
-      'i=0; while [ "\$i" -lt 30 ] && [ ! -f "\$d/$id.last" ]; do sleep 0.5; i=\$((i + 1)); done\n'
+      'before=\$(ls -i "\$d/$id.last" 2>/dev/null)\n'
+      'date +%s > "\$d/$id.now"\n'
+      'launchctl kickstart "\$u/$label" >/dev/null 2>&1 || { rm -f "\$d/$id.now"; fail not-loaded; }\n'
+      'i=0; while [ "\$i" -lt 30 ] && [ "\$(ls -i "\$d/$id.last" 2>/dev/null)" = "\$before" ]; do sleep 0.5; i=\$((i + 1)); done\n'
+      'echo pocketrig-schedule-ok\n';
+}
+
+/// The schedules folder is the person's alone: the task text lives in it.
+const scheduleFolderScript = '$_head' r'''mkdir -p "$HOME/.config/pocketrig" && mkdir -p -m 700 "$d" && chmod 700 "$d" || fail folder
+echo pocketrig-schedule-ok
+''';
+
+/// Writes the [bytes] of `<id>.json` that arrive on stdin, 600 from the first byte, and keeps the old file unless
+/// all of them got here.
+String scheduleWriteScript(String id, int bytes) {
+  final f = '"\$d/${_checkedId(id)}.json';
+  return '$_head'
+      'umask 077\n'
+      'cat > $f.tmp" && [ "\$(wc -c < $f.tmp")" -eq $bytes ] && mv -f $f.tmp" $f" || fail write\n'
       'echo pocketrig-schedule-ok\n';
 }
 
@@ -241,6 +259,7 @@ void _check(String out) {
     'load' => 'Saved, but macOS wouldn\'t load it. Press Repair, or log in at the Mac first.',
     'not-loaded' => 'It isn\'t installed on this computer. Press Repair.',
     'left' => 'Couldn\'t remove all of it. Check the computer.',
+    'folder' || 'write' => 'Couldn\'t write it on the computer. Try again.',
     _ => 'The computer gave no result. Check it before trying again.',
   });
 }
@@ -303,17 +322,22 @@ Future<String> loadScheduleScript() => rootBundle.loadString('host/watcher/sched
 /// Creates, edits, pauses, resumes or repairs [s]: the same files either way,
 /// each written to a temp name and moved into place.
 Future<void> saveSchedule(Host host, Schedule s, String runScript) => SshExec.use(host, (ssh) async {
-      assert(Schedule.idPattern.hasMatch(s.id));
+      _checkedId(s.id);
       final out = await _sh(ssh, schedulePreflight);
       _check(out);
       final home = RegExp(r'^pr-home (.+)$', multiLine: true).firstMatch(out)?.group(1)?.trimRight();
       if (home == null) throw OpenRigException('Couldn\'t find the home folder. Nothing was changed.');
-      for (final c in [
-        ...uploadCommands('run.sh', runScript, dir: _dir),
-        ...uploadCommands('${s.id}.json', jsonEncode(s.toJson()), dir: _dir),
-        if (!s.paused) ...uploadCommands('${scheduleLabel(s.id)}.plist', schedulePlist(s, home), dir: _agents),
-      ]) {
+      _check(await _sh(ssh, scheduleFolderScript));
+      for (final c in uploadCommands('run.sh', runScript, dir: _dir, mode: '700')) {
         await ssh.run(c);
+      }
+      // Over stdin, never in a command line: another user on the computer can read those.
+      final json = jsonEncode(s.toJson());
+      _check(await ssh.runWithInput('sh -c ${shQuote(scheduleWriteScript(s.id, utf8.encode(json).length))}', json));
+      if (!s.paused) {
+        for (final c in uploadCommands('${scheduleLabel(s.id)}.plist', schedulePlist(s, home), dir: _agents, mode: '644')) {
+          await ssh.run(c);
+        }
       }
       _check(await _sh(ssh, scheduleLoadScript(s)));
     });

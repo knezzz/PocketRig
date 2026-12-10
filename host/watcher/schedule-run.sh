@@ -46,10 +46,12 @@ now=$(date +%Y-%m-%dT%H:%M)
 record() { printf '%s %s\n' "$now" "$1" >"$DIR/$id.last.tmp" && mv -f "$DIR/$id.last.tmp" "$DIR/$id.last"; }
 stop() { record "$1"; exit 0; }
 
-# "Run now" leaves this marker and kicks the same job.
-if [ -f "$DIR/$id.now" ]; then
-  rm -f "$DIR/$id.now"
-else
+# "Run now" leaves this marker, holding when, and kicks the same job. One that
+# nothing picked up is stale and doesn't count.
+asked=$(head -n 1 "$DIR/$id.now" 2>/dev/null)
+rm -f "$DIR/$id.now"
+case "$asked" in ''|*[!0-9]*) asked=0 ;; esac
+if [ $(( $(date +%s) - asked )) -gt 60 ]; then
   # launchd runs a job it slept through once on wake: find the time it was for
   # (the last allowed day at "at") and give up if that was over 2 hours ago.
   at=$(get at)
@@ -74,7 +76,22 @@ else
 fi
 
 [ -d "$folder" ] || stop 'Failed: folder not found'
-folder=$(cd "$folder" && pwd -P) || stop 'Failed: folder not found'
+# macOS can keep a launchd job out of Documents and the like. Then git can't say
+# where the repository is, and the trust check below would guess: don't start.
+blocked() { stop "Failed: macOS blocked access to $(get folder) for scheduled runs"; }
+ls -A "$folder" >/dev/null 2>&1 || blocked
+folder=$(cd "$folder" && pwd -P) || blocked
+top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || top=
+main=
+if [ -n "$top" ]; then
+  main=$(git -C "$folder" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || blocked
+else
+  d=$folder
+  while [ -n "$d" ]; do
+    [ -e "$d/.git" ] && blocked
+    d=${d%/*}
+  done
+fi
 
 # Never trust a folder for the person: a run there would sit at the question
 # with no Needs you.
@@ -83,8 +100,6 @@ case "$agent" in
     command -v claude >/dev/null 2>&1 || stop 'Failed: Claude Code is not installed'
     # As Claude Code 2.1 does: a folder's trust covers its subfolders but not a
     # repository inside it, and a repository's covers its linked worktrees.
-    top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || top=
-    main=$(git -C "$folder" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || main=
     osascript -l JavaScript -e 'function run(a) {
         ObjC.import("Foundation");
         const s = $.NSString.stringWithContentsOfFileEncodingError(a[0], $.NSUTF8StringEncoding, null);
@@ -102,8 +117,7 @@ case "$agent" in
     command -v codex >/dev/null 2>&1 || stop 'Failed: Codex is not installed'
     codex login status >/dev/null 2>&1 || stop 'Failed: Codex is not signed in'
     # Codex keeps trust for the folder itself or its repository.
-    top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || top=$folder
-    A="$folder" B="$top" awk '
+    A="$folder" B="${top:-$folder}" awk '
       /^\[/ { on = ($0 == "[projects.\"" ENVIRON["A"] "\"]" || $0 == "[projects.\"" ENVIRON["B"] "\"]") }
       on && /^trust_level *= *"trusted"/ { found = 1 }
       END { exit !found }' "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null ||

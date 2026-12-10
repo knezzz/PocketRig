@@ -83,7 +83,7 @@ A project's **Schedules** view, or **Schedules** in a computer's menu, starts Cl
 - `~/.config/pocketrig/schedules/<id>.json` (the schedule) and `run.sh` (`schedule-run.sh`, shared);
 - `~/Library/LaunchAgents/dev.pocketrig.schedule.<id>.plist`, only while it isn't paused.
 
-`run.sh` starts the agent in a tmux session `sched-<id>-<time>`, so it shows in the app like any agent started by hand, and a Claude permission prompt notifies as usual. It records `Started`, `Skipped: …` or `Failed: …` in `<id>.last`. A run more than 2 hours late (the Mac was asleep) is skipped, as is one whose previous run is still working or waiting. It never trusts a folder or signs in for you. Deleting a schedule removes its files; the last one removes `run.sh` and the folder.
+`run.sh` starts the agent in a tmux session `sched-<id>-<time>`, so it shows in the app like any agent started by hand, and a Claude permission prompt notifies as usual. It records `Started`, `Skipped: …` or `Failed: …` in `<id>.last`. A run more than 2 hours late (the Mac was asleep) is skipped, as is one whose previous run is still working or waiting. It never trusts a folder or signs in for you, and does not start where macOS keeps a scheduled job from reading the folder. Deleting a schedule removes its files; the last one removes `run.sh` and the folder.
 
 ## Configuration
 

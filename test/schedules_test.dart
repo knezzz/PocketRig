@@ -143,10 +143,21 @@ pr-done
     });
 
     /// The app's own commands, run by sh in the box.
-    void connect() => SshExec.debugConnect = (h) async => SshExec.fake((command) async {
-          final r = box.sh(['-c', command]);
-          return '${r.stdout}';
-        });
+    final sent = <String>[];
+    void connect() => SshExec.debugConnect = (h) async {
+          late final SshExec ssh;
+          return ssh = SshExec.fake((command) async {
+            sent.add(command);
+            final input = ssh.fakeInput;
+            ssh.fakeInput = null;
+            final p = await Process.start('/bin/sh', ['-c', command], environment: box.env, includeParentEnvironment: false);
+            if (input != null) p.stdin.add(utf8.encode(input));
+            await p.stdin.close();
+            final out = await p.stdout.transform(utf8.decoder).join();
+            await p.exitCode;
+            return out;
+          });
+        };
     final host = Host(id: 'h', name: 'homelab', address: 'x', sshUser: 'me');
     final script = File('host/watcher/schedule-run.sh').readAsStringSync();
     String plist(String id) => '${box.home}/Library/LaunchAgents/dev.pocketrig.schedule.$id.plist';
@@ -160,6 +171,13 @@ pr-done
       expect(Process.runSync('plutil', ['-lint', plist('one')]).exitCode, 0);
       expect(box.file('${box.dir}/run.sh').readAsStringSync(), script);
       expect(box.file('pwned').existsSync(), isFalse);
+      // The task is the person's alone: not in any command line, in a folder and files no one else can read.
+      expect(sent.join('\n'), isNot(contains('quoted')));
+      int mode(String path) => FileStat.statSync(path).mode & 511;
+      expect(mode(box.dir), 448 /* 700 */);
+      expect(mode('${box.dir}/one.json'), 384 /* 600 */);
+      expect(mode('${box.dir}/run.sh'), 448);
+      expect(mode(plist('one')), 420 /* 644 */);
 
       var data = await readSchedules(host);
       expect(data.entries.map((e) => e.schedule.id), containsAll(['one', 'two']));
@@ -189,6 +207,55 @@ pr-done
       await runScheduleNow(host, 'now');
       expect(box.file('${box.dir}/now.last').readAsStringSync(), endsWith(' Started\n'));
       expect(box.file('${box.dir}/now.now').existsSync(), isFalse);
+    });
+
+    test('a bad id is refused before anything reaches the computer', () async {
+      connect();
+      sent.clear();
+      for (final id in ['a b', '../x', 'a;rm -rf ~', '']) {
+        expect(() => scheduleDeleteScript(id), throwsArgumentError);
+        expect(() => scheduleRunNowScript(id), throwsArgumentError);
+        await expectLater(saveSchedule(host, schedule(id: id), script), throwsArgumentError);
+      }
+      expect(sent, isEmpty);
+    });
+
+    test('an edit waits out launchd still taking the old job down', () async {
+      connect();
+      // bootstrap fails twice (error 5), then works.
+      box.tool('launchctl', 'case "\$1" in bootstrap) echo x >> "${box.root.path}/tries"; '
+          '[ "\$(wc -l < "${box.root.path}/tries")" -ge 3 ] ;; esac');
+      await saveSchedule(host, schedule(), script);
+      expect(box.file('tries').readAsLinesSync(), hasLength(3));
+    });
+
+    test('Run now keeps the last result when the kick fails, and a stale marker does not skip the 2 hour rule', () async {
+      connect();
+      final s = schedule(at: clock(const Duration(hours: -3)));
+      box.trust(box.put(s));
+      box.file('${box.dir}/stest.last').writeAsStringSync('2026-12-09T03:00 Started\n');
+      box.tool('launchctl', 'exit 1');
+      await expectLater(runScheduleNow(host, s.id), throwsA(anything));
+      expect(box.file('${box.dir}/stest.last').readAsStringSync(), '2026-12-09T03:00 Started\n');
+      box.file('${box.dir}/stest.now').writeAsStringSync('1000\n');
+      expect(box.run(s.id), startsWith('Skipped: computer was asleep'));
+      expect(box.file('${box.dir}/stest.now').existsSync(), isFalse);
+    });
+
+    test('run.sh does not start when macOS keeps it out of the folder or its repository', () {
+      final s = schedule(at: clock(Duration.zero));
+      final folder = box.put(s);
+      box.trust('${box.home}/code');
+      const no = 'Failed: macOS blocked access to ~/code/app for scheduled runs';
+      // The folder can't be listed.
+      Process.runSync('chmod', ['000', folder]);
+      expect(box.run(s.id), no);
+      Process.runSync('chmod', ['755', folder]);
+      // A repository git can't read: the trusted parent must not stand in for it.
+      Process.runSync('git', ['init', '-q', folder]);
+      box.tool('git', 'echo "fatal: Operation not permitted" >&2; exit 128');
+      expect(box.run(s.id), no);
+      expect(box.file('tmux.args').existsSync(), isFalse);
     });
 
     test('run.sh starts the agent with only the id going through tmux, the task as one argument', () {

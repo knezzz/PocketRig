@@ -138,10 +138,10 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
 }
 
 /// Allow once ("1") or deny (Escape) at an agent's tmux pane, over SSH: the same exact-target, checked send as a seat's
-/// ([pressSeatKeys]), at the agent's own pane when it has one.
+/// ([answerSeat]), at the agent's own pane when it has one.
 Future<void> answerLooseAgent(Host host, LooseAgent a, {required bool allow}) async {
   if (a.tmuxSession == null) throw OpenRigException('${a.name} isn\'t in tmux, so it can only be answered at the Mac.');
-  await pressSeatKeys(host, a.toSeat(), [allow ? '1' : 'Escape']);
+  await answerSeat(host, a.toSeat(), allow ? SeatAnswer.allowOnce : SeatAnswer.deny);
 }
 
 /// The tmux session a restarted agent gets: `claude-<folder>-<id start>`.

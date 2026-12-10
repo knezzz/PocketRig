@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   HOOK_EVENTS, addClaudeHooks, answeredElsewhere, agentLink, answerFix, answerHandler, askSeq, applyHook, attentionAsker, attentionMessage, config, contextPath, installClaudeHooks, lastToolUse, looseMessage, loosePrompt, main, ticket, activityTicket, transcriptAllowed,
-  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
+  asking, noDialogOnScreen, CHOICE_LINE, needsInput, newlyWaiting, parseAsk, publish, PUBLISH_RETRY_MS, projectOf, pruneLoose, claudeAlive, resultMessage, rigStoppedMessage, promptOnScreen, seatKind, seatLink, seatMessage, snoozedMessage, sseFrames, tokenOk, validSeq,
 } from './pocketrig-watcher.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pocketrig-'));
@@ -75,6 +75,91 @@ describe('a permission or question ask needs a dialog on the seat\'s screen', ()
     assert.equal(await asking(ask('Bash: npm test'), never), true);
     assert.equal(await asking(ask('permission_prompt', { runtime: 'codex' }), never), true);
     assert.equal(await asking({ runtime: 'claude-code', canonicalSessionName: 'a@b' }, never), false, 'not asking at all');
+  });
+});
+
+describe('an answer is typed only into the prompt it is for, and a prompt that left the screen stops waiting', () => {
+  test('what the screen has up', () => {
+    for (const name of ['permission', 'permission_bash']) assert.equal(promptOnScreen(pane(name)), 'permission', name);
+    for (const name of ['question', 'question_option2', 'trust']) assert.equal(promptOnScreen(pane(name)), 'dialog', name);
+    for (const name of ['idle', 'interrupted', 'tool_running', 'mid_reply']) assert.equal(promptOnScreen(pane(name)), 'none', name);
+    assert.equal(promptOnScreen('Plan:\n  1. Yes, first\n❯\n'), 'none', 'a numbered list in a reply is no dialog');
+    assert.equal(promptOnScreen(''), null);
+    assert.equal(promptOnScreen(null), null);
+  });
+
+  const agent = () => ({ id: 's1', pane: '%7', tmux: 'scratch', cwd: '/x/app', waiting: true, kind: 'permission', activity: 'working', tool: 'Bash', detail: 'touch m5' });
+  const handlerFor = (a, screen, sent, notes) => answerHandler({
+    cfg: cfg(), token: 'tok', loose: new Map([[a.id, a]]),
+    screen: async () => screen,
+    sendPaneKeys: async (p, k) => sent.push([p, k]),
+    sendKeys: async (s, k) => sent.push([s, k]),
+    findSeat: async () => ({ ...lead, runtime: 'claude-code', waiting: true }),
+    notify: async (m) => notes.push(m.message),
+  });
+
+  test('a stale Allow or Deny sends nothing, says it was answered and stops the waiting', async () => {
+    for (const answer of ['allow', 'deny']) {
+      const a = agent(), sent = [], notes = [];
+      const res = await call(handlerFor(a, pane('interrupted'), sent, notes), { body: { loose: 's1', answer } });
+      assert.deepEqual([res.status, res.body.error], [409, 'not_waiting']);
+      assert.deepEqual(sent, []);
+      assert.match(notes.at(-1), /Already answered/);
+      assert.deepEqual([a.waiting, a.activity], [false, 'idle']);
+    }
+  });
+
+  test('a question or an unreadable screen gets no keys and the ask stays', async () => {
+    for (const [screen, status] of [[pane('question'), 409], [null, 502]]) {
+      const a = agent(), sent = [];
+      assert.equal((await call(handlerFor(a, screen, sent, []), { body: { loose: 's1', answer: 'allow' } })).status, status);
+      assert.deepEqual(sent, []);
+      assert.equal(a.waiting, true);
+    }
+  });
+
+  test('with the prompt up, Allow and Deny still reach the pane; a denied agent is idle', async () => {
+    for (const [answer, activity] of [['allow', 'working'], ['deny', 'idle']]) {
+      const a = agent(), sent = [];
+      assert.equal((await call(handlerFor(a, pane('permission'), sent, []), { body: { loose: 's1', answer } })).status, 200);
+      assert.deepEqual(sent, [['%7', answer]]);
+      assert.deepEqual([a.waiting, a.activity], [false, activity]);
+    }
+  });
+
+  test('a Claude seat the daemon still calls waiting gets no keys without the prompt', async () => {
+    const sent = [], notes = [];
+    const res = await call(handlerFor(agent(), 'Plan:\n  1. First\n❯\n', sent, notes), { body: { session: 'lead@conveyor', answer: 'allow' } });
+    assert.equal(res.status, 409);
+    assert.deepEqual(sent, []);
+    assert.match(notes.at(-1), /Already answered/);
+  });
+
+  test('Esc, No or the app Deny fire no hook: the watcher sees the prompt gone, saves it and takes the ask off the phone', { timeout: 20000 }, async () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'watcher.json'), JSON.stringify({ hostName: 'homelab', address: '127.0.0.1', devices: [{ platform: 'ios', token: 'ab', env: 'sandbox' }] }));
+    const port = await new Promise((r) => { const s = http.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
+    let screen = pane('permission');
+    const dismissed = [];
+    const w = await main({
+      POCKETRIG_NTFY_TOPIC: 't', POCKETRIG_NTFY_SERVER: 'http://127.0.0.1:1', OPENRIG_URL: 'http://127.0.0.1:1',
+      POCKETRIG_POLL_MS: '60000', POCKETRIG_ANSWER_PORT: String(port), POCKETRIG_ANSWER_BIND: '127.0.0.1',
+    }, { configDir: dir, looseMs: 20, screen: async () => screen, dismiss: (seqs) => dismissed.push(...seqs) });
+    const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'loose.json'), 'utf8'))[0];
+    const until = async (ok) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); };
+    try {
+      await fetch(`http://127.0.0.1:${port}/hook`, {
+        method: 'POST', body: JSON.stringify({ session_id: 's1', cwd: '/x/app', hook_event_name: 'Notification', message: 'Claude needs your permission to use Bash' }),
+        headers: { Authorization: `Bearer ${fs.readFileSync(path.join(dir, 'answer-token'), 'utf8').trim()}`, 'X-Tmux-Pane': '%7', 'X-Tmux-Session': 'scratch' },
+      });
+      await new Promise((r) => setTimeout(r, 200));
+      assert.equal(saved().waiting, true, 'the prompt is up: still waiting');
+      assert.deepEqual(dismissed, []);
+      screen = pane('interrupted');
+      await until(() => !saved().waiting);
+      assert.deepEqual([saved().waiting, saved().activity], [false, 'idle']);
+      assert.equal(dismissed.length, 1);
+    } finally { w.stop(); }
   });
 });
 
@@ -601,7 +686,7 @@ test('end to end: a waiting seat posts a notification whose Allow button reaches
       POCKETRIG_POLL_MS: '60000',
       POCKETRIG_ANSWER_PORT: String(port),
       POCKETRIG_ANSWER_BIND: '127.0.0.1',
-    }, { configDir: dir, transcriptRoots: [dir], sendKeys: async (s, a) => keys.push([s, a]), sendPaneKeys: async (p, a) => keys.push([p, a]) });
+    }, { configDir: dir, transcriptRoots: [dir], screen: async () => pane('permission'), sendKeys: async (s, a) => keys.push([s, a]), sendPaneKeys: async (p, a) => keys.push([p, a]) });
     for (let i = 0; i < 50 && !sse; i++) await new Promise((r) => setTimeout(r, 50));
     const t0 = Date.now();
     waiting = true;

@@ -61,10 +61,32 @@ export function noDialogOnScreen(screen) {
   return screen.trim() !== '' && !CHOICE_LINE.test(screen);
 }
 
-/** The visible screen of tmux session [session], or null when it can't be read. */
-export function readScreen(session) {
+/** The visible screen of tmux target [target], or null when it can't be read. `-u`: with no locale, tmux prints ❯ as `_`. */
+export function capture(target) {
   return new Promise((resolve) =>
-    execFile('tmux', ['capture-pane', '-p', '-t', `=${session}:`], { timeout: 3000 }, (e, out) => resolve(e ? null : out)));
+    execFile('tmux', ['-u', 'capture-pane', '-p', '-t', target], { timeout: 3000 }, (e, out) => resolve(e ? null : out)));
+}
+
+/** The visible screen of tmux session [session], or null when it can't be read. */
+export const readScreen = (session) => capture(`=${session}:`);
+
+/**
+ * What [screen] has up right now: 'permission' (a menu whose first choice is Yes), 'dialog' (a question, trust or any
+ * other), 'none', or null when it can't be read. Stricter than [CHOICE_LINE]: a numbered list in a reply is no dialog.
+ * The app checks the same before it types an answer (lib/data/prompt_screen.dart): change both together.
+ */
+export function promptOnScreen(screen) {
+  if (typeof screen !== 'string' || !screen.trim()) return null;
+  const cursor = /^\s*❯\s*[1-9]\.\s+\S/m.test(screen);
+  if (!cursor && !/\bEsc to cancel\b/.test(screen)) return 'none';
+  return cursor && /^\s*(?:❯\s*)?1\.\s+Yes\b/m.test(screen) && !/Enter to select/.test(screen) ? 'permission' : 'dialog';
+}
+
+/** The prompt left [a]'s screen: it no longer waits, and one that was turned down sits idle (no hook says either). */
+function settle(a, screen) {
+  Object.assign(a, { waiting: false, kind: null, message: null, detail: null });
+  // Only right above the input box: an older "Interrupted" higher up says nothing about now.
+  if (/Interrupted · What should Claude do instead\?\s*\n\s*─/.test(screen)) a.activity = 'idle';
 }
 
 /**
@@ -400,6 +422,10 @@ async function activityTokenRoute(deps, req, reply) {
  */
 export function answerHandler(deps) {
   const spent = new Set(); // tickets already used
+  const see = deps.screen || capture;
+  // Why nothing was typed, by what the screen showed.
+  const refusal = { none: 'not_waiting', dialog: 'It is asking something else now. Open PocketRig to answer it.', null: "Couldn't read its screen." };
+  const refused = { none: 'not_waiting', dialog: 'prompt_changed', null: 'send_failed' };
   return async (req, res) => {
     const reply = (status, body) => { if (res.headersSent) return; res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     const route = req.method === 'POST' ? req.url.split('?')[0] : null;
@@ -447,13 +473,25 @@ export function answerHandler(deps) {
         await deps.notify?.(looseResultMessage(deps.cfg, a, msg.answer, false, 'It is asking something else now. Open PocketRig to answer it.'));
         return;
       }
+      const screen = await see(a.pane);
+      const shows = promptOnScreen(screen);
+      if (shows !== 'permission') {
+        const message = looseResultMessage(deps.cfg, a, msg.answer, false, answerFix(refusal[shows]), seq);
+        reply(shows === null ? 502 : 409, { error: refused[shows] });
+        const told = deps.notify?.(message); // first: it forgets this ask, so settling doesn't take the result off the phone
+        if (shows === 'none') { settle(a, screen); deps.looseChanged?.(); }
+        await told;
+        return;
+      }
       if (!spend()) return reply(409, { error: 'already_answered' });
       try {
         await deps.sendPaneKeys(a.pane, msg.answer);
         a.waiting = false;
-        deps.looseChanged?.();
+        if (msg.answer === 'deny') a.activity = 'idle';
         reply(200, { ok: true });
-        await deps.notify?.(looseResultMessage(deps.cfg, a, msg.answer, true, null, seq));
+        const told = deps.notify?.(looseResultMessage(deps.cfg, a, msg.answer, true, null, seq));
+        deps.looseChanged?.();
+        await told;
         return;
       } catch (e) {
         reply(502, { error: 'send_failed', message: e.message });
@@ -485,6 +523,15 @@ export function answerHandler(deps) {
       reply(409, { error: 'prompt_changed' });
       await deps.notify?.(resultMessage(deps.cfg, seat, msg.answer, false, 'It is asking something else now. Open PocketRig to answer it.'));
       return;
+    }
+    // The daemon can hold an ask after its dialog is gone: a Claude seat's own screen has the last word.
+    if (seat.runtime === 'claude-code') {
+      const shows = promptOnScreen(await see(`=${msg.session}:`));
+      if (shows !== 'permission') {
+        reply(shows === null ? 502 : 409, { error: refused[shows] });
+        await deps.notify?.(resultMessage(deps.cfg, seat, msg.answer, false, answerFix(refusal[shows]), seq));
+        return;
+      }
     }
     if (!spend()) return reply(409, { error: 'already_answered' });
     try {
@@ -849,10 +896,15 @@ export async function main(env = process.env, opts = {}) {
   const lastProject = new Map(); // rigId → project, for rigs that stopped
   const loose = new Map(); // Claude session id → agent outside a rig
   const looseFile = path.join(dir, 'loose.json');
+  const looseAsks = new Map(); // Claude session id → seq of the ask on the phone
+  const see = opts.screen || capture;
+  const dismiss = opts.dismiss || ((seqs) => senderFor(cfg).dismiss(cfg.devices, seqs).catch((e) => log('dismiss failed:', e.message)));
   const sendKeysToPane = opts.sendPaneKeys || sendPaneKeys;
   const transcriptRoots = opts.transcriptRoots || [path.join(os.homedir(), '.claude')];
   function saveLoose() {
     pruneLoose(loose);
+    const gone = answeredElsewhere(looseAsks, [...loose.values()].map((a) => ({ key: a.id, waiting: a.waiting })));
+    if (gone.length && cfg.devices?.length) dismiss(gone);
     try {
       fs.mkdirSync(dir, { recursive: true });
       // A temp file renamed over it: a reader never sees it truncated, or half written.
@@ -880,10 +932,25 @@ export async function main(env = process.env, opts = {}) {
       }
       if (cfg.kinds.has('permission')) {
         log('agent outside a rig waiting:', looseName(a), a.cwd || '');
-        await publish(cfg, looseMessage(cfg, a));
+        const seq = askSeq('agent', a.id);
+        looseAsks.set(a.id, seq);
+        await publish(cfg, looseMessage(cfg, a, seq));
       }
     }
     saveLoose();
+  }
+  /** Esc, No and the app's Deny fire no hook, so a waiting agent's screen is read until its prompt is gone. */
+  async function sweepLoose() {
+    let changed = false;
+    for (const a of loose.values()) {
+      if (!a.waiting || a.kind !== 'permission' || !a.pane) continue;
+      const at = a.at;
+      const screen = await see(a.pane);
+      if (a.at !== at || promptOnScreen(screen) !== 'none') continue; // a hook got in first, or it's still up
+      settle(a, screen);
+      changed = true;
+    }
+    if (changed) saveLoose();
   }
   let seeded = cfg.notifyExisting;
   let running = false;
@@ -912,6 +979,7 @@ export async function main(env = process.env, opts = {}) {
           logicalId: n.logicalId,
           session: n.canonicalSessionName,
           agent: n.nodeKind === 'agent' && n.runtime !== 'terminal',
+          runtime: n.runtime,
           working: isWorking(n),
           waiting: await asking(n),
           reason: needsReason(n),
@@ -1035,10 +1103,12 @@ export async function main(env = process.env, opts = {}) {
       hook: onHook,
       loose,
       sendPaneKeys: sendKeysToPane,
+      screen: see,
       looseChanged: saveLoose,
       snooze(id, minutes) { snoozed.set(id, Date.now() + minutes * 60000); log('snoozed', id, `${minutes}m`); },
       notify: (msg) => {
-        for (const [k, seq] of asks) if (seq === msg.sequence_id) asks.delete(k); // the phone's own answer: its result replaces the ask, don't dismiss it
+        // The phone's own answer: its result replaces the ask, don't dismiss it.
+        for (const map of [asks, looseAsks]) for (const [k, seq] of map) if (seq === msg.sequence_id) map.delete(k);
         return publish(cfg, msg);
       },
       activityToken(id, token) { const ok = driver.report(id, token); if (ok) { log('live activity token reported'); schedule(); } return ok; },
@@ -1050,8 +1120,10 @@ export async function main(env = process.env, opts = {}) {
   log(`watching ${cfg.daemon} → ${cfg.server}/${cfg.topic} as "${cfg.hostName}", kinds: ${[...cfg.kinds].join(', ')}`);
   await check();
   const timer = setInterval(check, cfg.pollMs);
+  // Its own timer: these agents need no daemon, and "a few seconds" is shorter than the poll.
+  const sweep = setInterval(sweepLoose, opts.looseMs || 2000);
   listen();
-  return { server, stop() { stopped.abort(); clearInterval(timer); server?.close(); } };
+  return { server, stop() { stopped.abort(); clearInterval(timer); clearInterval(sweep); server?.close(); } };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

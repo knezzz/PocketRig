@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/loose_agents.dart';
+import 'package:pocket_rig/data/prompt_screen.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
@@ -48,6 +49,40 @@ void main() {
     expect(ran, contains("tmux send-keys -t '%3' 'Escape'"));
     await answerLooseAgent(host, agent(pane: null), allow: true);
     expect(ran, contains("tmux send-keys -t '=dev:' '1'"), reason: 'no pane known: the session\'s active pane, exactly named');
+  });
+
+  test('the host looks for the prompt before the key, and a stale answer says so', () async {
+    String? ran;
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+          ran = cmd.replaceAll("'\\''", "'");
+          return 'POCKETRIG_NO_PROMPT\n';
+        });
+    await expectLater(answerLooseAgent(host, agent(), allow: true),
+        throwsA(predicate((e) => '$e'.contains('Already answered') && '$e'.contains('Nothing was typed'))));
+    expect(ran!.indexOf("capture-pane -p -t '%3'"), inExclusiveRange(0, ran!.indexOf("send-keys -t '%3' '1'")));
+  });
+
+  test('the check, run in a shell: allow only into a permission menu, deny into any dialog, nothing otherwise', () async {
+    final dir = await Directory.systemTemp.createTemp('tmuxprompt');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\ncat "\$SCREEN"\n');
+    Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
+    Future<bool> passes(String pane, bool allow) async => (await Process.run('sh', ['-c', promptCheckScript("'%3'", allow: allow)],
+            environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'SCREEN': 'test/fixtures/panes/$pane.txt', 'LC_ALL': 'C'}))
+        .exitCode ==
+        0;
+    for (final (pane, allow, deny) in [
+      ('permission', true, true),
+      ('permission_bash', true, true),
+      ('question', false, true),
+      ('question_option2', false, true),
+      ('trust', false, true),
+      ('interrupted', false, false),
+      ('idle', false, false),
+      ('tool_running', false, false),
+    ]) {
+      expect((await passes(pane, true), await passes(pane, false)), (allow, deny), reason: pane);
+    }
   });
 
   test('a gone session is an error, not an "Allowed once"', () async {

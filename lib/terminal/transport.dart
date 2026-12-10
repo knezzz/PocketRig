@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_pty/flutter_pty.dart';
 
 import '../api/openrig_client.dart';
-import '../data/prompt_screen.dart' show realDialogGrep;
+import '../data/prompt_screen.dart' show promptCheckScript, realDialogGrep;
 import '../data/projects.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
@@ -203,8 +203,10 @@ enum SeatAnswer {
   final String tmuxKey;
 }
 
-/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH.
-Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer) => pressSeatKeys(host, seat, [answer.tmuxKey]);
+/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH. For Claude, nothing is typed
+/// unless its screen still shows a prompt for that answer: a card can outlive its prompt, and "1" would land in the chat.
+Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer) =>
+    pressSeatKeys(host, seat, [answer.tmuxKey], answering: seat.isClaude ? answer : null);
 
 /// Text typed into a menu's "Type something" field, then Enter. It goes in as
 /// input like the menu's digits: `api.send` is message delivery, which wraps
@@ -257,8 +259,8 @@ String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
 
 /// Presses tmux [keys] in a seat's pane one at a time, a beat apart, so a
 /// menu sees each press (a question menu moves on after a digit). A
-/// [TypedAnswer] among them is typed, then submitted.
-Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys) async {
+/// [TypedAnswer] among them is typed, then submitted. [answering] first checks the prompt is on screen ([promptCheckScript]).
+Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {SeatAnswer? answering}) async {
   final session = seat.sessionName;
   if (session == null) throw OpenRigException('This agent has no session to answer.');
   await SshExec.use(host, (ssh) async {
@@ -268,7 +270,10 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys) async {
     final pane = seat.tmuxPane;
     // POCKETRIG_READY is printed once the session (and pane) check has passed, just before the first key: a result with it but
     // without POCKETRIG_SENT means keys may have been typed, so the caller must not send again on its own.
-    final script = '${tmuxHasSession(session)} && ${pane == null ? '' : '${tmuxPaneInSession(session, pane)} && '}'
+    final check = answering == null
+        ? ''
+        : '{ ${promptCheckScript(tmuxTarget(session, pane: pane), allow: answering != SeatAnswer.deny)}; } && ';
+    final script = '${tmuxHasSession(session)} && ${pane == null ? '' : '${tmuxPaneInSession(session, pane)} && '}$check'
         'echo POCKETRIG_READY && ${tmuxPressCommand(session, keys, pane: pane)} && echo POCKETRIG_SENT';
     final String out;
     var started = false;
@@ -281,6 +286,9 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys) async {
       throw OpenRigException('The connection to ${host.name} dropped while sending; it may have arrived: $e', maybeSent: true);
     }
     if (out.contains('POCKETRIG_SENT')) return;
+    if (out.contains('POCKETRIG_NO_PROMPT')) {
+      throw OpenRigException('Already answered: ${seat.logicalId} is not showing that prompt now. Nothing was typed.');
+    }
     if (out.contains('POCKETRIG_READY')) {
       throw OpenRigException('No confirmation from ${host.name}; it may have arrived. Check before you send again.', maybeSent: true);
     }

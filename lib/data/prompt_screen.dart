@@ -21,6 +21,22 @@ const realDialogGrep = r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:spac
 /// [_realDialog] rule; an empty screen answers no. [noDialogOnScreen] is the watcher's rule and leans the other way on purpose.
 bool dialogOnScreen(String screen) => screen.trim().isNotEmpty && _realDialog.hasMatch(screen);
 
+/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for: a permission menu
+/// (first choice Yes) to allow, any dialog to deny. Otherwise it prints POCKETRIG_NO_PROMPT and fails, so no key is typed.
+/// The watcher checks the same before it types (promptOnScreen): change both together. `-u`: with no locale, ❯ prints as `_`.
+String promptCheckScript(String target, {required bool allow}) {
+  String has(String pattern) => 'printf %s "\$screen" | grep -qE ${shQuote(pattern)}';
+  final checks = [
+    has(realDialogGrep),
+    if (allow) ...[
+      has(r'^[[:space:]]*❯[[:space:]]*[1-9]\.[[:space:]]+[^[:space:]]'),
+      has(r'^[[:space:]]*(❯[[:space:]]*)?1\.[[:space:]]+Yes'),
+      '! ${has('Enter to select')}',
+    ],
+  ];
+  return 'screen=\$(tmux -u capture-pane -p -t $target 2>/dev/null) && ${checks.join(' && ')} || { echo POCKETRIG_NO_PROMPT; false; }';
+}
+
 /// Each session's screen text in [out] ([screensScript]'s output), by session name.
 Map<String, String> screensBySession(String out) => {
       for (final c in out.split('@@screen\t').skip(1))

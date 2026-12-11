@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show Uint8List, rootBundle;
 
 import '../api/openrig_client.dart';
 import '../models.dart';
@@ -215,6 +215,49 @@ String scheduleLoadScript(Schedule s) {
       'echo pocketrig-schedule-ok\n';
 }
 
+const _helperApp = r'"$HOME/Library/Application Support/PocketRig/Pocket Rig Scheduler.app"';
+
+/// Once no schedule is in a folder macOS guards, the helper and its permission go. Reset first: tccutil only knows
+/// an app that is still there.
+const _dropHelper = 'h=$_helperApp\n' r'''if [ -d "$h" ]; then
+  used=
+  for f in "$d"/*.json; do
+    [ -f "$f" ] || continue
+    case "$(plutil -extract folder raw -o - "$f" 2>/dev/null)/" in
+      '~/Documents/'*|'~/Desktop/'*|'~/Downloads/'*|"$HOME"/Documents/*|"$HOME"/Desktop/*|"$HOME"/Downloads/*) used=1 ;;
+    esac
+  done
+  if [ -z "$used" ]; then
+    tccutil reset All dev.pocketrig.scheduler >/dev/null 2>&1
+    rm -rf "$h"
+    rmdir "${h%/*}" 2>/dev/null
+  fi
+fi
+''';
+
+/// Unpacks the signed helper that arrives on stdin (base64), and swaps it in whole.
+const schedulerInstallScript = '$_head' r'''p="$HOME/Library/Application Support/PocketRig"
+t="$p/.new.$$"
+n="Pocket Rig Scheduler.app"
+rm -rf "$t"; mkdir -p "$t" || fail helper
+base64 -D > "$t/h.zip" && ditto -x -k "$t/h.zip" "$t" && [ -x "$t/$n/Contents/MacOS/pocketrig-scheduler" ] &&
+  rm -rf "$p/$n" && mv "$t/$n" "$p/$n" || { rm -rf "$t"; fail helper; }
+rm -rf "$t"
+echo pocketrig-schedule-ok
+''';
+
+/// The signed helper this build ships (`host/scheduler/sign.sh`), or null while it has none. Tests replace it.
+Future<Uint8List?> Function() loadSchedulerHelper = bundledSchedulerHelper;
+
+Future<Uint8List?> bundledSchedulerHelper() async {
+  try {
+    final data = await rootBundle.load('assets/scheduler/PocketRigScheduler.zip');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Takes everything of one schedule off the computer; the last one takes the
 /// shared script and the folder with it.
 String scheduleDeleteScript(String id) {
@@ -223,6 +266,7 @@ String scheduleDeleteScript(String id) {
       'launchctl bootout "\$u/$label" 2>/dev/null\n'
       'rm -f "\$a/$label.plist" "\$a/$label.plist.tmp" "\$d/$id.json" "\$d/$id.json.tmp" '
       '"\$d/$id.last" "\$d/$id.last.tmp" "\$d/$id.session" "\$d/$id.now"\n'
+      '$_dropHelper'
       'ls "\$d"/*.json >/dev/null 2>&1 || { rm -f "\$d/run.sh" "\$d/run.sh.tmp"; rmdir "\$d" 2>/dev/null; }\n'
       '{ [ -e "\$a/$label.plist" ] || [ -e "\$d/$id.json" ]; } && fail left\n'
       'echo pocketrig-schedule-ok\n';
@@ -265,6 +309,7 @@ void _check(String out) {
     'not-loaded' => 'It isn\'t installed on this computer. Press Repair.',
     'left' => 'Couldn\'t remove all of it. Check the computer.',
     'folder' || 'write' => 'Couldn\'t write it on the computer. Try again.',
+    'helper' => 'Couldn\'t install the scheduler helper on the computer. Try again.',
     _ => 'The computer gave no result. Check it before trying again.',
   });
 }
@@ -333,6 +378,12 @@ Future<void> saveSchedule(Host host, Schedule s, String runScript) => SshExec.us
       final home = RegExp(r'^pr-home (.+)$', multiLine: true).firstMatch(out)?.group(1)?.trimRight();
       if (home == null) throw OpenRigException('Couldn\'t find the home folder. Nothing was changed.');
       _check(await _sh(ssh, scheduleFolderScript));
+      final guarded = protectedFolder(s.folder) != null;
+      if (guarded) {
+        if (await loadSchedulerHelper() case final helper?) {
+          _check(await ssh.runWithInput('sh -c ${shQuote(schedulerInstallScript)}', base64Encode(helper)));
+        }
+      }
       for (final c in uploadCommands('run.sh', runScript, dir: _dir, mode: '700')) {
         await ssh.run(c);
       }
@@ -344,6 +395,8 @@ Future<void> saveSchedule(Host host, Schedule s, String runScript) => SshExec.us
           await ssh.run(c);
         }
       }
+      // Moved out of a guarded folder: it may have been the last one there.
+      if (!guarded) _check(await _sh(ssh, '$_head${_dropHelper}echo pocketrig-schedule-ok\n'));
       _check(await _sh(ssh, scheduleLoadScript(s)));
     });
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,25 +134,40 @@ void main() {
     expect(tester.widget<FilledButton>(add).onPressed, isNotNull);
   });
 
-  testWidgets('a folder macOS may block says so on the form and on the row', (tester) async {
-    const warning = 'macOS may block scheduled runs in Documents';
+  testWidgets('a folder macOS guards says what to do on the form and on the row, with and without the helper', (tester) async {
+    const without = 'macOS blocks scheduled runs in Documents, and this version has no helper for that yet. '
+        'Move the project, or update PocketRig and save this again.';
+    const withIt = 'Needs your OK for Documents once: press Run now while at that Mac and click Allow.';
+    addTearDown(() => loadSchedulerHelper = bundledSchedulerHelper);
     final store = await installFakes();
-    await show(tester, section(store.hosts.first, folder: '~/code/app'), size: const Size(390, 1400));
-    expect(find.textContaining('macOS may block'), findsNothing);
-    await tester.tap(find.text('New schedule'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('macOS may block'), findsNothing);
-
     final host = store.hosts.first;
-    await tester.pumpWidget(MaterialApp(
-        home: phone(store, Scaffold(body: ScheduleForm(hosts: [host], host: host, folder: '~/Documents/app', zone: 'CET')))));
-    await tester.pumpAndSettle();
-    expect(find.text(warning), findsOneWidget);
+    String listed(String? last) => 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
+        '${entry('x', 'In documents', folder: '/Users/me/Documents/app', last: last)}${entry('y', 'In code')}pr-done\n';
+    for (final (helper, note) in [(false, without), (true, withIt)]) {
+      if (helper) loadSchedulerHelper = () async => Uint8List(1);
+      await show(tester, section(host, folder: '~/code/app'), size: const Size(390, 1400));
+      expect(find.textContaining('in Documents'), findsNothing);
+      await tester.tap(find.text('New schedule'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('for Documents'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
 
-    await tester.pumpWidget(const SizedBox());
-    await show(tester, section(host), size: const Size(390, 1600), listed: 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
-        '${entry('x', 'In documents', folder: '/Users/me/Documents/app')}${entry('y', 'In code')}pr-done\n');
-    expect(find.text(warning), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(
+          home: phone(store, Scaffold(body: ScheduleForm(hosts: [host], host: host, folder: '~/Documents/app', zone: 'CET')))));
+      await tester.pumpAndSettle();
+      expect(find.text(note), findsOneWidget, reason: 'helper $helper');
+      await tester.pumpWidget(const SizedBox());
+
+      await show(tester, section(host), size: const Size(390, 1600), listed: listed(null));
+      expect(find.text(note), findsOneWidget, reason: 'row, helper $helper');
+      await tester.pumpWidget(const SizedBox());
+      // One that started has its OK; a failed one says what to do itself.
+      for (final last in ['Started', 'Failed: macOS needs your OK for ~/Documents/app.']) {
+        await show(tester, section(host), size: const Size(390, 1600), listed: listed(last));
+        expect(find.text(note), findsNothing, reason: last);
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
   });
 
   testWidgets('Cancel and Add stay on screen under the fields, and a narrow phone keeps the week on one line', (tester) async {

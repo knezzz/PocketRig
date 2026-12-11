@@ -18,8 +18,8 @@ class Box {
   String get bin => '${root.path}/bin';
   String get dir => '$home/.config/pocketrig/schedules';
 
-  static Box make() {
-    final box = Box._(Directory.systemTemp.createTempSync('sched'));
+  static Box make({Directory? under}) {
+    final box = Box._((under ?? Directory.systemTemp).createTempSync('sched'));
     // macOS hands out /var/…, which `pwd -P` writes as /private/var/….
     final real = Box._(Directory(box.root.resolveSymbolicLinksSync()));
     Directory(real.dir).createSync(recursive: true);
@@ -183,6 +183,39 @@ pr-done
     final host = Host(id: 'h', name: 'homelab', address: 'x', sshUser: 'me');
     final script = File('host/watcher/schedule-run.sh').readAsStringSync();
     String plist(String id) => '${box.home}/Library/LaunchAgents/dev.pocketrig.schedule.$id.plist';
+
+    test('the helper goes on only for a guarded folder, and leaves with the last such schedule', () async {
+      connect();
+      final app = '${box.home}/Library/Application Support/PocketRig/Pocket Rig Scheduler.app';
+      // The zip the app ships, as sign.sh makes it (unsigned here).
+      final built = '${box.root.path}/built';
+      Directory('$built/Pocket Rig Scheduler.app/Contents/MacOS').createSync(recursive: true);
+      File('$built/Pocket Rig Scheduler.app/Contents/MacOS/pocketrig-scheduler').writeAsStringSync('#!/bin/sh\n');
+      Process.runSync('chmod', ['755', '$built/Pocket Rig Scheduler.app/Contents/MacOS/pocketrig-scheduler']);
+      expect(Process.runSync('ditto', ['-c', '-k', '--keepParent', '$built/Pocket Rig Scheduler.app', '$built/h.zip']).exitCode, 0);
+      loadSchedulerHelper = () async => File('$built/h.zip').readAsBytesSync();
+      addTearDown(() => loadSchedulerHelper = bundledSchedulerHelper);
+      box.tool('tccutil', 'echo "\$*" >> "${box.root.path}/tccutil.log"; [ -d "$app" ] && echo with-app >> "${box.root.path}/tccutil.log"');
+
+      await saveSchedule(host, schedule(id: 'plain'), script);
+      expect(Directory(app).existsSync(), isFalse);
+      await saveSchedule(host, schedule(id: 'one', folder: '~/Documents/a'), script);
+      await saveSchedule(host, schedule(id: 'two', folder: '${box.home}/Desktop/b'), script);
+      expect(File('$app/Contents/MacOS/pocketrig-scheduler').existsSync(), isTrue);
+
+      await deleteSchedule(host, 'one');
+      expect(Directory(app).existsSync(), isTrue, reason: 'two still needs it');
+      expect(box.file('tccutil.log').existsSync(), isFalse);
+      await deleteSchedule(host, 'two');
+      expect(Directory(app).existsSync(), isFalse);
+      expect(box.file('tccutil.log').readAsLinesSync(), ['reset All dev.pocketrig.scheduler', 'with-app']);
+
+      // Editing the last one out of the guarded folder removes it too.
+      await saveSchedule(host, schedule(id: 'one', folder: '~/Downloads/c'), script);
+      expect(Directory(app).existsSync(), isTrue);
+      await saveSchedule(host, schedule(id: 'one'), script);
+      expect(Directory(app).existsSync(), isFalse);
+    }, skip: !Platform.isMacOS);
 
     test('save, list, pause, resume and delete leave nothing behind', () async {
       connect();

@@ -31,11 +31,15 @@ class _SchedulesSectionState extends State<SchedulesSection> {
   HostSchedules? _data;
   Object? _error;
   final Set<String> _busy = {};
+  bool? _helper;
 
   @override
   void initState() {
     super.initState();
     _load();
+    loadSchedulerHelper().then((zip) {
+      if (mounted) setState(() => _helper = zip != null);
+    });
   }
 
   Future<void> _load() async {
@@ -195,7 +199,9 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                       [if (widget.folder == null) folderName(s.folder), displayPath(s.folder)].join(' · '),
                       style: mono(context, size: kSmall, color: k.muted)),
                 ),
-                if (guarded != null) _Guarded(guarded),
+                // A failed run says what to do itself, and one that started has its OK.
+                if (guarded != null && !(e.last?.startsWith('Started') ?? false) && !(e.last?.startsWith('Failed: macOS') ?? false))
+                  _Guarded(guarded, helper: _helper),
                 fact('When', whenText(s, data.zone)),
                 fact('Next run', nextText(e, data.now, data.zone), color: e.installed ? null : k.removed),
                 fact('Last run', lastText(e, data.now), color: failed ? k.removed : null),
@@ -249,9 +255,14 @@ class _ScheduleFormState extends State<ScheduleForm> {
           if (p.pinned || p.rigs.isNotEmpty || p.loose.isNotEmpty) p.path
       ];
 
+  bool? _helper;
+
   @override
   void initState() {
     super.initState();
+    loadSchedulerHelper().then((zip) {
+      if (mounted) setState(() => _helper = zip != null);
+    });
     if (_zone == null) _readZone();
   }
 
@@ -423,7 +434,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
           label('Folder'),
           _picker('Folder', _folder == null ? 'Choose a folder' : displayPath(_folder!), _pickFolder),
           if (_folder != null)
-            if (protectedFolder(_folder!) case final guarded?) _Guarded(guarded),
+            if (protectedFolder(_folder!) case final guarded?) _Guarded(guarded, helper: _helper),
           label('Task'),
           TextField(
             controller: _task,
@@ -488,14 +499,24 @@ class _ScheduleFormState extends State<ScheduleForm> {
 
 /// Said up front, before a run there fails: a muted line, not a warning colour.
 class _Guarded extends StatelessWidget {
-  const _Guarded(this.folder);
+  const _Guarded(this.folder, {required this.helper});
   final String folder;
 
+  /// Whether this build ships the helper; null while that is being read.
+  final bool? helper;
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text('macOS may block scheduled runs in $folder', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
-      );
+  Widget build(BuildContext context) => helper == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+              helper!
+                  ? 'Needs your OK for $folder once: press Run now while at that Mac and click Allow.'
+                  : 'macOS blocks scheduled runs in $folder, and this version has no helper for that yet. '
+                      'Move the project, or update PocketRig and save this again.',
+              style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
+        );
 }
 
 /// A computer's Schedules page, from the "Schedules" item in its menu.

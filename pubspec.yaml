@@ -56,6 +56,8 @@ flutter:
     - host/watcher/claude-hook.sh
     - host/watcher/install.sh
     - host/watcher/schedule-run.sh
+    # The signed scheduler helper, when it has been made (host/scheduler/sign.sh).
+    - assets/scheduler/
     # The built-in plugin catalog (Settings > Plugins > Install): each folder is uploaded to the host as it is.
     - plugins/artifacts/
     - plugins/caliber/

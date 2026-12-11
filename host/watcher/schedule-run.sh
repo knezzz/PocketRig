@@ -1,7 +1,9 @@
 #!/bin/sh
 # PocketRig schedules. The app uploads this as ~/.config/pocketrig/schedules/run.sh.
-#   run.sh <id>          what the schedule's launchd job runs
-#   run.sh --exec <id>   inside the tmux pane: becomes the agent
+#   run.sh <id>          what the schedule's launchd job runs (and, for a project macOS
+#                        guards, the Pocket Rig Scheduler helper after it)
+#   run.sh --exec <id> [tmux pane]   inside the tmux pane: becomes the agent
+#   run.sh --mirror <id> <socket>    in the normal tmux server: shows a helper run
 # Only the id ever goes through tmux. The task is read from <id>.json and handed
 # to the CLI as one argument, never through a shell.
 set -u
@@ -9,7 +11,7 @@ SELF=$(cd "$(dirname "$0")" && pwd)/${0##*/}
 DIR=${SELF%/*}
 
 mode=run
-[ "${1:-}" = --exec ] && { mode=exec; shift; }
+case "${1:-}" in --exec) mode=exec; shift ;; --mirror) mode=mirror; shift ;; esac
 id=${1:-}
 case "$id" in ''|*[!A-Za-z0-9_-]*) exit 64 ;; esac
 J="$DIR/$id.json"
@@ -24,6 +26,16 @@ PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 export PATH
 export LANG="${LANG:-en_US.UTF-8}"
 
+if [ "$mode" = mirror ]; then
+  # The helper's run lives in its own tmux server; this pane only shows it, so
+  # the app and the watcher find it where every other run is.
+  i=0
+  until tmux -S "$2" has-session -t =run 2>/dev/null; do
+    i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.1
+  done
+  exec env -u TMUX -u TMUX_PANE tmux -u -S "$2" attach-session -t =run
+fi
+
 agent=$(get agent)
 folder=$(get folder)
 case "$folder" in
@@ -34,6 +46,9 @@ esac
 if [ "$mode" = exec ]; then
   # cd here, not tmux -c, which expands #(...) in a folder's name.
   cd "$folder" || exit 1
+  # In a helper run, tmux (and the watcher's hooks) are told about the mirror
+  # pane, which is the one the app can read and type into.
+  [ -n "${2:-}" ] && export TMUX="$2" TMUX_PANE="${3:-}"
   task=$(get task)
   case "$agent" in
     claude) exec claude -- "$task" ;;
@@ -45,6 +60,17 @@ fi
 now=$(date +%Y-%m-%dT%H:%M)
 record() { printf '%s %s\n' "$now" "$1" >"$DIR/$id.last.tmp" && mv -f "$DIR/$id.last.tmp" "$DIR/$id.last"; }
 stop() { record "$1"; exit 0; }
+
+# macOS asks about Documents, Desktop and Downloads in the name of the process
+# responsible for the read. The helper gives that a name of its own: with it
+# installed, hand the run over. It runs this script again, as its child.
+guarded=
+case "$folder/" in "$HOME"/Documents/*|"$HOME"/Desktop/*|"$HOME"/Downloads/*) guarded=1 ;; esac
+helper="$HOME/Library/Application Support/PocketRig/Pocket Rig Scheduler.app"
+if [ -n "$guarded" ] && [ -z "${POCKETRIG_HELPER:-}" ] && [ -d "$helper" ]; then
+  open -n -g "$helper" --args "$id" || stop 'Failed: the scheduler helper did not open; save the schedule again'
+  exit 0
+fi
 
 # "Run now" leaves this marker, holding when, and kicks the same job. One that
 # nothing picked up is stale and doesn't count.
@@ -78,8 +104,29 @@ fi
 [ -d "$folder" ] || stop 'Failed: folder not found'
 # macOS can keep a launchd job out of Documents and the like. Then git can't say
 # where the repository is, and the trust check below would guess: don't start.
-blocked() { stop "Failed: macOS blocked access to $(get folder) for scheduled runs"; }
-ls -A "$folder" >/dev/null 2>&1 || blocked
+asks="Failed: macOS needs your OK for $(get folder). Press Run now while at that Mac and click Allow. If it doesn't ask, turn it on in System Settings, Privacy & Security, Files and Folders."
+blocked() {
+  [ -n "${POCKETRIG_HELPER:-}" ] && stop "$asks"
+  [ -n "$guarded" ] &&
+    stop "Failed: macOS blocked access to $(get folder). Move the project out of Documents, Desktop and Downloads, or update PocketRig and save the schedule again."
+  stop "Failed: macOS blocked access to $(get folder) for scheduled runs"
+}
+if [ -n "${POCKETRIG_HELPER:-}" ]; then
+  # An unanswered question holds the read. Say what to do at once, then give it
+  # a while: someone at the Mac may be about to click Allow.
+  ls -A "$folder" >/dev/null 2>&1 &
+  reading=$!
+  i=0
+  while kill -0 "$reading" 2>/dev/null; do
+    i=$((i + 1))
+    [ "$i" -eq 30 ] && record "$asks"
+    [ "$i" -lt "${POCKETRIG_ASK_TICKS:-1200}" ] || { kill "$reading" 2>/dev/null; stop "$asks"; }
+    sleep 0.1
+  done
+  wait "$reading" || blocked
+else
+  ls -A "$folder" >/dev/null 2>&1 || blocked
+fi
 folder=$(cd "$folder" && pwd -P) || blocked
 top=$(git -C "$folder" rev-parse --show-toplevel 2>/dev/null) || top=
 main=
@@ -174,6 +221,8 @@ if [ "$stamp" != "$prev" ] && [ ${#stamp} -eq 14 ] && tmux has-session -t "=$pre
   [ -n "$ids" ] || stop 'Skipped: the previous run is still working or needs you'
   untouched "$prev" || stop 'Skipped: the previous run is still open'
   tmux kill-session -t "=$prev" 2>/dev/null || stop 'Skipped: the previous run could not be closed'
+  # A helper run's own server goes with it.
+  [ -S "$DIR/$id.$stamp.sock" ] && tmux -S "$DIR/$id.$stamp.sock" kill-server 2>/dev/null
   closed=', closed the previous run'
   # A killed Claude may not say it ended, so tell the watcher, as the app's Kill does.
   for c in $ids; do
@@ -185,6 +234,30 @@ if [ "$stamp" != "$prev" ] && [ ${#stamp} -eq 14 ] && tmux has-session -t "=$pre
 fi
 
 name="sched-$id-$(date +%Y%m%d%H%M%S)"
-tmux -u new-session -d -s "$name" -x 120 -y 40 /bin/sh "$SELF" --exec "$id" || stop 'Failed: tmux could not start'
+if [ -z "${POCKETRIG_HELPER:-}" ]; then
+  tmux -u new-session -d -s "$name" -x 120 -y 40 /bin/sh "$SELF" --exec "$id" || stop 'Failed: tmux could not start'
+  printf '%s\n' "$name" >"$DIR/$id.session"
+  record "Started$closed"
+  exit 0
+fi
+
+# A run added to the running tmux server would not count as the helper's, so it
+# gets a server of its own, started from here, and a mirror session in the normal
+# one under the usual name.
+sock="$DIR/$id.${name##*-}.sock"
+pane=$(tmux -u new-session -d -s "$name" -x 120 -y 40 -P -F '#{pane_id}' /bin/sh "$SELF" --mirror "$id" "$sock") ||
+  stop 'Failed: tmux could not start'
+seen=$(tmux display-message -p -t "$pane" '#{socket_path},#{pid},0')
+tmux -u -S "$sock" -f /dev/null new-session -d -s run -x 120 -y 40 /bin/sh "$SELF" --exec "$id" "$seen" "$pane" \; \
+  set-option -g status off \; set-option -g prefix None ||
+  { tmux kill-session -t "=$name" 2>/dev/null; stop 'Failed: tmux could not start'; }
+# What "is this agent in this tmux session" checks read for the mirror pane.
+tmux set-option -p -t "$pane" @pocketrig_pid "$(tmux -S "$sock" display-message -p -t =run: '#{pane_pid}')"
 printf '%s\n' "$name" >"$DIR/$id.session"
 record "Started$closed"
+# The helper must outlive the run. Closing the mirror ends the run.
+while tmux -S "$sock" has-session -t =run 2>/dev/null; do
+  tmux has-session -t "=$name" 2>/dev/null || { tmux -S "$sock" kill-server 2>/dev/null; break; }
+  sleep "${POCKETRIG_POLL:-5}"
+done
+rm -f "$sock"

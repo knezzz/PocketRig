@@ -238,7 +238,7 @@ $_findSessionProcess
 if [ -n "\$pid" ]; then
   isclaude "\$pid" || fail not-claude
   # A process in a tmux pane has a session of its own: this restart is for terminal tabs.
-  inpane "\$pid" "\$(tmux list-panes -a -F '#{pane_pid}' 2>/dev/null | tr '\\n' ' ')" && fail in-tmux
+  inpane "\$pid" "\$(tmux list-panes -a -F '#{?@pocketrig_pid,#{@pocketrig_pid},#{pane_pid}}' 2>/dev/null | tr '\\n' ' ')" && fail in-tmux
   tty=\$(ps -o tty= -p "\$pid" | tr -d ' ')
   echo pocketrig-restart-step stopping
   kill -TERM "\$pid" 2>/dev/null
@@ -341,7 +341,7 @@ if [ -n "\$pid" ] && ! isclaude "\$pid"; then
 fi
 # A row with no tmux session is a terminal tab: a process that runs in a tmux pane is some session's, not this row's.
 if [ -z "\$name" ] && [ -n "\$pid" ] && command -v tmux >/dev/null 2>&1; then
-  inpane "\$pid" "\$(tmux list-panes -a -F '#{pane_pid}' 2>/dev/null | tr '\\n' ' ')" && fail in-tmux
+  inpane "\$pid" "\$(tmux list-panes -a -F '#{?@pocketrig_pid,#{@pocketrig_pid},#{pane_pid}}' 2>/dev/null | tr '\\n' ' ')" && fail in-tmux
 fi
 start=; [ -z "\$pid" ] || start=\$(ps -o lstart= -p "\$pid" 2>/dev/null)
 if [ -n "\$name" ]; then
@@ -349,7 +349,7 @@ if [ -n "\$name" ]; then
   if tmux has-session -t "=\$name" 2>/dev/null; then
     if [ -n "\$pid" ]; then
       # Claude runs elsewhere (the conversation was resumed, or a name like 0 was reused): this session is not its row's.
-      inpane "\$pid" "\$(tmux list-panes -s -t "=\$name" -F '#{pane_pid}' 2>/dev/null | tr '\\n' ' ')" || fail session-reused
+      inpane "\$pid" "\$(tmux list-panes -s -t "=\$name" -F '#{?@pocketrig_pid,#{@pocketrig_pid},#{pane_pid}}' 2>/dev/null | tr '\\n' ' ')" || fail session-reused
     elif [ -z "\$pane" ]; then
       # Nothing of the agent is alive: a session made after the row was first seen is another one, and with no age to
       # compare there is nothing to tell them apart by.

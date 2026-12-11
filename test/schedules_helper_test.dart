@@ -66,7 +66,8 @@ void main() {
     final built = Process.runSync('clang', ['-o', '$app/Contents/MacOS/pocketrig-scheduler', 'host/scheduler/scheduler.c']);
     expect(built.exitCode, 0, reason: '${built.stderr}');
     // `open -n -g <app> --args <id>`: starts the app apart from the caller, and returns.
-    box.tool('open', '"\$3/Contents/MacOS/pocketrig-scheduler" "\$5" >"${box.root.path}/helper.log" 2>&1 &');
+    box.tool('open', '$tmux -S "$normal" list-sessions -F "#S" >"${box.root.path}/at-open" 2>&1; '
+        '"\$3/Contents/MacOS/pocketrig-scheduler" "\$5" >"${box.root.path}/helper.log" 2>&1 &');
 
     final s = schedule(folder: '~/Documents/app', at: clock(Duration.zero));
     box.trust(box.put(s));
@@ -87,6 +88,9 @@ void main() {
     expect(name, matches(RegExp(r'^sched-stest-\d{14}$')));
     String screen() => '${t(['capture-pane', '-p', '-t', '=$name:']).stdout}';
     await until(() => screen().contains('ready'), 'the mirror shows the run');
+    // No server was running: the job, not the helper, started the normal one, and the placeholder is gone again.
+    expect(box.file('at-open').readAsStringSync().trim(), 'pocketrig-hold-stest');
+    expect('${t(['list-sessions', '-F', '#S']).stdout}'.trim(), name);
 
     // The agent was told about the mirror pane, so hooks, Needs you and typed answers land where the app looks.
     final pane = '${t(['display-message', '-p', '-t', '=$name:', '#{pane_id}']).stdout}'.trim();

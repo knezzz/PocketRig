@@ -59,7 +59,10 @@ fi
 
 now=$(date +%Y-%m-%dT%H:%M)
 record() { printf '%s %s\n' "$now" "$1" >"$DIR/$id.last.tmp" && mv -f "$DIR/$id.last.tmp" "$DIR/$id.last"; }
-stop() { record "$1"; exit 0; }
+# Keeps the normal tmux server up for a helper run (see the handover below).
+hold="pocketrig-hold-$id"
+drop_hold() { [ -z "${POCKETRIG_HELPER:-}" ] || tmux kill-session -t "=$hold" 2>/dev/null; }
+stop() { record "$1"; drop_hold; exit 0; }
 
 # macOS asks about Documents, Desktop and Downloads in the name of the process
 # responsible for the read. The helper gives that a name of its own: with it
@@ -68,6 +71,9 @@ guarded=
 case "$folder/" in "$HOME"/Documents/*|"$HOME"/Desktop/*|"$HOME"/Downloads/*) guarded=1 ;; esac
 helper="$HOME/Library/Application Support/PocketRig/Pocket Rig Scheduler.app"
 if [ -n "$guarded" ] && [ -z "${POCKETRIG_HELPER:-}" ] && [ -d "$helper" ]; then
+  # The helper must never be what starts the normal tmux server: everything
+  # opened in it afterwards would count as the helper's too.
+  tmux list-sessions >/dev/null 2>&1 || tmux new-session -d -s "$hold" sleep 300 2>/dev/null
   open -n -g "$helper" --args "$id" || stop 'Failed: the scheduler helper did not open; save the schedule again'
   exit 0
 fi
@@ -247,6 +253,7 @@ fi
 sock="$DIR/$id.${name##*-}.sock"
 pane=$(tmux -u new-session -d -s "$name" -x 120 -y 40 -P -F '#{pane_id}' /bin/sh "$SELF" --mirror "$id" "$sock") ||
   stop 'Failed: tmux could not start'
+drop_hold
 seen=$(tmux display-message -p -t "$pane" '#{socket_path},#{pid},0')
 tmux -u -S "$sock" -f /dev/null new-session -d -s run -x 120 -y 40 /bin/sh "$SELF" --exec "$id" "$seen" "$pane" \; \
   set-option -g status off \; set-option -g prefix None ||

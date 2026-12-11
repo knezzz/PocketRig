@@ -98,6 +98,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
       for (final s in r.seats)
         if (s.sessionName != null) s.sessionName!,
   };
+  var mirrors = <LooseAgent>[];
   final results = await Future.wait([
     api.discovered(scan: scan).then((found) {
       onDiscovered?.call(mergeLooseAgents(found, const [], managed, labels: host.agentNames));
@@ -119,6 +120,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
         final j = out.indexOf(jobsMark);
         if (j >= 0) {
           final sessions = out.substring(j + jobsMark.length);
+          mirrors = parseRunMirrors(sessions);
           onJobs!(AgentJob.parseAll(sessions));
           onShells?.call(projectShells(AgentJob.parseSessions(sessions)));
           out = out.substring(0, j);
@@ -134,8 +136,21 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
       }
     }(),
   ]);
-  return mergeLooseAgents(results[0], results[1], managed, labels: host.agentNames);
+  // After the daemon's: it sees a mirror pane as `tmux` in `/`, so what the pane says of itself wins.
+  return mergeLooseAgents([...results[0], ...mirrors], results[1], managed, labels: host.agentNames);
 }
+
+/// The scheduled runs in mirror panes (schedule-run.sh, for a folder macOS guards). The daemon can't tell what runs
+/// behind one, so without the watcher's hook this is what lists it.
+List<LooseAgent> parseRunMirrors(String out) => [
+      for (final m in RegExp(r'^@@run:([^:\n]+):(%\d+):(claude|codex):(.*)$', multiLine: true).allMatches(out))
+        LooseAgent(
+            id: m[1]!,
+            runtime: m[3] == 'codex' ? 'codex' : 'claude-code',
+            cwd: m[4],
+            tmuxSession: m[1],
+            tmuxPane: m[2]),
+    ];
 
 /// Allow once ("1") or deny (Escape) at an agent's tmux pane, over SSH: the same exact-target, checked send as a seat's
 /// ([answerSeat]), at the agent's own pane when it has one.

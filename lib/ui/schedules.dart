@@ -160,13 +160,18 @@ class _SchedulesSectionState extends State<SchedulesSection> {
           ];
     }
 
-    Widget fact(String label, String value, {Color? color}) => Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 90, child: Text(label, style: mono(context, size: kSmall, color: k.muted))),
-            Expanded(child: Text(value, style: mono(context, size: kSmall, color: color ?? k.ink))),
-          ]),
-        );
+    // [below]: a long value (a failure that says what to do) gets the full width under its label.
+    Widget fact(String label, String value, {Color? color, bool below = false}) {
+      final name = Text(label, style: mono(context, size: kSmall, color: k.muted));
+      final text = Text(value, style: mono(context, size: kSmall, color: color ?? k.ink));
+      return Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: below
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, text])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 90, child: name), Expanded(child: text)]),
+      );
+    }
+
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 600;
       final actions = buttons(wide);
@@ -204,7 +209,7 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                   _Guarded(guarded, helper: _helper),
                 fact('When', whenText(s, data.zone)),
                 fact('Next run', nextText(e, data.now, data.zone), color: e.installed ? null : k.removed),
-                fact('Last run', lastText(e, data.now), color: failed ? k.removed : null),
+                fact('Last run', lastText(e, data.now), color: failed ? k.removed : null, below: failed && !wide),
                 if (!wide) Wrap(children: actions),
               ]),
             ),

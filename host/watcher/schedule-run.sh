@@ -114,7 +114,7 @@ fi
 [ -d "$folder" ] || stop 'Failed: folder not found'
 # macOS can keep a launchd job out of Documents and the like. Then git can't say
 # where the repository is, and the trust check below would guess: don't start.
-asks="Failed: macOS needs your OK for $(get folder). Press Run now while at that Mac and click Allow. If it doesn't ask, turn it on in System Settings, Privacy & Security, Files and Folders."
+asks="Failed: macOS needs your OK for $(get folder). Press Run now while at that Mac and click Allow. If it doesn't ask, turn on Pocket Rig Scheduler in System Settings, Privacy & Security, Files and Folders."
 blocked() {
   [ -n "${POCKETRIG_HELPER:-}" ] && stop "$asks"
   [ -n "$guarded" ] &&
@@ -268,7 +268,11 @@ seen="${seen%,*},${seen##*,?}"
 tmux -u -S "$sock" -f /dev/null new-session -d -s run -x 120 -y 40 /bin/sh "$SELF" --exec "$id" "$seen" "$pane" \; \
   set-option -g status off \; set-option -g prefix None ||
   { tmux kill-session -t "=$name" 2>/dev/null; stop 'Failed: tmux could not start'; }
-# What "is this agent in this tmux session" checks read for the mirror pane.
+# What the app reads off the mirror pane, where tmux shows only itself: which
+# agent runs and where (so it is listed without the watcher's hook), and its
+# process (so "is this agent in this tmux session" checks find it).
+tmux set-option -p -t "$pane" @pocketrig_agent "$agent"
+tmux set-option -p -t "$pane" @pocketrig_cwd "$folder"
 tmux set-option -p -t "$pane" @pocketrig_pid "$(tmux -S "$sock" display-message -p -t =run: '#{pane_pid}')"
 printf '%s\n' "$name" >"$DIR/$id.session"
 record "Started$closed"

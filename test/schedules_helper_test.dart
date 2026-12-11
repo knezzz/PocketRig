@@ -1,8 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/agent_jobs.dart';
+import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/data/schedules.dart';
+import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ssh/ssh_exec.dart';
 
 import 'schedules_test.dart' show Box, clock, schedule;
 
@@ -132,6 +138,16 @@ void main() {
     expect(seenPane, shown('#{pane_id}'));
     expect(seenTmux, contains('${box.root.path}/n.sock,'));
     expect('\$${seenTmux.split(',').last}', shown('#{session_id}'));
+    // With no watcher and a daemon that can't tell what is behind the pane, the app still lists it, as itself.
+    SshExec.debugConnect = (_) async => SshExec.fake((c) async => '${box.sh(['-c', c]).stdout}');
+    addTearDown(() => SshExec.debugConnect = null);
+    final host = Host(id: 'h', name: 'mac', address: 'x', sshUser: 'me');
+    final daemon = OpenRigClient(host,
+        httpClient: MockClient((_) async => http.Response(
+            '[{"id":"d","status":"active","tmuxSession":"$name","activeCommand":"tmux","runtimeHint":"unknown","cwd":"/"}]', 200)));
+    final listedAgents = await loadLooseAgents(host, daemon, const [], onJobs: (_) {});
+    final agent = listedAgents.single;
+    expect((agent.name, agent.runtime, agent.cwd, agent.tmuxPane), (name, 'claude-code', '${box.home}/Documents/app', shown('#{pane_id}')));
     h.t(['send-keys', '-t', '=$name:', 'hello', 'Enter']);
     await h.until(() => h.screen(name).contains('got hello'), 'keys reach the run');
 

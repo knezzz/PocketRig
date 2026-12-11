@@ -170,6 +170,19 @@ void main() {
     }
   });
 
+  testWidgets('on a phone a failure gets its own full-width lines under Last run', (tester) async {
+    final store = await installFakes();
+    const why = 'Failed: macOS needs your OK for ~/Documents/app. Press Run now while at that Mac and click Allow.';
+    for (final size in const [Size(320, 1600), Size(1000, 1400)]) {
+      await show(tester, section(store.hosts.first), size: size, listed: 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
+          '${entry('x', 'In documents', folder: '/Users/me/Documents/app', last: why)}pr-done\n');
+      final label = tester.getTopLeft(find.text('Last run')), value = tester.getTopLeft(find.textContaining('needs your OK'));
+      expect(value.dx == label.dx, size.width < 600, reason: '$size');
+      expect(value.dy > label.dy, size.width < 600, reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('Cancel and Add stay on screen under the fields, and a narrow phone keeps the week on one line', (tester) async {
     final store = await installFakes();
     final host = store.hosts.first;

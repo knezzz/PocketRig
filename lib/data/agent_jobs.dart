@@ -97,7 +97,9 @@ class AgentJob {
 
   /// Every tmux session's processes: `@@jobs<TAB>session` and then that
   /// session's [script] output. Needs a login shell for Homebrew's tmux.
+  /// First, an `@@run:` line for each pane that mirrors a scheduled helper run (`parseRunMirrors`).
   static const allSessionsScript =
+      'tmux -u list-panes -a -F "#{?@pocketrig_agent,@@run:#{session_name}:#{pane_id}:#{@pocketrig_agent}:#{@pocketrig_cwd},}" 2>/dev/null | grep "^@@run:"; '
       // ':' separates name and folder: tmux session names can't hold one, and with no UTF-8 locale tmux turns a tab into '_'.
       'tmux -u list-sessions -F "#{session_name}:#{session_path}" 2>/dev/null | while IFS=: read -r s p; do printf \'@@jobs\\t%s:%s\\n\' "\$s" "\$p"; '
       '( set -- "\$s"\n$_script\n); done; true';

@@ -59,7 +59,7 @@ fi
 
 now=$(date +%Y-%m-%dT%H:%M)
 record() { printf '%s %s\n' "$now" "$1" >"$DIR/$id.last.tmp" && mv -f "$DIR/$id.last.tmp" "$DIR/$id.last"; }
-# Keeps the normal tmux server up for a helper run (see the handover below).
+# The session the job opens for a helper run, which becomes its mirror (see the handover below).
 hold="pocketrig-hold-$id"
 drop_hold() { [ -z "${POCKETRIG_HELPER:-}" ] || tmux kill-session -t "=$hold" 2>/dev/null; }
 stop() { record "$1"; drop_hold; exit 0; }
@@ -72,9 +72,13 @@ case "$folder/" in "$HOME"/Documents/*|"$HOME"/Desktop/*|"$HOME"/Downloads/*) gu
 helper="$HOME/Library/Application Support/PocketRig/Pocket Rig Scheduler.app"
 if [ -n "$guarded" ] && [ -z "${POCKETRIG_HELPER:-}" ] && [ -d "$helper" ]; then
   # The helper must never be what starts the normal tmux server: everything
-  # opened in it afterwards would count as the helper's too.
-  tmux list-sessions >/dev/null 2>&1 || tmux new-session -d -s "$hold" sleep 300 2>/dev/null
-  open -n -g "$helper" --args "$id" || stop 'Failed: the scheduler helper did not open; save the schedule again'
+  # opened in it afterwards would count as the helper's too. A server that is up
+  # now can be empty and gone a moment later, so the job, which is not the
+  # helper, always opens the session the helper will turn into the mirror.
+  tmux kill-session -t "=$hold" 2>/dev/null
+  tmux -u new-session -d -s "$hold" -x 120 -y 40 sleep 600 || stop 'Failed: tmux could not start'
+  open -n -g "$helper" --args "$id" ||
+    { tmux kill-session -t "=$hold" 2>/dev/null; stop 'Failed: the scheduler helper did not open; save the schedule again'; }
   exit 0
 fi
 
@@ -251,10 +255,16 @@ fi
 # gets a server of its own, started from here, and a mirror session in the normal
 # one under the usual name.
 sock="$DIR/$id.${name##*-}.sock"
-pane=$(tmux -u new-session -d -s "$name" -x 120 -y 40 -P -F '#{pane_id}' /bin/sh "$SELF" --mirror "$id" "$sock") ||
-  stop 'Failed: tmux could not start'
-drop_hold
-seen=$(tmux display-message -p -t "$pane" '#{socket_path},#{pid},0')
+# The job's session becomes the mirror: nothing here opens a session in the normal
+# server, so if that one is gone there is no run.
+pane=$(tmux list-panes -s -t "=$hold" -F '#{pane_id}' 2>/dev/null | head -n 1)
+[ -n "$pane" ] && tmux rename-session -t "=$hold" "$name" 2>/dev/null ||
+  stop 'Failed: the tmux session for this run closed while it started. Press Run now.'
+tmux respawn-pane -k -t "$pane" /bin/sh "$SELF" --mirror "$id" "$sock" ||
+  { tmux kill-session -t "=$name" 2>/dev/null; stop 'Failed: tmux could not start'; }
+# As tmux writes TMUX: socket, server, session number (without its "$").
+seen=$(tmux display-message -p -t "$pane" '#{socket_path},#{pid},#{session_id}')
+seen="${seen%,*},${seen##*,?}"
 tmux -u -S "$sock" -f /dev/null new-session -d -s run -x 120 -y 40 /bin/sh "$SELF" --exec "$id" "$seen" "$pane" \; \
   set-option -g status off \; set-option -g prefix None ||
   { tmux kill-session -t "=$name" 2>/dev/null; stop 'Failed: tmux could not start'; }

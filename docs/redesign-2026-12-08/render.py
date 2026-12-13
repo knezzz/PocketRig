@@ -7,7 +7,10 @@ here = pathlib.Path(__file__).resolve().parent
 chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 screens = ['m_needs', 'm_agent', 'm_team', 'm_new', 'p_needs', 'p_agents', 'p_agent', 'p_term', 'p_changes', 'p_team', 'p_new',
            'm_project', 'm_settings', 'p_project', 'p_settings',
-           'm_changes', 'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts', 's_status', 'm_hover', 's_git']
+           'm_changes', 'm_collapsed', 'm_accounts', 'p_collapsed', 'p_accounts', 's_status', 'm_hover', 's_git',
+           'm_questions', 'm_questions_empty', 'p_questions', 'p_questions_details', 'p_questions_chat',
+           'm_board', 'm_board_card', 'p_board', 'p_board_empty']
+screens = sys.argv[1:] or screens  # python3 render.py m_questions p_questions: only those
 
 
 def lum(c):

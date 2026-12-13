@@ -96,6 +96,29 @@ h1{font-size:18px;font-weight:600} h2{font-size:12px;font-weight:600}
 .chat>div:not(.ask):not(.field):not(.row){max-width:80ch}
 .askb>span{max-width:80ch}
 .pb.scroll>*{flex:none}
+/* Questions tab (2026-12-13) */
+.strip{display:flex;border-bottom:1px solid var(--line);padding:0 8px;flex:none}
+.strip span{padding:10px 8px;color:var(--text2);font-weight:500;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.strip span.on{color:var(--text);box-shadow:inset 0 -2px var(--text)}
+.qa{display:flex;flex-direction:column;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+.qa:first-child{border-top:0}
+.qa .opt{display:flex;align-items:center;gap:8px;padding-left:2px}
+.qa .opt .g{flex:none}.qa .opt .sp{width:12px;flex:none}.phone .qa .opt .sp{width:14px}
+.small{font-size:11px}.phone .small{font-size:12px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);border-radius:14px 14px 0 0;display:flex;flex-direction:column}
+.handle{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 4px;flex:none}
+.scrim{position:absolute;inset:0;background:#0008}
+.dockq>*{flex:none}
+.board{display:flex;gap:12px;flex:1;min-height:0;padding:0 16px 16px}
+.col{flex:1;min-width:0;background:var(--side);border-radius:10px;display:flex;flex-direction:column;gap:8px;padding:10px 8px;overflow:hidden}
+.col>*{flex:none}.colh{display:flex;align-items:center;gap:6px;padding:2px 4px}
+.card{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.card.wt{border-color:var(--waitline)}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--line);border-radius:10px;font-size:11px;color:var(--text2);white-space:nowrap}
+.phone .tag{height:24px;font-size:12px}
+.menu{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--control);white-space:nowrap}
+.dialog{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:600px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 48px #0009}
+.pill{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--control);font-size:12px;white-space:nowrap}
 </style>
 <div id="app"></div>
 <script>
@@ -350,6 +373,89 @@ p_team:()=>`<div class="status"></div><div class="ph"><span class="back">‹</sp
 const S={s_status:()=>`<div class="row" style="filter:grayscale(1);justify-content:space-around;height:100%">${['wait','work','idle','stop','fail','gone'].map(s=>`<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><span style="zoom:2">${mark(s)}</span><span>${st[s][0]}</span></div>`).join('')}</div>`};
 S.s_git=()=>`<div style="display:flex;flex-direction:column;justify-content:center;gap:12px;height:100%;padding:0 16px"><div class="chips" style="justify-content:space-between">${Object.keys(prStates).map(s=>`<span class="row">${prChip(s)}<span class="dim">${prStates[s][2]}</span></span>`).join('')}</div>
 <div class="chips" style="justify-content:space-between">${['pass','fail','run'].map(s=>`<span class="row">${ciChip(s)}<span class="dim">${{pass:'Passed',fail:'Failed',run:'Running'}[s]}</span></span>`).join('')}<span class="row">${reviewChip('approved')}<span class="dim">Approved</span></span><span class="row">${reviewChip('changes')}<span class="dim">Changes asked</span></span></div></div>`;
+/* ---------- Questions tab (2026-12-13) ---------- */
+const tick=G('pass','gok','Chosen');
+/* the open ask: the Needs you card itself, the recommended option the one filled button */
+const qCard=big=>`<div class="ask">
+<div class="askh row">${ai()}<span class="grow"><b>lead has a question</b><br><span class="dim">Release 2.4</span></span><span class="tw">12 min</span></div>
+<div class="askb"><span>The refund fix needs one more day. Ship 2.4 today without it?</span>
+<div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><span class="btn pri">Ship now, fix it in 2.4.1</span><span class="btn">Wait for the fix</span></div>
+<span class="dim small">Recommended by lead: Ship now, fix it in 2.4.1</span>
+<div class="field">Or type your own answer</div></div></div>`;
+/* one past ask, folded: summary over its answer; the age and the status icon hug the right */
+const qRow=(title,ans,age,s,lbl)=>`<div class="qa"><div class="row"><b class="grow cut">${title}</b><span class="dim small">${age}</span>${mark(s,lbl)}</div><span class="dim cut">${ans}</span></div>`;
+const opt=(label,o={})=>`<div class="opt">${o.chosen?tick:'<span class="sp"></span>'}<span class="grow ${o.chosen?'':'dim'}" ${o.chosen?'style="font-weight:600"':''}>${label}</span>${o.rec?'<span class="dim small">Recommended</span>':''}</div>`;
+const qOpen=`<div class="qa" style="background:var(--side)"><div class="row"><b class="grow cut">Which card for the staging tests?</b><span class="dim small">3 h</span>${mark('done','Answered')}</div>
+<span>Staging rejects the test card. Use the sandbox key, or skip the payment tests?</span>
+${opt('Use the sandbox key',{chosen:1,rec:1})}${opt('Skip the payment tests')}
+<span class="dim small">Answered by you, Dec 13 at 19:02, 17 min after it asked</span></div>`;
+const qHistory=`<div class="list">${qOpen}
+${qRow('Name for the retry setting','You replied: “maxRetries, default 3”','1 d','done','Answered')}
+${qRow('Merge #41 without a second review?','Withdrawn by lead before an answer','1 d','stop','Withdrawn')}
+${qRow('Run the migration on staging?','You chose Yes, run it now','2 d','done','Answered')}
+${qRow('Split the checkout page?','2 questions. You chose Split it, Keep the old URL','2 d','done','Answered')}
+${qRow('Which logger for the worker?','Closed. No answer recorded on this computer','2 d','stop','Closed')}</div>`;
+const qBody=big=>`<h2>Waiting for you</h2>${qCard(big)}<h2 style="margin-top:4px">Answered and closed, 24</h2>${qHistory}<span class="link">Show older</span>`;
+const dockTabs=on=>`<div class="strip"><span class="${on==='Info'?'on':''}">Info</span><span class="${on==='Q'?'on':''}">${mark('wait','1 waiting for you')}Questions 25</span><span>Files 3</span><span>Images 0</span></div>`;
+const waitLine=`<div class="row" style="background:var(--waitfill);border-bottom:1px solid var(--waitline);padding:8px 16px;flex:none">${mark('wait','Waiting for you')}<span class="grow tw">1 question waiting for you</span><span class="link">Answer</span></div>`;
+const qMac=body=>side('lead')+`<div class="main"><div class="top">
+<div class="grow"><div class="row">${ai()}<h2>lead</h2>${mark('wait')}</div><div class="dim">Checkout team, shop-web on studio-mac</div></div>
+${gitChips({noPr:1})}<span class="seg"><span class="on">Chat</span><span>Terminal</span></span>${more}</div>${waitLine}
+<div style="flex:1;display:flex;min-height:0">
+<div class="grow chat" style="display:flex;flex-direction:column;padding:16px;gap:12px"><div class="grow"></div>
+<div style="align-self:flex-end;background:var(--sel);border-radius:10px;padding:9px 13px">Get 2.4 ready to ship.</div>
+<div>Everything is in except the refund fix, which needs one more day. I sent you a question about it.</div>
+<div class="field">Message lead</div></div>
+<div style="width:320px;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0">${dockTabs('Q')}
+<div class="scroll dockq" style="flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:8px">${body}</div></div></div></div>`;
+M.m_questions=()=>qMac(qBody(0));
+M.m_questions_empty=()=>qMac(`<div style="padding-top:8px;display:flex;flex-direction:column;gap:4px"><b>lead hasn't asked you anything yet</b><span class="dim">When it sends you a question, the question and your answer stay here.</span></div>`);
+const pillRow=`<div class="row" style="gap:6px"><span class="pill">${mark('wait','1 waiting for you')}25 questions</span><span class="pill">3 files</span></div>`;
+const qPhoneChat=`<div class="pb"><div class="grow"></div>
+<div style="align-self:flex-end;background:var(--sel);border-radius:12px;padding:9px 13px;max-width:300px">Get 2.4 ready to ship.</div>
+<div>Everything is in except the refund fix. I sent you a question about it.</div>
+${pillRow}<div class="field" style="margin-bottom:28px;padding:13px">Message lead</div></div>`;
+const pStrip=`<div class="strip" style="padding:0 8px"><span class="on" style="padding:14px 8px">${mark('wait','1 waiting for you')}Questions 25</span><span style="padding:14px 8px">Files 3</span><span style="padding:14px 8px">Images 0</span></div>`;
+P.p_questions_chat=()=>agentHead('Chat')+`<div class="row" style="background:var(--waitfill);border-top:1px solid var(--waitline);border-bottom:1px solid var(--waitline);padding:0 16px;min-height:48px;margin-bottom:8px">${mark('wait','Waiting for you')}<span class="grow tw">1 question waiting for you</span><span class="link">Answer</span></div>`+qPhoneChat;
+P.p_questions=()=>`<div class="sheet" style="top:47px"><div class="handle"></div>${pStrip}
+<div class="pb scroll" style="padding-top:12px;gap:10px">${qBody(1)}</div></div>`;
+P.p_questions_details=()=>`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>lead</h2><div class="dim" style="font-size:12px">Checkout team, shop-web</div></div></div><div class="pb" style="gap:10px">
+<div class="row" style="gap:8px"><span class="btn grow">Terminal</span><span class="btn grow">Open in Claude</span></div>
+<h2>Now</h2><div class="list">${row('Status','Waiting for you')}
+<div class="li" style="min-height:56px"><span class="grow"><b>Questions</b><br><span class="dim">25 asked, 1 waiting for you</span></span>${mark('wait','1 waiting for you')}<svg class="chev" viewBox="0 0 10 10"><path d="M3.5 2l3 3-3 3"/></svg></div>
+${row('Task','Release 2.4')}${row('Last active','2 min ago')}</div>
+<h2>Model and context</h2><div class="list">${row('Model','Opus, asks before commands')}${row('Context',`<span class="row">${bar(41,160)} 41%</span>`)}</div></div>`;
+/* ---------- Queue board (2026-12-13) ---------- */
+const tg=t=>`<span class="tag">${t}</span>`;
+/* a card: summary, who sent it to whom, then one line of current state; tags hug the left, the age the right */
+const card=(title,who,state,o={})=>`<div class="card ${o.you?'wt':''}"><div class="row" style="align-items:flex-start"><b class="grow" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${title}</b>${o.m?mark(o.m,o.ml):''}</div>
+<span class="dim small cut">${who}</span>
+<div class="row small" style="align-items:flex-start"><span class="grow ${o.you?'tw':o.bad?'tb':'dim'}">${state}</span>${o.link?`<span class="link">${o.link}</span>`:`<span class="dim">${o.age||''}</span>`}</div>
+${o.tags?`<div class="row" style="gap:4px;flex-wrap:wrap">${o.tags.map(tg).join('')}</div>`:''}</div>`;
+const colh=(name,n,extra='')=>`<div class="colh"><h2 class="grow">${name}</h2><span class="dim">${n}</span>${extra}</div>`;
+const cols={
+todo:()=>`${colh('To do',2)}${card('Refund email template','lead to builder','Not picked up',{age:'12 min',tags:['OPR.5.3']})}${card('Check the 2.4 release notes','lead to reviewer','Not picked up',{age:'40 min'})}`,
+prog:()=>`${colh('In progress',2)}${card('Refund endpoint','lead to builder','builder, for 41 min',{tags:['Urgent','OPR.5.3']})}${card('Integration tests on staging','lead to tester','tester, for 2 h',{tags:['OPR.5.2']})}`,
+wait:()=>`${colh('Waiting',3)}${card('Ship 2.4 today or wait for the fix?','lead to you','Waiting for you, 12 min',{you:1,m:'wait',ml:'Waiting for you',link:'Answer'})}${card('Release 2.4','lead','On your answer: Ship 2.4 today…',{age:'12 min',tags:['OPR.5.2']})}${card('Review the retry change','lead to reviewer','On Refund endpoint, wakes in 20 min',{age:'1 h'})}`,
+done:()=>`${colh('Done today',4)}${card('Retry payment calls on 409','lead to builder','Done',{age:'1 h',m:'done',ml:'Done'})}${card('Flaky checkout test','lead to tester','Failed: tests timed out',{age:'5 h',m:'fail',ml:'Failed',bad:1})}${card('Which card for staging?','tester to you','You chose Use the sandbox key',{age:'3 h',m:'done',ml:'Answered'})}${card('Swap the logger','lead to builder','Canceled by lead',{age:'6 h',m:'stop',ml:'Canceled'})}<span class="link" style="padding:4px">Show 212 older</span>`};
+const rigIco='<svg class="g gdim" viewBox="0 0 16 16" style="width:16px;height:16px"><circle cx="8" cy="3.5" r="2"/><circle cx="3.5" cy="12" r="2"/><circle cx="12.5" cy="12" r="2"/><path d="M8 5.5v2.5M8 8 3.5 10M8 8l4.5 2"/></svg>';
+const teamTop=`<div class="top"><div class="grow"><div class="row">${rigIco}<h2>Checkout team</h2></div><div class="dim">shop-web on studio-mac, 4 agents, running 3 h</div></div><span class="seg"><span class="on">Details</span><span>Tiles</span></span><span class="btn">+ New</span>${more}</div>
+<div class="strip" style="padding:0 16px"><span>Agents</span><span>Graph</span><span class="on">Work 7</span><span>Code</span><span>Progress</span></div>
+<div class="row" style="padding:12px 16px"><span class="seg"><span class="on">Board</span><span>Handoffs</span></span><span class="menu">Everyone ${chev(1)}</span><span class="menu">All missions ${chev(1)}</span><span class="grow"></span><span class="link">+ Add to queue</span></div>`;
+const boardMac=()=>side('')+`<div class="main">${teamTop}<div class="board"><div class="col">${cols.todo()}</div><div class="col">${cols.prog()}</div><div class="col">${cols.wait()}</div><div class="col">${cols.done()}</div></div></div>`;
+M.m_board=boardMac;
+M.m_board_card=()=>side('')+`<div class="main" style="background:var(--side)"></div><div class="dialog" style="left:calc(50% + 140px)">
+<div class="row" style="align-items:flex-start"><h1 class="grow">Review the retry change</h1><span class="btn ib" title="Close">✕</span></div>
+<div class="row" style="gap:6px;flex-wrap:wrap"><span class="tag">Waiting</span><span class="tag">OPR.99.0.5.3</span><span class="tag">Routine</span></div>
+<div class="list">${row('Owner','reviewer, not picked up yet')}${row('From','lead, 1 h ago')}${row('Waiting on','Refund endpoint (builder, in progress)',link('Show'))}${row('Wakes','reviewer in 20 min, at 23:05')}</div>
+<h2>Message</h2><div class="dim" style="max-width:80ch">When builder's refund endpoint is in, review the retry change on feat/409-retry with it. Check the backoff caps at 3 tries.</div>
+<h2>History</h2><div class="list">${row('Waiting on Refund endpoint','lead, 1 h ago')}${row('Created for reviewer','lead, 1 h ago')}</div>
+<div class="row"><span class="btn">Reassign…</span><span class="btn">Mark done…</span><span class="grow"></span><span class="btn pri">Open reviewer</span></div></div>`;
+const pCols=on=>`<div class="strip" style="padding:0 8px;overflow:hidden">${[['To do',2],['In progress',2],['Waiting',3],['Done',4]].map(([n,c])=>`<span class="${n===on?'on':''}" style="padding:14px 8px">${n==='Waiting'?mark('wait','1 waiting for you'):''}${n} ${c}</span>`).join('')}</div>`;
+const pTeam=`<div class="status"></div><div class="ph"><span class="back">‹</span><div class="grow"><h2>Checkout team</h2><div class="dim" style="font-size:12px">shop-web, running 3 h</div></div><span class="btn ib" style="border:0;background:none">⋯</span></div>`;
+const pFilters=`<div class="row" style="padding:0 16px 8px;min-height:48px"><span class="menu" style="height:40px">Everyone ${chev(1)}</span><span class="menu" style="height:40px">All missions ${chev(1)}</span><span class="grow"></span><span class="link">Add</span></div>`;
+P.p_board=()=>pTeam+pFilters+pCols('Waiting')+`<div class="pb scroll" style="padding-top:12px;gap:8px">${cols.wait().replace(/<div class="colh">.*?<\/div>/,'')}<span class="dim small" style="text-align:center">Swipe for Done, or back for In progress</span></div>`;
+P.p_board_empty=()=>pTeam+pFilters+pCols('In progress').replace(/In progress 2/,'In progress 0')+`<div class="pb" style="padding-top:16px;gap:4px"><b>No one is working on a task</b><span class="dim">Tasks move here when an agent picks one up. 2 are in To do.</span></div>`;
 const app=document.getElementById('app'),mac=screen in M,strip=screen in S;
 app.className=mac?'mac':strip?'':'phone';if(strip)app.style.cssText='width:640px;height:100px';app.innerHTML=(mac?M:strip?S:P)[screen]();
 /* for render.py: every text run's box, so contrast is sampled from the rendered pixels */

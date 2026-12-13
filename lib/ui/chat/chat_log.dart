@@ -409,7 +409,8 @@ extension _ChatLog on _ChatPageState {
   Future<void> _pollSeat() async {
     if (widget.loose != null) return _pollLoose();
     final api = AppScope.clientOf(context);
-    if (api == null || _seat.rigId.isEmpty) return;
+    // Nothing to ask, or no answer: the seat is as current as it will get, so the actions don't wait the full 6 s for it.
+    if (api == null || _seat.rigId.isEmpty) return _set(() => _seatKnown = true);
     try {
       final polled = await pollSeat(api, _seat);
       if (!mounted) return;
@@ -421,7 +422,9 @@ extension _ChatLog on _ChatPageState {
         _seat = fresh;
         _rigSeats = agents;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) _set(() => _seatKnown = true);
+    }
   }
 
   /// The folder's git status and the processes the agent started.

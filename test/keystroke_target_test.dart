@@ -132,6 +132,55 @@ void main() {
         reason: 'a look-alike option line in the command text, above the menu');
   });
 
+  test('Allow & Auto\'s whole script, run in a shell: the session, pane and prompt checks gate the key and the SENT', () async {
+    final dir = await Directory.systemTemp.createTemp('tmuxguard');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\n[ "\$1" = -u ] && shift\ncase "\$1" in\n'
+        '  has-session) [ -z "\$GONE" ] || { echo "can\'t find session: dev"; exit 1; };;\n'
+        '  ls) echo dev2;;\n'
+        '  display-message) echo "\$OWNER";;\n'
+        '  capture-pane) cat "\$SCREEN";;\n'
+        '  send-keys) echo "\$@" >> "\$KEYS";;\n'
+        'esac\n');
+    // The script runs through the login shell (runLogin): a stand-in that reads no profile, so PATH keeps the stub tmux first
+    // and nothing can reach a real tmux server.
+    File('${dir.path}/shell').writeAsStringSync('#!/bin/sh\nexec /bin/sh -c "\$2"\n');
+    Process.runSync('chmod', ['+x', '${dir.path}/tmux', '${dir.path}/shell']);
+    final keys = File('${dir.path}/keys');
+    Future<(String, String)> run(String screen, {bool gone = false, String owner = 'dev'}) async {
+      if (keys.existsSync()) keys.deleteSync();
+      var out = '';
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            final r = await Process.run('/bin/sh', ['-c', cmd], includeParentEnvironment: false, environment: {
+              'PATH': '${dir.path}:/usr/bin:/bin',
+              'SHELL': '${dir.path}/shell',
+              'HOME': dir.path,
+              'SCREEN': 'test/fixtures/panes/$screen.txt',
+              'KEYS': keys.path,
+              'OWNER': owner,
+              if (gone) 'GONE': '1',
+              'LC_ALL': 'C',
+            });
+            return out = '${r.stdout}';
+          });
+      try {
+        await answerSeat(host, agent().toSeat(), SeatAnswer.allowAuto);
+      } catch (_) {}
+      return (out, keys.existsSync() ? keys.readAsStringSync().trim() : '');
+    }
+
+    final (ok, okKeys) = await run('permission_bash');
+    expect((ok.contains('POCKETRIG_SENT'), okKeys), (true, 'send-keys -t %3 3'), reason: 'the real menu: its auto option: $ok');
+    for (final (name, ran) in [
+      ('no prompt on screen', () => run('idle')),
+      ('the session is gone', () => run('permission_bash', gone: true)),
+      ('the pane is now another session\'s', () => run('permission_bash', owner: 'other')),
+    ]) {
+      final (out, sent) = await ran();
+      expect((out.contains('POCKETRIG_SENT'), sent), (false, ''), reason: '$name: $out');
+    }
+  });
+
   test('a gone session is an error, not an "Allowed once"', () async {
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => "can't find session: dev\n(sessions here: dev2 )");
     await expectLater(answerLooseAgent(host, agent(), allow: true), throwsA(predicate((e) => '$e'.contains('No tmux session dev'))));

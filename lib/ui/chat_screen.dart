@@ -318,7 +318,8 @@ class _ChatPageState extends State<ChatPage> {
     if (_msg.text.isEmpty) _msg.text = drafts.of(_outKey);
     _draftKey = _outKey;
     _msg.addListener(_keepDraft);
-    _life = AppLifecycleListener(onHide: () => _awaySince ??= DateTime.now(), onShow: _backInApp);
+    // Only a started page is away: a neighbour never shown must still settle (and get its 6 s fallback) when it first starts.
+    _life = AppLifecycleListener(onHide: () => _started ? _awaySince ??= DateTime.now() : null, onShow: _backInApp);
     if (widget.active) _start();
   }
 

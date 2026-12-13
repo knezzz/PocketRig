@@ -115,8 +115,8 @@ void main() {
     await cache.close();
   });
 
-  /// Opens the lead's chat (the list still says it waits on Bash) with the daemon saying [needs].
-  Future<List<String>> open(WidgetTester tester, {required int needs, required List<String> newer}) async {
+  /// The app's fakes: the cache, the gated log and the slow daemon saying [needs].
+  Future<dynamic> fakes({required int needs, required List<String> newer}) async {
     _needs = needs;
     final store = await installFakes();
     cache = _Cache(CachedChat(_log, 4096, false, _cached));
@@ -149,6 +149,12 @@ void main() {
             return http.Response(jsonEncode(edit(jsonDecode(res.body))), 200);
           }));
     };
+    return store;
+  }
+
+  /// Opens the lead's chat (the list still says it waits on Bash) with the daemon saying [needs].
+  Future<List<String>> open(WidgetTester tester, {required int needs, required List<String> newer}) async {
+    final store = await fakes(needs: needs, newer: newer);
     await tester.pumpWidget(MaterialApp(
         home: phone(store, ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true))));
     return settle(tester);
@@ -219,6 +225,33 @@ void main() {
     expect(before, isNotEmpty);
     final seen = await awayAndBack(tester, () => _Tail.newer = const []);
     expect(seen, [before], reason: 'the same buttons the whole time: $seen');
+    await close(tester);
+  });
+
+  testWidgets('a pager neighbour first shown just after a return to the app still shows a real ask within 6 s, its log stuck',
+      (tester) async {
+    final store = await fakes(needs: 1, newer: const []);
+    var active = false;
+    late StateSetter flip;
+    await tester.pumpWidget(MaterialApp(
+        home: phone(
+            store,
+            Scaffold(
+                body: StatefulBuilder(builder: (_, set) {
+              flip = set;
+              return ChatPage(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), embedded: true, active: active);
+            })))));
+    await awayAndBack(tester, () {}); // never started while the app was away and back; the log never opens (gate stays shut)
+    _Tail.gate = Completer<void>();
+    flip(() => active = true);
+    final seen = <String>[];
+    for (var i = 0; i < 80; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 100));
+      seen.add(_sig(tester));
+    }
+    expect(seen.last, isNotEmpty, reason: 'the 6 s fallback shows the ask though the log never caught up');
+    expect(seen.indexWhere((s) => s.isNotEmpty), lessThanOrEqualTo(62), reason: 'within about 6 s of becoming active');
     await close(tester);
   });
 }

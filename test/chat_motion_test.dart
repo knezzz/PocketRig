@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/chat/session_log.dart';
 import 'package:pocket_rig/chat/transcript.dart';
 import 'package:pocket_rig/models.dart';
@@ -62,6 +65,30 @@ Seat _seat({bool needs = false, String? activity}) => Seat(
 Future<void> _open(WidgetTester tester, Seat seat) async {
   final store = await installFakes();
   SessionLogTail.factory = _ReplayTail.new;
+  // The daemon says what [seat] says: the chat polls it as it opens.
+  OpenRigClient.factory = (h) {
+    final inner = fakeDaemon(h);
+    return OpenRigClient(h,
+        eventSource: ({rigId, replay, lastEventId}) => const Stream.empty(),
+        httpClient: MockClient((req) async {
+          final res = await inner.get(req.url);
+          if (!req.url.path.endsWith('/nodes')) return res;
+          Object? edit(Object? j) => switch (j) {
+                List() => [for (final e in j) edit(e)],
+                Map() when j['logicalId'] == 'lead' => {
+                    ...j,
+                    'lifecycleState': seat.needsInput ? 'attention_required' : 'running',
+                    'activityState': {
+                      'activity': seat.activity ?? 'idle-at-prompt',
+                      'needsInput': {'count': seat.needsInput ? 1 : 0, 'reason': null}
+                    },
+                  },
+                Map() => {for (final e in j.entries) e.key: edit(e.value)},
+                _ => j,
+              };
+          return http.Response(jsonEncode(edit(jsonDecode(res.body))), 200);
+        }));
+  };
   await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: seat, asChat: true))));
   for (var i = 0; i < 20; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -97,6 +124,10 @@ void main() {
       for (var i = 0; i < 40; i++) _line('u$i', 'user', 'Message $i, long enough to take up a line or two of the chat'),
       _call('a1', 't1', 'AskUserQuestion', _question),
     ];
+    // A phone's screen, with the rig's seat tabs under the header (they show once the seat poll answers).
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await _open(tester, _seat(needs: true));
     // Inside the chat list's viewport, not merely built off screen.
     for (final t in ['Which word should the app use?', 'kukica']) {

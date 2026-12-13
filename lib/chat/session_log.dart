@@ -60,7 +60,10 @@ class SessionLogTail {
 
   /// Emits a status line (for fakes that don't connect).
   @protected
-  void reportStatus(String s) => _status.add(s);
+  void reportStatus(String s) {
+    if (s == 'live') _live = true;
+    _status.add(s);
+  }
 
   final Host host;
   final String path;
@@ -85,6 +88,13 @@ class SessionLogTail {
 
   int _offset = -1;
   bool _resuming = false;
+
+  /// Where the log ended when the read began (null: not measured, as in a fake).
+  int? _end;
+  bool _live = false;
+
+  /// The read has reached the end the log had when it opened: what the chat shows is current.
+  bool get caughtUp => _live && committedOffset >= (_end ?? 0);
   Isolate? _worker;
   ReceivePort? _port;
 
@@ -139,7 +149,8 @@ class SessionLogTail {
     switch (m) {
       case Uint8List bytes:
         _onBytes(bytes);
-      case (int from, bool restarted):
+      case (int from, bool restarted, int? end):
+        _end = end ?? from;
         if (restarted) {
           if (_resuming) onRewound?.call();
           _offset = from;
@@ -150,7 +161,7 @@ class SessionLogTail {
       case true:
         _finishOpening();
         _failures = 0;
-        _status.add('live');
+        reportStatus('live');
       case String error:
         _finishOpening(error);
         _status.add(error);
@@ -225,7 +236,7 @@ class SessionLogTail {
 }
 
 /// The SSH side of [SessionLogTail]. Sends where the read starts as `(offset,
-/// restarted)`, `true` once it's streaming, then the bytes; a String on failure.
+/// restarted, end)` (end: the log's size then, if measured), `true` once it's streaming, then the bytes; a String on failure.
 /// Exiting tells the tail to reconnect. Hosts reach here already pinned, since
 /// the chat found the log over SSH first, and a pin here wouldn't be saved.
 Future<void> _tailWorker((SendPort, Host, String, int, bool, int) args) async {
@@ -243,7 +254,7 @@ Future<void> _tailWorker((SendPort, Host, String, int, bool, int) args) async {
         final size = measured ?? 0;
         offset = size > historyBytes ? size - historyBytes : 0;
       }
-      out.send((offset, restarted));
+      out.send((offset, restarted, measured));
     }
     // tail -F never reads stdin and has no tty to hang up, so a dropped channel left it running
     // forever on a quiet log. sshd closes stdin when the channel goes: kill tail then.
@@ -268,7 +279,7 @@ Future<void> _tailLocal(SendPort out, String path, int offset, bool resuming, in
         final size = measured ?? 0;
         offset = size > historyBytes ? size - historyBytes : 0;
       }
-      out.send((offset, restarted));
+      out.send((offset, restarted, measured));
     }
     out.send(true);
     while (true) {

@@ -243,6 +243,7 @@ extension _ChatLog on _ChatPageState {
       if (changed) _repaintSoon();
     }
     _draining = false;
+    if (mounted && !_actionsReady && _logKnown) _set(() {}); // the read reached the log's end: the actions can show
   }
 
   /// Once the read has passed the seed, shows it in place of the seed. Not while a finger or fling is moving the page.
@@ -390,9 +391,11 @@ extension _ChatLog on _ChatPageState {
       final h = hooks
           .where((h) => h.id == agent.id || (h.claudeSessionId != null && h.claudeSessionId == agent.claudeSessionId))
           .firstOrNull;
-      if (!mounted || h == null) return;
+      if (!mounted) return;
+      if (h == null) return _set(() => _seatKnown = true);
       final fresh = agent.mergeHook(h)..label = agent.label;
       _set(() {
+        _seatKnown = true;
         _seat = fresh.toSeat();
         if (_waitingCall()?.name != 'AskUserQuestion') _settleDecision(_seat);
         if (!_seat.needsInput && _waitingCall()?.name != 'AskUserQuestion') _decision = null;
@@ -409,9 +412,11 @@ extension _ChatLog on _ChatPageState {
     if (api == null || _seat.rigId.isEmpty) return;
     try {
       final polled = await pollSeat(api, _seat);
-      if (!mounted || polled == null) return;
+      if (!mounted) return;
+      if (polled == null) return _set(() => _seatKnown = true);
       final (fresh, agents) = polled;
       _set(() {
+        _seatKnown = true;
         _settleDecision(fresh);
         _seat = fresh;
         _rigSeats = agents;

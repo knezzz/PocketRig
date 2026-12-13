@@ -29,12 +29,13 @@ void main() {
       }
       expect(find.byType(AgentHeader), findsOneWidget, reason: '${screen.runtimeType}');
       final header = find.byType(AgentHeader);
-      expect(find.descendant(of: header, matching: find.text('lead')), findsOneWidget);
+      // The name row comes first; the rig's seat tabs under it repeat the name once the seat poll answers.
+      expect(find.descendant(of: header, matching: find.text('lead')), findsWidgets);
       expect(find.descendant(of: header, matching: find.byType(StatusIcon)), findsOneWidget, reason: 'the runtime logo');
       expect(find.descendant(of: header, matching: find.byTooltip('Claude Code')), findsOneWidget);
       final mark = find.descendant(of: header, matching: find.byType(StatusShape)).first; // the name row comes first
       expect(tester.widget<StatusShape>(mark).status, Status.of(seat.state));
-      expect(tester.getCenter(mark).dx, greaterThan(tester.getTopRight(find.descendant(of: header, matching: find.text('lead'))).dx), reason: 'after the name');
+      expect(tester.getCenter(mark).dx, greaterThan(tester.getTopRight(find.descendant(of: header, matching: find.text('lead')).first).dx), reason: 'after the name');
       // One button: the other view's name.
       expect(find.descendant(of: header, matching: find.widgetWithText(OutlinedButton, screen is ChatScreen ? 'Terminal' : 'Chat')), findsOneWidget);
       if (seat.contextUsedPercent != null) {
@@ -84,7 +85,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     final header = find.byType(AgentHeader);
-    final name = tester.getCenter(find.descendant(of: header, matching: find.text('lead')));
+    final name = tester.getCenter(find.descendant(of: header, matching: find.text('lead')).first); // the seat tabs repeat it
     final terminal = tester.getCenter(find.descendant(of: header, matching: find.text('Switch to terminal')));
     expect((name.dy - terminal.dy).abs(), lessThan(6), reason: 'one row, not stacked lines');
     await tester.pumpWidget(const SizedBox());

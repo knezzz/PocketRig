@@ -335,6 +335,9 @@ class _ChatPageState extends State<ChatPage> {
         _open();
       }
       _loadGit();
+      _pollSeat(); // the list's copy may be minutes old
+      // shortcut: a log or daemon that never answers shows the actions on what is known after 6 s; a 25 MB seeded read may still change them then.
+      _actionsWait ??= Timer(const Duration(seconds: 6), () => mounted ? setState(() => _waitedLong = true) : null);
       _seatPoll = Timer.periodic(seatPollEvery, (_) => _pollSeat());
       _panePoll = Timer.periodic(panePreviewEvery, (_) => _pollPane());
       _gitPoll = Timer.periodic(const Duration(seconds: 30), (_) => _loadGit());
@@ -380,6 +383,7 @@ class _ChatPageState extends State<ChatPage> {
     }
     _saveNow();
     _swapCheck?.cancel();
+    _actionsWait?.cancel();
     _scroll.dispose();
     _reconnect?.cancel();
     _tail?.close();
@@ -523,16 +527,38 @@ class _ChatPageState extends State<ChatPage> {
   /// The very light mint of finished subagents.
   static Color _doneMint(Tokens k) => Color.lerp(k.added, k.muted, 0.45)!;
 
+  /// The daemon's permission mode for the seat, once asked (the seat didn't say).
   String? _mode;
+  bool _modeAsked = false, _modeKnown = false;
 
   Future<void> _loadMode() async {
-    final api = AppScope.clientOf(context);
-    if (api == null) return;
+    String? m;
     try {
-      final m = await api.permissionMode(_seat);
-      if (mounted) setState(() => _mode = m);
+      m = await AppScope.clientOf(context)?.permissionMode(_seat);
     } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _mode = m;
+      _modeKnown = true;
+    });
   }
+
+  /// The seat as the daemon has it since the page opened, not as the list had it.
+  bool _seatKnown = false;
+
+  /// The actions above the message field wait until the log, the seat and the mode are current: after time away the
+  /// cache and the list still show an ask that may have been answered, and the buttons would change as they catch up.
+  bool _actionsReady = false;
+  bool _waitedLong = false;
+  Timer? _actionsWait;
+
+  bool get _logKnown => _tail?.caughtUp == true && _inbox.isEmpty && !_draining && _seedOffset == null;
+
+  bool _actionsKnown() => _actionsReady = _actionsReady ||
+      _waitedLong ||
+      ((_seatKnown || (_loose && widget.loose == null)) &&
+          (_loose || _seat.permissionMode != null || _modeKnown) &&
+          (_logKnown || _starting || _error != null));
 
   /// [child] for [item], easing in when the item just happened: history and
   /// a cached chat are simply there.
@@ -646,20 +672,21 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final git = _git;
-    if (widget.active && _mode == null && _seat.permissionMode == null && !_loose) {
-      _mode = '';
+    if (widget.active && !_modeAsked && _seat.permissionMode == null && !_loose) {
+      _modeAsked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _loadMode() : null);
     }
-    final modeLabel = PermissionMode.fromWire(_mode?.isEmpty ?? true ? _seat.permissionMode : _mode)?.label;
+    final modeLabel = PermissionMode.fromWire(_mode ?? _seat.permissionMode)?.label;
+    final ready = _actionsKnown();
     // The asking call is logged before the prompt shows: the newest one without a result.
     final asking = _waitingCall();
     final questions = AskQuestion.from(asking);
     // A logged question with no answer is waiting on the person, whatever the
     // seat's (possibly lagging) state says; it needs tmux to be answered.
-    final askingNow = questions != null && _seat.sessionName != null && _seat.state != SeatState.stopped;
+    final askingNow = ready && questions != null && _seat.sessionName != null && _seat.state != SeatState.stopped;
     final working = _seat.state == SeatState.working && !askingNow && _decision == null;
     // A permission (not a question) has its card above the message field.
-    final permission = _seat.needsInput && _decision == null && questions == null && !_subagent;
+    final permission = ready && _seat.needsInput && _decision == null && questions == null && !_subagent;
     final rows = <Widget>[
       if (_tail?.truncated ?? _cached?.truncated ?? false) const NoteLine('Earlier messages not loaded'),
       ..._rows(),
@@ -670,7 +697,7 @@ class _ChatPageState extends State<ChatPage> {
           animate: true,
           child: Unsent(m, onRetry: () => _retry(m), onDelete: () => outbox.remove(_outKey, m)),
         ),
-      if ((_seat.needsInput || askingNow) && _decision == null && questions != null)
+      if (ready && (_seat.needsInput || askingNow) && _decision == null && questions != null)
         QuestionCard(
           key: ValueKey('q${asking!.id}'),
           seatName: _seat.logicalId,
@@ -686,7 +713,7 @@ class _ChatPageState extends State<ChatPage> {
           onDecline: () => _answer(SeatAnswer.decline, 'Denied — ${_seat.logicalId} is waiting for instructions'),
         ),
       // With no request card on screen (a subagent's page), say it is waiting.
-      if ((_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)
+      if (ready && (_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)
         Padding(
           key: const ValueKey('waiting'),
           padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 8),

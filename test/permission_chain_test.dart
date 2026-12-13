@@ -69,6 +69,8 @@ void main() {
       }
     ];
     var reason = firstReason ?? 'Bash: npm run test:integration';
+    // When the daemon first saw the ask on screen: a new ask is seen anew, even with the same words.
+    var seenAt = seatFromFixture('r-conveyor', 'lead').waitingSince!.toUtc();
     OpenRigClient.factory = (h) {
       final inner = fakeDaemon(h);
       return OpenRigClient(h,
@@ -80,6 +82,7 @@ void main() {
                   List() => [for (final e in j) edit(e)],
                   Map() when j['logicalId'] == 'lead' => {
                       ...j,
+                      'needsInputEvidence': {'rung': 'needs-input-chrome', 'observedAt': seenAt.toIso8601String()},
                       'activityState': {
                         ...(j['activityState'] as Map),
                         'needsInput': {'count': 1, 'reason': reason}
@@ -108,6 +111,7 @@ void main() {
       // The log says the first call is done; the next poll is still a second away.
       await tester.pump(const Duration(milliseconds: 300)); // the keys are down
       reason = nextReason!;
+      seenAt = DateTime.now().toUtc();
       _Tail.last!.finish('t6');
       await tester.pump(const Duration(milliseconds: 300));
       return;
@@ -123,6 +127,7 @@ void main() {
     // The agent asks the next permission.
     if (nextReason != null) {
       reason = nextReason;
+      seenAt = DateTime.now().toUtc();
     } else {
       // Same words: only time tells (DateTime.now isn't faked by pump). Let the keys finish first.
       for (var i = 0; i < 90; i++) {

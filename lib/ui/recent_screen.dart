@@ -116,13 +116,24 @@ class _RecentScreenState extends State<RecentScreen> {
     }
   }
 
+  /// The asks with questions each host's last Core read was for, by host id: the feed listing others reads again.
+  final Map<String, String> _coreFor = {};
+
   Future<void> _loadCore() => Future.wait([
         for (final f in _feeds)
-          loadCoreAsks(AppScope.read(context), f.host).then((r) {
-            f.setCoreAsks(r.$2.length);
+          loadCoreAsks(AppScope.read(context), f.host, requests: [...(_coreFor[f.host.id] = _questionIds(f).join(' ')).split(' ').where((s) => s.isNotEmpty)]).then((r) {
+            // An ask the feed lists already counts in its needs-you items: only the others add to the count.
+            final counted = _questionIds(f).toSet();
+            f.setCoreAsks(r.$2.where((a) => !counted.contains(a.requestId)).length);
             if (mounted) setState(() => _core[f.host.id] = r);
           }),
       ]);
+
+  /// The request ids of [f]'s counted asks that carry questions: they are answered as structured questions.
+  static Iterable<String> _questionIds(HostFeed f) => [
+        for (final item in f.needsYouItems)
+          if (item.action case final i? when i.humanQuestions.isNotEmpty && i.requestId != null) i.requestId!
+      ];
 
   Future<void> _loadHandoffs() => Future.wait([
         for (final f in _feeds)
@@ -198,6 +209,8 @@ class _RecentScreenState extends State<RecentScreen> {
           for (final f in feeds) {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
+                // An ask with questions is shown below, as a structured question that can be answered.
+                if (i.humanQuestions.isNotEmpty && i.requestId != null) continue;
                 final base = 'attention|${f.host.id}|${i.hashCode}';
                 final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
                 entries.add((n == 0 ? base : '$base#$n', () => _attentionCard(f, i)));
@@ -216,8 +229,20 @@ class _RecentScreenState extends State<RecentScreen> {
 
           // Structured questions follow the permission cards; a host that can't show them says why in one line.
           for (final f in feeds) {
+            // The feed lists asks the last Core read wasn't for (it loaded after, or new ones came): read them now.
+            if (_coreFor[f.host.id] case final was? when was != _questionIds(f).join(' ')) {
+              _coreFor[f.host.id] = _questionIds(f).join(' ');
+              WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _loadCore() : null);
+            }
             final app = _core[f.host.id]?.$1;
-            final listed = _core[f.host.id]?.$2 ?? const <CoreAsk>[];
+            final read = _core[f.host.id]?.$2 ?? const <CoreAsk>[];
+            // Every counted ask with questions has a card: from the feed, read-only, until the Core app has read it.
+            final listed = [
+              ...read,
+              for (final item in f.needsYouItems)
+                if (item.action case final i? when i.requestId != null && !read.any((a) => a.requestId == i.requestId))
+                  if (CoreAsk.fromAttention(i) case final a?) a,
+            ];
             final shown = [...listed, for (final t in _tracked.entries) if (t.key.startsWith('${f.host.id}|') && !listed.any((a) => t.key == '${f.host.id}|${a.requestId}')) t.value];
             for (final a in shown) {
               if (!_askOrder.contains('${f.host.id}|${a.requestId}')) _askOrder.add('${f.host.id}|${a.requestId}');

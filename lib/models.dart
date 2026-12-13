@@ -1053,9 +1053,23 @@ class AttentionItem {
     this.asker,
     this.projectRoot,
     this.answerVerb,
+    this.humanQuestions = const [],
+    this.humanAnswers = const {},
+    this.revision,
   });
 
   final String id;
+
+  /// An ask with questions (the daemon's `humanQuestions`, as it sent them): answered as a structured question, not by opening
+  /// the asker (its conversation doesn't hold them).
+  final List<Object?> humanQuestions;
+  final Map<String, Object?> humanAnswers;
+
+  /// The daemon's `revision` (its decisionRevision), sent back with an answer.
+  final String? revision;
+
+  /// The queue item it is (`queue:<qitemId>`): the request a structured answer goes to. Null for other items.
+  String? get requestId => id.startsWith('queue:') ? id.substring(6) : null;
 
   /// action | update
   final String kind;
@@ -1080,6 +1094,9 @@ class AttentionItem {
       asker: _s(j['asker']),
       projectRoot: project is Map ? _s(project['root']) : null,
       answerVerb: answer is Map ? _s(answer['verb']) : null,
+      humanQuestions: j['humanQuestions'] is List ? j['humanQuestions'] as List<Object?> : const [],
+      humanAnswers: j['humanAnswers'] is Map ? (j['humanAnswers'] as Map).cast<String, Object?>() : const {},
+      revision: _s(j['revision']),
     );
   }
 }

@@ -1,3 +1,5 @@
+import '../models.dart' show AttentionItem;
+
 /// One structured question an agent put to the person (OpenRig's Core app job, `GET /api/apps/v1/needs-me`).
 class CoreAsk {
   CoreAsk({
@@ -53,6 +55,19 @@ class CoreAsk {
 
   /// The seat's name without the rig: `lead`.
   String get who => asker.split('@').first;
+
+  /// [i]'s questions from the attention feed alone, read-only (no answer forms): what the Inbox shows while the Core app
+  /// can't read the request itself (no person registered, no credential, an older daemon). Null when it has no questions.
+  static CoreAsk? fromAttention(AttentionItem i) => i.requestId == null || i.humanQuestions.isEmpty
+      ? null
+      : fromJson({
+          'requestId': i.requestId,
+          'asker': i.asker ?? '',
+          'body': i.summary,
+          'decisionRevision': i.revision,
+          'questions': i.humanQuestions,
+          'humanAnswers': i.humanAnswers,
+        });
 
   static CoreAsk? fromJson(Map<String, Object?> j) {
     final id = j['requestId'];

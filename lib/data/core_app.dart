@@ -64,13 +64,25 @@ Future<CoreApp> coreAppFor(HostStore store, Host host, {bool forceNew = false}) 
 }
 
 /// The host's session and its structured asks. A 401/403 from the read drops the credential and issues one more, once.
-Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host) async {
+/// [requests] are asks with questions the attention feed lists: one that needs-me leaves out (another person's view) is read
+/// by its id, so every ask the Inbox counts can be answered here.
+Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host, {Iterable<String> requests = const []}) async {
   var app = await coreAppFor(store, host);
   for (var attempt = 0; app.state == CoreAppState.ready; attempt++) {
     try {
-      final rows = await OpenRigClient.create(host).appNeedsMe(app.token!, app.actor!);
+      final api = OpenRigClient.create(host);
+      final rows = await api.appNeedsMe(app.token!, app.actor!);
+      final asks = [for (final r in rows) if (CoreAsk.fromJson(r) case final a?) a];
+      for (final id in requests.where((id) => !asks.any((a) => a.requestId == id)).toList()) {
+        try {
+          final r = await api.appCall('GET', '/api/apps/v1/requests/${Uri.encodeComponent(id)}', app.token!, query: {'actor': app.actor!});
+          if (r.status == 200 && r.json is Map) {
+            if (CoreAsk.fromJson((r.json as Map).cast<String, Object?>()) case final a?) asks.add(a);
+          }
+        } on OpenRigException catch (_) {/* the Inbox shows it from the feed, read-only */}
+      }
       // The token stays in secure storage: what the screen keeps is the state and the actor.
-      return (CoreApp(CoreAppState.ready, actor: app.actor), [for (final r in rows) if (CoreAsk.fromJson(r) case final a?) a]);
+      return (CoreApp(CoreAppState.ready, actor: app.actor), asks);
     } on OpenRigException catch (e) {
       if (attempt == 0 && (e.status == 401 || e.status == 403)) {
         app = await coreAppFor(store, host, forceNew: true);

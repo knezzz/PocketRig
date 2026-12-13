@@ -1225,6 +1225,11 @@ class _RigGroup extends StatelessWidget {
         // The icon's colour in words (same order); a rig that needs you says so through its count.
         words: t.needs > 0 ? '' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
         count: t.needs,
+        // The count's asks may be no seat's (the daemon's, to you): the Inbox lists every one, with its question.
+        onCount: () {
+          useHost(context, host);
+          inboxRequests.value++;
+        },
         rigStatus: t.needs > 0 ? Status.needsYou : t.working > 0 ? Status.working : null,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
@@ -1364,6 +1369,7 @@ class _Row extends StatelessWidget {
     this.ctx,
     this.ago,
     this.count = 0,
+    this.onCount,
     this.tally,
     required this.selected,
     this.onPath = false,
@@ -1430,6 +1436,9 @@ class _Row extends StatelessWidget {
 
   /// Agents waiting on you, shown as a count.
   final int count;
+
+  /// Tapping the count: where what it counts is listed (a rig's: the Inbox).
+  final VoidCallback? onCount;
   final Widget? tally;
 
   /// Null: nothing to fold. Otherwise which children show; the chevron at the right edge calls [onFold].
@@ -1542,7 +1551,25 @@ class _Row extends StatelessWidget {
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),
-                      if (count > 0)
+                      if (count > 0 && onCount != null)
+                        Semantics(
+                          button: true,
+                          onTap: onCount,
+                          label: 'Show the $count that need you',
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: 'Show in the Inbox',
+                            child: GestureDetector(
+                              onTap: onCount,
+                              behavior: HitTestBehavior.opaque,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (count > 0)
                         ExcludeSemantics(
                           child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
                         ),

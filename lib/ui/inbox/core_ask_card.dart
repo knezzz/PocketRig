@@ -149,7 +149,8 @@ class _CoreAskCardState extends State<CoreAskCard> {
         if (ask.body.isNotEmpty && q?.text != ask.body)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
         if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-        if (widget.onSubmit == null && q != null)
+        // Not answerable here: the options are still listed, so the question reads whole.
+        if (!canAnswer && !done && q != null)
           for (final o in q.options)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
         if (ask.unsupportedReason case final why?)

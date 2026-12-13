@@ -141,7 +141,7 @@ extension _ChatSend on _ChatPageState {
   /// gives the full chat, when `/remote-control` was run in it.
   Future<void> _openInClaude() => openInClaude(context, _seat);
 
-  Future<bool> _answer(SeatAnswer a, String label) => _pressSteps([a.tmuxKey], label, answer: a);
+  Future<bool> _answer(SeatAnswer a, String label) => _pressSteps([a.step], label, answer: a);
 
   /// Answers the seat's menu with [steps], showing [label] in its place. A step is a key, or words typed into the menu
   /// ([TypedAnswer]): the keys before it go first, then the text and Enter. True only when the host confirmed them: a failed
@@ -200,7 +200,7 @@ extension _ChatSend on _ChatPageState {
     final host = AppScope.read(context).active;
     final api = AppScope.clientOf(context);
     if (host == null || api == null) return;
-    if (!await _answer(SeatAnswer.allowOnce, 'Allowed once · switching to Auto')) {
+    if (!await _answer(SeatAnswer.allowAuto, 'Allowed once · switching to Auto')) {
       _retryAs(_allowAndAuto);
       return; // failed or unconfirmed: said so
     }

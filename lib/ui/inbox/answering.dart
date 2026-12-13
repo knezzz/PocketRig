@@ -78,7 +78,7 @@ PermissionAsk askOf(Seat seat, PendingAsk? pending) {
 
 /// "Allowed once", "Denied"… for the toast after [a].
 String answerLabel(SeatAnswer a, {String? scope}) => switch (a) {
-      SeatAnswer.allowOnce => 'Allowed once',
+      SeatAnswer.allowOnce || SeatAnswer.allowAuto => 'Allowed once',
       SeatAnswer.allowAlways => scope == null ? 'Always allowed' : 'Always allowed “$scope”',
       SeatAnswer.deny || SeatAnswer.decline => 'Denied',
     };
@@ -126,7 +126,7 @@ Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat, {ValueCh
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
-    await answerSeat(host, seat, SeatAnswer.allowOnce);
+    await answerSeat(host, seat, SeatAnswer.allowAuto);
     needsYouAlerts.answered(seat);
   } catch (e) {
     onError?.call(e);

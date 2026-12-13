@@ -729,7 +729,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
   Future<String?> _allowAuto() async {
     final host = AppScope.read(context).active;
     final api = AppScope.clientOf(context);
-    if (host == null || api == null || !await _press(SeatAnswer.allowOnce)) return null;
+    if (host == null || api == null || !await _press(SeatAnswer.allowAuto)) return null;
     await Future<void>.delayed(const Duration(milliseconds: 500)); // let the menu close
     try {
       await switchSeatToAuto(host, _s);

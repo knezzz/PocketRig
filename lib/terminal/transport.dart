@@ -200,16 +200,28 @@ enum SeatAnswer {
   deny('Escape'),
 
   /// Turns down a question menu rather than a permission request.
-  decline('Escape');
+  decline('Escape'),
+
+  /// Allows, picking the menu's own "Yes, and switch to auto mode" when it has one ([AutoOptionKey]); else allows once.
+  allowAuto('1');
 
   const SeatAnswer(this.tmuxKey);
   final String tmuxKey;
+
+  /// What [tmuxPressCommand] presses for this answer.
+  Object get step => this == allowAuto ? const AutoOptionKey() : tmuxKey;
+}
+
+/// The permission menu's "Yes, and switch to auto mode" (Claude Code 2.1.247+ offers it on Bash asks): it allows and switches
+/// in one key, with no Shift+Tab after it for the next ask to race. Pressed by its number on screen; "1" (allow once) without it.
+class AutoOptionKey {
+  const AutoOptionKey();
 }
 
 /// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH. For Claude, nothing is typed
 /// unless its screen still shows the prompt that answer is for: a card can outlive its prompt, and "1" would land in the chat.
 Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer) =>
-    pressSeatKeys(host, seat, [answer.tmuxKey], answering: seat.isClaude ? answer : null);
+    pressSeatKeys(host, seat, [answer.step], answering: seat.isClaude ? answer : null);
 
 /// Text typed into a menu's "Type something" field, then Enter. It goes in as
 /// input like the menu's digits: `api.send` is message delivery, which wraps
@@ -249,7 +261,14 @@ String _pasteCommand(String text, String target) {
 String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
   final target = tmuxTarget(session, pane: pane);
   return steps
-      .expand((s) => s is TypedAnswer
+      .expand((s) => s is AutoOptionKey
+          ? [
+              // Only the dialog's own lines (the last 15 non-blank), so a numbered list in the conversation can't match.
+              'k=\$(tmux capture-pane -p -t $target | grep -v "^[[:space:]]*\$" | tail -n 15 | '
+                  'sed -n ${shQuote(r's/^[^0-9]*\([1-9]\)\.[[:space:]].*switch to auto mode.*/\1/p')} | tail -n 1); '
+                  'tmux send-keys -t $target "\${k:-1}"',
+            ]
+          : s is TypedAnswer
           ? [
               // Several lines go in as one bracketed paste: typed with raw newlines, Claude's input would submit at the first.
               if (s.text.contains('\n')) _pasteCommand(s.text, target) else
@@ -327,30 +346,43 @@ Future<void> switchSeatToAuto(Host host, Seat seat) async {
   final session = seat.sessionName;
   if (session == null) throw OpenRigException('This agent has no session to switch.');
   await SshExec.use(host, (ssh) async {
-    final out = await ssh.runLogin(autoSwitchScript(session));
+    final out = await ssh.runLogin(autoSwitchScript(session, pane: seat.tmuxPane));
     if (out.contains('POCKETRIG_AUTO')) return;
     throw OpenRigException(out.contains('POCKETRIG_PROMPT')
         ? '${seat.logicalId} asked another permission first; answer it, then switch.'
-        : out.contains('POCKETRIG_NOAUTO')
-            ? 'Shift+Tab never reached Auto on ${seat.logicalId}; its mode may have changed. Check the terminal.'
-            : 'No tmux session $session on ${host.name}: ${out.trim()}');
+        : out.contains('POCKETRIG_STUCK')
+            ? 'Shift+Tab didn\'t change ${seat.logicalId}\'s mode; its terminal may be busy. Check it and try again.'
+            : out.contains('POCKETRIG_NOAUTO')
+                ? 'Auto isn\'t in ${seat.logicalId}\'s Shift+Tab modes; it may be off for this account or by settings.'
+                : 'No tmux session $session on ${host.name}: ${out.trim()}');
   });
 }
 
 /// The shell [switchSeatToAuto] runs on the host; prints POCKETRIG_AUTO,
-/// _PROMPT or _NOAUTO.
+/// _PROMPT, _STUCK or _NOAUTO.
 @visibleForTesting
-String autoSwitchScript(String session) {
-  final t = shQuote('=$session:');
+String autoSwitchScript(String session, {String? pane}) {
+  final t = tmuxTarget(session, pane: pane);
   return 'tmux has-session -t ${shQuote('=$session')} 2>&1 || exit; '
-      'for i in 0 1 2 3 4 5 6; do '
-      'pane=\$(tmux capture-pane -p -t $t); '
+      '${pane == null ? '' : '${tmuxPaneInSession(session, pane)} || exit; '}'
+      // A pane scrolled back in copy mode takes the keys itself: Claude would never see them.
+      '[ "\$(tmux display -p -t $t \'#{pane_in_mode}\' 2>/dev/null)" = 1 ] && tmux send-keys -t $t -X cancel 2>/dev/null; '
       // The footer is what follows the input box's bottom rule; conversation text sits above it.
-      'foot=\$(printf "%s\\n" "\$pane" | awk \'/^─/{f="";next}{f=f \$0 "\\n"}END{printf "%s",f}\'); '
+      'look() { pane=\$(tmux capture-pane -p -t $t); '
+      'foot=\$(printf "%s\\n" "\$pane" | awk \'/^─/{f="";next}{f=f \$0 "\\n"}END{printf "%s",f}\'); }; '
       // A dialog (a permission prompt, a question menu, the trust dialog) is open: the same rule as the send guard's. The last 15
       // non-blank lines, so an old dialog scrolled up the conversation, or the blank rows under the box, don't decide it.
-      'if printf "%s\\n" "\$pane" | grep -v "^[[:space:]]*\$" | tail -n 15 | grep -Eiq ${shQuote(realDialogGrep)}; then echo POCKETRIG_PROMPT; exit; fi; '
+      'dialog() { printf "%s\\n" "\$pane" | grep -v "^[[:space:]]*\$" | tail -n 15 | grep -Eiq ${shQuote(realDialogGrep)}; }; '
+      'for i in 0 1 2 3 4 5 6; do '
+      'look; w=0; '
+      // A menu just answered can take a moment to close: wait up to 2 s before calling it a new ask.
+      'while ! case "\$foot" in *"auto mode on"*) true;; *) false;; esac && dialog && [ \$w -lt 20 ]; do sleep 0.1; w=\$((w+1)); look; done; '
       'case "\$foot" in *"auto mode on"*) echo POCKETRIG_AUTO; exit;; esac; '
-      '[ \$i = 6 ] || { tmux send-keys -t $t BTab; sleep 0.5; }; '
+      'dialog && { echo POCKETRIG_PROMPT; exit; }; '
+      '[ \$i = 6 ] && break; '
+      // Each press is seen on screen before the next: a slow redraw read as "unchanged" would press past Auto.
+      'was=\$foot; tmux send-keys -t $t BTab; w=0; '
+      'while look; [ "\$foot" = "\$was" ] && [ \$w -lt 20 ]; do sleep 0.1; w=\$((w+1)); done; '
+      '[ "\$foot" = "\$was" ] && { echo POCKETRIG_STUCK; exit; }; '
       'done; echo POCKETRIG_NOAUTO';
 }

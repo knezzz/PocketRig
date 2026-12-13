@@ -47,8 +47,14 @@ void main() {
   });
 
   test('gives up after a full cycle without Auto', () async {
-    final (out, presses) = await run([screen('⏵⏵ accept edits on')]);
+    final cycle = ['⏸ manual mode on', '⏵⏵ accept edits on', '⏸ plan mode on'];
+    final (out, presses) = await run([for (var i = 0; i < 7; i++) screen(cycle[i % 3])]);
     expect((out, presses), ('POCKETRIG_NOAUTO', 6));
+  });
+
+  test('a press the screen never shows stops at once, rather than pressing blind past Auto', () async {
+    final (out, presses) = await run([screen('⏵⏵ accept edits on')]);
+    expect((out, presses), ('POCKETRIG_STUCK', 1));
   });
 
   test('never presses Shift+Tab into a permission menu', () async {

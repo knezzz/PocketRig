@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/data/prompt_screen.dart';
+import 'package:pocket_rig/data/send_to_seat.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
@@ -13,7 +14,7 @@ void main() {
   tearDown(() => SshExec.debugConnect = null);
 
   LooseAgent agent({String? session = 'dev', String? pane = '%3'}) =>
-      LooseAgent(id: 'a', claudeSessionId: 'a', runtime: 'claude-code', tmuxSession: session, tmuxPane: pane);
+      LooseAgent(id: 'a', claudeSessionId: 'a', runtime: 'claude-code', tmuxSession: session, tmuxPane: pane, tool: 'Bash', detail: 'rm -rf build');
 
   test('the one target rule: the exact pane when known, else =session: (exact name, its active pane)', () {
     expect(tmuxTarget('dev'), "'=dev:'");
@@ -58,7 +59,7 @@ void main() {
           return 'POCKETRIG_NO_PROMPT\n';
         });
     await expectLater(answerLooseAgent(host, agent(), allow: true),
-        throwsA(predicate((e) => '$e'.contains('Already answered') && '$e'.contains('Nothing was typed'))));
+        throwsA(predicate((e) => '$e'.contains('That permission prompt was already answered') && '$e'.contains('Nothing was typed'))));
     expect(ran!.indexOf("capture-pane -p -t '%3'"), inExclusiveRange(0, ran!.indexOf("send-keys -t '%3' '1'")));
   });
 
@@ -69,7 +70,7 @@ void main() {
           return 'POCKETRIG_SENT\n';
         });
     for (final a in [SeatAnswer.deny, SeatAnswer.allowOnce, SeatAnswer.decline]) {
-      await answerSeat(host, agent().toSeat(), a);
+      await answerSeat(host, agent().toSeat(), a, const ['x']);
     }
     expect([for (final c in ran) c.contains('in permission)')], [true, true, false]);
     expect(ran.last, contains('in permission|dialog)'));
@@ -81,7 +82,8 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\ncat "\$SCREEN"\n');
     Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
-    Future<bool> passes(String pane, bool permission) async => (await Process.run('sh', ['-c', promptCheckScript("'%3'", permission: permission)],
+    // "1." is in every dialog's own lines: the kind of dialog alone decides here (the same-prompt match has its own tests).
+    Future<bool> passes(String pane, bool permission) async => (await Process.run('sh', ['-c', promptCheckScript("'%3'", permission: permission, shown: const ['1.'])],
             environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'SCREEN': 'test/fixtures/panes/$pane.txt', 'LC_ALL': 'C'}))
         .exitCode ==
         0;
@@ -92,7 +94,7 @@ void main() {
       ('permission_narrow_scrolled', true, true),
       ('question', false, true),
       ('question_option2', false, true),
-      ('trust', false, true),
+      ('trust', false, false), // a dialog, but no numbered menu: no card's question is the trust dialog
       ('interrupted', false, false),
       ('echoed_yes', false, false),
       ('idle', false, false),
@@ -166,7 +168,7 @@ void main() {
             return out = '${r.stdout}';
           });
       try {
-        await answerSeat(host, agent().toSeat(), SeatAnswer.allowAuto);
+        await answerSeat(host, agent().toSeat(), SeatAnswer.allowAuto, permissionPieces('Bash', 'touch dialog-test.txt'));
       } catch (_) {}
       return (out, keys.existsSync() ? keys.readAsStringSync().trim() : '');
     }
@@ -302,6 +304,158 @@ void main() {
 
     test('confirmed: no error', () async {
       expect(await send((cmd) async => 'POCKETRIG_READY\nPOCKETRIG_SENT\n'), isNull);
+    });
+  });
+
+  group('an answer types only into the prompt the card showed: the whole script against a stub tmux', () {
+    late Directory dir;
+    late File keys;
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('tmuxsame');
+      keys = File('${dir.path}/keys');
+      File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\n[ "\$1" = -u ] && shift\ncase "\$1" in\n'
+          '  has-session) ;;\n'
+          '  display-message) echo dev;;\n'
+          '  capture-pane) cat "\$SCREEN";;\n'
+          '  send-keys) echo "\$@" >> "\$KEYS";;\n'
+          'esac\n');
+      // The login shell runLogin starts: one that reads no profile, so the stub tmux stays first and no real server is reached.
+      File('${dir.path}/shell').writeAsStringSync('#!/bin/sh\nexec /bin/sh -c "\$2"\n');
+      Process.runSync('chmod', ['+x', '${dir.path}/tmux', '${dir.path}/shell']);
+    });
+    tearDown(() => dir.delete(recursive: true));
+
+    String pane(String name) => File('test/fixtures/panes/$name.txt').readAsStringSync();
+
+    /// Runs [answer] with [screen] on the pane: what the host printed, the keys tmux got, and the error, if any.
+    Future<(String, String, Object?)> run(String screen, Future<void> Function() answer) async {
+      if (keys.existsSync()) keys.deleteSync();
+      final f = File('${dir.path}/screen.txt')..writeAsStringSync(screen);
+      var out = '';
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            final r = await Process.run('/bin/sh', ['-c', cmd], includeParentEnvironment: false, environment: {
+              'PATH': '${dir.path}:/usr/bin:/bin',
+              'SHELL': '${dir.path}/shell',
+              'HOME': dir.path,
+              'SCREEN': f.path,
+              'KEYS': keys.path,
+              'LC_ALL': 'C',
+            });
+            return out = '${r.stdout}';
+          });
+      Object? err;
+      try {
+        await answer();
+      } catch (e) {
+        err = e;
+      }
+      return (out, keys.existsSync() ? keys.readAsStringSync().trim() : '', err);
+    }
+
+    final seat = agent().toSeat();
+    Future<void> allow(String command) => answerSeat(host, seat, SeatAnswer.allowOnce, permissionPieces('Bash', command));
+    Future<void> deny(String command) => answerSeat(host, seat, SeatAnswer.deny, permissionPieces('Bash', command));
+    final colour = questionPieces('Which colour do you prefer?', 'Red');
+    Future<void> pick(List<String> shown) => answerPrompt(host, seat, ['2'], shown, question: true);
+
+    test('the same permission prompt: its key, and SENT', () async {
+      for (final (screen, command) in [
+        ('permission', 'rm -rf build'),
+        ('permission_bash', 'touch dialog-test.txt'),
+        ('permission_narrow_scrolled', 'touch f4'),
+      ]) {
+        final (out, sent, err) = await run(pane(screen), () => allow(command));
+        expect((err, sent, out.contains('POCKETRIG_SENT')), (null, 'send-keys -t %3 1', true), reason: screen);
+      }
+      final (_, sent, _) = await run(pane('permission'), () => deny('rm -rf build'));
+      expect(sent, 'send-keys -t %3 Escape');
+    });
+
+    test('no prompt on screen: nothing typed, no SENT, and it says the prompt was already answered', () async {
+      for (final screen in ['idle', 'tool_running', 'interrupted', 'echoed_yes']) {
+        final (out, sent, err) = await run(pane(screen), () => allow('rm -rf build'));
+        expect((sent, out.contains('POCKETRIG_SENT')), ('', false), reason: screen);
+        expect('$err', contains('That permission prompt was already answered'), reason: screen);
+      }
+      // Deny is Escape: into an idle Claude it would stop the turn.
+      expect((await run(pane('idle'), () => deny('rm -rf build'))).$2, '');
+    });
+
+    test('a different permission prompt: nothing typed, and it says another one is waiting', () async {
+      final (out, sent, err) = await run(pane('permission'), () => allow('rm -rf dist'));
+      expect((sent, out.contains('POCKETRIG_SENT')), ('', false));
+      expect('$err', contains('A different permission prompt is waiting on dev now'));
+      // The command the card showed is still in the conversation above, from an earlier ask; the open dialog is another.
+      final (_, quoted, _) = await run(pane('permission_bash'), () => allow('echo hello'));
+      expect(quoted, '', reason: 'a command quoted above the dialog is not the dialog');
+      // A question menu is up where the card showed a permission.
+      expect((await run(pane('question'), () => allow('rm -rf build'))).$2, '');
+    });
+
+    test('a long command wrapped at a narrow pane still matches; one that differs after the wrap point does not', () async {
+      const command = 'flutter test test/keystroke_target_test.dart --plain-name answer';
+      String narrow(String cmd) => '─' * 30 + '\n Bash command\n   ${cmd.substring(0, 24)}\n   ${cmd.substring(24, 48)}\n   ${cmd.substring(48)}\n'
+          ' Do you want to proceed?\n ❯ 1. Yes\n   2. No\n Esc to cancel\n';
+      expect((await run(narrow(command), () => allow(command))).$2, 'send-keys -t %3 1');
+      expect((await run(narrow(command.replaceFirst('keystroke', 'keystrike')), () => allow(command))).$2, '');
+    });
+
+    test('the same question, also wrapped at a narrow pane: its keys, and SENT', () async {
+      for (final screen in [
+        pane('question'),
+        pane('question_option2'),
+        pane('question').replaceFirst('Which colour do you prefer?', 'Which colour do\nyou\nprefer?'),
+      ]) {
+        final (out, sent, err) = await run(screen, () => pick(colour));
+        expect((err, sent, out.contains('POCKETRIG_SENT')), (null, 'send-keys -t %3 2', true), reason: screen);
+      }
+    });
+
+    test('a question that is gone, or replaced by another: nothing typed, said plainly', () async {
+      final (out, sent, err) = await run(pane('idle'), () => pick(colour));
+      expect((sent, out.contains('POCKETRIG_SENT')), ('', false));
+      expect('$err', contains('That question was already answered'));
+      final other = pane('question').replaceFirst('Which colour do you prefer?', 'Which size do you want?');
+      final (_, sent2, err2) = await run(other, () => pick(colour));
+      expect(sent2, '');
+      expect('$err2', contains('A different question is waiting on dev now: check it before answering'));
+      final (_, sent3, _) = await run(pane('question').replaceFirst('1. Red', '1. Crimson'), () => pick(colour));
+      expect(sent3, '', reason: 'same words, other options: another question');
+      // Declining a question is Escape: the same check.
+      final (_, esc, _) = await run(other, () => answerSeat(host, seat, SeatAnswer.decline, colour));
+      expect(esc, '');
+    });
+
+    test('with nothing to match the prompt by, or a Codex seat, nothing runs at all', () async {
+      var ran = false;
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            ran = true;
+            return 'POCKETRIG_SENT\n';
+          });
+      await expectLater(answerSeat(host, seat, SeatAnswer.allowOnce, permissionPieces(null, 'Needs approval, open its terminal')),
+          throwsA(predicate((e) => '$e'.contains('doesn\'t say which permission prompt'))));
+      await expectLater(answerLooseAgent(host, LooseAgent(id: 'a', runtime: 'claude-code', tmuxSession: 'dev', tmuxPane: '%3'), allow: true),
+          throwsA(isA<OpenRigException>()));
+      final codex = LooseAgent(id: 'c', runtime: 'codex', tmuxSession: 'dev', tmuxPane: '%3', tool: 'Bash', detail: 'ls').toSeat();
+      await expectLater(answerSeat(host, codex, SeatAnswer.allowOnce, permissionPieces('Bash', 'ls')),
+          throwsA(predicate((e) => '$e'.contains('in its terminal') && '$e'.contains('Nothing was typed'))));
+      expect(ran, isFalse);
+    });
+
+    test('a file permission matches by the file name: the log has the full path, the dialog the path from the project', () async {
+      const screen = '─────────────────────────────\n Edit file\n lib/second.dart\n 12 - old\n 12 + new\n'
+          ' Do you want to make this edit to second.dart?\n ❯ 1. Yes\n   2. No\n Esc to cancel\n';
+      Future<void> edit(String path) => answerSeat(host, seat, SeatAnswer.allowOnce, permissionPieces('Edit', path));
+      expect((await run(screen, () => edit('/Users/me/app/lib/second.dart'))).$2, 'send-keys -t %3 1');
+      expect((await run(screen, () => edit('/Users/me/app/lib/first.dart'))).$2, '');
+    });
+
+    test('a message typed into a loose agent waits while a menu is up: its first letter could pick an option', () async {
+      final (_, sent, err) = await run(pane('question'), () => sendToSeat(host, null, seat, '1 more thing'));
+      expect(sent, '');
+      expect('$err', contains('is showing a prompt'));
+      final (out, typed, _) = await run(pane('idle'), () => sendToSeat(host, null, seat, 'hi'));
+      expect((typed.split('\n').first, out.contains('POCKETRIG_SENT')), ('send-keys -t %3 -l -- hi', true));
     });
   });
 }

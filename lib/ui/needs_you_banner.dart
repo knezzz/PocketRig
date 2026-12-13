@@ -148,11 +148,12 @@ class _BannerCardState extends State<_BannerCard> {
 
   HostStore? get _store => context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
 
-  Future<void> _answer(SeatAnswer answer, {String? scope}) async {
+  Future<void> _answer(SeatAnswer answer, PermissionAsk ask, {String? scope}) async {
     final a = widget.alert;
     final store = _store;
     setState(() => _busy = true);
-    await answerSeatOn(context, a.host, a.seat, answer, scope: scope, onOpen: () => _openWith(store, a));
+    await answerSeatOn(context, a.host, a.seat, answer, permissionPieces(ask.tool, ask.rawDetail),
+        scope: scope, onOpen: () => _openWith(store, a));
     if (mounted) setState(() => _busy = false);
   }
 
@@ -281,9 +282,9 @@ class _BannerCardState extends State<_BannerCard> {
                         child: AnswerBar(
                           busy: !canAnswer,
                           alwaysScope: ask.alwaysScope,
-                          onDeny: () => _answer(SeatAnswer.deny),
-                          onAlways: () => _answer(SeatAnswer.allowAlways, scope: ask.alwaysScope),
-                          onAllow: () => _answer(SeatAnswer.allowOnce),
+                          onDeny: () => _answer(SeatAnswer.deny, ask),
+                          onAlways: () => _answer(SeatAnswer.allowAlways, ask, scope: ask.alwaysScope),
+                          onAllow: () => _answer(SeatAnswer.allowOnce, ask),
                         ),
                       )
                     else ...[

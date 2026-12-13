@@ -71,7 +71,7 @@ void main() {
   testWidgets("the chat's Allow looks for the prompt too, and says when it was already answered", (tester) async {
     await _allow(tester, keysResult: 'POCKETRIG_NO_PROMPT\n');
     expect(_command.indexOf('capture-pane'), inExclusiveRange(0, _command.indexOf('send-keys')));
-    expect(find.textContaining('Already answered'), findsOneWidget);
+    expect(find.textContaining('That permission prompt was already answered'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

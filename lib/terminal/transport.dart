@@ -10,7 +10,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_pty/flutter_pty.dart';
 
 import '../api/openrig_client.dart';
-import '../data/prompt_screen.dart' show promptCheckScript, realDialogGrep;
+import '../data/prompt_screen.dart' show noDialogScript, promptCheckScript, realDialogGrep;
+export '../data/prompt_screen.dart' show permissionPieces, questionPieces;
 import '../data/projects.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
@@ -218,10 +219,27 @@ class AutoOptionKey {
   const AutoOptionKey();
 }
 
-/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH. For Claude, nothing is typed
-/// unless its screen still shows the prompt that answer is for: a card can outlive its prompt, and "1" would land in the chat.
-Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer) =>
-    pressSeatKeys(host, seat, [answer.step], answering: seat.isClaude ? answer : null);
+/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH, only once the host has found on its
+/// screen the same prompt the card showed ([shown], from [permissionPieces] or [questionPieces]): see [answerPrompt].
+Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer, List<String>? shown) =>
+    answerPrompt(host, seat, [answer.step], shown, question: answer == SeatAnswer.decline);
+
+/// Presses [steps] into a seat's permission prompt, or its question menu when [question], only while its screen shows that
+/// prompt and it is the one the card showed ([shown]). A card can outlive its prompt: its "1" would land in the chat box, or
+/// answer a newer prompt the person never saw. With nothing to match it by (a card that named no request, or a Codex seat,
+/// whose prompts aren't read yet), nothing is typed: the person answers in the terminal.
+Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, List<String>? shown, {required bool question}) async {
+  final what = question ? 'question' : 'permission prompt';
+  if (!seat.isClaude) {
+    throw OpenRigException('Answer ${seat.logicalId} in its terminal: the app can\'t yet tell which ${seat.runtime ?? 'agent'} '
+        '$what is open there. Nothing was typed.');
+  }
+  if (shown == null || shown.isEmpty) {
+    throw OpenRigException('Open ${seat.logicalId}\'s terminal to answer: this card doesn\'t say which $what it is, so '
+        'nothing was typed.');
+  }
+  await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, shown: shown), what: what);
+}
 
 /// Text typed into a menu's "Type something" field, then Enter. It goes in as
 /// input like the menu's digits: `api.send` is message delivery, which wraps
@@ -285,8 +303,10 @@ String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
 
 /// Presses tmux [keys] in a seat's pane one at a time, a beat apart, so a
 /// menu sees each press (a question menu moves on after a digit). A
-/// [TypedAnswer] among them is typed, then submitted. [answering] first checks the prompt is on screen ([promptCheckScript]).
-Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {SeatAnswer? answering}) async {
+/// [TypedAnswer] among them is typed, then submitted. [check] (given the quoted target) is shell that must pass first, in the
+/// same `&&` list as the keys: [promptCheckScript] for an answer ([answerPrompt]), [noDialogScript] for a message. [what] names
+/// the prompt in its errors.
+Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {String Function(String target)? check, String what = 'prompt'}) async {
   final session = seat.sessionName;
   if (session == null) throw OpenRigException('This agent has no session to answer.');
   await SshExec.use(host, (ssh) async {
@@ -296,10 +316,8 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {SeatAnswer?
     final pane = seat.tmuxPane;
     // POCKETRIG_READY is printed once the session (and pane) check has passed, just before the first key: a result with it but
     // without POCKETRIG_SENT means keys may have been typed, so the caller must not send again on its own.
-    final check = answering == null
-        ? ''
-        : '{ ${promptCheckScript(tmuxTarget(session, pane: pane), permission: answering != SeatAnswer.decline)}; } && ';
-    final script = '${tmuxHasSession(session)} && ${pane == null ? '' : '${tmuxPaneInSession(session, pane)} && '}$check'
+    final guard = check == null ? '' : '{ ${check(tmuxTarget(session, pane: pane))}; } && ';
+    final script = '${tmuxHasSession(session)} && ${pane == null ? '' : '${tmuxPaneInSession(session, pane)} && '}$guard'
         'echo POCKETRIG_READY && ${tmuxPressCommand(session, keys, pane: pane)} && echo POCKETRIG_SENT';
     final String out;
     var started = false;
@@ -313,7 +331,16 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {SeatAnswer?
     }
     if (out.contains('POCKETRIG_SENT')) return;
     if (out.contains('POCKETRIG_NO_PROMPT')) {
-      throw OpenRigException('Already answered: ${seat.logicalId} is not showing that prompt now. Nothing was typed.');
+      throw OpenRigException('That $what was already answered: ${seat.logicalId} isn\'t showing it now. Nothing was typed.');
+    }
+    if (out.contains('POCKETRIG_OTHER_PROMPT')) {
+      throw OpenRigException('A different $what is waiting on ${seat.logicalId} now: check it before answering. Nothing was typed.');
+    }
+    if (out.contains('POCKETRIG_DIALOG')) {
+      throw OpenRigException('${seat.logicalId} is showing a prompt: answer it before you send a message. Nothing was typed.');
+    }
+    if (out.contains('POCKETRIG_NO_SCREEN')) {
+      throw OpenRigException('Couldn\'t read ${seat.logicalId}\'s screen, so nothing was typed.');
     }
     if (out.contains('POCKETRIG_READY')) {
       throw OpenRigException('No confirmation from ${host.name}; it may have arrived. Check before you send again.', maybeSent: true);

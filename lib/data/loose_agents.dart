@@ -156,7 +156,7 @@ List<LooseAgent> parseRunMirrors(String out) => [
 /// ([answerSeat]), at the agent's own pane when it has one.
 Future<void> answerLooseAgent(Host host, LooseAgent a, {required bool allow}) async {
   if (a.tmuxSession == null) throw OpenRigException('${a.name} isn\'t in tmux, so it can only be answered at the Mac.');
-  await answerSeat(host, a.toSeat(), allow ? SeatAnswer.allowOnce : SeatAnswer.deny);
+  await answerSeat(host, a.toSeat(), allow ? SeatAnswer.allowOnce : SeatAnswer.deny, permissionPieces(a.tool, a.detail ?? ''));
 }
 
 /// The tmux session a restarted agent gets: `claude-<folder>-<id start>`.

@@ -741,12 +741,17 @@ class _ChatPageState extends State<ChatPage> {
           where: _askWhere(),
           age: _askAge(),
           onRetry: _retryAnswer,
-          onSend: (picks, other) => _pressSteps(questionSteps(questions, picks, other), [
-            'Answered',
-            for (var i = 0; i < questions.length; i++)
-              other[i] ?? (picks[i].toList()..sort()).map((o) => questions[i].options[o].$1).join(', '),
-          ].join(' · ')),
-          onDecline: () => _answer(SeatAnswer.decline, 'Denied — ${_seat.logicalId} is waiting for instructions'),
+          onSend: (picks, other) => _pressSteps(
+              questionSteps(questions, picks, other),
+              [
+                'Answered',
+                for (var i = 0; i < questions.length; i++)
+                  other[i] ?? (picks[i].toList()..sort()).map((o) => questions[i].options[o].$1).join(', '),
+              ].join(' · '),
+              questionPieces(questions.first.question, questions.first.options.first.$1),
+              question: true),
+          onDecline: () => _answer(SeatAnswer.decline, 'Denied — ${_seat.logicalId} is waiting for instructions',
+              questionPieces(questions.first.question, questions.first.options.first.$1)),
         ),
       // With no request card on screen (a subagent's page), say it is waiting.
       if (ready && (_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)
@@ -931,9 +936,18 @@ class _ChatPageState extends State<ChatPage> {
 
   String? _askAge() => _seat.waitingSince == null ? null : ago(_seat.waitingSince);
 
+  /// The permission ask the dock shows for [c], the call being asked about (null: the daemon's words).
+  PermissionAsk _permissionAsk(ToolCall? c) => c == null ? PermissionAsk.from(_seat) : PermissionAsk(tool: c.name, detail: _detail(c));
+
+  /// What the dock shows of the permission prompt, to find that prompt on the screen before an answer goes.
+  List<String>? _permissionShown() {
+    final ask = _permissionAsk(_permissionCall());
+    return permissionPieces(ask.tool, ask.rawDetail);
+  }
+
   Widget _permissionDock(ToolCall? call, String? modeLabel) {
     final c = call;
-    final ask = c == null ? PermissionAsk.from(_seat) : PermissionAsk(tool: c.name, detail: _detail(c));
+    final ask = _permissionAsk(c);
     final note = c?.name == 'Bash' ? c!.input['description'] : null;
     return PermissionDock(
       key: ValueKey('perm${c?.id}'),

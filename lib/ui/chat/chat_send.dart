@@ -141,12 +141,15 @@ extension _ChatSend on _ChatPageState {
   /// gives the full chat, when `/remote-control` was run in it.
   Future<void> _openInClaude() => openInClaude(context, _seat);
 
-  Future<bool> _answer(SeatAnswer a, String label) => _pressSteps([a.step], label, answer: a);
+  /// Answers the permission prompt this chat shows (a question's Decline: that question, as [shown]).
+  Future<bool> _answer(SeatAnswer a, String label, [List<String>? shown]) =>
+      _pressSteps([a.step], label, a == SeatAnswer.decline ? shown : _permissionShown(), question: a == SeatAnswer.decline);
 
   /// Answers the seat's menu with [steps], showing [label] in its place. A step is a key, or words typed into the menu
   /// ([TypedAnswer]): the keys before it go first, then the text and Enter. True only when the host confirmed them: a failed
   /// answer and one that may have arrived are both false, and what follows an answer (a note, a switch to Auto) must wait for true.
-  Future<bool> _pressSteps(List<Object> steps, String label, {SeatAnswer? answer}) async {
+  /// Only the prompt the card showed ([shown]: its question menu when [question], else its permission prompt) is answered.
+  Future<bool> _pressSteps(List<Object> steps, String label, List<String>? shown, {required bool question}) async {
     final host = AppScope.read(context).active;
     if (host == null || _pressing) return false;
     final asked = askSig(_seat), askedNow = _askNow();
@@ -159,8 +162,8 @@ extension _ChatSend on _ChatPageState {
       _decisionAt = DateTime.now();
     });
     try {
-      // An answer goes through answerSeat, which looks for its prompt first.
-      await (answer == null ? pressSeatKeys(host, _seat, steps) : answerSeat(host, _seat, answer));
+      // Nothing is typed unless the host finds this card's prompt on the screen.
+      await answerPrompt(host, _seat, steps, shown, question: question);
       _decisionAt = DateTime.now(); // the settle time runs from the last key, not the tap
       needsYouAlerts.answered(_seat);
       // Look for the next ask without waiting for the 3 s poll.
@@ -180,12 +183,13 @@ extension _ChatSend on _ChatPageState {
             Future<void>.delayed(d, () => mounted ? _pollSeat() : null);
           }
         } else {
-          // Nothing was typed: the card comes back to be tried again.
+          // Nothing was typed: the card comes back to be tried again, and the seat is read now for what it asks instead.
           _set(() {
             _decision = null;
-            _notSent = (askedNow, () => _pressSteps(steps, label, answer: answer));
+            _notSent = (askedNow, () => _pressSteps(steps, label, shown, question: question));
           });
-          toast(context, 'Couldn\'t answer: $e');
+          toast(context, 'Couldn\'t answer: ${e is OpenRigException ? e.message : e}');
+          _pollSeat();
         }
       }
     } finally {

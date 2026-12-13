@@ -64,12 +64,61 @@ END {
 }
 ''';
 
-/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for: [permission] wants
-/// a permission menu, else any dialog does. Otherwise it prints POCKETRIG_NO_PROMPT and fails, so no key is typed.
-/// `-u`: with no locale, tmux prints ❯ as `_`.
-String promptCheckScript(String target, {required bool permission}) =>
-    'case "\$(tmux -u capture-pane -p -t $target 2>/dev/null | awk ${shQuote(promptAwk)})" in '
-    'permission${permission ? '' : '|dialog'}) true;; *) echo POCKETRIG_NO_PROMPT; false;; esac';
+/// Prints `same` when each piece of the prompt a card showed (environment PRSHOWN1, PRSHOWN2, …: [permissionPieces]) is in the live dialog on
+/// the screen, else `other`. The live dialog runs from the last solid rule above the lowest "1." option to the bottom (the
+/// whole screen when that rule has scrolled off): the conversation above it can quote the same command, as an answered ask's
+/// does. Blanks, box sides and markdown marks are dropped on both sides, so text wrapped at any pane width still matches.
+/// No POSIX classes: mawk lacks them.
+const shownAwk = r'''
+{ l = $0; gsub(/│/, "", l); line[++n] = l }
+END {
+  for (i = n; i > 0; i--) if (line[i] ~ /^[ \t]*(❯[ \t]*)?1\.[ \t]/) break
+  if (i == 0) { print "other"; exit }
+  for (s = i; s > 0; s--) if (line[s] ~ /^[ \t]*──────────(─)*[ \t]*$/) break
+  t = ""
+  for (j = s + 1; j <= n; j++) t = t line[j]
+  gsub(/[ \t\r`*]/, "", t)
+  for (k = 1; ("PRSHOWN" k) in ENVIRON; k++) if (index(t, ENVIRON["PRSHOWN" k]) == 0) { print "other"; exit }
+  print (k > 1 ? "same" : "other")
+}
+''';
+
+/// [text] as [shownAwk] compares it: no blanks or markdown marks, cut to its first 40 characters (a short pane still shows
+/// those; a longer piece would only add places for the screen to differ, as a truncated line).
+String shownPiece(String text) {
+  final t = text.replaceAll(RegExp(r'[ \t\r\n`*]'), '');
+  return String.fromCharCodes(t.runes.take(40));
+}
+
+/// What a permission card showed, as [shownAwk]'s pieces: its command's first line, or for a file the file's name (the log
+/// has the full path, the dialog the path from the project). Null when the card named no tool: it showed no request to match.
+List<String>? permissionPieces(String? tool, String detail) {
+  final first = detail.trim().split('\n').first.trim();
+  if (tool == null || first.isEmpty) return null;
+  final file = !first.contains(RegExp(r'\s')) && first.contains('/') && !first.contains('://');
+  return [shownPiece(file ? first.split('/').where((p) => p.isNotEmpty).last : first)];
+}
+
+/// What a question card showed, as [shownAwk]'s pieces: the first question's text and its first option, which the menu opens on.
+List<String> questionPieces(String question, String firstOption) => [shownPiece(question), shownPiece(firstOption)];
+
+/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for, and it is the one
+/// the card showed ([shown], from [permissionPieces] or [questionPieces]). [permission] wants a permission menu, else any dialog
+/// does. Otherwise it prints POCKETRIG_NO_PROMPT (no such dialog) or POCKETRIG_OTHER_PROMPT (another one) and fails, so no key
+/// is typed. Both read one capture. `-u`: with no locale, tmux prints ❯ as `_`.
+String promptCheckScript(String target, {required bool permission, required List<String> shown}) =>
+    's=\$(tmux -u capture-pane -p -t $target 2>/dev/null); '
+    'case "\$(printf "%s\\n" "\$s" | awk ${shQuote(promptAwk)})" in '
+    'permission${permission ? '' : '|dialog'}) true;; *) echo POCKETRIG_NO_PROMPT; false;; esac && '
+    'case "\$(printf "%s\\n" "\$s" | ${[for (var i = 0; i < shown.length; i++) 'PRSHOWN${i + 1}=${shQuote(shown[i])} '].join()}'
+    'awk ${shQuote(shownAwk)})" in same) true;; *) echo POCKETRIG_OTHER_PROMPT; false;; esac';
+
+/// Shell that succeeds only while the screen at [target] shows no dialog ([realDialogGrep] in its last 15 non-blank lines), so
+/// a message typed in can't pick a menu's option. POCKETRIG_DIALOG when one is up, POCKETRIG_NO_SCREEN when tmux can't show it.
+String noDialogScript(String target) =>
+    '{ s=\$(tmux -u capture-pane -p -t $target 2>/dev/null) || { echo POCKETRIG_NO_SCREEN; false; }; } && '
+    '{ ! printf "%s\\n" "\$s" | grep -v "^[[:space:]]*\$" | tail -n 15 | grep -Eiq ${shQuote(realDialogGrep)} || '
+    '{ echo POCKETRIG_DIALOG; false; }; }';
 
 /// Each session's screen text in [out] ([screensScript]'s output), by session name.
 Map<String, String> screensBySession(String out) => {

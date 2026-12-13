@@ -84,13 +84,14 @@ String answerLabel(SeatAnswer a, {String? scope}) => switch (a) {
     };
 
 /// Answers [seat] on [host] (any host, not only the active one) the way the
-/// terminal would, says so in a toast, and takes its banner down. True when sent.
-Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer a,
+/// terminal would, says so in a toast, and takes its banner down. True when sent. [shown] is what the card showed of the
+/// prompt ([permissionPieces], [questionPieces]): only that prompt is answered.
+Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer a, List<String>? shown,
     {String? scope, VoidCallback? onOpen, ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
-    await answerSeat(host, seat, a);
+    await answerSeat(host, seat, a, shown);
     needsYouAlerts.answered(seat);
     if (messenger != null) {
       toastOn(messenger, k, '${answerLabel(a, scope: scope)} · ${seat.logicalId}',
@@ -101,16 +102,18 @@ Future<bool> answerSeatOn(BuildContext context, Host host, Seat seat, SeatAnswer
   } catch (e) {
     onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
+    fleet.feedFor(host).refresh(); // the card shows what is asked now
     return false;
   }
 }
 
 /// Deny, then ask what [seat] should do instead and send it. [sheetContext]
 /// must sit under a Navigator (the banner floats above it).
-Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, {BuildContext? sheetContext, ValueChanged<Object>? onError}) async {
+Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, List<String>? shown,
+    {BuildContext? sheetContext, ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
-  if (!await answerSeatOn(context, host, seat, SeatAnswer.deny, onError: onError)) return false;
+  if (!await answerSeatOn(context, host, seat, SeatAnswer.deny, shown, onError: onError)) return false;
   final ctx = sheetContext ?? context;
   if (!ctx.mounted) return true;
   final note = await inputSheet(ctx,
@@ -122,15 +125,16 @@ Future<bool> denyWithNoteOn(BuildContext context, Host host, Seat seat, {BuildCo
 
 /// Allow once, then switch the live conversation to Auto and save Auto for
 /// the seat's next launch, like the chat's "Allow & switch to auto".
-Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat, {ValueChanged<Object>? onError}) async {
+Future<bool> allowAndAutoOn(BuildContext context, Host host, Seat seat, List<String>? shown, {ValueChanged<Object>? onError}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final k = Tokens.of(context);
   try {
-    await answerSeat(host, seat, SeatAnswer.allowAuto);
+    await answerSeat(host, seat, SeatAnswer.allowAuto, shown);
     needsYouAlerts.answered(seat);
   } catch (e) {
     onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
+    fleet.feedFor(host).refresh();
     return false;
   }
   await Future<void>.delayed(const Duration(milliseconds: 500)); // let the menu close
@@ -173,12 +177,13 @@ Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, Lis
   final k = Tokens.of(context);
   final api = AppScope.clientFor(host);
   final typed = others.any((o) => o.trim().isNotEmpty);
+  final shown = questionPieces(qs.first.question, qs.first.options.first.$1);
   var declined = false;
   try {
     if (!typed) {
-      await pressSeatKeys(host, seat, questionKeys(qs, picks));
+      await answerPrompt(host, seat, questionKeys(qs, picks), shown, question: true);
     } else {
-      await answerSeat(host, seat, SeatAnswer.decline);
+      await answerSeat(host, seat, SeatAnswer.decline, shown);
       declined = true;
       await Future<void>.delayed(const Duration(milliseconds: 400));
       await api.send(seat.sessionName!, [
@@ -197,6 +202,7 @@ Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, Lis
     // Once the menu is declined, sending again would press Esc into whatever came next: no Retry then.
     if (!declined) onError?.call(e);
     if (messenger != null) toastOn(messenger, k, 'Couldn\'t answer ${seat.logicalId}: $e', kind: ToastKind.problem);
+    fleet.feedFor(host).refresh();
     return false;
   }
 }

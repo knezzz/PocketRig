@@ -150,23 +150,25 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           busy: _busy,
           onSend: (picks, others) =>
               _run((onError) => sendQuestionAnswers(context, host, s, qs, picks, [for (final o in others) o ?? ''], onError: onError)),
-          onDecline: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.decline, onError: onError)),
+          onDecline: () => _run((onError) =>
+              answerSeatOn(context, host, s, SeatAnswer.decline, questionPieces(qs.first.question, qs.first.options.first.$1), onError: onError)),
         ),
         _openRow(),
       ];
     }
     if (permission) {
+      final shown = permissionPieces(ask.tool, ask.rawDetail);
       final auto = s.isClaude && PermissionMode.fromWire(s.permissionMode) != PermissionMode.auto;
       return [
         AnswerBar(
           busy: _busy,
           alwaysScope: ask.alwaysScope,
-          onDeny: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.deny, onError: onError)),
+          onDeny: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.deny, shown, onError: onError)),
           onAlways: () => _run((onError) =>
-              answerSeatOn(context, host, s, SeatAnswer.allowAlways, scope: ask.alwaysScope, onError: onError)),
-          onAllow: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.allowOnce, onError: onError)),
-          onDenyWithNote: () => _run((onError) => denyWithNoteOn(context, host, s, onError: onError)),
-          onAllowAuto: auto ? () => _run((onError) => allowAndAutoOn(context, host, s, onError: onError)) : null,
+              answerSeatOn(context, host, s, SeatAnswer.allowAlways, shown, scope: ask.alwaysScope, onError: onError)),
+          onAllow: () => _run((onError) => answerSeatOn(context, host, s, SeatAnswer.allowOnce, shown, onError: onError)),
+          onDenyWithNote: () => _run((onError) => denyWithNoteOn(context, host, s, shown, onError: onError)),
+          onAllowAuto: auto ? () => _run((onError) => allowAndAutoOn(context, host, s, shown, onError: onError)) : null,
           askKey: (ask.tool, ask.detail, s.waitingSince),
           onOpen: widget.onOpen,
         ),

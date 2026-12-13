@@ -686,7 +686,8 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
     final api = AppScope.clientOf(context);
     if (host == null || api == null) return false;
     try {
-      await answerSeat(host, _s, a);
+      final ask = PermissionAsk.from(_s); // what this panel shows
+      await answerSeat(host, _s, a, permissionPieces(ask.tool, ask.rawDetail));
       needsYouAlerts.answered(_s);
       return true;
     } catch (e) {

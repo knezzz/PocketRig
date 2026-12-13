@@ -296,7 +296,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
     final key = 'answer:${s.rigId}/${s.logicalId}';
     setState(() => _busy.add(key));
     try {
-      await answerSeat(host, s, allow ? SeatAnswer.allowOnce : SeatAnswer.deny);
+      final ask = PermissionAsk.from(s); // what its row shows
+      await answerSeat(host, s, allow ? SeatAnswer.allowOnce : SeatAnswer.deny, permissionPieces(ask.tool, ask.rawDetail));
       if (mounted) {
         toast(context, allow ? 'Allowed ${s.logicalId} once' : 'Denied ${s.logicalId}', kind: ToastKind.done);
       }

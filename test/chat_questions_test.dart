@@ -26,12 +26,16 @@ String line(String uuid, List<Map<String, Object?>> content, {String role = 'ass
     });
 
 void main() {
-  group('questionKeys (as checked against Claude Code 2.1)', () {
+  group('questionKeys (as checked live against Claude Code 2.1.346)', () {
     test('one single-select question submits on its digit', () {
       expect(questionKeys(AskQuestion.from(ask([q('Size')]))!, [{2}]), ['3']);
     });
-    test('one multi-select question: toggles, Tab, then 1 on the review page', () {
-      expect(questionKeys(AskQuestion.from(ask([q('Tools', multi: true)]))!, [{1}]), ['2', 'Tab', '1']);
+    test('one multi-select question: toggles, Tab to its Submit row, then Enter (no review page: a 1 would untoggle option 1)', () {
+      expect(questionKeys(AskQuestion.from(ask([q('Tools', multi: true)]))!, [{1}]), ['2', 'Tab', 'Enter']);
+      expect(questionKeys(AskQuestion.from(ask([q('Tools', multi: true)]))!, [{0, 2}]), ['1', '3', 'Tab', 'Enter']);
+    });
+    test('two single-select questions: a digit each, then 1 submits the review page', () {
+      expect(questionKeys(AskQuestion.from(ask([q('Color'), q('Size')]))!, [{0}, {2}]), ['1', '3', '1']);
     });
     test('two questions: digit, toggles in order, Tab, then submit', () {
       final qs = AskQuestion.from(ask([q('Color'), q('Pets', multi: true)]))!;

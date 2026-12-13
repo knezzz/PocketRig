@@ -34,10 +34,12 @@ class AskQuestion {
 }
 
 /// The tmux keys that answer Claude Code's question menu with [picks] (the
-/// options chosen per question, 0-based). Checked against Claude Code 2.1: a
+/// options chosen per question, 0-based). Checked live against Claude Code 2.1.346: a
 /// digit picks a single-select answer and moves on; digits toggle a
-/// multi-select and Tab moves on; with more than one question or any
-/// multi-select a review page follows, where 1 submits.
+/// multi-select and Tab moves on. With more than one question a review page
+/// follows, where 1 ("Submit answers") submits. A lone multi-select has no review
+/// page: Tab lands on its own Submit row, which takes Enter (a 1 there would
+/// toggle option 1 back off and submit nothing).
 List<String> questionKeys(List<AskQuestion> qs, List<Set<int>> picks) => [
       for (final s in questionSteps(qs, picks, [for (final _ in qs) null])) s as String
     ];
@@ -57,7 +59,7 @@ List<Object> questionSteps(List<AskQuestion> qs, List<Set<int>> picks, List<Stri
           for (final o in picks[i].toList()..sort()) '${o + 1}',
           if (qs[i].multi) 'Tab',
         ],
-      if (qs.length > 1 || qs.first.multi) '1',
+      if (qs.length > 1) '1' else if (qs.first.multi) 'Enter',
     ];
 
 /// The agent's questions in the conversation: the Inbox's [QuestionCarousel] (one question at a time, Next, Send answers,

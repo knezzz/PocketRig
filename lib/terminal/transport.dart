@@ -266,7 +266,7 @@ String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
               // Only an option line that starts "N. Yes, and switch to auto mode", after the menu's own "1." (a reset): the
               // command shown above the menu can hold any text, and pressing a look-alike could be "don't ask again". Else 1.
               // In braces: a bare `;` would end the caller's `guard && ... &&` list, and the key would go whatever the guards said.
-              '{ k=\$(tmux capture-pane -p -t $target | grep -v "^[[:space:]]*\$" | tail -n 15 | awk ${shQuote(
+              '{ k=\$(tmux -u capture-pane -p -t $target | grep -v "^[[:space:]]*\$" | tail -n 15 | awk ${shQuote(
                   r'/^[[:space:]]*(❯[[:space:]]*)?1\. /{k=""} '
                   r'/^[[:space:]]*(❯[[:space:]]*)?[1-9]\. Yes, and switch to auto mode/{sub(/^[^0-9]*/, ""); k=substr($0, 1, 1)} '
                   r'END{print k}')}); '
@@ -372,7 +372,7 @@ String autoSwitchScript(String session, {String? pane}) {
       // A pane scrolled back in copy mode takes the keys itself: Claude would never see them.
       '[ "\$(tmux display -p -t $t \'#{pane_in_mode}\' 2>/dev/null)" = 1 ] && tmux send-keys -t $t -X cancel 2>/dev/null; '
       // The footer is what follows the input box's bottom rule; conversation text sits above it.
-      'look() { pane=\$(tmux capture-pane -p -t $t); '
+      'look() { pane=\$(tmux -u capture-pane -p -t $t); '
       'foot=\$(printf "%s\\n" "\$pane" | awk \'/^─/{f="";next}{f=f \$0 "\\n"}END{printf "%s",f}\'); }; '
       // A dialog (a permission prompt, a question menu, the trust dialog) is open: the same rule as the send guard's. The last 15
       // non-blank lines, so an old dialog scrolled up the conversation, or the blank rows under the box, don't decide it.

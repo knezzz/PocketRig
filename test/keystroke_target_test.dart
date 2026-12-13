@@ -105,7 +105,9 @@ void main() {
   test('Allow & Auto, run in a shell, presses only the menu\'s own "switch to auto mode" option, else 1', () async {
     final dir = await Directory.systemTemp.createTemp('tmuxauto');
     addTearDown(() => dir.delete(recursive: true));
-    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\nif [ "\$1" = capture-pane ]; then cat "\$SCREEN"; else echo "\$@"; fi\n');
+    // Like tmux with no UTF-8 locale: without -u, every non-ASCII character comes out as "_" (and ❯ no longer matches).
+    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\nif [ "\$1" = -u ]; then shift; out=cat; else out="sed s/[^[:print:][:space:]]/_/g"; fi\n'
+        'if [ "\$1" = capture-pane ]; then \$out "\$SCREEN"; else echo "\$@"; fi\n');
     Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
     Future<String> pressed(String screen, {String locale = 'C'}) async {
       final f = File('${dir.path}/screen.txt')..writeAsStringSync(screen);

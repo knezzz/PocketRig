@@ -189,6 +189,10 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
+/// How long a chat must be away (app hidden, or swiped off in the pager) before its actions wait again on coming back.
+@visibleForTesting
+var chatSettleAfterAway = const Duration(seconds: 30);
+
 class _ChatPageState extends State<ChatPage> {
   /// [setState] for the extensions in chat/chat_*.dart, which may not call a protected member.
   void _set(VoidCallback fn) => setState(fn);
@@ -314,7 +318,7 @@ class _ChatPageState extends State<ChatPage> {
     if (_msg.text.isEmpty) _msg.text = drafts.of(_outKey);
     _draftKey = _outKey;
     _msg.addListener(_keepDraft);
-    _life = AppLifecycleListener(onShow: _backInApp);
+    _life = AppLifecycleListener(onHide: () => _awaySince ??= DateTime.now(), onShow: _backInApp);
     if (widget.active) _start();
   }
 
@@ -323,7 +327,7 @@ class _ChatPageState extends State<ChatPage> {
   /// Back in the app (not a focus change): the log, seat and mode may all have moved while it was hidden.
   void _backInApp() {
     if (!mounted || !_started) return;
-    setState(_settle);
+    if (_awayLong()) setState(_settle);
     _tail?.reopen();
     _pollSeat();
   }
@@ -338,7 +342,7 @@ class _ChatPageState extends State<ChatPage> {
   void _start() {
     if (_started) return;
     _started = true;
-    _settle(); // swiped back in the pager: the seat wasn't polled while away
+    if (_awayLong()) _settle(); // first open, or swiped back in the pager after a while: the seat wasn't polled meanwhile
     needsYouAlerts.focusedSession = widget.seat.sessionName;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active) return;
@@ -367,6 +371,7 @@ class _ChatPageState extends State<ChatPage> {
       _preview = null;
       if (needsYouAlerts.focusedSession == widget.seat.sessionName) needsYouAlerts.focusedSession = null;
       _started = false;
+      _awaySince = DateTime.now();
     }
   }
 
@@ -564,6 +569,17 @@ class _ChatPageState extends State<ChatPage> {
   Timer? _actionsWait;
 
   /// The actions wait (again) for a current log, seat and mode.
+  /// When the page went off screen (app hidden, or swiped away in the pager); null while on screen.
+  DateTime? _awaySince;
+
+  /// Away long enough that the log, seat and mode may have moved (or never shown yet). Shorter, the actions stay as they
+  /// are: hiding them on every quick switch would itself be the flicker.
+  bool _awayLong() {
+    final since = _awaySince;
+    _awaySince = null;
+    return since == null || DateTime.now().difference(since) >= chatSettleAfterAway;
+  }
+
   void _settle() {
     _actionsReady = _waitedLong = _seatKnown = _modeAsked = _modeKnown = false;
     _actionsWait?.cancel();

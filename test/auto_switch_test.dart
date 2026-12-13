@@ -15,15 +15,17 @@ Future<(String, int)> run(List<String> panes) async {
   final stub = File('${dir.path}/tmux')
     ..writeAsStringSync('''#!/bin/sh
 d=${dir.path}; n=\$(cat \$d/n 2>/dev/null || echo 0)
+# Like tmux with no UTF-8 locale: without -u, every non-ASCII character comes out as "_".
+if [ "\$1" = -u ]; then shift; out=cat; else out="sed s/[^[:print:][:space:]]/_/g"; fi
 case "\$1" in
   has-session) exit 0;;
   send-keys) echo \$((n+1)) > \$d/n;;
-  capture-pane) [ -f \$d/pane\$n ] && cat \$d/pane\$n || cat \$d/pane${panes.length - 1};;
+  capture-pane) [ -f \$d/pane\$n ] && \$out \$d/pane\$n || \$out \$d/pane${panes.length - 1};;
 esac
 ''');
   await Process.run('chmod', ['+x', stub.path]);
   final r = await Process.run(Platform.environment['SH'] ?? 'sh', ['-c', autoSwitchScript('dev@rig')],
-      environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}'});
+      environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'LC_ALL': 'C'});
   final n = File('${dir.path}/n');
   return ((r.stdout as String).trim(), n.existsSync() ? int.parse(n.readAsStringSync().trim()) : 0);
 }

@@ -193,6 +193,8 @@ void main() {
 
   testWidgets('back in the app with the chat open: an ask answered while away goes, the old buttons don\'t stay up meanwhile',
       (tester) async {
+    chatSettleAfterAway = Duration.zero; // a long time away
+    addTearDown(() => chatSettleAfterAway = const Duration(seconds: 30));
     expect((await open(tester, needs: 1, newer: const [])).last, isNotEmpty, reason: 'the ask is up when the app goes away');
     final seen = await awayAndBack(tester, () {
       _needs = 0;
@@ -202,11 +204,21 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('back in the app with the ask still pending: it shows again, once, and stays', (tester) async {
+  testWidgets('back in the app after a long time, the ask still pending: it shows again, once, and stays', (tester) async {
+    chatSettleAfterAway = Duration.zero;
+    addTearDown(() => chatSettleAfterAway = const Duration(seconds: 30));
     final before = (await open(tester, needs: 1, newer: const [])).last;
     final seen = await awayAndBack(tester, () => _Tail.newer = const []);
     expect(seen.where((s) => s.isNotEmpty).toSet(), {before}, reason: 'the same buttons, never a different set: $seen');
     expect(seen.last, before, reason: 'the real ask is not hidden');
+    await close(tester);
+  });
+
+  testWidgets('a quick switch out of the app and back: a pending ask\'s buttons stay up, no blink', (tester) async {
+    final before = (await open(tester, needs: 1, newer: const [])).last;
+    expect(before, isNotEmpty);
+    final seen = await awayAndBack(tester, () => _Tail.newer = const []);
+    expect(seen, [before], reason: 'the same buttons the whole time: $seen');
     await close(tester);
   });
 }

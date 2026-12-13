@@ -263,9 +263,12 @@ String tmuxPressCommand(String session, List<Object> steps, {String? pane}) {
   return steps
       .expand((s) => s is AutoOptionKey
           ? [
-              // Only the dialog's own lines (the last 15 non-blank), so a numbered list in the conversation can't match.
-              'k=\$(tmux capture-pane -p -t $target | grep -v "^[[:space:]]*\$" | tail -n 15 | '
-                  'sed -n ${shQuote(r's/^[^0-9]*\([1-9]\)\.[[:space:]].*switch to auto mode.*/\1/p')} | tail -n 1); '
+              // Only an option line that starts "N. Yes, and switch to auto mode", after the menu's own "1." (a reset): the
+              // command shown above the menu can hold any text, and pressing a look-alike could be "don't ask again". Else 1.
+              'k=\$(tmux capture-pane -p -t $target | grep -v "^[[:space:]]*\$" | tail -n 15 | awk ${shQuote(
+                  r'/^[[:space:]]*(❯[[:space:]]*)?1\. /{k=""} '
+                  r'/^[[:space:]]*(❯[[:space:]]*)?[1-9]\. Yes, and switch to auto mode/{sub(/^[^0-9]*/, ""); k=substr($0, 1, 1)} '
+                  r'END{print k}')}); '
                   'tmux send-keys -t $target "\${k:-1}"',
             ]
           : s is TypedAnswer

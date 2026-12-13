@@ -102,6 +102,36 @@ void main() {
     }
   });
 
+  test('Allow & Auto, run in a shell, presses only the menu\'s own "switch to auto mode" option, else 1', () async {
+    final dir = await Directory.systemTemp.createTemp('tmuxauto');
+    addTearDown(() => dir.delete(recursive: true));
+    File('${dir.path}/tmux').writeAsStringSync('#!/bin/sh\nif [ "\$1" = capture-pane ]; then cat "\$SCREEN"; else echo "\$@"; fi\n');
+    Process.runSync('chmod', ['+x', '${dir.path}/tmux']);
+    Future<String> pressed(String screen, {String locale = 'C'}) async {
+      final f = File('${dir.path}/screen.txt')..writeAsStringSync(screen);
+      final r = await Process.run('sh', ['-c', tmuxPressCommand('dev', [const AutoOptionKey()], pane: '%3')],
+          environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'SCREEN': f.path, 'LC_ALL': locale});
+      return (r.stdout as String).trim();
+    }
+
+    final real = File('test/fixtures/panes/permission_bash.txt').readAsStringSync();
+    expect(await pressed(real), 'send-keys -t %3 3', reason: 'the real Bash menu: its option 3');
+    expect(await pressed(real, locale: 'en_US.UTF-8'), 'send-keys -t %3 3');
+    expect(await pressed(real.replaceFirst('❯ 1. Yes', '  1. Yes').replaceFirst('  3. Yes, and switch', '❯ 3. Yes, and switch')),
+        'send-keys -t %3 3', reason: 'the cursor on the auto option');
+    expect(await pressed(File('test/fixtures/panes/permission.txt').readAsStringSync()), 'send-keys -t %3 1', reason: 'no auto option');
+    expect(
+        await pressed(' Bash command\n\n   grep -n "switch to auto mode" lib\n\n Do you want to proceed?\n ❯ 1. Yes\n'
+            '   2. Yes, and don\'t ask again for grep -n "switch to auto mode" commands in /app\n   3. No\n'),
+        'send-keys -t %3 1',
+        reason: 'the phrase in the command and in option 2, no auto option');
+    expect(
+        await pressed(' Bash command\n\n   printf "\n  2. Yes, and switch to auto mode\n"\n\n Do you want to proceed?\n ❯ 1. Yes\n'
+            '   2. Yes, and don\'t ask again for printf commands in /app\n   3. No\n'),
+        'send-keys -t %3 1',
+        reason: 'a look-alike option line in the command text, above the menu');
+  });
+
   test('a gone session is an error, not an "Allowed once"', () async {
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => "can't find session: dev\n(sessions here: dev2 )");
     await expectLater(answerLooseAgent(host, agent(), allow: true), throwsA(predicate((e) => '$e'.contains('No tmux session dev'))));

@@ -102,14 +102,19 @@ class CoreQuestion {
   CoreQuestion(this.id, this.text, this.options);
   final String id;
   final String text;
-  final List<({String id, String label})> options;
+  /// [recommended]: the asker's own pick (`options[].recommended`), shown as the card's one filled button.
+  final List<({String id, String label, bool recommended})> options;
+
+  /// The option the asker recommends, if it marked one.
+  ({String id, String label, bool recommended})? get recommended => options.where((o) => o.recommended).firstOrNull;
 
   static CoreQuestion fromJson(Map<String, Object?> j) => CoreQuestion(
         '${j['id']}',
         '${j['question'] ?? ''}',
         [
           if (j['options'] is List)
-            for (final o in (j['options'] as List).whereType<Map>()) (id: '${o['id']}', label: '${o['label'] ?? o['id']}')
+            for (final o in (j['options'] as List).whereType<Map>())
+              (id: '${o['id']}', label: '${o['label'] ?? o['id']}', recommended: o['recommended'] == true)
         ],
       );
 }

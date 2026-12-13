@@ -361,8 +361,10 @@ class OpenRigClient {
     return res is Map && res['logicalId'] is String ? res['logicalId'] as String : '$podNamespace.$memberName';
   }
 
-  /// A person's address, not a seat's (the daemon's isHumanSeatSessionRef).
-  static final _person = RegExp(r'^human(-[A-Za-z0-9._-]+)?@(kernel|host)$');
+  /// A person's address, not a seat's (the daemon's isHumanSeatSessionRef): a human seat, or a person at the
+  /// `external` virtual domain (`luka@external`, where a gateway person's asks go).
+  static final _person = RegExp(r'^(human(-[A-Za-z0-9._-]+)?@(kernel|host)|[A-Za-z0-9._:-]+@external)$');
+  static bool isPerson(String? session) => session != null && _person.hasMatch(session);
 
   /// GET /api/attention. An item's recipient is the person, so when it names
   /// no asker, the seat to open comes from the queue row it links to: the

@@ -1056,9 +1056,13 @@ class AttentionItem {
     this.humanQuestions = const [],
     this.humanAnswers = const {},
     this.revision,
+    this.recipient,
   });
 
   final String id;
+
+  /// Who it is addressed to (`recipient`: the person asked, or the one a parked row waits on).
+  final String? recipient;
 
   /// An ask with questions (the daemon's `humanQuestions`, as it sent them): answered as a structured question, not by opening
   /// the asker (its conversation doesn't hold them).
@@ -1097,6 +1101,7 @@ class AttentionItem {
       humanQuestions: j['humanQuestions'] is List ? j['humanQuestions'] as List<Object?> : const [],
       humanAnswers: j['humanAnswers'] is Map ? (j['humanAnswers'] as Map).cast<String, Object?>() : const {},
       revision: _s(j['revision']),
+      recipient: _s(j['recipient']),
     );
   }
 }

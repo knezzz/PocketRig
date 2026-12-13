@@ -66,14 +66,21 @@ enum _Core { noPerson, needsMeLists, readById }
 
 void main() {
   final posted = <String>[];
+  var inFlight = 0, mostAtOnce = 0;
 
-  Future<HostFeed> mount(WidgetTester tester, _Core core) async {
+  /// [person]: who this app answers as on the host (its default person).
+  /// [failing]: asks whose read by id fails. [feedQuestions]: whether the feed's items carry their questions.
+  Future<HostFeed> mount(WidgetTester tester, _Core core,
+      {String person = 'luka@external', Set<int> failing = const {}, bool feedQuestions = true}) async {
     posted.clear();
+    inFlight = mostAtOnce = 0;
     tester.view.physicalSize = const Size(390, 30000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = await installFakes();
-    extraAttention = [for (var i = 0; i < _n; i++) _item(i)];
+    extraAttention = [
+      for (var i = 0; i < _n; i++) feedQuestions ? _item(i) : ({..._item(i)}..remove('humanQuestions')..remove('humanAnswers'))
+    ];
     final inner = OpenRigClient.factory;
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {
@@ -84,11 +91,11 @@ void main() {
           }
           if (p == '/api/apps/v1/capabilities') return http.Response('{"contract":"openrig.core-app","version":1}', 200);
           if (p == '/api/gateway/participants') {
-            final person = core == _Core.noPerson ? null : 'luka@external';
+            final who = core == _Core.noPerson ? null : person;
             return http.Response(
                 jsonEncode({
-                  'participants': person == null ? [] : [{'id': 'luka', 'address': person}],
-                  'default': {'id': person == null ? null : 'luka'}
+                  'participants': who == null ? [] : [{'id': 'p', 'address': who}],
+                  'default': {'id': who == null ? null : 'p'}
                 }),
                 200);
           }
@@ -101,6 +108,10 @@ void main() {
           }
           if (p.startsWith('/api/apps/v1/requests/')) {
             final i = List.generate(_n, _id).indexOf(Uri.decodeComponent(p.split('/').last));
+            mostAtOnce = ++inFlight > mostAtOnce ? inFlight : mostAtOnce;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            inFlight--;
+            if (failing.contains(i)) return http.Response('{"error":"queue unavailable"}', 503);
             return i < 0 ? http.Response('{}', 404) : http.Response(jsonEncode(_request(i)), 200);
           }
           final copy = http.Request(req.method, req.url)
@@ -158,10 +169,34 @@ void main() {
     final feed = await mount(tester, _Core.readById);
     allShownOnce(tester, feed);
     expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n));
+    expect(mostAtOnce, inInclusiveRange(2, 6), reason: 'read together, a few at a time');
+    expect(find.textContaining('Asked of'), findsNothing, reason: 'asked of the person this app answers as: nothing to say');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Yes').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(posted, hasLength(1));
     expect(List.generate(_n, _id), contains(posted.single));
+    await done(tester);
+  });
+
+  testWidgets('answering as someone else than the person asked: each card says whom it was asked of', (tester) async {
+    await mount(tester, _Core.readById, person: 'sam@external');
+    expect(find.text('Asked of luka@external'), findsNWidgets(_n));
+    expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n), reason: 'still answerable, knowingly');
+    await done(tester);
+  });
+
+  testWidgets('an ask the feed lists without its questions, that needs-me lists: one card and one count', (tester) async {
+    final feed = await mount(tester, _Core.needsMeLists, feedQuestions: false);
+    allShownOnce(tester, feed);
+    await done(tester);
+  });
+
+  testWidgets('a read by id that fails: that card says why, read-only, with Retry; the others answer', (tester) async {
+    await mount(tester, _Core.readById, failing: {3});
+    expect(find.text('Couldn\'t load this question from ${homelab.name}: queue unavailable.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(CoreAskCard), matching: find.widgetWithText(TextButton, 'Retry')), findsOneWidget);
+    expect(find.text('· Not yet'), findsOneWidget, reason: 'its options are listed, not buttons');
+    expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n - 1));
     await done(tester);
   });
 

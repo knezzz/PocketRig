@@ -21,11 +21,14 @@ enum CoreAppState {
 }
 
 class CoreApp {
-  const CoreApp(this.state, {this.actor, this.token, this.reason});
+  const CoreApp(this.state, {this.actor, this.token, this.reason, this.unread = const {}});
   final CoreAppState state;
   final String? actor;
   final String? token;
   final String? reason;
+
+  /// Asks read by id that couldn't be read: request id → why. Their cards show it, read-only, with Retry.
+  final Map<String, String> unread;
 }
 
 /// The exact command that registers a person, for the "no person" hint.
@@ -73,16 +76,27 @@ Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host, {Itera
       final api = OpenRigClient.create(host);
       final rows = await api.appNeedsMe(app.token!, app.actor!);
       final asks = [for (final r in rows) if (CoreAsk.fromJson(r) case final a?) a];
-      for (final id in requests.where((id) => !asks.any((a) => a.requestId == id)).toList()) {
-        try {
-          final r = await api.appCall('GET', '/api/apps/v1/requests/${Uri.encodeComponent(id)}', app.token!, query: {'actor': app.actor!});
-          if (r.status == 200 && r.json is Map) {
-            if (CoreAsk.fromJson((r.json as Map).cast<String, Object?>()) case final a?) asks.add(a);
-          }
-        } on OpenRigException catch (_) {/* the Inbox shows it from the feed, read-only */}
+      final missing = requests.where((id) => !asks.any((a) => a.requestId == id)).toList();
+      // Together, a few at a time: one after another, 25 slow reads held up every ask on the host.
+      const atOnce = 6;
+      final unread = <String, String>{};
+      for (var i = 0; i < missing.length; i += atOnce) {
+        final read = await Future.wait([
+          for (final id in missing.skip(i).take(atOnce))
+            api.appCall('GET', '/api/apps/v1/requests/${Uri.encodeComponent(id)}', app.token!, query: {'actor': app.actor!}).then((r) {
+              final a = r.status == 200 && r.json is Map ? CoreAsk.fromJson((r.json as Map).cast<String, Object?>()) : null;
+              if (a == null) unread[id] = _why(r.json, 'it answered ${r.status}');
+              return a;
+            }, onError: (Object e) {
+              // The Inbox shows it from the feed, read-only, with why.
+              unread[id] = e is OpenRigException ? e.message : 'no answer';
+              return null;
+            }),
+        ]);
+        asks.addAll(read.whereType<CoreAsk>());
       }
       // The token stays in secure storage: what the screen keeps is the state and the actor.
-      return (CoreApp(CoreAppState.ready, actor: app.actor), asks);
+      return (CoreApp(CoreAppState.ready, actor: app.actor, unread: unread), asks);
     } on OpenRigException catch (e) {
       if (attempt == 0 && (e.status == 401 || e.status == 403)) {
         app = await coreAppFor(store, host, forceNew: true);
@@ -94,3 +108,7 @@ Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host, {Itera
   }
   return (CoreApp(app.state, actor: app.actor, reason: app.reason), const <CoreAsk>[]);
 }
+
+/// The daemon's own words for a refused read (`error`, `code`), else [fallback].
+String _why(Object? json, String fallback) =>
+    json is Map ? '${json['error'] ?? json['code'] ?? fallback}' : fallback;

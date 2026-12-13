@@ -12,7 +12,11 @@ class CoreAsk {
     required this.answers,
     required this.forms,
     this.unsupportedReason,
+    this.askedPerson,
   });
+
+  /// The person it was addressed to (`askedPerson`, or the feed's `recipient`), when known.
+  final String? askedPerson;
 
   final String requestId;
 
@@ -67,6 +71,7 @@ class CoreAsk {
           'decisionRevision': i.revision,
           'questions': i.humanQuestions,
           'humanAnswers': i.humanAnswers,
+          'askedPerson': i.recipient,
         });
 
   static CoreAsk? fromJson(Map<String, Object?> j) {
@@ -88,6 +93,7 @@ class CoreAsk {
       answers: answers is Map ? answers.cast<String, Object?>() : const {},
       forms: ans is Map && ans['forms'] is List ? [for (final f in ans['forms'] as List) '$f'] : const [],
       unsupportedReason: j['unsupportedReason'] as String?,
+      askedPerson: j['askedPerson'] as String?,
     );
   }
 }

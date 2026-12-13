@@ -14,7 +14,16 @@ import '../theme.dart';
 /// [onSubmit] sends the answer and says how it ended; [onChanged] asks the screen to re-read (a partial answer to a
 /// several-question ask: the next question is there).
 class CoreAskCard extends StatefulWidget {
-  const CoreAskCard({super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved, this.onOpen});
+  const CoreAskCard(
+      {super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved, this.onOpen, this.answeringAs, this.unread, this.onRetry});
+
+  /// Why the ask couldn't be read here (so it shows read-only), with [onRetry] to read it again.
+  final String? unread;
+  final VoidCallback? onRetry;
+
+  /// The person this app answers as on the ask's computer. An ask addressed to someone else says so ("Asked of …"), so
+  /// nobody answers another person's question without knowing it.
+  final String? answeringAs;
   final VoidCallback? onOpen;
   final CoreAsk ask;
   final Future<AnswerResult> Function(Map<String, Object?> answer)? onSubmit;
@@ -146,6 +155,8 @@ class _CoreAskCardState extends State<CoreAskCard> {
       done: done,
       semanticsLabel: '${ask.who} asks: ${q?.text ?? ask.body}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (ask.askedPerson case final to? when widget.answeringAs != null && to != widget.answeringAs)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Asked of $to', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (ask.body.isNotEmpty && q?.text != ask.body)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ask.body, style: TextStyle(fontSize: kText, color: k.muted))),
         if (q != null) Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
@@ -153,6 +164,14 @@ class _CoreAskCardState extends State<CoreAskCard> {
         if (!canAnswer && !done && q != null)
           for (final o in q.options)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text('· ${o.label}', style: TextStyle(fontSize: kText, color: k.muted))),
+        if (widget.unread case final why?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Expanded(child: Text(why, style: TextStyle(fontSize: kSmall, color: k.muted))),
+              if (widget.onRetry != null) TextButton(onPressed: widget.onRetry, child: const Text('Retry')),
+            ]),
+          ),
         if (ask.unsupportedReason case final why?)
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.faint))),
         if (answer != null) Padding(padding: const EdgeInsets.only(top: 12), child: answer),

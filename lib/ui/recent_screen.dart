@@ -116,18 +116,29 @@ class _RecentScreenState extends State<RecentScreen> {
     }
   }
 
-  /// The asks with questions each host's last Core read was for, by host id: the feed listing others reads again.
+  /// The feed's asks each host's last Core read was for, by host id: the feed listing others reads again (to read new
+  /// ones by id, and to count each ask once).
   final Map<String, String> _coreFor = {};
 
   Future<void> _loadCore() => Future.wait([
         for (final f in _feeds)
-          loadCoreAsks(AppScope.read(context), f.host, requests: [...(_coreFor[f.host.id] = _questionIds(f).join(' ')).split(' ').where((s) => s.isNotEmpty)]).then((r) {
-            // An ask the feed lists already counts in its needs-you items: only the others add to the count.
-            final counted = _questionIds(f).toSet();
+          loadCoreAsks(AppScope.read(context), f.host, requests: (() {
+            _coreFor[f.host.id] = _feedIds(f).join(' ');
+            return _questionIds(f).toList();
+          })())
+              .then((r) {
+            // An ask the feed lists already counts in its needs-you items, with questions or not: only the others add.
+            final counted = _feedIds(f).toSet();
             f.setCoreAsks(r.$2.where((a) => !counted.contains(a.requestId)).length);
             if (mounted) setState(() => _core[f.host.id] = r);
           }),
       ]);
+
+  /// The request ids of every ask [f]'s needs-you items count.
+  static Iterable<String> _feedIds(HostFeed f) => [
+        for (final item in f.needsYouItems)
+          if (item.action?.requestId case final id?) id
+      ];
 
   /// The request ids of [f]'s counted asks that carry questions: they are answered as structured questions.
   static Iterable<String> _questionIds(HostFeed f) => [
@@ -210,7 +221,11 @@ class _RecentScreenState extends State<RecentScreen> {
             for (final item in f.needsYouItems) {
               if (item.action case final i?) {
                 // An ask with questions is shown below, as a structured question that can be answered.
-                if (i.humanQuestions.isNotEmpty && i.requestId != null) continue;
+                // So is one the Core app lists, questions in the feed or not: one card per ask.
+                if (i.requestId != null &&
+                    (i.humanQuestions.isNotEmpty || (_core[f.host.id]?.$2 ?? const <CoreAsk>[]).any((a) => a.requestId == i.requestId))) {
+                  continue;
+                }
                 final base = 'attention|${f.host.id}|${i.hashCode}';
                 final n = attentionSeen.update(base, (c) => c + 1, ifAbsent: () => 0);
                 entries.add((n == 0 ? base : '$base#$n', () => _attentionCard(f, i)));
@@ -230,8 +245,8 @@ class _RecentScreenState extends State<RecentScreen> {
           // Structured questions follow the permission cards; a host that can't show them says why in one line.
           for (final f in feeds) {
             // The feed lists asks the last Core read wasn't for (it loaded after, or new ones came): read them now.
-            if (_coreFor[f.host.id] case final was? when was != _questionIds(f).join(' ')) {
-              _coreFor[f.host.id] = _questionIds(f).join(' ');
+            if (_coreFor[f.host.id] case final was? when was != _feedIds(f).join(' ')) {
+              _coreFor[f.host.id] = _feedIds(f).join(' ');
               WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _loadCore() : null);
             }
             final app = _core[f.host.id]?.$1;
@@ -258,6 +273,11 @@ class _RecentScreenState extends State<RecentScreen> {
                     child: CoreAskCard(
                       key: ValueKey('ask|${f.host.id}|${a.requestId}'),
                       ask: a,
+                      answeringAs: app?.actor,
+                      unread: app?.unread[a.requestId] == null
+                          ? null
+                          : 'Couldn\'t load this question from ${f.host.name}: ${app!.unread[a.requestId]}.',
+                      onRetry: _loadCore,
                       where: target == null
                           ? f.host.name
                           : _where(f.host, target.$2.cwd, target.$1.isEmpty ? null : f.host.rigLabel(target.$1)),

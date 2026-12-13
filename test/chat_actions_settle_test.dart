@@ -53,13 +53,58 @@ class _Tail extends SessionLogTail {
     reportStatus('live');
     if (newer.isNotEmpty) feed(Uint8List.fromList(utf8.encode('${newer.join('\n')}\n')));
   }
+
+  @override
+  void reopen() {
+    super.reopen();
+    start();
+  }
 }
+
+/// What the daemon says the lead waits on.
+var _needs = 0;
 
 String _sig(WidgetTester tester) {
   final docks = tester.widgetList<PermissionDock>(find.byType(PermissionDock));
   if (docks.isEmpty) return '';
   final d = docks.single;
   return '${d.question}|auto:${d.onAllowAuto != null}';
+}
+
+/// The Bash call answered and the turn finished, written while the person was away.
+final _answered = [
+  _j({
+    'type': 'user',
+    'uuid': 'r9',
+    'message': {
+      'content': [
+        {'type': 'tool_result', 'tool_use_id': 't9', 'content': 'ok'}
+      ]
+    }
+  }),
+  _j({'type': 'assistant', 'uuid': 'a2', 'message': {'id': 'm2', 'content': [{'type': 'text', 'text': 'All green.'}]}}),
+];
+
+/// The actions seen, each change once, while the gated log and the slow daemon catch up.
+Future<List<String>> settle(WidgetTester tester) async {
+  final seen = <String>[];
+  void note() {
+    final s = _sig(tester);
+    if (seen.isEmpty || seen.last != s) seen.add(s);
+  }
+
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 100));
+    note();
+  }
+  _Tail.gate.complete();
+  for (var i = 0; i < 50; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 100));
+    note();
+  }
+  return seen;
 }
 
 void main() {
@@ -72,6 +117,7 @@ void main() {
 
   /// Opens the lead's chat (the list still says it waits on Bash) with the daemon saying [needs].
   Future<List<String>> open(WidgetTester tester, {required int needs, required List<String> newer}) async {
+    _needs = needs;
     final store = await installFakes();
     cache = _Cache(CachedChat(_log, 4096, false, _cached));
     chatCache = cache;
@@ -91,10 +137,10 @@ void main() {
                   List() => [for (final e in j) edit(e)],
                   Map() when j['logicalId'] == 'lead' => {
                       ...j,
-                      if (needs == 0) 'lifecycleState': 'running',
+                      if (_needs == 0) 'lifecycleState': 'running',
                       'activityState': {
                         ...(j['activityState'] as Map),
-                        'needsInput': {'count': needs, 'reason': needs > 0 ? 'Bash: npm run test:integration' : null}
+                        'needsInput': {'count': _needs, 'reason': _needs > 0 ? 'Bash: npm run test:integration' : null}
                       }
                     },
                   Map() => {for (final e in j.entries) e.key: edit(e.value)},
@@ -103,26 +149,26 @@ void main() {
             return http.Response(jsonEncode(edit(jsonDecode(res.body))), 200);
           }));
     };
-    final seen = <String>[];
-    void note() {
-      final s = _sig(tester);
-      if (seen.isEmpty || seen.last != s) seen.add(s);
-    }
-
     await tester.pumpWidget(MaterialApp(
         home: phone(store, ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true))));
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pump(const Duration(milliseconds: 100));
-      note();
+    return settle(tester);
+  }
+
+  /// The app goes to the background with the chat open, [whileAway] happens, and the app comes back.
+  Future<List<String>> awayAndBack(WidgetTester tester, void Function() whileAway) async {
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
     }
-    _Tail.gate.complete();
-    for (var i = 0; i < 50; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pump(const Duration(milliseconds: 100));
-      note();
+    _Tail.gate = Completer<void>();
+    whileAway();
+    for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
     }
-    return seen;
+    // Some listener in this tree, not the chat's, is still notified after its dispose (it happens with the chat's own
+    // listener taken out too): only that is let through.
+    final e = tester.takeException();
+    expect(e == null || '$e'.contains('AppLifecycleListener was used after being disposed'), isTrue, reason: '$e');
+    return settle(tester);
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -131,18 +177,7 @@ void main() {
   }
 
   testWidgets('an ask answered while away never shows, though the cache and the list still have it', (tester) async {
-    final seen = await open(tester, needs: 0, newer: [
-      _j({
-        'type': 'user',
-        'uuid': 'r9',
-        'message': {
-          'content': [
-            {'type': 'tool_result', 'tool_use_id': 't9', 'content': 'ok'}
-          ]
-        }
-      }),
-      _j({'type': 'assistant', 'uuid': 'a2', 'message': {'id': 'm2', 'content': [{'type': 'text', 'text': 'All green.'}]}}),
-    ]);
+    final seen = await open(tester, needs: 0, newer: _answered);
     expect(seen.where((s) => s.isNotEmpty), isEmpty, reason: 'actions seen while loading: $seen');
     await close(tester);
   });
@@ -153,6 +188,25 @@ void main() {
     expect(shown, hasLength(1), reason: 'one set of actions, not one then another: $seen');
     expect(shown.single, contains('auto:false'), reason: 'the lead is already in Auto: no "Allow & switch to auto"');
     expect(seen.last, shown.single, reason: 'the real ask is not hidden');
+    await close(tester);
+  });
+
+  testWidgets('back in the app with the chat open: an ask answered while away goes, the old buttons don\'t stay up meanwhile',
+      (tester) async {
+    expect((await open(tester, needs: 1, newer: const [])).last, isNotEmpty, reason: 'the ask is up when the app goes away');
+    final seen = await awayAndBack(tester, () {
+      _needs = 0;
+      _Tail.newer = _answered;
+    });
+    expect(seen.where((s) => s.isNotEmpty), isEmpty, reason: 'actions seen on coming back: $seen');
+    await close(tester);
+  });
+
+  testWidgets('back in the app with the ask still pending: it shows again, once, and stays', (tester) async {
+    final before = (await open(tester, needs: 1, newer: const [])).last;
+    final seen = await awayAndBack(tester, () => _Tail.newer = const []);
+    expect(seen.where((s) => s.isNotEmpty).toSet(), {before}, reason: 'the same buttons, never a different set: $seen');
+    expect(seen.last, before, reason: 'the real ask is not hidden');
     await close(tester);
   });
 }

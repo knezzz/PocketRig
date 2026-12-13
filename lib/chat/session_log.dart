@@ -212,6 +212,19 @@ class SessionLogTail {
     });
   }
 
+  /// Back after time away: the connection may have died without a word while the log grew. Reads on from the last whole
+  /// line and measures the end again, so [caughtUp] waits for what was written meanwhile.
+  void reopen() {
+    _live = false;
+    if (_closed) return;
+    if (_offset >= 0) _resuming = true;
+    if (_port == null) return; // not open yet, or a retry is on its way: that start measures
+    _teardown();
+    _offset -= _partial.length;
+    _partial.clear();
+    unawaited(start());
+  }
+
   void _finishOpening([String? error]) {
     final opening = _opening;
     _opening = null;

@@ -314,7 +314,18 @@ class _ChatPageState extends State<ChatPage> {
     if (_msg.text.isEmpty) _msg.text = drafts.of(_outKey);
     _draftKey = _outKey;
     _msg.addListener(_keepDraft);
+    _life = AppLifecycleListener(onShow: _backInApp);
     if (widget.active) _start();
+  }
+
+  late final AppLifecycleListener _life;
+
+  /// Back in the app (not a focus change): the log, seat and mode may all have moved while it was hidden.
+  void _backInApp() {
+    if (!mounted || !_started) return;
+    setState(_settle);
+    _tail?.reopen();
+    _pollSeat();
   }
 
   late final String _draftKey;
@@ -327,6 +338,7 @@ class _ChatPageState extends State<ChatPage> {
   void _start() {
     if (_started) return;
     _started = true;
+    _settle(); // swiped back in the pager: the seat wasn't polled while away
     needsYouAlerts.focusedSession = widget.seat.sessionName;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active) return;
@@ -336,8 +348,6 @@ class _ChatPageState extends State<ChatPage> {
       }
       _loadGit();
       _pollSeat(); // the list's copy may be minutes old
-      // shortcut: a log or daemon that never answers shows the actions on what is known after 6 s; a 25 MB seeded read may still change them then.
-      _actionsWait ??= Timer(const Duration(seconds: 6), () => mounted ? setState(() => _waitedLong = true) : null);
       _seatPoll = Timer.periodic(seatPollEvery, (_) => _pollSeat());
       _panePoll = Timer.periodic(panePreviewEvery, (_) => _pollPane());
       _gitPoll = Timer.periodic(const Duration(seconds: 30), (_) => _loadGit());
@@ -384,6 +394,7 @@ class _ChatPageState extends State<ChatPage> {
     _saveNow();
     _swapCheck?.cancel();
     _actionsWait?.cancel();
+    _life.dispose();
     _scroll.dispose();
     _reconnect?.cancel();
     _tail?.close();
@@ -551,6 +562,14 @@ class _ChatPageState extends State<ChatPage> {
   bool _actionsReady = false;
   bool _waitedLong = false;
   Timer? _actionsWait;
+
+  /// The actions wait (again) for a current log, seat and mode.
+  void _settle() {
+    _actionsReady = _waitedLong = _seatKnown = _modeAsked = _modeKnown = false;
+    _actionsWait?.cancel();
+    // shortcut: a log or daemon that never answers shows the actions on what is known after 6 s; a 25 MB seeded read may still change them then.
+    _actionsWait = Timer(const Duration(seconds: 6), () => mounted ? setState(() => _waitedLong = true) : null);
+  }
 
   bool get _logKnown => _tail?.caughtUp == true && _inbox.isEmpty && !_draining && _seedOffset == null;
 

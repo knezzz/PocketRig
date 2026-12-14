@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_pty/flutter_pty.dart';
 
 import '../api/openrig_client.dart';
-import '../data/prompt_screen.dart' show dialogRegion, dialogShows, noDialogScript, promptAwk, promptCheckScript, realDialogGrep, ShownPrompt;
+import '../data/prompt_screen.dart' show dialogRegion, dialogShows, fileDialogHidden, noDialogScript, promptAwk, promptCheckScript, realDialogGrep, ShownPrompt;
 export '../data/prompt_screen.dart' show ShownPrompt, ShownQuestion;
 import '../data/projects.dart';
 import '../models.dart';
@@ -256,6 +256,9 @@ Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, ShownPrompt?
   final region = dialogRegion(screen);
   if (region == null || !(kind == 'permission' || (question && kind == 'dialog'))) {
     throw OpenRigException('That $what was already answered: ${seat.logicalId} isn\'t showing it now. Nothing was typed.');
+  }
+  if (fileDialogHidden(region, shown)) {
+    throw OpenRigException('Part of this change is hidden on ${seat.logicalId}\'s screen: answer it in the terminal. Nothing was typed.');
   }
   if (!dialogShows(region, shown, cwd: seat.cwd)) throw _noMatch(seat, what);
   await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, region: region), what: what);

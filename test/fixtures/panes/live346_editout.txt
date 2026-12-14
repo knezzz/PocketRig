@@ -1,0 +1,45 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /Users/me/work/proj
+
+
+❯ Use the Edit tool to change hello to goodbye in sub/notes.txt. Nothing else.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Update(sub/notes.txt)
+  ⎿  Rejected update to sub/notes.txt
+      1 -hello
+      1 +goodbye
+
+❯ Use the Edit tool to change hello to goodbye in the file
+  /Users/me/work/outside/notes.txt (absolute path). Nothing else.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Update(/Users/me/work/outside/notes.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Edit file
+ ../outside/notes.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 1 -hello
+ 1 +goodbye
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to make this edit to notes.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session; Yes, and
+      always allow access to /Users/me/work/outside for this session
+      (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+
+
+
+
+
+
+

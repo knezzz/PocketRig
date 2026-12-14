@@ -295,86 +295,88 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
   }
 }
 
-/// Whether a file dialog ([lines], its first line at [h]) is [shown]'s change to [path], whole when it fits on the pane.
-/// Each tool has its own header: an Edit's is "Edit file"; a Write's "Create file" (a new file) or "Overwrite file" (a diff
-/// against the old one). When the change is too long for the pane, Claude Code scrolls the dialog itself ("↑ 53 more lines")
-/// and its top (header, path, the start of the change) is gone: then the question names the file and every line still shown
-/// must be the card's.
+/// Whether a file dialog ([lines], its first line at [h]) is [shown]'s whole change to [path]. Each tool has its own header:
+/// an Edit's is "Edit file"; a Write's "Create file" (a new file) or "Overwrite file" (a diff against the old one). The path
+/// under the header is matched as shown: absolute, or relative to the session's folder [cwd]. A dialog Claude Code scrolled
+/// ([fileDialogHidden]) never gets here.
 bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, String path, String? cwd) {
-  final name = path.split('/').where((p) => p.isNotEmpty).lastOrNull ?? path;
-  final question = lines.lastWhere((l) => l.trim().startsWith('Do you want'), orElse: () => '').trim();
-  final clipped = !header.endsWith(' file') && lines.any((l) => RegExp(r'^\s*↑ \d+ more line').hasMatch(l));
-  final List<String> rows;
-  final String kind;
-  if (clipped) {
-    // The rows still shown, down to the dashed rule that closes the change.
-    final end = lines.indexWhere(_dashRule.hasMatch, h);
-    if (end < 0) return false;
-    rows = lines.sublist(h, end);
-    kind = switch (question) {
-      _ when question == 'Do you want to make this edit to $name?' => 'Edit file',
-      _ when question == 'Do you want to create $name?' => 'Create file',
-      _ when question == 'Do you want to overwrite $name?' => 'Overwrite file',
-      _ => '',
-    };
-  } else {
-    final a = lines.indexWhere(_dashRule.hasMatch, h + 1);
-    final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
-    if (b < 0) return false;
-    final p = [for (final l in lines.sublist(h + 1, a)) _unbox(l)].join().trim();
-    if (!(p == path || (!p.startsWith('/') && cwd != null && '${cwd.replaceFirst(RegExp(r'/+$'), '')}/$p' == path))) return false;
-    rows = lines.sublist(a + 1, b);
-    kind = header;
-  }
+  final a = lines.indexWhere(_dashRule.hasMatch, h + 1);
+  final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
+  if (b < 0) return false;
+  final p = [for (final l in lines.sublist(h + 1, a)) _unbox(l)].join().trim();
+  if (!(p == path || (!p.startsWith('/') && cwd != null && _resolve(cwd, p) == path))) return false;
+  final rows = lines.sublist(a + 1, b);
+  List<String> linesOf(String content) => (content.endsWith('\n') ? content.substring(0, content.length - 1) : content).split('\n');
   switch (shown) {
-    case ShownEdit(:final oldText, :final newText, :final all) when kind == 'Edit file':
-      final d = _diffRows(rows, signs: true, clipped: clipped);
+    case ShownEdit(:final oldText, :final newText, :final all) when header == 'Edit file':
+      final d = _diffRows(rows, signs: true);
       if (d == null || !d.any((r) => r.$2 != ' ')) return false;
-      if (clipped) {
-        // Only a window of the change shows: each removed line must be one of the old text's, each added one the new text's.
-        return d.every((r) => switch (r.$2) { '-' => _lineOf(r.$3, oldText), '+' => _lineOf(r.$3, newText), _ => true });
-      }
       final o = [for (final r in d) if (r.$2 != '+') r.$3].join('\n');
       final n = [for (final r in d) if (r.$2 != '-') r.$3].join('\n');
+      if (oldText.isEmpty) return false;
       if (all) return o.contains(oldText) && o.replaceAll(oldText, newText) == n;
       // The old side with the old text put back as the new at one place it occurs is exactly the new side.
-      for (var i = o.indexOf(oldText); i >= 0 && oldText.isNotEmpty; i = o.indexOf(oldText, i + 1)) {
+      for (var i = o.indexOf(oldText); i >= 0; i = o.indexOf(oldText, i + 1)) {
         if (o.replaceRange(i, i + oldText.length, newText) == n) return true;
       }
       return false;
-    case ShownWrite(:final content) when kind == 'Create file':
-      final d = _diffRows(rows, signs: false, clipped: clipped);
-      final want = (content.endsWith('\n') ? content.substring(0, content.length - 1) : content).split('\n');
-      if (d == null || d.isEmpty || !d.every((r) => r.$1 != null && r.$1! <= want.length && want[r.$1! - 1] == r.$3)) return false;
-      // Whole: every line, in order, from the first.
-      return clipped || (d.length == want.length && d.first.$1 == 1);
-    case ShownWrite(:final content) when kind == 'Overwrite file':
-      // A diff against the old file: each added line is the card's line at its number; the old lines aren't the card's to know.
-      final d = _diffRows(rows, signs: true, clipped: clipped);
-      final want = (content.endsWith('\n') ? content.substring(0, content.length - 1) : content).split('\n');
-      final added = d?.where((r) => r.$2 == '+').toList() ?? const [];
-      return added.isNotEmpty && added.every((r) => r.$1 != null && r.$1! <= want.length && want[r.$1! - 1] == r.$3);
+    case ShownWrite(:final content) when header == 'Create file':
+      final d = _diffRows(rows, signs: false);
+      final want = linesOf(content);
+      // Every line, in order, from the first: no more and no fewer.
+      return d != null && d.length == want.length && [for (var i = 0; i < d.length; i++) d[i].$1 == i + 1 && d[i].$3 == want[i]].every((ok) => ok);
+    case ShownWrite(:final content) when header == 'Overwrite file':
+      // A diff against the old file: its new side (added and kept rows) must be the card's content, lines 1..N, all shown.
+      final d = _diffRows(rows, signs: true);
+      final want = linesOf(content);
+      if (d == null || !d.any((r) => r.$2 != ' ')) return false;
+      final kept = [for (final r in d) if (r.$2 != '-') r.$3];
+      return _wholeNewSide(d) && kept.length == want.length && [for (var i = 0; i < kept.length; i++) kept[i] == want[i]].every((ok) => ok);
     default:
       return false;
   }
 }
 
-/// Whether [text], one whole line of a file, can be a line the change [change] covers: a middle line of it exactly, its first
-/// line at the end, its last at the start, or (a one-line change) anywhere in it.
-bool _lineOf(String text, String change) {
-  final lines = change.split('\n');
-  if (lines.length == 1) return text.contains(change);
-  for (var i = 1; i < lines.length - 1; i++) {
-    if (text == lines[i]) return true;
+/// [rel], as a dialog shows it (relative to the session's folder, `../` and all), as an absolute path from [cwd].
+String _resolve(String cwd, String rel) {
+  final out = <String>[];
+  for (final part in '$cwd/$rel'.split('/')) {
+    if (part == '..') {
+      if (out.isNotEmpty) out.removeLast();
+    } else if (part.isNotEmpty && part != '.') {
+      out.add(part);
+    }
   }
-  return text.endsWith(lines.first) || text.startsWith(lines.last);
+  return '/${out.join('/')}';
+}
+
+/// Whether [region] is a file dialog that doesn't show all of its change: Claude Code scrolled it ("↑ 53 more lines"), or it
+/// is an overwrite whose diff shows only the file's changed part (its kept lines don't run from line 1 to the end).
+bool fileDialogHidden(String region, ShownPrompt shown) {
+  if (shown is! ShownEdit && shown is! ShownWrite) return false;
+  if (RegExp(r'^\s*↑ \d+ more line', multiLine: true).hasMatch(region)) return true;
+  final lines = region.split('\n');
+  final h = lines.indexWhere((l) => l.trim().isNotEmpty);
+  if (shown is! ShownWrite || h < 0 || lines[h].trim() != 'Overwrite file') return false;
+  final a = lines.indexWhere(_dashRule.hasMatch, h + 1);
+  final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
+  final d = b < 0 ? null : _diffRows(lines.sublist(a + 1, b), signs: true);
+  return d != null && !_wholeNewSide(d);
+}
+
+/// Whether a diff's rows show the whole new file: its kept and added rows run 1..N with no gap, and fewer than the 3 kept
+/// lines a diff shows after its last change follow it (with 3, more of the file may be below, unshown).
+bool _wholeNewSide(List<(int?, String, String)> d) {
+  final kept = [for (final r in d) if (r.$2 != '-') r];
+  final tail = d.reversed.takeWhile((r) => r.$2 == ' ').length;
+  return tail < 3 && [for (var i = 0; i < kept.length; i++) kept[i].$1 == i + 1].every((ok) => ok);
 }
 
 /// The rows of a file dialog's change as (line number, sign, text), a row the pane wrapped joined back onto its line: a diff's
 /// ` 12 -old`, ` 12 +new`, ` 12  same` ([signs]), or a new file's ` 12 text`. A wrapped row repeats the sign under a blank
-/// number. When [clipped], rows before the first numbered one (the rest of a line whose start scrolled off) are skipped.
+/// number.
 /// Null for a row that is neither.
-List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs, required bool clipped}) {
+List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs}) {
   final numbered = signs ? RegExp(r'^( *)(\d+)(?: ([-+ ])(.*))?$') : RegExp(r'^( *)(\d+)(?: (.*))?$');
   final out = <(int?, String, String)>[];
   int? col; // where the sign (a diff) or the text (a new file) starts
@@ -386,7 +388,7 @@ List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs,
       continue;
     }
     if (col == null) {
-      if (clipped || row.trim().isEmpty) continue;
+      if (row.trim().isEmpty) continue;
       return null;
     }
     if (row.length <= col || row.substring(0, col).trim().isNotEmpty) return row.trim().isEmpty ? out : null;

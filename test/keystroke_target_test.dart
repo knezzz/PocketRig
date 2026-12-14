@@ -451,14 +451,12 @@ void main() {
     const wrapNew = 'goodbye world\nkeep line\nthe slow red fox walks over the lazy dog and keeps running far beyond';
 
     test('an edit or a new file matches only with its change: the same file with another change refuses', () async {
-      // The same edit, whole, wrapped (80 columns) and clipped (Claude Code scrolled its own dialog: "↑ 53 more lines").
+      // The same edit or file, whole and wrapped (80 columns).
       for (final (screen, shown) in [
         ('live346_edit', const ShownEdit(notes, 'hello', 'goodbye') as ShownPrompt),
         ('live346_editwrap', const ShownEdit(longTxt, wrapOld, wrapNew)),
-        ('live346_editbig', ShownEdit(bigTxt, bigOld, bigNew)),
         ('live346_write', const ShownWrite(newFile, 'hi')),
         ('live346_write', const ShownWrite(newFile, 'hi\n')),
-        ('live346_writebig', ShownWrite(newTxt, '$newTxtContent\n')),
         ('live346_overwrite', const ShownWrite(notes, 'bye\nnow\n')),
       ]) {
         expect(await typed(pane(screen), shown), 'send-keys -t %3 1', reason: screen);
@@ -499,6 +497,61 @@ void main() {
       // A call for another file is not this ask's: back to the ask alone, which can't be matched.
       expect(ShownPrompt.of(PermissionAsk(tool: 'Edit', detail: '/Users/me/work/proj/other.txt'), edit), isNull);
       expect(ShownPrompt.ofCall(call('Edit', {'file_path': notes})), isNull);
+    });
+
+    test('a file dialog that hides part of its change refuses and says so: scrolled, or an overwrite showing only its change', () async {
+      for (final (screen, shown) in [
+        ('live346_editbig', ShownEdit(bigTxt, bigOld, bigNew) as ShownPrompt),
+        ('live346_writebig', ShownWrite(newTxt, '$newTxtContent\n')),
+        ('live346_overten', const ShownWrite('/Users/me/work/proj/ten.txt', 'a\nb\nc\nd\ne\nf\ng\nh\ni\nJ\n')),
+        // r1: an empty first or last line, or a deletion, is no wildcard.
+        ('live346_editbig', const ShownEdit(bigTxt, 'zzz\n', 'yyy\n')),
+        ('live346_editbig', const ShownEdit(bigTxt, 'zzz', '')),
+        ('live346_editbig', const ShownEdit(bigTxt, '\nzzz', '\nyyy')),
+      ]) {
+        final (_, sent, err) = await run(pane(screen), () => allow(shown));
+        expect((sent, '$err'.contains('Part of this change is hidden')), ('', true), reason: screen);
+      }
+    });
+
+    test('r1: on a whole dialog too, a change with an empty first or last line, or a deletion, compares exactly', () async {
+      for (final (screen, shown) in [
+        ('live346_edit', const ShownEdit(notes, 'zzz\n', 'yyy\n')),
+        ('live346_edit', const ShownEdit(notes, 'zzz', '')),
+        ('live346_edit', const ShownEdit(notes, '\nzzz', '\nyyy')),
+        ('live346_edit', const ShownEdit(notes, 'hello', '')),
+        ('live346_edit', const ShownEdit(notes, 'hello\n', 'goodbye\n')),
+        ('live346_edit', const ShownEdit(notes, '', 'goodbye')),
+        ('live346_edit', const ShownEdit(notes, '', 'goodbye', all: true)),
+        ('live346_editwrap', const ShownEdit(longTxt, '$wrapOld\n', '$wrapNew\n')),
+        ('live346_editwrap', const ShownEdit(longTxt, '\n$wrapOld', '\n$wrapNew')),
+      ]) {
+        expect(await typed(pane(screen), shown), '', reason: '$screen $shown');
+      }
+    });
+
+    test('an overwrite must be the card\'s content whole: no extra line, none missing', () async {
+      expect(await typed(pane('live346_overwrite'), const ShownWrite(notes, 'bye\nnow\nextra\n')), '');
+      expect(await typed(pane('live346_overwrite'), const ShownWrite(notes, 'bye\n')), '');
+      expect(await typed(pane('live346_overwrite'), const ShownWrite(notes, 'bye\nnow\n')), 'send-keys -t %3 1');
+    });
+
+    test('the path is the dialog\'s, from the session\'s folder: a same-named file elsewhere refuses', () async {
+      const sub = '/Users/me/work/proj/sub/notes.txt', out = '/Users/me/work/outside/notes.txt';
+      expect(await typed(pane('live346_editsub'), const ShownEdit(sub, 'hello', 'goodbye')), 'send-keys -t %3 1');
+      expect(await typed(pane('live346_editout'), const ShownEdit(out, 'hello', 'goodbye')), 'send-keys -t %3 1');
+      for (final (screen, path) in [
+        ('live346_editsub', notes),
+        ('live346_editsub', out),
+        ('live346_editsub', '/Users/me/work/proj/other/sub/notes.txt'),
+        ('live346_editout', notes),
+        ('live346_editout', sub),
+        ('live346_editout', '/Users/me/outside/notes.txt'),
+        ('live346_edit', sub),
+        ('live346_edit', out),
+      ]) {
+        expect(await typed(pane(screen), ShownEdit(path, 'hello', 'goodbye')), '', reason: '$screen $path');
+      }
     });
 
     test('a login shell whose profile prints first (even a "permission" line) still reads the dialog', () async {

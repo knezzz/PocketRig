@@ -374,24 +374,26 @@ bool _wholeNewSide(List<(int?, String, String)> d) {
 
 /// The rows of a file dialog's change as (line number, sign, text), a row the pane wrapped joined back onto its line: a diff's
 /// ` 12 -old`, ` 12 +new`, ` 12  same` ([signs]), or a new file's ` 12 text`. A wrapped row repeats the sign under a blank
-/// number.
+/// number. A blank row may only end it: rows after a blank one refuse (null).
 /// Null for a row that is neither.
 List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs}) {
   final numbered = signs ? RegExp(r'^( *)(\d+)(?: ([-+ ])(.*))?$') : RegExp(r'^( *)(\d+)(?: (.*))?$');
   final out = <(int?, String, String)>[];
   int? col; // where the sign (a diff) or the text (a new file) starts
+  var ended = false; // a blank row after the rows: only blank rows may follow it
   for (final row in rows) {
+    if (row.trim().isEmpty) {
+      ended = col != null;
+      continue;
+    }
+    if (ended) return null;
     final m = numbered.firstMatch(row);
     if (m != null) {
       col = m[1]!.length + m[2]!.length + 1;
       out.add(signs ? (int.parse(m[2]!), m[3] ?? ' ', m[4] ?? '') : (int.parse(m[2]!), '', m[3] ?? ''));
       continue;
     }
-    if (col == null) {
-      if (row.trim().isEmpty) continue;
-      return null;
-    }
-    if (row.length <= col || row.substring(0, col).trim().isNotEmpty) return row.trim().isEmpty ? out : null;
+    if (col == null || row.length <= col || row.substring(0, col).trim().isNotEmpty) return null;
     if (signs) {
       if (row[col] != out.last.$2 && !(row[col] == ' ' && out.last.$2 == ' ')) return null;
       out[out.length - 1] = (out.last.$1, out.last.$2, out.last.$3 + row.substring(col + 1));

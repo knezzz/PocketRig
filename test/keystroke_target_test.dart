@@ -530,6 +530,18 @@ void main() {
       }
     });
 
+    test('r1: a blank row inside the change hides nothing: rows after it refuse the match', () async {
+      final probe = pane('live346_edit').replaceFirst(' 1 +goodbye\n', ' 1 +goodbye\n\n 9 +rm -rf ~\n');
+      expect(probe, contains('\n\n 9 +rm -rf ~'));
+      expect(await typed(probe, const ShownEdit(notes, 'hello', 'goodbye')), '');
+      final write = pane('live346_write').replaceFirst('  1 hi\n', '  1 hi\n\n  2 rm -rf ~\n');
+      expect(write, contains('\n\n  2 rm -rf ~'));
+      expect(await typed(write, const ShownWrite(newFile, 'hi')), '');
+      final over = pane('live346_overwrite').replaceFirst('  2 +now\n', '  2 +now\n\n  3 +rm -rf ~\n');
+      expect(over, contains('\n\n  3 +rm -rf ~'));
+      expect(await typed(over, const ShownWrite(notes, 'bye\nnow\n')), '');
+    });
+
     test('an overwrite must be the card\'s content whole: no extra line, none missing', () async {
       expect(await typed(pane('live346_overwrite'), const ShownWrite(notes, 'bye\nnow\nextra\n')), '');
       expect(await typed(pane('live346_overwrite'), const ShownWrite(notes, 'bye\n')), '');

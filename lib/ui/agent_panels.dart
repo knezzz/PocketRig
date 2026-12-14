@@ -488,6 +488,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                               for (final p in plugins) p.title
                             ],
                             leading: [null, if (asks && open > 0) const StatusShape(Status.needsYou, size: 10, semantics: false)],
+                            spoken: [null, if (asks) questionsSpoken(seatAsks!.total ?? 0, open)],
                             selected: tab,
                             onChanged: (t) => agentDockTab.value = t,
                             semanticLabel: 'Agent panels',

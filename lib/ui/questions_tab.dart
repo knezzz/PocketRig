@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
@@ -10,8 +11,9 @@ import '../data/core_ask.dart';
 import '../data/fleet.dart' show HostFeed, fleet;
 import '../main.dart';
 import '../models.dart';
-import 'common.dart' show ago;
+import 'common.dart' show ago, debugAgoClock;
 import 'agent_panels.dart' show hasQuestions;
+import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
 import 'kit.dart' show SectionLabel, navMouse;
@@ -27,6 +29,25 @@ List<AttentionItem> openAsksOf(HostFeed? feed, Seat seat) => [
 /// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
 Status seatStatusOf(Seat seat, HostFeed? feed) =>
     seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
+
+/// What [seat]'s status mark says while asks to you are open ("Waiting for you, 2 questions"); null otherwise.
+String? asksSpoken(Seat seat, HostFeed? feed) {
+  final n = openAsksOf(feed, seat).length;
+  return n == 0 ? null : 'Waiting for you, $n ${n == 1 ? 'question' : 'questions'}';
+}
+
+/// The Questions tab's spoken label: "Questions, 25, 1 waiting for you".
+String questionsSpoken(int asked, int open) => ['Questions', '${max(asked, open)}', if (open > 0) '$open waiting for you'].join(', ');
+
+/// "3 hours ago", for a screen reader ([ago] writes "3h").
+String agoSpoken(DateTime at, [DateTime? now]) {
+  final d = (now ?? debugAgoClock ?? DateTime.now()).difference(at);
+  String n(int v, String unit) => '$v $unit${v == 1 ? '' : 's'} ago';
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return n(d.inMinutes, 'minute');
+  if (d.inHours < 24) return n(d.inHours, 'hour');
+  return n(d.inDays, 'day');
+}
 
 /// "25 asked, 1 waiting for you", or "None yet": the Questions rows' text.
 String questionsLine(int asked, int open) =>
@@ -123,6 +144,9 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   final _focusKey = GlobalKey();
   String? _scrolledTo;
 
+  /// Asks answered here: their cards go at once, before the feed drops them at its next read.
+  final _answered = <String>{};
+
   @override
   void didUpdateWidget(QuestionsPanel old) {
     super.didUpdateWidget(old);
@@ -206,28 +230,13 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       if (open.isNotEmpty) ...[
         const SectionLabel('Waiting for you'),
         const SizedBox(height: 8),
-        for (final i in open)
-          if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
-            Padding(
-              key: i.requestId == widget.focus ? _focusKey : ValueKey('open|${i.requestId}'),
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CoreAskCard(
-                key: ValueKey('ask|${widget.host.id}|${i.requestId}'),
-                ask: ask,
-                answeringAs: me,
-                unread: app?.unread[ask.requestId] == null ? null : "Couldn't load this question from ${widget.host.name}: ${app!.unread[ask.requestId]}.",
-                onRetry: _loadCore,
-                onSubmit: app == null || app.state != CoreAppState.ready
-                    ? null
-                    : (answer) async {
-                        final r = await submitCoreAnswer(AppScope.read(context), widget.host, ask, answer);
-                        if (r.outcome == AnswerOutcome.recorded && r.complete) unawaited(_asks.load());
-                        return r;
-                      },
-                onChanged: _loadCore,
-                loadSaved: () => savedCoreAnswer(AppScope.read(context), widget.host, ask),
-              ),
-            ),
+        // An answered card folds away (the Inbox's card animation), and the ask comes in at the top of the history.
+        AnimatedCards(cards: [
+          for (final i in open)
+            if (!_answered.contains(i.requestId))
+              if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
+                ('open|${i.requestId}', _card(context, i, ask, app, me)),
+        ]),
       ],
       if (a.closedTotal > 0) ...[
         Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: SectionLabel('Answered and closed, ${a.closedTotal}')),
@@ -254,6 +263,30 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       ],
     ];
   }
+
+  Widget _card(BuildContext context, AttentionItem i, CoreAsk ask, CoreApp? app, String? me) => Padding(
+        key: i.requestId == widget.focus ? _focusKey : null,
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CoreAskCard(
+          key: ValueKey('ask|${widget.host.id}|${i.requestId}'),
+          ask: ask,
+          answeringAs: me,
+          unread: app?.unread[ask.requestId] == null ? null : "Couldn't load this question from ${widget.host.name}: ${app!.unread[ask.requestId]}.",
+          onRetry: _loadCore,
+          onSubmit: app == null || app.state != CoreAppState.ready
+              ? null
+              : (answer) async {
+                  final r = await submitCoreAnswer(AppScope.read(context), widget.host, ask, answer);
+                  if (r.outcome == AnswerOutcome.recorded && r.complete && mounted) {
+                    setState(() => _answered.add(i.requestId!));
+                    unawaited(_asks.load());
+                  }
+                  return r;
+                },
+          onChanged: _loadCore,
+          loadSaved: () => savedCoreAnswer(AppScope.read(context), widget.host, ask),
+        ),
+      );
 
   Widget _offline(BuildContext context, SeatAsks a) {
     final k = Tokens.of(context);
@@ -286,10 +319,11 @@ class _PastAsk extends StatelessWidget {
     final age = ask.askedAt == null ? '' : ago(ask.askedAt);
     final state = switch (ask.status) { AskState.answered => 'answered', AskState.withdrawn => 'withdrawn', _ => 'closed' };
     final muted = TextStyle(fontSize: kText, color: k.muted);
+    // "<summary>, answered, 3 hours ago, you chose <label>, collapsed": the state word in the text, not a flag read twice.
+    final spokenLine = line2.startsWith('You ') ? 'you ${line2.substring(4)}' : line2;
     return Semantics(
       button: true,
-      expanded: unfolded,
-      label: '${ask.summary}, $state, $age ago, $line2',
+      label: [ask.summary, state, if (ask.askedAt != null) agoSpoken(ask.askedAt!), spokenLine, unfolded ? 'expanded' : 'collapsed'].join(', '),
       excludeSemantics: !unfolded,
       child: Material(
         color: unfolded ? k.fill : Colors.transparent,

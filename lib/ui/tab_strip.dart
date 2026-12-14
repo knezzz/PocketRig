@@ -18,6 +18,7 @@ class TabStrip<T> extends StatefulWidget {
     this.hairline = true,
     this.reorder,
     this.leading,
+    this.spoken,
   });
 
   final List<T> values;
@@ -38,6 +39,10 @@ class TabStrip<T> extends StatefulWidget {
 
   /// A mark before a tab's label (the board's Waiting triangle), by position; null for none.
   final List<Widget?>? leading;
+
+  /// What a screen reader hears for a tab, by position, when it says more than the label ("Questions, 25, 1 waiting for
+  /// you"); null for the label.
+  final List<String?>? spoken;
 
   static const height = 40.0;
 
@@ -152,8 +157,11 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     final r = widget.reorder;
     final at = r == null ? -1 : i - (widget.values.length - r.count);
     final lead = widget.leading != null && i < widget.leading!.length ? widget.leading![i] : null;
-    if (r == null || r.count < 2 || at < 0) return _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, lead: lead);
-    final tab = _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, actions: {
+    final spoken = widget.spoken != null && i < widget.spoken!.length ? widget.spoken![i] : null;
+    if (r == null || r.count < 2 || at < 0) {
+      return _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, lead: lead, spoken: spoken);
+    }
+    final tab = _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, spoken: spoken, actions: {
       if (at > 0) const CustomSemanticsAction(label: 'Move earlier'): () => r.move(at, at - 1),
       if (at < r.count - 1) const CustomSemanticsAction(label: 'Move later'): () => r.move(at, at + 1),
     });
@@ -177,9 +185,9 @@ class _TabStripState<T> extends State<TabStrip<T>> {
   }
 
   Widget _tab(BuildContext context, Tokens k, String label, bool on, VoidCallback tap,
-          {bool flush = false, Map<CustomSemanticsAction, VoidCallback>? actions, Widget? lead}) =>
+          {bool flush = false, Map<CustomSemanticsAction, VoidCallback>? actions, Widget? lead, String? spoken}) =>
       Semantics(
-        label: actions == null ? null : label,
+        label: spoken ?? (actions == null ? null : label),
         customSemanticsActions: actions,
         selected: on,
         button: true,

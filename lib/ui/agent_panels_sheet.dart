@@ -142,6 +142,8 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
                     'Shells ${shellCountIn(feed, seat)}',
                     for (final p in plugins) p.title,
                   ],
+                  leading: [if (q && openAsksOf(feed, seat).isNotEmpty) const StatusShape(Status.needsYou, size: 10, semantics: false)],
+                  spoken: [if (q) questionsSpoken(SeatAsks.of(host, seat.sessionName!).total ?? 0, openAsksOf(feed, seat).length)],
                   selected: tab,
                   onChanged: (i) => setTab(() => tab = i),
                   semanticLabel: 'Agent panels',

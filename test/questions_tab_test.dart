@@ -11,6 +11,8 @@ import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/core_ask_card.dart';
 import 'package:pocket_rig/ui/questions_tab.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
+import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/theme.dart' show Tokens;
 
 import 'golden/fixtures.dart';
 
@@ -117,6 +119,9 @@ void main() {
                   ]
                 }),
                 200);
+          }
+          if (req.method == 'POST' && p.startsWith('/api/apps/v1/answers/')) {
+            return http.Response('{"submission":{"state":"committed","outcome":"answered"}}', 200);
           }
           if (p == '/api/apps/v1/capabilities') return http.Response('{"contract":"openrig.core-app","version":1}', 200);
           if (p == '/api/gateway/participants') {
@@ -236,5 +241,45 @@ void main() {
     await mount(tester, open: false, child: QuestionsWaitingLine(seat: seat));
     expect(seatStatusOf(seat, fleet.feedFor(homelab)), Status.of(seat.state));
     expect(find.textContaining('waiting for you'), findsNothing);
+  });
+
+  testWidgets('spoken: the folded row says its state, age in words, what was chosen, and collapsed or expanded', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await mount(tester); // the fixture pins the clock: the ages are in words, whatever they are
+    expect(find.bySemanticsLabel(RegExp(r'^Ask a-chose, answered, \d+ hours ago, you chose Use the sandbox key, collapsed$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Ask a-withdrawn, withdrawn, \d+ days? ago, Withdrawn before an answer, collapsed$')), findsOneWidget);
+    await tester.tap(find.text('Ask a-chose'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.bySemanticsLabel(RegExp(r'^Ask a-chose, answered, .*, expanded\b')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('spoken: the tab says how many and how many wait; the status mark says the questions', (tester) async {
+    expect(questionsSpoken(25, 1), 'Questions, 25, 1 waiting for you');
+    expect(questionsSpoken(3, 0), 'Questions, 3');
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.light]),
+        home: Scaffold(
+            body: TabStrip<int>(
+                values: const [0, 1], labels: const ['Info', 'Questions 25'], spoken: [null, questionsSpoken(25, 1)], selected: 0, onChanged: (_) {}))));
+    expect(find.bySemanticsLabel('Questions, 25, 1 waiting for you'), findsOneWidget);
+    semantics.dispose();
+
+    await mount(tester, child: QuestionsWaitingLine(seat: seat)); // a listener, so the feed reads
+    expect(asksSpoken(seat, fleet.feedFor(homelab)), 'Waiting for you, 1 question');
+  });
+
+  testWidgets('answered here: the card folds away at once, and the history reads again', (tester) async {
+    await mount(tester);
+    var reads = 0;
+    SeatAsks.of(homelab, lead).addListener(() => reads++);
+    expect(find.byType(CoreAskCard), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Use the sandbox key'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(CoreAskCard), findsNothing, reason: 'it left, without waiting for the feed');
+    expect(reads, greaterThan(0), reason: 'the history read again, so the answer appears there');
   });
 }

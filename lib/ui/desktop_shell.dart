@@ -47,7 +47,7 @@ import 'account_lines.dart';
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'rig_screen.dart' show RigScreen;
 import 'tiles_screen.dart';
-import 'questions_tab.dart' show openAsksOf, seatStatusOf;
+import 'questions_tab.dart' show asksSpoken, openAsksOf, seatStatusOf;
 
 /// Narrower than this, the desktop window uses the phone layout.
 const desktopPanesMinWidth = 1000.0;
@@ -1252,6 +1252,7 @@ class _RigGroup extends StatelessWidget {
             level: _Level.agent,
             depth: depth + 1,
             agentStatus: seatStatusOf(s, feed),
+            statusWords: asksSpoken(s, feed),
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
@@ -1364,6 +1365,7 @@ class _Row extends StatelessWidget {
     this.leading,
     this.slot = _slotW,
     this.agentStatus,
+    this.statusWords,
     this.rigStatus,
     this.kind = StatusKind.agent,
     this.noIcon = false,
@@ -1400,6 +1402,9 @@ class _Row extends StatelessWidget {
 
   /// An agent's row: its runtime's logo in this status's colour in place of [leading]. No rig badge: the tree nests rig agents.
   final Status? agentStatus;
+
+  /// Spoken in place of [agentStatus]'s word when it says more ("Waiting for you, 2 questions").
+  final String? statusWords;
 
   /// A rig's one mark at the right end: needs you, else working, else none. Agent rows have none: their logo is the state's colour.
   final Status? rigStatus;
@@ -1478,7 +1483,7 @@ class _Row extends StatelessWidget {
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
     // An agent's state is spoken with the row; its mark at the right shows it.
-    final state = kind == StatusKind.agent && !noIcon ? agentStatus?.label : null;
+    final state = kind == StatusKind.agent && !noIcon ? statusWords ?? agentStatus?.label : null;
     final said = [
       if (state != null && !words.toLowerCase().contains(state.toLowerCase())) state,
       if (words.isNotEmpty) words,

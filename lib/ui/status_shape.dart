@@ -84,7 +84,10 @@ enum Status {
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.
 class StatusShape extends StatelessWidget {
-  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true});
+  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true, this.label});
+
+  /// What it says when it means more than its status word ("Waiting for you, 25 questions"); null for [Status.label].
+  final String? label;
   final Status status;
   final double size;
 
@@ -100,10 +103,10 @@ class StatusShape extends StatelessWidget {
     if (!semantics) return ExcludeSemantics(child: shape);
     // Manual: a mouse still gets it on hover, and a finger's long press stays the row's.
     return Tooltip(
-        message: status.label,
+        message: label ?? status.label,
         triggerMode: TooltipTriggerMode.manual,
         excludeFromSemantics: true,
-        child: Semantics(label: status.label, child: shape));
+        child: Semantics(label: label ?? status.label, child: shape));
   }
 }
 

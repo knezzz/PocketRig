@@ -122,9 +122,7 @@ class SeatAsks extends ChangeNotifier {
 
   /// Reads again when the last read is over 30 s old (an ask answered or withdrawn elsewhere moves to the history).
   /// What shows stays while it reads: [total] isn't cleared, so there's no Loading.
-  void loadIfStale() {
-    if (lastRead != null && DateTime.now().difference(lastRead!) > const Duration(seconds: 30)) load();
-  }
+  bool get stale => lastRead != null && DateTime.now().difference(lastRead!) > const Duration(seconds: 30);
 
   void older() {
     shown += 50;
@@ -148,6 +146,9 @@ class QuestionsPanel extends StatefulWidget {
 class _QuestionsPanelState extends State<QuestionsPanel> {
   late SeatAsks _asks = SeatAsks.of(widget.host, widget.seat.sessionName ?? '');
   (CoreApp, List<CoreAsk>)? _core;
+
+  /// The ids the last Core read covered: a card draws only once it is read (or its read failed), never read-only first.
+  Set<String> _coreDone = const {};
   String _coreFor = '';
   String? _unfolded;
   final _details = <String, List<AskAnswer>>{};
@@ -170,15 +171,30 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       _coreFor = '';
       _unfolded = null;
       _mine.clear();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _asks.loadIfStale());
+      _settled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _mounted());
     }
   }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _asks.loadIfStale());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mounted());
   }
+
+  /// The Core read always runs (it says who 'you' are, even with nothing open), and the history reads again when stale
+  /// or when a cached open ask isn't in the feed: it may have been answered elsewhere since.
+  void _mounted() {
+    if (!mounted) return;
+    _loadCore();
+    final listed = {for (final i in openAsksOf(widget.feed, widget.seat)) i.requestId};
+    if (!_asks.stale && _asks.open.every((o) => listed.contains(o.id))) return setState(() => _settled = true);
+    // Held on Loading until it lands, so the old read never shows and then changes.
+    _asks.load().whenComplete(() => mounted ? setState(() => _settled = true) : null);
+  }
+
+  /// The mount's reread, if it needed one, has answered or failed.
+  bool _settled = false;
 
   /// Reads the open asks' questions from the Core app (the Inbox's route), and the history again when an ask closed.
   void _sync(List<AttentionItem> open) {
@@ -192,14 +208,20 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   }
 
   Future<void> _loadCore() async {
-    final ids = _coreFor.split(' ').where((s) => s.isNotEmpty).toList();
+    final asked = _coreFor;
+    final ids = asked.split(' ').where((s) => s.isNotEmpty).toList();
     (CoreApp, List<CoreAsk>) r;
     try {
       r = await loadCoreAsks(AppScope.read(context), widget.host, requests: ids);
     } catch (e) {
       r = (CoreApp(CoreAppState.failed, reason: '$e'), const <CoreAsk>[]);
     }
-    if (mounted) setState(() => _core = r);
+    // An older read (other ids) landing late doesn't replace a newer one.
+    if (!mounted || asked != _coreFor) return;
+    setState(() {
+      _core = r;
+      _coreDone = ids.toSet();
+    });
   }
 
   Future<void> _unfold(AgentAsk a) async {
@@ -208,7 +230,9 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     try {
       final d = await OpenRigClient.create(widget.host).queueDetail(a.id);
       if (mounted) setState(() => _details[a.id] = answersOf(d));
-    } catch (_) {/* the folded line stays; who answered is the person asked */}
+    } catch (_) {
+      if (mounted) setState(() => _details[a.id] = const []); // failed: nobody says who, so the lines stay neutral
+    }
   }
 
   @override
@@ -241,7 +265,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     final me = app?.actor;
     final muted = TextStyle(fontSize: kText, color: k.muted);
     // Nothing draws until the history and the Core app have answered or failed, so no card changes after it shows.
-    if ((a.total == null && a.error == null) || (open.isNotEmpty && _core == null)) return [Text('Loading questions…', style: muted)];
+    if ((a.total == null && a.error == null) || _core == null || !_settled) return [Text('Loading questions…', style: muted)];
     if (a.total == null && open.isEmpty) return [_offline(context, a)];
     // For you: what this person's feed lists (what the app can answer). The agent's other open asks wait on someone else.
     _mine.addAll([for (final i in open) ...[i.requestId!, if (i.recipient != null) i.recipient!], if (me != null) me]);
@@ -273,14 +297,14 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         ]),
       if (open.isNotEmpty) ...[
         // The heading goes with the last card answered here; the cards stay mounted, so it can fold away.
-        if (open.any((i) => !_answered.contains(i.requestId))) ...[
+        if (open.any((i) => !_answered.contains(i.requestId) && _coreDone.contains(i.requestId))) ...[
           const SectionLabel('Waiting for you'),
           const SizedBox(height: 8),
         ],
         // An answered card folds away (the Inbox's card animation), and the ask comes in at the top of the history.
         AnimatedCards(cards: [
           for (final i in open)
-            if (!_answered.contains(i.requestId))
+            if (!_answered.contains(i.requestId) && _coreDone.contains(i.requestId))
               if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
                 ('open|${i.requestId}', _card(context, i, ask, app, me)),
         ]),
@@ -322,6 +346,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
                 ask: ask,
                 me: me,
                 answer: _details[ask.id]?.firstOrNull,
+                detailDone: _details.containsKey(ask.id),
                 unfolded: _unfolded == ask.id,
                 onTap: () => _unfold(ask),
               ),
@@ -376,8 +401,18 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 /// One answered or closed ask: two lines folded; unfolded, its questions, the options with the chosen one ticked, and who
 /// answered when.
 class _PastAsk extends StatelessWidget {
-  const _PastAsk({super.key, required this.ask, required this.me, required this.answer, required this.unfolded, required this.onTap});
+  const _PastAsk(
+      {super.key,
+      required this.ask,
+      required this.me,
+      required this.answer,
+      required this.detailDone,
+      required this.unfolded,
+      required this.onTap});
   final AgentAsk ask;
+
+  /// The detail read (who answered, when) has answered or failed: the lines that name them wait for it.
+  final bool detailDone;
   final String? me;
   final AskAnswer? answer;
   final bool unfolded;
@@ -387,7 +422,7 @@ class _PastAsk extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final answered = ask.status == AskState.answered;
-    final line2 = ask.line2(by: answer?.by, me: me);
+    final line2 = ask.line2(me: me); // never the detail: folding again before it lands must not change this line
     final age = ask.askedAt == null ? '' : ago(ask.askedAt);
     final state = switch (ask.status) { AskState.answered => 'answered', AskState.withdrawn => 'withdrawn', _ => 'closed' };
     final muted = TextStyle(fontSize: kText, color: k.muted);
@@ -434,19 +469,22 @@ class _PastAsk extends StatelessWidget {
         Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
-        if (ask.answers[q.id] case final Map typed)
+        if (ask.answers[q.id] case final Map typed when detailDone)
           Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('${_replier()} replied: "${typed['text'] ?? ''}"', style: TextStyle(fontSize: kText, color: k.ink))),
+              child: Text('${_replier()}: "${typed['text'] ?? ''}"', style: TextStyle(fontSize: kText, color: k.ink))),
         for (final o in q.options) _option(k, o, chosen: ask.answers[q.id] == o.id || _decided(q, o)),
       ],
-      Padding(padding: const EdgeInsets.only(top: 8), child: Text(ask.whenLine(answer: answer, me: me), style: TextStyle(fontSize: kSmall, color: k.muted))),
-      if (ask.questions.isEmpty) Text(ask.line2(by: answer?.by, me: me), style: muted),
+      if (detailDone) ...[
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(ask.whenLine(answer: answer, me: me), style: TextStyle(fontSize: kSmall, color: k.muted))),
+        if (ask.questions.isEmpty) Text(ask.line2(by: answer?.by, me: me), style: muted),
+      ],
     ];
   }
 
   /// "You" when the person this app answers as replied (or nobody says who); else the replier's name.
-  String _replier() => answer == null || me == null || answer!.by == me ? 'You' : answer!.by.split('@').first;
+  /// Who replied, only when the detail read says: 'Replied' when nobody does, never an assumed 'you'.
+  String _replier() => switch (answer?.by) { null => 'Replied', final by when by == me => 'You replied', final by => '${by.split('@').first} replied' };
 
   /// Whether the person's mode chose [o] for them.
   bool _decided(CoreQuestion q, ({String id, String label, bool recommended}) o) =>

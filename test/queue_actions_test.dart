@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/main.dart';
-import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
 import 'package:pocket_rig/ui/rig_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -16,8 +16,10 @@ void main() {
   late List<(String, Map)> writes;
   Object? refuse;
 
-  Future<void> open(WidgetTester tester) async {
+  /// The rig's Work tab, with [card]'s dialog (its sheet below a Mac's width) open. [closed]: q2 is closed first.
+  Future<void> open(WidgetTester tester, {String card = 'Integration suite on staging', bool closed = false}) async {
     final store = await installFakes();
+    if (closed) queueOverrides['q2'] = {'state': 'done', 'closureReason': 'no-follow-on'};
     writes = [];
     refuse = null;
     final inner = OpenRigClient.factory;
@@ -51,6 +53,9 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
+    await tester.tap(find.text(card));
+    await tester.pumpAndSettle();
+    expect(find.byType(QueueCardDetail), findsOneWidget);
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -62,8 +67,9 @@ void main() {
     await open(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Reassign…'));
     await tester.pumpAndSettle();
-    expect(find.text('lead'), findsNothing, reason: 'the item\'s own seat is not offered (it is on lead)');
-    await tester.tap(find.text('impl'));
+    final picker = find.byType(BottomSheet).last; // over the card's own sheet
+    expect(find.descendant(of: picker, matching: find.text('lead')), findsNothing, reason: 'the item\'s own seat is not offered (it is on lead)');
+    await tester.tap(find.descendant(of: picker, matching: find.text('impl')));
     await tester.pumpAndSettle();
     expect(find.text('Hand this to impl?'), findsOneWidget);
     expect(writes, isEmpty, reason: 'nothing before the confirm');
@@ -75,10 +81,11 @@ void main() {
     expect(writes.single.$2, containsPair('fromSession', 'pocketrig'));
     expect(find.text('Handed to impl'), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
+    // The mock took the write without applying it: the card is still open here.
     refuse = 'not yours to hand off';
     await tester.tap(find.widgetWithText(OutlinedButton, 'Reassign…'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('review'));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet).last, matching: find.text('review')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reassign'));
     await tester.pumpAndSettle();
@@ -90,9 +97,9 @@ void main() {
     await open(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Reassign…'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('impl'));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet).last, matching: find.text('impl')));
     await tester.pumpAndSettle();
-    queueOverrides[tester.widget<HandoffDetail>(find.byType(HandoffDetail)).item.id] = {'state': 'done'}; // someone closed it meanwhile
+    queueOverrides[tester.widget<QueueCardDetail>(find.byType(QueueCardDetail)).q.id] = {'state': 'done'}; // someone closed it meanwhile
     await tester.tap(find.text('Reassign'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty, reason: 'nothing was sent');
@@ -126,10 +133,9 @@ void main() {
   });
 
   testWidgets('a closed item has neither button', (tester) async {
-    await open(tester);
-    await tester.tap(find.textContaining('Closed ').first);
-    await tester.pumpAndSettle();
+    await open(tester, closed: true);
     expect(find.widgetWithText(OutlinedButton, 'Reassign…'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Mark done…'), findsNothing);
     await close(tester);
   });
 

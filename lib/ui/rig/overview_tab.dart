@@ -259,8 +259,8 @@ class RigBody extends StatelessWidget {
       RigPart.graph => scroll([
           SeatMap(seats: seats, topology: topology, modes: modes, onTap: onOpenSeat, onLongPress: onSeatMore),
         ]),
-      // A wide pane: the whole queue and its handoffs, the list beside the chosen item's card (the Work screen, embedded).
-      RigPart.work => wide ? WorkScreen(key: ValueKey('work-${rig.id}'), rig: rig, embedded: true) : scroll(workSection()),
+      // The queue as a board, and its handoffs (the Work screen, embedded), on the phone as on the Mac.
+      RigPart.work => WorkScreen(key: ValueKey('work-${rig.id}'), rig: rig, embedded: true),
       // A wide pane: the changed files at the left (with the branch and PR above them), the chosen file's diff beside them.
       RigPart.code when wide => _CodePanes(rig: rig, git: git, error: gitError, loading: gitLoading, onTap: onGit, onRefresh: onRefresh),
       RigPart.code => scroll([

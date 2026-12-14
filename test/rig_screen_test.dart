@@ -12,10 +12,10 @@ import 'package:pocket_rig/ui/permission_sheet.dart';
 import 'package:pocket_rig/ui/rig/rig_chat.dart';
 import 'package:pocket_rig/ui/rig/seat_graph.dart';
 import 'package:pocket_rig/ui/rig/seat_sheet.dart';
+import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueBoard;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/app_icon.dart';
-import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/stop_rig.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -124,8 +124,7 @@ void main() {
     await tab(tester, 'Work 4');
     expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put');
     expect(find.text('lead', findRichText: true), findsNothing, reason: 'the seats are on the Agents tab');
-    expect(find.text('Work · 4 open'), findsOneWidget);
-    expect(find.text('Queue & handoffs'), findsOneWidget);
+    expect(find.byType(QueueBoard), findsOneWidget, reason: 'the Work tab is the board, as on the Mac');
     // Code is another: the snapshot details, the branch and its PR.
     await tab(tester, 'Code');
     expect(find.textContaining('auto every 15m'), findsOneWidget, reason: 'the snapshot details are on Code');
@@ -193,8 +192,8 @@ void main() {
     final titleAt = tester.getTopLeft(title);
     for (final t in ['Work', 'Code', 'Progress', 'Agents']) {
       await tab(tester, t);
-      // Progress may add the same message for its own failed read.
-      expect(banner, t == 'Progress' ? findsWidgets : findsOneWidget, reason: '$t tab');
+      // Progress and Work (the board reads the queue itself) may add the same message for their own failed read.
+      expect(banner, t == 'Progress' || t == 'Work' ? findsWidgets : findsOneWidget, reason: '$t tab');
       expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put on $t');
     }
     await close(tester);
@@ -320,29 +319,26 @@ void main() {
         isFalse);
   });
 
-  testWidgets('Work: Queue and Handoffs over the same items, with Open/Closed/All', (tester) async {
+  testWidgets('Work: Board and Handoffs over the same items; the phone board is one column at a time', (tester) async {
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')))));
     await tester.pumpAndSettle();
-    expect(find.text('Open 4'), findsOneWidget);
-    expect(find.text('Closed 0'), findsOneWidget);
-    expect(find.byType(QueueRow), findsNWidgets(4));
-    // Blocked is the failed shape, in progress the still ok ring.
-    final shapes = tester.widgetList<StatusShape>(find.byType(StatusShape)).map((s) => s.status).toSet();
-    expect(shapes, containsAll([Status.failed, Status.ok, Status.idle]));
+    for (final t in ['To do 2', 'In progress 1', 'Waiting 1', 'Done 0']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.text('Everyone'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
     await tester.tap(find.text('Handoffs'));
     await tester.pump();
     expect(find.byType(RigChatMessage), findsNWidgets(4));
-    // One strip: the filter is light text on the Queue only, and Handoffs lists every item.
-    expect(find.text('Closed 0'), findsNothing);
-    await tester.tap(find.text('Queue'));
-    await tester.pump();
+    expect(find.text('To do 2'), findsNothing, reason: 'Handoffs lists every item, no columns');
+    await tester.tap(find.text('Board'));
+    await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<')), findsOneWidget, reason: 'one strip');
-    await tester.tap(find.text('Closed 0'));
-    await tester.pump();
-    expect(find.byType(QueueRow), findsNothing);
-    expect(find.text('Nothing here yet.'), findsOneWidget);
-    expect(find.text('Open 4'), findsOneWidget, reason: 'the filter stays when the list is empty');
+    await tester.tap(find.text('Done 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing finished today'), findsOneWidget);
+    expect(find.text('Tasks move here when they finish.'), findsOneWidget);
     await close(tester);
   });
 

@@ -609,10 +609,48 @@ class QueueItem {
     this.created,
     this.body = '',
     this.closureReason,
+    this.tags = const [],
+    this.claimedAt,
+    this.blockedOn,
+    this.wakeAt,
+    this.wakeOwner,
+    this.humanIntent,
+    this.humanQuestions = const [],
+    this.humanAnswers = const {},
+    this.handedOffTo,
+    this.resolution,
   });
 
   final String id;
   final String summary;
+
+  /// `mission:<id>`, `slice:<id>` and any others the sender gave it.
+  final List<String> tags;
+
+  /// When its owner picked it up (`claimedAt`); null while not picked up.
+  final DateTime? claimedAt;
+
+  /// What a blocked item waits on (`blockedOn`): a qitem id, a person's address, or a gate (`external:…`, `auth:…`, `fold:…`).
+  final String? blockedOn;
+
+  /// The daemon's next wake for it (`waiting.nextBackstop`): when, and whose.
+  final DateTime? wakeAt;
+  final String? wakeOwner;
+
+  /// `update` for an FYI to a person; anything else (null too) to a person is an ask.
+  final String? humanIntent;
+
+  /// The questions it asks a person, and their answers (question id → option id), as the daemon sent them.
+  final List<Object?> humanQuestions;
+  final Map<String, Object?> humanAnswers;
+
+  /// Who it was handed to, once handed off.
+  final String? handedOffTo;
+
+  /// The outcome written when it closed (`resolution`): a failure's reason.
+  final String? resolution;
+
+  String? tag(String kind) => tags.where((t) => t.startsWith('$kind:')).map((t) => t.substring(kind.length + 1)).firstOrNull;
 
   /// The full message the sender wrote (`body`), for the Chat tab.
   final String body;
@@ -637,6 +675,8 @@ class QueueItem {
   factory QueueItem.fromJson(Map<String, Object?> j) {
     final text = _s(j['summary']) ?? _s(j['body']) ?? '';
     final firstLine = text.split('\n').first;
+    final waiting = j['waiting'];
+    final backstop = waiting is Map ? waiting['nextBackstop'] : null;
     return QueueItem(
       id: _s(j['qitemId']) ?? '',
       summary: firstLine.length > 140 ? '${firstLine.substring(0, 140)}…' : firstLine,
@@ -648,6 +688,16 @@ class QueueItem {
       created: DateTime.tryParse(j['tsCreated'] as String? ?? ''),
       body: _s(j['body']) ?? '',
       closureReason: _s(j['closureReason']),
+      tags: [if (j['tags'] is List) for (final t in j['tags'] as List) if (t is String) t],
+      claimedAt: DateTime.tryParse(j['claimedAt'] as String? ?? ''),
+      blockedOn: _s(j['blockedOn']),
+      wakeAt: DateTime.tryParse(backstop is Map ? backstop['dueAt'] as String? ?? '' : ''),
+      wakeOwner: backstop is Map ? _s(backstop['owner']) : null,
+      humanIntent: _s(j['humanIntent']),
+      humanQuestions: j['humanQuestions'] is List ? j['humanQuestions'] as List<Object?> : const [],
+      humanAnswers: j['humanAnswers'] is Map ? (j['humanAnswers'] as Map).cast<String, Object?>() : const {},
+      handedOffTo: _s(j['handedOffTo']),
+      resolution: _s(j['resolution']),
     );
   }
 }

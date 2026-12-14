@@ -20,6 +20,7 @@ import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
+import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
 import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
@@ -57,6 +58,48 @@ import 'fixtures.dart';
 void _asDesktop() {
   isDesktop = true;
   addTearDown(() => isDesktop = false);
+}
+
+/// The mockups' tasks on conveyor's queue (the fake daemon's /api/queue/list), beside the fixture's four. Called from the screen's
+/// builder (the screen reads the list as it is built), once per scenario: the second call adds nothing.
+void _withBoardTasks() {
+  if (queueAdded.any((q) => q['qitemId'] == 'b1')) return;
+  final now = (debugAgoClock ?? DateTime.now()).toUtc(); // the boards' pinned clock, as the fixture's own rows use
+  String ago(Duration d) => now.subtract(d).toIso8601String();
+  const m = Duration(minutes: 1), h = Duration(hours: 1);
+  Map<String, Object?> t(String id, String summary, String state, String from, String to, Duration age, [Map<String, Object?> more = const {}]) =>
+      {'qitemId': id, 'summary': summary, 'state': state, 'priority': 'routine', 'sourceSession': from, 'destinationSession': to,
+        'tsCreated': ago(age), 'tsUpdated': ago(age), 'body': summary, ...more};
+  const slice = ['mission:OPR.99.0.5', 'slice:OPR.99.0.5.3'];
+  queueAdded.addAll([
+    t('b1', 'Refund email template', 'pending', 'lead@conveyor', 'impl@conveyor', m * 12, {'tags': slice}),
+    t('b2', 'Refund endpoint', 'in-progress', 'lead@conveyor', 'impl@conveyor', h * 2,
+        {'priority': 'urgent', 'claimedAt': ago(m * 41), 'tsUpdated': ago(m * 41), 'tags': slice}),
+    t('b3', 'Ship 2.4 today or wait for the fix?', 'pending', 'lead@conveyor', 'human@kernel', m * 12, {
+      'humanQuestions': [
+        {'id': 'ship', 'question': 'Ship 2.4 today or wait for the fix?', 'options': [{'id': 'now', 'label': 'Ship today'}, {'id': 'wait', 'label': 'Wait'}]},
+      ],
+    }),
+    t('b4', 'Release 2.4', 'blocked', 'lead@conveyor', 'lead@conveyor', m * 12, {'blockedOn': 'b3', 'tags': ['mission:OPR.99.0.5', 'slice:OPR.99.0.5.2']}),
+    t('b5', 'Review the retry change', 'blocked', 'lead@conveyor', 'review@conveyor', h, {
+      'blockedOn': 'b2',
+      'body': 'When impl\'s refund endpoint is in, review the retry change on feat/409-retry with it. Check the backoff caps at 3 tries.',
+      'tags': slice,
+      'waiting': {'nextBackstop': {'dueAt': now.add(m * 20).toIso8601String(), 'owner': 'review@conveyor'}},
+    }),
+    t('b6', 'Retry payment calls on 409', 'done', 'lead@conveyor', 'impl@conveyor', h, {'closureReason': 'no-follow-on'}),
+    t('b7', 'Flaky checkout test', 'failed', 'lead@conveyor', 'tests@conveyor', h * 5, {'resolution': 'tests timed out'}),
+    t('b8', 'Which card for staging?', 'done', 'tests@conveyor', 'human@kernel', h * 3, {
+      'closureReason': 'no-follow-on',
+      'humanQuestions': [
+        {'id': 'card', 'question': 'Which card for staging?', 'options': [{'id': 'sandbox', 'label': 'Use the sandbox key'}]},
+      ],
+      'humanAnswers': {'card': 'sandbox'},
+    }),
+    t('b9', 'Swap the logger', 'done', 'lead@conveyor', 'impl@conveyor', h * 6, {'closureReason': 'canceled'}),
+    for (var i = 0; i < 12; i++) t('old$i', 'Older task $i', 'done', 'lead@conveyor', 'impl@conveyor', const Duration(days: 2), {'closureReason': 'no-follow-on'}),
+  ]);
+  addTearDown(queueAdded.clear);
 }
 
 void _withInboxLog() {
@@ -482,6 +525,28 @@ void main() {
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
+    // The queue board (docs/queue-board-2026-12-13.md), with the mockups' tasks: the Mac's four columns under the team bar's
+    // Details | Tiles, a card's dialog, the phone on Waiting, and an empty column on the phone.
+    _board('2d_rig_board_wide', '2d · Rig › Work, the board, Mac', () {
+      _withBoardTasks();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', tab: 1);
+    }, root: true, width: 1280, height: 800, before: _asDesktop);
+    _board('2d_rig_board_card_wide', '2d · Rig › Work, a card opened, Mac', () {
+      _withBoardTasks();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', tab: 1);
+    }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+      await t.tap(find.text('Review the retry change').first, warnIfMissed: false);
+    });
+    _board('2d_rig_board', '2d · Rig › Work, the board on Waiting', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    });
+    _board('2d_rig_board_empty', '2d · Rig › Work, an empty column', () => WorkScreen(rig: rigFromFixture('r-conveyor')), after: (t) async {
+      // Light and dark: each scenario's own tab.
+      for (var i = 0; i < find.text('Done 0').evaluate().length; i++) {
+        await t.tap(find.text('Done 0').at(i), warnIfMissed: false);
+      }
+    });
     // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
     _board('3a_rig_agent_wide', '3a · Rig bar over an agent, Mac', () {
       isDesktop = true;

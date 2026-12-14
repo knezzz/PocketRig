@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem;
 import 'package:pocket_rig/terminal/transport.dart' show debugOpenTerminal;
 import 'package:pocket_rig/ui/chat/diff_view.dart' show DiffScreen;
@@ -9,7 +11,8 @@ import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail, RigChatMessage;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
-import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show QueueRow, WorkScreen;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail;
+import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
 import 'package:pocket_rig/ui/kit.dart' show PageHeader, Panel;
 import 'package:pocket_rig/ui/rig_screen.dart';
 
@@ -66,31 +69,39 @@ void main() {
   });
 
   for (final width in [1280.0, 1600.0]) {
-    testWidgets('Work at $width wide: the queue list (420-480) beside the chosen item\'s card (at most 640), the first chosen on load', (tester) async {
+    testWidgets('Work at $width wide: the board, four columns side by side; a card opens a dialog over it, Esc closes it', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
       await open(tester, Size(width, 900));
       await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      final first = find.text('Integration suite on staging'); // the most recently updated
-      expect(first, findsWidgets);
-      final detail = find.byType(HandoffDetail);
-      expect(detail, findsOneWidget, reason: 'the card is beside the list');
-      expect(tester.widget<HandoffDetail>(detail).item.summary, 'Integration suite on staging', reason: 'the first item is chosen on load');
-      final list = tester.getRect(find.byType(QueueRow).first);
-      final card = tester.getRect(detail);
-      expect(card.left, greaterThan(list.right), reason: 'side by side');
-      expect(list.width, inInclusiveRange(420, 480), reason: 'the list is about 420 wide');
-      expect(card.width, lessThanOrEqualTo(640));
-      // Choosing another item shows its card, with no sheet.
+      final heads = [for (final c in BoardColumn.values) tester.getRect(find.text(c.label))];
+      for (var i = 1; i < heads.length; i++) {
+        expect(heads[i].top, heads[0].top, reason: 'the four columns sit side by side');
+        expect(heads[i].left, greaterThan(heads[i - 1].right));
+      }
+      // Each card in its column: pending in To do, in progress, blocked in Waiting.
+      double colOf(String summary) => tester.getRect(find.widgetWithText(QueueCard, summary)).left;
+      expect(colOf('Router retry diff'), lessThan(heads[1].left));
+      expect(colOf('Slice 3 — retry 409s'), inInclusiveRange(heads[1].left - 20, heads[2].left));
+      expect(colOf('Integration suite on staging'), greaterThan(heads[2].left - 20));
+      expect(find.byType(HandoffDetail), findsNothing, reason: 'no side pane: the board keeps its width');
       await tester.tap(find.text('Router retry diff'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.widget<HandoffDetail>(find.byType(HandoffDetail)).item.summary, 'Router retry diff');
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(QueueCardDetail), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(Dialog), findsNothing);
       await close(tester);
     });
   }
 
-  testWidgets('the Work detail has Open <seat>: the destination seat, the chat for Claude and the terminal otherwise; the sheet has none', (tester) async {
+  testWidgets('a card\'s dialog has Open <owner>: the chat for Claude and the terminal otherwise', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
     debugOpenTerminal = (h, t) async => FakeTerminal('ssh', lines: const ['hello']);
     addTearDown(() => debugOpenTerminal = null);
     await open(tester, const Size(1280, 900));
@@ -98,11 +109,13 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    // The first item goes to lead (Claude Code): its chat.
-    expect(tester.widget<HandoffDetail>(find.byType(HandoffDetail)).item.destinationSession, 'lead@conveyor');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Open lead'));
+    // An item to lead (Claude Code): its chat, the dialog closed first.
+    await tester.tap(find.text('Integration suite on staging'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(FilledButton, 'Open lead'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(Dialog), findsNothing);
     expect(find.byType(ChatScreen), findsOneWidget);
     expect(tester.widget<ChatScreen>(find.byType(ChatScreen)).seat.logicalId, 'lead');
     await tester.pageBack();
@@ -110,7 +123,7 @@ void main() {
     // An item to impl (Codex): its terminal.
     await tester.tap(find.text('Slice 3 — retry 409s'));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Open impl'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Open impl'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(TerminalScreen), findsOneWidget);
@@ -139,7 +152,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('the Work page at 1280: a full-width header, a labelled + Add to queue, the list beside the card, whose history reads', (tester) async {
+  testWidgets('the Work page at 1280: a full-width header, a labelled + Add to queue, the board; a card\'s dialog reads its history', (tester) async {
     final store = await installFakes();
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -153,27 +166,39 @@ void main() {
     expect(tester.getSize(find.byType(PageHeader)).width, 1280);
     expect(find.text('+ Add to queue'), findsOneWidget);
     expect(find.byTooltip('Add to queue'), findsNothing, reason: 'a labelled button, not an icon');
-    expect(tester.getRect(find.byType(HandoffDetail)).left, greaterThan(tester.getRect(find.byType(QueueRow).first).right));
-    expect(find.textContaining('staging is down', findRichText: true), findsOneWidget, reason: 'the demo daemon answers the history the card reads');
+    expect(find.text('Everyone'), findsOneWidget);
+    expect(find.text('All missions'), findsOneWidget);
+    expect(find.byType(QueueCard), findsNWidgets(4));
+    await tester.tap(find.text('Integration suite on staging'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.textContaining('staging is down', findRichText: true), findsWidgets, reason: 'the demo daemon answers the history the dialog reads');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Work wide with nothing queued says Nothing open in the middle', (tester) async {
+  testWidgets('Work with nothing queued says so, with Add to queue', (tester) async {
     await open(tester, const Size(1280, 900), name: 'research-team');
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Nothing open'), findsOneWidget);
-    expect(find.byType(HandoffDetail), findsNothing);
+    expect(find.text('No tasks in research-team yet.'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Add to queue'), findsOneWidget);
+    expect(find.byType(QueueCard), findsNothing);
     await close(tester);
   });
 
-  testWidgets('Work below 1000 is today\'s single column: a tap opens the sheet', (tester) async {
+  testWidgets('Work below 1000 is one column at a time, the four as tabs; a tap opens the sheet', (tester) async {
     await open(tester, const Size(900, 900));
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(HandoffDetail), findsNothing);
+    // Nothing waits for you: it opens on In progress.
+    expect(find.text('In progress 1'), findsOneWidget);
+    expect(find.text('Slice 3 — retry 409s'), findsOneWidget);
+    expect(find.text('Router retry diff'), findsNothing, reason: 'To do is another tab');
+    await tester.tap(find.text('To do 2'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Router retry diff'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);

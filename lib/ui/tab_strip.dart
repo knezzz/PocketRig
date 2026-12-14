@@ -17,6 +17,7 @@ class TabStrip<T> extends StatefulWidget {
     this.flush = false,
     this.hairline = true,
     this.reorder,
+    this.leading,
   });
 
   final List<T> values;
@@ -34,6 +35,9 @@ class TabStrip<T> extends StatefulWidget {
   /// The last [count] tabs can be moved among themselves: dragged with a mouse, long-pressed and dragged with a finger.
   /// [move] gets both places counted from the first of them.
   final ({int count, void Function(int from, int to) move})? reorder;
+
+  /// A mark before a tab's label (the board's Waiting triangle), by position; null for none.
+  final List<Widget?>? leading;
 
   static const height = 40.0;
 
@@ -147,7 +151,8 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     void tap() => widget.onChanged(widget.values[i]);
     final r = widget.reorder;
     final at = r == null ? -1 : i - (widget.values.length - r.count);
-    if (r == null || r.count < 2 || at < 0) return _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0);
+    final lead = widget.leading != null && i < widget.leading!.length ? widget.leading![i] : null;
+    if (r == null || r.count < 2 || at < 0) return _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, lead: lead);
     final tab = _tab(context, k, label, widget.values[i] == widget.selected, tap, flush: widget.flush && i == 0, actions: {
       if (at > 0) const CustomSemanticsAction(label: 'Move earlier'): () => r.move(at, at - 1),
       if (at < r.count - 1) const CustomSemanticsAction(label: 'Move later'): () => r.move(at, at + 1),
@@ -172,7 +177,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
   }
 
   Widget _tab(BuildContext context, Tokens k, String label, bool on, VoidCallback tap,
-          {bool flush = false, Map<CustomSemanticsAction, VoidCallback>? actions}) =>
+          {bool flush = false, Map<CustomSemanticsAction, VoidCallback>? actions, Widget? lead}) =>
       Semantics(
         label: actions == null ? null : label,
         customSemanticsActions: actions,
@@ -190,9 +195,12 @@ class _TabStripState<T> extends State<TabStrip<T>> {
             padding: EdgeInsets.only(left: flush ? 0 : 14, right: 14),
             alignment: Alignment.center,
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2))),
-            child: Text(label,
-                maxLines: 1,
-                style: TextStyle(fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (lead != null) ...[lead, const SizedBox(width: 6)],
+              Text(label,
+                  maxLines: 1,
+                  style: TextStyle(fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+            ]),
           ),
         ),
       );

@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/models.dart' show QueueItem;
+import 'package:pocket_rig/ui/rig/queue_board.dart';
+import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
+
+import 'golden/fixtures.dart';
+
+final _now = DateTime.utc(2026, 12, 13, 22, 45);
+String _ago(Duration d) => _now.subtract(d).toIso8601String();
+
+QueueItem _q(String id, String state,
+        {String from = 'lead@shop', String to = 'builder@shop', Duration age = const Duration(minutes: 12), Map<String, Object?> more = const {}}) =>
+    QueueItem.fromJson({
+      'qitemId': id,
+      'summary': 'Task $id',
+      'state': state,
+      'sourceSession': from,
+      'destinationSession': to,
+      'tsCreated': _ago(age),
+      'tsUpdated': _ago(age),
+      ...more,
+    });
+
+const _person = 'human-sam@kernel';
+
+void main() {
+  group('the column from the daemon\'s state', () {
+    test('pending is To do, in progress In progress, blocked Waiting', () {
+      expect(boardColumn(_q('a', 'pending'), _now), BoardColumn.todo);
+      expect(boardColumn(_q('a', 'in-progress'), _now), BoardColumn.inProgress);
+      expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.waiting);
+    });
+    test('an open ask to a person waits on you, whatever its state; an FYI update to a person does not', () {
+      for (final s in ['pending', 'in-progress', 'blocked']) {
+        expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.waiting, reason: s);
+        expect(forYou(_q('a', s, to: _person)), isTrue, reason: '$s, humanIntent null counts as an ask');
+      }
+      final fyi = _q('a', 'pending', to: _person, more: {'humanIntent': 'update'});
+      expect(forYou(fyi), isFalse);
+      expect(boardColumn(fyi, _now), BoardColumn.todo);
+      expect(forYou(_q('a', 'pending', to: 'human@host', more: {'humanIntent': 'action'})), isTrue);
+      expect(forYou(_q('a', 'done', to: _person)), isFalse, reason: 'closed: not waiting');
+    });
+    test('every closed state is Done today in the last 24 hours, and off the board after', () {
+      for (final s in ['done', 'failed', 'canceled', 'denied', 'handed-off']) {
+        expect(boardColumn(_q('a', s, age: const Duration(hours: 23)), _now), BoardColumn.done, reason: s);
+        expect(boardColumn(_q('a', s, age: const Duration(hours: 25)), _now), isNull, reason: '$s, older');
+      }
+    });
+  });
+
+  group('the current-state line, for every state in the spec\'s table', () {
+    StateLine line(QueueItem q, [List<QueueItem> others = const []]) => stateLine(q, {for (final o in [q, ...others]) o.id: o}, _now);
+
+    test('pending, not claimed: Not picked up, the age at the right', () {
+      expect(line(_q('a', 'pending')), (text: 'Not picked up', tone: LineTone.plain, age: '12 min'));
+    });
+    test('in progress: the owner, for the time since it was claimed', () {
+      final q = _q('a', 'in-progress', age: const Duration(hours: 2), more: {'claimedAt': _ago(const Duration(minutes: 41))});
+      expect(line(q), (text: 'builder, for 41 min', tone: LineTone.plain, age: ''));
+    });
+    test('blocked on another row: its summary, and the wake when one is due', () {
+      final other = _q('b', 'in-progress', more: {'summary': 'Refund endpoint'});
+      final q = _q('a', 'blocked', age: const Duration(hours: 1), more: {
+        'blockedOn': 'b',
+        'waiting': {'nextBackstop': {'dueAt': _now.add(const Duration(minutes: 20)).toIso8601String(), 'owner': 'reviewer@shop'}},
+      });
+      expect(line(q, [other]), (text: 'On Refund endpoint, wakes in 20 min', tone: LineTone.plain, age: '1 h'));
+      final noWake = _q('a', 'blocked', more: {'blockedOn': 'b'});
+      expect(line(noWake, [other]).text, 'On Refund endpoint');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'qitem-gone'})).text, 'On qitem-gone', reason: 'not in the list: its id');
+    });
+    test('blocked on your answer: the ask\'s summary', () {
+      final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'On your answer: Ship 2.4 today or wait for the fix?');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'On your answer');
+    });
+    test('blocked on a gate: the gate in words', () {
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'external:ci-green'})).text, 'On an outside event');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'auth:gh-login'})).text, 'On a sign-in');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'fold:main'})).text, 'On a fold');
+    });
+    test('open, addressed to you: Waiting for you, amber, no age (Answer takes its place)', () {
+      expect(line(_q('a', 'pending', to: _person)), (text: 'Waiting for you, 12 min', tone: LineTone.wait, age: ''));
+    });
+    test('done: Done, Answered, Handed to, Canceled, Denied (no actor: the list rows don\'t carry who closed it)', () {
+      Duration h(int n) => Duration(hours: n);
+      expect(line(_q('a', 'done', age: h(1), more: {'closureReason': 'no-follow-on'})), (text: 'Done', tone: LineTone.plain, age: '1 h'));
+      final answered = _q('a', 'done', to: _person, age: h(3), more: {
+        'humanQuestions': [
+          {'id': 'card', 'question': 'Which card?', 'options': [{'id': 'live', 'label': 'Use the live key'}, {'id': 'sandbox', 'label': 'Use the sandbox key'}]},
+        ],
+        'humanAnswers': {'card': 'sandbox'},
+      });
+      expect(line(answered).text, 'You chose Use the sandbox key');
+      expect(line(_q('a', 'done', more: {'humanAnswers': {'x': 'y'}})).text, 'Answered', reason: 'an answer it can\'t name');
+      expect(line(_q('a', 'handed-off', more: {'closureReason': 'handed_off_to', 'handedOffTo': 'tester@shop'})).text, 'Handed to tester');
+      expect(line(_q('a', 'done', more: {'closureReason': 'canceled'})).text, 'Canceled');
+      expect(line(_q('a', 'canceled')).text, 'Canceled');
+      expect(line(_q('a', 'done', more: {'closureReason': 'denied'})).text, 'Denied');
+      expect(line(_q('a', 'denied')).text, 'Denied');
+    });
+    test('failed: Failed and the reason, in red', () {
+      final q = _q('a', 'failed', age: const Duration(hours: 5), more: {'resolution': 'tests timed out\nmore detail'});
+      expect(line(q), (text: 'Failed: tests timed out', tone: LineTone.bad, age: '5 h'));
+      expect(line(_q('a', 'failed')).text, 'Failed');
+    });
+  });
+
+  test('chips and who: the slice shortened to its prefix and last two parts, the mission when there is no slice', () {
+    expect(missionChip(_q('a', 'pending', more: {'tags': ['mission:OPR.99.0.5', 'slice:OPR.99.0.5.3']})), (short: 'OPR.5.3', full: 'OPR.99.0.5.3'));
+    expect(missionChip(_q('a', 'pending', more: {'tags': ['mission:OPR.5']})), (short: 'OPR.5', full: 'OPR.5'));
+    expect(missionChip(_q('a', 'pending')), isNull);
+    expect(fromTo(_q('a', 'pending')), 'lead to builder');
+    expect(fromTo(_q('a', 'pending', to: _person)), 'lead to you');
+    expect(fromTo(_q('a', 'blocked', from: 'lead@shop', to: 'lead@shop')), 'lead');
+  });
+
+  group('the board', () {
+    Future<void> pump(WidgetTester tester, List<QueueItem> items,
+        {Size size = const Size(1280, 800), void Function(QueueItem)? onAnswer, void Function(QueueItem)? onOpen}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.dark, Brightness.dark),
+        home: Scaffold(
+          body: QueueBoard(items: items, now: _now, onOpen: onOpen ?? (_) {}, onAnswer: onAnswer ?? (_) {}, onOlder: () {}),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    testWidgets('a card for you: the amber border, the triangle, Answer; Waiting puts it on top; spoken label', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      final handle = tester.ensureSemantics();
+      final answered = <String>[];
+      await pump(tester, [
+        _q('blk', 'blocked', age: const Duration(minutes: 1), more: {'summary': 'Release 2.4', 'blockedOn': 'external:ci'}),
+        _q('ask', 'pending', to: _person, age: const Duration(minutes: 12), more: {'summary': 'Ship 2.4 today?'}),
+      ], onAnswer: (q) => answered.add(q.id));
+      final ask = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
+      final blk = find.widgetWithText(QueueCard, 'Release 2.4');
+      expect(tester.getTopLeft(ask).dy, lessThan(tester.getTopLeft(blk).dy), reason: 'for you on top, though older');
+      final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
+      expect(shape.side.color, Tokens.dark.waitLine);
+      final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
+      expect(other.side.color, Tokens.dark.border, reason: 'amber only for waiting for you');
+      expect(find.bySemanticsLabel('Ship 2.4 today?, Waiting, Waiting for you, 12 min'), findsOneWidget);
+      expect(find.bySemanticsLabel('Release 2.4, Waiting, On an outside event, 1 min'), findsOneWidget);
+      await tester.tap(find.descendant(of: ask, matching: find.text('Answer')));
+      expect(answered, ['ask']);
+      handle.dispose();
+    });
+
+    testWidgets('an empty column keeps its header and count, and says so; chips: Urgent, Critical, never Routine', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [
+        _q('u', 'pending', more: {'priority': 'urgent'}),
+        _q('c', 'pending', more: {'priority': 'critical'}),
+        _q('r', 'pending', more: {'priority': 'routine'}),
+      ]);
+      for (final c in BoardColumn.values) {
+        expect(find.text(c.label), findsOneWidget);
+      }
+      expect(find.text('No one is working on a task'), findsOneWidget);
+      expect(find.text('Nothing is blocked'), findsOneWidget);
+      expect(find.text('Nothing finished today'), findsOneWidget);
+      expect(find.text('Urgent'), findsOneWidget);
+      expect(find.text('Critical'), findsOneWidget);
+      expect(find.text('Routine'), findsNothing);
+    });
+
+    testWidgets('Done today stops at 20, newest first, then Show N older', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [
+        for (var i = 0; i < 25; i++) _q('d$i', 'done', age: Duration(minutes: 10 + i), more: {'closureReason': 'no-follow-on'}),
+        for (var i = 0; i < 3; i++) _q('old$i', 'done', age: const Duration(days: 2), more: {'closureReason': 'no-follow-on'}),
+      ]);
+      expect(find.text('Task d0'), findsOneWidget);
+      expect(find.text('Task d20', skipOffstage: false), findsNothing, reason: 'the 21st is past the 20');
+      // The fourth column's own scroll (each column scrolls on its own).
+      await tester.scrollUntilVisible(find.text('Show 8 older'), 300, scrollable: find.byType(Scrollable).at(3));
+      expect(find.text('Show 8 older'), findsOneWidget, reason: '5 more from today and 3 older');
+      expect(find.text('Task d20'), findsNothing);
+    });
+
+    testWidgets('a card that changes column moves there, lit on selected for a second', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      final before = [_q('a', 'pending', more: {'summary': 'Refund endpoint'})];
+      await pump(tester, before);
+      final todoX = tester.getTopLeft(find.text('Refund endpoint')).dx;
+      await pump(tester, [_q('a', 'in-progress', more: {'summary': 'Refund endpoint', 'claimedAt': _ago(const Duration(minutes: 1))})]);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getTopLeft(find.text('Refund endpoint')).dx, greaterThan(todoX), reason: 'In progress is the next column');
+      Color fill() => tester.widget<Material>(find.descendant(of: find.byType(QueueCard), matching: find.byType(Material)).first).color!;
+      expect(fill(), Tokens.dark.selected);
+      await tester.pump(const Duration(seconds: 1));
+      expect(fill(), Tokens.dark.surface, reason: 'back after a second');
+    });
+
+    testWidgets('the phone: one column at a time, on Waiting when anything waits for you, else In progress', (tester) async {
+      await pump(tester, [_q('a', 'in-progress'), _q('b', 'pending', to: _person)], size: const Size(390, 844));
+      expect(find.text('Waiting 1'), findsOneWidget);
+      expect(find.text('Task b'), findsOneWidget);
+      expect(find.text('Task a'), findsNothing);
+      expect(find.text('Swipe for Done, or back for In progress'), findsOneWidget);
+      await pump(tester, [_q('a', 'pending')], size: const Size(390, 844));
+      // A new board: nothing waits for you.
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, [_q('a', 'pending'), _q('c', 'pending')], size: const Size(390, 844));
+      expect(find.text('No one is working on a task'), findsOneWidget);
+      expect(find.text('Tasks move here when an agent picks one up. 2 are in To do.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the dialog: chips, Owner / From / Waiting on (with Show) / Wakes / Asked you, the message, the history', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    final other = _q('b', 'in-progress', more: {'summary': 'Refund endpoint'});
+    final q = _q('a', 'blocked', from: 'lead@shop', to: 'reviewer@shop', age: const Duration(hours: 1), more: {
+      'summary': 'Review the retry change',
+      'body': 'When the endpoint is in, review the retry change.',
+      'tags': ['mission:OPR.99.0.5', 'slice:OPR.99.0.5.3', 'area:payments'],
+      'blockedOn': 'b',
+      'waiting': {'nextBackstop': {'dueAt': _now.add(const Duration(minutes: 20)).toIso8601String(), 'owner': 'reviewer@shop'}},
+    });
+    QueueItem? shown;
+    await tester.pumpWidget(MaterialApp(
+      home: phone(
+          store,
+          Scaffold(
+            body: QueueCardDetail(q: q, byId: {'a': q, 'b': other}, now: _now, actions: const SizedBox(), onAnswer: () {}, onShow: (o) => shown = o),
+          ),
+          width: 800,
+          height: 1200),
+    ));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    for (final t in ['Waiting', 'OPR.99.0.5', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.text('reviewer'), findsOneWidget, reason: 'Owner, picked up (no claim time)');
+    expect(find.text('lead, 1 h ago'), findsOneWidget);
+    expect(find.text('Refund endpoint (builder, in progress)'), findsOneWidget);
+    expect(find.textContaining('reviewer in 20 min, at '), findsOneWidget);
+    expect(find.text('Asked you'), findsNothing, reason: 'not an ask to you');
+    expect(find.text('When the endpoint is in, review the retry change.'), findsOneWidget);
+    expect(find.text('Waiting: staging is down'), findsOneWidget, reason: 'the history, newest first');
+    await tester.tap(find.text('Show'));
+    expect(shown?.id, 'b');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}

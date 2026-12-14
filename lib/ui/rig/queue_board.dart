@@ -1,0 +1,726 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+
+import '../../api/openrig_client.dart' show OpenRigClient;
+import '../../data/host_store.dart' show isDesktop;
+import '../../main.dart';
+import '../../models.dart';
+import '../action_rows.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../status_shape.dart';
+import '../tab_strip.dart';
+import '../theme.dart';
+
+/// The board's four columns (docs/queue-board-2026-12-13.md, decision 8).
+enum BoardColumn {
+  todo('To do', 'To do', 'Nothing waiting to start'),
+  inProgress('In progress', 'In progress', 'No one is working on a task'),
+  waiting('Waiting', 'Waiting', 'Nothing is blocked'),
+  done('Done today', 'Done', 'Nothing finished today');
+
+  const BoardColumn(this.label, this.short, this.empty);
+  final String label;
+
+  /// The phone's tab.
+  final String short;
+
+  /// The one line in an empty column.
+  final String empty;
+}
+
+bool _open(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
+String _who(String? session) => session?.split('@').first ?? 'someone';
+
+/// An open row to a person's address that is an ask, not an FYI update: amber, with Answer.
+bool forYou(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent != 'update';
+
+/// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
+BoardColumn? boardColumn(QueueItem q, DateTime now) {
+  if (forYou(q)) return BoardColumn.waiting;
+  return switch (q.state) {
+    'pending' => BoardColumn.todo,
+    'in-progress' => BoardColumn.inProgress,
+    'blocked' => BoardColumn.waiting,
+    _ => q.updated != null && now.difference(q.updated!) <= const Duration(hours: 24) ? BoardColumn.done : null,
+  };
+}
+
+/// "12 min", "2 h", "3 d": a card's time.
+String span(DateTime? from, DateTime now) {
+  if (from == null) return '';
+  final d = now.difference(from);
+  if (d.inMinutes < 60) return '${d.inMinutes < 1 ? 1 : d.inMinutes} min';
+  if (d.inHours < 24) return '${d.inHours} h';
+  return '${d.inDays} d';
+}
+
+enum LineTone { plain, wait, bad }
+
+/// A card's one line of current state, its tone, and the age at its right (empty when the line says the time itself).
+typedef StateLine = ({String text, LineTone tone, String age});
+
+/// The words for a gate a blocked row waits on: `external:…`, `auth:…`, `fold:…`.
+String _gate(String ref) => switch (ref.split(':').first) {
+      'external' => 'On an outside event',
+      'auth' => 'On a sign-in',
+      'fold' => 'On a fold',
+      _ => 'On $ref',
+    };
+
+/// The label of the first option the person chose, from the row's own questions; null when it can't be read.
+String? chosenLabel(QueueItem q) {
+  for (final MapEntry(:key, :value) in q.humanAnswers.entries) {
+    final pick = value is Map ? (value['optionId'] ?? value['id']) : value;
+    final question = q.humanQuestions.whereType<Map>().where((m) => '${m['id']}' == key).firstOrNull;
+    final options = question?['options'];
+    final option = options is List ? options.whereType<Map>().where((o) => '${o['id']}' == '$pick').firstOrNull : null;
+    if (option != null) return '${option['label'] ?? pick}';
+  }
+  return null;
+}
+
+/// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
+StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now) {
+  if (forYou(q)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: LineTone.wait, age: '');
+  switch (q.state) {
+    case 'pending':
+      return (text: 'Not picked up', tone: LineTone.plain, age: span(q.created, now));
+    case 'in-progress':
+      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: LineTone.plain, age: '');
+    case 'blocked':
+      final on = q.blockedOn;
+      final age = span(q.updated, now);
+      if (on == null) return (text: 'Blocked', tone: LineTone.plain, age: age);
+      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: LineTone.plain, age: age);
+      if (on.contains(':')) return (text: _gate(on), tone: LineTone.plain, age: age);
+      final row = byId[on];
+      if (row != null && OpenRigClient.isPerson(row.destinationSession)) {
+        return (text: 'On your answer: ${row.summary}', tone: LineTone.plain, age: age);
+      }
+      final wake = q.wakeAt != null && q.wakeAt!.isAfter(now) ? ', wakes in ${span(now, q.wakeAt!)}' : '';
+      return (text: 'On ${row?.summary ?? on}$wake', tone: LineTone.plain, age: age);
+  }
+  final age = span(q.updated, now);
+  final reason = q.closureReason;
+  if (q.state == 'failed') {
+    final why = q.resolution?.split('\n').first.trim();
+    return (text: why == null || why.isEmpty ? 'Failed' : 'Failed: $why', tone: LineTone.bad, age: age);
+  }
+  if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: LineTone.plain, age: age);
+  if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: LineTone.plain, age: age);
+  if (q.state == 'handed-off' || reason == 'handed_off_to') {
+    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: LineTone.plain, age: age);
+  }
+  if (q.humanAnswers.isNotEmpty) {
+    final label = chosenLabel(q);
+    return (text: label != null ? 'You chose $label' : 'Answered', tone: LineTone.plain, age: age);
+  }
+  return (text: 'Done', tone: LineTone.plain, age: age);
+}
+
+/// The card's status icon: only Waiting for you, Done (and Answered), Failed and Canceled have one.
+Widget? _mark(BuildContext context, QueueItem q) {
+  final k = Tokens.of(context);
+  if (forYou(q)) return const StatusShape(Status.needsYou, size: 14);
+  if (_open(q.state)) return null;
+  if (q.state == 'failed') return const StatusShape(Status.failed, size: 14);
+  if (q.state == 'canceled' || q.closureReason == 'canceled') return const StatusShape(Status.stopped, size: 14);
+  if (q.state == 'done' && q.closureReason != 'denied') return Icon(Icons.check, size: 16, color: k.muted, semanticLabel: q.humanAnswers.isEmpty ? 'Done' : 'Answered');
+  return null;
+}
+
+/// The mission chip: the slice when there is one, else the mission, shortened to its prefix and last two parts (OPR.99.0.5.3 →
+/// OPR.5.3), the full id its tooltip.
+({String short, String full})? missionChip(QueueItem q) {
+  final full = q.tag('slice') ?? q.tag('mission');
+  if (full == null) return null;
+  final p = full.split('.');
+  return (short: p.length <= 3 ? full : '${p.first}.${p[p.length - 2]}.${p.last}', full: full);
+}
+
+/// Who the card is from and to: "lead to builder", "lead to you", or just the owner when the sender is the owner.
+String fromTo(QueueItem q) {
+  final to = OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession);
+  if (q.sourceSession == null || q.sourceSession == q.destinationSession) return to;
+  return '${_who(q.sourceSession)} to $to';
+}
+
+/// The board: [items] in four columns (one at a time, as tabs, below 1000 wide). [onOpen] opens a card; [onAnswer] a card's
+/// Answer; [onOlder] the closed rows past Done today's 20.
+class QueueBoard extends StatefulWidget {
+  const QueueBoard({
+    super.key,
+    required this.items,
+    required this.onOpen,
+    required this.onAnswer,
+    required this.onOlder,
+    this.filters,
+    this.now,
+  });
+
+  final List<QueueItem> items;
+  final void Function(QueueItem) onOpen, onAnswer;
+  final VoidCallback onOlder;
+
+  /// The phone's row above the tabs (Everyone ▾, All missions ▾, Add); the Mac has it in the Work bar.
+  final Widget? filters;
+
+  /// Pinned by tests.
+  final DateTime? now;
+
+  @override
+  State<QueueBoard> createState() => _QueueBoardState();
+}
+
+class _QueueBoardState extends State<QueueBoard> {
+  /// Each card's column at the last build, to see which moved.
+  final _was = <String, BoardColumn>{};
+
+  /// Cards that moved in the last refresh, lit on `selected` for a second.
+  final _moved = <String>{};
+  Timer? _unlight;
+  BoardColumn? _tab;
+  PageController? _pages;
+
+  @override
+  void dispose() {
+    _unlight?.cancel();
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(QueueBoard old) {
+    super.didUpdateWidget(old);
+    if (identical(old.items, widget.items)) return;
+    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final moved = <String>{
+      for (final q in widget.items)
+        if (_was[q.id] case final was? when was != boardColumn(q, now)) q.id
+    };
+    if (moved.isEmpty) return;
+    _moved.addAll(moved);
+    _unlight?.cancel();
+    _unlight = Timer(const Duration(seconds: 1), () {
+      if (mounted) setState(_moved.clear);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final byId = {for (final q in widget.items) q.id: q};
+    final cols = {for (final c in BoardColumn.values) c: <QueueItem>[]};
+    _was.clear();
+    for (final q in widget.items) {
+      final c = boardColumn(q, now);
+      if (c == null) continue;
+      _was[q.id] = c;
+      cols[c]!.add(q);
+    }
+    for (final list in cols.values) {
+      list.sort((a, b) => (b.updated ?? DateTime(0)).compareTo(a.updated ?? DateTime(0)));
+    }
+    // Waiting puts cards for you on top (a stable sort keeps the newest-first order within each part).
+    final waiting = cols[BoardColumn.waiting]!;
+    cols[BoardColumn.waiting] = [...waiting.where(forYou), ...waiting.where((q) => !forYou(q))];
+    final done = cols[BoardColumn.done]!;
+    final closed = widget.items.where((q) => !_open(q.state)).length;
+    final older = closed - (done.length > 20 ? 20 : done.length);
+    if (done.length > 20) cols[BoardColumn.done] = done.sublist(0, 20);
+    final counts = {for (final c in BoardColumn.values) c: c == BoardColumn.done ? done.length : cols[c]!.length};
+
+    Widget column(BoardColumn c, {required bool phone}) {
+      final k = Tokens.of(context);
+      final cards = cols[c]!;
+      final more = c == BoardColumn.done && older > 0
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: widget.onOlder, style: compactAction, child: Text('Show $older older')),
+            )
+          : null;
+      final children = <Widget>[
+        if (cards.isEmpty) ..._emptyLines(context, c, counts, phone: phone),
+        for (final q in cards)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Moving(
+              key: ValueKey(q.id),
+              moved: _moved.contains(q.id),
+              child: QueueCard(
+                q: q,
+                line: stateLine(q, byId, now),
+                column: c,
+                lit: _moved.contains(q.id),
+                onTap: () => widget.onOpen(q),
+                onAnswer: () => widget.onAnswer(q),
+              ),
+            ),
+          ),
+        if (more != null) more,
+        if (phone && cards.isNotEmpty) _swipeHint(context, c),
+      ];
+      if (phone) return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: children);
+      return DecoratedBox(
+        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Semantics(
+              header: true,
+              child: Row(children: [
+                Expanded(child: Text(c.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                Text('${counts[c]}', style: TextStyle(fontSize: kText, color: k.muted)),
+              ]),
+            ),
+          ),
+          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), children: children)),
+        ]),
+      );
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth >= 1000) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final c in BoardColumn.values) ...[
+              if (c != BoardColumn.todo) const SizedBox(width: 12),
+              Expanded(child: column(c, phone: false)),
+            ],
+          ]),
+        );
+      }
+      // The phone: one column, the four as tabs; it opens on Waiting when anything waits for you, else In progress.
+      final tab = _tab ??= cols[BoardColumn.waiting]!.any(forYou) ? BoardColumn.waiting : BoardColumn.inProgress;
+      final pages = _pages ??= PageController(initialPage: tab.index);
+      final k = Tokens.of(context);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.filters != null) widget.filters!,
+        TabStrip<BoardColumn>(
+          values: BoardColumn.values,
+          labels: [for (final c in BoardColumn.values) '${c.short} ${counts[c]}'],
+          leading: [
+            for (final c in BoardColumn.values)
+              c == BoardColumn.waiting && cols[c]!.any(forYou) ? const StatusShape(Status.needsYou, size: 14, semantics: false) : null,
+          ],
+          selected: tab,
+          onChanged: (c) {
+            setState(() => _tab = c);
+            pages.animateToPage(c.index, duration: motionOf(context), curve: kEaseOut);
+          },
+          semanticLabel: 'Board columns',
+        ),
+        Expanded(
+          child: ColoredBox(
+            color: k.ground,
+            child: PageView(
+              controller: pages,
+              onPageChanged: (i) => setState(() => _tab = BoardColumn.values[i]),
+              children: [for (final c in BoardColumn.values) column(c, phone: true)],
+            ),
+          ),
+        ),
+      ]);
+    });
+  }
+
+  /// An empty column's line; on the phone a second line says where the work is.
+  List<Widget> _emptyLines(BuildContext context, BoardColumn c, Map<BoardColumn, int> counts, {required bool phone}) {
+    final k = Tokens.of(context);
+    if (!phone) return [Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(c.empty, style: TextStyle(fontSize: kText, color: k.muted)))];
+    final where = switch (c) {
+      BoardColumn.todo => 'Tasks show here when someone adds one.',
+      BoardColumn.inProgress => 'Tasks move here when an agent picks one up. ${counts[BoardColumn.todo]} ${_are(counts[BoardColumn.todo]!)} in To do.',
+      BoardColumn.waiting => 'Tasks move here when they wait on someone. ${counts[BoardColumn.inProgress]} ${_are(counts[BoardColumn.inProgress]!)} in progress.',
+      BoardColumn.done => 'Tasks move here when they finish.',
+    };
+    return [
+      Text(c.empty, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text(where, style: TextStyle(fontSize: kText, color: k.muted)),
+    ];
+  }
+
+  static String _are(int n) => n == 1 ? 'is' : 'are';
+
+  Widget _swipeHint(BuildContext context, BoardColumn c) {
+    const cs = BoardColumn.values;
+    final next = c.index + 1 < cs.length ? cs[c.index + 1].short : null;
+    final back = c.index > 0 ? cs[c.index - 1].short : null;
+    final text = next != null && back != null
+        ? 'Swipe for $next, or back for $back'
+        : next != null
+            ? 'Swipe for $next'
+            : 'Swipe back for $back';
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
+    );
+  }
+}
+
+/// A card that just moved: it fades and slides in (200 ms); with Reduce Motion it just appears.
+class _Moving extends StatelessWidget {
+  const _Moving({super.key, required this.moved, required this.child});
+  final bool moved;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!moved || MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: kMotion,
+      curve: kEaseOut,
+      builder: (_, t, c) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, (1 - t) * -12), child: c)),
+      child: child,
+    );
+  }
+}
+
+/// One card: the summary, who sent it to whom, its state line with the age (or Answer) at the right, and its chips.
+class QueueCard extends StatelessWidget {
+  const QueueCard({super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false});
+  final QueueItem q;
+  final StateLine line;
+  final BoardColumn column;
+  final VoidCallback onTap, onAnswer;
+  final bool lit;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final you = forYou(q);
+    final mark = _mark(context, q);
+    final mission = missionChip(q);
+    final urgent = q.priority == 'urgent' || q.priority == 'critical';
+    final lineColor = switch (line.tone) { LineTone.wait => k.wait, LineTone.bad => k.removed, LineTone.plain => k.muted };
+    return Semantics(
+      button: true,
+      label: [q.summary, column.label, line.text, if (line.age.isNotEmpty) line.age].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
+      child: Material(
+        color: lit ? k.selected : k.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : k.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Text(q.summary.isEmpty ? q.id : q.summary,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.35)),
+                ),
+                if (mark != null) ...[const SizedBox(width: 8), Padding(padding: const EdgeInsets.only(top: 2), child: mark)],
+              ]),
+              const SizedBox(height: 4),
+              Text(fromTo(q), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
+              const SizedBox(height: 4),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(line.text, style: TextStyle(fontSize: kSmall, color: lineColor, fontWeight: you ? FontWeight.w500 : null))),
+                if (you)
+                  InkWell(
+                    onTap: onAnswer,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text('Answer', style: TextStyle(fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w500)),
+                    ),
+                  )
+                else if (line.age.isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(left: 8), child: Text(line.age, style: TextStyle(fontSize: kSmall, color: k.muted))),
+              ]),
+              if (urgent || mission != null) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 4, runSpacing: 4, children: [
+                  if (urgent) BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : null),
+                  if (mission != null) Tooltip(message: mission.full, child: BoardTag(mission.short)),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small outlined chip: priority, mission, a column's name in the dialog.
+class BoardTag extends StatelessWidget {
+  const BoardTag(this.text, {super.key, this.color});
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Container(
+      height: isDesktop ? 20 : 24,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(border: Border.all(color: color ?? k.border), borderRadius: BorderRadius.circular(12)),
+      // Hugs its text: centred up and down only, so a Wrap's width never stretches the chip.
+      child: Center(widthFactor: 1, child: Text(text, style: TextStyle(fontSize: kSmall, color: color ?? k.muted))),
+    );
+  }
+}
+
+/// The filter buttons: "Everyone ▾" / an agent, and "All missions ▾" / a mission or slice.
+class BoardFilter extends StatelessWidget {
+  const BoardFilter({super.key, required this.label, required this.title, required this.choices, required this.onPick});
+  final String label, title;
+
+  /// (shown, value); a null value is "everyone" or "all".
+  final List<(String, String?)> choices;
+  final ValueChanged<String?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: OutlinedButton(
+        onPressed: () => showActionRows(context, title, (
+          items: [for (final (shown, value) in choices) (Icons.filter_list, shown, null, () => onPick(value))],
+          danger: const [],
+        )),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          backgroundColor: k.control,
+          foregroundColor: k.ink,
+          side: BorderSide(color: k.border),
+          textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w400),
+        ).merge(compactAction),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Text(label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 16)]),
+      ),
+    );
+  }
+}
+
+/// A card opened: a dialog over the board on the Mac (Esc closes it), the sheet on the phone. [live] is the board's rows as
+/// they refresh, so the dialog's state chip follows a card that moves while it is open.
+Future<void> showQueueCard(
+  BuildContext context, {
+  required String id,
+  required ValueListenable<List<QueueItem>> live,
+  required Widget Function(QueueItem) actions,
+  required void Function(QueueItem) onAnswer,
+}) {
+  // Read here, where the board is: a dialog's own context may be above the app's scope.
+  final api = AppScope.clientOf(context);
+  Widget body(ScrollController? scroll) => ValueListenableBuilder<List<QueueItem>>(
+        valueListenable: live,
+        builder: (context, items, _) {
+          final q = items.where((i) => i.id == id).firstOrNull;
+          if (q == null) return const SizedBox.shrink();
+          return QueueCardDetail(
+            key: ValueKey(id),
+            q: q,
+            byId: {for (final i in items) i.id: i},
+            controller: scroll,
+            api: api,
+            actions: actions(q),
+            onAnswer: () => onAnswer(q),
+            onShow: (other) {
+              Navigator.of(context).pop();
+              showQueueCard(context, id: other.id, live: live, actions: actions, onAnswer: onAnswer);
+            },
+          );
+        },
+      );
+  if (isDesktop) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Tokens.of(context).border)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 600, maxHeight: MediaQuery.sizeOf(context).height - 140),
+          child: body(null),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => SafeArea(
+      top: false,
+      child: DraggableScrollableSheet(expand: false, initialChildSize: 0.75, maxChildSize: 0.95, builder: (_, scroll) => body(scroll)),
+    ),
+  );
+}
+
+/// What the dialog and the sheet show: the title and chips, Owner / From / Waiting on / Wakes / Asked you, the message, the
+/// history (read when it opens), and the actions.
+class QueueCardDetail extends StatefulWidget {
+  const QueueCardDetail({
+    super.key,
+    required this.q,
+    required this.byId,
+    required this.actions,
+    required this.onAnswer,
+    required this.onShow,
+    this.controller,
+    this.now,
+    this.api,
+  });
+  final QueueItem q;
+  final Map<String, QueueItem> byId;
+
+  /// The daemon client, when the opener has it; else the scope's.
+  final OpenRigClient? api;
+  final Widget actions;
+  final VoidCallback onAnswer;
+  final void Function(QueueItem) onShow;
+  final ScrollController? controller;
+  final DateTime? now;
+
+  @override
+  State<QueueCardDetail> createState() => _QueueCardDetailState();
+}
+
+class _QueueCardDetailState extends State<QueueCardDetail> {
+  List<QueueTransition>? _history;
+  String? _error;
+  String? _readFor;
+
+  void _read() {
+    final q = widget.q;
+    // Read again when the row changes (a card that moves while open gets its new step).
+    final mark = '${q.id}/${q.state}/${q.updated}';
+    if (_readFor == mark) return;
+    _readFor = mark;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final api = widget.api ?? AppScope.clientOf(context);
+      if (api == null) return;
+      try {
+        final h = await api.queueTransitions(q.id);
+        if (mounted) setState(() => _history = h);
+      } catch (e) {
+        if (mounted) setState(() => _error = e.toString());
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _read();
+    final k = Tokens.of(context);
+    final q = widget.q;
+    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final column = boardColumn(q, now);
+    final owner = _who(q.destinationSession);
+    final blocker = q.state == 'blocked' && q.blockedOn != null ? widget.byId[q.blockedOn] : null;
+    String hm(DateTime t) => '${t.toLocal().hour.toString().padLeft(2, '0')}:${t.toLocal().minute.toString().padLeft(2, '0')}';
+    Widget row(String label, String value, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(value, style: TextStyle(fontSize: kText, color: k.muted)),
+              ]),
+            ),
+            if (trailing != null) trailing,
+          ]),
+        );
+    final firstAsk = q.humanQuestions.whereType<Map>().firstOrNull;
+    final rows = [
+      row('Owner', OpenRigClient.isPerson(q.destinationSession)
+          ? 'you'
+          : q.state == 'pending'
+              ? '$owner, not picked up yet'
+              : q.claimedAt != null && _open(q.state)
+                  ? '$owner, since ${hm(q.claimedAt!)}'
+                  : owner),
+      row('From', '${_who(q.sourceSession)}${q.created != null ? ', ${span(q.created, now)} ago' : ''}'),
+      if (q.state == 'blocked' && q.blockedOn != null)
+        blocker != null
+            ? row('Waiting on', '${blocker.summary} (${fromTo(blocker).split(' to ').last}, ${blocker.state.replaceAll('-', ' ')})',
+                trailing: TextButton(onPressed: () => widget.onShow(blocker), style: compactAction, child: const Text('Show')))
+            : row('Waiting on', OpenRigClient.isPerson(q.blockedOn) ? 'your answer' : q.blockedOn!.contains(':') ? '${_gate(q.blockedOn!).substring(3)} (${q.blockedOn})' : q.blockedOn!),
+      if (_open(q.state) && q.wakeAt != null && q.wakeAt!.isAfter(now))
+        row('Wakes', '${_who(q.wakeOwner)} in ${span(now, q.wakeAt!)}, at ${hm(q.wakeAt!)}'),
+      if (forYou(q))
+        row('Asked you', firstAsk != null ? '${firstAsk['question'] ?? q.summary}' : q.summary,
+            trailing: TextButton(onPressed: widget.onAnswer, style: compactAction, child: const Text('Answer'))),
+    ];
+    return ListView(
+      controller: widget.controller,
+      shrinkWrap: widget.controller == null,
+      padding: const EdgeInsets.all(20),
+      children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(q.summary.isEmpty ? q.id : q.summary, style: TextStyle(fontSize: isDesktop ? 18 : 22, fontWeight: FontWeight.w600))),
+          if (isDesktop)
+            IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 16), onPressed: () => Navigator.of(context).maybePop()),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          if (column != null) BoardTag(forYou(q) ? 'Waiting for you' : column.label),
+          if (q.tag('mission') case final m?) BoardTag(m),
+          if (q.tag('slice') case final s? when s != q.tag('mission')) BoardTag(s),
+          BoardTag(switch (q.priority) { 'urgent' => 'Urgent', 'critical' => 'Critical', _ => 'Routine' },
+              color: q.priority == 'critical' ? k.removed : null),
+        ]),
+        const SizedBox(height: 12),
+        BorderedList(children: rows),
+        const SizedBox(height: 16),
+        Text('Message', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          // At most 80 characters a line: the mono face's advance is 0.6 em.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 80 * kText * 0.6),
+            child: SelectableText(q.body.isNotEmpty ? q.body : q.summary, style: TextStyle(fontSize: kText, color: k.muted, height: 1.45)),
+          ),
+        ),
+        if (q.tags.where((t) => !t.startsWith('mission:') && !t.startsWith('slice:')).toList() case final other when other.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final t in other) BoardTag(t)]),
+        ],
+        const SizedBox(height: 16),
+        Text('History', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        if (_error != null) ErrorBanner(_error!, color: k.removed),
+        if (_history == null && _error == null) const LinearProgressIndicator(),
+        if (_history case final h? when h.isNotEmpty)
+          BorderedList(children: [
+            for (final t in h.reversed) row(historyWhat(t, q), '${_who(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
+          ]),
+        const SizedBox(height: 16),
+        widget.actions,
+      ],
+    );
+  }
+}
+
+/// A history step in words: "Created for reviewer", "Picked up", "Waiting", "Done", with the step's own note when it says more.
+String historyWhat(QueueTransition t, QueueItem q) {
+  final note = t.note;
+  final base = switch (t.state) {
+    'pending' when note == 'created' => 'Created for ${OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession)}',
+    'pending' => 'Back to To do',
+    'in-progress' => 'Picked up',
+    'blocked' => 'Waiting',
+    'done' => 'Done',
+    'failed' => 'Failed',
+    'canceled' => 'Canceled',
+    'denied' => 'Denied',
+    'handed-off' => 'Handed off',
+    final s => s,
+  };
+  return note == null || note == 'created' || note == 'claimed' ? base : '$base: $note';
+}

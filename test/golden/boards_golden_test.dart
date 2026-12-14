@@ -544,11 +544,8 @@ void main() {
       _withBoardTasks();
       return WorkScreen(rig: rigFromFixture('r-conveyor'));
     }, after: (t) async {
-      // Alone, the Work screen has no feed read yet (the rig page reads it): read it, then show Waiting, as a phone that had it does.
+      // The board waits for the feed's first read (whose asks are yours), then opens on Waiting by itself.
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
-      for (var i = 0; i < find.textContaining('Waiting ').evaluate().length; i++) {
-        await t.tap(find.textContaining('Waiting ').at(i), warnIfMissed: false);
-      }
       await t.pumpAndSettle();
     });
     _board('2d_rig_board_empty', '2d · Rig › Work, an empty column', () => WorkScreen(rig: rigFromFixture('r-conveyor')), after: (t) async {

@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_pty/flutter_pty.dart';
 
 import '../api/openrig_client.dart';
-import '../data/prompt_screen.dart' show dialogRegion, dialogShows, fileDialogHidden, noDialogScript, promptAwk, promptCheckScript, realDialogGrep, ShownPrompt;
+import '../data/prompt_screen.dart' show dialogRegion, dialogShows, fileDialogHidden, fileLines, noDialogScript, overwriteNeedsFile, promptAwk, promptCheckScript, realDialogGrep, ShownPrompt, ShownWrite;
 export '../data/prompt_screen.dart' show ShownPrompt, ShownQuestion;
 import '../data/projects.dart';
 import '../models.dart';
@@ -260,9 +260,54 @@ Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, ShownPrompt?
   if (fileDialogHidden(region, shown)) {
     throw OpenRigException('Part of this change is hidden on ${seat.logicalId}\'s screen: answer it in the terminal. Nothing was typed.');
   }
-  if (!dialogShows(region, shown, cwd: seat.cwd)) throw _noMatch(seat, what);
-  await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, region: region), what: what);
+  // An overwrite that shows only its hunks is matched against the file as it is now, and the keys go only if the file is
+  // still that file.
+  String? fileCheck;
+  List<String>? file;
+  if (shown is ShownWrite && overwriteNeedsFile(region, shown)) {
+    final (lines, hash) = await _readFile(host, seat, shown.path);
+    file = lines;
+    fileCheck = '{ [ "\$(${_hashOf(shQuote(shown.path))})" = $hash ] || { echo POCKETRIG_OTHER_PROMPT; false; }; }';
+  }
+  if (!dialogShows(region, shown, cwd: seat.cwd, file: file)) throw _noMatch(seat, what);
+  await pressSeatKeys(host, seat, steps,
+      check: (t) => [promptCheckScript(t, permission: !question, region: region), if (fileCheck != null) fileCheck].join(' && '), what: what);
 }
+
+/// Shell printing the SHA-256 of the file at [quoted] (a shell word), hex, or nothing when it can't: shasum on macOS,
+/// sha256sum where only coreutils has it.
+String _hashOf(String quoted) => '( shasum -a 256 || sha256sum ) < $quoted 2>/dev/null | cut -c1-64';
+
+/// The largest file [answerPrompt] reads to check an overwrite.
+const _maxFileBytes = 1048576;
+
+/// The file at [path] on [host], as it is now, as lines ([fileLines]) and its SHA-256 (hex): an overwrite's dialog is checked
+/// against it. The path goes in as one quoted shell word; the content comes back as base64.
+Future<(List<String>, String)> _readFile(Host host, Seat seat, String path) async {
+  final f = shQuote(path);
+  final out = await SshExec.use(host, (ssh) => ssh.runLogin('[ -f $f ] && [ -r $f ] && [ \$((\$(wc -c < $f))) -le $_maxFileBytes ] && '
+      'h=\$(${_hashOf(f)}) && [ \${#h} -eq 64 ] && echo $_fileMark && echo "\$h" && base64 < $f'));
+  final name = path.split('/').last;
+  final unread = OpenRigException('Couldn\'t read $name on ${host.name} to check this change: answer it in ${seat.logicalId}\'s '
+      'terminal. Nothing was typed.');
+  final at = out.indexOf('$_fileMark\n');
+  if (at < 0) throw unread;
+  final rest = out.substring(at + _fileMark.length + 1);
+  final nl = rest.indexOf('\n');
+  final hash = nl < 0 ? '' : rest.substring(0, nl).trim();
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) throw unread;
+  final List<String>? lines;
+  try {
+    lines = fileLines(utf8.decode(base64.decode(rest.substring(nl + 1).replaceAll(RegExp(r'\s'), ''))));
+  } on FormatException {
+    throw unread;
+  }
+  if (lines == null) throw unread;
+  return (lines, hash);
+}
+
+/// Opens [_readFile]'s result: everything a login shell printed before it is not the file's.
+const _fileMark = 'POCKETRIG_FILE_5f3a';
 
 /// Opens the result of [answerPrompt]'s look at the pane: everything a login shell printed before it is not the pane's.
 const _lookMark = 'POCKETRIG_LOOK_5f3a';

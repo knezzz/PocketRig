@@ -228,7 +228,7 @@ String _unbox(String l) {
 /// Whether [region] ([dialogRegion]) is the dialog [shown] is for, matched whole: the tool's own header, then the whole
 /// command, path, address or MCP tool and arguments, joined back over the lines the pane wrapped them onto. A relative path
 /// is the session's [cwd] plus it; without a [cwd] only an absolute one matches. Anything unexpected is no match.
-bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
+bool dialogShows(String region, ShownPrompt shown, {String? cwd, List<String>? file}) {
   final lines = region.split('\n');
   final h = lines.indexWhere((l) => l.trim().isNotEmpty);
   if (h < 0) return false;
@@ -245,7 +245,7 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
       final b = block();
       return header == 'Bash command' && b != null && b.join() == command.replaceAll('\n', '');
     case ShownEdit(:final path) || ShownWrite(:final path):
-      return _fileShows(lines, h, header, shown, path, cwd);
+      return _fileShows(lines, h, header, shown, path, cwd, file);
     case ShownRead(:final path):
       final b = block();
       return header == 'Read file' && b != null && b.join() == 'Read($path)';
@@ -307,7 +307,7 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
 /// an Edit's is "Edit file"; a Write's "Create file" (a new file) or "Overwrite file" (a diff against the old one). The path
 /// under the header is matched as shown: absolute, or relative to the session's folder [cwd]. A dialog Claude Code scrolled
 /// ([fileDialogHidden]) never gets here.
-bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, String path, String? cwd) {
+bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, String path, String? cwd, List<String>? file) {
   final a = lines.indexWhere(_dashRule.hasMatch, h + 1);
   final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
   if (b < 0) return false;
@@ -318,7 +318,7 @@ bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, Str
   switch (shown) {
     case ShownEdit(:final oldText, :final newText, :final all) when header == 'Edit file':
       final d = _diffRows(rows, signs: true);
-      if (d == null || !d.any((r) => r.$2 != ' ')) return false;
+      if (d == null || !d.any((r) => r.$2 != ' ') || d.any((r) => r.$2 == '…')) return false;
       final o = [for (final r in d) if (r.$2 != '+') r.$3].join('\n');
       final n = [for (final r in d) if (r.$2 != '-') r.$3].join('\n');
       if (oldText.isEmpty) return false;
@@ -334,12 +334,14 @@ bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, Str
       // Every line, in order, from the first: no more and no fewer.
       return d != null && d.length == want.length && [for (var i = 0; i < d.length; i++) d[i].$1 == i + 1 && d[i].$3 == want[i]].every((ok) => ok);
     case ShownWrite(:final content) when header == 'Overwrite file':
-      // A diff against the old file: its new side (added and kept rows) must be the card's content, lines 1..N, all shown.
+      // A diff against the old file. When it shows every line, its new side (added and kept rows) must be the card's content,
+      // lines 1..N; when it shows only its hunks, they must be exactly the change from the [file] as it is now to the content.
       final d = _diffRows(rows, signs: true);
       final want = linesOf(content);
       if (d == null || !d.any((r) => r.$2 != ' ')) return false;
+      if (!_wholeNewSide(d)) return file != null && _overwriteMatches(d, file, want);
       final kept = [for (final r in d) if (r.$2 != '-') r.$3];
-      return _wholeNewSide(d) && kept.length == want.length && [for (var i = 0; i < kept.length; i++) kept[i] == want[i]].every((ok) => ok);
+      return kept.length == want.length && [for (var i = 0; i < kept.length; i++) kept[i] == want[i]].every((ok) => ok);
     default:
       return false;
   }
@@ -358,11 +360,13 @@ String _resolve(String cwd, String rel) {
   return '/${out.join('/')}';
 }
 
-/// Whether [region] is a file dialog that doesn't show all of its change: Claude Code scrolled it ("↑ 53 more lines"), or it
-/// is an overwrite whose diff shows only the file's changed part (its kept lines don't run from line 1 to the end).
-bool fileDialogHidden(String region, ShownPrompt shown) {
-  if (shown is! ShownEdit && shown is! ShownWrite) return false;
-  if (RegExp(r'^\s*↑ \d+ more line', multiLine: true).hasMatch(region)) return true;
+/// Whether [region] is a file dialog Claude Code scrolled ("↑ 53 more lines"): part of the change is off the pane.
+bool fileDialogHidden(String region, ShownPrompt shown) =>
+    (shown is ShownEdit || shown is ShownWrite) && RegExp(r'^\s*↑ \d+ more line', multiLine: true).hasMatch(region);
+
+/// Whether [region] is an overwrite whose diff shows only its changed part (its kept lines don't run from line 1 to the end):
+/// matching it needs the file as it is now ([dialogShows]'s `file`).
+bool overwriteNeedsFile(String region, ShownPrompt shown) {
   final lines = region.split('\n');
   final h = lines.indexWhere((l) => l.trim().isNotEmpty);
   if (shown is! ShownWrite || h < 0 || lines[h].trim() != 'Overwrite file') return false;
@@ -370,6 +374,59 @@ bool fileDialogHidden(String region, ShownPrompt shown) {
   final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
   final d = b < 0 ? null : _diffRows(lines.sublist(a + 1, b), signs: true);
   return d != null && !_wholeNewSide(d);
+}
+
+/// A file's text as its lines, the way [_fileShows] compares them (one final newline ends the last line); null for text that
+/// isn't plain lines (a carriage return), which is never matched.
+List<String>? fileLines(String text) =>
+    text.contains('\r') ? null : (text.endsWith('\n') ? text.substring(0, text.length - 1) : text).split('\n');
+
+/// Whether an overwrite's diff rows [d] (hunks split by `…` rows) are exactly the change from [old] (the file now) to [want]
+/// (the card's content). Claude Code numbers a removed row by its old line and a kept or added row by its new line. Every row
+/// must be that line of both sides, and every stretch no hunk shows must be the same lines in both: then [want] is [old]
+/// with the dialog's hunks applied, and nothing else.
+bool _overwriteMatches(List<(int?, String, String)> d, List<String> old, List<String> want) {
+  if (!d.any((r) => r.$2 == '-' || r.$2 == '+')) return false;
+  final hunks = <List<(int?, String, String)>>[[]];
+  for (final r in d) {
+    if (r.$2 == '…') {
+      hunks.add([]);
+    } else {
+      hunks.last.add(r);
+    }
+  }
+  // The same lines in both, [count] of them, from old line [o] and new line [n] (1-based).
+  bool same(int o, int n, int count) {
+    if (count < 0 || o - 1 + count > old.length || n - 1 + count > want.length) return false;
+    for (var i = 0; i < count; i++) {
+      if (old[o - 1 + i] != want[n - 1 + i]) return false;
+    }
+    return true;
+  }
+
+  var o = 1, n = 1; // the next line of each side no row has covered yet
+  for (final hunk in hunks) {
+    if (hunk.isEmpty || hunk.first.$1 == null) return false;
+    // The stretch before the hunk is unchanged, so it is as long on both sides.
+    final gap = hunk.first.$2 == '-' ? hunk.first.$1! - o : hunk.first.$1! - n;
+    if (!same(o, n, gap)) return false;
+    o += gap;
+    n += gap;
+    for (final (number, sign, text) in hunk) {
+      switch (sign) {
+        case ' ' when number == n && o <= old.length && n <= want.length && old[o - 1] == text && want[n - 1] == text:
+          o++;
+          n++;
+        case '-' when number == o && o <= old.length && old[o - 1] == text:
+          o++;
+        case '+' when number == n && n <= want.length && want[n - 1] == text:
+          n++;
+        default:
+          return false;
+      }
+    }
+  }
+  return old.length - (o - 1) == want.length - (n - 1) && same(o, n, old.length - (o - 1));
 }
 
 /// Whether a diff's rows show the whole new file: its kept and added rows run 1..N with no gap, and fewer than the 3 kept
@@ -395,13 +452,19 @@ List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs}
       continue;
     }
     if (ended) return null;
+    // A diff's hunks are split by a row of `...`.
+    if (signs && row.trim() == '...' && out.isNotEmpty && out.last.$2 != '…') {
+      out.add((null, '…', ''));
+      col = null;
+      continue;
+    }
     final m = numbered.firstMatch(row);
     if (m != null) {
       col = m[1]!.length + m[2]!.length + 1;
       out.add(signs ? (int.parse(m[2]!), m[3] ?? ' ', m[4] ?? '') : (int.parse(m[2]!), '', m[3] ?? ''));
       continue;
     }
-    if (col == null || row.length <= col || row.substring(0, col).trim().isNotEmpty) return null;
+    if (col == null || out.last.$1 == null || row.length <= col || row.substring(0, col).trim().isNotEmpty) return null;
     if (signs) {
       if (row[col] != out.last.$2 && !(row[col] == ' ' && out.last.$2 == ' ')) return null;
       out[out.length - 1] = (out.last.$1, out.last.$2, out.last.$3 + row.substring(col + 1));

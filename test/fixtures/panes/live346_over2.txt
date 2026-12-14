@@ -1,0 +1,60 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Fable 5.2 with xhigh effort · Claude Max
+ ▝▝   ▝▝   /Users/me/work/proj
+
+
+❯ Read forty.txt, then use the Write tool to overwrite it with the same 40 lines except: line 5 becomes "five", two new
+  lines "new A" and "new B" are inserted after line 6, and line 30 is deleted. Nothing else.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Bash(tail -c 12 /Users/me/work/proj/forty.txt | xxd; wc -l
+      /Users/me/work/proj/fort…)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Do not run any commands. Only one Write call on forty.txt now: the same 40 lines (each ending in a newline) except
+  line 5 is "five", "new A" and "new B" inserted after line 6, and line 30 removed.
+
+⏺ Write(forty.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Overwrite file
+ forty.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+   2  line 2
+   3  line 3
+   4  line 4
+   5 -line 5
+   5 +five
+   6  line 6
+   7 +new A
+   8 +new B
+   9  line 7
+  10  line 8
+  11  line 9
+ ...
+  29  line 27
+  30  line 28
+  31  line 29
+  30 -line 30
+  32  line 31
+  33  line 32
+  34  line 33
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to overwrite forty.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+
+
+
+
+
+
+
+
+

@@ -348,7 +348,8 @@ void main() {
 
     /// Runs [answer] with [screen] on the pane ([later] from the second look on): what the host printed, the keys tmux got,
     /// and the error, if any.
-    Future<(String, String, Object?)> run(String screen, Future<void> Function() answer, {String? later, bool noisy = false}) async {
+    Future<(String, String, Object?)> run(String screen, Future<void> Function() answer,
+        {String? later, bool noisy = false, void Function(String cmd)? onCmd}) async {
       for (final f in [keys, File('${keys.path}.read')]) {
         if (f.existsSync()) f.deleteSync();
       }
@@ -356,6 +357,7 @@ void main() {
       final f2 = File('${dir.path}/screen2.txt')..writeAsStringSync(later ?? '');
       var out = '';
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            onCmd?.call(cmd);
             final r = await Process.run('/bin/sh', ['-c', cmd], includeParentEnvironment: false, environment: {
               'PATH': '${dir.path}:/usr/bin:/bin',
               'SHELL': '${dir.path}/${noisy ? 'noisy' : 'shell'}',
@@ -526,7 +528,6 @@ void main() {
       for (final (screen, shown) in [
         ('live346_editbig', ShownEdit(bigTxt, bigOld, bigNew) as ShownPrompt),
         ('live346_writebig', ShownWrite(newTxt, '$newTxtContent\n')),
-        ('live346_overten', const ShownWrite('/Users/me/work/proj/ten.txt', 'a\nb\nc\nd\ne\nf\ng\nh\ni\nJ\n')),
         // r1: an empty first or last line, or a deletion, is no wildcard.
         ('live346_editbig', const ShownEdit(bigTxt, 'zzz\n', 'yyy\n')),
         ('live346_editbig', const ShownEdit(bigTxt, 'zzz', '')),
@@ -587,6 +588,87 @@ void main() {
       ]) {
         expect(await typed(pane(screen), ShownEdit(path, 'hello', 'goodbye')), '', reason: '$screen $path');
       }
+    });
+
+    group('an overwrite that shows only its hunks is checked against the file as it is now', () {
+      late Directory proj;
+      late Seat here;
+      final fortyOld = [for (var i = 1; i <= 40; i++) 'line $i'];
+      // What Claude Code wrote in live346_over2: line 5 "five", "new A" and "new B" after line 6, line 30 gone.
+      List<String> fortyNew() => [...fortyOld]..[4] = 'five'..insertAll(6, ['new A', 'new B'])..remove('line 30');
+      String text(List<String> lines) => '${lines.join('\n')}\n';
+      setUp(() {
+        proj = Directory('${dir.path}/proj')..createSync();
+        here = Seat(rigId: '', logicalId: 'dev', sessionName: 'dev', runtime: 'claude-code', tmuxPane: '%3', cwd: proj.path);
+        File('${proj.path}/forty.txt').writeAsStringSync(text(fortyOld));
+        File('${proj.path}/ten.txt').writeAsStringSync('a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n');
+      });
+      Future<(String, String, Object?)> write(String screen, String path, String content, {void Function(String cmd)? onCmd}) =>
+          run(screen, () => answerSeat(host, here, SeatAnswer.allowOnce, ShownWrite(path, content)), onCmd: onCmd);
+
+      test('the card\'s change, hunks and all, sends: two hunks with an insert and a delete, and one at the end', () async {
+        final (_, sent, err) = await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()));
+        expect((err, sent), (null, 'send-keys -t %3 1'));
+        final (_, sent2, err2) = await write(pane('live346_overten'), '${proj.path}/ten.txt', 'a\nb\nc\nd\ne\nf\ng\nh\ni\nJ\n');
+        expect((err2, sent2), (null, 'send-keys -t %3 1'));
+      });
+
+      test('a stale card refuses: its content differs where no hunk shows, or its hunk is somewhere else', () async {
+        for (final content in [
+          text(fortyNew()..[20] = 'line 20 changed'),
+          text(fortyNew()..add('line 41')),
+          text(fortyNew()..removeLast()),
+          text(fortyNew()..removeAt(0)),
+          text([...fortyOld]..[4] = 'five'..insertAll(7, ['new A', 'new B'])..remove('line 30')),
+          text([...fortyOld]..[4] = 'five'..insertAll(6, ['new A', 'new B'])),
+          text(fortyOld),
+        ]) {
+          final (_, sent, err) = await write(pane('live346_over2'), '${proj.path}/forty.txt', content);
+          expect((sent, '$err'.contains('doesn\'t match this card')), ('', true));
+        }
+      });
+
+      test('a file changed after the card refuses: where a hunk shows, where none does, a line more at the top', () async {
+        for (final now in [
+          [...fortyOld]..[4] = 'line five',
+          [...fortyOld]..[19] = 'line 20 changed',
+          ['line 0', ...fortyOld],
+          [...fortyOld]..removeLast(),
+        ]) {
+          File('${proj.path}/forty.txt').writeAsStringSync(text(now));
+          final (_, sent, _) = await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()));
+          expect(sent, '', reason: now.take(3).join(','));
+        }
+      });
+
+      test('the file changing between the app\'s check and the key: nothing typed', () async {
+        final f = File('${proj.path}/forty.txt');
+        final (out, sent, err) = await write(pane('live346_over2'), f.path, text(fortyNew()), onCmd: (cmd) {
+          if (cmd.contains('send-keys')) f.writeAsStringSync(text([...fortyOld]..[19] = 'line 20 changed'));
+        });
+        expect((sent, out.contains('POCKETRIG_OTHER_PROMPT'), '$err'.contains('doesn\'t match this card')), ('', true, true));
+      });
+
+      test('a file that can\'t be read refuses and says so; a scrolled overwrite refuses as hidden', () async {
+        File('${proj.path}/forty.txt').deleteSync();
+        final (_, sent, err) = await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()));
+        expect((sent, '$err'.contains('Couldn\'t read forty.txt')), ('', true));
+        File('${proj.path}/forty.txt').writeAsStringSync(text(fortyOld).replaceAll('\n', '\r\n'));
+        expect((await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()))).$2, '');
+        File('${proj.path}/forty.txt').writeAsStringSync(text(fortyOld));
+        final scrolled = pane('live346_over2').replaceFirst(' Do you want to overwrite forty.txt?', ' Do you want to overwrite forty.txt?\n ↑ 3 more lines');
+        final (_, none, e2) = await write(scrolled, '${proj.path}/forty.txt', text(fortyNew()));
+        expect((none, '$e2'.contains('Part of this change is hidden')), ('', true));
+      });
+
+      test('a path with quotes and \$( ) is one quoted word: read, matched and sent, and nothing in it runs', () async {
+        const name = 'it\'s \$(touch PWNED) `touch PWNED2`.txt';
+        File('${proj.path}/$name').writeAsStringSync(text(fortyOld));
+        final screen = pane('live346_over2').replaceAll('forty.txt', name);
+        final (_, sent, err) = await write(screen, '${proj.path}/$name', text(fortyNew()));
+        expect((err, sent), (null, 'send-keys -t %3 1'));
+        expect(proj.listSync().map((e) => e.path.split('/').last).where((n) => n.startsWith('PWNED')), isEmpty);
+      });
     });
 
     test('a login shell whose profile prints first (even a "permission" line) still reads the dialog', () async {

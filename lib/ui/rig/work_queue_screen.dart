@@ -133,8 +133,11 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   /// The host's feed, watched for its Needs you asks ([_yours]).
   HostFeed? _feed;
 
-  /// The asks this person can answer, as last read from [_feed]; null until the feed has loaded once.
+  /// The asks this person can answer, as last read from [_feed]; null while not known (loading, or the read failed).
   Set<String>? _yoursNow = const {};
+
+  /// The feed's read of the asks failed: the board says so, with Retry, and draws no ask as anyone's.
+  bool _asksFailed = false;
 
   @override
   void didChangeDependencies() {
@@ -145,13 +148,26 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       _feed?.removeListener(_onFeed);
       _feed = feed?..addListener(_onFeed);
       _yoursNow = _yours();
+      _asksFailed = _failed();
     }
   }
 
   void _onFeed() {
     final now = _yours();
     final was = _yoursNow;
-    if ((now == null) != (was == null) || (now != null && was != null && !setEquals(now, was))) setState(() => _yoursNow = now);
+    final failed = _failed();
+    if (failed != _asksFailed || (now == null) != (was == null) || (now != null && was != null && !setEquals(now, was))) {
+      setState(() {
+        _yoursNow = now;
+        _asksFailed = failed;
+      });
+    }
+  }
+
+  /// The feed's last read of the asks failed, or its first read failed outright (a hung read ends as a failure at the timeout).
+  bool _failed() {
+    final feed = _feed;
+    return feed != null && (feed.attentionFailed || (!feed.loaded && feed.error != null));
   }
 
   @override
@@ -254,14 +270,14 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     ]);
   }
 
-  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: _yoursNow ?? const {});
+  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: _yoursNow);
 
   /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them. Null
-  /// while the feed hasn't loaded once (a first read that failed counts as loaded: nothing of it is yours).
+  /// while not known: the feed hasn't loaded once, or its read of the asks failed ([_failed]).
   Set<String>? _yours() {
     final feed = _feed;
     if (feed == null) return const {};
-    if (!feed.loaded && feed.error == null) return null;
+    if (!feed.loaded || feed.attentionFailed) return null;
     return {
       for (final i in feed.needsYouItems)
         if (i.action?.requestId case final id?) id
@@ -320,7 +336,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
 
     Widget board(bool wide) {
       // An ask to a person is yours or someone else's: until the feed says which, the board waits, so no card's words change.
-      if (_items == null || (_yoursNow == null && _items!.any(personAsk))) {
+      if (_items == null || (_yoursNow == null && !_asksFailed && _items!.any(personAsk))) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBanner(_error!)),
           if (_error == null)
@@ -337,12 +353,18 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: ErrorBanner(_error!)),
+        // Said where the person sees it, so the asks turning theirs (or not) later follows something they saw.
+        if (_asksFailed && _items!.any(personAsk))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: ErrorBanner('Couldn\'t check which questions are yours.', margin: EdgeInsets.zero, action: 'Retry', onAction: () => _feed?.refresh()),
+          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: load,
             notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.vertical,
             child: QueueBoard(
-              yours: _yoursNow ?? const {},
+              yours: _yoursNow,
               items: all.where(_passes).toList(),
               onOpen: _openCard,
               onAnswer: _answer,

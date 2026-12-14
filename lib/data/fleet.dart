@@ -122,6 +122,9 @@ class HostFeed extends ChangeNotifier {
   /// [seat]'s running subagents, oldest first.
   List<Subagent> subagentsOf(Seat seat) => subagents[claudeSessionOf(seat)] ?? const [];
   List<AttentionItem> attention = const [];
+
+  /// The last read of [attention] failed: it is empty because it couldn't be read, not because nothing asks.
+  bool attentionFailed = false;
   String? error;
   bool loaded = false;
   DateTime? scannedAt;
@@ -369,7 +372,11 @@ class HostFeed extends ChangeNotifier {
     final client = api;
     bool current() => !_disposed && identical(client, api);
     try {
-      final asks = client.attention().catchError((_) => <AttentionItem>[]);
+      var asksFailed = false;
+      final asks = client.attention().catchError((_) {
+        asksFailed = true;
+        return <AttentionItem>[];
+      });
       final results = await Future.wait<Object?>([
         client.rigsWithSeats(known: {for (final r in rigs) r.rig.id: r.seats}, reuse: _fresh),
         asks,
@@ -395,6 +402,7 @@ class HostFeed extends ChangeNotifier {
       _applyLevels();
       _loadLevels(client, current);
       attention = results[1] as List<AttentionItem>;
+      attentionFailed = asksFailed;
       archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;

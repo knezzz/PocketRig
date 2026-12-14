@@ -39,13 +39,21 @@ String _who(String? session) => session?.split('@').first ?? 'someone';
 bool personAsk(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent != 'update';
 
 /// An ask this person can answer: its id is in their Needs you feed ([yours], as the Questions tab's openAsksOf reads it).
-/// Amber, with Answer. Any other ask to a person reads "Waiting for <person>".
-bool forYou(QueueItem q, Set<String> yours) => personAsk(q) && yours.contains(q.id);
+/// Amber, with Answer. Any other ask to a person reads "Waiting for <person>". [yours] null: not known (the feed's read of
+/// the asks failed), so no ask is drawn as anyone's.
+bool forYou(QueueItem q, Set<String>? yours) => personAsk(q) && (yours?.contains(q.id) ?? false);
 
 /// "You" in a card's words: an open row in [yours], or a closed row to a person's address.
 /// shortcut: a closed row to another person still reads "you" (no feed holds closed asks); name them once the rows say who.
-bool toYou(QueueItem q, Set<String> yours) =>
-    OpenRigClient.isPerson(q.destinationSession) && (yours.contains(q.id) || !_open(q.state));
+bool toYou(QueueItem q, Set<String>? yours) =>
+    OpenRigClient.isPerson(q.destinationSession) && ((yours?.contains(q.id) ?? false) || !_open(q.state));
+
+/// Who [q] is for, in words: "you", the seat or person, or "a person" for an ask while [yours] is not known.
+String _to(QueueItem q, Set<String>? yours) => toYou(q, yours)
+    ? 'you'
+    : yours == null && personAsk(q)
+        ? 'a person'
+        : _who(q.destinationSession);
 
 /// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
 BoardColumn? boardColumn(QueueItem q, DateTime now) {
@@ -93,9 +101,12 @@ String? chosenLabel(QueueItem q) {
 }
 
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
-StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String> yours = const {}]) {
+StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
   if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: LineTone.wait, age: '');
-  if (personAsk(q)) return (text: 'Waiting for ${_who(q.destinationSession)}', tone: LineTone.plain, age: span(q.created, now));
+  if (personAsk(q)) {
+    // Not known whose: a line that names no one, so it never has to change to "you".
+    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: LineTone.plain, age: span(q.created, now));
+  }
   switch (q.state) {
     case 'pending':
       return (text: 'Not picked up', tone: LineTone.plain, age: span(q.created, now));
@@ -153,8 +164,8 @@ Widget? _mark(BuildContext context, QueueItem q, bool you) {
 }
 
 /// Who the card is from and to: "lead to builder", "lead to you", or just the owner when the sender is the owner.
-String fromTo(QueueItem q, [Set<String> yours = const {}]) {
-  final to = toYou(q, yours) ? 'you' : _who(q.destinationSession);
+String fromTo(QueueItem q, [Set<String>? yours = const {}]) {
+  final to = _to(q, yours);
   if (q.sourceSession == null || q.sourceSession == q.destinationSession) return to;
   return '${_who(q.sourceSession)} to $to';
 }
@@ -179,8 +190,8 @@ class QueueBoard extends StatefulWidget {
 
   final List<QueueItem> items;
 
-  /// The ask ids in this person's Needs you feed: see [forYou].
-  final Set<String> yours;
+  /// The ask ids in this person's Needs you feed: see [forYou]. Null: not known.
+  final Set<String>? yours;
   final void Function(QueueItem) onOpen, onAnswer;
   final VoidCallback onOlder;
 
@@ -408,7 +419,7 @@ class _Moving extends StatelessWidget {
 class QueueCard extends StatelessWidget {
   const QueueCard(
       {super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false, this.yours = const {}});
-  final Set<String> yours;
+  final Set<String>? yours;
   final QueueItem q;
   final StateLine line;
   final BoardColumn column;
@@ -541,7 +552,7 @@ Future<void> showQueueCard(
   required ValueListenable<List<QueueItem>> live,
   required Widget Function(QueueItem) actions,
   required void Function(QueueItem) onAnswer,
-  Set<String> yours = const {},
+  Set<String>? yours = const {},
 }) {
   // Read here, where the board is: a dialog's own context may be above the app's scope.
   final api = AppScope.clientOf(context);
@@ -615,7 +626,7 @@ class QueueCardDetail extends StatefulWidget {
     this.yours = const {},
   });
   final QueueItem q;
-  final Set<String> yours;
+  final Set<String>? yours;
   final Map<String, QueueItem> byId;
 
   /// The daemon client, when the opener has it; else the scope's.
@@ -678,8 +689,8 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         );
     final firstAsk = q.humanQuestions.whereType<Map>().firstOrNull;
     final rows = [
-      row('Owner', toYou(q, widget.yours)
-          ? 'you'
+      row('Owner', toYou(q, widget.yours) || (widget.yours == null && personAsk(q))
+          ? _to(q, widget.yours)
           : q.state == 'pending'
               ? '$owner, not picked up yet'
               : q.claimedAt != null && _open(q.state)
@@ -756,10 +767,10 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
 }
 
 /// A history step in words: "Created for reviewer", "Picked up", "Waiting", "Done", with the step's own note when it says more.
-String historyWhat(QueueTransition t, QueueItem q, [Set<String> yours = const {}]) {
+String historyWhat(QueueTransition t, QueueItem q, [Set<String>? yours = const {}]) {
   final note = t.note;
   final base = switch (t.state) {
-    _ when note != null && note.startsWith('created') => 'Created for ${toYou(q, yours) ? 'you' : _who(q.destinationSession)}',
+    _ when note != null && note.startsWith('created') => 'Created for ${_to(q, yours)}',
     'pending' => 'Back to To do',
     'in-progress' => 'Picked up',
     'blocked' => 'Waiting',

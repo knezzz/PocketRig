@@ -14,7 +14,9 @@ import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('until the Needs you feed has loaded once, a board with an ask to a person waits: no card changes its words', (tester) async {
+  /// The Work screen at 1280 with one ask to a person (p1) that this person's feed carries. [attention] answers the daemon's
+  /// /api/attention: return null to pass it to the fake daemon; it may wait or throw.
+  Future<void> open(WidgetTester tester, Future<http.Response?> Function() attention) async {
     final store = await installFakes();
     queueAdded.add({'qitemId': 'p1', 'state': 'pending', 'summary': 'Ship 2.4 today?', 'sourceSession': 'lead@conveyor',
         'destinationSession': 'human@kernel', 'tsCreated': DateTime.now().toUtc().toIso8601String()});
@@ -24,12 +26,12 @@ void main() {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    // The feed's first read waits on the daemon's attention answer until [release]: the loading state.
-    final release = Completer<void>();
     final inner = OpenRigClient.factory;
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {
-          if (req.url.path == '/api/attention') await release.future;
+          if (req.url.path == '/api/attention') {
+            if (await attention() case final r?) return r;
+          }
           final copy = http.Request(req.method, req.url)
             ..headers.addAll(req.headers)
             ..bodyBytes = req.bodyBytes;
@@ -38,13 +40,37 @@ void main() {
         eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
     addTearDown(() => OpenRigClient.factory = inner);
     AppScope.resetClients();
+    // The feed as before its first read.
     fleet.feedFor(homelab)
       ..loaded = false
+      ..attentionFailed = false
       ..attention = const [];
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')), width: 1280, height: 900)));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  }
+
+  void neutral() {
+    expect(find.text('Couldn\'t check which questions are yours.'), findsOneWidget);
+    expect(find.text('Waiting for an answer'), findsOneWidget, reason: 'a line that names no one');
+    expect(find.textContaining('Waiting for you'), findsNothing);
+    expect(find.textContaining('Waiting for human'), findsNothing);
+    expect(find.text('lead to a person'), findsOneWidget);
+    expect(find.text('Answer'), findsNothing);
+  }
+
+  testWidgets('until the Needs you feed has loaded once, a board with an ask to a person waits: no card changes its words', (tester) async {
+    final release = Completer<void>();
+    await open(tester, () async {
+      await release.future;
+      return null;
+    });
     expect(fleet.feedFor(homelab).loaded, isFalse, reason: 'the feed has not been read: the loading state');
     expect(find.text('Loading tasks…'), findsOneWidget);
     expect(find.textContaining('Waiting for'), findsNothing, reason: 'neither "for human" nor "for you" yet');
@@ -56,8 +82,41 @@ void main() {
     expect(find.text('Loading tasks…'), findsNothing);
     expect(find.textContaining('Waiting for you'), findsOneWidget, reason: 'first shown already as yours');
     expect(find.text('Answer'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
+    await close(tester);
+  });
+
+  testWidgets('the first read of the asks fails: the ask names no one, the board says so with Retry, and Retry makes it yours', (tester) async {
+    var fail = true;
+    await open(tester, () async => fail ? http.Response('{"error":"boom"}', 500) : null);
+    expect(find.text('Loading tasks…'), findsNothing);
+    neutral();
+    // A later poll that fails again changes nothing.
+    await tester.pump(const Duration(seconds: 6));
+    neutral();
+    fail = false;
+    await tester.tap(find.text('Retry'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
+    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the first read of the asks hangs: Loading until the client gives up, then the neutral ask and the message', (tester) async {
+    final never = Completer<void>();
+    await open(tester, () async {
+      await never.future;
+      return null;
+    });
+    expect(find.text('Loading tasks…'), findsOneWidget);
+    expect(find.textContaining('Waiting for'), findsNothing);
+    await tester.pump(const Duration(seconds: 31)); // the client's 30 s timeout
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Loading tasks…'), findsNothing);
+    neutral();
+    await close(tester);
   });
 
   test('the board reads every open row and today\'s changes: an old open row behind 600 newer ones still lands in its column', () async {

@@ -411,6 +411,29 @@ void main() {
       }
     });
 
+    test('an MCP card names its server too: the same tool on another server, or no server shown, refuses', () async {
+      final beta = call('mcp__beta-two__lookup', {'word': 'cat'});
+      expect(await typed(pane('live346_mcplocal'), ShownPrompt.ofCall(beta)!), 'send-keys -t %3 1');
+      final fromLog = PermissionAsk(tool: 'beta-two - lookup', detail: 'beta-two - lookup(word: cat) (MCP)');
+      expect(await typed(pane('live346_mcplocal'), ShownPrompt.ofAsk(fromLog)!), 'send-keys -t %3 1');
+      for (final other in [
+        call('mcp__alpha__lookup', {'word': 'cat'}),
+        call('mcp__beta__lookup', {'word': 'cat'}),
+      ]) {
+        expect(await typed(pane('live346_mcplocal'), ShownPrompt.ofCall(other)!), '', reason: other.name);
+      }
+      final alphaLog = PermissionAsk(tool: 'alpha - lookup', detail: 'alpha - lookup(word: cat) (MCP)');
+      expect(await typed(pane('live346_mcplocal'), ShownPrompt.ofAsk(alphaLog)!), '');
+      // A claude.ai connector shows its display name: Context7 is claude_ai_Context7, not another connector.
+      for (final other in ['mcp__claude_ai_Other__resolve-library-id', 'mcp__claude_ai_Context__resolve-library-id']) {
+        expect(await typed(pane('live346_mcp'), ShownPrompt.ofCall(call(other, {'libraryName': 'React', 'query': 'hooks'}))!), '', reason: other);
+      }
+      // The title without its server.
+      final noServer = pane('live346_mcplocal').replaceFirst(' beta-two — Lookup Tool: (MCP)', ' Lookup Tool: (MCP)');
+      expect(noServer, contains('\n Lookup Tool: (MCP)'));
+      expect(await typed(noServer, ShownPrompt.ofCall(beta)!), '');
+    });
+
     test('r2\'s false matches all refuse: a longer command, a word in another dialog, a shared start, a nearby file', () async {
       final push = pane('live346_bash');
       // A stale "git push" card against the live "git push --force …" dialog.

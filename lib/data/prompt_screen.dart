@@ -81,7 +81,7 @@ sealed class ShownPrompt {
     if (c.name.startsWith('mcp__')) {
       final parts = c.name.split('__');
       if (parts.length < 3) return null;
-      return ShownMcp(parts.sublist(2).join('__'), mcpArgs(c.input));
+      return ShownMcp(parts[1], parts.sublist(2).join('__'), mcpArgs(c.input));
     }
     final path = s('file_path');
     // A file card names the change too: the same file with another change is another request.
@@ -108,7 +108,8 @@ sealed class ShownPrompt {
     final d = ask.rawDetail;
     // PermissionAsk.fromLog writes an MCP call as `server - tool(k: v, …) (MCP)`, its tool as `server - tool`.
     if (tool.contains(' - ') && d.startsWith('$tool(') && d.endsWith(') (MCP)')) {
-      return ShownMcp(tool.substring(tool.indexOf(' - ') + 3), d.substring(tool.length + 1, d.length - ') (MCP)'.length));
+      final dash = tool.indexOf(' - ');
+      return ShownMcp(tool.substring(0, dash), tool.substring(dash + 3), d.substring(tool.length + 1, d.length - ') (MCP)'.length));
     }
     return _of(tool, d);
   }
@@ -162,9 +163,11 @@ class ShownFetch extends ShownPrompt {
   final String url;
 }
 
-/// An MCP tool (its own name, without the server) and its arguments ([ShownPrompt.mcpArgs]).
+/// An MCP call: its server (as the call names it: `claude_ai_Context7`, `beta-two`), its tool's own name and its arguments
+/// ([ShownPrompt.mcpArgs]).
 class ShownMcp extends ShownPrompt {
-  const ShownMcp(this.tool, this.args);
+  const ShownMcp(this.server, this.tool, this.args);
+  final String server;
   final String tool;
   final String args;
 }
@@ -251,11 +254,16 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
       if (!header.startsWith('Fetch') || b == null || !b.startsWith('url: $url')) return false;
       final rest = b.substring('url: $url'.length);
       return rest.isEmpty || rest.startsWith('prompt:');
-    case ShownMcp(:final tool, :final args):
-      // "Context7 — Resolve-Library-Id Tool: (MCP)": the part after the dash names the tool.
+    case ShownMcp(:final server, :final tool, :final args):
+      // "beta-two — Lookup Tool: (MCP)": the server, then the tool. A local server shows its own name; a claude.ai connector
+      // its display name ("Context7" for claude_ai_Context7, a space for each _). No server shown, or another: no match.
       final title = h + 1 < lines.length ? lines[h + 1].trim() : '';
-      final dash = title.lastIndexOf(' — ');
-      if (header != 'Tool use' || !title.endsWith('(MCP)') || dash < 0) return false;
+      final dash = title.indexOf(' — ');
+      if (header != 'Tool use' || !title.endsWith('(MCP)') || dash <= 0 || title.lastIndexOf(' — ') != dash) return false;
+      final shownServer = title.substring(0, dash);
+      // shortcut: a local server and a claude.ai connector with the same shown name have the same title, so either card matches
+      // either; split them if the dialog ever shows which it is.
+      if (shownServer != server && 'claude_ai_${shownServer.replaceAll(' ', '_')}' != server) return false;
       String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
       final named = title.substring(dash + 3).replaceFirst(RegExp(r'\s*(Tool:)?\s*\(MCP\)$'), '');
       if (norm(named) != norm(tool)) return false;

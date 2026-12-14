@@ -15,6 +15,8 @@ extension _ChatMedia on _ChatPageState {
     // Some run before the log shows their call (or from a cached chat): never fewer than are running.
     final count = started.length < _subagents.length ? _subagents.length : started.length;
     if (files.isEmpty && prs.isEmpty && media.isEmpty && shells.isEmpty && count == 0) return null;
+    // The phone: the agent's Questions pill leads the row (with no other pills, the panels strip below has it).
+    final questions = questionsPillFor(context, _seat);
     final (add, del) = _ChatPageState._sum(files);
     final k = Tokens.of(context);
     final n = '$count ${count == 1 ? 'subagent' : 'subagents'}';
@@ -38,6 +40,7 @@ extension _ChatMedia on _ChatPageState {
             onTap: _showSubagents,
           );
     return SessionPills(pills: [
+      if (questions != null) questions,
       if (count > 0 && _subagents.isNotEmpty) subagentsPill,
       if (shells.isNotEmpty)
         SessionPill(

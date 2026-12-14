@@ -282,4 +282,15 @@ void main() {
     expect(find.byType(CoreAskCard), findsNothing, reason: 'it left, without waiting for the feed');
     expect(reads, greaterThan(0), reason: 'the history read again, so the answer appears there');
   });
+
+  testWidgets("an open ask to someone else: under 'Waiting for <person>', read-only with its question, never a blank tab",
+      (tester) async {
+    await mount(tester, open: false, rows: [_row('other-1', state: 'pending', to: 'human@kernel')]);
+    expect(find.text('Waiting for you'), findsNothing, reason: "it isn't in this person's Needs you");
+    expect(find.text('Waiting for human'), findsOneWidget);
+    expect(find.text('Which card for other-1?'), findsOneWidget);
+    expect(find.text('Only human can answer it.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Use the sandbox key'), findsNothing, reason: 'no answer buttons');
+    expect(find.text('· Use the sandbox key'), findsOneWidget, reason: 'its options listed');
+  });
 }

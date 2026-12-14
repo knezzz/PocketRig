@@ -19,7 +19,11 @@ class TabStrip<T> extends StatefulWidget {
     this.reorder,
     this.leading,
     this.spoken,
+    this.tabPadding = 14,
   });
+
+  /// Space each side of a tab's label: the Mac dock's 12 fits its four built-in tabs in its 320.
+  final double tabPadding;
 
   final List<T> values;
   final List<String> labels;
@@ -200,7 +204,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
           child: AnimatedContainer(
             duration: motionOf(context, kMotionFlip),
             curve: kEaseOut,
-            padding: EdgeInsets.only(left: flush ? 0 : 14, right: 14),
+            padding: EdgeInsets.only(left: flush ? 0 : widget.tabPadding, right: widget.tabPadding),
             alignment: Alignment.center,
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [

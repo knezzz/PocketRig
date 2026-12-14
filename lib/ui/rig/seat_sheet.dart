@@ -444,15 +444,21 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     final task = currentTaskFor(s, widget.queue);
     final last = s.lastActivityAt ?? d?.lastActivityAt;
     // Asking: the card above says what for; this says only the state.
-    final status = waiting
-        ? AgentJob.waitingLine(jobs, idleSubs)
-        : s.isAgent && !s.needsInput
-            ? seatLine(s)
-            : labelFor(s.state);
+    // Asks open to you: the state's word, then how many wait ("Idle · 1 question waiting for you"), in amber.
+    final host = AppScope.read(context).active;
+    final asks = host == null || s.needsInput ? 0 : openAsksOf(fleet.feedFor(host), s).length;
+    final status = asks > 0
+        ? '${labelFor(s.state)} · $asks ${asks == 1 ? 'question' : 'questions'} waiting for you'
+        : waiting
+            ? AgentJob.waitingLine(jobs, idleSubs)
+            : s.isAgent && !s.needsInput
+                ? seatLine(s)
+                : labelFor(s.state);
     final running = subs.where((a) => a.lastWrite == null || DateTime.now().difference(a.lastWrite!).inMinutes < 2);
     return [
       Section('Now', children: [
-        DetailRow('Status', Text(status, style: TextStyle(fontSize: kText, color: waiting ? k.shell : _statusColor(k, s)))),
+        DetailRow('Status',
+            Text(status, style: TextStyle(fontSize: kText, color: asks > 0 ? Status.needsYou.textColor(k) : waiting ? k.shell : _statusColor(k, s)))),
         if (AppScope.read(context).active case final host? when hasQuestions(s))
           ListenableBuilder(
             listenable: Listenable.merge([SeatAsks.of(host, s.sessionName!), fleet.feedFor(host)]),
@@ -462,8 +468,8 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               return DetailRow(
                 'Questions',
                 Row(children: [
+                  if (open > 0) ...[const StatusShape(Status.needsYou, size: 10), const SizedBox(width: 6)],
                   Expanded(child: Text(questionsLine(asked, open), style: TextStyle(fontSize: kText, color: k.ink))),
-                  if (open > 0) const StatusShape(Status.needsYou, size: 10),
                 ]),
                 onTap: asked + open == 0 ? null : () => openQuestions(context, s),
               );
@@ -655,8 +661,10 @@ class SeatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final s = seat;
+    final host = AppScope.read(context).active;
+    final feed = host == null ? null : fleet.feedFor(host);
     return Row(children: [
-      StatusShape(Status.of(s.state), size: 12),
+      StatusShape(seatStatusOf(s, feed), size: 12, label: asksSpoken(s, feed)),
       const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -73,6 +73,9 @@ class SeatAsks extends ChangeNotifier {
   /// Every ask, open or closed; null until the first read.
   int? total;
 
+  /// The open asks the queue holds, newest first: those this person's feed doesn't list wait on someone else.
+  List<AgentAsk> open = const [];
+
   /// The closed asks read so far, newest first, and how many there are in all.
   List<AgentAsk> closed = const [];
   int closedTotal = 0;
@@ -106,6 +109,7 @@ class SeatAsks extends ChangeNotifier {
       total = sent.length;
       closedTotal = sent.where((r) => const {'done', 'canceled', 'expired', 'handed-off'}.contains(r['state'])).length;
       closed = [for (final a in asks) if (a.status != AskState.open) a];
+      open = [for (final a in asks) if (a.status == AskState.open) a];
       error = null;
       lastRead = DateTime.now();
     } catch (e) {
@@ -217,6 +221,12 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       if (a.error != null) return [_offline(context, a)];
       return [Text('Loading questions…', style: muted)];
     }
+    // For you: what this person's feed lists (what the app can answer). The agent's other open asks wait on someone else.
+    final mine = {for (final i in open) i.requestId};
+    final others = <String, List<AgentAsk>>{};
+    for (final o in a.open) {
+      if (!mine.contains(o.id)) (others[o.askedOf] ??= []).add(o);
+    }
     if ((a.total ?? 0) == 0 && open.isEmpty) {
       return [
         Text("$who hasn't asked you anything yet", style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
@@ -228,8 +238,11 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     return [
       if (a.error != null) _offline(context, a),
       if (open.isNotEmpty) ...[
-        const SectionLabel('Waiting for you'),
-        const SizedBox(height: 8),
+        // The heading goes with the last card answered here; the cards stay mounted, so it can fold away.
+        if (open.any((i) => !_answered.contains(i.requestId))) ...[
+          const SectionLabel('Waiting for you'),
+          const SizedBox(height: 8),
+        ],
         // An answered card folds away (the Inbox's card animation), and the ask comes in at the top of the history.
         AnimatedCards(cards: [
           for (final i in open)
@@ -237,6 +250,30 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
               if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
                 ('open|${i.requestId}', _card(context, i, ask, app, me)),
         ]),
+      ],
+      for (final MapEntry(key: to, value: asks) in others.entries) ...[
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: SectionLabel('Waiting for ${to.split('@').first}')),
+        for (final o in asks)
+          Padding(
+            key: o.id == widget.focus ? _focusKey : ValueKey('other|${o.id}'),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: CoreAskCard(
+              ask: CoreAsk(
+                requestId: o.id,
+                asker: o.asker,
+                body: o.body.isNotEmpty ? o.body : o.summary,
+                revision: null,
+                episodeKey: null,
+                questions: o.questions,
+                answers: o.answers,
+                forms: const [],
+                askedPerson: o.askedOf,
+                // Read-only: someone else answers it. Also keeps its options listed.
+                unsupportedReason: 'Only ${to.split('@').first} can answer it.',
+              ),
+              answeringAs: me,
+            ),
+          ),
       ],
       if (a.closedTotal > 0) ...[
         Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: SectionLabel('Answered and closed, ${a.closedTotal}')),

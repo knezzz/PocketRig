@@ -94,7 +94,10 @@ class _CoreAskCardState extends State<CoreAskCard> {
     final saved = r != null && r.outcome == AnswerOutcome.pending && r.sent != null;
     final done = r != null && (r.outcome == AnswerOutcome.recorded || r.outcome == AnswerOutcome.alreadyAnswered) || !ask.answerable && ask.unsupportedReason == null && ask.next == null;
     // The permission card's buttons: the compact 32 with a mouse, 48 on touch, outlined, radius 4.
-    final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
+    // With a mouse, no padded tap target: it put 24 between rows of buttons against 8 within one.
+    final size = navMouse()
+        ? compactAction.copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap)
+        : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
     final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text, side: BorderSide(color: k.border)).merge(size);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text).merge(size);

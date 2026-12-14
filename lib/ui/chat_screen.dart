@@ -45,7 +45,7 @@ import 'common.dart';
 import 'send_guard.dart';
 import '../data/host_store.dart' show isDesktop;
 import 'agent_panels.dart' show AgentInfoButton, PanelPreviewHost;
-import 'agent_panels_sheet.dart' show PanelsStrip;
+import 'agent_panels_sheet.dart' show PanelsStrip, questionsPillFor;
 import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
 import 'tiles_screen.dart' show terminalInTile;
 import 'needs_you_banner.dart';

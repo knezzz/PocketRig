@@ -3,7 +3,7 @@ import 'dart:math' show max;
 import 'package:flutter/material.dart';
 
 import '../data/chat_cache.dart';
-import '../data/fleet.dart' show HostFeed;
+import '../data/fleet.dart' show HostFeed, fleet;
 import '../data/plugins.dart';
 import '../main.dart';
 import '../models.dart';
@@ -70,7 +70,10 @@ class _PanelsStripState extends State<PanelsStrip> {
         if (files + images + subs + shells + questions == 0) return const SizedBox.shrink();
         // The phone: the sheet. The Mac: the chip's tab in the dock (opened if closed; its narrow-window overlay when the window
         // hides it). The dock has no Subagents or Shells tab: Info lists them under "Running here".
-        void open([DockTab dock = DockTab.info]) => isDesktop ? openDockTab(dock) : showPanelsSheet(context, widget.seat, all, initial: dock);
+        // The phone's sheet opens on Files, as before, for every chip but Questions.
+        void open([DockTab dock = DockTab.info]) => isDesktop
+            ? openDockTab(dock)
+            : showPanelsSheet(context, widget.seat, all, initial: dock == DockTab.questions ? DockTab.questions : DockTab.files);
         final k = Tokens.of(context);
         // Running kinds are tinted like the chat's: mint subagents, cyan shells.
         SessionPill pill(int n, String one, String many, DockTab dock, {IconData? icon, Status? running, Color? color}) => SessionPill(
@@ -92,8 +95,7 @@ class _PanelsStripState extends State<PanelsStrip> {
               color: k.ground,
               padding: EdgeInsets.only(bottom: widget.gapBelow),
               child: SessionPills(pills: [
-            if (questions > 0)
-              pill(questions, 'question', 'questions', DockTab.questions, running: waiting > 0 ? Status.needsYou : null),
+            if (questions > 0) questionsPill(context, widget.seat, questions, waiting),
             if (files > 0) pill(files, 'file', 'files', DockTab.files),
             if (images > 0) pill(images, 'image', 'images & videos', DockTab.images, icon: Icons.photo_library_outlined),
             if (subs > 0) pill(subs, 'subagent', 'subagents', DockTab.info, running: Status.working, color: k.added),
@@ -224,4 +226,32 @@ void questionsOnOpen(Seat seat, String? focus) {
   } else {
     _questionsOnShow = seat.sessionName;
   }
+}
+
+/// The phone's "25 questions" pill, the first over the message field: the amber mark while [waiting] > 0. It opens the
+/// panels sheet on Questions.
+SessionPill questionsPill(BuildContext context, Seat seat, int asked, int waiting) {
+  final n = max(asked, waiting);
+  return SessionPill(
+    label: '$n ${n == 1 ? 'question' : 'questions'}',
+    spoken: questionsSpoken(asked, waiting),
+    leading: waiting > 0 ? const StatusShape(Status.needsYou, size: 8, semantics: false) : null,
+    onTap: () => openQuestions(context, seat),
+  );
+}
+
+/// [seat]'s Questions pill for a row of pills on the phone, kept current as its asks change; null for an agent with no
+/// Questions tab, on the Mac (the dock has the tab), or when it has asked nothing.
+Widget? questionsPillFor(BuildContext context, Seat seat) {
+  final host = AppScope.read(context).active;
+  if (isDesktop || host == null || !hasQuestions(seat)) return null;
+  final asks = SeatAsks.of(host, seat.sessionName!), feed = fleet.feedFor(host);
+  if (max(asks.total ?? 0, openAsksOf(feed, seat).length) == 0) return null;
+  return ListenableBuilder(
+    listenable: Listenable.merge([asks, feed]),
+    builder: (context, _) {
+      final waiting = openAsksOf(feed, seat).length;
+      return max(asks.total ?? 0, waiting) == 0 ? const SizedBox.shrink() : questionsPill(context, seat, asks.total ?? 0, waiting);
+    },
+  );
 }

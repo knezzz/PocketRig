@@ -417,8 +417,12 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             final open = openAsksOf(feed, s).length;
             return OptionRow(
               title: const Text('Questions'),
-              subtitle: Text(questionsLine(SeatAsks.of(host, s.sessionName!).total ?? 0, open), style: TextStyle(fontSize: kSmall, color: k.muted)),
-              trailing: open > 0 ? const StatusShape(Status.needsYou, size: 10) : null,
+              subtitle: Row(children: [
+                if (open > 0) ...[const StatusShape(Status.needsYou, size: 10), const SizedBox(width: 6)],
+                Expanded(
+                    child: Text(questionsLine(SeatAsks.of(host, s.sessionName!).total ?? 0, open),
+                        style: TextStyle(fontSize: kSmall, color: k.muted))),
+              ]),
               onTap: () => agentDockTab.value = DockTab.questions,
             );
           },
@@ -489,6 +493,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                             ],
                             leading: [null, if (asks && open > 0) const StatusShape(Status.needsYou, size: 10, semantics: false)],
                             spoken: [null, if (asks) questionsSpoken(seatAsks!.total ?? 0, open)],
+                            tabPadding: 12,
                             selected: tab,
                             onChanged: (t) => agentDockTab.value = t,
                             semanticLabel: 'Agent panels',

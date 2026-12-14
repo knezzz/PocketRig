@@ -121,7 +121,7 @@ class RigViewSwitch extends StatelessWidget {
   final RigMode view;
   final bool iconOnly;
 
-  static const stoppedWhy = 'Start the team to see its terminals';
+  static const stoppedWhy = 'Restore the team to see its terminals';
 
   void _go(BuildContext context, RigMode to) {
     if (to == view) return;
@@ -183,13 +183,13 @@ class RigViewSwitch extends StatelessWidget {
                 child: Center(
                   widthFactor: 1,
                   child: iconOnly
-                      ? Icon(icon, size: 14, color: on ? k.ink : (why == null ? k.muted : k.faint))
+                      ? Icon(icon, size: 14, color: on ? k.ink : (why == null ? k.muted : k.muted.withValues(alpha: 0.5)))
                       : Text(label,
                           style: TextStyle(
                               fontFamily: fontMono,
                               fontSize: kText,
                               fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                              color: on ? k.ink : (why == null ? k.muted : k.faint))),
+                              color: on ? k.ink : (why == null ? k.muted : k.muted.withValues(alpha: 0.5)))),
                 ),
               ),
             ),

@@ -146,6 +146,9 @@ void main() {
     expect(tiles, findsOneWidget);
     expect(tester.getSemantics(tiles).flagsCollection.isEnabled, Tristate.isFalse);
     expect(find.byTooltip(RigViewSwitch.stoppedWhy), findsOneWidget);
+    // Disabled reads as disabled: half the muted label (faint equals muted in both themes).
+    final label = tester.widget<Text>(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    expect(label.style?.color?.a, closeTo(0.5, 0.01));
     await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsNothing);

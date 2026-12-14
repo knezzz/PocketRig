@@ -189,8 +189,8 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Work below 1000 is one column at a time, the four as tabs; a tap opens the sheet', (tester) async {
-    await open(tester, const Size(900, 900));
+  testWidgets('Work below 800 is one column at a time, the four as tabs; a tap opens the sheet', (tester) async {
+    await open(tester, const Size(760, 900));
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
     await tester.pump(const Duration(milliseconds: 500));
     // Nothing waits for you: it opens on In progress.

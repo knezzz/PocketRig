@@ -10,6 +10,7 @@ import '../status_shape.dart';
 import '../theme.dart';
 import '../../data/fleet.dart' show fleet;
 import '../../terminal/transport.dart' show SeatTarget;
+import '../agent_panels_sheet.dart' show questionsOnOpen;
 import '../chat_screen.dart' show ChatScreen;
 import '../desktop_shell.dart' show detailNavigator;
 import '../terminal_screen.dart' show TerminalScreen;
@@ -214,9 +215,9 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
 
   void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer);
 
-  /// Answer: the asking agent. shortcut: opens the agent, not its Questions tab at the ask; point it there once that tab lands.
+  /// Answer: the asking agent's page, on its Questions tab at this ask (the ask's id is the row's).
   void _answer(QueueItem q) {
-    final open = _openSeatFor(q.sourceSession);
+    final open = _openSeatFor(q.sourceSession, questions: q.id);
     if (open == null) return toast(context, 'The agent that asked isn\'t in ${widget.rig.name} any more.', kind: ToastKind.info);
     open.open();
   }
@@ -301,9 +302,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     }
 
     final body = LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 1000;
-      if (!handoffs) return board(wide);
-      if (wide) return _wide(context, box, shown);
+      if (!handoffs) return board(box.maxWidth >= boardColumnsFrom);
+      if (box.maxWidth >= 1000) return _wide(context, box, shown);
       return pageBody(RefreshIndicator(
         onRefresh: load,
         child: _items == null || shown.isEmpty
@@ -336,7 +336,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     // The bar: Board | Handoffs, then on a wide screen the board's filters, and + Add to queue at the right. Narrower, the
     // filters and Add sit over the board's tabs. Wide is the screen's own width, the board's too (a page header can be narrower).
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 1000;
+      final wide = box.maxWidth >= (handoffs ? 1000 : boardColumnsFrom);
       final bar = Row(children: [
         switcher,
         const SizedBox(width: 8),
@@ -366,7 +366,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
 
   /// "Open <seat>" for [session]: its seat in this rig, opened as tapping it elsewhere does (the chat for Claude, the
   /// terminal otherwise). Null when the rig has no such seat: no button.
-  ({String label, VoidCallback open})? _openSeatFor(String? session) {
+  /// [questions]: open the agent on its Questions tab, at that ask.
+  ({String label, VoidCallback open})? _openSeatFor(String? session, {String? questions}) {
     final host = AppScope.read(context).active;
     if (host == null || session == null) return null;
     final rig = fleet.feedFor(host).rigs.where((r) => r.rig.id == widget.rig.id).firstOrNull;
@@ -380,6 +381,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         for (final nav in {Navigator.of(context, rootNavigator: true), Navigator.of(context)}) {
           nav.popUntil((r) => r is! PopupRoute);
         }
+        if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
         detailNavigator(context).push(MaterialPageRoute<void>(
             builder: (_) => seat.isClaude ? ChatScreen(rigName: name, seat: seat, asChat: true) : TerminalScreen(target: SeatTarget(name, seat))));
       },

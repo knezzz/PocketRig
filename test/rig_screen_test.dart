@@ -123,7 +123,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Work · 4 open'), 200, scrollable: list);
     await tab(tester, 'Work 4');
     expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put');
-    expect(find.text('lead', findRichText: true), findsNothing, reason: 'the seats are on the Agents tab');
+    expect(find.byType(AgentRow), findsNothing, reason: 'the seats are on the Agents tab (a card may name its owner)');
     expect(find.byType(QueueBoard), findsOneWidget, reason: 'the Work tab is the board, as on the Mac');
     // Code is another: the snapshot details, the branch and its PR.
     await tab(tester, 'Code');
@@ -320,6 +320,9 @@ void main() {
   });
 
   testWidgets('Work: Board and Handoffs over the same items; the phone board is one column at a time', (tester) async {
+    tester.view.physicalSize = const Size(390, 844); // a phone: the board is one column at a time below 800
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')))));
     await tester.pumpAndSettle();

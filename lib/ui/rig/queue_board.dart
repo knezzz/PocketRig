@@ -149,7 +149,11 @@ String fromTo(QueueItem q) {
   return '${_who(q.sourceSession)} to $to';
 }
 
-/// The board: [items] in four columns (one at a time, as tabs, below 1000 wide). [onOpen] opens a card; [onAnswer] a card's
+/// From this width the board is four columns side by side (about 190 each with the gaps): the Mac's pane at its default
+/// window is about 970. Narrower, one column at a time, as tabs.
+const boardColumnsFrom = 800.0;
+
+/// The board: [items] in four columns (one at a time, as tabs, below [boardColumnsFrom]). [onOpen] opens a card; [onAnswer] a card's
 /// Answer; [onOlder] the closed rows past Done today's 20.
 class QueueBoard extends StatefulWidget {
   const QueueBoard({
@@ -262,7 +266,8 @@ class _QueueBoardState extends State<QueueBoard> {
             ),
           ),
         if (more != null) more,
-        if (phone && cards.isNotEmpty) _swipeHint(context, c),
+        // A swipe is a touch gesture: no such line on the Mac, whose narrow board still has the tabs.
+        if (phone && cards.isNotEmpty && !isDesktop) _swipeHint(context, c),
       ];
       if (phone) return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: children);
       return DecoratedBox(
@@ -284,7 +289,7 @@ class _QueueBoardState extends State<QueueBoard> {
     }
 
     return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= 1000) {
+      if (box.maxWidth >= boardColumnsFrom) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -426,17 +431,23 @@ class QueueCard extends StatelessWidget {
               Text(fromTo(q), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
               const SizedBox(height: 4),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Text(line.text, style: TextStyle(fontSize: kSmall, color: lineColor, fontWeight: you ? FontWeight.w500 : null))),
+                // One line of state: two at most on the Mac, one on the phone, cut with an ellipsis.
+                Expanded(
+                  child: Text(line.text,
+                      maxLines: isDesktop ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: kSmall, color: lineColor, fontWeight: you ? FontWeight.w500 : null)),
+                ),
                 if (you)
                   InkWell(
                     onTap: onAnswer,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
+                      padding: const EdgeInsets.only(left: 12),
                       child: Text('Answer', style: TextStyle(fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w500)),
                     ),
                   )
                 else if (line.age.isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(left: 8), child: Text(line.age, style: TextStyle(fontSize: kSmall, color: k.muted))),
+                  Padding(padding: const EdgeInsets.only(left: 12), child: Text(line.age, style: TextStyle(fontSize: kSmall, color: k.muted))),
               ]),
               if (urgent || mission != null) ...[
                 const SizedBox(height: 6),
@@ -519,7 +530,15 @@ Future<void> showQueueCard(
         valueListenable: live,
         builder: (context, items, _) {
           final q = items.where((i) => i.id == id).firstOrNull;
-          if (q == null) return const SizedBox.shrink();
+          if (q == null) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(children: [
+                Expanded(child: Text('This task is no longer on the board.', style: TextStyle(fontSize: kText, color: Tokens.of(context).muted))),
+                TextButton(onPressed: () => Navigator.of(context).maybePop(), style: compactAction, child: const Text('Close')),
+              ]),
+            );
+          }
           return QueueCardDetail(
             key: ValueKey(id),
             q: q,
@@ -656,11 +675,14 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         row('Asked you', firstAsk != null ? '${firstAsk['question'] ?? q.summary}' : q.summary,
             trailing: TextButton(onPressed: widget.onAnswer, style: compactAction, child: const Text('Answer'))),
     ];
-    return ListView(
-      controller: widget.controller,
-      shrinkWrap: widget.controller == null,
-      padding: const EdgeInsets.all(20),
-      children: [
+    // The actions stay pinned under the scrolling body: a short window must not hide them.
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Flexible(
+        child: ListView(
+          controller: widget.controller,
+          shrinkWrap: widget.controller == null,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Text(q.summary.isEmpty ? q.id : q.summary, style: TextStyle(fontSize: isDesktop ? 18 : 22, fontWeight: FontWeight.w600))),
           if (isDesktop)
@@ -669,8 +691,8 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         const SizedBox(height: 12),
         Wrap(spacing: 6, runSpacing: 6, children: [
           if (column != null) BoardTag(forYou(q) ? 'Waiting for you' : column.label),
-          if (q.tag('mission') case final m?) BoardTag(m),
-          if (q.tag('slice') case final s? when s != q.tag('mission')) BoardTag(s),
+          // The slice when there is one, else the mission.
+          if (q.tag('slice') ?? q.tag('mission') case final m?) BoardTag(m),
           BoardTag(switch (q.priority) { 'urgent' => 'Urgent', 'critical' => 'Critical', _ => 'Routine' },
               color: q.priority == 'critical' ? k.removed : null),
         ]),
@@ -700,10 +722,14 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           BorderedList(children: [
             for (final t in h.reversed) row(historyWhat(t, q), '${_who(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
           ]),
-        const SizedBox(height: 16),
-        widget.actions,
-      ],
-    );
+          ],
+        ),
+      ),
+      DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
+        child: Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 16), child: widget.actions),
+      ),
+    ]);
   }
 }
 
@@ -711,7 +737,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
 String historyWhat(QueueTransition t, QueueItem q) {
   final note = t.note;
   final base = switch (t.state) {
-    'pending' when note == 'created' => 'Created for ${OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession)}',
+    _ when note != null && note.startsWith('created') => 'Created for ${OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession)}',
     'pending' => 'Back to To do',
     'in-progress' => 'Picked up',
     'blocked' => 'Waiting',
@@ -722,5 +748,5 @@ String historyWhat(QueueTransition t, QueueItem q) {
     'handed-off' => 'Handed off',
     final s => s,
   };
-  return note == null || note == 'created' || note == 'claimed' ? base : '$base: $note';
+  return note == null || note.startsWith('created') || note == 'claimed' ? base : '$base: $note';
 }

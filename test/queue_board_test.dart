@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
-import 'package:pocket_rig/models.dart' show QueueItem;
+import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 
@@ -211,6 +211,13 @@ void main() {
       expect(find.text('Task b'), findsOneWidget);
       expect(find.text('Task a'), findsNothing);
       expect(find.text('Swipe for Done, or back for In progress'), findsOneWidget);
+      isDesktop = true; // a narrow Mac window: the tabs, but no touch gesture to describe
+      addTearDown(() => isDesktop = false);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, [_q('a', 'in-progress'), _q('b', 'pending', to: _person)], size: const Size(700, 800));
+      expect(find.text('Waiting 1'), findsOneWidget);
+      expect(find.textContaining('Swipe for'), findsNothing);
+      isDesktop = false;
       await pump(tester, [_q('a', 'pending')], size: const Size(390, 844));
       // A new board: nothing waits for you.
       await tester.pumpWidget(const SizedBox());
@@ -245,9 +252,10 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    for (final t in ['Waiting', 'OPR.99.0.5', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
+    for (final t in ['Waiting', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    expect(find.text('OPR.99.0.5'), findsNothing, reason: 'the slice chip, not the mission too');
     expect(find.text('reviewer'), findsOneWidget, reason: 'Owner, picked up (no claim time)');
     expect(find.text('lead, 1 h ago'), findsOneWidget);
     expect(find.text('Refund endpoint (builder, in progress)'), findsOneWidget);
@@ -259,5 +267,38 @@ void main() {
     expect(shown?.id, 'b');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the dialog\'s actions stay in view on a short window; a row that leaves the list says so', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    tester.view.physicalSize = const Size(1280, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final q = _q('a', 'in-progress', more: {'summary': 'Review the retry change', 'body': List.filled(40, 'A long message line.').join('\n')});
+    final live = ValueNotifier([q]);
+    await tester.pumpWidget(MaterialApp(
+      home: phone(store, Builder(builder: (context) {
+        return Scaffold(body: Center(child: TextButton(
+          onPressed: () => showQueueCard(context, id: 'a', live: live, actions: (_) => const Text('Mark done…'), onAnswer: (_) {}),
+          child: const Text('open'))));
+      }), width: 1280, height: 420),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final action = tester.getRect(find.text('Mark done…'));
+    expect(action.bottom, lessThanOrEqualTo(420), reason: 'pinned under the scrolling body, on screen');
+    live.value = [];
+    await tester.pump();
+    expect(find.text('This task is no longer on the board.'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  test('a row created blocked starts its history as Created', () {
+    final t = QueueTransition.fromJson({'state': 'blocked', 'transitionNote': 'created blocked', 'actorSession': 'lead@shop'});
+    expect(historyWhat(t, _q('a', 'blocked', to: 'impl@shop')), 'Created for impl');
   });
 }

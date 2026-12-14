@@ -4,6 +4,7 @@ import 'dart:math' show Random;
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -284,12 +285,14 @@ const _maxFileBytes = 1048576;
 /// The file at [path] on [host], as it is now, as lines ([fileLines]) and its SHA-256 (hex): an overwrite's dialog is checked
 /// against it. The path goes in as one quoted shell word; the content comes back as base64.
 Future<(List<String>, String)> _readFile(Host host, Seat seat, String path) async {
-  final f = shQuote(path);
-  final out = await SshExec.use(host, (ssh) => ssh.runLogin('[ -f $f ] && [ -r $f ] && [ \$((\$(wc -c < $f))) -le $_maxFileBytes ] && '
-      'h=\$(${_hashOf(f)}) && [ \${#h} -eq 64 ] && echo $_fileMark && echo "\$h" && base64 < $f'));
   final name = path.split('/').last;
   final unread = OpenRigException('Couldn\'t read $name on ${host.name} to check this change: answer it in ${seat.logicalId}\'s '
       'terminal. Nothing was typed.');
+  // A relative path would be read from the login shell's home folder, not the seat's.
+  if (!path.startsWith('/')) throw unread;
+  final f = shQuote(path);
+  final out = await SshExec.use(host, (ssh) => ssh.runLogin('[ -f $f ] && [ -r $f ] && [ \$((\$(wc -c < $f))) -le $_maxFileBytes ] && '
+      'h=\$(${_hashOf(f)}) && [ \${#h} -eq 64 ] && echo $_fileMark && echo "\$h" && base64 < $f'));
   final at = out.indexOf('$_fileMark\n');
   if (at < 0) throw unread;
   final rest = out.substring(at + _fileMark.length + 1);
@@ -297,13 +300,18 @@ Future<(List<String>, String)> _readFile(Host host, Seat seat, String path) asyn
   final hash = nl < 0 ? '' : rest.substring(0, nl).trim();
   if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) throw unread;
   final List<String>? lines;
+  final String read;
   try {
-    lines = fileLines(utf8.decode(base64.decode(rest.substring(nl + 1).replaceAll(RegExp(r'\s'), ''))));
+    final bytes = base64.decode(rest.substring(nl + 1).replaceAll(RegExp(r'\s'), ''));
+    // The host hashed and sent the file in two reads: the bytes compared are the ones hashed here, and they must be the ones
+    // the host hashed, or the file changed in between.
+    read = sha256.convert(bytes).toString();
+    lines = fileLines(utf8.decode(bytes));
   } on FormatException {
     throw unread;
   }
-  if (lines == null) throw unread;
-  return (lines, hash);
+  if (read != hash || lines == null) throw unread;
+  return (lines, read);
 }
 
 /// Opens [_readFile]'s result: everything a login shell printed before it is not the file's.

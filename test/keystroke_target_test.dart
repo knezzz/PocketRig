@@ -661,7 +661,26 @@ void main() {
         expect((none, '$e2'.contains('Part of this change is hidden')), ('', true));
       });
 
-      test('a path with quotes and \$( ) is one quoted word: read, matched and sent, and nothing in it runs', () async {
+      test('the bytes the app compares are the bytes the host hashed: a hash that isn\'t theirs refuses', () async {
+        // A host whose shasum answers for some other content (as if the file changed between the hash and the read).
+        File('${dir.path}/shasum')
+          ..writeAsStringSync('#!/bin/sh\ncat > /dev/null; echo "${'0' * 64}  -"\n')
+          ..setLastModifiedSync(DateTime.now());
+        Process.runSync('chmod', ['+x', '${dir.path}/shasum']);
+        final (_, sent, err) = await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()));
+        File('${dir.path}/shasum').deleteSync();
+        expect((sent, '$err'.contains('Couldn\'t read forty.txt')), ('', true));
+        // The real one: the same card sends.
+        expect((await write(pane('live346_over2'), '${proj.path}/forty.txt', text(fortyNew()))).$2, 'send-keys -t %3 1');
+      });
+
+    test('a card whose path isn\'t absolute is never read: it would be read from the host\'s home folder', () async {
+        File('${dir.path}/forty.txt').writeAsStringSync(text(fortyOld)); // HOME on the stub host
+        final (out, sent, err) = await write(pane('live346_over2'), 'forty.txt', text(fortyNew()));
+        expect((sent, out.contains('POCKETRIG_FILE'), '$err'.contains('Couldn\'t read forty.txt')), ('', false, true));
+      });
+
+    test('a path with quotes and \$( ) is one quoted word: read, matched and sent, and nothing in it runs', () async {
         const name = 'it\'s \$(touch PWNED) `touch PWNED2`.txt';
         File('${proj.path}/$name').writeAsStringSync(text(fortyOld));
         final screen = pane('live346_over2').replaceAll('forty.txt', name);

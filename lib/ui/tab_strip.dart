@@ -22,7 +22,7 @@ class TabStrip<T> extends StatefulWidget {
     this.tabPadding = 14,
   });
 
-  /// Space each side of a tab's label: the Mac dock's 12 fits its four built-in tabs in its 320.
+  /// Space each side of a tab's label: the Mac dock's 10 fits its four built-in tabs in its 320.
   final double tabPadding;
 
   final List<T> values;

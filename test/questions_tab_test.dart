@@ -292,5 +292,7 @@ void main() {
     expect(find.text('Only human can answer it.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Use the sandbox key'), findsNothing, reason: 'no answer buttons');
     expect(find.text('· Use the sandbox key'), findsOneWidget, reason: 'its options listed');
+    expect(find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou), findsNothing,
+        reason: 'amber is only for waiting for you: a plain header');
   });
 }

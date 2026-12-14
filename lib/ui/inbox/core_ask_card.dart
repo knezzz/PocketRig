@@ -15,7 +15,20 @@ import '../theme.dart';
 /// several-question ask: the next question is there).
 class CoreAskCard extends StatefulWidget {
   const CoreAskCard(
-      {super.key, required this.ask, this.onSubmit, this.onChanged, this.where, this.loadSaved, this.onOpen, this.answeringAs, this.unread, this.onRetry});
+      {super.key,
+      required this.ask,
+      this.onSubmit,
+      this.onChanged,
+      this.where,
+      this.loadSaved,
+      this.onOpen,
+      this.answeringAs,
+      this.unread,
+      this.onRetry,
+      this.neutral = false});
+
+  /// Waiting on someone else, not on you: the plain header, no amber and no mark (amber means waiting for you).
+  final bool neutral;
 
   /// Why the ask couldn't be read here (so it shows read-only), with [onRetry] to read it again.
   final String? unread;
@@ -163,7 +176,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
       title: done ? '${ask.who} asked · Answered' : '${ask.who} asks',
       where: widget.where,
       age: ask.askedAt == null ? null : ago(ask.askedAt),
-      done: done,
+      done: done || widget.neutral,
       semanticsLabel: '${ask.who} asks: ${q?.text ?? ask.body}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (ask.askedPerson case final to? when widget.answeringAs != null && to != widget.answeringAs)

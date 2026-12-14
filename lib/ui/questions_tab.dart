@@ -272,6 +272,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
                 unsupportedReason: 'Only ${to.split('@').first} can answer it.',
               ),
               answeringAs: me,
+              neutral: true,
             ),
           ),
       ],

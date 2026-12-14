@@ -29,7 +29,7 @@ import 'chat_screen.dart' show ChatPage, seatScreen;
 import 'tile_views.dart';
 import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
 import 'rig/rig_bar.dart' show RigBar;
-import 'rig/rig_host.dart' show RigHost, RigHostState;
+import 'rig/rig_host.dart' show RigHost, RigHostState, RigMode;
 import 'rig_screen.dart' show RigScreen;
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'status_shape.dart';
@@ -37,11 +37,13 @@ import 'terminal_screen.dart' show shiftEnterNewline;
 import 'theme.dart';
 
 /// Opens the tiles in the content panel (the whole window on a narrow desktop).
-/// A rig's first screen: on desktop a running rig's tiles; on the phone its details (never the tiles), with [enlarge]'s
-/// agent opened over them as chat (a Claude agent) or terminal.
+/// A rig's first screen: its details, on desktop a running rig's in its host (Details | Tiles), the tiles with [enlarge]'s
+/// agent enlarged when one is asked for; on the phone its details (never the tiles), with [enlarge]'s agent opened over them
+/// as chat (a Claude agent) or terminal.
 Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key}) {
   if (r.rig.status != 'stopped' && isDesktop) {
-    return RigHost(key: key, rig: r.rig, seats: r.seats, projectName: projectName, enlarge: enlarge);
+    return RigHost(
+        key: key, rig: r.rig, seats: r.seats, projectName: projectName, enlarge: enlarge, initial: enlarge != null ? RigMode.tiles : RigMode.rig);
   }
   final seat = r.seats.where((s) => TilesScreen.tiled(s) && s.logicalId == enlarge).firstOrNull;
   return seat == null || r.rig.status == 'stopped' ? RigScreen(rig: r.rig, projectName: projectName) : seatScreen(r.rig.name, seat);
@@ -239,7 +241,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
       backgroundColor: enlarged >= 0 && _viewOf(_seats[enlarged]) == AgentView.chat ? k.ground : k.termBg,
       body: Column(children: [
         // The rig's fixed row, the one the page and the chat have; Rig details opens the page in this screen's place.
-        RigBar(rig: widget.rig, seats: _seats, projectName: widget.projectName, showBack: true),
+        RigBar(rig: widget.rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.tiles),
         // An enlarged tile is the agent's full terminal: its row (name at the left; Chat | Terminal, the panels toggle and ⋯ at the
         // right) under the rig's, with the dock beside the terminal.
         if (enlarged >= 0)

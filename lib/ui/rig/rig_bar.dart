@@ -11,6 +11,7 @@ import '../project_tally.dart' show rigIconColor;
 import '../theme.dart';
 import 'rig_actions.dart';
 import 'rig_header.dart';
+import 'rig_host.dart' show RigMode;
 import 'rig_subline.dart' show RigSubLine;
 import 'rig_room.dart' show RigRoomScreen, RemindersScreen, broadcastToRig;
 
@@ -50,7 +51,9 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
 
 /// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Rig details] and the ⋯, whose menu has
 /// Message all, Room and Reminders above the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
-/// options. [onRigPage]: this is the rig page, so Rig details is shown selected. [onDeleted] lets the view leave when the rig goes.
+/// options. [onRigPage]: this is the rig page (no Team details in its sheet). [view]: the team's own screen, showing that view, so
+/// the bar is [Details | Tiles] [+ New] [⋯]; null over an agent's chat, which keeps Rig details. [onDeleted] lets the view leave when
+/// the rig goes.
 List<Widget> rigBarActions(
   BuildContext context, {
   required Rig rig,
@@ -58,6 +61,7 @@ List<Widget> rigBarActions(
   required String projectName,
   required bool wide,
   bool onRigPage = false,
+  RigMode? view,
   bool iconOnly = false,
   VoidCallback? onDeleted,
 }) {
@@ -81,8 +85,12 @@ List<Widget> rigBarActions(
   }
 
   return [
-    if (wide) ...[
-      // New, Rig details and the ⋯ are the bar on every view; Message all, Room and Reminders are in the ⋯ menu.
+    if (wide && view != null) ...[
+      // The team's own screen: its two views as a switch, then New; Message all, Room and Reminders are in the ⋯ menu.
+      RigViewSwitch(rig: rig, projectName: projectName, view: view, iconOnly: iconOnly),
+      ...rigHeaderButtons(context, set, iconOnly: iconOnly),
+    ] else if (wide) ...[
+      // Over an agent's chat: New, Rig details and the ⋯.
       ...rigHeaderButtons(context, set, iconOnly: iconOnly),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage, iconOnly: iconOnly),
     ],
@@ -101,8 +109,11 @@ String rigTitle(BuildContext context, Rig rig) {
 /// The rig's header above an agent's chat on the Mac: the page's own header (the same PageHeader, so the same height, the same x
 /// and y for every button, the ⋯ at the right edge), without a Back (the agent's header under it has it).
 class RigBar extends StatelessWidget {
-  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false});
+  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.view});
   final Rig rig;
+
+  /// The tiles (the team's own screen): the bar has Details | Tiles. Null over an agent's chat.
+  final RigMode? view;
   final List<Seat> seats;
   final String projectName;
 
@@ -126,6 +137,7 @@ class RigBar extends StatelessWidget {
             seats: seats,
             projectName: projectName,
             wide: true,
+            view: view,
             iconOnly: box.maxWidth < rigBarIconOnlyBelow,
             onDeleted: () => Navigator.of(context).maybePop()),
       ),

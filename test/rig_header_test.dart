@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/rig/rig_room.dart' show RigRoomScreen, RemindersScreen;
@@ -6,6 +8,7 @@ import 'package:pocket_rig/ui/kit.dart' show KillBar, PageHeader;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show RigBody;
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
+import 'package:pocket_rig/ui/rig/rig_header.dart' show RigViewSwitch;
 import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost, RigMode;
 import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/rig/rig_subline.dart' show RigSubLine;
@@ -84,9 +87,9 @@ void main() {
 
   testWidgets('a wide page has the actions as header buttons, not tiles', (tester) async {
     await _open(tester, const Size(1280, 800));
-    for (final a in ['New', 'Team details']) {
-      expect(find.widgetWithText(OutlinedButton, a).evaluate().length + find.widgetWithText(FilledButton, a).evaluate().length, 1, reason: a);
-    }
+    expect(find.widgetWithText(FilledButton, 'New'), findsOneWidget);
+    expect(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Details')), findsOneWidget, reason: 'the team\'s own bar has Details | Tiles');
+    expect(find.widgetWithText(OutlinedButton, 'Team details'), findsNothing, reason: 'the switch takes its place');
     for (final a in ['Message all', 'Room', 'Reminders']) {
       expect(find.widgetWithText(OutlinedButton, a), findsNothing, reason: '$a is in the ⋯ menu, not on the bar');
     }
@@ -111,20 +114,47 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('on the Mac the rig page has Rig details (selected) and no Tiles button, no List | Tiles', (tester) async {
+  testWidgets('on the Mac the team page has Details | Tiles (Details selected) before New, and no Team details button', (tester) async {
     isDesktop = true;
     addTearDown(() => isDesktop = false);
+    final handle = tester.ensureSemantics();
     await _open(tester, const Size(1280, 800));
-    expect(find.text('List'), findsNothing);
-    expect(find.text('Tiles'), findsNothing, reason: 'Rig details toggles; there is no Tiles button');
-    final details = find.descendant(of: find.byType(RigScreen), matching: find.widgetWithText(OutlinedButton, 'Team details'));
-    expect(details, findsOneWidget);
-    expect(tester.getTopLeft(details).dx, greaterThan(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dx),
-        reason: 'right after New');
+    final sw = find.byType(RigViewSwitch);
+    expect(sw, findsOneWidget);
+    expect(tester.getSize(sw).height, 28);
+    expect(tester.getTopLeft(sw).dx, lessThan(tester.getTopLeft(find.widgetWithText(FilledButton, 'New')).dx), reason: 'before New');
+    expect(find.widgetWithText(OutlinedButton, 'Team details'), findsNothing);
+    expect(tester.getSemantics(find.descendant(of: sw, matching: find.bySemanticsLabel('Details'))).flagsCollection.isSelected, Tristate.isTrue);
+    expect(tester.getSemantics(find.descendant(of: sw, matching: find.bySemanticsLabel('Tiles'))).flagsCollection.isSelected, Tristate.isFalse);
+    handle.dispose();
     await _close(tester);
   });
 
-  testWidgets('the same row on the page, the tiles and the chat; Rig details toggles page and tiles, and from the chat opens the page (one route throughout)',
+  testWidgets('a stopped team on the Mac: Tiles is there but disabled, and says why', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final handle = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await installFakes();
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-research'), projectName: 'app'), width: 1280)));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final tiles = find.bySemanticsLabel('Tiles, unavailable: ${RigViewSwitch.stoppedWhy}');
+    expect(tiles, findsOneWidget);
+    expect(tester.getSemantics(tiles).flagsCollection.isEnabled, Tristate.isFalse);
+    expect(find.byTooltip(RigViewSwitch.stoppedWhy), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(TilesScreen), findsNothing);
+    expect(find.byType(RigScreen), findsOneWidget);
+    handle.dispose();
+    await _close(tester);
+  });
+
+  testWidgets('the same row on the page, the tiles and the chat; Details | Tiles switches page and tiles, and the chat\'s Team details opens the page (one route throughout)',
       (tester) async {
     isDesktop = true;
     addTearDown(() => isDesktop = false);
@@ -153,8 +183,8 @@ void main() {
       expect(on(from), findsNothing, reason: 'replaced, not stacked');
     }
 
-    // The same row on every view; over the tiles and an agent the bar is condensed to New, Team details and the ⋯, with the ⋯
-    // at the same right edge, and Message all, Room and Reminders in the ⋯ menu.
+    // The same row on every view, the ⋯ at the same right edge, Message all, Room and Reminders in the ⋯ menu: on the team's own
+    // views (page, tiles) Details | Tiles and New; over an agent's chat New and Team details.
     Rect control(String label) {
       final f = find.widgetWithText(OutlinedButton, label).evaluate().isNotEmpty
           ? find.widgetWithText(OutlinedButton, label)
@@ -164,14 +194,22 @@ void main() {
     }
 
     double edge() => tester.getRect(find.byTooltip('Team options')).right;
-    void page() {
-      final xs = [for (final l in ['New', 'Team details']) control(l).left];
-      expect([...xs]..sort(), xs, reason: 'left to right in that order');
+    void teamBar(String selected) {
+      final sw = find.byType(RigViewSwitch);
+      expect(sw, findsOneWidget);
+      expect(tester.widget<RigViewSwitch>(sw).view, selected == 'Details' ? RigMode.rig : RigMode.tiles);
+      expect(tester.getRect(sw).left, lessThan(control('New').left), reason: 'the switch, then New');
+      expect(find.widgetWithText(OutlinedButton, 'Team details'), findsNothing);
+      for (final gone in ['Message all', 'Room', 'Reminders']) {
+        expect(find.widgetWithText(OutlinedButton, gone), findsNothing, reason: '$gone is in the ⋯ menu');
+      }
+      expect(find.byTooltip('Team options'), findsOneWidget);
     }
 
     void bar() {
       control('New');
       control('Team details');
+      expect(find.byType(RigViewSwitch), findsNothing, reason: 'over a chat neither view is on show: Team details stays');
       for (final gone in ['Message all', 'Room', 'Reminders']) {
         expect(find.widgetWithText(OutlinedButton, gone), findsNothing, reason: '$gone is in the ⋯ menu');
       }
@@ -183,22 +221,22 @@ void main() {
       return (tester.widget(find.descendant(of: head, matching: find.textContaining('conveyor')).first) as Text).data ?? '';
     }
 
-    page();
+    teamBar('Details');
     final nameOnPage = name(), edgeOnPage = edge();
     expect(find.byType(RigSubLine), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.text('Team details')));
+    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
-    bar();
+    teamBar('Tiles');
     expect(name(), nameOnPage, reason: 'the same title text');
     expect(edge(), edgeOnPage, reason: 'the ⋯ at the same right edge');
     // An enlarged tile: the same rig bar, and the agent's row right under it.
     tilesEnlarge('r-conveyor', 'lead');
     await settle();
     expect(find.byType(AgentHeader), findsOneWidget);
-    bar();
+    teamBar('Tiles');
     expect(tester.getTopLeft(find.byType(AgentHeader)).dy, tester.getBottomLeft(find.byType(PageHeader).first).dy, reason: 'the agent row sits against the bar');
-    await tester.tap(find.descendant(of: find.byType(TilesScreen), matching: find.text('Team details')));
+    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Details')));
     await settle();
     expect(find.byType(RigScreen), findsOneWidget);
     // The rig's chat (an agent opened from it takes its place here).

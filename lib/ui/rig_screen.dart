@@ -24,6 +24,7 @@ import 'rig/overview_tab.dart';
 import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
 import 'rig/rig_bar.dart' show rigBarActions, rigTitle;
+import 'rig/rig_host.dart' show RigMode;
 import 'rig/rig_subline.dart' show RigSubLine;
 import 'tiles_screen.dart' show TilesScreen, tilesEnlarge;
 import 'open_agents_on.dart' show openAgentsOn;
@@ -312,6 +313,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
           projectName: widget.projectName,
           wide: wide,
           onRigPage: true,
+          view: RigMode.rig,
           onDeleted: () => _leaveRig(context, _rig.id)),
       // Under the title row, across the whole width: project · host · worktree · N agents (the real name too when this app
       // renamed the rig); then, on a phone, the four actions as tiles; then the tabs. The Mac has the actions in the bar.

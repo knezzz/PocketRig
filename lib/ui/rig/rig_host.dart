@@ -10,7 +10,7 @@ import '../tiles_screen.dart' show TilesScreen, enlargeRequest;
 /// The two views of a rig on the Mac.
 enum RigMode { tiles, rig }
 
-/// A rig on the Mac: its page and its tiles in one screen, Rig details toggling between them. The tiles, once shown, stay
+/// A rig on the Mac: its page and its tiles in one screen, the bar's Details | Tiles switch going between them. The tiles, once shown, stay
 /// mounted (offstage, not ticking, taking no keys) while the page is up, so coming back shows the same live terminals with no
 /// reconnect; the page is built when shown. Leaving the rig (Back) drops both. One screen means one route: Back leaves the rig
 /// from either, and the sidebar's 'enlarge this agent' finds the tiles whichever is on show.
@@ -46,9 +46,12 @@ class RigHostState extends State<RigHost> {
   RigMode get mode => _mode;
 
   /// Rig details: the page when the tiles are up, the tiles when the page is.
-  void toggle() => setState(() {
-        _mode = _mode == RigMode.rig ? RigMode.tiles : RigMode.rig;
-        if (_mode == RigMode.tiles) _tilesBuilt = true;
+  void toggle() => show(_mode == RigMode.rig ? RigMode.tiles : RigMode.rig);
+
+  /// The Details | Tiles switch: [m] on show; tiles built once stay mounted, so going back doesn't reconnect.
+  void show(RigMode m) => setState(() {
+        _mode = m;
+        if (m == RigMode.tiles) _tilesBuilt = true;
       });
 
   /// The rigs' hosts that are mounted (on any route), newest last: a chat over one sends its agent's Terminal and its Rig details

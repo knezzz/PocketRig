@@ -22,7 +22,7 @@ void main() {
   /// A host whose pane shows [screen], a dialog of [kind]: the app's first read gets both, the answer script (the one with the
   /// keys) gets [reply].
   SshExec fakeHost(Future<String> Function(String cmd) reply, {String? screen, String kind = 'permission'}) =>
-      SshExec.fake((cmd) async => cmd.contains('send-keys') ? reply(cmd) : '$kind\n${screen ?? pushScreen}');
+      SshExec.fake((cmd) async => cmd.contains('send-keys') ? reply(cmd) : 'POCKETRIG_LOOK_5f3a\n$kind\n${screen ?? pushScreen}');
 
   LooseAgent agent({String? session = 'dev', String? pane = '%3'}) =>
       LooseAgent(id: 'a', claudeSessionId: 'a', runtime: 'claude-code', tmuxSession: session, tmuxPane: pane, tool: 'Bash', detail: pushCmd);
@@ -338,7 +338,9 @@ void main() {
           'esac\n');
       // The login shell runLogin starts: one that reads no profile, so the stub tmux stays first and no real server is reached.
       File('${dir.path}/shell').writeAsStringSync('#!/bin/sh\nexec /bin/sh -c "\$2"\n');
-      Process.runSync('chmod', ['+x', '${dir.path}/tmux', '${dir.path}/shell']);
+      // A profile that talks: a banner, and a line that reads like a dialog kind.
+      File('${dir.path}/noisy').writeAsStringSync('#!/bin/sh\necho "Last login: Sun Dec 14"; echo permission; exec /bin/sh -c "\$2"\n');
+      Process.runSync('chmod', ['+x', '${dir.path}/tmux', '${dir.path}/shell', '${dir.path}/noisy']);
     });
     tearDown(() => dir.delete(recursive: true));
 
@@ -346,7 +348,7 @@ void main() {
 
     /// Runs [answer] with [screen] on the pane ([later] from the second look on): what the host printed, the keys tmux got,
     /// and the error, if any.
-    Future<(String, String, Object?)> run(String screen, Future<void> Function() answer, {String? later}) async {
+    Future<(String, String, Object?)> run(String screen, Future<void> Function() answer, {String? later, bool noisy = false}) async {
       for (final f in [keys, File('${keys.path}.read')]) {
         if (f.existsSync()) f.deleteSync();
       }
@@ -356,7 +358,7 @@ void main() {
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
             final r = await Process.run('/bin/sh', ['-c', cmd], includeParentEnvironment: false, environment: {
               'PATH': '${dir.path}:/usr/bin:/bin',
-              'SHELL': '${dir.path}/shell',
+              'SHELL': '${dir.path}/${noisy ? 'noisy' : 'shell'}',
               'HOME': dir.path,
               'SCREEN': f.path,
               if (later != null) 'SCREEN2': f2.path,
@@ -384,8 +386,6 @@ void main() {
     test('each real 2.1.346 dialog takes its key when the card is the same request, whole', () async {
       for (final (screen, shown) in [
         ('live346_bash', const ShownCommand(pushCmd) as ShownPrompt),
-        ('live346_edit', const ShownFile('/Users/me/work/proj/notes.txt')),
-        ('live346_write', const ShownFile('/Users/me/work/proj/sub dir/new file.txt')),
         ('live346_read', const ShownRead('/Users/me/work/outside/data.txt')),
         ('live346_webfetch', const ShownFetch('https://example.com/some/page?x=1')),
         ('permission_bash', const ShownCommand('touch dialog-test.txt')),
@@ -422,21 +422,90 @@ void main() {
       expect(await typed(push, ShownCommand(pushCmd.replaceFirst('easily ok', 'easily OK'))), '');
       expect(await typed(push, const ShownCommand('$pushCmd && rm -rf ~')), '');
       // A file that isn't the dialog's: same name elsewhere, a shorter path, the dialog's relative path without a folder.
-      expect(await typed(pane('live346_edit'), const ShownFile('/Users/me/work/proj/sub/notes.txt')), '');
-      expect(await typed(pane('live346_edit'), const ShownFile('/Users/me/work/notes.txt')), '');
-      expect(await typed(pane('live346_write'), const ShownFile('/Users/me/work/proj/sub dir/new')), '');
+      expect(await typed(pane('live346_edit'), const ShownEdit('/Users/me/work/proj/sub/notes.txt', 'hello', 'goodbye')), '');
+      expect(await typed(pane('live346_edit'), const ShownEdit('/Users/me/work/notes.txt', 'hello', 'goodbye')), '');
+      expect(await typed(pane('live346_write'), const ShownWrite('/Users/me/work/proj/sub dir/new', 'hi')), '');
       expect(await typed(pane('live346_read'), const ShownRead('/Users/me/work/outside/data')), '');
       expect(await typed(pane('live346_webfetch'), const ShownFetch('https://example.com/some/page')), '');
       // A Bash card against an Edit dialog and the other way round.
       expect(await typed(pane('live346_edit'), const ShownCommand('notes.txt')), '');
-      expect(await typed(push, const ShownFile('/Users/me/work/proj/notes.txt')), '');
+      expect(await typed(push, const ShownEdit('/Users/me/work/proj/notes.txt', 'hello', 'goodbye')), '');
     });
 
     test('a relative path matches only from the session\'s own folder: without one, no match', () async {
       final noCwd = Seat(rigId: '', logicalId: 'dev', sessionName: 'dev', runtime: 'claude-code', tmuxPane: '%3');
       final (_, sent, _) =
-          await run(pane('live346_edit'), () => answerSeat(host, noCwd, SeatAnswer.allowOnce, const ShownFile('/Users/me/work/proj/notes.txt')));
+          await run(pane('live346_edit'), () => answerSeat(host, noCwd, SeatAnswer.allowOnce, const ShownEdit('/Users/me/work/proj/notes.txt', 'hello', 'goodbye')));
       expect(sent, '');
+    });
+
+    const notes = '/Users/me/work/proj/notes.txt';
+    const newFile = '/Users/me/work/proj/sub dir/new file.txt';
+    const longTxt = '/Users/me/work/proj/long.txt';
+    const bigTxt = '/Users/me/work/proj/big.txt';
+    const newTxt = '/Users/me/work/proj/new.txt';
+    final bigOld = [for (var i = 1; i <= 40; i++) 'line $i'].join('\n');
+    final bigNew = [for (var i = 1; i <= 40; i++) 'x line $i'].join('\n');
+    final newTxtContent = [for (var i = 1; i <= 50; i++) 'row $i', 'the quick brown fox jumps over the lazy dog and keeps running far beyond the edge'].join('\n');
+    const wrapOld = 'hello world\nkeep line\nthe quick brown fox jumps over the lazy dog and keeps running far beyond';
+    const wrapNew = 'goodbye world\nkeep line\nthe slow red fox walks over the lazy dog and keeps running far beyond';
+
+    test('an edit or a new file matches only with its change: the same file with another change refuses', () async {
+      // The same edit, whole, wrapped (80 columns) and clipped (Claude Code scrolled its own dialog: "↑ 53 more lines").
+      for (final (screen, shown) in [
+        ('live346_edit', const ShownEdit(notes, 'hello', 'goodbye') as ShownPrompt),
+        ('live346_editwrap', const ShownEdit(longTxt, wrapOld, wrapNew)),
+        ('live346_editbig', ShownEdit(bigTxt, bigOld, bigNew)),
+        ('live346_write', const ShownWrite(newFile, 'hi')),
+        ('live346_write', const ShownWrite(newFile, 'hi\n')),
+        ('live346_writebig', ShownWrite(newTxt, '$newTxtContent\n')),
+        ('live346_overwrite', const ShownWrite(notes, 'bye\nnow\n')),
+      ]) {
+        expect(await typed(pane(screen), shown), 'send-keys -t %3 1', reason: screen);
+      }
+      // A stale card for edit 1 on the dialog for edit 2 of the same file, and r1's '+rm -rf ~'.
+      expect(await typed(pane('live346_edit').replaceFirst('1 +goodbye', '1 +rm -rf ~'), const ShownEdit(notes, 'hello', 'goodbye')), '');
+      for (final (screen, shown) in [
+        ('live346_edit', const ShownEdit(notes, 'hello', 'goodbye!') as ShownPrompt),
+        ('live346_edit', const ShownEdit(notes, 'hell', 'goodbye')),
+        ('live346_editwrap', ShownEdit(longTxt, wrapOld, wrapNew.replaceFirst('far beyond', 'far beyonD'))),
+        ('live346_editwrap', ShownEdit(longTxt, wrapOld.replaceFirst('quick', 'quiet'), wrapNew)),
+        ('live346_editbig', ShownEdit(bigTxt, bigOld, bigNew.replaceFirst('x line 20', 'rm -rf ~'))),
+        ('live346_editbig', ShownEdit('/Users/me/work/proj/other.txt', bigOld, bigNew)),
+        ('live346_write', const ShownWrite(newFile, 'bye')),
+        ('live346_write', const ShownWrite(newFile, 'hi\nmore')),
+        ('live346_writebig', ShownWrite(newTxt, newTxtContent.replaceFirst('row 47', 'row 4700'))),
+        ('live346_writebig', ShownWrite(newTxt, newTxtContent.replaceFirst('far beyond the edge', 'far beyond the cliff'))),
+        ('live346_overwrite', const ShownWrite(notes, 'bye\nrm -rf ~\n')),
+      ]) {
+        expect(await typed(pane(screen), shown), '', reason: '$screen $shown');
+      }
+    });
+
+    test('each file header belongs to its tool: an Edit card never takes a Write dialog, nor the other way', () async {
+      expect(await typed(pane('live346_edit'), const ShownWrite(notes, 'goodbye')), '');
+      expect(await typed(pane('live346_overwrite'), const ShownEdit(notes, 'hello', 'bye\nnow')), '');
+      expect(await typed(pane('live346_write'), const ShownEdit(newFile, '', 'hi')), '');
+      expect(await typed(pane('live346_writebig'), ShownEdit(newTxt, '', newTxtContent)), '');
+      expect(await typed(pane('live346_editbig'), ShownWrite(bigTxt, bigNew)), '');
+    });
+
+    test('a card without the change refuses: an edit\'s log ask holds only the path; the call gives the change', () async {
+      expect(ShownPrompt.ofAsk(PermissionAsk(tool: 'Edit', detail: notes)), isNull);
+      expect(ShownPrompt.ofAsk(PermissionAsk(tool: 'Write', detail: notes)), isNull);
+      final edit = call('Edit', {'file_path': notes, 'old_string': 'hello', 'new_string': 'goodbye'});
+      final viaCall = ShownPrompt.of(PermissionAsk(tool: 'Edit', detail: notes), edit);
+      expect(await typed(pane('live346_edit'), viaCall!), 'send-keys -t %3 1');
+      // A call for another file is not this ask's: back to the ask alone, which can't be matched.
+      expect(ShownPrompt.of(PermissionAsk(tool: 'Edit', detail: '/Users/me/work/proj/other.txt'), edit), isNull);
+      expect(ShownPrompt.ofCall(call('Edit', {'file_path': notes})), isNull);
+    });
+
+    test('a login shell whose profile prints first (even a "permission" line) still reads the dialog', () async {
+      final (_, sent, err) = await run(pane('live346_bash'), () => allow(const ShownCommand(pushCmd)), noisy: true);
+      expect((err, sent), (null, 'send-keys -t %3 1'));
+      final (_, none, e2) = await run(pane('live346_bash'), () => allow(const ShownCommand('git push')), noisy: true);
+      expect((none, '$e2'.contains('doesn\'t match this card')), ('', true));
     });
 
     test('the dialog changed between the app\'s look and the key: nothing typed', () async {

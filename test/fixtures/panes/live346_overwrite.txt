@@ -1,0 +1,45 @@
+      43  line 43
+
+❯ Use the Write tool to create new.txt containing 50 lines: "row 1" through
+  "row 50", plus one last line that is the sentence "the quick brown fox jumps
+  over the lazy dog and keeps running far beyond the edge" . Nothing else.
+
+⏺ Write(new.txt)
+  ⎿  Rejected write to new.txt
+       1 row 1
+       2 row 2
+       3 row 3
+       4 row 4
+       5 row 5
+       6 row 6
+       7 row 7
+       8 row 8
+       9 row 9
+      10 row 10
+     … +41 lines (ctrl+o to expand)
+
+❯ Use the Write tool to overwrite notes.txt with the two lines "bye" and "now".
+  Nothing else.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Write(notes.txt)
+
+────────────────────────────────────────────────────────────────────────────────
+ Overwrite file
+ notes.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 -hello
+  1 +bye
+  2 +now
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to overwrite notes.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+

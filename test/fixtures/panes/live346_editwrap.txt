@@ -1,0 +1,45 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /Users/me/work/proj
+
+
+❯ Use one Edit call on long.txt: old_string is the exact text "hello
+  world\nkeep line\nthe quick brown fox jumps over the lazy dog and keeps
+  running far beyond" and new_string is "goodbye world\nkeep line\nthe slow red
+  fox walks over the lazy dog and keeps running far beyond". Read it first if
+  needed. Nothing else.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Update(long.txt)
+
+────────────────────────────────────────────────────────────────────────────────
+ Edit file
+ long.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 1 -say hello world
+ 1 +say goodbye world
+ 2  keep line
+ 3 -the quick brown fox jumps over the lazy dog and keeps running far beyond the
+   - edge of the narrow pane width ok
+ 3 +the slow red fox walks over the lazy dog and keeps running far beyond the ed
+   +ge of the narrow pane width ok
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to make this edit to long.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+
+
+
+
+
+
+
+
+

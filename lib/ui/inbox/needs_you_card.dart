@@ -157,7 +157,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
       ];
     }
     if (permission) {
-      final shown = ShownPrompt.ofAsk(ask);
+      final shown = ShownPrompt.of(ask, widget.pending?.call);
       final auto = s.isClaude && PermissionMode.fromWire(s.permissionMode) != PermissionMode.auto;
       return [
         AnswerBar(

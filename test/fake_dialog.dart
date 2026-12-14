@@ -3,7 +3,7 @@ bool isAnswerLook(String cmd) => cmd.contains('POCKETRIG_NO_SCREEN') && !cmd.con
 
 /// What that look gets back while Claude Code 2.1.346 shows its Bash dialog for [command] (one line; the layout of
 /// test/fixtures/panes/live346_bash.txt): the dialog kind, then the screen.
-String bashDialogLook(String command) => 'permission\n'
+String bashDialogLook(String command) => 'POCKETRIG_LOOK_5f3a\npermission\n'
     '────────────────────────────────────────\n'
     ' Bash command\n'
     ' Run it\n'

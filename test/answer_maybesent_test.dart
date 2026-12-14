@@ -34,7 +34,7 @@ Future<int> _allow(WidgetTester tester, {required String keysResult, String butt
           return keysResult;
         }
         // The app's first look at the pane: lead's Bash dialog (Claude Code 2.1.346's layout) for the card's command.
-        if (cmd.contains('capture-pane')) return 'permission\n$_dialog';
+        if (cmd.contains('capture-pane')) return 'POCKETRIG_LOOK_5f3a\npermission\n$_dialog';
         return (await shell(h)).run(cmd);
       });
   OpenRigClient.factory = (h) {

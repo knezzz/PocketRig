@@ -241,15 +241,18 @@ Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, ShownPrompt?
     throw OpenRigException('Answer this in ${seat.logicalId}\'s terminal: the card can\'t name the exact request on its screen '
         '(a subagent\'s, a plan approval, or one its log hasn\'t shown yet). Nothing was typed.');
   }
-  // The dialog's kind (the watcher's rule, [promptAwk]) on the first line, then the screen.
+  // After a marker (a login shell's profile can print first): the dialog's kind (the watcher's rule, [promptAwk]), then the screen.
   final out = await SshExec.use(host, (ssh) => ssh.runLogin('tmux has-session -t ${shQuote('=$session')} 2>/dev/null || '
       '{ echo POCKETRIG_NO_SESSION; exit 0; }; s=\$(tmux -u capture-pane -p -t ${tmuxTarget(session, pane: seat.tmuxPane)} 2>/dev/null) || '
-      '{ echo POCKETRIG_NO_SCREEN; exit 0; }; printf "%s\\n" "\$s" | awk ${shQuote(promptAwk)}; printf "%s\\n" "\$s"'));
+      '{ echo POCKETRIG_NO_SCREEN; exit 0; }; echo $_lookMark; printf "%s\\n" "\$s" | awk ${shQuote(promptAwk)}; printf "%s\\n" "\$s"'));
   if (out.contains('POCKETRIG_NO_SESSION')) throw OpenRigException('No tmux session $session on ${host.name}. Nothing was typed.');
   if (out.contains('POCKETRIG_NO_SCREEN')) throw OpenRigException('Couldn\'t read ${seat.logicalId}\'s screen, so nothing was typed.');
-  final nl = out.indexOf('\n');
-  final kind = nl < 0 ? out.trim() : out.substring(0, nl).trim();
-  final screen = nl < 0 ? '' : out.substring(nl + 1);
+  final at = out.indexOf('$_lookMark\n');
+  if (at < 0) throw OpenRigException('Couldn\'t read ${seat.logicalId}\'s screen, so nothing was typed.');
+  final look = out.substring(at + _lookMark.length + 1);
+  final nl = look.indexOf('\n');
+  final kind = nl < 0 ? look.trim() : look.substring(0, nl).trim();
+  final screen = nl < 0 ? '' : look.substring(nl + 1);
   final region = dialogRegion(screen);
   if (region == null || !(kind == 'permission' || (question && kind == 'dialog'))) {
     throw OpenRigException('That $what was already answered: ${seat.logicalId} isn\'t showing it now. Nothing was typed.');
@@ -257,6 +260,9 @@ Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, ShownPrompt?
   if (!dialogShows(region, shown, cwd: seat.cwd)) throw _noMatch(seat, what);
   await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, region: region), what: what);
 }
+
+/// Opens the result of [answerPrompt]'s look at the pane: everything a login shell printed before it is not the pane's.
+const _lookMark = 'POCKETRIG_LOOK_5f3a';
 
 OpenRigException _noMatch(Seat seat, String what) => OpenRigException(
     'The $what on ${seat.logicalId}\'s screen doesn\'t match this card: check its terminal before answering. Nothing was typed.');

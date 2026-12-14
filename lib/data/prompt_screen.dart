@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import '../chat/transcript.dart' show ToolCall;
 import '../models.dart';
-import 'needs_you.dart' show PermissionAsk;
+import 'needs_you.dart' show PermissionAsk, toolCallTarget;
 import 'projects.dart' show shQuote;
 
 /// A Claude Code dialog (permission, question, trust) has numbered choices (`❯ 1. Yes`) or, without numbers, an
@@ -83,11 +83,25 @@ sealed class ShownPrompt {
       if (parts.length < 3) return null;
       return ShownMcp(parts.sublist(2).join('__'), mcpArgs(c.input));
     }
-    return _of(c.name, switch (c.name) { 'Bash' => s('command'), 'WebFetch' => s('url'), _ => s('file_path') ?? s('notebook_path') });
+    final path = s('file_path');
+    // A file card names the change too: the same file with another change is another request.
+    if (c.name == 'Edit' && path != null && c.input['old_string'] is String && c.input['new_string'] is String) {
+      return ShownEdit(path, c.input['old_string'] as String, c.input['new_string'] as String, all: c.input['replace_all'] == true);
+    }
+    if (c.name == 'Write' && path != null && c.input['content'] is String) return ShownWrite(path, c.input['content'] as String);
+    return _of(c.name, switch (c.name) { 'Bash' => s('command'), 'WebFetch' => s('url'), _ => null });
   }
 
+  /// What a card shows for [ask], read from [call] (the log's call the card is about) when it is that same call: only the call
+  /// has an edit's change or a new file's content. Else [ofAsk].
+  static ShownPrompt? of(PermissionAsk ask, ToolCall? call) =>
+      call != null && !call.done && call.name == ask.tool && !ask.partial && toolCallTarget(call) == ask.rawDetail.trim()
+          ? ofCall(call)
+          : ofAsk(ask);
+
   /// What a card's [ask] shows (its tool and detail, from the log: [PermissionAsk.fromLog] or the feed); null when it names no
-  /// tool, holds only the start of a longer command, or is a tool this can't match.
+  /// tool, holds only the start of a longer command, or is a tool this can't match. An edit or a new file's ask holds only its
+  /// path, not the change: null, so it is answered in the terminal (or through [of], with the call).
   static ShownPrompt? ofAsk(PermissionAsk ask) {
     final tool = ask.tool;
     if (tool == null || ask.partial) return null;
@@ -103,7 +117,6 @@ sealed class ShownPrompt {
       ? null
       : switch (tool) {
           'Bash' => ShownCommand(v),
-          'Edit' || 'Write' || 'MultiEdit' || 'NotebookEdit' => ShownFile(v),
           'Read' => ShownRead(v),
           'WebFetch' => ShownFetch(v),
           _ => null,
@@ -120,10 +133,21 @@ class ShownCommand extends ShownPrompt {
   final String command;
 }
 
-/// The file an edit or a new file is for, as the log has it (an absolute path).
-class ShownFile extends ShownPrompt {
-  const ShownFile(this.path);
+/// An Edit: its file (as the log has it, an absolute path), the text it replaces and the text it puts there ([all]: every
+/// occurrence).
+class ShownEdit extends ShownPrompt {
+  const ShownEdit(this.path, this.oldText, this.newText, {this.all = false});
   final String path;
+  final String oldText;
+  final String newText;
+  final bool all;
+}
+
+/// A Write: its file and the whole content it writes.
+class ShownWrite extends ShownPrompt {
+  const ShownWrite(this.path, this.content);
+  final String path;
+  final String content;
 }
 
 /// The file a Read outside the project is for.
@@ -217,12 +241,8 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
     case ShownCommand(:final command):
       final b = block();
       return header == 'Bash command' && b != null && b.join() == command.replaceAll('\n', '');
-    case ShownFile(:final path):
-      if (!const {'Edit file', 'Create file', 'Write file', 'Overwrite file', 'Update file'}.contains(header)) return false;
-      final end = lines.indexWhere((l) => _dashRule.hasMatch(l) || l.trim().startsWith('Do you want'), h + 1);
-      if (end < 0) return false;
-      final p = [for (final l in lines.sublist(h + 1, end)) _unbox(l)].join().trim();
-      return p.isNotEmpty && (p == path || (!p.startsWith('/') && cwd != null && '${cwd.replaceFirst(RegExp(r'/+$'), '')}/$p' == path));
+    case ShownEdit(:final path) || ShownWrite(:final path):
+      return _fileShows(lines, h, header, shown, path, cwd);
     case ShownRead(:final path):
       final b = block();
       return header == 'Read file' && b != null && b.join() == 'Read($path)';
@@ -273,6 +293,111 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
       }
       return true;
   }
+}
+
+/// Whether a file dialog ([lines], its first line at [h]) is [shown]'s change to [path], whole when it fits on the pane.
+/// Each tool has its own header: an Edit's is "Edit file"; a Write's "Create file" (a new file) or "Overwrite file" (a diff
+/// against the old one). When the change is too long for the pane, Claude Code scrolls the dialog itself ("↑ 53 more lines")
+/// and its top (header, path, the start of the change) is gone: then the question names the file and every line still shown
+/// must be the card's.
+bool _fileShows(List<String> lines, int h, String header, ShownPrompt shown, String path, String? cwd) {
+  final name = path.split('/').where((p) => p.isNotEmpty).lastOrNull ?? path;
+  final question = lines.lastWhere((l) => l.trim().startsWith('Do you want'), orElse: () => '').trim();
+  final clipped = !header.endsWith(' file') && lines.any((l) => RegExp(r'^\s*↑ \d+ more line').hasMatch(l));
+  final List<String> rows;
+  final String kind;
+  if (clipped) {
+    // The rows still shown, down to the dashed rule that closes the change.
+    final end = lines.indexWhere(_dashRule.hasMatch, h);
+    if (end < 0) return false;
+    rows = lines.sublist(h, end);
+    kind = switch (question) {
+      _ when question == 'Do you want to make this edit to $name?' => 'Edit file',
+      _ when question == 'Do you want to create $name?' => 'Create file',
+      _ when question == 'Do you want to overwrite $name?' => 'Overwrite file',
+      _ => '',
+    };
+  } else {
+    final a = lines.indexWhere(_dashRule.hasMatch, h + 1);
+    final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
+    if (b < 0) return false;
+    final p = [for (final l in lines.sublist(h + 1, a)) _unbox(l)].join().trim();
+    if (!(p == path || (!p.startsWith('/') && cwd != null && '${cwd.replaceFirst(RegExp(r'/+$'), '')}/$p' == path))) return false;
+    rows = lines.sublist(a + 1, b);
+    kind = header;
+  }
+  switch (shown) {
+    case ShownEdit(:final oldText, :final newText, :final all) when kind == 'Edit file':
+      final d = _diffRows(rows, signs: true, clipped: clipped);
+      if (d == null || !d.any((r) => r.$2 != ' ')) return false;
+      if (clipped) {
+        // Only a window of the change shows: each removed line must be one of the old text's, each added one the new text's.
+        return d.every((r) => switch (r.$2) { '-' => _lineOf(r.$3, oldText), '+' => _lineOf(r.$3, newText), _ => true });
+      }
+      final o = [for (final r in d) if (r.$2 != '+') r.$3].join('\n');
+      final n = [for (final r in d) if (r.$2 != '-') r.$3].join('\n');
+      if (all) return o.contains(oldText) && o.replaceAll(oldText, newText) == n;
+      // The old side with the old text put back as the new at one place it occurs is exactly the new side.
+      for (var i = o.indexOf(oldText); i >= 0 && oldText.isNotEmpty; i = o.indexOf(oldText, i + 1)) {
+        if (o.replaceRange(i, i + oldText.length, newText) == n) return true;
+      }
+      return false;
+    case ShownWrite(:final content) when kind == 'Create file':
+      final d = _diffRows(rows, signs: false, clipped: clipped);
+      final want = (content.endsWith('\n') ? content.substring(0, content.length - 1) : content).split('\n');
+      if (d == null || d.isEmpty || !d.every((r) => r.$1 != null && r.$1! <= want.length && want[r.$1! - 1] == r.$3)) return false;
+      // Whole: every line, in order, from the first.
+      return clipped || (d.length == want.length && d.first.$1 == 1);
+    case ShownWrite(:final content) when kind == 'Overwrite file':
+      // A diff against the old file: each added line is the card's line at its number; the old lines aren't the card's to know.
+      final d = _diffRows(rows, signs: true, clipped: clipped);
+      final want = (content.endsWith('\n') ? content.substring(0, content.length - 1) : content).split('\n');
+      final added = d?.where((r) => r.$2 == '+').toList() ?? const [];
+      return added.isNotEmpty && added.every((r) => r.$1 != null && r.$1! <= want.length && want[r.$1! - 1] == r.$3);
+    default:
+      return false;
+  }
+}
+
+/// Whether [text], one whole line of a file, can be a line the change [change] covers: a middle line of it exactly, its first
+/// line at the end, its last at the start, or (a one-line change) anywhere in it.
+bool _lineOf(String text, String change) {
+  final lines = change.split('\n');
+  if (lines.length == 1) return text.contains(change);
+  for (var i = 1; i < lines.length - 1; i++) {
+    if (text == lines[i]) return true;
+  }
+  return text.endsWith(lines.first) || text.startsWith(lines.last);
+}
+
+/// The rows of a file dialog's change as (line number, sign, text), a row the pane wrapped joined back onto its line: a diff's
+/// ` 12 -old`, ` 12 +new`, ` 12  same` ([signs]), or a new file's ` 12 text`. A wrapped row repeats the sign under a blank
+/// number. When [clipped], rows before the first numbered one (the rest of a line whose start scrolled off) are skipped.
+/// Null for a row that is neither.
+List<(int?, String, String)>? _diffRows(List<String> rows, {required bool signs, required bool clipped}) {
+  final numbered = signs ? RegExp(r'^( *)(\d+)(?: ([-+ ])(.*))?$') : RegExp(r'^( *)(\d+)(?: (.*))?$');
+  final out = <(int?, String, String)>[];
+  int? col; // where the sign (a diff) or the text (a new file) starts
+  for (final row in rows) {
+    final m = numbered.firstMatch(row);
+    if (m != null) {
+      col = m[1]!.length + m[2]!.length + 1;
+      out.add(signs ? (int.parse(m[2]!), m[3] ?? ' ', m[4] ?? '') : (int.parse(m[2]!), '', m[3] ?? ''));
+      continue;
+    }
+    if (col == null) {
+      if (clipped || row.trim().isEmpty) continue;
+      return null;
+    }
+    if (row.length <= col || row.substring(0, col).trim().isNotEmpty) return row.trim().isEmpty ? out : null;
+    if (signs) {
+      if (row[col] != out.last.$2 && !(row[col] == ' ' && out.last.$2 == ' ')) return null;
+      out[out.length - 1] = (out.last.$1, out.last.$2, out.last.$3 + row.substring(col + 1));
+    } else {
+      out[out.length - 1] = (out.last.$1, '', out.last.$3 + row.substring(col));
+    }
+  }
+  return out;
 }
 
 /// [s] decoded when it is a JSON string literal, else null.

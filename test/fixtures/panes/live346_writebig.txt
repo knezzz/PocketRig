@@ -1,0 +1,45 @@
+  18 row 18
+  19 row 19
+  20 row 20
+  21 row 21
+  22 row 22
+  23 row 23
+  24 row 24
+  25 row 25
+  26 row 26
+  27 row 27
+  28 row 28
+  29 row 29
+  30 row 30
+  31 row 31
+  32 row 32
+  33 row 33
+  34 row 34
+  35 row 35
+  36 row 36
+  37 row 37
+  38 row 38
+  39 row 39
+  40 row 40
+  41 row 41
+  42 row 42
+  43 row 43
+  44 row 44
+  45 row 45
+  46 row 46
+  47 row 47
+  48 row 48
+  49 row 49
+  50 row 50
+  51 the quick brown fox jumps over the lazy dog and keeps running far beyond t
+     he edge
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create new.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file
+      commands) for this session (shift+tab)
+   3. No
+ ↑ 22 more lines
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+

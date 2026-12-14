@@ -35,6 +35,7 @@ import 'reveal.dart';
 import 'theme.dart';
 import 'worktree_chip.dart';
 import 'tiles_screen.dart' show rigHome;
+import 'questions_tab.dart' show openAsksOf, seatStatusOf;
 
 /// A path as the host's person writes it: `/Users/me/code/app` and `/home/me/code/app` are `~/code/app`.
 /// shortcut: the home is read from the path's first two parts (macOS and Linux), not asked of the host; a root user's
@@ -502,8 +503,11 @@ class _RigsHomeState extends State<RigsHome> {
     // The agents of the card in tier then name order; the idle (not recent) and stopped ones fold into '+N idle'.
     List<Seat> ordered(Iterable<Seat> seats) => homeOrder.sorted<Seat>(seats,
         key: (s) => '$key/${s.logicalId}', raw: seatTier, name: (s) => s.logicalId, asked: (s) => s.waitingSince ?? now);
-    final seats = ordered([for (final s in r.seats) if (seatVisible(s, now)) s]);
-    final folded = ordered([for (final s in r.seats) if (s.isAgent && !seatVisible(s, now)) s]);
+    // An agent with an ask open to you is never folded away with the idle ones.
+    final feed = fleet.feedFor(host);
+    bool visible(Seat s) => seatVisible(s, now) || openAsksOf(feed, s).isNotEmpty;
+    final seats = ordered([for (final s in r.seats) if (visible(s)) s]);
+    final folded = ordered([for (final s in r.seats) if (s.isAgent && !visible(s)) s]);
     final open = homeIdleOpen.contains(key);
     final allIdle = rigTier(r) == 3;
     final label = host.rigLabel(r.rig.name);
@@ -513,9 +517,9 @@ class _RigsHomeState extends State<RigsHome> {
             for (final s in list)
               AgentRow(
                 name: s.logicalId,
-                status: Status.of(s.state),
+                status: seatStatusOf(s, feed),
                 runtime: s.runtime,
-                needsYou: s.state == SeatState.needsYou,
+                needsYou: seatStatusOf(s, feed) == Status.needsYou,
                 taskColor: s.launchFailed ? k.removed : null,
                 // Only when it runs in another worktree than its rig.
                 extra: seatPlaceChip(s, r.primaryCwd),

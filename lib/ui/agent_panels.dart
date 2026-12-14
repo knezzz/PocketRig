@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -17,6 +18,8 @@ import '../data/host_store.dart' show isDesktop;
 import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
+import 'questions_tab.dart';
+import 'status_shape.dart';
 import 'tab_strip.dart';
 import 'reveal.dart';
 import 'theme.dart';
@@ -27,8 +30,8 @@ import 'theme.dart';
 class DockTab {
   const DockTab._(this.id);
   final String id;
-  static const info = DockTab._('info'), files = DockTab._('files'), images = DockTab._('images');
-  static const builtins = [info, files, images];
+  static const info = DockTab._('info'), questions = DockTab._('questions'), files = DockTab._('files'), images = DockTab._('images');
+  static const builtins = [info, questions, files, images];
 
   /// A plugin's tab, by its `pluginId/tabId` key.
   factory DockTab.plugin(String key) => DockTab._('plugin:$key');
@@ -64,6 +67,12 @@ final agentPanels = ValueNotifier<PanelLayout>(const PanelLayout());
 
 /// The dock's tab, one for every dock (like [agentPanels]): the chips above the composer set it.
 final agentDockTab = ValueNotifier<DockTab>(DockTab.info);
+
+/// The ask the Questions tab scrolls to (Open agent on its card), by request id; null for none.
+final questionsFocus = ValueNotifier<String?>(null);
+
+/// Whether [seat] has a Questions tab: only an agent in a team, which has a queue to send asks through.
+bool hasQuestions(Seat seat) => seat.rigId.isNotEmpty && seat.sessionName != null;
 
 /// The least width the conversation or terminal beside the dock needs (about 70 terminal columns, a chat column you can read).
 /// When the area leaves it less than this with the dock's width taken off, the dock hides itself.
@@ -401,6 +410,19 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
           ],
         ]),
       ),
+      if (AppScope.read(context).active case final host? when hasQuestions(s))
+        ListenableBuilder(
+          listenable: SeatAsks.of(host, s.sessionName!),
+          builder: (context, _) {
+            final open = openAsksOf(feed, s).length;
+            return OptionRow(
+              title: const Text('Questions'),
+              subtitle: Text(questionsLine(SeatAsks.of(host, s.sessionName!).total ?? 0, open), style: TextStyle(fontSize: kSmall, color: k.muted)),
+              trailing: open > 0 ? const StatusShape(Status.needsYou, size: 10) : null,
+              onTap: () => agentDockTab.value = DockTab.questions,
+            );
+          },
+        ),
       const Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 0), child: SectionLabel('Running here')),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -440,20 +462,37 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                     listenable: pluginStore,
                     builder: (context, _) {
                       final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.agent);
-                      final tabs = [...DockTab.builtins, for (final p in plugins) DockTab.plugin(p.key)];
+                      final asks = host != null && hasQuestions(widget.seat);
+                      final tabs = [
+                        for (final t in DockTab.builtins)
+                          if (t != DockTab.questions || asks) t,
+                        for (final p in plugins) DockTab.plugin(p.key)
+                      ];
+                      final builtins = tabs.length - plugins.length;
                       return ValueListenableBuilder<DockTab>(valueListenable: agentDockTab, builder: (context, shown, _) {
                         // A plugin turned off or removed while its tab was open: back to Info.
                         final tab = tabs.contains(shown) ? shown : DockTab.info;
-                        final plugin = tab.id.startsWith('plugin:') ? plugins[tabs.indexOf(tab) - DockTab.builtins.length] : null;
+                        final plugin = tab.id.startsWith('plugin:') ? plugins[tabs.indexOf(tab) - builtins] : null;
+                        final seatAsks = asks ? SeatAsks.of(host, widget.seat.sessionName!) : null;
+                        final open = asks ? openAsksOf(feed, widget.seat).length : 0;
                         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          TabStrip<DockTab>(
+                          ListenableBuilder(
+                            listenable: seatAsks ?? agentPanels,
+                            builder: (context, _) => TabStrip<DockTab>(
                             values: tabs,
-                            labels: ['Info', 'Files ${files.length}', 'Images ${images.length}', for (final p in plugins) p.title],
+                            labels: [
+                              'Info',
+                              if (asks) 'Questions ${max(seatAsks!.total ?? 0, open)}',
+                              'Files ${files.length}',
+                              'Images ${images.length}',
+                              for (final p in plugins) p.title
+                            ],
+                            leading: [null, if (asks && open > 0) const StatusShape(Status.needsYou, size: 10, semantics: false)],
                             selected: tab,
                             onChanged: (t) => agentDockTab.value = t,
                             semanticLabel: 'Agent panels',
                             reorder: pluginReorder(context, host, PluginScreen.agent, plugins),
-                          ),
+                          )),
                           Expanded(
                             child: plugin != null && host != null
                                 ? PluginTabView(
@@ -462,6 +501,11 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                                     item: plugin,
                                     env: agentPluginEnv(host, widget.seat),
                                     locateTranscript: agentLocateTranscript(widget.seat))
+                                : tab == DockTab.questions && host != null
+                                    ? ValueListenableBuilder<String?>(
+                                        valueListenable: questionsFocus,
+                                        builder: (context, focus, _) =>
+                                            QuestionsPanel(host: host, seat: widget.seat, feed: feed, focus: focus))
                                 : tab == DockTab.files
                                     ? PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files))
                                     : tab == DockTab.images

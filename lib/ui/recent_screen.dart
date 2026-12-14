@@ -28,6 +28,7 @@ import 'rig/rig_chat.dart';
 import 'status_shape.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
+import 'agent_panels_sheet.dart' show questionsOnOpen;
 
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
@@ -281,7 +282,12 @@ class _RecentScreenState extends State<RecentScreen> {
                       where: target == null
                           ? f.host.name
                           : _where(f.host, target.$2.cwd, target.$1.isEmpty ? null : f.host.rigLabel(target.$1)),
-                      onOpen: target == null ? null : () => _openSeat(f.host, target.$1, target.$2),
+                      onOpen: target == null
+                          ? null
+                          : () {
+                              questionsOnOpen(target.$2, a.requestId);
+                              _openSeat(f.host, target.$1, target.$2);
+                            },
                       onSubmit: app == null || app.state != CoreAppState.ready
                           ? null
                           : (answer) async {

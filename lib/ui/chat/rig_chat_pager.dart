@@ -19,6 +19,7 @@ import '../tiles_screen.dart' show TilesScreen, terminalInTile;
 import '../theme.dart';
 import 'chat_header.dart';
 import 'seat_switcher.dart';
+import '../questions_tab.dart' show QuestionsWaitingLine;
 
 /// What the page on screen tells the pager's header: its subtitle, git bar, the rig's agents (for the tabs) and menu.
 class ChatHeaderInfo {
@@ -176,6 +177,7 @@ class _RigChatPagerState extends State<RigChatPager> {
           showBack: !(isDesktop && r != null),
           tabs: _tabs.length > 1 ? SeatSwitcher(seats: _tabs, selected: _selected, onTap: _tapTab) : null,
         ),
+        QuestionsWaitingLine(seat: _pages.where((s) => s.logicalId == _selected).firstOrNull),
         Expanded(
           // The dock and its previews beside the pages (the Mac), following the agent on show.
           child: PanelPreviewHost(

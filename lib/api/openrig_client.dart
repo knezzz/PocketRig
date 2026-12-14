@@ -593,6 +593,19 @@ class OpenRigClient {
           .map(QueueItem.fromJson)
           .toList();
 
+  /// GET /api/queue/list — the rows [session] sent, every state, newest first; [to]: only those to that address. [compact]
+  /// leaves out bodies, questions and answers: the cheap read, for counting.
+  Future<List<Map<String, Object?>>> queueSent(String session, {String? to, int limit = 50, bool compact = false}) async =>
+      _rows(await _get('/api/queue/list', {
+        'sourceSession': session,
+        if (to != null) 'destinationSession': to,
+        'limit': '$limit',
+        if (compact) 'compact': '1',
+      }));
+
+  /// GET /api/queue/<id> as the daemon returns it, `answers[]` included.
+  Future<Object?> queueDetail(String id) => _get('/api/queue/${Uri.encodeComponent(id)}');
+
   /// POST /api/queue/create — `rig queue create`: durable work on [destination]'s queue (member@rig). The daemon
   /// records [sender] as a claimed actor, since the app has no seat identity. [id] is minted by the caller
   /// ([newQitemId]) and reused on retry: the daemon absorbs a repeat of the same id instead of adding a second row.

@@ -15,6 +15,7 @@ import '../../ssh/ssh_exec.dart';
 import '../../terminal/transport.dart';
 import '../account_lines.dart';
 import '../agent_details.dart';
+import '../agent_panels.dart' show hasQuestions;
 import '../answer_bar.dart';
 import '../chat/jobs_view.dart' show showJobsSheet;
 import '../chat_screen.dart' show ChatScreen, showGitSheet;
@@ -30,6 +31,8 @@ import '../terminal_screen.dart';
 import '../theme.dart';
 import 'add_to_queue_sheet.dart' show canQueue, showAddToQueue;
 import '../progress_bar.dart' show ContextBar;
+import '../agent_panels_sheet.dart' show openQuestions;
+import '../questions_tab.dart';
 import 'rig_chat.dart' show showHandoff;
 import 'seat_actions.dart' show editSeatInSpec, runSeatAction;
 import 'seats_tab.dart' show askLine, seatLine;
@@ -450,6 +453,22 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     return [
       Section('Now', children: [
         DetailRow('Status', Text(status, style: TextStyle(fontSize: kText, color: waiting ? k.shell : _statusColor(k, s)))),
+        if (AppScope.read(context).active case final host? when hasQuestions(s))
+          ListenableBuilder(
+            listenable: Listenable.merge([SeatAsks.of(host, s.sessionName!), fleet.feedFor(host)]),
+            builder: (context, _) {
+              final open = openAsksOf(fleet.feedFor(host), s).length;
+              final asked = SeatAsks.of(host, s.sessionName!).total ?? 0;
+              return DetailRow(
+                'Questions',
+                Row(children: [
+                  Expanded(child: Text(questionsLine(asked, open), style: TextStyle(fontSize: kText, color: k.ink))),
+                  if (open > 0) const StatusShape(Status.needsYou, size: 10),
+                ]),
+                onTap: asked + open == 0 ? null : () => openQuestions(context, s),
+              );
+            },
+          ),
         if (d?.now != null) DetailRow('Running', Text(d!.now!, style: mono(context, size: kSmall, color: k.ink))),
         if (task != null || s.activeWorkCount > 0)
           DetailRow(

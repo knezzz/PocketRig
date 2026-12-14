@@ -440,6 +440,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       addTearDown(pluginStore.clear);
+      // Wide enough for every tab: Info, Questions, Files and Images fill the default 320, and the strip scrolls past them.
+      agentPanels.value = const PanelLayout(width: 600);
+      addTearDown(() => agentPanels.value = const PanelLayout());
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
       final host = AppScope.read(tester.element(find.byType(AgentPanelDock))).active!;
       final commands = <String>[];

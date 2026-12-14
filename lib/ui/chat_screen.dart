@@ -72,6 +72,7 @@ import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'rig_screen.dart' show editRigSpec;
 import 'terminal_screen.dart';
+import 'questions_tab.dart' show QuestionsWaitingLine;
 
 part 'chat/chat_log.dart';
 part 'chat/chat_media.dart';
@@ -906,6 +907,7 @@ class _ChatPageState extends State<ChatPage> {
           // The Mac: the panels toggle in the agent row, and the dock with its previews beside the chat.
           extraActions: [if (isDesktop) const AgentInfoButton()],
         ),
+        if (!_loose && !_subagent) QuestionsWaitingLine(seat: _seat),
         if (isDesktop)
           Expanded(child: PanelPreviewHost(seat: _seat, headerBack: pageHasBack(context), child: Column(children: content)))
         else

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../data/fleet.dart';
 import '../../data/home_order.dart';
 import '../../data/host_store.dart' show isDesktop;
+import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../app_icon.dart';
 import '../chat_screen.dart' show seatScreen;
@@ -15,6 +16,7 @@ import '../project_tally.dart';
 import '../rigs_home.dart' show homeNow, seatTier;
 import '../status_shape.dart';
 import '../theme.dart';
+import '../questions_tab.dart' show seatStatusOf;
 
 /// Running teams as tiles, one column, two where there is room: the ones that need you first, then the working ones.
 class TeamTiles extends StatelessWidget {
@@ -178,7 +180,8 @@ class _AgentChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final status = Status.of(seat.state);
+    final host = AppScope.read(context).active;
+    final status = host == null ? Status.of(seat.state) : seatStatusOf(seat, fleet.feedFor(host));
     final c = status.textColor(k);
     final height = isDesktop ? 28.0 : 32.0;
     // Over the plain surface on an amber tile too, so an idle chip stays grey and is not taken for one that needs you.

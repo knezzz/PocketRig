@@ -47,6 +47,7 @@ import 'account_lines.dart';
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'rig_screen.dart' show RigScreen;
 import 'tiles_screen.dart';
+import 'questions_tab.dart' show openAsksOf, seatStatusOf;
 
 /// Narrower than this, the desktop window uses the phone layout.
 const desktopPanesMinWidth = 1000.0;
@@ -1187,7 +1188,13 @@ class _RigGroup extends StatelessWidget {
     final seats = r.seats.where((s) => s.isAgent || s.state != SeatState.stopped).toList();
     // The same order as the Rigs home's card: tier, then the oldest ask first, then name.
     final now = homeNow();
-    final shown = homeOrder.sorted<Seat>(fleet.rigSeatsShown(key, seats),
+    final feed = fleet.feedFor(host);
+    // An agent with an ask open to you is listed even where the active-only view hides idle agents: a request is never hidden.
+    final listed = fleet.rigSeatsShown(key, seats);
+    final shown = homeOrder.sorted<Seat>(
+        fleet.rigView(key, seats) == RigView.collapsed
+            ? listed
+            : [...listed, for (final s in seats) if (!listed.contains(s) && openAsksOf(feed, s).isNotEmpty) s],
         key: (s) => '$key/${s.logicalId}', raw: seatTier, name: (s) => s.logicalId, asked: (s) => s.waitingSince ?? now);
     final view = fleet.rigView(key, seats);
     final name = host.rigLabel(r.rig.name);
@@ -1244,7 +1251,7 @@ class _RigGroup extends StatelessWidget {
           _Row(
             level: _Level.agent,
             depth: depth + 1,
-            agentStatus: Status.of(s.state),
+            agentStatus: seatStatusOf(s, feed),
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),

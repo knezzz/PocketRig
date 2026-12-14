@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../data/fleet.dart' show fleet;
 import '../data/host_store.dart' show isDesktop;
+import '../main.dart' show AppScope;
 import '../models.dart';
 import 'agent_view_switch.dart';
 import 'progress_bar.dart';
+import 'questions_tab.dart' show seatStatusOf;
 import 'status_shape.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
@@ -100,7 +103,13 @@ class AgentHeader extends StatelessWidget {
         : Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(child: heading),
             const SizedBox(width: 8),
-            StatusShape(Status.of(s.state), size: 14),
+            // Needs you while the agent has an ask open to you, even when its session is idle.
+            if (context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active case final host?)
+              ListenableBuilder(
+                  listenable: fleet.feedFor(host),
+                  builder: (context, _) => StatusShape(seatStatusOf(s, fleet.feedFor(host)), size: 14))
+            else
+              StatusShape(Status.of(s.state), size: 14),
           ]);
     final hasBack = showBack && pageHasBack(context);
     return Material(

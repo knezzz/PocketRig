@@ -171,7 +171,7 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n));
     expect(mostAtOnce, inInclusiveRange(2, 6), reason: 'read together, a few at a time');
     expect(find.textContaining('Asked of'), findsNothing, reason: 'asked of the person this app answers as: nothing to say');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Yes').first);
+    await tester.tap(find.widgetWithText(FilledButton, 'Yes').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(posted, hasLength(1));
     expect(List.generate(_n, _id), contains(posted.single));

@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../api/openrig_client.dart';
+import '../data/agent_questions.dart';
+import '../data/core_answer.dart';
+import '../data/core_app.dart';
+import '../data/core_ask.dart';
+import '../data/fleet.dart' show HostFeed, fleet;
+import '../main.dart';
+import '../models.dart';
+import 'common.dart' show ago;
+import 'agent_panels.dart' show hasQuestions;
+import 'agent_panels_sheet.dart' show openQuestions;
+import 'inbox/core_ask_card.dart';
+import 'kit.dart' show SectionLabel, navMouse;
+import 'status_shape.dart';
+import 'theme.dart';
+
+/// The asks the feed shows open for [seat]: exactly what Needs you counts for it, so the two never disagree.
+List<AttentionItem> openAsksOf(HostFeed? feed, Seat seat) => [
+      for (final i in feed?.needsYouItems ?? const [])
+        if (i.action case final a? when a.requestId != null && a.asker == seat.sessionName) a
+    ];
+
+/// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
+Status seatStatusOf(Seat seat, HostFeed? feed) =>
+    seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
+
+/// "25 asked, 1 waiting for you", or "None yet": the Questions rows' text.
+String questionsLine(int asked, int open) =>
+    asked == 0 && open == 0 ? 'None yet' : ['${asked < open ? open : asked} asked', if (open > 0) '$open waiting for you'].join(', ');
+
+/// An agent's asks to people, from its computer's queue: how many, and the closed ones newest first. One per agent, kept
+/// while the app runs, so the tab, the rows and the pill share a read.
+class SeatAsks extends ChangeNotifier {
+  SeatAsks._(this.host, this.session);
+  final Host host;
+  final String session;
+
+  static final _all = <String, SeatAsks>{};
+
+  /// [session]'s asks on [host], read the first time they are wanted.
+  static SeatAsks of(Host host, String session) =>
+      _all.putIfAbsent('${host.id}|$session', () => SeatAsks._(host, session)..load());
+
+  /// Forgets every agent's asks (tests).
+  @visibleForTesting
+  static void reset() => _all.clear();
+
+  /// Every ask, open or closed; null until the first read.
+  int? total;
+
+  /// The closed asks read so far, newest first, and how many there are in all.
+  List<AgentAsk> closed = const [];
+  int closedTotal = 0;
+
+  /// Why the last read failed, and when one last worked.
+  String? error;
+  DateTime? lastRead;
+  bool loading = false;
+
+  /// How many closed asks to show: 50 more with each Show older.
+  int shown = 50;
+
+  // shortcut: counts only the newest 1000 rows the agent sent; raise it if an agent sends more between two of its asks.
+  static const _scan = 1000;
+
+  Future<void>? _loading;
+
+  /// Reads them again; a read already under way is joined, not repeated.
+  Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
+
+  Future<void> _load() async {
+    loading = true;
+    notifyListeners();
+    try {
+      final api = OpenRigClient.create(host);
+      // The cheap read finds the asks and whom they went to; the full read, per person asked, brings their questions and answers.
+      final sent = (await api.queueSent(session, limit: _scan, compact: true)).where(AgentAsk.isAsk).toList();
+      final to = {for (final r in sent) '${r['destinationSession']}'};
+      final full = [for (final t in to) ...await api.queueSent(session, to: t, limit: shown + 50)];
+      final asks = asksOf(full);
+      total = sent.length;
+      closedTotal = sent.where((r) => const {'done', 'canceled', 'expired', 'handed-off'}.contains(r['state'])).length;
+      closed = [for (final a in asks) if (a.status != AskState.open) a];
+      error = null;
+      lastRead = DateTime.now();
+    } catch (e) {
+      error = e is OpenRigException ? e.message : '$e';
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  void older() {
+    shown += 50;
+    load();
+  }
+}
+
+/// The Questions tab: the agent's open asks as the Needs you cards, answerable here, then its answered and closed ones,
+/// folded to two lines each. [focus]: an ask to scroll to (from Open agent on its card).
+class QuestionsPanel extends StatefulWidget {
+  const QuestionsPanel({super.key, required this.host, required this.seat, required this.feed, this.focus});
+  final Host host;
+  final Seat seat;
+  final HostFeed? feed;
+  final String? focus;
+
+  @override
+  State<QuestionsPanel> createState() => _QuestionsPanelState();
+}
+
+class _QuestionsPanelState extends State<QuestionsPanel> {
+  late SeatAsks _asks = SeatAsks.of(widget.host, widget.seat.sessionName ?? '');
+  (CoreApp, List<CoreAsk>)? _core;
+  String _coreFor = '';
+  String? _unfolded;
+  final _details = <String, List<AskAnswer>>{};
+  final _focusKey = GlobalKey();
+  String? _scrolledTo;
+
+  @override
+  void didUpdateWidget(QuestionsPanel old) {
+    super.didUpdateWidget(old);
+    if (old.seat.sessionName != widget.seat.sessionName || old.host.id != widget.host.id) {
+      _asks = SeatAsks.of(widget.host, widget.seat.sessionName ?? '');
+      _core = null;
+      _coreFor = '';
+      _unfolded = null;
+    }
+  }
+
+  /// Reads the open asks' questions from the Core app (the Inbox's route), and the history again when an ask closed.
+  void _sync(List<AttentionItem> open) {
+    final ids = [for (final i in open) i.requestId!].join(' ');
+    if (ids == _coreFor) return;
+    final closedOne = _coreFor.isNotEmpty;
+    _coreFor = ids;
+    if (closedOne) _asks.load();
+    if (open.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCore());
+  }
+
+  Future<void> _loadCore() async {
+    final ids = _coreFor.split(' ').where((s) => s.isNotEmpty).toList();
+    final r = await loadCoreAsks(AppScope.read(context), widget.host, requests: ids);
+    if (mounted) setState(() => _core = r);
+  }
+
+  Future<void> _unfold(AgentAsk a) async {
+    setState(() => _unfolded = _unfolded == a.id ? null : a.id);
+    if (_unfolded == null || _details.containsKey(a.id)) return;
+    try {
+      final d = await OpenRigClient.create(widget.host).queueDetail(a.id);
+      if (mounted) setState(() => _details[a.id] = answersOf(d));
+    } catch (_) {/* the folded line stays; who answered is the person asked */}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = widget.feed;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_asks, if (feed != null) feed]),
+      builder: (context, _) {
+        final open = openAsksOf(feed, widget.seat);
+        _sync(open);
+        // Once per ask asked for, when its row is built (the history may still be loading).
+        if (widget.focus != null && widget.focus != _scrolledTo) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final c = _focusKey.currentContext;
+            if (c == null || !mounted) return;
+            _scrolledTo = widget.focus;
+            Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 200));
+          });
+        }
+        return ListView(padding: const EdgeInsets.all(12), children: _body(context, open));
+      },
+    );
+  }
+
+  List<Widget> _body(BuildContext context, List<AttentionItem> open) {
+    final k = Tokens.of(context);
+    final a = _asks;
+    final who = widget.seat.logicalId.split('.').last;
+    final app = _core?.$1;
+    final me = app?.actor;
+    final muted = TextStyle(fontSize: kText, color: k.muted);
+    if (a.total == null && open.isEmpty) {
+      if (a.error != null) return [_offline(context, a)];
+      return [Text('Loading questions…', style: muted)];
+    }
+    if ((a.total ?? 0) == 0 && open.isEmpty) {
+      return [
+        Text("$who hasn't asked you anything yet", style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
+        const SizedBox(height: 6),
+        Text('When it sends you a question, the question and your answer stay here.', style: muted),
+      ];
+    }
+    final read = _core?.$2 ?? const <CoreAsk>[];
+    return [
+      if (a.error != null) _offline(context, a),
+      if (open.isNotEmpty) ...[
+        const SectionLabel('Waiting for you'),
+        const SizedBox(height: 8),
+        for (final i in open)
+          if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
+            Padding(
+              key: i.requestId == widget.focus ? _focusKey : ValueKey('open|${i.requestId}'),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CoreAskCard(
+                key: ValueKey('ask|${widget.host.id}|${i.requestId}'),
+                ask: ask,
+                answeringAs: me,
+                unread: app?.unread[ask.requestId] == null ? null : "Couldn't load this question from ${widget.host.name}: ${app!.unread[ask.requestId]}.",
+                onRetry: _loadCore,
+                onSubmit: app == null || app.state != CoreAppState.ready
+                    ? null
+                    : (answer) async {
+                        final r = await submitCoreAnswer(AppScope.read(context), widget.host, ask, answer);
+                        if (r.outcome == AnswerOutcome.recorded && r.complete) unawaited(_asks.load());
+                        return r;
+                      },
+                onChanged: _loadCore,
+                loadSaved: () => savedCoreAnswer(AppScope.read(context), widget.host, ask),
+              ),
+            ),
+      ],
+      if (a.closedTotal > 0) ...[
+        Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: SectionLabel('Answered and closed, ${a.closedTotal}')),
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (n, ask) in a.closed.take(a.shown).indexed) ...[
+              if (n > 0) Divider(height: 1, color: k.border),
+              _PastAsk(
+                key: ask.id == widget.focus ? _focusKey : ValueKey('past|${ask.id}'),
+                ask: ask,
+                me: me,
+                answer: _details[ask.id]?.firstOrNull,
+                unfolded: _unfolded == ask.id,
+                onTap: () => _unfold(ask),
+              ),
+            ],
+          ]),
+        ),
+        if (a.closedTotal > a.shown && a.closed.length >= a.shown)
+          Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: a.loading ? null : a.older, child: Text(a.loading ? 'Loading…' : 'Show older'))),
+      ],
+    ];
+  }
+
+  Widget _offline(BuildContext context, SeatAsks a) {
+    final k = Tokens.of(context);
+    final seen = a.lastRead == null ? '' : ' Last seen ${ago(a.lastRead)} ago.';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(children: [
+        Expanded(child: Text("Can't reach ${widget.host.name}.$seen", style: TextStyle(fontSize: kText, color: k.muted))),
+        TextButton(onPressed: a.loading ? null : a.load, child: const Text('Retry')),
+      ]),
+    );
+  }
+}
+
+/// One answered or closed ask: two lines folded; unfolded, its questions, the options with the chosen one ticked, and who
+/// answered when.
+class _PastAsk extends StatelessWidget {
+  const _PastAsk({super.key, required this.ask, required this.me, required this.answer, required this.unfolded, required this.onTap});
+  final AgentAsk ask;
+  final String? me;
+  final AskAnswer? answer;
+  final bool unfolded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final answered = ask.status == AskState.answered;
+    final line2 = ask.line2(by: answer?.by, me: me);
+    final age = ask.askedAt == null ? '' : ago(ask.askedAt);
+    final state = switch (ask.status) { AskState.answered => 'answered', AskState.withdrawn => 'withdrawn', _ => 'closed' };
+    final muted = TextStyle(fontSize: kText, color: k.muted);
+    return Semantics(
+      button: true,
+      expanded: unfolded,
+      label: '${ask.summary}, $state, $age ago, $line2',
+      excludeSemantics: !unfolded,
+      child: Material(
+        color: unfolded ? k.fill : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                    child: Text(ask.summary,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+                const SizedBox(width: 8),
+                Text(age, style: TextStyle(fontSize: kSmall, color: k.muted)),
+                const SizedBox(width: 6),
+                answered
+                    ? Icon(Icons.check, size: 14, color: k.muted, semanticLabel: 'Answered')
+                    : const StatusShape(Status.stopped, size: 10),
+              ]),
+              const SizedBox(height: 4),
+              if (!unfolded) Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+              if (unfolded) ..._details(context, k),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _details(BuildContext context, Tokens k) {
+    final muted = TextStyle(fontSize: kText, color: k.muted);
+    final single = ask.questions.length == 1 ? ask.questions.first.text : null;
+    return [
+      if (ask.body.isNotEmpty && ask.body != single) _Body(ask.body),
+      for (final q in ask.questions) ...[
+        Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(q.text, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+        if (ask.answers[q.id] case final Map typed)
+          Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('${_replier()} replied: "${typed['text'] ?? ''}"', style: TextStyle(fontSize: kText, color: k.ink))),
+        for (final o in q.options) _option(k, o, chosen: ask.answers[q.id] == o.id || _decided(q, o)),
+      ],
+      Padding(padding: const EdgeInsets.only(top: 8), child: Text(ask.whenLine(answer: answer, me: me), style: TextStyle(fontSize: kSmall, color: k.muted))),
+      if (ask.questions.isEmpty) Text(ask.line2(by: answer?.by, me: me), style: muted),
+    ];
+  }
+
+  /// "You" when the person this app answers as replied (or nobody says who); else the replier's name.
+  String _replier() => answer == null || me == null || answer!.by == me ? 'You' : answer!.by.split('@').first;
+
+  /// Whether the person's mode chose [o] for them.
+  bool _decided(CoreQuestion q, ({String id, String label, bool recommended}) o) =>
+      ask.decided != null && ask.answers[q.id] == null && ask.decided!.chose.split(', ').contains(o.label);
+
+  Widget _option(Tokens k, ({String id, String label, bool recommended}) o, {required bool chosen}) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(children: [
+          SizedBox(width: 22, child: chosen ? Icon(Icons.check, size: 14, color: k.added, semanticLabel: 'Chosen') : null),
+          Expanded(
+              child: Text(o.label,
+                  style: TextStyle(fontSize: kText, fontWeight: chosen ? FontWeight.w600 : FontWeight.w400, color: chosen ? k.ink : k.muted))),
+          if (o.recommended) Text('Recommended', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        ]),
+      );
+}
+
+/// The ask's text, up to 6 lines, then Show all.
+class _Body extends StatefulWidget {
+  const _Body(this.text);
+  final String text;
+
+  @override
+  State<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends State<_Body> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final style = TextStyle(fontSize: kText, color: k.ink);
+    return LayoutBuilder(builder: (context, box) {
+      final tp = TextPainter(text: TextSpan(text: widget.text, style: style), maxLines: 6, textDirection: TextDirection.ltr)
+        ..layout(maxWidth: box.maxWidth);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.text, maxLines: _all ? null : 6, overflow: _all ? null : TextOverflow.ellipsis, style: style),
+        if (!_all && tp.didExceedMaxLines)
+          TextButton(onPressed: () => setState(() => _all = true), child: const Text('Show all')),
+      ]);
+    });
+  }
+}
+
+/// The amber line under an agent's header while it has asks open to you, whether it is idle, working or stopped: "1 question
+/// waiting for you", and Answer at the right. Any tap opens the Questions tab at the first of them. Nothing otherwise.
+class QuestionsWaitingLine extends StatelessWidget {
+  const QuestionsWaitingLine({super.key, required this.seat});
+  final Seat? seat;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = seat;
+    final host = AppScope.read(context).active;
+    if (s == null || host == null || !hasQuestions(s)) return const SizedBox.shrink();
+    final feed = fleet.feedFor(host);
+    return ListenableBuilder(
+      listenable: feed,
+      builder: (context, _) {
+        final open = openAsksOf(feed, s);
+        if (open.isEmpty) return const SizedBox.shrink();
+        final k = Tokens.of(context);
+        final text = '${open.length} ${open.length == 1 ? 'question' : 'questions'} waiting for you';
+        void go() => openQuestions(context, s, focus: open.first.requestId);
+        return Semantics(
+          button: true,
+          label: '$text. Answer',
+          onTap: go,
+          excludeSemantics: true,
+          child: Material(
+            color: k.waitFill,
+            shape: Border.symmetric(horizontal: BorderSide(color: k.waitLine)),
+            child: InkWell(
+              onTap: go,
+              child: SizedBox(
+                height: navMouse() ? 40 : 48,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(children: [
+                    const StatusShape(Status.needsYou, size: 12, semantics: false),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(text,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.wait))),
+                    Text('Answer', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

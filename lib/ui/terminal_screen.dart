@@ -33,6 +33,7 @@ import 'file_drop.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
 import 'rig/rig_host.dart' show RigMode, rigRoute;
+import 'questions_tab.dart' show QuestionsWaitingLine;
 
 /// Shift+Enter types a newline instead of submitting: ESC CR, which Claude Code binds (its /terminal-setup).
 FocusOnKeyEventCallback shiftEnterNewline(void Function(String) send) => (node, event) {
@@ -460,6 +461,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
               : Text(_error == null ? 'connecting…' : 'not connected',
                   style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
+        if (isSeat) QuestionsWaitingLine(seat: _seat ?? target.seat),
         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.all(8), action: 'Reconnect', onAction: _connect),
         Expanded(
           child: Stack(children: [

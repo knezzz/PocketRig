@@ -124,11 +124,19 @@ class _CoreAskCardState extends State<CoreAskCard> {
       answer = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (ask.forms.contains('option') && q != null)
           Wrap(spacing: 8, runSpacing: 8, children: [
+            // The asker's recommended option is the card's one filled button.
             for (final o in q.options)
-              OutlinedButton(style: outlined, onPressed: _busy ? null : () => _send(optionAnswer(o.id)), child: Text(o.label)),
+              o.recommended
+                  ? FilledButton(style: filled, onPressed: _busy ? null : () => _send(optionAnswer(o.id)), child: Text(o.label))
+                  : OutlinedButton(style: outlined, onPressed: _busy ? null : () => _send(optionAnswer(o.id)), child: Text(o.label)),
             if (ask.forms.contains('typed-reply'))
               OutlinedButton(style: outlined, onPressed: _busy ? null : () => setState(() => _typing = !_typing), child: const Text('Reply…')),
           ]),
+        // Written out too, so the meaning doesn't rest on the fill.
+        if (q?.recommended case final rec? when ask.forms.contains('option'))
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Recommended by ${ask.who}: ${rec.label}', style: TextStyle(fontSize: kSmall, color: k.muted))),
         if (_typing || !ask.forms.contains('option'))
           Padding(
             padding: const EdgeInsets.only(top: 8),

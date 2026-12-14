@@ -144,7 +144,8 @@ void main() {
     String listed(String? last) => 'pr-now 2026-12-10T13:45 +0100 CET\npr-home /Users/me\n'
         '${entry('x', 'In documents', folder: '/Users/me/Documents/app', last: last)}${entry('y', 'In code')}pr-done\n';
     for (final (helper, note) in [(false, without), (true, withIt)]) {
-      if (helper) loadSchedulerHelper = () async => Uint8List(1);
+      // Faked both ways: the app now bundles the real helper (44e1d89), so 'without' must say there is none.
+      loadSchedulerHelper = helper ? () async => Uint8List(1) : () async => null;
       await show(tester, section(host, folder: '~/code/app'), size: const Size(390, 1400));
       expect(find.textContaining('in Documents'), findsNothing);
       await tester.tap(find.text('New schedule'));

@@ -248,6 +248,8 @@ class HostFeed extends ChangeNotifier {
       loose = const [];
       subagents = const {};
       attention = const [];
+      attentionFailed = false;
+      _asksRead = false; // another daemon: its asks are not read yet
       lastMessages = const {};
       loaded = false;
       error = null;

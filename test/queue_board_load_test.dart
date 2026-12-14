@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/main.dart' show AppScope;
+import 'package:pocket_rig/models.dart' show Host;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 
@@ -121,6 +122,31 @@ void main() {
     expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
     expect(find.textContaining('Waiting for you'), findsOneWidget);
     await close(tester);
+  });
+
+  test('a host moved to another address or port: its asks are not read yet, so a failed first read there is "not known" again', () async {
+    await installFakes();
+    var psFails = false;
+    final inner = OpenRigClient.factory;
+    OpenRigClient.factory = (h) => OpenRigClient(h,
+        httpClient: MockClient((req) async {
+          if (req.url.path == '/api/ps' && psFails) return http.Response('{"error":"boom"}', 500);
+          final copy = http.Request(req.method, req.url)
+            ..headers.addAll(req.headers)
+            ..bodyBytes = req.bodyBytes;
+          return http.Response.fromStream(await fakeDaemon(h).send(copy));
+        }),
+        eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
+    addTearDown(() => OpenRigClient.factory = inner);
+    AppScope.resetClients();
+    final feed = fleet.feedFor(homelab);
+    await feed.refresh();
+    expect(feed.attentionFailed, isFalse, reason: 'the asks were read');
+    psFails = true;
+    feed.updateHost(Host.fromJson({...homelab.toJson(), 'daemonPort': 7434}));
+    expect(feed.attentionFailed, isFalse, reason: 'reset with the move');
+    await feed.refresh();
+    expect(feed.attentionFailed, isTrue, reason: 'the new daemon\'s asks were never read: not known, not "none"');
   });
 
   testWidgets('the first read of the asks hangs: Loading until the client gives up, then the neutral ask and the message', (tester) async {

@@ -71,6 +71,8 @@ void _withBoardTasks() {
       {'qitemId': id, 'summary': summary, 'state': state, 'priority': 'routine', 'sourceSession': from, 'destinationSession': to,
         'tsCreated': ago(age), 'tsUpdated': ago(age), 'body': summary, ...more};
   const slice = ['mission:OPR.99.0.5', 'slice:OPR.99.0.5.3'];
+  // b3 is this person's ask: their Needs you feed carries it, so the board draws it as for you.
+  extraAttention.add({'id': 'queue:b3', 'kind': 'action', 'summary': 'Ship 2.4 today or wait for the fix?', 'asker': 'lead@conveyor', 'at': ago(m * 12)});
   queueAdded.addAll([
     t('b1', 'Refund email template', 'pending', 'lead@conveyor', 'impl@conveyor', m * 12, {'tags': slice}),
     t('b2', 'Refund endpoint', 'in-progress', 'lead@conveyor', 'impl@conveyor', h * 2,
@@ -100,6 +102,7 @@ void _withBoardTasks() {
     for (var i = 0; i < 12; i++) t('old$i', 'Older task $i', 'done', 'lead@conveyor', 'impl@conveyor', const Duration(days: 2), {'closureReason': 'no-follow-on'}),
   ]);
   addTearDown(queueAdded.clear);
+  addTearDown(extraAttention.clear);
 }
 
 void _withInboxLog() {
@@ -540,6 +543,13 @@ void main() {
     _board('2d_rig_board', '2d · Rig › Work, the board on Waiting', () {
       _withBoardTasks();
       return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    }, after: (t) async {
+      // Alone, the Work screen has no feed read yet (the rig page reads it): read it, then show Waiting, as a phone that had it does.
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      for (var i = 0; i < find.textContaining('Waiting ').evaluate().length; i++) {
+        await t.tap(find.textContaining('Waiting ').at(i), warnIfMissed: false);
+      }
+      await t.pumpAndSettle();
     });
     _board('2d_rig_board_empty', '2d · Rig › Work, an empty column', () => WorkScreen(rig: rigFromFixture('r-conveyor')), after: (t) async {
       // Light and dark: each scenario's own tab.

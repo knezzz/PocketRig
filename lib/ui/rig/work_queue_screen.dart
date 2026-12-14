@@ -213,7 +213,17 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     ]);
   }
 
-  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer);
+  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: _yours());
+
+  /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them.
+  Set<String> _yours() {
+    final host = AppScope.read(context).active;
+    if (host == null) return const {};
+    return {
+      for (final i in fleet.feedFor(host).needsYouItems)
+        if (i.action?.requestId case final id?) id
+    };
+  }
 
   /// Answer: the asking agent's page, on its Questions tab at this ask (the ask's id is the row's).
   void _answer(QueueItem q) {
@@ -285,6 +295,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
             onRefresh: load,
             notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.vertical,
             child: QueueBoard(
+              yours: _yours(),
               items: all.where(_passes).toList(),
               onOpen: _openCard,
               onAnswer: _answer,

@@ -32,16 +32,19 @@ void main() {
       expect(boardColumn(_q('a', 'in-progress'), _now), BoardColumn.inProgress);
       expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.waiting);
     });
-    test('an open ask to a person waits on you, whatever its state; an FYI update to a person does not', () {
+    test('an open ask to a person is in Waiting, whatever its state; it is for you only when your Needs you feed has it', () {
+      const yours = {'a'};
       for (final s in ['pending', 'in-progress', 'blocked']) {
         expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.waiting, reason: s);
-        expect(forYou(_q('a', s, to: _person)), isTrue, reason: '$s, humanIntent null counts as an ask');
+        expect(forYou(_q('a', s, to: _person), yours), isTrue, reason: '$s, humanIntent null counts as an ask');
+        expect(forYou(_q('a', s, to: _person), const {}), isFalse, reason: '$s, not in your feed: another person\'s');
       }
       final fyi = _q('a', 'pending', to: _person, more: {'humanIntent': 'update'});
-      expect(forYou(fyi), isFalse);
+      expect(forYou(fyi, yours), isFalse);
       expect(boardColumn(fyi, _now), BoardColumn.todo);
-      expect(forYou(_q('a', 'pending', to: 'human@host', more: {'humanIntent': 'action'})), isTrue);
-      expect(forYou(_q('a', 'done', to: _person)), isFalse, reason: 'closed: not waiting');
+      expect(forYou(_q('a', 'pending', to: 'human@host', more: {'humanIntent': 'action'}), yours), isTrue);
+      expect(forYou(_q('a', 'done', to: _person), yours), isFalse, reason: 'closed: not waiting');
+      expect(forYou(_q('a', 'pending', to: 'impl@shop'), yours), isFalse, reason: 'a seat, not a person');
     });
     test('every closed state is Done today in the last 24 hours, and off the board after', () {
       for (final s in ['done', 'failed', 'canceled', 'denied', 'handed-off']) {
@@ -52,7 +55,8 @@ void main() {
   });
 
   group('the current-state line, for every state in the spec\'s table', () {
-    StateLine line(QueueItem q, [List<QueueItem> others = const []]) => stateLine(q, {for (final o in [q, ...others]) o.id: o}, _now);
+    StateLine line(QueueItem q, [List<QueueItem> others = const [], Set<String> yours = const {'a'}]) =>
+        stateLine(q, {for (final o in [q, ...others]) o.id: o}, _now, yours);
 
     test('pending, not claimed: Not picked up, the age at the right', () {
       expect(line(_q('a', 'pending')), (text: 'Not picked up', tone: LineTone.plain, age: '12 min'));
@@ -84,6 +88,8 @@ void main() {
     });
     test('open, addressed to you: Waiting for you, amber, no age (Answer takes its place)', () {
       expect(line(_q('a', 'pending', to: _person)), (text: 'Waiting for you, 12 min', tone: LineTone.wait, age: ''));
+      expect(line(_q('a', 'pending', to: 'human@kernel'), const [], const {}), (text: 'Waiting for human', tone: LineTone.plain, age: '12 min'),
+          reason: 'an ask to another person: not in your feed');
     });
     test('done: Done, Answered, Handed to, Canceled, Denied (no actor: the list rows don\'t carry who closed it)', () {
       Duration h(int n) => Duration(hours: n);
@@ -114,24 +120,37 @@ void main() {
     expect(missionChip(_q('a', 'pending', more: {'tags': ['mission:OPR.5']})), (short: 'OPR.5', full: 'OPR.5'));
     expect(missionChip(_q('a', 'pending')), isNull);
     expect(fromTo(_q('a', 'pending')), 'lead to builder');
-    expect(fromTo(_q('a', 'pending', to: _person)), 'lead to you');
+    expect(fromTo(_q('a', 'pending', to: _person), {'a'}), 'lead to you');
+    expect(fromTo(_q('a', 'pending', to: _person)), 'lead to human-sam', reason: 'not yours to answer');
     expect(fromTo(_q('a', 'blocked', from: 'lead@shop', to: 'lead@shop')), 'lead');
   });
 
   group('the board', () {
     Future<void> pump(WidgetTester tester, List<QueueItem> items,
-        {Size size = const Size(1280, 800), void Function(QueueItem)? onAnswer, void Function(QueueItem)? onOpen}) async {
+        {Size size = const Size(1280, 800), void Function(QueueItem)? onAnswer, void Function(QueueItem)? onOpen, Set<String> yours = const {'ask', 'b'}}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.dark, Brightness.dark),
         home: Scaffold(
-          body: QueueBoard(items: items, now: _now, onOpen: onOpen ?? (_) {}, onAnswer: onAnswer ?? (_) {}, onOlder: () {}),
+          body: QueueBoard(items: items, now: _now, yours: yours, onOpen: onOpen ?? (_) {}, onAnswer: onAnswer ?? (_) {}, onOlder: () {}),
         ),
       ));
       await tester.pump();
     }
+
+    testWidgets('an ask to another person: in Waiting as "Waiting for <person>", no amber, no Answer', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [_q('kern', 'pending', to: 'human@kernel', more: {'summary': 'Ship 2.4 today?'})]);
+      final card = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
+      expect(find.descendant(of: card, matching: find.text('Waiting for human')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('lead to human')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('Answer')), findsNothing);
+      final shape = tester.widget<Material>(find.descendant(of: card, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
+      expect(shape.side.color, Tokens.dark.border);
+    });
 
     testWidgets('a card for you: the amber border, the triangle, Answer; Waiting puts it on top; spoken label', (tester) async {
       isDesktop = true;

@@ -35,12 +35,21 @@ enum BoardColumn {
 bool _open(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
 String _who(String? session) => session?.split('@').first ?? 'someone';
 
-/// An open row to a person's address that is an ask, not an FYI update: amber, with Answer.
-bool forYou(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent != 'update';
+/// An open row to a person's address that is an ask, not an FYI update: in Waiting, whoever it asks.
+bool personAsk(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent != 'update';
+
+/// An ask this person can answer: its id is in their Needs you feed ([yours], as the Questions tab's openAsksOf reads it).
+/// Amber, with Answer. Any other ask to a person reads "Waiting for <person>".
+bool forYou(QueueItem q, Set<String> yours) => personAsk(q) && yours.contains(q.id);
+
+/// "You" in a card's words: an open row in [yours], or a closed row to a person's address.
+/// shortcut: a closed row to another person still reads "you" (no feed holds closed asks); name them once the rows say who.
+bool toYou(QueueItem q, Set<String> yours) =>
+    OpenRigClient.isPerson(q.destinationSession) && (yours.contains(q.id) || !_open(q.state));
 
 /// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
 BoardColumn? boardColumn(QueueItem q, DateTime now) {
-  if (forYou(q)) return BoardColumn.waiting;
+  if (personAsk(q)) return BoardColumn.waiting;
   return switch (q.state) {
     'pending' => BoardColumn.todo,
     'in-progress' => BoardColumn.inProgress,
@@ -84,8 +93,9 @@ String? chosenLabel(QueueItem q) {
 }
 
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
-StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now) {
-  if (forYou(q)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: LineTone.wait, age: '');
+StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String> yours = const {}]) {
+  if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: LineTone.wait, age: '');
+  if (personAsk(q)) return (text: 'Waiting for ${_who(q.destinationSession)}', tone: LineTone.plain, age: span(q.created, now));
   switch (q.state) {
     case 'pending':
       return (text: 'Not picked up', tone: LineTone.plain, age: span(q.created, now));
@@ -123,9 +133,9 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now) {
 }
 
 /// The card's status icon: only Waiting for you, Done (and Answered), Failed and Canceled have one.
-Widget? _mark(BuildContext context, QueueItem q) {
+Widget? _mark(BuildContext context, QueueItem q, bool you) {
   final k = Tokens.of(context);
-  if (forYou(q)) return const StatusShape(Status.needsYou, size: 14);
+  if (you) return const StatusShape(Status.needsYou, size: 14);
   if (_open(q.state)) return null;
   if (q.state == 'failed') return const StatusShape(Status.failed, size: 14);
   if (q.state == 'canceled' || q.closureReason == 'canceled') return const StatusShape(Status.stopped, size: 14);
@@ -143,8 +153,8 @@ Widget? _mark(BuildContext context, QueueItem q) {
 }
 
 /// Who the card is from and to: "lead to builder", "lead to you", or just the owner when the sender is the owner.
-String fromTo(QueueItem q) {
-  final to = OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession);
+String fromTo(QueueItem q, [Set<String> yours = const {}]) {
+  final to = toYou(q, yours) ? 'you' : _who(q.destinationSession);
   if (q.sourceSession == null || q.sourceSession == q.destinationSession) return to;
   return '${_who(q.sourceSession)} to $to';
 }
@@ -164,9 +174,13 @@ class QueueBoard extends StatefulWidget {
     required this.onOlder,
     this.filters,
     this.now,
+    this.yours = const {},
   });
 
   final List<QueueItem> items;
+
+  /// The ask ids in this person's Needs you feed: see [forYou].
+  final Set<String> yours;
   final void Function(QueueItem) onOpen, onAnswer;
   final VoidCallback onOlder;
 
@@ -231,7 +245,8 @@ class _QueueBoardState extends State<QueueBoard> {
     }
     // Waiting puts cards for you on top (a stable sort keeps the newest-first order within each part).
     final waiting = cols[BoardColumn.waiting]!;
-    cols[BoardColumn.waiting] = [...waiting.where(forYou), ...waiting.where((q) => !forYou(q))];
+    bool you(QueueItem q) => forYou(q, widget.yours);
+    cols[BoardColumn.waiting] = [...waiting.where(you), ...waiting.where((q) => !you(q))];
     final done = cols[BoardColumn.done]!;
     final closed = widget.items.where((q) => !_open(q.state)).length;
     final older = closed - (done.length > 20 ? 20 : done.length);
@@ -256,8 +271,9 @@ class _QueueBoardState extends State<QueueBoard> {
               key: ValueKey(q.id),
               moved: _moved.contains(q.id),
               child: QueueCard(
+                yours: widget.yours,
                 q: q,
-                line: stateLine(q, byId, now),
+                line: stateLine(q, byId, now, widget.yours),
                 column: c,
                 lit: _moved.contains(q.id),
                 onTap: () => widget.onOpen(q),
@@ -301,7 +317,7 @@ class _QueueBoardState extends State<QueueBoard> {
         );
       }
       // The phone: one column, the four as tabs; it opens on Waiting when anything waits for you, else In progress.
-      final tab = _tab ??= cols[BoardColumn.waiting]!.any(forYou) ? BoardColumn.waiting : BoardColumn.inProgress;
+      final tab = _tab ??= cols[BoardColumn.waiting]!.any(you) ? BoardColumn.waiting : BoardColumn.inProgress;
       final pages = _pages ??= PageController(initialPage: tab.index);
       final k = Tokens.of(context);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -311,7 +327,7 @@ class _QueueBoardState extends State<QueueBoard> {
           labels: [for (final c in BoardColumn.values) '${c.short} ${counts[c]}'],
           leading: [
             for (final c in BoardColumn.values)
-              c == BoardColumn.waiting && cols[c]!.any(forYou) ? const StatusShape(Status.needsYou, size: 14, semantics: false) : null,
+              c == BoardColumn.waiting && cols[c]!.any(you) ? const StatusShape(Status.needsYou, size: 14, semantics: false) : null,
           ],
           selected: tab,
           onChanged: (c) {
@@ -390,7 +406,9 @@ class _Moving extends StatelessWidget {
 
 /// One card: the summary, who sent it to whom, its state line with the age (or Answer) at the right, and its chips.
 class QueueCard extends StatelessWidget {
-  const QueueCard({super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false});
+  const QueueCard(
+      {super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false, this.yours = const {}});
+  final Set<String> yours;
   final QueueItem q;
   final StateLine line;
   final BoardColumn column;
@@ -400,8 +418,8 @@ class QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final you = forYou(q);
-    final mark = _mark(context, q);
+    final you = line.tone == LineTone.wait; // only an ask for you has the wait tone
+    final mark = _mark(context, q, you);
     final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
     final lineColor = switch (line.tone) { LineTone.wait => k.wait, LineTone.bad => k.removed, LineTone.plain => k.muted };
@@ -428,7 +446,7 @@ class QueueCard extends StatelessWidget {
                 if (mark != null) ...[const SizedBox(width: 8), Padding(padding: const EdgeInsets.only(top: 2), child: mark)],
               ]),
               const SizedBox(height: 4),
-              Text(fromTo(q), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
+              Text(fromTo(q, yours), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
               const SizedBox(height: 4),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 // One line of state: two at most on the Mac, one on the phone, cut with an ellipsis.
@@ -523,6 +541,7 @@ Future<void> showQueueCard(
   required ValueListenable<List<QueueItem>> live,
   required Widget Function(QueueItem) actions,
   required void Function(QueueItem) onAnswer,
+  Set<String> yours = const {},
 }) {
   // Read here, where the board is: a dialog's own context may be above the app's scope.
   final api = AppScope.clientOf(context);
@@ -545,11 +564,12 @@ Future<void> showQueueCard(
             byId: {for (final i in items) i.id: i},
             controller: scroll,
             api: api,
+            yours: yours,
             actions: actions(q),
             onAnswer: () => onAnswer(q),
             onShow: (other) {
               Navigator.of(context).pop();
-              showQueueCard(context, id: other.id, live: live, actions: actions, onAnswer: onAnswer);
+              showQueueCard(context, id: other.id, live: live, actions: actions, onAnswer: onAnswer, yours: yours);
             },
           );
         },
@@ -592,8 +612,10 @@ class QueueCardDetail extends StatefulWidget {
     this.controller,
     this.now,
     this.api,
+    this.yours = const {},
   });
   final QueueItem q;
+  final Set<String> yours;
   final Map<String, QueueItem> byId;
 
   /// The daemon client, when the opener has it; else the scope's.
@@ -656,7 +678,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         );
     final firstAsk = q.humanQuestions.whereType<Map>().firstOrNull;
     final rows = [
-      row('Owner', OpenRigClient.isPerson(q.destinationSession)
+      row('Owner', toYou(q, widget.yours)
           ? 'you'
           : q.state == 'pending'
               ? '$owner, not picked up yet'
@@ -671,7 +693,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
             : row('Waiting on', OpenRigClient.isPerson(q.blockedOn) ? 'your answer' : q.blockedOn!.contains(':') ? '${_gate(q.blockedOn!).substring(3)} (${q.blockedOn})' : q.blockedOn!),
       if (_open(q.state) && q.wakeAt != null && q.wakeAt!.isAfter(now))
         row('Wakes', '${_who(q.wakeOwner)} in ${span(now, q.wakeAt!)}, at ${hm(q.wakeAt!)}'),
-      if (forYou(q))
+      if (forYou(q, widget.yours))
         row('Asked you', firstAsk != null ? '${firstAsk['question'] ?? q.summary}' : q.summary,
             trailing: TextButton(onPressed: widget.onAnswer, style: compactAction, child: const Text('Answer'))),
     ];
@@ -690,7 +712,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          if (column != null) BoardTag(forYou(q) ? 'Waiting for you' : column.label),
+          if (column != null) BoardTag(forYou(q, widget.yours) ? 'Waiting for you' : column.label),
           // The slice when there is one, else the mission.
           if (q.tag('slice') ?? q.tag('mission') case final m?) BoardTag(m),
           BoardTag(switch (q.priority) { 'urgent' => 'Urgent', 'critical' => 'Critical', _ => 'Routine' },
@@ -720,7 +742,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         if (_history == null && _error == null) const LinearProgressIndicator(),
         if (_history case final h? when h.isNotEmpty)
           BorderedList(children: [
-            for (final t in h.reversed) row(historyWhat(t, q), '${_who(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
+            for (final t in h.reversed) row(historyWhat(t, q, widget.yours), '${_who(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
           ]),
           ],
         ),
@@ -734,10 +756,10 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
 }
 
 /// A history step in words: "Created for reviewer", "Picked up", "Waiting", "Done", with the step's own note when it says more.
-String historyWhat(QueueTransition t, QueueItem q) {
+String historyWhat(QueueTransition t, QueueItem q, [Set<String> yours = const {}]) {
   final note = t.note;
   final base = switch (t.state) {
-    _ when note != null && note.startsWith('created') => 'Created for ${OpenRigClient.isPerson(q.destinationSession) ? 'you' : _who(q.destinationSession)}',
+    _ when note != null && note.startsWith('created') => 'Created for ${toYou(q, yours) ? 'you' : _who(q.destinationSession)}',
     'pending' => 'Back to To do',
     'in-progress' => 'Picked up',
     'blocked' => 'Waiting',

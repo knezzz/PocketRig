@@ -104,7 +104,11 @@ class WorkScreen extends StatefulWidget {
 }
 
 class _WorkScreenState extends State<WorkScreen> with Polling {
+  /// The board's rows (every open one, and those changed today); null until read.
   List<QueueItem>? _items;
+
+  /// Handoffs' rows: the history, newest first, with closed ones; read when Handoffs shows.
+  List<QueueItem>? _history;
   String? _error;
   late int _tab = widget.initialTab;
 
@@ -135,7 +139,17 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final api = AppScope.clientOf(context);
     if (api == null) return;
     try {
-      final items = await api.queueHistory(widget.rig.name, limit: 500);
+      if (_tab == 1) {
+        final items = await api.queueHistory(widget.rig.name, limit: 500);
+        if (mounted) {
+          setState(() {
+            _history = items;
+            _error = null;
+          });
+        }
+        return;
+      }
+      final items = await api.queueBoard(widget.rig.name);
       if (mounted) {
         setState(() {
           _items = items;
@@ -255,12 +269,15 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final k = Tokens.of(context);
     final all = _items ?? const <QueueItem>[];
     final handoffs = _tab == 1;
-    final shown = [...all]..sort((a, b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)));
+    final shown = [...?_history]..sort((a, b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)));
     final switcher = Segmented<int>(
       values: const [0, 1],
       labels: const ['Board', 'Handoffs'],
       selected: _tab,
-      onChanged: (t) => setState(() => _tab = t),
+      onChanged: (t) {
+        setState(() => _tab = t);
+        load();
+      },
       compact: true,
       semanticLabel: 'Work view',
     );
@@ -317,12 +334,12 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       if (box.maxWidth >= 1000) return _wide(context, box, shown);
       return pageBody(RefreshIndicator(
         onRefresh: load,
-        child: _items == null || shown.isEmpty
+        child: _history == null || shown.isEmpty
             ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: [
                 if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
-                if (_items == null && _error == null)
+                if (_history == null && _error == null)
                   const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-                if (_items != null)
+                if (_history != null)
                   Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text('No handoffs in ${widget.rig.name} yet. Work its agents send each other shows up here.',
@@ -405,7 +422,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final k = Tokens.of(context);
     final current = shown.where((q) => q.id == _sel).firstOrNull ?? shown.firstOrNull;
     final listW = (box.maxWidth * 0.4).clamp(456.0, 516.0);
-    final list = _items == null
+    final list = _history == null
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
             onRefresh: load,

@@ -586,6 +586,24 @@ class OpenRigClient {
           .map(QueueItem.fromJson)
           .toList();
 
+  /// The queue board's rows for [rigName], with bodies: every open row (`activeOnly`, `limit=-1`: no cap, so a team's history
+  /// can't push an open row out), and every row changed in the 24 hours before [now] (`updatedSince`), for Done today.
+  Future<List<QueueItem>> queueBoard(String rigName, {DateTime? now}) async {
+    final since = (now ?? DateTime.now()).toUtc().subtract(const Duration(hours: 24)).toIso8601String();
+    final reads = await Future.wait([
+      _get('/api/queue/list', {'rig': rigName, 'activeOnly': '1', 'limit': '-1'}),
+      _get('/api/queue/list', {'rig': rigName, 'updatedSince': since, 'limit': '-1'}),
+    ]);
+    // A row in both (open, and changed today) once, as the open read has it.
+    final rows = <String, QueueItem>{};
+    for (final r in reads) {
+      for (final q in _rows(r).map(QueueItem.fromJson)) {
+        rows.putIfAbsent(q.id, () => q);
+      }
+    }
+    return rows.values.toList();
+  }
+
   /// GET /api/queue/list for a rig (every rig when null), closed items
   /// included and with bodies: the handoffs between seats, newest first.
   Future<List<QueueItem>> queueHistory(String? rigName, {int limit = 200}) async =>

@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import '../chat/transcript.dart' show ToolCall;
 import '../models.dart';
+import 'needs_you.dart' show PermissionAsk;
 import 'projects.dart' show shQuote;
 
 /// A Claude Code dialog (permission, question, trust) has numbered choices (`❯ 1. Yes`) or, without numbers, an
@@ -64,54 +68,235 @@ END {
 }
 ''';
 
-/// Prints `same` when each piece of the prompt a card showed (environment PRSHOWN1, PRSHOWN2, …: [permissionPieces]) is in the live dialog on
-/// the screen, else `other`. The live dialog runs from the last solid rule above the lowest "1." option to the bottom (the
-/// whole screen when that rule has scrolled off): the conversation above it can quote the same command, as an answered ask's
-/// does. Blanks, box sides and markdown marks are dropped on both sides, so text wrapped at any pane width still matches.
-/// No POSIX classes: mawk lacks them.
-const shownAwk = r'''
-{ l = $0; gsub(/│/, "", l); line[++n] = l }
+/// What a card showed of the prompt it answers, in the terms its dialog shows it: the answer goes only into that same
+/// dialog ([dialogShows]). Built from the agent's own log ([ShownPrompt.ofCall], [ShownPrompt.ofAsk]): the screen's text
+/// alone could be steered by what the agent printed.
+sealed class ShownPrompt {
+  const ShownPrompt();
+
+  /// What [c], the call a permission dialog asks about, shows there; null for a tool whose dialog this can't match (a plan
+  /// approval shows the plan, not the call): such a card is answered in the terminal.
+  static ShownPrompt? ofCall(ToolCall c) {
+    String? s(String k) => switch (c.input[k]) { final String v when v.isNotEmpty => v, _ => null };
+    if (c.name.startsWith('mcp__')) {
+      final parts = c.name.split('__');
+      if (parts.length < 3) return null;
+      return ShownMcp(parts.sublist(2).join('__'), mcpArgs(c.input));
+    }
+    return _of(c.name, switch (c.name) { 'Bash' => s('command'), 'WebFetch' => s('url'), _ => s('file_path') ?? s('notebook_path') });
+  }
+
+  /// What a card's [ask] shows (its tool and detail, from the log: [PermissionAsk.fromLog] or the feed); null when it names no
+  /// tool, holds only the start of a longer command, or is a tool this can't match.
+  static ShownPrompt? ofAsk(PermissionAsk ask) {
+    final tool = ask.tool;
+    if (tool == null || ask.partial) return null;
+    final d = ask.rawDetail;
+    // PermissionAsk.fromLog writes an MCP call as `server - tool(k: v, …) (MCP)`, its tool as `server - tool`.
+    if (tool.contains(' - ') && d.startsWith('$tool(') && d.endsWith(') (MCP)')) {
+      return ShownMcp(tool.substring(tool.indexOf(' - ') + 3), d.substring(tool.length + 1, d.length - ') (MCP)'.length));
+    }
+    return _of(tool, d);
+  }
+
+  static ShownPrompt? _of(String tool, String? v) => v == null || v.isEmpty
+      ? null
+      : switch (tool) {
+          'Bash' => ShownCommand(v),
+          'Edit' || 'Write' || 'MultiEdit' || 'NotebookEdit' => ShownFile(v),
+          'Read' => ShownRead(v),
+          'WebFetch' => ShownFetch(v),
+          _ => null,
+        };
+
+  /// An MCP call's arguments as `k: v, k2: v2` (a string as is, anything else as JSON): PermissionAsk.fromLog's words.
+  static String mcpArgs(Map<String, Object?> input) =>
+      [for (final e in input.entries) '${e.key}: ${e.value is String ? e.value : jsonEncode(e.value)}'].join(', ');
+}
+
+/// A Bash call's whole command.
+class ShownCommand extends ShownPrompt {
+  const ShownCommand(this.command);
+  final String command;
+}
+
+/// The file an edit or a new file is for, as the log has it (an absolute path).
+class ShownFile extends ShownPrompt {
+  const ShownFile(this.path);
+  final String path;
+}
+
+/// The file a Read outside the project is for.
+class ShownRead extends ShownPrompt {
+  const ShownRead(this.path);
+  final String path;
+}
+
+/// The address a WebFetch is for.
+class ShownFetch extends ShownPrompt {
+  const ShownFetch(this.url);
+  final String url;
+}
+
+/// An MCP tool (its own name, without the server) and its arguments ([ShownPrompt.mcpArgs]).
+class ShownMcp extends ShownPrompt {
+  const ShownMcp(this.tool, this.args);
+  final String tool;
+  final String args;
+}
+
+/// A question menu: the first question's text and its options' labels, the page the menu opens on.
+class ShownQuestion extends ShownPrompt {
+  const ShownQuestion(this.question, this.options);
+  final String question;
+  final List<String> options;
+}
+
+final _optionOne = RegExp(r'^[ \t]*(❯[ \t]*)?1\.[ \t]');
+final _solidRule = RegExp(r'^[ \t]*─{10,}[ \t]*$');
+final _dashRule = RegExp(r'^[ \t]*╌{10,}[ \t]*$');
+
+/// The live dialog on [screen]: its lines from the last solid rule above the lowest "1." option to the end (all of them
+/// when that rule has scrolled off), trailing blanks dropped. The conversation above the rule can quote any command, an
+/// answered ask's included, so only this part counts. Null without a "1." option. [dialogAwk] cuts the same lines on the host.
+String? dialogRegion(String screen) {
+  final lines = [for (final l in screen.split('\n')) l.replaceFirst(RegExp(r'[ \t]+$'), '')];
+  final i = lines.lastIndexWhere(_optionOne.hasMatch);
+  if (i < 0) return null;
+  final s = lines.sublist(0, i).lastIndexWhere(_solidRule.hasMatch);
+  final region = lines.sublist(s + 1);
+  while (region.isNotEmpty && region.last.isEmpty) {
+    region.removeLast();
+  }
+  return region.join('\n');
+}
+
+/// Prints `same` when the screen's live dialog, cut as [dialogRegion] cuts it, is exactly ENVIRON PRDIALOG (the one the app
+/// read and matched to the card a moment before), else `other`. No POSIX classes: mawk lacks them.
+const dialogAwk = r'''
+{ l = $0; sub(/[ \t]+$/, "", l); line[++n] = l }
 END {
   for (i = n; i > 0; i--) if (line[i] ~ /^[ \t]*(❯[ \t]*)?1\.[ \t]/) break
   if (i == 0) { print "other"; exit }
-  for (s = i; s > 0; s--) if (line[s] ~ /^[ \t]*──────────(─)*[ \t]*$/) break
+  for (s = i - 1; s > 0; s--) if (line[s] ~ /^[ \t]*──────────(─)*[ \t]*$/) break
+  while (n > s && line[n] == "") n--
   t = ""
-  for (j = s + 1; j <= n; j++) t = t line[j]
-  gsub(/[ \t\r`*]/, "", t)
-  for (k = 1; ("PRSHOWN" k) in ENVIRON; k++) if (index(t, ENVIRON["PRSHOWN" k]) == 0) { print "other"; exit }
-  print (k > 1 ? "same" : "other")
+  for (j = s + 1; j <= n; j++) t = t line[j] (j < n ? "\n" : "")
+  print (t == ENVIRON["PRDIALOG"] ? "same" : "other")
 }
 ''';
 
-/// [text] as [shownAwk] compares it: no blanks or markdown marks, cut to its first 40 characters (a short pane still shows
-/// those; a longer piece would only add places for the screen to differ, as a truncated line).
-String shownPiece(String text) {
-  final t = text.replaceAll(RegExp(r'[ \t\r\n`*]'), '');
-  return String.fromCharCodes(t.runes.take(40));
+/// A dialog line without its box side: one leading space, then `│ ` (a wrapped command's lines carry it; the space after it
+/// is the command's own, kept so a line broken at a space joins back exactly).
+String _unbox(String l) {
+  var t = l.startsWith(' ') ? l.substring(1) : l;
+  if (t.startsWith('│ ')) {
+    t = t.substring(2);
+  } else if (t.startsWith('│')) {
+    t = t.substring(1);
+  }
+  return t;
 }
 
-/// What a permission card showed, as [shownAwk]'s pieces: its command's first line, or for a file the file's name (the log
-/// has the full path, the dialog the path from the project). Null when the card named no tool: it showed no request to match.
-List<String>? permissionPieces(String? tool, String detail) {
-  final first = detail.trim().split('\n').first.trim();
-  if (tool == null || first.isEmpty) return null;
-  final file = !first.contains(RegExp(r'\s')) && first.contains('/') && !first.contains('://');
-  return [shownPiece(file ? first.split('/').where((p) => p.isNotEmpty).last : first)];
+/// Whether [region] ([dialogRegion]) is the dialog [shown] is for, matched whole: the tool's own header, then the whole
+/// command, path, address or MCP tool and arguments, joined back over the lines the pane wrapped them onto. A relative path
+/// is the session's [cwd] plus it; without a [cwd] only an absolute one matches. Anything unexpected is no match.
+bool dialogShows(String region, ShownPrompt shown, {String? cwd}) {
+  final lines = region.split('\n');
+  final h = lines.indexWhere((l) => l.trim().isNotEmpty);
+  if (h < 0) return false;
+  final header = lines[h].trim();
+  // The lines between the first two dashed rules: the request itself.
+  List<String>? block() {
+    final a = lines.indexWhere(_dashRule.hasMatch, h);
+    final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
+    return b < 0 ? null : [for (final l in lines.sublist(a + 1, b)) _unbox(l)];
+  }
+
+  switch (shown) {
+    case ShownCommand(:final command):
+      final b = block();
+      return header == 'Bash command' && b != null && b.join() == command.replaceAll('\n', '');
+    case ShownFile(:final path):
+      if (!const {'Edit file', 'Create file', 'Write file', 'Overwrite file', 'Update file'}.contains(header)) return false;
+      final end = lines.indexWhere((l) => _dashRule.hasMatch(l) || l.trim().startsWith('Do you want'), h + 1);
+      if (end < 0) return false;
+      final p = [for (final l in lines.sublist(h + 1, end)) _unbox(l)].join().trim();
+      return p.isNotEmpty && (p == path || (!p.startsWith('/') && cwd != null && '${cwd.replaceFirst(RegExp(r'/+$'), '')}/$p' == path));
+    case ShownRead(:final path):
+      final b = block();
+      return header == 'Read file' && b != null && b.join() == 'Read($path)';
+    case ShownFetch(:final url):
+      final b = block()?.join();
+      if (!header.startsWith('Fetch') || b == null || !b.startsWith('url: $url')) return false;
+      final rest = b.substring('url: $url'.length);
+      return rest.isEmpty || rest.startsWith('prompt:');
+    case ShownMcp(:final tool, :final args):
+      // "Context7 — Resolve-Library-Id Tool: (MCP)": the part after the dash names the tool.
+      final title = h + 1 < lines.length ? lines[h + 1].trim() : '';
+      final dash = title.lastIndexOf(' — ');
+      if (header != 'Tool use' || !title.endsWith('(MCP)') || dash < 0) return false;
+      String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final named = title.substring(dash + 3).replaceFirst(RegExp(r'\s*(Tool:)?\s*\(MCP\)$'), '');
+      if (norm(named) != norm(tool)) return false;
+      final b = block();
+      if (b == null) return false;
+      // One `key: value` line per argument (a string in JSON quotes); a line without a key continues the one above.
+      final key = RegExp(r'^([A-Za-z_][A-Za-z0-9_]*): (.*)$');
+      final parts = <String>[];
+      for (final l in b) {
+        if (key.hasMatch(l) || parts.isEmpty) {
+          parts.add(l);
+        } else {
+          parts[parts.length - 1] += l;
+        }
+      }
+      final shownArgs = [
+        for (final p in parts)
+          if (key.firstMatch(p) case final m?) '${m[1]}: ${_jsonString(m[2]!) ?? m[2]}' else p,
+      ].join(', ');
+      return shownArgs == args;
+    case ShownQuestion(:final question, :final options):
+      // The page's header (the question's tab), its text, then numbered options; each option's description sits under it.
+      final one = lines.indexWhere(_optionOne.hasMatch, h + 1);
+      if (one < 0) return false;
+      String flat(String x) => x.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (flat(lines.sublist(h + 1, one).join(' ')) != flat(question)) return false;
+      final labels = <String>[];
+      for (final l in lines.sublist(one)) {
+        final m = RegExp(r'^[ \t]*(?:❯[ \t]*)?(\d+)\.[ \t]+(?:\[.\][ \t]+)?(.*)$').firstMatch(l);
+        if (m != null && int.parse(m[1]!) == labels.length + 1) labels.add(flat(m[2]!));
+      }
+      if (labels.length < options.length) return false;
+      for (var i = 0; i < options.length; i++) {
+        if (labels[i] != flat(options[i])) return false;
+      }
+      return true;
+  }
 }
 
-/// What a question card showed, as [shownAwk]'s pieces: the first question's text and its first option, which the menu opens on.
-List<String> questionPieces(String question, String firstOption) => [shownPiece(question), shownPiece(firstOption)];
+/// [s] decoded when it is a JSON string literal, else null.
+String? _jsonString(String s) {
+  if (!s.startsWith('"')) return null;
+  try {
+    final v = jsonDecode(s);
+    return v is String ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
 
-/// Shell that succeeds only while the screen at [target] (already quoted) has the dialog an answer is for, and it is the one
-/// the card showed ([shown], from [permissionPieces] or [questionPieces]). [permission] wants a permission menu, else any dialog
-/// does. Otherwise it prints POCKETRIG_NO_PROMPT (no such dialog) or POCKETRIG_OTHER_PROMPT (another one) and fails, so no key
-/// is typed. Both read one capture. `-u`: with no locale, tmux prints ❯ as `_`.
-String promptCheckScript(String target, {required bool permission, required List<String> shown}) =>
+/// Shell that succeeds only while the screen at [target] (already quoted) still has the dialog [region] (the app read and
+/// matched it to the card a moment before: [dialogRegion], [dialogShows]) and it is the kind an answer is for: [permission]
+/// wants a permission menu, else any dialog does. Otherwise it prints POCKETRIG_NO_PROMPT (no such dialog) or
+/// POCKETRIG_OTHER_PROMPT (the dialog is not that one now) and fails, so no key is typed. Both read one capture. `-u`: with no
+/// locale, tmux prints ❯ as `_`.
+String promptCheckScript(String target, {required bool permission, required String region}) =>
     's=\$(tmux -u capture-pane -p -t $target 2>/dev/null); '
     'case "\$(printf "%s\\n" "\$s" | awk ${shQuote(promptAwk)})" in '
     'permission${permission ? '' : '|dialog'}) true;; *) echo POCKETRIG_NO_PROMPT; false;; esac && '
-    'case "\$(printf "%s\\n" "\$s" | ${[for (var i = 0; i < shown.length; i++) 'PRSHOWN${i + 1}=${shQuote(shown[i])} '].join()}'
-    'awk ${shQuote(shownAwk)})" in same) true;; *) echo POCKETRIG_OTHER_PROMPT; false;; esac';
+    'case "\$(printf "%s\\n" "\$s" | PRDIALOG=${shQuote(region)} awk ${shQuote(dialogAwk)})" in '
+    'same) true;; *) echo POCKETRIG_OTHER_PROMPT; false;; esac';
 
 /// Shell that succeeds only while the screen at [target] shows no dialog ([realDialogGrep] in its last 15 non-blank lines), so
 /// a message typed in can't pick a menu's option. POCKETRIG_DIALOG when one is up, POCKETRIG_NO_SCREEN when tmux can't show it.

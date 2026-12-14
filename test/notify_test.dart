@@ -7,6 +7,7 @@ import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart' show installFakes;
+import 'fake_dialog.dart';
 
 Host host([String id = 'h1', String name = 'homelab']) => Host(id: id, name: name, address: '$name.tail1.ts.net', sshUser: 'me');
 final rig = Rig(id: 'r1', name: 'conveyor', nodeCount: 2, runningCount: 2, attentionCount: 1, status: 'running');
@@ -169,7 +170,7 @@ void main() {
     final sent = <String>[];
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
           sent.add(cmd);
-          return 'POCKETRIG_SENT\n';
+          return isAnswerLook(cmd) ? bashDialogLook('npm run test:integration') : 'POCKETRIG_SENT\n';
         });
     addTearDown(() {
       SshExec.debugConnect = null;

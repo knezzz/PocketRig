@@ -14,6 +14,7 @@ import 'package:pocket_rig/ui/inbox/needs_you_card.dart';
 import 'package:pocket_rig/ui/permission_card.dart';
 import 'package:pocket_rig/ui/recent_screen.dart';
 
+import 'fake_dialog.dart';
 import 'golden/fixtures.dart';
 
 Future<void> _pump(WidgetTester tester, Size size, Widget Function() screen, {void Function()? after}) async {
@@ -110,6 +111,7 @@ void main() {
               presses++;
               return reply;
             }
+            if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
             return (await shell(h)).run(cmd);
           });
     });

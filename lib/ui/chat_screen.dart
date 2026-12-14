@@ -748,10 +748,10 @@ class _ChatPageState extends State<ChatPage> {
                 for (var i = 0; i < questions.length; i++)
                   other[i] ?? (picks[i].toList()..sort()).map((o) => questions[i].options[o].$1).join(', '),
               ].join(' · '),
-              questionPieces(questions.first.question, questions.first.options.first.$1),
+              ShownQuestion(questions.first.question, [for (final o in questions.first.options) o.$1]),
               question: true),
           onDecline: () => _answer(SeatAnswer.decline, 'Denied — ${_seat.logicalId} is waiting for instructions',
-              questionPieces(questions.first.question, questions.first.options.first.$1)),
+              ShownQuestion(questions.first.question, [for (final o in questions.first.options) o.$1])),
         ),
       // With no request card on screen (a subagent's page), say it is waiting.
       if (ready && (_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)
@@ -940,9 +940,9 @@ class _ChatPageState extends State<ChatPage> {
   PermissionAsk _permissionAsk(ToolCall? c) => c == null ? PermissionAsk.from(_seat) : PermissionAsk(tool: c.name, detail: _detail(c));
 
   /// What the dock shows of the permission prompt, to find that prompt on the screen before an answer goes.
-  List<String>? _permissionShown() {
-    final ask = _permissionAsk(_permissionCall());
-    return permissionPieces(ask.tool, ask.rawDetail);
+  ShownPrompt? _permissionShown() {
+    final c = _permissionCall();
+    return c == null ? ShownPrompt.ofAsk(PermissionAsk.from(_seat)) : ShownPrompt.ofCall(c);
   }
 
   Widget _permissionDock(ToolCall? call, String? modeLabel) {

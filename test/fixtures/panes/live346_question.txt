@@ -1,0 +1,22 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /Users/me/work/proj
+
+❯ Use the AskUserQuestion tool to ask me which colour I prefer, options red, green, blue. When I have
+  answered, use AskUserQuestion again to ask which size I want, options small, medium, large. Do nothing
+  else.
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you prefer?
+
+  ❯ 1. Red
+       Red
+    2. Green
+       Green
+    3. Blue
+       Blue
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

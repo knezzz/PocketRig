@@ -14,6 +14,10 @@ import 'package:pocket_rig/ui/chat_screen.dart';
 import 'golden/fixtures.dart';
 
 int _pressed = 0;
+
+const _dialog = '────────────────────────────────────────\n Bash command\n Run the integration suite\n'
+    '╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n │ npm run test:integration\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n'
+    ' Do you want to proceed?\n ❯ 1. Yes\n   2. No\n esc to cancel\n';
 String _command = '';
 
 /// lead asks a permission; Allow once presses keys over SSH, and [keysResult] is what the host says back.
@@ -29,6 +33,8 @@ Future<int> _allow(WidgetTester tester, {required String keysResult, String butt
           if (gate != null) await gate.future;
           return keysResult;
         }
+        // The app's first look at the pane: lead's Bash dialog (Claude Code 2.1.346's layout) for the card's command.
+        if (cmd.contains('capture-pane')) return 'permission\n$_dialog';
         return (await shell(h)).run(cmd);
       });
   OpenRigClient.factory = (h) {

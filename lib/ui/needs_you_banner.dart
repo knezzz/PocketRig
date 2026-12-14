@@ -152,7 +152,7 @@ class _BannerCardState extends State<_BannerCard> {
     final a = widget.alert;
     final store = _store;
     setState(() => _busy = true);
-    await answerSeatOn(context, a.host, a.seat, answer, permissionPieces(ask.tool, ask.rawDetail),
+    await answerSeatOn(context, a.host, a.seat, answer, ShownPrompt.ofAsk(ask),
         scope: scope, onOpen: () => _openWith(store, a));
     if (mounted) setState(() => _busy = false);
   }

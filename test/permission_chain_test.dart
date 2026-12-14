@@ -12,6 +12,7 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 
+import 'fake_dialog.dart';
 import 'golden/fixtures.dart';
 
 /// An agent with parallel tool calls asks one permission after another: the daemon keeps saying the seat
@@ -52,6 +53,7 @@ void main() {
             await Future<void>.delayed(pressTime);
             return 'POCKETRIG_SENT';
           }
+          if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
           return (await shell(h)).run(cmd);
         });
     // Two parallel calls, both waiting for their permission: the log shows both at once.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
@@ -10,6 +11,7 @@ import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/kit.dart' show OptionRow;
 import 'package:pocket_rig/ui/theme.dart';
 
+import 'fake_dialog.dart';
 import 'golden/fixtures.dart';
 
 Future<void> _settle(WidgetTester tester) async {
@@ -135,6 +137,9 @@ void main() {
 
   testWidgets('desktop: the docked permission says ⌘↵ / esc, and Esc denies', (tester) async {
     final store = await installFakes();
+    final shell = SshExec.debugConnect!;
+    SshExec.debugConnect = (h) async =>
+        SshExec.fake((cmd) async => isAnswerLook(cmd) ? bashDialogLook('npm run test:integration') : (await shell(h)).run(cmd));
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     // A Mac window: the chat has a dock beside it now (320 of the width), so a phone's 390 is no window for it.

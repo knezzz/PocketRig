@@ -151,13 +151,13 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           onSend: (picks, others) =>
               _run((onError) => sendQuestionAnswers(context, host, s, qs, picks, [for (final o in others) o ?? ''], onError: onError)),
           onDecline: () => _run((onError) =>
-              answerSeatOn(context, host, s, SeatAnswer.decline, questionPieces(qs.first.question, qs.first.options.first.$1), onError: onError)),
+              answerSeatOn(context, host, s, SeatAnswer.decline, ShownQuestion(qs.first.question, [for (final o in qs.first.options) o.$1]), onError: onError)),
         ),
         _openRow(),
       ];
     }
     if (permission) {
-      final shown = permissionPieces(ask.tool, ask.rawDetail);
+      final shown = ShownPrompt.ofAsk(ask);
       final auto = s.isClaude && PermissionMode.fromWire(s.permissionMode) != PermissionMode.auto;
       return [
         AnswerBar(

@@ -687,7 +687,7 @@ class _SeatAskPanelState extends State<SeatAskPanel> {
     if (host == null || api == null) return false;
     try {
       final ask = PermissionAsk.from(_s); // what this panel shows
-      await answerSeat(host, _s, a, permissionPieces(ask.tool, ask.rawDetail));
+      await answerSeat(host, _s, a, ShownPrompt.ofAsk(ask));
       needsYouAlerts.answered(_s);
       return true;
     } catch (e) {

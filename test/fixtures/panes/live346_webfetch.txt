@@ -1,0 +1,45 @@
+
+❯ Use the Grep tool with pattern secret and path
+  /Users/me/work/outside. Nothing else.
+
+⏺ I can't do this one: there's no Grep tool in this session. It isn't among my tools, and it isn't on the list
+  of tools I could load later.
+
+  I could search with grep -r secret through Bash instead, or with rg. I haven't, because you asked for
+  nothing else. Tell me if you want that.
+
+✻ Churned for 4s · done 11:54 PM
+
+❯ Use the Glob tool with pattern *.txt and path
+  /Users/me/work/outside. Nothing else.
+
+⏺ I can't run this one either: there's no Glob tool in this session, and I can't load one later.
+
+  If you want, I can list the .txt files in that folder with find or ls through Bash. I haven't done that,
+  since you asked for nothing else.
+
+✻ Crunched for 2s · done 11:54 PM
+
+❯ Use the WebFetch tool on https://example.com/some/page?x=1 asking for the title. Nothing else.
+
+⏺ Fetch(https://example.com/some/page?x=1)
+  ⎿  Fetching…
+     (ctrl+b twice to run in background)
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Fetch · from the web-fetch agent                                          ctrl+x r to report unwanted prompt
+ Claude wants to fetch content from example.com
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ url: https://example.com/some/page?x=1
+ │ prompt: What is the page's <title> element text, and what is the main heading (h1) if it differs from the
+ │ title? Quote the title and heading exactly.
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to allow Claude to fetch this content?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for example.com
+   3. No, and tell Claude what to do differently
+
+ enter to confirm · esc to cancel
+

@@ -19,6 +19,7 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 
+import 'fake_dialog.dart';
 import 'golden/fixtures.dart';
 
 void main() {
@@ -213,6 +214,7 @@ void main() {
     final commands = <String>[];
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
           commands.add(cmd);
+          if (isAnswerLook(cmd)) return bashDialogLook('rm -rf dist && npm run build');
           return fakeShell(cmd);
         });
     final adopts = <String>[];

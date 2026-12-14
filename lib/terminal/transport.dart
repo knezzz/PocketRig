@@ -10,8 +10,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_pty/flutter_pty.dart';
 
 import '../api/openrig_client.dart';
-import '../data/prompt_screen.dart' show noDialogScript, promptCheckScript, realDialogGrep;
-export '../data/prompt_screen.dart' show permissionPieces, questionPieces;
+import '../data/prompt_screen.dart' show dialogRegion, dialogShows, noDialogScript, promptAwk, promptCheckScript, realDialogGrep, ShownPrompt;
+export '../data/prompt_screen.dart' show ShownPrompt, ShownQuestion;
 import '../data/projects.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
@@ -219,27 +219,47 @@ class AutoOptionKey {
   const AutoOptionKey();
 }
 
-/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH, only once the host has found on its
-/// screen the same prompt the card showed ([shown], from [permissionPieces] or [questionPieces]): see [answerPrompt].
-Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer, List<String>? shown) =>
+/// Answers a seat's prompt without opening a terminal screen: `tmux send-keys` over SSH, only into the dialog the card showed
+/// ([shown]): see [answerPrompt].
+Future<void> answerSeat(Host host, Seat seat, SeatAnswer answer, ShownPrompt? shown) =>
     answerPrompt(host, seat, [answer.step], shown, question: answer == SeatAnswer.decline);
 
-/// Presses [steps] into a seat's permission prompt, or its question menu when [question], only while its screen shows that
-/// prompt and it is the one the card showed ([shown]). A card can outlive its prompt: its "1" would land in the chat box, or
-/// answer a newer prompt the person never saw. With nothing to match it by (a card that named no request, or a Codex seat,
-/// whose prompts aren't read yet), nothing is typed: the person answers in the terminal.
-Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, List<String>? shown, {required bool question}) async {
+/// Presses [steps] into a seat's permission prompt, or its question menu when [question], only into the dialog the card
+/// showed ([shown]). A card can outlive its prompt: its "1" would land in the chat box, or answer a newer prompt the person
+/// never saw. The screen is read first and its dialog matched whole to the card ([dialogShows]); the keys then go in the same
+/// shell list as a check that the dialog is still exactly that one ([promptCheckScript]). With nothing to match it by (a card
+/// that named no request, a plan approval, or a Codex seat, whose prompts aren't read yet), nothing is typed.
+Future<void> answerPrompt(Host host, Seat seat, List<Object> steps, ShownPrompt? shown, {required bool question}) async {
   final what = question ? 'question' : 'permission prompt';
   if (!seat.isClaude) {
     throw OpenRigException('Answer ${seat.logicalId} in its terminal: the app can\'t yet tell which ${seat.runtime ?? 'agent'} '
         '$what is open there. Nothing was typed.');
   }
-  if (shown == null || shown.isEmpty) {
-    throw OpenRigException('Open ${seat.logicalId}\'s terminal to answer: this card doesn\'t say which $what it is, so '
-        'nothing was typed.');
+  final session = seat.sessionName;
+  if (shown == null || session == null) {
+    // A subagent's request, a plan approval, or one the log hasn't caught up with: the card can't name what the dialog shows.
+    throw OpenRigException('Answer this in ${seat.logicalId}\'s terminal: the card can\'t name the exact request on its screen '
+        '(a subagent\'s, a plan approval, or one its log hasn\'t shown yet). Nothing was typed.');
   }
-  await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, shown: shown), what: what);
+  // The dialog's kind (the watcher's rule, [promptAwk]) on the first line, then the screen.
+  final out = await SshExec.use(host, (ssh) => ssh.runLogin('tmux has-session -t ${shQuote('=$session')} 2>/dev/null || '
+      '{ echo POCKETRIG_NO_SESSION; exit 0; }; s=\$(tmux -u capture-pane -p -t ${tmuxTarget(session, pane: seat.tmuxPane)} 2>/dev/null) || '
+      '{ echo POCKETRIG_NO_SCREEN; exit 0; }; printf "%s\\n" "\$s" | awk ${shQuote(promptAwk)}; printf "%s\\n" "\$s"'));
+  if (out.contains('POCKETRIG_NO_SESSION')) throw OpenRigException('No tmux session $session on ${host.name}. Nothing was typed.');
+  if (out.contains('POCKETRIG_NO_SCREEN')) throw OpenRigException('Couldn\'t read ${seat.logicalId}\'s screen, so nothing was typed.');
+  final nl = out.indexOf('\n');
+  final kind = nl < 0 ? out.trim() : out.substring(0, nl).trim();
+  final screen = nl < 0 ? '' : out.substring(nl + 1);
+  final region = dialogRegion(screen);
+  if (region == null || !(kind == 'permission' || (question && kind == 'dialog'))) {
+    throw OpenRigException('That $what was already answered: ${seat.logicalId} isn\'t showing it now. Nothing was typed.');
+  }
+  if (!dialogShows(region, shown, cwd: seat.cwd)) throw _noMatch(seat, what);
+  await pressSeatKeys(host, seat, steps, check: (t) => promptCheckScript(t, permission: !question, region: region), what: what);
 }
+
+OpenRigException _noMatch(Seat seat, String what) => OpenRigException(
+    'The $what on ${seat.logicalId}\'s screen doesn\'t match this card: check its terminal before answering. Nothing was typed.');
 
 /// Text typed into a menu's "Type something" field, then Enter. It goes in as
 /// input like the menu's digits: `api.send` is message delivery, which wraps
@@ -334,7 +354,7 @@ Future<void> pressSeatKeys(Host host, Seat seat, List<Object> keys, {String Func
       throw OpenRigException('That $what was already answered: ${seat.logicalId} isn\'t showing it now. Nothing was typed.');
     }
     if (out.contains('POCKETRIG_OTHER_PROMPT')) {
-      throw OpenRigException('A different $what is waiting on ${seat.logicalId} now: check it before answering. Nothing was typed.');
+      throw _noMatch(seat, what);
     }
     if (out.contains('POCKETRIG_DIALOG')) {
       throw OpenRigException('${seat.logicalId} is showing a prompt: answer it before you send a message. Nothing was typed.');

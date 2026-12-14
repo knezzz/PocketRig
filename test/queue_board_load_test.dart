@@ -16,7 +16,7 @@ import 'golden/fixtures.dart';
 void main() {
   /// The Work screen at 1280 with one ask to a person (p1) that this person's feed carries. [attention] answers the daemon's
   /// /api/attention: return null to pass it to the fake daemon; it may wait or throw.
-  Future<void> open(WidgetTester tester, Future<http.Response?> Function() attention) async {
+  Future<void> open(WidgetTester tester, Future<http.Response?> Function() attention, {Future<http.Response?> Function()? ps}) async {
     final store = await installFakes();
     queueAdded.add({'qitemId': 'p1', 'state': 'pending', 'summary': 'Ship 2.4 today?', 'sourceSession': 'lead@conveyor',
         'destinationSession': 'human@kernel', 'tsCreated': DateTime.now().toUtc().toIso8601String()});
@@ -31,6 +31,9 @@ void main() {
         httpClient: MockClient((req) async {
           if (req.url.path == '/api/attention') {
             if (await attention() case final r?) return r;
+          }
+          if (req.url.path == '/api/ps' && ps != null) {
+            if (await ps() case final r?) return r;
           }
           final copy = http.Request(req.method, req.url)
             ..headers.addAll(req.headers)
@@ -101,6 +104,22 @@ void main() {
     expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
     expect(find.textContaining('Waiting for you'), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the whole first read fails (/api/ps): the asks are not known either; the next good read may update, after the message', (tester) async {
+    var psFails = true;
+    await open(tester, () async => null, ps: () async => psFails ? http.Response('{"error":"boom"}', 500) : null);
+    expect(fleet.feedFor(homelab).attentionFailed, isTrue, reason: 'never read: not known, not "none"');
+    expect(find.text('Loading tasks…'), findsNothing);
+    neutral();
+    psFails = false;
+    await fleet.feedFor(homelab).refresh(); // the feed's next poll, now good
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
+    expect(find.textContaining('Waiting for you'), findsOneWidget);
     await close(tester);
   });
 

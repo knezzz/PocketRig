@@ -125,6 +125,9 @@ class HostFeed extends ChangeNotifier {
 
   /// The last read of [attention] failed: it is empty because it couldn't be read, not because nothing asks.
   bool attentionFailed = false;
+
+  /// [attention] has been read once: a later failed read keeps the last good asks.
+  bool _asksRead = false;
   String? error;
   bool loaded = false;
   DateTime? scannedAt;
@@ -403,6 +406,7 @@ class HostFeed extends ChangeNotifier {
       _loadLevels(client, current);
       attention = results[1] as List<AttentionItem>;
       attentionFailed = asksFailed;
+      if (!asksFailed) _asksRead = true;
       archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;
@@ -453,6 +457,8 @@ class HostFeed extends ChangeNotifier {
       if (!current()) return;
       error = e.toString();
       loaded = true;
+      // The whole read failed: if the asks were never read, they are not known, not "none".
+      if (!_asksRead) attentionFailed = true;
       _notify();
     }
   }

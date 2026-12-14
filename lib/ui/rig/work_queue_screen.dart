@@ -164,11 +164,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     }
   }
 
-  /// The feed's last read of the asks failed, or its first read failed outright (a hung read ends as a failure at the timeout).
-  bool _failed() {
-    final feed = _feed;
-    return feed != null && (feed.attentionFailed || (!feed.loaded && feed.error != null));
-  }
+  /// The feed's read of the asks failed, alone or with the whole read (a hung read ends as a failure at the timeout).
+  bool _failed() => _feed?.attentionFailed ?? false;
 
   @override
   void dispose() {

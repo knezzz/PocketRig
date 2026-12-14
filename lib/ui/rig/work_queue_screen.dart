@@ -8,7 +8,9 @@ import '../kit.dart';
 import '../page_column.dart';
 import '../status_shape.dart';
 import '../theme.dart';
-import '../../data/fleet.dart' show fleet;
+import 'package:flutter/foundation.dart' show setEquals;
+
+import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../terminal/transport.dart' show SeatTarget;
 import '../agent_panels_sheet.dart' show questionsOnOpen;
 import '../chat_screen.dart' show ChatScreen;
@@ -128,8 +130,33 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   @override
   bool wants(RigEvent e) => e.rigId == widget.rig.id && e.type.startsWith('queue.');
 
+  /// The host's feed, watched for its Needs you asks ([_yours]).
+  HostFeed? _feed;
+
+  /// The asks this person can answer, as last read from [_feed]; null until the feed has loaded once.
+  Set<String>? _yoursNow = const {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final host = AppScope.read(context).active;
+    final feed = host == null ? null : fleet.feedFor(host);
+    if (!identical(feed, _feed)) {
+      _feed?.removeListener(_onFeed);
+      _feed = feed?..addListener(_onFeed);
+      _yoursNow = _yours();
+    }
+  }
+
+  void _onFeed() {
+    final now = _yours();
+    final was = _yoursNow;
+    if ((now == null) != (was == null) || (now != null && was != null && !setEquals(now, was))) setState(() => _yoursNow = now);
+  }
+
   @override
   void dispose() {
+    _feed?.removeListener(_onFeed);
     _live.dispose();
     super.dispose();
   }
@@ -227,14 +254,16 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     ]);
   }
 
-  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: _yours());
+  void _openCard(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: _yoursNow ?? const {});
 
-  /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them.
-  Set<String> _yours() {
-    final host = AppScope.read(context).active;
-    if (host == null) return const {};
+  /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them. Null
+  /// while the feed hasn't loaded once (a first read that failed counts as loaded: nothing of it is yours).
+  Set<String>? _yours() {
+    final feed = _feed;
+    if (feed == null) return const {};
+    if (!feed.loaded && feed.error == null) return null;
     return {
-      for (final i in fleet.feedFor(host).needsYouItems)
+      for (final i in feed.needsYouItems)
         if (i.action?.requestId case final id?) id
     };
   }
@@ -290,7 +319,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final name = store?.rigLabel(widget.rig.name) ?? widget.rig.name;
 
     Widget board(bool wide) {
-      if (_items == null) {
+      // An ask to a person is yours or someone else's: until the feed says which, the board waits, so no card's words change.
+      if (_items == null || (_yoursNow == null && _items!.any(personAsk))) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBanner(_error!)),
           if (_error == null)
@@ -312,7 +342,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
             onRefresh: load,
             notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.vertical,
             child: QueueBoard(
-              yours: _yours(),
+              yours: _yoursNow ?? const {},
               items: all.where(_passes).toList(),
               onOpen: _openCard,
               onAnswer: _answer,

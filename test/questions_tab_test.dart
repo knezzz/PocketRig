@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/core_ask_card.dart';
@@ -79,14 +81,18 @@ Map<String, Object?> get _request => {
 
 void main() {
   late List<Map<String, Object?>> sent;
+  late HostStore store;
   var queueDown = false;
+  var coreDown = false;
+  var attentionDown = false;
+  Completer<void>? coreGate;
 
   /// The panel (or [child]) for [seat] on homelab, with [open] asks in the feed and [rows] the lead sent.
   Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child}) async {
     tester.view.physicalSize = const Size(390, 8000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = await installFakes();
+    store = await installFakes();
     SeatAsks.reset();
     extraAttention = [if (open) _feedItem];
     sent = rows ??
@@ -128,6 +134,11 @@ void main() {
             return http.Response('{"participants":[{"id":"p","address":"luka@external"}],"default":{"id":"p"}}', 200);
           }
           if (p == '/api/apps/v1/credentials') return http.Response('{"credentialId":"c1","token":"orapp_x"}', 201);
+          if (p == '/api/attention' && attentionDown) return http.Response('{"error":"down"}', 503);
+          if (p == '/api/apps/v1/needs-me' || p.startsWith('/api/apps/v1/requests/')) {
+            await coreGate?.future;
+            if (coreDown) return http.Response('{"error":"down"}', 503);
+          }
           if (p == '/api/apps/v1/needs-me') return http.Response(jsonEncode({'requests': open ? [_request] : []}), 200);
           final copy = http.Request(req.method, req.url)
             ..headers.addAll(req.headers)
@@ -138,6 +149,9 @@ void main() {
     addTearDown(() {
       OpenRigClient.factory = inner;
       queueDown = false;
+      coreDown = false;
+      attentionDown = false;
+      coreGate = null;
     });
     AppScope.resetClients();
     fleet.sync(store.hosts);
@@ -165,8 +179,9 @@ void main() {
     expect(find.text('Recommended by orch-lead: Use the sandbox key'), findsOneWidget);
 
     expect(find.text('Answered and closed, 3'), findsOneWidget);
-    expect(find.text('You chose Use the sandbox key'), findsOneWidget);
-    expect(find.text('You replied: "maxRetries, default 3"'), findsOneWidget);
+    // Who answered is named only once the detail read says: a seat or another app user can fill the answers too.
+    expect(find.text('Chose Use the sandbox key'), findsOneWidget);
+    expect(find.text('Replied: "maxRetries, default 3"'), findsOneWidget);
     expect(find.text('Withdrawn before an answer'), findsOneWidget);
     expect(find.text('Ask fyi'), findsNothing);
     expect(find.text('Ask work'), findsNothing);
@@ -246,7 +261,7 @@ void main() {
   testWidgets('spoken: the folded row says its state, age in words, what was chosen, and collapsed or expanded', (tester) async {
     final semantics = tester.ensureSemantics();
     await mount(tester); // the fixture pins the clock: the ages are in words, whatever they are
-    expect(find.bySemanticsLabel(RegExp(r'^Ask a-chose, answered, \d+ hours ago, you chose Use the sandbox key, collapsed$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Ask a-chose, answered, \d+ hours ago, Chose Use the sandbox key, collapsed$')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Ask a-withdrawn, withdrawn, \d+ days? ago, Withdrawn before an answer, collapsed$')), findsOneWidget);
     await tester.tap(find.text('Ask a-chose'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -294,5 +309,99 @@ void main() {
     expect(find.text('· Use the sandbox key'), findsOneWidget, reason: 'its options listed');
     expect(find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou), findsNothing,
         reason: 'amber is only for waiting for you: a plain header');
+  });
+
+  testWidgets('nothing changes after it shows: Loading until the Core read lands, then the answerable card at once',
+      (tester) async {
+    coreGate = Completer();
+    await mount(tester);
+    expect(find.text('Loading questions…'), findsOneWidget);
+    expect(find.byType(CoreAskCard), findsNothing, reason: 'no read-only card that turns answerable later');
+    expect(find.text('Answered and closed, 3'), findsNothing);
+    coreGate!.complete();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Loading questions…'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Use the sandbox key'), findsOneWidget);
+    expect(find.text('Answered and closed, 3'), findsOneWidget);
+  });
+
+  testWidgets("the Core read fails: says so with Retry, the card read-only; Retry brings the buttons", (tester) async {
+    coreDown = true;
+    await mount(tester);
+    expect(find.text('Loading questions…'), findsNothing);
+    expect(find.text("Questions can't be answered here right now"), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Use the sandbox key'), findsNothing);
+    coreDown = false;
+    await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text("Questions can't be answered here right now"), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Use the sandbox key'), findsOneWidget);
+  });
+
+  testWidgets("answered elsewhere: once the feed drops this person's ask, it never shows as someone else's", (tester) async {
+    await mount(tester);
+    expect(find.text('Waiting for you'), findsOneWidget);
+    // Answered on another device: the feed drops it; the queue's read still has it open until it reads again.
+    extraAttention = [];
+    queueDown = true; // the reread fails, so the stale open row stays
+    await fleet.feedFor(homelab).refresh();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(SeatAsks.of(homelab, lead).open.map((a) => a.id), contains('open-1'));
+    expect(find.textContaining('Waiting for luka'), findsNothing);
+    expect(find.text('Only luka can answer it.'), findsNothing);
+  });
+
+  testWidgets('the closed count takes in every closed state the list shows: failed and denied too', (tester) async {
+    await mount(tester, open: false, rows: [_row('f', state: 'failed'), _row('d', state: 'denied'), _row('x')]);
+    expect(SeatAsks.of(homelab, lead).closedTotal, 3);
+    expect(find.text('Answered and closed, 3'), findsOneWidget);
+  });
+
+  testWidgets("the feed's read of the asks fails: no open ask drawn as anyone's, and it says so with Retry", (tester) async {
+    attentionDown = true;
+    await mount(tester, open: false, rows: [_row('open-1', state: 'pending'), _row('x')]);
+    expect(fleet.feedFor(homelab).attentionFailed, isTrue);
+    expect(find.textContaining('Waiting for luka'), findsNothing, reason: "it may be this person's: the feed couldn't say");
+    expect(find.text("Can't tell which questions wait for you: ${homelab.name} didn't answer."), findsOneWidget);
+    attentionDown = false;
+    await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining("Can't tell which"), findsNothing);
+  });
+
+  testWidgets('answered elsewhere while the tab was shut: it opens on the old read, then reads again, without Loading',
+      (tester) async {
+    await mount(tester, open: false, rows: [_row('other-1', state: 'pending', to: 'human@kernel')]);
+    expect(find.text('Waiting for human'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    sent = [_row('other-1', to: 'human@kernel', answers: {'card': 'skip'})];
+    SeatAsks.of(homelab, lead).lastRead = DateTime.now().subtract(const Duration(minutes: 1));
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, Scaffold(body: QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab))))));
+    expect(find.text('Waiting for human'), findsOneWidget, reason: 'the old read shows at once');
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Loading questions…'), findsNothing, reason: 'no Loading flash while it reads again');
+    }
+    expect(find.text('Waiting for human'), findsNothing);
+    expect(find.text('Answered and closed, 1'), findsOneWidget);
+  });
+
+  testWidgets('a fresh read is not repeated on mount', (tester) async {
+    await mount(tester, open: false, rows: [_row('x')]);
+    final at = SeatAsks.of(homelab, lead).lastRead;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, Scaffold(body: QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab))))));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(SeatAsks.of(homelab, lead).lastRead, at);
   });
 }

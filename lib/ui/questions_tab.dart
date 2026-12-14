@@ -107,7 +107,7 @@ class SeatAsks extends ChangeNotifier {
       final full = [for (final t in to) ...await api.queueSent(session, to: t, limit: shown + 50)];
       final asks = asksOf(full);
       total = sent.length;
-      closedTotal = sent.where((r) => const {'done', 'canceled', 'expired', 'handed-off'}.contains(r['state'])).length;
+      closedTotal = sent.where((r) => !const {'pending', 'in-progress', 'blocked'}.contains(r['state'])).length;
       closed = [for (final a in asks) if (a.status != AskState.open) a];
       open = [for (final a in asks) if (a.status == AskState.open) a];
       error = null;
@@ -118,6 +118,12 @@ class SeatAsks extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Reads again when the last read is over 30 s old (an ask answered or withdrawn elsewhere moves to the history).
+  /// What shows stays while it reads: [total] isn't cleared, so there's no Loading.
+  void loadIfStale() {
+    if (lastRead != null && DateTime.now().difference(lastRead!) > const Duration(seconds: 30)) load();
   }
 
   void older() {
@@ -151,6 +157,10 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   /// Asks answered here: their cards go at once, before the feed drops them at its next read.
   final _answered = <String>{};
 
+  /// Request ids and addresses this person's feed has listed: once theirs, an ask never shows as someone else's, even
+  /// after the feed drops it (answered elsewhere) and before the queue's read catches up.
+  final _mine = <String>{};
+
   @override
   void didUpdateWidget(QuestionsPanel old) {
     super.didUpdateWidget(old);
@@ -159,7 +169,15 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       _core = null;
       _coreFor = '';
       _unfolded = null;
+      _mine.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _asks.loadIfStale());
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _asks.loadIfStale());
   }
 
   /// Reads the open asks' questions from the Core app (the Inbox's route), and the history again when an ask closed.
@@ -168,14 +186,19 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     if (ids == _coreFor) return;
     final closedOne = _coreFor.isNotEmpty;
     _coreFor = ids;
-    if (closedOne) _asks.load();
+    if (closedOne) WidgetsBinding.instance.addPostFrameCallback((_) => _asks.load());
     if (open.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadCore());
   }
 
   Future<void> _loadCore() async {
     final ids = _coreFor.split(' ').where((s) => s.isNotEmpty).toList();
-    final r = await loadCoreAsks(AppScope.read(context), widget.host, requests: ids);
+    (CoreApp, List<CoreAsk>) r;
+    try {
+      r = await loadCoreAsks(AppScope.read(context), widget.host, requests: ids);
+    } catch (e) {
+      r = (CoreApp(CoreAppState.failed, reason: '$e'), const <CoreAsk>[]);
+    }
     if (mounted) setState(() => _core = r);
   }
 
@@ -217,15 +240,16 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     final app = _core?.$1;
     final me = app?.actor;
     final muted = TextStyle(fontSize: kText, color: k.muted);
-    if (a.total == null && open.isEmpty) {
-      if (a.error != null) return [_offline(context, a)];
-      return [Text('Loading questions…', style: muted)];
-    }
+    // Nothing draws until the history and the Core app have answered or failed, so no card changes after it shows.
+    if ((a.total == null && a.error == null) || (open.isNotEmpty && _core == null)) return [Text('Loading questions…', style: muted)];
+    if (a.total == null && open.isEmpty) return [_offline(context, a)];
     // For you: what this person's feed lists (what the app can answer). The agent's other open asks wait on someone else.
-    final mine = {for (final i in open) i.requestId};
+    _mine.addAll([for (final i in open) ...[i.requestId!, if (i.recipient != null) i.recipient!], if (me != null) me]);
     final others = <String, List<AgentAsk>>{};
-    for (final o in a.open) {
-      if (!mine.contains(o.id)) (others[o.askedOf] ??= []).add(o);
+    // The feed's read of the asks failed: whose each open ask is can't be told, so none is drawn as anyone's (the board's rule).
+    final unsorted = widget.feed?.attentionFailed ?? false;
+    for (final o in unsorted ? const <AgentAsk>[] : a.open) {
+      if (!_mine.contains(o.id) && !_mine.contains(o.askedOf) && !_answered.contains(o.id)) (others[o.askedOf] ??= []).add(o);
     }
     if ((a.total ?? 0) == 0 && open.isEmpty) {
       return [
@@ -237,6 +261,16 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     final read = _core?.$2 ?? const <CoreAsk>[];
     return [
       if (a.error != null) _offline(context, a),
+      if (unsorted)
+        Row(children: [
+          Expanded(child: Text("Can't tell which questions wait for you: ${widget.host.name} didn't answer.", style: muted)),
+          TextButton(onPressed: widget.feed!.refresh, child: const Text('Retry')),
+        ]),
+      if (open.isNotEmpty && app != null && (app.state == CoreAppState.failed || app.state == CoreAppState.noPerson))
+        Row(children: [
+          Expanded(child: CoreAppNote(app)),
+          if (app.state == CoreAppState.failed) TextButton(onPressed: _loadCore, child: const Text('Retry')),
+        ]),
       if (open.isNotEmpty) ...[
         // The heading goes with the last card answered here; the cards stay mounted, so it can fold away.
         if (open.any((i) => !_answered.contains(i.requestId))) ...[

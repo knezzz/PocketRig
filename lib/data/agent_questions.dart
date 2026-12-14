@@ -100,7 +100,7 @@ class AgentAsk {
       ];
 
   /// The folded row's second line. [by] is who answered, when the detail read says ([answer]); [me] is the person this app
-  /// answers as. Without either, the person asked is taken as the one who answered (only they, or the primary user, may).
+  /// answers as. Who answered is named only when known: a seat or another app user can fill the answers too.
   String line2({String? by, String? me}) {
     switch (status) {
       case AskState.open:
@@ -111,16 +111,16 @@ class AgentAsk {
         return 'Closed. No answer recorded on this computer';
       case AskState.answered:
         if (decided case final d?) return 'Decided for you by ${_name(d.by)} in ${d.mode}: ${d.chose}';
-        final who = _who(by ?? askedOf, me);
+        final who = by == null ? null : _who(by, me);
         final typed = questions.length == 1 && answers[questions.first.id] is Map;
-        if (typed) return '$who replied: ${choices.first}';
-        final chose = '$who chose ${choices.join(', ')}';
+        if (typed) return who == null ? 'Replied: ${choices.first}' : '$who replied: ${choices.first}';
+        final chose = who == null ? 'Chose ${choices.join(', ')}' : '$who chose ${choices.join(', ')}';
         return questions.length > 1 ? '${questions.length} questions. $chose' : chose;
     }
   }
 
-  /// "You" for the person this app answers as (or, with none known, the person asked); else their name.
-  static String _who(String address, String? me) => me == null || address == me ? 'You' : _name(address);
+  /// "You" for the person this app answers as; else their name.
+  static String _who(String address, String? me) => address == me ? 'You' : _name(address);
 
   /// An address's name: `sam@external` → sam, `lead@conveyor` → lead.
   static String _name(String address) => address.split('@').first;
@@ -133,7 +133,8 @@ class AgentAsk {
     final after = at != null && askedAt != null && status == AskState.answered ? ', ${_span(at.difference(askedAt!))} after it asked' : '';
     return switch (status) {
       AskState.answered when decided != null => 'Decided for you by ${_name(decided!.by)} in ${decided!.mode}$when$after',
-      AskState.answered => 'Answered by ${_who(answer?.by ?? askedOf, me).replaceFirst('You', 'you')}$when$after',
+      AskState.answered when answer == null => 'Answered$when$after',
+      AskState.answered => 'Answered by ${_who(answer!.by, me).replaceFirst('You', 'you')}$when$after',
       AskState.withdrawn => 'Withdrawn$when',
       AskState.closed => 'Closed${closedBy == null ? '' : ' by ${_name(closedBy)}'}$when',
       AskState.open => 'Asked$when',

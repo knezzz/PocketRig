@@ -62,20 +62,21 @@ void main() {
   test('the folded line: you or someone else chose, replied, several questions, decided for you, withdrawn, closed', () {
     const me = 'luka@external';
     final chose = _ask(_row('1', state: 'done', answers: {'card': 'sandbox'}));
-    expect(chose.line2(me: me), 'You chose Use the sandbox key');
+    expect(chose.line2(me: me), 'Chose Use the sandbox key', reason: 'who answered is unknown until the detail read');
+    expect(chose.line2(by: me, me: me), 'You chose Use the sandbox key');
     expect(chose.line2(by: 'sam@external', me: me), 'sam chose Use the sandbox key', reason: 'the answer row names sam');
-    expect(chose.line2(), 'You chose Use the sandbox key', reason: 'no person known: the person asked answered');
+    expect(chose.line2(), 'Chose Use the sandbox key', reason: 'no one assumed: a seat or another app user can answer too');
 
     final typed = _ask(_row('2', state: 'done', answers: {
       'card': {'kind': 'typed-reply', 'text': 'maxRetries, default 3'}
     }));
-    expect(typed.line2(me: me), 'You replied: "maxRetries, default 3"');
+    expect(typed.line2(me: me), 'Replied: "maxRetries, default 3"');
 
     final two = _ask(_row('3',
         state: 'done',
         questions: [_q('a'), _q('b')],
         answers: {'a': 'sandbox', 'b': 'live'}));
-    expect(two.line2(me: me), '2 questions. You chose Use the sandbox key, Use the live key');
+    expect(two.line2(me: me), '2 questions. Chose Use the sandbox key, Use the live key');
 
     final decided = _ask(_row('4', state: 'done', decided: {
       'decidedBy': 'lead@conveyor',

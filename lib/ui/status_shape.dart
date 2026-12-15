@@ -111,7 +111,7 @@ class StatusShape extends StatelessWidget {
   }
 }
 
-/// Three quarters of a ring, turning in 12 steps a second (a 60 fps ticker kept the whole window drawing at every vsync, tens of
+/// Three quarters of a ring, turning in 12 steps a second, 15 degrees each (one turn in 2 s; a 60 fps ticker kept the whole window drawing at every vsync, tens of
 /// percent of a core, for one small icon); still with reduce motion or in the background.
 class _Spinner extends StatefulWidget {
   const _Spinner(this.color);
@@ -122,13 +122,13 @@ class _Spinner extends StatefulWidget {
 }
 
 class _SpinnerState extends State<_Spinner> {
-  static const steps = 12;
+  static const steps = 24; // one turn; 12 of them a second
   Timer? _timer;
   int _step = 0;
 
   void _sync() {
     if (animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context)) {
-      _timer ??= Timer.periodic(const Duration(milliseconds: 1000 ~/ steps), (_) => setState(() => _step = (_step + 1) % steps));
+      _timer ??= Timer.periodic(const Duration(milliseconds: 1000 ~/ 12), (_) => setState(() => _step = (_step + 1) % steps));
     } else {
       _timer?.cancel();
       _timer = null;

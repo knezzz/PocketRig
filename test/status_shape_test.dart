@@ -79,6 +79,7 @@ void main() {
       final before = turn();
       await tester.pump(const Duration(milliseconds: 100));
       expect(turn(), isNot(before), reason: 'it turns');
+      expect(turn(), Matrix4.rotationZ(math.pi / 12), reason: '15 degrees a step: one turn in 2 s');
       windowActive.value = false;
       await tester.pump();
       expect(turn(), Matrix4.identity(), reason: 'in the background it is still');

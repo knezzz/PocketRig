@@ -479,13 +479,15 @@ class OpenRigClient {
     });
   }
 
-  /// POST /api/seat/launch — `rig seat launch --fresh --stop`: stops the
-  /// seat and starts it again with its saved settings, in a new conversation.
+  /// POST /api/seat/launch — `rig seat launch --fresh --stop --recap`: stops the seat and starts it again with its saved
+  /// settings, in a new conversation that opens with a short recap of the earlier one (OpenRig 0.7.31+; older daemons ignore
+  /// `recap`, and one with no readable record starts without it).
   Future<void> relaunchSeat(Seat seat, {required String reason}) async {
     final ref = seat.sessionName ?? seat.logicalId;
     await _post('/api/seat/launch/${Uri.encodeComponent(ref)}', {
       'fresh': true,
       'stop': true,
+      'recap': true,
       'reason': reason,
       'operator': 'pocketrig',
     }, timeout: const Duration(minutes: 2));

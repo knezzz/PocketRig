@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../theme.dart';
+import 'work_queue_screen.dart' show isOpenQueueState;
 
 String _who(String? session) => session?.split('@').first ?? 'someone';
 
@@ -101,10 +103,38 @@ class _HandoffSheetState extends State<_HandoffSheet> {
       expand: false,
       initialChildSize: 0.75,
       maxChildSize: 0.95,
-      builder: (context, scroll) => HandoffDetail(item: widget.item, controller: scroll),
+      builder: (context, scroll) => HandoffDetail(
+        item: widget.item,
+        controller: scroll,
+        actions: canDismiss(widget.item)
+            ? Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(onPressed: _dismiss, style: compactAction, child: const Text('Dismiss')),
+              )
+            : null,
+      ),
     );
   }
+
+  Future<void> _dismiss() async {
+    final api = AppScope.clientOf(context);
+    final i = widget.item;
+    if (api == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final k = Tokens.of(context);
+    try {
+      await api.dismissUpdate(i.id, i.destinationSession!);
+      toastOn(messenger, k, 'Dismissed', kind: ToastKind.done);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      toastOn(messenger, k, 'Couldn\'t dismiss: $e', kind: ToastKind.problem);
+    }
+  }
 }
+
+/// An open update addressed to a person can be dismissed (closed as read), as the daemon allows: never a request.
+bool canDismiss(QueueItem q) =>
+    q.humanIntent == 'update' && isOpenQueueState(q.state) && OpenRigClient.isPerson(q.destinationSession);
 
 /// A handoff's whole message and what happened to it since: the sheet's content, and the Work screen's detail pane on a wide
 /// page (keyed by the item there, so choosing another reads its own history).

@@ -153,6 +153,7 @@ Everything goes through `lib/api/openrig_client.dart`:
 - `GET /api/events?rigId=<id>&replay=20` (SSE) — Recent activity
 - `GET /api/attention`
 - `POST /api/transport/send`
+- `POST /api/mission-control/action` with `verb: dismiss` — Dismiss an update to you (0.7.30+)
 - `POST /api/seat/set-runtime/:seatRef`, with `permissionMode`
 - `POST /api/up` — start from a spec path (`plan: true` previews), or restore a stopped rig by name
 - `POST /api/down` — stop a rig, with `snapshot: true` by default

@@ -673,6 +673,13 @@ class OpenRigClient {
     });
   }
 
+  /// POST /api/mission-control/action `dismiss` (OpenRig 0.7.30+): closes an open update addressed to a person, acting as that
+  /// [recipient], the way the TUI's Dismiss does. Not approval or a reply; its body and history stay.
+  Future<void> dismissUpdate(String id, String recipient) async {
+    await _post('/api/mission-control/action',
+        {'qitemId': id, 'verb': 'dismiss', 'actorSession': recipient, 'authority': 'primary-user'});
+  }
+
   /// The id the CLI mints: `qitem-<yyyyMMddHHmmss UTC>-<16 hex>`.
   static String newQitemId([DateTime? now, Random? random]) {
     final t = (now ?? DateTime.now()).toUtc();

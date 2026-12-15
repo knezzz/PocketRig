@@ -81,6 +81,17 @@ void main() {
     expect(jsonDecode(req.body), {'fresh': true, 'stop': true, 'reason': 'why', 'operator': 'pocketrig'});
   });
 
+  test('dismissing an update acts as its recipient through the mission-control action', () async {
+    late http.Request req;
+    final c = client((r) {
+      req = r;
+      return {'ok': true};
+    });
+    await c.dismissUpdate('qitem-1', 'human@host');
+    expect(req.url.path, '/api/mission-control/action');
+    expect(jsonDecode(req.body), {'qitemId': 'qitem-1', 'verb': 'dismiss', 'actorSession': 'human@host', 'authority': 'primary-user'});
+  });
+
   test('a refused relaunch surfaces as an error', () async {
     final c = client((r) => {'__status': 409, 'ok': false, 'code': 'seat_busy', 'message': 'Seat is busy'});
     expect(c.relaunchSeat(Seat(rigId: 'r', logicalId: 'impl'), reason: 'why'), throwsA(isA<OpenRigException>()));

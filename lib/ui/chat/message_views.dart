@@ -109,8 +109,9 @@ class UserBubble extends StatelessWidget {
   }
 }
 
-/// The Mac: a message with a Copy for its whole text, a small button at its top right while the pointer is over it (the chat's one
-/// SelectionArea does the selecting). A phone's message is left as it is.
+/// The Mac: a message with a Copy for its whole text, in a 32 px gutter at its right (the text never runs under it), shown while
+/// the pointer is over the message or the button has keyboard focus (the chat's one SelectionArea does the selecting). A phone's
+/// message is left as it is.
 class MessageCopy extends StatefulWidget {
   const MessageCopy({super.key, required this.text, required this.child});
   final String text;
@@ -122,6 +123,7 @@ class MessageCopy extends StatefulWidget {
 
 class _MessageCopyState extends State<MessageCopy> {
   bool _over = false;
+  bool _focused = false;
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.text));
@@ -133,29 +135,39 @@ class _MessageCopyState extends State<MessageCopy> {
   @override
   Widget build(BuildContext context) {
     if (!isDesktop || widget.text.isEmpty) return widget.child;
+    final shown = _over || _focused;
     return MouseRegion(
       onEnter: (_) => setState(() => _over = true),
       onExit: (_) => setState(() => _over = false),
       child: Stack(children: [
-        widget.child,
-        if (_over)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Semantics(
-              button: true,
-              label: 'Copy message',
-              onTap: _copy,
-              child: IconButton(
-                tooltip: 'Copy message',
-                iconSize: 14,
-                visualDensity: VisualDensity.compact,
-                style: IconButton.styleFrom(backgroundColor: Tokens.of(context).fill),
-                onPressed: _copy,
-                icon: const Icon(Icons.copy),
+        Padding(padding: const EdgeInsets.only(right: 32), child: widget.child),
+        Positioned(
+          top: 0,
+          right: 0,
+          width: 32,
+          // Always built, so Tab reaches it; clear until the pointer or focus is on the message.
+          child: Opacity(
+            opacity: shown ? 1 : 0,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onFocusChange: (f) => setState(() => _focused = f),
+              child: Semantics(
+                button: true,
+                label: 'Copy message',
+                onTap: _copy,
+                excludeSemantics: true,
+                child: IconButton(
+                  tooltip: 'Copy message',
+                  iconSize: 18,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _copy,
+                  icon: const Icon(Icons.copy_all),
+                ),
               ),
             ),
           ),
+        ),
       ]),
     );
   }

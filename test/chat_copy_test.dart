@@ -4,14 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/ui/chat/message_views.dart';
+import 'package:pocket_rig/ui/chat/selection_join.dart';
 
-const _reply = 'Here is the plan:\n\n- first item\n- second item\n\n| Name | Role |\n|------|------|\n| Ada | Backend |\n\nDone.';
+const _reply = 'Here is the plan:\n\n- first item\n- second item\n\n```dart\nvar a = 1;\n```\n\n| Name | Role |\n|------|------|\n| Ada | Backend |\n| Bob | Frontend |\n\nDone.';
 
 /// The Mac's chat: one SelectionArea around the list. [list] false: a phone's, where each message is its own.
 Widget _chat({bool list = true}) {
-  final rows = ListView(children: const [
-    UserBubble('please plan it'),
-    MessageCopy(text: _reply, child: AssistantBody(_reply, renderMermaid: false)),
+  final join = SelectionJoin();
+  Widget row(Widget w) => list ? RowSelection(join: join, child: w) : w;
+  final rows = ListView(children: [
+    row(const UserBubble('please plan it')),
+    row(const MessageCopy(text: _reply, child: AssistantBody(_reply, renderMermaid: false))),
   ]);
   return MaterialApp(home: Scaffold(body: list ? SelectionArea(child: rows) : rows));
 }
@@ -48,28 +51,44 @@ void main() {
     // ignore: deprecated_member_use
     tester.state<SelectableRegionState>(find.byType(SelectableRegion)).copySelection(SelectionChangedCause.toolbar);
     await tester.pump();
-    for (final part in ['please plan it', 'Here is the plan', 'first item', 'second item', 'Backend', 'Ada', 'Done']) {
-      expect(clip, contains(part), reason: part);
-    }
+    expect(
+        clip,
+        'please plan it\nHere is the plan:\n• first item\n• second item\nvar a = 1;\nName\tRole\nAda\tBackend\nBob\tFrontend\nDone.',
+        reason: 'blocks, list items and table rows on their own lines, table cells split by a tab');
   });
 
-  testWidgets('hovering a message shows Copy message, which copies its whole text, markdown as written', (tester) async {
+  double copyOpacity(WidgetTester tester) =>
+      tester.widget<Opacity>(find.ancestor(of: find.byTooltip('Copy message').last, matching: find.byType(Opacity)).first).opacity;
+
+  testWidgets('hovering a message shows Copy message, in a gutter beside the text, which copies its whole text as written', (tester) async {
     mockClipboard(tester);
     await tester.pumpWidget(_chat());
-    expect(find.byTooltip('Copy message'), findsNothing);
+    expect(copyOpacity(tester), 0);
     final m = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await m.addPointer(location: Offset.zero);
     addTearDown(m.removePointer);
     await m.moveTo(tester.getCenter(find.text('first item')));
     await tester.pump();
-    expect(find.byTooltip('Copy message'), findsOneWidget);
-    await tester.tap(find.byTooltip('Copy message'));
+    expect(copyOpacity(tester), 1);
+    final button = tester.getRect(find.byTooltip('Copy message').last);
+    expect(tester.getRect(find.text('Here is the plan:')).right, lessThanOrEqualTo(button.left), reason: 'the button never covers the text');
+    expect(tester.getRect(find.byTooltip('Copy code')).right, lessThanOrEqualTo(button.left), reason: 'not on the code block\'s Copy');
+    await tester.tap(find.byTooltip('Copy message').last);
     await tester.pump();
     expect(clip, _reply);
     await tester.pump(const Duration(seconds: 3));
     await m.moveTo(const Offset(790, 590));
     await tester.pump();
-    expect(find.byTooltip('Copy message'), findsNothing);
+    expect(copyOpacity(tester), 0);
+  });
+
+  testWidgets('Copy message can be reached with Tab and shows while it has focus', (tester) async {
+    await tester.pumpWidget(_chat());
+    for (var i = 0; i < 6 && copyOpacity(tester) == 0; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(copyOpacity(tester), 1, reason: 'focus reveals it');
   });
 
   testWidgets('on a phone nothing shows on hover, and the message keeps its own block selection', (tester) async {

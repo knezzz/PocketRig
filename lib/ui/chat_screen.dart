@@ -38,6 +38,7 @@ import 'chat/diff_view.dart';
 import 'agent_details.dart';
 import 'chat/jobs_view.dart';
 import 'chat/media_view.dart';
+import 'chat/selection_join.dart';
 import 'chat/message_views.dart';
 import 'chat/permission_dock.dart';
 import 'chat/question_card.dart';
@@ -195,6 +196,7 @@ class ChatPage extends StatefulWidget {
 var chatSettleAfterAway = const Duration(seconds: 30);
 
 class _ChatPageState extends State<ChatPage> {
+  final _selectionJoin = SelectionJoin();
   /// [setState] for the extensions in chat/chat_*.dart, which may not call a protected member.
   void _set(VoidCallback fn) => setState(fn);
 
@@ -829,7 +831,10 @@ class _ChatPageState extends State<ChatPage> {
         // The Mac: edge to edge (the rows carry their own text gutter, a tool group has none); the phone keeps the 20 inset.
         padding: EdgeInsets.fromLTRB(isDesktop ? 0 : chatGutter, isDesktop ? 8 : 16, isDesktop ? 0 : chatGutter, isDesktop ? 4 : 8),
         itemCount: inset.length,
-        itemBuilder: (_, i) => inset[inset.length - 1 - i],
+        itemBuilder: (_, i) {
+          final row = inset[inset.length - 1 - i];
+          return isDesktop ? RowSelection(key: row.key, join: _selectionJoin, child: row) : row;
+        },
         // New messages shift every index; follow keys so an open tool group stays open.
         findChildIndexCallback: (key) => rowIndex[key],
       );

@@ -316,6 +316,21 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  testWidgets('a card is coloured by its status: edge and word amber for you, green in progress, red blocked or failed, none for pending and done', (tester) async {
+    final store = await installFakes();
+    late Tokens k;
+    await tester.pumpWidget(MaterialApp(home: phone(store, Builder(builder: (c) {
+      k = Tokens.of(c);
+      return const SizedBox();
+    }))));
+    expect(boardColors(k, _q('a', 'in-progress'), false), (edge: k.added, word: k.added));
+    expect(boardColors(k, _q('a', 'blocked'), false), (edge: k.removed, word: k.removed));
+    expect(boardColors(k, _q('a', 'failed'), false), (edge: k.removed, word: k.removed));
+    expect(boardColors(k, _q('a', 'pending', to: _person), true), (edge: k.waitLine, word: k.wait));
+    expect(boardColors(k, _q('a', 'pending'), false), (edge: null, word: null));
+    expect(boardColors(k, _q('a', 'done'), false), (edge: null, word: null));
+  });
+
   test('a row created blocked starts its history as Created', () {
     final t = QueueTransition.fromJson({'state': 'blocked', 'transitionNote': 'created blocked', 'actorSession': 'lead@shop'});
     expect(historyWhat(t, _q('a', 'blocked', to: 'impl@shop')), 'Created for impl');

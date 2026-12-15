@@ -160,8 +160,9 @@ void main() {
     feed.setCoreAsks(1);
     feed.setCoreAsks(0);
     await tester.pump(const Duration(seconds: 1));
-    expect(inbox, findsOneWidget, reason: 'nothing needs you, but it lists handoffs: the column stays');
-    expect(find.text('Handoffs'), findsOneWidget);
+    expect(inbox, findsOneWidget, reason: 'nothing needs you, but it lists task changes: the column stays');
+    expect(find.text('Task changes'), findsOneWidget);
+    expect(find.text('Handoffs'), findsNothing);
     // Nothing at all to show (no handoffs either): the column goes.
     emptyQueueList = true;
     addTearDown(() => emptyQueueList = false);

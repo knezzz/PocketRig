@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/kit.dart' show SectionLabel;
+import 'package:pocket_rig/ui/kit.dart' show RowTile, SectionLabel;
 import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/rig/rig_chat.dart';
 
@@ -19,7 +19,43 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Needs you 3'), findsOneWidget, reason: 'the page heading names the cards: no second label over them');
-    expect(find.widgetWithText(SectionLabel, 'Handoffs'), findsOneWidget);
+    expect(find.widgetWithText(SectionLabel, 'Task changes'), findsOneWidget);
+    expect(find.text('Handoffs'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Task changes: a task that just finished is the first line, with its state word, age, agent and team', (tester) async {
+    final store = await installFakes();
+    queueAdded.add({
+      'qitemId': 'q-old-done',
+      'summary': 'Long ago created, now finished',
+      'state': 'done',
+      'sourceSession': 'lead@conveyor',
+      'destinationSession': 'impl@conveyor',
+      'tsCreated': DateTime.now().subtract(const Duration(days: 30)).toIso8601String(),
+      'tsUpdated': DateTime.now().toIso8601String(),
+    });
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: phone(store, const RecentScreen(), root: true))));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final first = find.text('Long ago created, now finished');
+    expect(first, findsOneWidget);
+    final heading = tester.getTopLeft(find.text('Task changes')).dy;
+    final n = find.byType(RowTile).evaluate().length;
+    int? top;
+    for (var i = 0; i < n; i++) {
+      final y = tester.getTopLeft(find.byType(RowTile).at(i)).dy;
+      if (y > heading && (top == null || y < tester.getTopLeft(find.byType(RowTile).at(top)).dy)) top = i;
+    }
+    expect(top, isNotNull);
+    expect(find.descendant(of: find.byType(RowTile).at(top!), matching: first), findsOneWidget, reason: 'newest change first, not newest creation');
+    final line = tester.widgetList<Text>(find.byType(Text)).firstWhere((t) => t.textSpan?.toPlainText().startsWith('done · now · impl · conveyor') ?? false);
+    expect(line, isNotNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

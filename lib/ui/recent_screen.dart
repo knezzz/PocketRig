@@ -24,7 +24,10 @@ import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
+import 'rig/queue_board.dart' show boardColors, boardMark, forYou;
 import 'rig/rig_chat.dart';
+import 'rig/work_queue_screen.dart' show isOpenQueueState;
+import '../api/openrig_client.dart' show OpenRigClient;
 import 'status_shape.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
@@ -54,7 +57,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Timer? _messages;
   bool? _reportedEmpty;
 
-  /// The newest queue items on each host, by host id.
+  /// The newest queue rows on each host (read 100 by creation, so a task that finished comes back by its change), by host id.
   final Map<String, List<QueueItem>> _handoffs = {};
 
   /// Each host's structured questions (the Core app job) and its state, by host id.
@@ -149,7 +152,7 @@ class _RecentScreenState extends State<RecentScreen> {
 
   Future<void> _loadHandoffs() => Future.wait([
         for (final f in _feeds)
-          f.api.queueHistory(null, limit: 20).then((items) {
+          f.api.queueHistory(null, limit: 100).then((items) {
             if (mounted) setState(() => _handoffs[f.host.id] = items);
           }, onError: (Object _) {}), // An offline host keeps its last messages.
       ]);
@@ -307,7 +310,7 @@ class _RecentScreenState extends State<RecentScreen> {
           final handoffs = ([
             for (final f in feeds)
               for (final i in _handoffs[f.host.id] ?? const <QueueItem>[]) (i, f)
-          ]..sort((a, b) => (b.$1.created ?? DateTime(0)).compareTo(a.$1.created ?? DateTime(0))))
+          ]..sort((a, b) => (b.$1.updated ?? b.$1.created ?? DateTime(0)).compareTo(a.$1.updated ?? a.$1.created ?? DateTime(0))))
               .take(20);
           final list = RefreshIndicator(
                 onRefresh: _refresh,
@@ -358,19 +361,18 @@ class _RecentScreenState extends State<RecentScreen> {
                         child: Center(child: Text('Loading…', textAlign: TextAlign.center, style: TextStyle(color: k.muted))),
                       ),
                     if (handoffs.isNotEmpty) ...[
-                      _label(k, 'Handoffs'),
-                      for (final (i, f) in handoffs)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: RigChatMessage(
-                            item: i,
-                            withRigs: true,
+                      _label(k, 'Task changes'),
+                      BorderedList(children: [
+                        for (final (i, f) in handoffs)
+                          _TaskChange(
+                            i,
+                            yours: {for (final id in _feedIds(f)) id},
                             onTap: () {
                               useHost(context, f.host);
                               showHandoff(context, i);
                             },
                           ),
-                        ),
+                      ]),
                     ],
                   ],
                 ),
@@ -478,3 +480,53 @@ class _RecentScreenState extends State<RecentScreen> {
 /// Asks for a free-text reply to a waiting seat; the text, or null.
 Future<String?> askReply(BuildContext context, String session) =>
     inputSheet(context, title: 'Reply to $session', action: 'Send', lines: 2);
+
+/// One task in "Task changes": the Work card's edge, shape and state word in its colour, then the age of its last change, the
+/// agent (whoever is not you) and the team. The age comes before agent and team so a narrow phone cuts only the team.
+class _TaskChange extends StatelessWidget {
+  const _TaskChange(this.q, {required this.yours, required this.onTap});
+  final QueueItem q;
+  final Set<String> yours;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final you = forYou(q, yours);
+    final colors = boardColors(k, q, you);
+    final word = you ? 'for you' : q.state.replaceAll('-', ' ');
+    final person = OpenRigClient.isPerson(q.destinationSession);
+    final who = (person ? q.sourceSession : q.destinationSession)?.split('@');
+    final title = q.summary.isEmpty ? q.id : q.summary;
+    final row = RowTile(
+      minHeight: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      openLabel: '$title, $word',
+      onTap: onTap,
+      leading: SizedBox(width: 14, child: boardMark(context, q, you)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3, color: isOpenQueueState(q.state) ? null : k.muted)),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: word, style: TextStyle(color: colors.word ?? k.muted, fontWeight: you ? FontWeight.w600 : null)),
+            TextSpan(text: [
+              '',
+              if (q.updated != null) ago(q.updated),
+              if (who != null) ...[who.first, if (who.length > 1) who.last],
+            ].join(' · ')),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: kSmall, color: k.muted),
+        ),
+      ]),
+    );
+    return Stack(children: [
+      Material(color: you ? k.waitFill : Colors.transparent, child: row),
+      if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
+    ]);
+  }
+}

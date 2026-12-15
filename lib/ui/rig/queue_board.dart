@@ -143,15 +143,53 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
   return (text: 'Done', tone: LineTone.plain, age: age);
 }
 
-/// The card's status icon: only Waiting for you, Done (and Answered), Failed and Canceled have one.
-Widget? _mark(BuildContext context, QueueItem q, bool you) {
+/// The card's status mark, in the agent status colours: waiting for you, in progress (the working arc), blocked or failed,
+/// pending (the idle dot), canceled, and done (a check, not the working arc).
+Widget? boardMark(BuildContext context, QueueItem q, bool you) {
   final k = Tokens.of(context);
   if (you) return const StatusShape(Status.needsYou, size: 14);
-  if (_open(q.state)) return null;
-  if (q.state == 'failed') return const StatusShape(Status.failed, size: 14);
+  if (q.state == 'in-progress') return const StatusShape(Status.working, size: 14);
+  if (q.state == 'blocked' || q.state == 'failed') return const StatusShape(Status.failed, size: 14);
+  if (q.state == 'pending') return const StatusShape(Status.idle, size: 14);
   if (q.state == 'canceled' || q.closureReason == 'canceled') return const StatusShape(Status.stopped, size: 14);
   if (q.state == 'done' && q.closureReason != 'denied') return Icon(Icons.check, size: 16, color: k.muted, semanticLabel: q.humanAnswers.isEmpty ? 'Done' : 'Answered');
   return null;
+}
+
+/// A card's 3 px left edge and the colour of its state words: amber for you, green in progress, red blocked or failed; none
+/// (and muted words) for pending and closed.
+({Color? edge, Color? word}) boardColors(Tokens k, QueueItem q, bool you) {
+  if (you) return (edge: k.waitLine, word: k.wait);
+  return switch (q.state) {
+    'in-progress' => (edge: k.added, word: k.added),
+    'blocked' || 'failed' => (edge: k.removed, word: k.removed),
+    _ => (edge: null, word: null),
+  };
+}
+
+/// The line under a board: what each mark and edge colour means.
+class BoardLegend extends StatelessWidget {
+  const BoardLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    Widget item(Widget mark, String word, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
+          mark,
+          const SizedBox(width: 5),
+          Text(word, style: TextStyle(fontSize: kSmall, color: color)),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Wrap(spacing: 14, runSpacing: 4, children: [
+        item(const StatusShape(Status.needsYou, size: 12, semantics: false), 'for you', k.wait),
+        item(const StatusShape(Status.working, size: 12, semantics: false), 'in progress', k.added),
+        item(const StatusShape(Status.failed, size: 12, semantics: false), 'blocked or failed', k.removed),
+        item(const StatusShape(Status.idle, size: 12, semantics: false), 'pending', k.muted),
+        item(Icon(Icons.check, size: 12, color: k.muted), 'done', k.muted),
+      ]),
+    );
+  }
 }
 
 /// The mission chip: the slice when there is one, else the mission, shortened to its prefix and last two parts (OPR.99.0.5.3 →
@@ -315,7 +353,7 @@ class _QueueBoardState extends State<QueueBoard> {
       );
     }
 
-    return LayoutBuilder(builder: (context, box) {
+    final board = LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= boardColumnsFrom) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -359,6 +397,7 @@ class _QueueBoardState extends State<QueueBoard> {
         ),
       ]);
     });
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: board), const BoardLegend()]);
   }
 
   /// An empty column's line; on the phone a second line says where the work is.
@@ -430,10 +469,12 @@ class QueueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final you = line.tone == LineTone.wait; // only an ask for you has the wait tone
-    final mark = _mark(context, q, you);
+    final mark = boardMark(context, q, you);
     final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
-    final lineColor = switch (line.tone) { LineTone.wait => k.wait, LineTone.bad => k.removed, LineTone.plain => k.muted };
+    final colors = boardColors(k, q, you);
+    final lineColor = colors.word ?? switch (line.tone) { LineTone.wait => k.wait, LineTone.bad => k.removed, LineTone.plain => k.muted };
+    final done = !_open(q.state);
     return Semantics(
       button: true,
       label: [q.summary, column.label, line.text, if (line.age.isNotEmpty) line.age].join(', '),
@@ -441,18 +482,21 @@ class QueueCard extends StatelessWidget {
       onTap: onTap,
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
-        color: lit ? k.selected : k.surface,
+        color: lit ? k.selected : (you ? k.waitFill : k.surface),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : k.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
+          child: Stack(children: [
+           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Text(q.summary.isEmpty ? q.id : q.summary,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.35)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.35, color: done ? k.muted : null)),
                 ),
                 if (mark != null) ...[const SizedBox(width: 8), Padding(padding: const EdgeInsets.only(top: 2), child: mark)],
               ]),
@@ -486,7 +530,9 @@ class QueueCard extends StatelessWidget {
                 ]),
               ],
             ]),
-          ),
+           ),
+           if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
+          ]),
         ),
       ),
     );

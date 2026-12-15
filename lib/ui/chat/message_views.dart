@@ -148,6 +148,7 @@ class _MessageCopyState extends State<MessageCopy> {
           // Always built, so Tab reaches it; clear until the pointer or focus is on the message.
           child: Opacity(
             opacity: shown ? 1 : 0,
+            alwaysIncludeSemantics: true, // clear is not gone: a screen reader finds it
             child: Focus(
               canRequestFocus: false,
               skipTraversal: true,

@@ -82,6 +82,15 @@ void main() {
     expect(copyOpacity(tester), 0);
   });
 
+  testWidgets('Copy message is in the semantics tree while it is clear, found by its label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_chat());
+    await tester.pump();
+    expect(copyOpacity(tester), 0);
+    expect(find.bySemanticsLabel(RegExp('Copy message')), findsWidgets);
+    handle.dispose();
+  });
+
   testWidgets('Copy message can be reached with Tab and shows while it has focus', (tester) async {
     await tester.pumpWidget(_chat());
     for (var i = 0; i < 6 && copyOpacity(tester) == 0; i++) {

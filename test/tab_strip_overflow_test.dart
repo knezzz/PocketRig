@@ -59,6 +59,30 @@ void main() {
     }
   });
 
+  testWidgets('a mouse-only user reaches the last tab by the chevron; its hit area is 44 wide and it is a labelled button', (tester) async {
+    int? picked;
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                    width: 240,
+                    child: TabStrip<int>(values: [for (var i = 0; i < 8; i++) i], labels: labels, selected: 0, onChanged: (i) => picked = i))))));
+    await tester.pumpAndSettle();
+    final after = find.byKey(const ValueKey('tabs-more-after'));
+    final hit = find.ancestor(of: after, matching: find.byType(GestureDetector)).first;
+    expect(tester.getSize(hit).width, greaterThanOrEqualTo(44), reason: 'the designer\'s 44 px rule');
+    expect(find.bySemanticsLabel('More tabs'), findsOneWidget);
+    for (var i = 0; i < 10 && after.evaluate().isNotEmpty; i++) {
+      await tester.tap(after);
+      await tester.pumpAndSettle();
+    }
+    expect(after, findsNothing, reason: 'the chevrons took it to the end');
+    await tester.tap(find.text('Tab 7'));
+    expect(picked, 7, reason: 'the last tab, reached with taps alone');
+  });
+
   testWidgets('tabs that fit show no fade', (tester) async {
     await tester.pumpWidget(strip(0, width: 900));
     await tester.pump();

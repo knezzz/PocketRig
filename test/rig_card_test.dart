@@ -369,9 +369,9 @@ void main() {
   testWidgets('a worktree card header shows branch and push state, and opens the worktree', (tester) async {
     await _open(tester);
     await _tab(tester, 'Worktrees');
-    expect(find.text('feat/409-retry · 2 to push · 3 changed · no PR'), findsOneWidget);
+    expect(find.text('3 changed · 2 to push · feat/409-retry · no PR'), findsOneWidget);
     await _show(tester, find.text('flaky-ci'));
-    expect(find.textContaining('fix/flaky-ci · '), findsOneWidget);
+    expect(find.textContaining(' · fix/flaky-ci'), findsOneWidget);
     await tester.tap(find.text('flaky-ci'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

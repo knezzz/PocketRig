@@ -20,12 +20,10 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('tabs-more-after')), findsOneWidget, reason: 'more tabs to the right');
     expect(find.byKey(const ValueKey('tabs-more-before')), findsNothing);
-    expect(find.descendant(of: find.byKey(const ValueKey('tabs-more-after')), matching: find.byIcon(Icons.chevron_right)), findsOneWidget, reason: 'a mark that shows over blank padding too');
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget, reason: 'a chevron in its own slot');
 
     await tester.pumpWidget(strip(7));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.getRect(find.text('Tab 7')).right, lessThanOrEqualTo(240), reason: 'the selected tab is on screen');
     expect(find.byKey(const ValueKey('tabs-more-before')), findsOneWidget, reason: 'tabs hidden to the left');
     expect(find.byKey(const ValueKey('tabs-more-after')), findsNothing);
@@ -47,12 +45,13 @@ void main() {
     await tester.pumpWidget(board(390));
     await tester.pump();
     await tester.pump();
-    expect(tester.getRect(find.text('To do 12')).left, 14, reason: 'Waiting is in view at 390: the first tab keeps its place');
+    expect(tester.getRect(find.text('To do 12')).left, 14 + 20, reason: 'Waiting is in view at 390: the first tab keeps its place, after the 20 px slot');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(board(320));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.getRect(find.text('Waiting 2')).right, lessThanOrEqualTo(320), reason: 'past the edge at 320: scrolled in');
+    final chev = tester.getRect(find.byKey(const ValueKey('tabs-more-after')));
+    expect(tester.getRect(find.byType(SingleChildScrollView)).right, lessThanOrEqualTo(chev.left), reason: 'the tabs scroll inside the rest, clipped before the chevron');
   });
 
   testWidgets('tabs that fit show no fade', (tester) async {

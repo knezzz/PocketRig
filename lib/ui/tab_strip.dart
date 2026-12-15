@@ -57,8 +57,9 @@ class TabStrip<T> extends StatefulWidget {
 class _TabStripState<T> extends State<TabStrip<T>> {
   final _scroll = ScrollController();
   final _keys = <GlobalKey>[];
-  // Tabs hidden past the left / right edge: a fade there says the strip goes on.
-  bool _before = false, _after = false;
+  // Tabs hidden past the left / right edge, and whether the strip scrolls at all: when it does, a 20 px slot at each end
+  // (a chevron on the edge it goes on past) keeps the mark off the labels.
+  bool _before = false, _after = false, _over = false;
 
   @override
   void initState() {
@@ -91,43 +92,30 @@ class _TabStripState<T> extends State<TabStrip<T>> {
       });
 
   bool _edges(ScrollMetrics m) {
-    final before = m.pixels > 1, after = m.pixels < m.maxScrollExtent - 1;
-    if (before == _before && after == _after) return false;
+    final before = m.pixels > 1, after = m.pixels < m.maxScrollExtent - 1, over = m.maxScrollExtent > 1;
+    if (before == _before && after == _after && over == _over) return false;
     // After this frame: the metrics arrive while the strip is laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
           _before = before;
           _after = after;
+          _over = over;
         });
+        // The slots narrow the room: the selected tab may need another nudge.
+        if (over) _toSelected(animate: false);
       }
     });
     return false;
   }
 
-  Widget _fade(Color ground, Color mark, {required bool right}) => Positioned(
-        key: ValueKey(right ? 'tabs-more-after' : 'tabs-more-before'),
-        top: 0,
-        bottom: 0,
-        left: right ? null : 0,
-        right: right ? 0 : null,
-        width: 28,
-        child: IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: right ? Alignment.centerLeft : Alignment.centerRight,
-                end: right ? Alignment.centerRight : Alignment.centerLeft,
-                colors: [ground.withValues(alpha: 0), ground],
-              ),
-            ),
-            // The fade alone shows nothing over a tab's blank padding: a chevron says the strip goes on.
-            child: Align(
-              alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-              child: Icon(right ? Icons.chevron_right : Icons.chevron_left, size: 16, color: mark),
-            ),
-          ),
-        ),
+  /// The slot at one end: a chevron when the strip goes on past that edge, else empty; not tappable.
+  Widget _slot(Color mark, {required bool right, required bool on}) => SizedBox(
+        width: 20,
+        child: on
+            ? Icon(right ? Icons.chevron_right : Icons.chevron_left,
+                key: ValueKey(right ? 'tabs-more-after' : 'tabs-more-before'), size: 16, color: mark)
+            : null,
       );
 
   @override
@@ -136,7 +124,6 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     while (_keys.length < widget.values.length) {
       _keys.add(GlobalKey());
     }
-    final ground = Theme.of(context).scaffoldBackgroundColor;
     return Semantics(
       label: widget.semanticLabel,
       container: true,
@@ -144,18 +131,25 @@ class _TabStripState<T> extends State<TabStrip<T>> {
         decoration: BoxDecoration(border: widget.hairline ? Border(bottom: BorderSide(color: k.divider)) : null),
         child: SizedBox(
           height: TabStrip.height,
-          child: Stack(children: [
-            NotificationListener<ScrollMetricsNotification>(
-              onNotification: (n) => _edges(n.metrics),
-              child: NotificationListener<ScrollNotification>(
+          child: Row(children: [
+            if (_over) _slot(k.muted, right: false, on: _before),
+            Expanded(
+              child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (n) => _edges(n.metrics),
-                child: ListView(controller: _scroll, scrollDirection: Axis.horizontal, children: [
-                  for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
-                ]),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) => _edges(n.metrics),
+                  // Every tab is built (a lazy list leaves a far selected tab with no context to scroll to).
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
+                    ]),
+                  ),
+                ),
               ),
             ),
-            if (_before) _fade(ground, k.muted, right: false),
-            if (_after) _fade(ground, k.muted, right: true),
+            if (_over) _slot(k.muted, right: true, on: _after),
           ]),
         ),
       ),

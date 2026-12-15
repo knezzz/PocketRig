@@ -342,6 +342,7 @@ void main() {
     await tester.tap(find.text('Board'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<')), findsOneWidget, reason: 'one strip');
+    await tester.ensureVisible(find.text('Done 0'));
     await tester.tap(find.text('Done 0'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing finished today'), findsOneWidget);

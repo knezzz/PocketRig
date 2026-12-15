@@ -11,6 +11,7 @@ import '../data/host_store.dart' show isDesktop;
 import '../data/seat_poll.dart';
 import '../main.dart';
 import '../models.dart';
+import '../terminal/copy_text.dart';
 import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
@@ -344,6 +345,7 @@ const _barHeight = 36.0;
 
 class _TileState extends State<_Tile> {
   final _terminal = Terminal(maxLines: 5000);
+  final _selection = TerminalController();
   final _focus = FocusNode();
   TerminalTransport? _transport;
   TerminalLink? _link;
@@ -404,6 +406,7 @@ class _TileState extends State<_Tile> {
   void dispose() {
     _scroll.dispose();
     _link?.close();
+    _selection.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -668,8 +671,10 @@ class _TileState extends State<_Tile> {
                     onPointerMove: (e) => _scroll.onPointerMove(e, line),
                     onPointerSignal: (e) => _scroll.onPointerSignal(e, line),
                     onPointerPanZoomUpdate: (e) => _scroll.onPanZoomUpdate(e, line),
-                    child: ImageDropTarget(onPaste: (p) => _terminal.paste(quotedPaths(p)), child: TerminalView(
+                    child: ImageDropTarget(onPaste: (p) => _terminal.paste(quotedPaths(p)), child: CopyTerminalActions(terminal: _terminal, controller: _selection, child: TerminalView(
                   _terminal,
+                  controller: _selection,
+                  shortcuts: terminalShortcuts(),
                   focusNode: _focus,
                   autoResize: true,
                   autofocus: widget.big && !_chat,
@@ -680,7 +685,7 @@ class _TileState extends State<_Tile> {
                   simulateScroll: false,
                   onTapUp: (d, cell) => openLinkOnModClick(_terminal, d, cell),
                   onKeyEvent: shiftEnterNewline(_input),
-                )))),
+                ))))),
                   // Scrolled back into tmux's history: the way back to the live output (typing does it too), as in the single terminal.
                   Positioned(
                     right: 8,

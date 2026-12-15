@@ -9,6 +9,7 @@ import '../main.dart';
 import '../data/projects.dart' show projectShellSession;
 import '../data/seat_poll.dart';
 import '../models.dart';
+import '../terminal/copy_text.dart';
 import '../terminal/keys.dart';
 import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
@@ -230,7 +231,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   Future<void> _copy() async {
     final range = _selection.selection;
     if (range == null) return;
-    await Clipboard.setData(ClipboardData(text: _terminal.buffer.getText(range)));
+    await Clipboard.setData(ClipboardData(text: rangeText(_terminal.buffer, range)));
     _selection.clearSelection();
   }
 
@@ -485,9 +486,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
               },
               onPointerSignal: (e) => _scroll.onPointerSignal(e, line),
               onPointerPanZoomUpdate: (e) => _scroll.onPanZoomUpdate(e, line),
-              child: TerminalView(
+              child: CopyTerminalActions(terminal: _terminal, controller: _selection, child: TerminalView(
                 _terminal,
                 controller: _selection,
+                shortcuts: terminalShortcuts(),
                 focusNode: _focus,
                 autofocus: isDesktop,
                 autoResize: true,
@@ -503,7 +505,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 // Plain ASCII keys, no suggestions or autocorrect.
                 keyboardType: TextInputType.visiblePassword,
                 onKeyEvent: shiftEnterNewline(_input),
-              ),
+              )),
             );
             final terminal = Stack(children: [Positioned.fill(child: ImageDropTarget(onPaste: (p) => _terminal.paste(quotedPaths(p)), child: view)),
               // Scrolled back into tmux's history: the way back to the live output (typing does it too). In the child, so

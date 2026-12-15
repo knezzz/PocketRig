@@ -84,7 +84,10 @@ class _TabStripState<T> extends State<TabStrip<T>> {
         if (!mounted || i < 0 || i >= _keys.length) return;
         final c = _keys[i].currentContext;
         if (c == null) return;
-        Scrollable.ensureVisible(c, duration: animate ? motionOf(context) : Duration.zero, curve: kEaseOut);
+        // Only as far as the tab needs (a tab already in view leaves the strip at its start); the default puts it at the left edge.
+        final d = animate ? motionOf(context) : Duration.zero;
+        Scrollable.ensureVisible(c, duration: d, curve: kEaseOut, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        Scrollable.ensureVisible(c, duration: d, curve: kEaseOut, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
       });
 
   bool _edges(ScrollMetrics m) {

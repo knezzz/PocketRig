@@ -30,6 +30,30 @@ void main() {
     expect(find.byKey(const ValueKey('tabs-more-after')), findsNothing);
   });
 
+  testWidgets('a selected tab already in view leaves the strip at its start; one past the edge scrolls only as far as it needs', (tester) async {
+    Widget board(double w) => MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                    width: w,
+                    child: TabStrip<int>(
+                        values: const [0, 1, 2, 3],
+                        labels: const ['To do 12', 'In progress 5', 'Waiting 2', 'Done today 9'],
+                        selected: 2,
+                        onChanged: (_) {})))));
+    await tester.pumpWidget(board(390));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(find.text('To do 12')).left, 14, reason: 'Waiting is in view at 390: the first tab keeps its place');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(board(320));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(find.text('Waiting 2')).right, lessThanOrEqualTo(320), reason: 'past the edge at 320: scrolled in');
+  });
+
   testWidgets('tabs that fit show no fade', (tester) async {
     await tester.pumpWidget(strip(0, width: 900));
     await tester.pump();

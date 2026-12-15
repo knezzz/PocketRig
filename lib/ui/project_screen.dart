@@ -712,9 +712,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                     minHeight: 52,
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                     title: i == 0 ? 'Main checkout' : w.name,
-                    meta: w.branch ?? 'detached HEAD',
+                    // The push state under the name, as on the Worktrees tab: beside it, it left the name no room at 320.
+                    meta: [w.branch ?? 'detached HEAD', if (w.pushState.isNotEmpty) w.pushState].join(' · '),
                     metaMono: true,
-                    trailing: Text(w.pushState, style: mono(context, color: w.pushState == 'pushed' ? k.added : null)),
                     onTap: () => _openWorktree(w),
                     arrow: true,
                   ),

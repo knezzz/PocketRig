@@ -20,6 +20,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('tabs-more-after')), findsOneWidget, reason: 'more tabs to the right');
     expect(find.byKey(const ValueKey('tabs-more-before')), findsNothing);
+    expect(find.descendant(of: find.byKey(const ValueKey('tabs-more-after')), matching: find.byIcon(Icons.chevron_right)), findsOneWidget, reason: 'a mark that shows over blank padding too');
 
     await tester.pumpWidget(strip(7));
     await tester.pump();

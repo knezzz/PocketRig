@@ -105,7 +105,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     return false;
   }
 
-  Widget _fade(Color ground, {required bool right}) => Positioned(
+  Widget _fade(Color ground, Color mark, {required bool right}) => Positioned(
         key: ValueKey(right ? 'tabs-more-after' : 'tabs-more-before'),
         top: 0,
         bottom: 0,
@@ -120,6 +120,11 @@ class _TabStripState<T> extends State<TabStrip<T>> {
                 end: right ? Alignment.centerRight : Alignment.centerLeft,
                 colors: [ground.withValues(alpha: 0), ground],
               ),
+            ),
+            // The fade alone shows nothing over a tab's blank padding: a chevron says the strip goes on.
+            child: Align(
+              alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+              child: Icon(right ? Icons.chevron_right : Icons.chevron_left, size: 16, color: mark),
             ),
           ),
         ),
@@ -149,8 +154,8 @@ class _TabStripState<T> extends State<TabStrip<T>> {
                 ]),
               ),
             ),
-            if (_before) _fade(ground, right: false),
-            if (_after) _fade(ground, right: true),
+            if (_before) _fade(ground, k.muted, right: false),
+            if (_after) _fade(ground, k.muted, right: true),
           ]),
         ),
       ),

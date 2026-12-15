@@ -119,6 +119,24 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Overview at 320: Main checkout keeps the whole row width on one line, its push state under it', (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await installFakes();
+    SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
+    addTearDown(() => SshExec.debugConnect = null);
+    await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app, tab: 0), width: 320)));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.scrollUntilVisible(find.text('Main checkout'), 200, scrollable: find.byType(Scrollable).last);
+    expect(tester.getSize(find.text('Main checkout')).height, lessThan(30), reason: 'one line, not a letter per line');
+    expect(find.textContaining('2 to push'), findsOneWidget, reason: 'the push state is under the name');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('the dashed New worktree row has the list cards\' edges, not the sidebar\'s inset', (tester) async {
     final store = await installFakes();
     SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);

@@ -713,8 +713,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                     title: i == 0 ? 'Main checkout' : w.name,
                     // The push state under the name, as on the Worktrees tab: beside it, it left the name no room at 320.
-                    // Numbers first, the branch last: an ellipsis at 320 then takes the branch, never a count.
-                    meta: [...w.pushState.split(' · ').reversed.where((p) => p.isNotEmpty), w.branch ?? 'detached HEAD'].join(' · '),
+                    meta: worktreeLine(w),
                     metaMono: true,
                     onTap: () => _openWorktree(w),
                     arrow: true,

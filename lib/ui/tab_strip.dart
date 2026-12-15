@@ -79,16 +79,35 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     super.dispose();
   }
 
-  /// Scrolls the selected tab into view, so a pick (or a tab added later) is never hidden.
+  /// Scrolls the selected tab into view, so a pick (or a tab added later) is never hidden: only as far as it needs (a tab
+  /// already in view leaves the strip at its start), and a tab cut by the left edge is scrolled out whole when the
+  /// selected one still fits, so no sliver of a label shows beside the slot.
   void _toSelected({required bool animate}) => WidgetsBinding.instance.addPostFrameCallback((_) {
         final i = widget.values.indexOf(widget.selected);
-        if (!mounted || i < 0 || i >= _keys.length) return;
-        final c = _keys[i].currentContext;
-        if (c == null) return;
-        // Only as far as the tab needs (a tab already in view leaves the strip at its start); the default puts it at the left edge.
-        final d = animate ? motionOf(context) : Duration.zero;
-        Scrollable.ensureVisible(c, duration: d, curve: kEaseOut, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-        Scrollable.ensureVisible(c, duration: d, curve: kEaseOut, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+        if (!mounted || i < 0 || i >= _keys.length || !_scroll.hasClients) return;
+        final view = _scroll.position.context.storageContext.findRenderObject();
+        if (view is! RenderBox) return;
+        final at = _scroll.position.pixels, room = _scroll.position.viewportDimension;
+        final spans = <(double, double)>[];
+        for (final key in _keys.take(widget.values.length)) {
+          final box = key.currentContext?.findRenderObject();
+          if (box is! RenderBox || !box.hasSize) return;
+          final left = box.localToGlobal(Offset.zero, ancestor: view).dx + at;
+          spans.add((left, left + box.size.width));
+        }
+        var to = at;
+        if (spans[i].$2 > to + room) to = spans[i].$2 - room;
+        if (spans[i].$1 < to) to = spans[i].$1;
+        for (var j = 0; j < i; j++) {
+          if (spans[j].$1 < to && to < spans[j].$2 && spans[j].$2 <= spans[i].$1) to = spans[j].$2;
+        }
+        to = to.clamp(0.0, _scroll.position.maxScrollExtent);
+        if (to == at) return;
+        if (animate) {
+          _scroll.animateTo(to, duration: motionOf(context), curve: kEaseOut);
+        } else {
+          _scroll.jumpTo(to);
+        }
       });
 
   bool _edges(ScrollMetrics m) {

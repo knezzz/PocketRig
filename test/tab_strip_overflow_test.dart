@@ -52,6 +52,11 @@ void main() {
     expect(tester.getRect(find.text('Waiting 2')).right, lessThanOrEqualTo(320), reason: 'past the edge at 320: scrolled in');
     final chev = tester.getRect(find.byKey(const ValueKey('tabs-more-after')));
     expect(tester.getRect(find.byType(SingleChildScrollView)).right, lessThanOrEqualTo(chev.left), reason: 'the tabs scroll inside the rest, clipped before the chevron');
+    final view = tester.getRect(find.byType(SingleChildScrollView));
+    for (final t in ['To do 12', 'In progress 5', 'Waiting 2', 'Done today 9']) {
+      final r = tester.getRect(find.text(t, skipOffstage: false));
+      expect(r.left < view.left && r.right > view.left, isFalse, reason: '$t is not cut at the left edge: no sliver beside the slot');
+    }
   });
 
   testWidgets('tabs that fit show no fade', (tester) async {

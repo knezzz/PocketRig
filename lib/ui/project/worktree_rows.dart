@@ -4,6 +4,11 @@ import '../answer_bar.dart';
 import '../kit.dart';
 import '../theme.dart';
 
+/// "63 changed · 6 to push · 5 behind · main": the counts first, the branch last, so an ellipsis takes the branch and never
+/// cuts a count.
+String worktreeLine(Worktree w) =>
+    [...w.pushState.split(' · ').reversed.where((p) => p.isNotEmpty), w.branch ?? 'detached HEAD'].join(' · ');
+
 /// A worktree card's header, in the section-header style: its name and a hairline, "branch · push state", the PR
 /// line and its ⋯ actions.
 class WorktreeHead extends StatelessWidget {
@@ -64,11 +69,7 @@ class WorktreeHead extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 20, top: 2),
                   child: Text(
-                      [
-                        w.branch ?? 'detached HEAD',
-                        if (w.pushState.isNotEmpty) w.pushState,
-                        if (pr == null) 'no PR',
-                      ].join(' · '),
+                      [worktreeLine(w), if (pr == null) 'no PR'].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: mono(context, size: 11)),

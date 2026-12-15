@@ -5,12 +5,19 @@ import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/kit.dart' show BorderedList, NavRow;
+import 'package:pocket_rig/ui/project/worktree_rows.dart' show worktreeLine;
 import 'package:pocket_rig/ui/project_screen.dart' show ProjectScreen;
+import 'package:pocket_rig/data/git_status.dart' show Worktree;
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
 
 import 'golden/fixtures.dart';
 
 void main() {
+  test('a worktree line puts the counts first and the branch last, so an ellipsis never cuts a count', () {
+    final w = Worktree('/p', 'main', upstream: 'origin/main', ahead: 6, behind: 5, changed: 63);
+    expect(worktreeLine(w), '63 changed · 5 behind · 6 to push · main');
+  });
+
   setUp(() => animateStatusSpinners = false);
 
   const ext = '/Users/me/code/app-x';

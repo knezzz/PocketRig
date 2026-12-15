@@ -17,6 +17,7 @@ import 'agent_panels.dart' show PanelEmpty, PanelPreviewHost;
 import 'artifact_viewer.dart';
 import 'common.dart';
 import 'kit.dart';
+import 'open_link.dart';
 import 'theme.dart';
 import 'web_backdrop.dart';
 
@@ -84,7 +85,6 @@ String? _idOf(String message) {
   }
 }
 
-@visibleForTesting
 Widget Function(BuildContext, PluginWeb) pluginWebBuilder = (context, web) => _PluginWebView(web);
 
 class _PluginWebView extends StatefulWidget {
@@ -280,13 +280,13 @@ class _PluginTabViewState extends State<PluginTabView> {
             BorderedList(children: [
             for (final f in files)
               OptionRow(
-                leading: Icon(f.url != null ? Icons.open_in_new : Icons.description_outlined, size: 20),
+                leading: Icon(
+                    f.url == null ? Icons.description_outlined : isArtifactLink(f.url!) ? Icons.web_asset_outlined : Icons.open_in_new,
+                    size: 20),
                 title: Text(f.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(f.path != null ? displayPath(f.path!) : '${f.url}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
-                onTap: () => f.path != null
-                    ? _open(f.path!)
-                    : launchUrl(f.url!, mode: LaunchMode.externalApplication).catchError((Object _) => false),
+                onTap: () => f.path != null ? _open(f.path!) : openLink(context, f.url!, title: f.label),
               ),
             ]),
           ]),

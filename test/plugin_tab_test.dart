@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -82,7 +84,7 @@ void main() {
     expect(find.text('Nothing here yet'), findsOneWidget);
   });
 
-  testWidgets('files: a card per entry; a path opens in the viewer, a link goes to the browser', (tester) async {
+  testWidgets('files: a card per entry; a path opens in the viewer', (tester) async {
     final opened = <String>[];
     await show(
         tester,
@@ -96,6 +98,39 @@ void main() {
     expect(find.text('Report'), findsOneWidget);
     await tester.tap(find.text('plan.md'));
     expect(opened, ['/w/docs/plan.md']);
+  });
+
+  testWidgets('files: an artifact opens in the app (its own page on macOS, the in-app browser on a phone), another link in the browser',
+      (tester) async {
+    final launched = <(String, bool)>[]; // the address, and whether it stays in the app
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      if (c.method == 'launch') launched.add((c.arguments['url'] as String, c.arguments['useSafariVC'] as bool));
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    const artifact = 'https://claude.ai/artifact/abc', other = 'https://example.com/artifact/abc';
+    Future<void> cards() => show(tester, ref(PluginRender.files),
+        (_) => framed(jsonEncode([{'url': artifact, 'title': 'Report'}, {'url': other, 'title': 'Elsewhere'}])));
+
+    await cards();
+    await tester.tap(find.text('Report'));
+    await tester.tap(find.text('Elsewhere'));
+    await tester.pump();
+    expect(launched, [(artifact, true), (other, false)]);
+
+    launched.clear();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await cards();
+    await tester.tap(find.text('Elsewhere'));
+    await tester.tap(find.text('Report'));
+    await tester.pumpAndSettle();
+    expect(launched, [(other, false)]);
+    expect(find.text('WEB $artifact'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open in browser'));
+    await tester.pump();
+    expect(launched.last, (artifact, false));
   });
 
   testWidgets('files: not a list is said, an empty list is nothing here yet', (tester) async {

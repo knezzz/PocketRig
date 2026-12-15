@@ -11,6 +11,12 @@ typedef MediaHit = ({String kind, String ref, String? name, String? toolId, int 
 /// A published artifact's link. Kept identical to plugins/artifacts/artifacts.mjs `ARTIFACT_URL`, so the count matches its tab.
 final artifactUrl = RegExp(r'https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+');
 
+/// Whether a tool call publishes an artifact: the Artifact tool (its other actions list, read or quote templates) and the
+/// claude-artifacts server's. Same rule as plugins/artifacts/artifacts.mjs `publishes`.
+bool publishesArtifact(String name, Map<String, Object?> input) => name == 'Artifact'
+    ? (input['action'] ?? 'publish') == 'publish'
+    : RegExp(r'^mcp__claude-artifacts__(publish_files|publish_version|edit_version|create_from_type)$').hasMatch(name);
+
 typedef LogIndex = ({
   List<MediaHit> hits,
   Set<String> errorIds,
@@ -47,8 +53,8 @@ LogIndex indexLogLines(List<String> lines) {
             final id = b['id'] as String?;
             final input = (b['input'] as Map?)?.cast<String, Object?>() ?? {};
             final call = ToolCall('', null, id: id ?? '', name: '${b['name']}', input: input);
-            // An Artifact call: pending until its result names the URL (artifacts.mjs counts only these).
-            if (b['name'] == 'Artifact' && id != null) add('artifact', '', toolId: id);
+            // A publish: pending until its result names the URL (artifacts.mjs counts only these).
+            if (id != null && publishesArtifact('${b['name']}', input)) add('artifact', '', toolId: id);
             if (call.writtenPath case final p?) {
               if (!isImagePath(p) && !isVideoPath(p)) add('file', p, toolId: id);
             }

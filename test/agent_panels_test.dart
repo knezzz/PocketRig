@@ -60,7 +60,8 @@ void main() {
       () async {
     final c = ChatCache(NativeDatabase.memory());
     addTearDown(c.close);
-    Map<String, Object?> call(String id, String name) => {'type': 'tool_use', 'id': id, 'name': name, 'input': {'file_path': '/w/page.html'}};
+    Map<String, Object?> call(String id, String name, [Map<String, Object?> input = const {'file_path': '/w/page.html'}]) =>
+        {'type': 'tool_use', 'id': id, 'name': name, 'input': input};
     Map<String, Object?> result(String id, String text, {bool error = false}) =>
         {'type': 'tool_result', 'tool_use_id': id, 'is_error': error, 'content': [{'type': 'text', 'text': text}]};
     const url = 'https://claude.ai/code/artifact/abc-123', other = 'https://claude.ai/artifact/zzz-9';
@@ -74,6 +75,10 @@ void main() {
       // A link in another tool's output (a grep, a read): not an artifact it published.
       _line('assistant', [call('b1', 'Bash')], '2026-11-12T10:02:00Z'),
       _line('user', [result('b1', 'see $other')], '2026-11-12T10:02:01Z'),
+      // The Artifact tool's and the server's other calls only read or list: not published here either.
+      _line('assistant', [call('c1', 'Artifact', {'action': 'quickstart'}), call('c2', 'mcp__claude-artifacts__read_artifact', {'slug': 'x'})],
+          '2026-11-12T10:02:30Z'),
+      _line('user', [result('c1', 'start from $other'), result('c2', '{"url":"$other"}')], '2026-11-12T10:02:31Z'),
       // A failed Artifact call.
       _line('assistant', [call('a3', 'Artifact')], '2026-11-12T10:03:00Z'),
       _line('user', [result('a3', 'Refused: $other', error: true)], '2026-11-12T10:03:01Z'),
@@ -88,6 +93,14 @@ void main() {
     got = await c.watchChatMedia('h', 'r1/lead').first;
     expect([for (final m in got) if (m.kind == 'artifact') m.ref], [other, url], reason: 'the result finds its call from an earlier batch');
     expect(AgentMediaCounts.countsOf(got).artifacts, 2);
+    // The claude-artifacts server's publish counts the same.
+    const served = 'https://claude.ai/artifact/srv-1';
+    await c.append('h', 'r1/lead', '/a', 20, 30, false, [
+      _line('assistant', [call('p1', 'mcp__claude-artifacts__publish_files', {'title': 'Plan'})], '2026-11-12T10:05:00Z'),
+      _line('user', [result('p1', '{"title":"Plan","url":"$served"}')], '2026-11-12T10:05:01Z'),
+    ]);
+    got = await c.watchChatMedia('h', 'r1/lead').first;
+    expect([for (final m in got) if (m.kind == 'artifact') m.ref], [served, other, url]);
   });
 
   test('an agent\'s panels list the images its tools touched and the files it wrote, not prose mentions', () async {

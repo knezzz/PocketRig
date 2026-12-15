@@ -20,10 +20,15 @@ class TabStrip<T> extends StatefulWidget {
     this.leading,
     this.spoken,
     this.tabPadding = 14,
+    this.slotInset = 0,
   });
 
   /// Space each side of a tab's label: the Mac dock's 10 fits its four built-in tabs in its 320.
   final double tabPadding;
+
+  /// Space outside the chevron slots while the strip scrolls, for a strip that runs edge to edge: the chevrons then sit where
+  /// they do under a page header's margin.
+  final double slotInset;
 
   final List<T> values;
   final List<String> labels;
@@ -180,30 +185,33 @@ class _TabStripState<T> extends State<TabStrip<T>> {
         decoration: BoxDecoration(border: widget.hairline ? Border(bottom: BorderSide(color: k.divider)) : null),
         child: SizedBox(
           height: TabStrip.height,
-          child: Stack(children: [
-            Row(children: [
-              if (_over) const SizedBox(width: 20),
-              Expanded(
-                child: NotificationListener<ScrollMetricsNotification>(
-                  onNotification: (n) => _edges(n.metrics),
-                  child: NotificationListener<ScrollNotification>(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: _over ? widget.slotInset : 0),
+            child: Stack(children: [
+              Row(children: [
+                if (_over) const SizedBox(width: 20),
+                Expanded(
+                  child: NotificationListener<ScrollMetricsNotification>(
                     onNotification: (n) => _edges(n.metrics),
-                    // Every tab is built (a lazy list leaves a far selected tab with no context to scroll to).
-                    child: SingleChildScrollView(
-                      controller: _scroll,
-                      scrollDirection: Axis.horizontal,
-                      child: Row(children: [
-                        for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
-                      ]),
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (n) => _edges(n.metrics),
+                      // Every tab is built (a lazy list leaves a far selected tab with no context to scroll to).
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: [
+                          for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              if (_over) const SizedBox(width: 20),
+                if (_over) const SizedBox(width: 20),
+              ]),
+              if (_before) _chevron(k.muted, right: false),
+              if (_after) _chevron(k.muted, right: true),
             ]),
-            if (_before) _chevron(k.muted, right: false),
-            if (_after) _chevron(k.muted, right: true),
-          ]),
+          ),
         ),
       ),
     );

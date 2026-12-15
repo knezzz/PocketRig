@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -73,7 +74,11 @@ void main() {
     final after = find.byKey(const ValueKey('tabs-more-after'));
     final hit = find.ancestor(of: after, matching: find.byType(GestureDetector)).first;
     expect(tester.getSize(hit).width, greaterThanOrEqualTo(44), reason: 'the designer\'s 44 px rule');
+    final handle = tester.ensureSemantics();
     expect(find.bySemanticsLabel('More tabs'), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel('More tabs')).getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
+        reason: 'a screen reader can tap it');
+    handle.dispose();
     for (var i = 0; i < 10 && after.evaluate().isNotEmpty; i++) {
       await tester.tap(after);
       await tester.pumpAndSettle();
@@ -81,6 +86,25 @@ void main() {
     expect(after, findsNothing, reason: 'the chevrons took it to the end');
     await tester.tap(find.text('Tab 7'));
     expect(picked, 7, reason: 'the last tab, reached with taps alone');
+  });
+
+  testWidgets('slotInset: a strip that runs edge to edge keeps its chevrons off the edge, where a page margin would put them', (tester) async {
+    Widget s(double inset) => MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                    width: 240,
+                    child: TabStrip<int>(
+                        values: [for (var i = 0; i < 8; i++) i], labels: labels, selected: 7, slotInset: inset, onChanged: (_) {})))));
+    await tester.pumpWidget(s(20));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const ValueKey('tabs-more-before'))).left, greaterThanOrEqualTo(20), reason: 'inset from the edge');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(s(0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const ValueKey('tabs-more-before'))).left, lessThan(10), reason: 'no inset: at the edge');
   });
 
   testWidgets('tabs that fit show no fade', (tester) async {

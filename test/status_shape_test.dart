@@ -74,10 +74,31 @@ void main() {
       expect(await tickers(still: true), 0, reason: 'reduce motion');
       expect(tester.renderObject(find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint))),
           paints..arc(sweepAngle: 1.5 * math.pi), reason: 'a still three-quarter ring');
-      expect(await tickers(still: false), 1);
+      expect(await tickers(still: false), 0, reason: 'no ticker: a timer steps the ring');
+      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
+      final before = turn();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(turn(), isNot(before), reason: 'it turns');
       windowActive.value = false;
       await tester.pump();
-      expect(tester.binding.transientCallbackCount, 0, reason: 'in the background');
+      expect(turn(), Matrix4.identity(), reason: 'in the background it is still');
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'in the background nothing runs');
+    });
+
+    testWidgets('one spinner moves about 12 times a second, not at every vsync', (tester) async {
+      animateStatusSpinners = true;
+      addTearDown(() => animateStatusSpinners = false);
+      await tester.pumpWidget(const MaterialApp(home: Center(child: StatusShape(Status.working, size: 12))));
+      await tester.pump();
+      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
+      var changes = 0, last = turn();
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (turn() != last) changes++;
+        last = turn();
+      }
+      expect(changes, inInclusiveRange(8, 16), reason: 'new ring positions in 60 vsyncs (about a second); a ticker moves it at every one');
     });
 
     testWidgets('only working marks spin: an online computer, passed checks and open work are a still ring', (tester) async {

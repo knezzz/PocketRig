@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -110,7 +111,8 @@ class StatusShape extends StatelessWidget {
   }
 }
 
-/// Three quarters of a ring, turning; still with reduce motion or in the background.
+/// Three quarters of a ring, turning in 12 steps a second (a 60 fps ticker kept the whole window drawing at every vsync, tens of
+/// percent of a core, for one small icon); still with reduce motion or in the background.
 class _Spinner extends StatefulWidget {
   const _Spinner(this.color);
   final Color color;
@@ -119,16 +121,18 @@ class _Spinner extends StatefulWidget {
   State<_Spinner> createState() => _SpinnerState();
 }
 
-class _SpinnerState extends State<_Spinner> with SingleTickerProviderStateMixin {
-  late final _turn = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+class _SpinnerState extends State<_Spinner> {
+  static const steps = 12;
+  Timer? _timer;
+  int _step = 0;
 
   void _sync() {
     if (animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_turn.isAnimating) _turn.repeat();
+      _timer ??= Timer.periodic(const Duration(milliseconds: 1000 ~/ steps), (_) => setState(() => _step = (_step + 1) % steps));
     } else {
-      _turn
-        ..stop()
-        ..value = 0;
+      _timer?.cancel();
+      _timer = null;
+      if (_step != 0) setState(() => _step = 0);
     }
   }
 
@@ -147,13 +151,13 @@ class _SpinnerState extends State<_Spinner> with SingleTickerProviderStateMixin 
   @override
   void dispose() {
     windowActive.removeListener(_sync);
-    _turn.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-      child: RotationTransition(turns: _turn, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color))));
+      child: Transform.rotate(angle: _step * 2 * pi / steps, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color))));
 }
 
 class _ArcPainter extends CustomPainter {

@@ -606,6 +606,23 @@ class OpenRigClient {
     return rows.values.toList();
   }
 
+  /// The graph's tasks for [rigName], without bodies: the open rows (500 at most; the graph draws what fits), and every row changed in the 24 hours before [now]
+  /// (the past hops).
+  Future<List<QueueItem>> queueGraph(String rigName, {DateTime? now}) async {
+    final since = (now ?? DateTime.now()).toUtc().subtract(const Duration(hours: 24)).toIso8601String();
+    final reads = await Future.wait([
+      _get('/api/queue/list', {'rig': rigName, 'activeOnly': '1', 'compact': '1', 'limit': '500'}),
+      _get('/api/queue/list', {'rig': rigName, 'updatedSince': since, 'compact': '1', 'limit': '200'}),
+    ]);
+    final rows = <String, QueueItem>{};
+    for (final r in reads) {
+      for (final q in _rows(r).map(QueueItem.fromJson)) {
+        rows.putIfAbsent(q.id, () => q);
+      }
+    }
+    return rows.values.toList();
+  }
+
   /// GET /api/queue/list for a rig (every rig when null), closed items
   /// included and with bodies: the handoffs between seats, newest first.
   Future<List<QueueItem>> queueHistory(String? rigName, {int limit = 200}) async =>

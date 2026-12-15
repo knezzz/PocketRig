@@ -1,3 +1,4 @@
+import 'rig_graph_live.dart' show RigGraphLive;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -257,7 +258,7 @@ class RigBody extends StatelessWidget {
           ),
         ),
       RigPart.graph => scroll([
-          SeatMap(seats: seats, topology: topology, modes: modes, onTap: onOpenSeat, onLongPress: onSeatMore),
+          RigGraphLive(rig: rig, seats: seats, topology: topology, queue: queue, onOpen: onOpenSeat, onMore: onSeatMore),
         ]),
       // The queue as a board, and its handoffs (the Work screen, embedded), on the phone as on the Mac.
       RigPart.work => WorkScreen(key: ValueKey('work-${rig.id}'), rig: rig, embedded: true),

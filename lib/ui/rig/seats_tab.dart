@@ -12,7 +12,6 @@ import '../status_shape.dart';
 import '../theme.dart';
 import '../rigs_home.dart' show homeNow;
 import '../subagent_open.dart' show canOpenSubagent, requestSubagent;
-import 'graph_layout.dart';
 import 'seat_graph.dart';
 
 /// The rig's agents: what the counts, the list and the
@@ -232,65 +231,6 @@ class _RetryLaunchState extends State<_RetryLaunch> {
 
 /// The widest a seat's card gets in the rig's graph (on a phone and on a wide page alike).
 const graphCardMax = 280.0;
-
-/// The Map view: the legend (every state, then the link kinds this rig
-/// uses) over the seats laid out by pod. Tapping a seat calls [onTap].
-class SeatMap extends StatelessWidget {
-  const SeatMap(
-      {super.key, required this.seats, this.topology, this.modes = const {}, required this.onTap, this.onLongPress});
-  final List<Seat> seats;
-  final RigTopology? topology;
-  final Map<String, String?> modes;
-
-  /// Opens the seat, as its row does elsewhere.
-  final void Function(Seat) onTap;
-
-  /// The seat sheet (its details and actions).
-  final void Function(Seat)? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final byId = {for (final s in seats) s.nodeId ?? s.logicalId: s};
-    final input = graphInput(seats, topology);
-    final edges = [for (final e in topology?.edges ?? const <TopoEdge>[]) GraphEdgeIn(e.sourceId, e.targetId, e.kind)];
-    final kinds = {
-      for (final e in edges)
-        if (byId.containsKey(e.from) && byId.containsKey(e.to)) e.kind
-    }.toList()
-      ..sort();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: const EdgeInsets.only(bottom: 12), child: GraphLegend(kinds: kinds)),
-      // The links are the old ones: a lane per link in the side gutters, the hierarchy on the left and every other kind on
-      // the right, each from one card's edge to the other's (the spec editor's graph draws them the same way). A card is at
-      // most [graphCardMax] wide and the whole graph, lanes included, sits in the middle of a wide page.
-      LayoutBuilder(
-        builder: (context, box) {
-          // A wide page: pods as horizontal bands, their cards side by side; where the widest pod does not fit (or on a phone), the column.
-          final layout = (box.maxWidth >= 640 ? GraphLayout.swimlanes(input, edges, box.maxWidth) : null) ??
-              GraphLayout.column(input, edges, box.maxWidth, cardMax: graphCardMax);
-          return Align(
-            alignment: Alignment.topCenter,
-            child: SeatGraph(
-              solidBands: true,
-              layout: layout,
-              names: {for (final n in input) n.id: n.logicalId},
-              byId: byId,
-              modes: modes,
-              onTap: (id) {
-                if (byId[id] case final s?) onTap(s);
-              },
-              onLongPress: onLongPress == null
-                  ? null
-                  : (id) {
-                      if (byId[id] case final s?) onLongPress!(s);
-                    },
-            ),
-          );
-        },
-      ),
-    ]);
-  }
-}
 
 /// "opus-4-5 · Accept edits · effort high": model, permission mode, effort. Context used is the row's bar.
 String seatSettings(Seat seat, String? mode) => [

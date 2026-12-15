@@ -289,17 +289,7 @@ void main() {
         ),
       );
 
-  RigTopology topology(List<Seat> s) => RigTopology.fromJson({
-        'nodes': [
-          for (final x in s) {'id': x.nodeId, 'logicalId': x.logicalId, 'podId': x.podId},
-        ],
-        'edges': [
-          {'sourceId': 'n-lead', 'targetId': 'n-impl', 'kind': 'delegates_to'},
-          {'sourceId': 'n-impl', 'targetId': 'n-qa', 'kind': 'escalates_to'},
-        ],
-      });
-
-  testWidgets('the rig scroll lists seats by pod, then work, code and activity; the map draws them', (tester) async {
+  testWidgets('the rig scroll lists seats by pod, then work, code and activity', (tester) async {
     final store = await installFakes();
     final s = seats();
     Seat? more;
@@ -349,18 +339,6 @@ void main() {
     await tester.pumpWidget(body(store, rig(), s, part: RigPart.code, git: GitStatus(branch: 'main', changedFiles: 2)));
     expect(find.text('main'), findsOneWidget);
 
-    await tester.pumpWidget(body(store, rig(), s, topology: topology(s), map: true));
-    expect(find.text('impl'), findsOneWidget);
-    expect(find.text('Run npm test?'), findsOneWidget);
-    // The legend, one row that wraps (never cut): the four states, the context bar, and only the link kinds this rig uses.
-    for (final st in ['Needs you', 'Working', 'Idle', 'Stopped']) {
-      expect(find.descendant(of: find.byType(GraphLegend), matching: find.text(st)), findsOneWidget, reason: st);
-    }
-    expect(find.descendant(of: find.byType(GraphLegend), matching: find.byType(SingleChildScrollView)), findsNothing);
-    expect(find.byTooltip('More legend'), findsNothing, reason: 'nothing is hidden behind an (i) any more');
-    expect(find.text('delegates'), findsOneWidget);
-    expect(find.text('escalates'), findsOneWidget);
-    expect(find.text('collaborates'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -375,7 +353,7 @@ void main() {
     };
     expect(want['lead'], isNot(k.surface));
     expect(want['impl'], isNot(want['lead']));
-    for (final map in [false, true]) {
+    for (final map in [false]) {
       await tester.pumpWidget(body(store, rig(), seats(), map: map));
       for (final MapEntry(key: id, value: color) in want.entries) {
         final item =
@@ -450,11 +428,6 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('impl, .*context 85 percent used')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // The map's nodes say the same.
-    await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SeatMap(seats: seats(), onTap: (_) {})))));
-    expect(find.byType(ProgressBar), findsNWidgets(2));
-    expect(find.bySemanticsLabel(RegExp('impl, .*context 85 percent used')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

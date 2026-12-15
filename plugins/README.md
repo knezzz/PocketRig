@@ -13,9 +13,8 @@ First-party plugins live in this repo under `plugins/<id>/`:
 
 - `artifacts`: the artifact links Claude published, from `PR_TRANSCRIPT`.
 - `plannotator`: the plan review Plannotator has open on the host, over Tailscale.
-- `caliber`: the repo's Caliber project as a page styled like the app: one list of PRDs by status, each a row (status, delivery, score, rig and PR) that unfolds to tech specs, plans, work, check and ACs;
-  on a rig, the one PRD it matches; on a project, the branches, rigs and PRs working on each PRD. A tap opens the PRD, tech spec or plan in the tab, with its
-  state and its comment threads where they are anchored; comment, reply and resolve from there (`act`). Local files; Caliber data with the plugin's token.
+
+Kept in its own repo, installed by git URL: [Caliber](https://github.com/knezzz/pocketrig-caliber).
 
 ## plugin.json
 
@@ -64,7 +63,7 @@ First-party plugins live in this repo under `plugins/<id>/`:
 |---|---|---|
 | `markdown` | Markdown | The app's Markdown view. |
 | `html` | An HTML page | The page, like the file viewer shows one; it cannot navigate away. |
-| `files` | JSON: `[{"path":"/abs/file","title":"…"}, {"url":"https://…","title":"…"}]` | Cards. A `path` opens in the file viewer (read over SSH), a `url` opens in the browser. `title` is optional. |
+| `files` | JSON: `[{"path":"/abs/file","title":"…"}, {"url":"https://…","title":"…"}]` | Cards. A `path` opens in the file viewer (read over SSH), a `url` opens in the browser, a claude.ai artifact in the app. `title` is optional. |
 | `url` | The page's address on the first line, or no `run` and the tab's `url` | A web view. Navigation stays on that origin; other links open in the browser. `{address}` is the host's Tailscale address. |
 
 ## Requests from the page (`act`)

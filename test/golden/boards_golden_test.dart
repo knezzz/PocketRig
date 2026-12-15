@@ -23,6 +23,7 @@ import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
+import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/plugins_screen.dart';
@@ -197,6 +198,8 @@ void _board(
 }
 
 void main() {
+  // The Plugins boards list the bundled plugins: read them here, in real time, or whether they show depends on the test order.
+  setUpAll(loadCatalog);
   setUp(() async {
     needsYouAlerts.reset();
     panelShows.value = null;
@@ -340,7 +343,7 @@ void main() {
     void plugins() {
       SshExec.debugConnect = (_) async => SshExec.fake((c) async => '');
       pluginStore.seed(homelab, [
-        parsePlugin('/p/artifacts', '{"id":"artifacts","name":"Artifacts","version":"2","tabs":[{"id":"t","title":"Artifacts","on":["agent"],"render":"html","run":"node artifacts.mjs"}]}'),
+        parsePlugin('/p/artifacts', '{"id":"artifacts","name":"Artifacts","version":"99","tabs":[{"id":"t","title":"Artifacts","on":["agent"],"render":"html","run":"node artifacts.mjs"}]}'),
         parsePlugin('/p/caliber',
             '{"id":"caliber","name":"Caliber","version":"16","description":"Your repo\'s Caliber project: each PRD with its status, specs, plans and checks.",'
             '"secret":{"label":"Caliber token","help":"From the Connect tab in Caliber."},'

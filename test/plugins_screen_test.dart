@@ -161,12 +161,12 @@ void main() {
   testWidgets('available in the app: the built-in plugins not on the host are listed, and Install copies one there', (tester) async {
     await open(tester, catalog: true);
     expect(find.text('Available in the app'), findsOneWidget);
-    expect(find.text('Caliber'), findsOneWidget);
+    expect(find.text('Artifacts'), findsOneWidget);
     expect(find.text('Plannotator'), findsOneWidget);
     ran.clear();
-    await tester.tap(find.descendant(of: find.widgetWithText(RowTile, 'Caliber'), matching: find.text('Install')));
+    await tester.tap(find.descendant(of: find.widgetWithText(RowTile, 'Plannotator'), matching: find.text('Install')));
     await tester.pumpAndSettle();
-    expect(ran.any((c) => c.contains('mkdir -p') && c.contains('plugins/caliber')), isTrue);
+    expect(ran.any((c) => c.contains('mkdir -p') && c.contains('plugins/plannotator')), isTrue);
     expect(ran.any((c) => c.contains('mv -f') && c.contains('plugin.json')), isTrue);
     expect(ran.last, contains('plugin.json'), reason: 'looks at the host again after installing');
     await tester.pumpWidget(const SizedBox.shrink());
@@ -189,7 +189,7 @@ void main() {
   });
 
   testWidgets('a newer built-in version marks the row UPDATE', (tester) async {
-    listing = '@@/p/caliber\n${_manifest('caliber', 'Caliber')}\n'; // version 2; the app carries a later one
+    listing = '@@/p/artifacts\n${_manifest('artifacts', 'Artifacts')}\n'; // version 2; the app carries a later one
     await open(tester, catalog: true);
     expect(find.text('Update'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

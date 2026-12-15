@@ -27,7 +27,7 @@ void main() {
   group('catalog', () {
     test('the bundled plugins are the repo\'s plugins/ folders, each with a valid manifest and its files', () async {
       final catalog = await loadCatalog();
-      expect(catalog.map((c) => c.id), ['artifacts', 'caliber', 'plannotator']);
+      expect(catalog.map((c) => c.id), ['artifacts', 'plannotator']);
       for (final c in catalog) {
         expect(c.plugin.broken, isFalse, reason: '${c.id}: ${c.plugin.problem}');
         expect(c.files.keys, contains('plugin.json'));

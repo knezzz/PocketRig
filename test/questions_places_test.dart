@@ -16,8 +16,8 @@ import 'golden/fixtures.dart';
 Map<String, Object?> _ask(String asker) => {
       'id': 'queue:ask-1',
       'kind': 'action',
-      'recipient': 'luka@external',
-      'answer': {'verb': 'answer', 'actorSession': 'luka@external'},
+      'recipient': 'person@external',
+      'answer': {'verb': 'answer', 'actorSession': 'person@external'},
       'asker': asker,
       'humanQuestions': [
         {

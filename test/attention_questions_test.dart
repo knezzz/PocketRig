@@ -36,8 +36,8 @@ List<Map<String, Object?>> _questions(int i) => [
 Map<String, Object?> _item(int i) => {
       'id': 'queue:${_id(i)}',
       'kind': 'action',
-      'recipient': 'luka@external',
-      'answer': {'verb': 'answer', 'actorSession': 'luka@external'},
+      'recipient': 'person@external',
+      'answer': {'verb': 'answer', 'actorSession': 'person@external'},
       'asker': 'orch-lead@conveyor',
       'humanQuestions': _questions(i),
       'humanAnswers': {},
@@ -53,7 +53,7 @@ Map<String, Object?> _item(int i) => {
 Map<String, Object?> _request(int i) => {
       'requestId': _id(i),
       'asker': 'orch-lead@conveyor',
-      'askedPerson': 'luka@external',
+      'askedPerson': 'person@external',
       'body': 'Decision $i on the sweep',
       'decisionRevision': 'dr$i',
       'episodeKey': 'ep$i',
@@ -71,7 +71,7 @@ void main() {
   /// [person]: who this app answers as on the host (its default person).
   /// [failing]: asks whose read by id fails. [feedQuestions]: whether the feed's items carry their questions.
   Future<HostFeed> mount(WidgetTester tester, _Core core,
-      {String person = 'luka@external', Set<int> failing = const {}, bool feedQuestions = true}) async {
+      {String person = 'person@external', Set<int> failing = const {}, bool feedQuestions = true}) async {
     posted.clear();
     inFlight = mostAtOnce = 0;
     tester.view.physicalSize = const Size(390, 30000);
@@ -180,7 +180,7 @@ void main() {
 
   testWidgets('answering as someone else than the person asked: each card says whom it was asked of', (tester) async {
     await mount(tester, _Core.readById, person: 'sam@external');
-    expect(find.text('Asked of luka@external'), findsNWidgets(_n));
+    expect(find.text('Asked of person@external'), findsNWidgets(_n));
     expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n), reason: 'still answerable, knowingly');
     await done(tester);
   });

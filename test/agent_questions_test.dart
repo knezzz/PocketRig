@@ -5,7 +5,7 @@ import 'package:pocket_rig/data/agent_questions.dart';
 
 Map<String, Object?> _row(String id,
         {String state = 'pending',
-        String to = 'luka@external',
+        String to = 'person@external',
         String? intent,
         List<Map<String, Object?>>? questions,
         Map<String, Object?> answers = const {},
@@ -60,7 +60,7 @@ void main() {
   });
 
   test('the folded line: you or someone else chose, replied, several questions, decided for you, withdrawn, closed', () {
-    const me = 'luka@external';
+    const me = 'person@external';
     final chose = _ask(_row('1', state: 'done', answers: {'card': 'sandbox'}));
     expect(chose.line2(me: me), 'Chose Use the sandbox key', reason: 'who answered is unknown until the detail read');
     expect(chose.line2(by: me, me: me), 'You chose Use the sandbox key');
@@ -102,9 +102,9 @@ void main() {
     final at = DateTime.utc(2026, 12, 13, 19, 2);
     final local = at.toLocal();
     final hm = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    expect(a.whenLine(answer: (by: 'luka@external', at: at, text: 'Use the sandbox key'), me: 'luka@external'),
+    expect(a.whenLine(answer: (by: 'person@external', at: at, text: 'Use the sandbox key'), me: 'person@external'),
         'Answered by you, Dec ${local.day} at $hm, 17 min after it asked');
-    expect(a.whenLine(answer: (by: 'sam@external', at: at, text: ''), me: 'luka@external'), startsWith('Answered by sam, '));
+    expect(a.whenLine(answer: (by: 'sam@external', at: at, text: ''), me: 'person@external'), startsWith('Answered by sam, '));
     expect(_ask(_row('2', state: 'canceled')).whenLine(closedAt: at), startsWith('Withdrawn, Dec '));
   });
 
@@ -122,10 +122,10 @@ void main() {
   test('answersOf reads the detail\'s answer rows', () {
     final a = answersOf({
       'answers': [
-        {'by': 'luka@external', 'at': '2026-12-13T19:02:00Z', 'text': 'Use the sandbox key'}
+        {'by': 'person@external', 'at': '2026-12-13T19:02:00Z', 'text': 'Use the sandbox key'}
       ]
     });
-    expect(a.single.by, 'luka@external');
+    expect(a.single.by, 'person@external');
     expect(a.single.at, DateTime.utc(2026, 12, 13, 19, 2));
     expect(answersOf(null), isEmpty);
   });

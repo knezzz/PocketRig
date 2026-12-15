@@ -31,7 +31,7 @@ class AgentAsk {
   final String summary;
   final String body;
 
-  /// The asking seat (`lead@conveyor`), and the person asked (`luka@external`).
+  /// The asking seat (`lead@conveyor`), and the person asked (`person@external`).
   final String asker;
   final String askedOf;
   final DateTime? askedAt;

@@ -37,7 +37,7 @@ Map<String, Object?> _row(String id, String summary, String state, Duration age,
       'qitemId': id,
       'state': state,
       'sourceSession': _lead,
-      'destinationSession': 'luka@external',
+      'destinationSession': 'person@external',
       'humanIntent': null,
       'summary': summary,
       'body': body,
@@ -68,8 +68,8 @@ void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
       {
         'id': 'queue:q-open',
         'kind': 'action',
-        'recipient': 'luka@external',
-        'answer': {'verb': 'answer', 'actorSession': 'luka@external'},
+        'recipient': 'person@external',
+        'answer': {'verb': 'answer', 'actorSession': 'person@external'},
         'asker': _lead,
         'humanQuestions': [_ship],
         'humanAnswers': {},
@@ -86,14 +86,14 @@ void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
           return http.Response(
               jsonEncode({
                 'answers': [
-                  {'by': 'luka@external', 'at': _now.subtract(const Duration(hours: 3)).add(const Duration(minutes: 17)).toIso8601String(), 'text': ''}
+                  {'by': 'person@external', 'at': _now.subtract(const Duration(hours: 3)).add(const Duration(minutes: 17)).toIso8601String(), 'text': ''}
                 ]
               }),
               200);
         }
         if (p == '/api/apps/v1/capabilities') return http.Response('{"contract":"openrig.core-app","version":1}', 200);
         if (p == '/api/gateway/participants') {
-          return http.Response('{"participants":[{"id":"p","address":"luka@external"}],"default":{"id":"p"}}', 200);
+          return http.Response('{"participants":[{"id":"p","address":"person@external"}],"default":{"id":"p"}}', 200);
         }
         if (p == '/api/apps/v1/credentials') return http.Response('{"credentialId":"c1","token":"orapp_x"}', 201);
         if (p == '/api/apps/v1/needs-me') {
@@ -104,7 +104,7 @@ void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
                     {
                       'requestId': 'q-open',
                       'asker': _lead,
-                      'askedPerson': 'luka@external',
+                      'askedPerson': 'person@external',
                       'body': 'The refund fix needs one more day.',
                       'decisionRevision': 'r1',
                       'episodeKey': 'e1',

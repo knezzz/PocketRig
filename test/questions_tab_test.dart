@@ -37,7 +37,7 @@ Map<String, Object?> _q(String id, String text) => {
 /// A queue row [lead] sent, as /api/queue/list has it.
 Map<String, Object?> _row(String id,
         {String state = 'done',
-        String to = 'luka@external',
+        String to = 'person@external',
         String? intent,
         Map<String, Object?> answers = const {},
         String at = '2026-12-13T18:45:00.000Z'}) =>
@@ -59,8 +59,8 @@ Map<String, Object?> _row(String id,
 Map<String, Object?> get _feedItem => {
       'id': 'queue:open-1',
       'kind': 'action',
-      'recipient': 'luka@external',
-      'answer': {'verb': 'answer', 'actorSession': 'luka@external'},
+      'recipient': 'person@external',
+      'answer': {'verb': 'answer', 'actorSession': 'person@external'},
       'asker': lead,
       'humanQuestions': [_q('card', 'Ship 2.4 today?')],
       'humanAnswers': {},
@@ -72,7 +72,7 @@ Map<String, Object?> get _feedItem => {
 Map<String, Object?> get _request => {
       'requestId': 'open-1',
       'asker': lead,
-      'askedPerson': 'luka@external',
+      'askedPerson': 'person@external',
       'body': 'Release 2.4',
       'decisionRevision': 'r1',
       'episodeKey': 'e1',
@@ -126,7 +126,7 @@ void main() {
                 jsonEncode({
                   ..._row('a-chose'),
                   'answers': [
-                    {'by': 'luka@external', 'at': '2026-12-13T19:02:00.000Z', 'text': 'Use the sandbox key'}
+                    {'by': 'person@external', 'at': '2026-12-13T19:02:00.000Z', 'text': 'Use the sandbox key'}
                   ]
                 }),
                 200);
@@ -136,7 +136,7 @@ void main() {
           }
           if (p == '/api/apps/v1/capabilities') return http.Response('{"contract":"openrig.core-app","version":1}', 200);
           if (p == '/api/gateway/participants') {
-            return http.Response('{"participants":[{"id":"p","address":"luka@external"}],"default":{"id":"p"}}', 200);
+            return http.Response('{"participants":[{"id":"p","address":"person@external"}],"default":{"id":"p"}}', 200);
           }
           if (p == '/api/apps/v1/credentials') return http.Response('{"credentialId":"c1","token":"orapp_x"}', 201);
           if (p == '/api/ps' && psDown) return http.Response('{"error":"down"}', 503);
@@ -362,8 +362,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(SeatAsks.of(homelab, lead).open.map((a) => a.id), contains('open-1'));
-    expect(find.textContaining('Waiting for luka'), findsNothing);
-    expect(find.text('Only luka can answer it.'), findsNothing);
+    expect(find.textContaining('Waiting for person'), findsNothing);
+    expect(find.text('Only person can answer it.'), findsNothing);
   });
 
   testWidgets('the closed count takes in every closed state the list shows: failed and denied too', (tester) async {
@@ -376,7 +376,7 @@ void main() {
     attentionDown = true;
     await mount(tester, open: false, rows: [_row('open-1', state: 'pending'), _row('x')]);
     expect(fleet.feedFor(homelab).attentionFailed, isTrue);
-    expect(find.textContaining('Waiting for luka'), findsNothing, reason: "it may be this person's: the feed couldn't say");
+    expect(find.textContaining('Waiting for person'), findsNothing, reason: "it may be this person's: the feed couldn't say");
     expect(find.text("Can't tell which questions wait for you: ${homelab.name} didn't answer."), findsOneWidget);
     attentionDown = false;
     await tester.tap(find.widgetWithText(TextButton, 'Retry'));
@@ -412,7 +412,7 @@ void main() {
     expect(SeatAsks.of(homelab, lead).lastRead, at);
   });
 
-  testWidgets("r1's probe: shut the tab, the ask is answered elsewhere, reopen within 30 s: never 'Waiting for luka'",
+  testWidgets("r1's probe: shut the tab, the ask is answered elsewhere, reopen within 30 s: never 'Waiting for person'",
       (tester) async {
     await mount(tester);
     expect(find.text('Waiting for you'), findsOneWidget);
@@ -425,8 +425,8 @@ void main() {
         home: phone(store, Scaffold(body: QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab))))));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('Waiting for luka'), findsNothing);
-      expect(find.text('Only luka can answer it.'), findsNothing);
+      expect(find.textContaining('Waiting for person'), findsNothing);
+      expect(find.text('Only person can answer it.'), findsNothing);
     }
     expect(SeatAsks.of(homelab, lead).open.map((a) => a.id), contains('open-1'), reason: 'the stale row is still cached');
   });
@@ -457,7 +457,7 @@ void main() {
     await tester.tap(find.text('Ask a-chose'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Chose Use the sandbox key'), findsOneWidget);
-    detailGate!.complete(); // the detail says luka@external answered
+    detailGate!.complete(); // the detail says person@external answered
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -487,7 +487,7 @@ void main() {
     psDown = true;
     await mount(tester, open: false, rows: [_row('open-1', state: 'pending')]);
     expect(fleet.feedFor(homelab).attentionFailed, isTrue);
-    expect(find.textContaining('Waiting for luka'), findsNothing);
-    expect(find.text('Only luka can answer it.'), findsNothing);
+    expect(find.textContaining('Waiting for person'), findsNothing);
+    expect(find.text('Only person can answer it.'), findsNothing);
   });
 }

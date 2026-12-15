@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' show MockClient;
+import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
@@ -350,5 +354,70 @@ void main() {
     expect(stopNote(seatFromFixture('r-conveyor', 'review')), 'asked a question');
     expect(stopNote(seatFromFixture('r-conveyor', 'impl')), 'is mid-turn');
     expect(stopNote(seatFromFixture('r-conveyor', 'tests')), 'is idle');
+  });
+
+  group('opening a rig on a slow daemon', () {
+    /// The daemon with the rig's seats held until [gate] opens (or answering [status] when it does); [log] lists each seats read.
+    Future<HostStore> slowSeats(Completer<void> gate, List<String> log, {int status = 200, bool seeded = true}) async {
+      final store = await installFakes();
+      OpenRigClient.factory = (h) => OpenRigClient(h,
+          httpClient: MockClient((req) async {
+            if (!req.url.path.endsWith('/nodes')) return fakeDaemon(h).get(req.url);
+            log.add(req.url.path);
+            await gate.future;
+            return status != 200 ? http.Response('', status) : fakeDaemon(h).get(req.url);
+          }),
+          eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
+      AppScope.resetClients();
+      if (seeded) {
+        fleet.feedFor(homelab).rigs = [
+          RigWithSeats(rigFromFixture('r-conveyor'), [seatFromFixture('r-conveyor', 'lead')])
+        ];
+      }
+      return store;
+    }
+
+    Finder row(String s) => find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true));
+
+    Future<void> pumpOpen(WidgetTester tester, HostStore store, [int ms = 500]) async {
+      await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0))));
+      await tester.pump(Duration(milliseconds: ms));
+    }
+
+    testWidgets('the agents the host feed holds are listed at once; the daemon\'s answer replaces them', (tester) async {
+      final gate = Completer<void>(), log = <String>[];
+      await pumpOpen(tester, await slowSeats(gate, log));
+      expect(log, isNotEmpty, reason: 'the seats are being read');
+      expect(row('lead'), findsOneWidget, reason: 'held seat listed before the daemon answers');
+      expect(row('review'), findsNothing);
+      gate.complete();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(row('review'), findsOneWidget, reason: 'the answer lists the rest');
+      await close(tester);
+    });
+
+    testWidgets('a read slower than the 5 s poll is not asked again until it ends', (tester) async {
+      final gate = Completer<void>(), log = <String>[];
+      await pumpOpen(tester, await slowSeats(gate, log));
+      await tester.pump(const Duration(seconds: 12));
+      // The screen's read and the host feed's: a poll every 5 s would make it four or more by now.
+      expect(log.where((l) => l.contains('r-conveyor')), hasLength(2));
+      gate.complete();
+      await close(tester);
+    });
+
+    testWidgets('a failed read leaves the listed agents with no error; with none listed it shows the error', (tester) async {
+      var gate = Completer<void>()..complete();
+      await pumpOpen(tester, await slowSeats(gate, [], status: 503));
+      expect(row('lead'), findsOneWidget);
+      expect(find.byType(ErrorBanner), findsNothing);
+      await close(tester);
+      gate = Completer<void>()..complete();
+      await pumpOpen(tester, await slowSeats(gate, [], status: 503, seeded: false));
+      expect(find.byType(ErrorBanner), findsOneWidget);
+      await close(tester);
+    });
   });
 }

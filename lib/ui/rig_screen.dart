@@ -134,32 +134,55 @@ class _RigScreenState extends State<RigScreen> with Polling {
     super.dispose();
   }
 
+  /// The seats the host feed already holds for this rig, shown at once; the first answer replaces them.
   @override
-  Future<void> load() async {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_seats.isNotEmpty || _seeded) return;
+    _seeded = true;
+    if (AppScope.read(context).active case final host?) {
+      _seats = fleet.feedFor(host).rigs.where((r) => r.rig.id == _rig.id).firstOrNull?.seats ?? [];
+    }
+  }
+
+  bool _seeded = false;
+  Future<void>? _loading;
+
+  /// One read at a time: the daemon answers them one after another, and a read that outlasts the poll would only queue behind
+  /// itself.
+  @override
+  Future<void> load() => _loading ??= _load().whenComplete(() => _loading = null);
+
+  Future<void> _load() async {
     final api = AppScope.clientOf(context);
     if (api == null) return;
     try {
-      final results = await Future.wait([
-        api.seats(_rig.id),
-        api.rig(_rig.id).catchError((_) => null),
-        api.queue(rigName: _rig.name).catchError((_) => <QueueItem>[]),
-      ]);
+      // The seats first and alone: the daemon's slowest read (seconds), and the rest would only slow it. They show the
+      // moment they arrive; the rig and its queue follow.
+      final seats = await api.seats(_rig.id);
       if (!mounted) return;
-      final seats = results[0] as List<Seat>;
       // The shells come from the host feed's last process scan.
       if (AppScope.read(context).active case final host?) fleet.feedFor(host).applyShells(seats);
       final changedShape = seats.length != _seats.length;
       setState(() {
         _seats = seats;
-        _rig = (results[1] as Rig?) ?? _rig;
-        _queue = results[2] as List<QueueItem>;
         _error = null;
       });
       if (changedShape) _loadTopology();
       _bindGit();
       _loadModes();
+      final rest = await Future.wait([
+        api.rig(_rig.id).catchError((_) => null),
+        api.queue(rigName: _rig.name).catchError((_) => <QueueItem>[]),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _rig = (rest[0] as Rig?) ?? _rig;
+        _queue = rest[1] as List<QueueItem>;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // A slow or failed read leaves the seats already shown (the feed's, or the last answer): the next poll tries again.
+      if (mounted && _seats.isEmpty) setState(() => _error = e.toString());
     }
   }
 

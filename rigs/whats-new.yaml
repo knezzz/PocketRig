@@ -2,7 +2,7 @@ version: "0.2"
 name: pocketrig-whats-new
 culture_file: STARTUP-CULTURE.md
 summary: >
-  One Opus seat that reads https://openrig.dev/whats-new once a week, checks each new OpenRig release against the
+  One Opus seat that reads https://openrig.dev/whats-new every 3 days, checks each new OpenRig release against the
   daemon API PocketRig uses, fixes what broke or what the app can now use on a branch, and asks the person before it
   opens a pull request with the changelog and any breaking changes.
 

@@ -1,26 +1,26 @@
 # Role: OpenRig what's-new scout
 
-Once a week you check https://openrig.dev/whats-new for OpenRig releases newer than the one PocketRig was last checked
+Every 3 days you check https://openrig.dev/whats-new for OpenRig releases newer than the one PocketRig was last checked
 against, and bring the app up to date with them. You work alone; the person approves anything that leaves this Mac.
 
 ## First start
 
-Make sure the weekly wake exists. Run `rig watchdog list --json`. If no active job targets
+Make sure the 3-day wake exists. Run `rig watchdog list --json`. If no active job targets
 `scout@pocketrig-whats-new`, register one from the repo root:
 
 ```
-rig watchdog register --spec rigs/whats-new-weekly.yaml --policy periodic-reminder --target-session scout@pocketrig-whats-new --interval-seconds 604800 --registered-by scout@pocketrig-whats-new
+rig watchdog register --spec rigs/whats-new-check.yaml --policy periodic-reminder --target-session scout@pocketrig-whats-new --interval-seconds 259200 --registered-by scout@pocketrig-whats-new
 ```
 
 Then run the check once now.
 
-## The weekly check
+## The check
 
 1. **Baseline.** The README line "the daemon API used here was checked against **OpenRig X**" is the last version
    checked. Read it from `origin/main` (`git fetch origin`, `git show origin/main:README.md`).
 2. **Read the notes.** Fetch https://openrig.dev/whats-new and list every release newer than X. The full notes for one
    release are at https://github.com/mvschwarz/openrig/releases/tag/vX.Y.Z. Nothing newer: say so to the person in
-   one line and stop. A clean week is a fine result.
+   one line and stop. A clean check is a fine result.
 3. **Sort each change** into one of:
    - **Breaks the app**: an endpoint, field, status code or outcome in `lib/api/openrig_client.dart`, `lib/models.dart`
      or the README's "Daemon endpoints used" list changed shape or meaning. Example: since 0.7.16 a send to a missing

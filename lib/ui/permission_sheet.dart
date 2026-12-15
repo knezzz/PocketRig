@@ -171,5 +171,5 @@ Future<void> relaunchSeatIn(BuildContext context, Seat seat, PermissionMode mode
 Future<bool> _confirmRelaunch(BuildContext context, Seat seat) => confirmSheet(context,
     title: 'Relaunch ${seat.logicalId}?',
     body: 'It stops now, including any running tool, and starts again in a new conversation. '
-        'The current conversation doesn\'t carry over.',
+        'It opens with a short recap of the current one, not the whole conversation.',
     action: 'Relaunch');

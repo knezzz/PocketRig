@@ -70,7 +70,7 @@ void main() {
     expect(PermissionMode.fromWire('full_bypass'), PermissionMode.bypass);
   });
 
-  test('relaunch is a fresh launch that stops the live seat first', () async {
+  test('relaunch is a fresh launch with a recap that stops the live seat first', () async {
     late http.Request req;
     final c = client((r) {
       req = r;
@@ -78,7 +78,18 @@ void main() {
     });
     await c.relaunchSeat(Seat(rigId: 'r', logicalId: 'impl', sessionName: 'impl@conveyor'), reason: 'why');
     expect(req.url.path, '/api/seat/launch/impl%40conveyor');
-    expect(jsonDecode(req.body), {'fresh': true, 'stop': true, 'reason': 'why', 'operator': 'pocketrig'});
+    expect(jsonDecode(req.body), {'fresh': true, 'stop': true, 'recap': true, 'reason': 'why', 'operator': 'pocketrig'});
+  });
+
+  test('dismissing an update acts as its recipient through the mission-control action', () async {
+    late http.Request req;
+    final c = client((r) {
+      req = r;
+      return {'ok': true};
+    });
+    await c.dismissUpdate('qitem-1', 'human@host');
+    expect(req.url.path, '/api/mission-control/action');
+    expect(jsonDecode(req.body), {'qitemId': 'qitem-1', 'verb': 'dismiss', 'actorSession': 'human@host', 'authority': 'primary-user'});
   });
 
   test('a refused relaunch surfaces as an error', () async {

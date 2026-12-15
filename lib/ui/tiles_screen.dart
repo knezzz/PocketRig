@@ -178,6 +178,17 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
   /// Each tile's state, so the agent row over an enlarged one can open the tile's own ⋯ list.
   final _tileKeys = <String, GlobalKey<_TileState>>{};
 
+  /// The enlarged tile's agent row (a chat's only header; the tile has none then): a double click on it shrinks the tile back, as
+  /// on the bar of a small one. Its body stays the chat's, where a double click selects a word.
+  Duration? _rowDown;
+
+  void _rowPointer(PointerDownEvent e, Seat s) {
+    if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryMouseButton) return;
+    final double = _rowDown != null && e.timeStamp - _rowDown! < const Duration(milliseconds: 300);
+    _rowDown = double ? null : e.timeStamp;
+    if (double) _toggle(s);
+  }
+
   void _toggle(Seat s) {
     if (_seats.length == 1) return;
     _enlarge(_enlarged == s.logicalId ? null : s.logicalId);
@@ -246,7 +257,8 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
         // right) under the rig's, with the dock beside the terminal.
         if (enlarged >= 0)
           ValueListenableBuilder<Map<String, AgentView>>(
-              valueListenable: tileViews, builder: (context, _, __) => _agentRow(context, _seats[enlarged])),
+              valueListenable: tileViews,
+              builder: (context, _, __) => Listener(onPointerDown: (e) => _rowPointer(e, _seats[enlarged]), child: _agentRow(context, _seats[enlarged]))),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(4),

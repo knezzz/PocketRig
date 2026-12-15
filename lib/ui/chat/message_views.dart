@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,7 +46,9 @@ class AssistantBody extends StatelessWidget {
         else
           MarkdownBody(
             data: seg.body,
-            selectable: true,
+            // The Mac: plain text inside the chat's SelectionArea, so one drag crosses blocks, messages and table cells. A phone
+            // keeps each block's own selection: a list-wide area would take the swipe between agents.
+            selectable: !isDesktop,
             styleSheet: sheet,
             onTapLink: (text, href, title) {
               final uri = href == null ? null : Uri.tryParse(href);
@@ -66,7 +69,9 @@ class UserBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final (rest, media) = splitUploads(text);
-    return Align(
+    return MessageCopy(
+      text: rest,
+      child: Align(
       alignment: Alignment.centerRight,
       // 80% of the chat's own width (a window's width counts the sidebar and the dock).
       child: LayoutBuilder(builder: (context, box) => ConstrainedBox(
@@ -91,13 +96,67 @@ class UserBubble extends StatelessWidget {
                 margin: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
                 padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: k.selected, borderRadius: BorderRadius.circular(kCardRadius)),
-                child: SelectableText(rest, style: Theme.of(context).textTheme.bodyLarge),
+                child: isDesktop
+                    ? Text(rest, style: Theme.of(context).textTheme.bodyLarge)
+                    : SelectableText(rest, style: Theme.of(context).textTheme.bodyLarge),
               )
             else
               SizedBox(height: isDesktop ? 4 : 6),
           ]),
         ),
       )),
+    ));
+  }
+}
+
+/// The Mac: a message with a Copy for its whole text, a small button at its top right while the pointer is over it (the chat's one
+/// SelectionArea does the selecting). A phone's message is left as it is.
+class MessageCopy extends StatefulWidget {
+  const MessageCopy({super.key, required this.text, required this.child});
+  final String text;
+  final Widget child;
+
+  @override
+  State<MessageCopy> createState() => _MessageCopyState();
+}
+
+class _MessageCopyState extends State<MessageCopy> {
+  bool _over = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied'), duration: Duration(seconds: 2)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktop || widget.text.isEmpty) return widget.child;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Stack(children: [
+        widget.child,
+        if (_over)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: Semantics(
+              button: true,
+              label: 'Copy message',
+              onTap: _copy,
+              child: IconButton(
+                tooltip: 'Copy message',
+                iconSize: 14,
+                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(backgroundColor: Tokens.of(context).fill),
+                onPressed: _copy,
+                icon: const Icon(Icons.copy),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

@@ -691,9 +691,12 @@ class _ChatPageState extends State<ChatPage> {
           i,
           switch (i) {
             UserMessage(:final text) => UserBubble(text),
-            AssistantMessage(:final text) => Padding(
-                padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
-                child: AssistantBody(text),
+            AssistantMessage(:final text) => MessageCopy(
+                text: text,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
+                  child: AssistantBody(text),
+                ),
               ),
             NoteItem(:final text) => NoteLine(text),
             ToolCall() => const SizedBox.shrink(),
@@ -818,7 +821,7 @@ class _ChatPageState extends State<ChatPage> {
         for (var i = 0; i < inset.length; i++)
           if (inset[i].key case final k?) k: inset.length - 1 - i,
       };
-      body = ListView.builder(
+      final list = ListView.builder(
         key: _listKey,
         controller: _scroll,
         reverse: true,
@@ -830,6 +833,9 @@ class _ChatPageState extends State<ChatPage> {
         // New messages shift every index; follow keys so an open tool group stays open.
         findChildIndexCallback: (key) => rowIndex[key],
       );
+      // The Mac: one selection across the messages. Not on a phone: a touch drag on a list-wide area would take the swipe
+      // between agents.
+      body = isDesktop ? SelectionArea(child: list) : list;
     }
 
     final cwd = _seat.cwd ?? _transcript.cwd;

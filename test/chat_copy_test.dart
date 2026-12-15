@@ -87,6 +87,9 @@ void main() {
     await tester.pumpWidget(_chat());
     await tester.pump();
     expect(copyOpacity(tester), 0);
+    for (final e in find.bySemanticsLabel(RegExp('Copy message')).evaluate()) {
+      expect('Copy message'.allMatches(tester.getSemantics(find.byWidget(e.widget)).label).length, 1, reason: 'read once, not doubled by the tooltip');
+    }
     expect(find.bySemanticsLabel(RegExp('Copy message')), findsWidgets);
     handle.dispose();
   });

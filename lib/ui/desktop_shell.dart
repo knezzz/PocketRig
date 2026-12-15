@@ -289,9 +289,9 @@ class _AppShellState extends State<AppShell> {
       _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : 'seat:${r.rig.id}/$enlarge');
       return;
     }
-    // The Mac's first screen for a rig is rigHome's too (the tiles of a running rig, the page of a stopped one).
+    // The sidebar's click is the tiles of a running rig (the page of a stopped one); Rig details is one click away on its bar.
     if (enlarge != null && r.rig.status != 'stopped' && tilesEnlarge(r.rig.id, enlarge)) return;
-    final home = rigHome(r, projectName, enlarge: enlarge, key: ValueKey('${host.id}:${r.rig.id}'));
+    final home = rigHome(r, projectName, enlarge: enlarge, tiles: true, key: ValueKey('${host.id}:${r.rig.id}'));
     _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : null);
   }
 

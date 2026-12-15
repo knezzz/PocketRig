@@ -202,7 +202,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('desktop: a team in the sidebar opens its details, every time; an agent opens the tiles, enlarged', (tester) async {
+  testWidgets('desktop: a team in the sidebar opens its tiles, every time (Details is on its bar); an agent opens the tiles, enlarged', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
@@ -215,31 +215,31 @@ void main() {
     await tester.tap(side('conveyor'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1)); // the page's slide in
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'a running team opens on its details');
-    expect(tester.widget<RigScreen>(find.byType(RigScreen)).rig.name, 'conveyor');
-    expect(find.byType(TilesScreen), findsNothing, reason: 'the tiles are built only when asked for');
-    expect(view(), RigMode.rig);
+    expect(find.byType(TilesScreen), findsOneWidget, reason: 'a running team opens on its tiles');
+    expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'conveyor');
+    expect(find.byType(RigScreen), findsNothing, reason: 'the details page is built only when asked for');
+    expect(view(), RigMode.tiles);
     expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar stays beside the page');
     await tester.pump(); // the panel reports what it shows after its frame
     FontWeight? weight(String text) => tester.widget<Text>(side(text)).style?.fontWeight;
     expect(weight('conveyor'), FontWeight.w600, reason: 'the sidebar marks the team on show');
     expect(weight('app'), FontWeight.w800, reason: 'the project holding it');
 
-    // Tiles, then a click on the team again: Details, not remembered.
-    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    // Details from the bar, then a click on the team again: Tiles, not remembered.
+    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Details')));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TilesScreen), findsOneWidget);
-    expect(view(), RigMode.tiles);
+    expect(find.byType(RigScreen), findsOneWidget);
+    expect(view(), RigMode.rig);
     await tester.tap(side('conveyor'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'a click on the team opens Details every time');
-    expect(view(), RigMode.rig);
+    expect(find.byType(TilesScreen), findsOneWidget, reason: 'a click on the team opens Tiles every time');
+    expect(view(), RigMode.tiles);
 
     await tester.tap(side('adversarial-review'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(tester.widget<RigScreen>(find.byType(RigScreen)).rig.name, 'adversarial-review');
+    expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'adversarial-review');
     await tester.pump();
     expect(weight('adversarial-review'), FontWeight.w600);
     expect(weight('conveyor'), FontWeight.w400);

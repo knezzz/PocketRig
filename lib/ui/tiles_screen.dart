@@ -37,13 +37,13 @@ import 'terminal_screen.dart' show shiftEnterNewline;
 import 'theme.dart';
 
 /// Opens the tiles in the content panel (the whole window on a narrow desktop).
-/// A rig's first screen: its details, on desktop a running rig's in its host (Details | Tiles), the tiles with [enlarge]'s
+/// A rig's first screen: its details (the tiles with [tiles], which the Mac sidebar's row asks for), on desktop a running rig's in its host (Details | Tiles), the tiles with [enlarge]'s
 /// agent enlarged when one is asked for; on the phone its details (never the tiles), with [enlarge]'s agent opened over them
 /// as chat (a Claude agent) or terminal.
-Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key}) {
+Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key, bool tiles = false}) {
   if (r.rig.status != 'stopped' && isDesktop) {
     return RigHost(
-        key: key, rig: r.rig, seats: r.seats, projectName: projectName, enlarge: enlarge, initial: enlarge != null ? RigMode.tiles : RigMode.rig);
+        key: key, rig: r.rig, seats: r.seats, projectName: projectName, enlarge: enlarge, initial: enlarge != null || tiles ? RigMode.tiles : RigMode.rig);
   }
   final seat = r.seats.where((s) => TilesScreen.tiled(s) && s.logicalId == enlarge).firstOrNull;
   return seat == null || r.rig.status == 'stopped' ? RigScreen(rig: r.rig, projectName: projectName) : seatScreen(r.rig.name, seat);

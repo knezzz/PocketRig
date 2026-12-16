@@ -247,7 +247,7 @@ void main() {
       await show(t, PermissionAsk(tool: 'Bash', detail: r'rm -rf $(pwd)/build'));
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
-      expect(find.textContaining('Can\'t measure: It chains'), findsOneWidget);
+      expect(find.textContaining('Can\'t measure: it chains'), findsOneWidget);
       expect(runs, isEmpty);
 
       BlastRadius.forget();
@@ -270,7 +270,7 @@ void main() {
       await show(t, PermissionAsk(tool: 'Bash', detail: 'rm -rf build').asPartial());
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
-      expect(find.textContaining('Can\'t measure: Only the start'), findsOneWidget);
+      expect(find.textContaining('Can\'t measure: only the start'), findsOneWidget);
       expect(runs, isEmpty);
     });
 

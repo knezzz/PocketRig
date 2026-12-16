@@ -412,9 +412,9 @@ BlastLines _read(BlastStep s, String out) {
   final summary = count == 0
       ? 'Nothing ${s.noun == 'commits' ? 'to drop' : 'there'}.'
       : [
-          '$count ${s.noun}',
+          // git's shortstat already says "3 files changed".
+          if (text != null && text.isNotEmpty) text else '$count ${s.noun}',
           if (kb >= 0) _size(kb),
-          if (text != null && text.isNotEmpty) text,
         ].join(' · ');
   return BlastLines(s.title, summary, files, count > files.length ? count - files.length : 0);
 }

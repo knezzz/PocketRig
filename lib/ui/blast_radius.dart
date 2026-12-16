@@ -58,7 +58,7 @@ class _BlastRadiusState extends State<BlastRadius> {
     final small = TextStyle(fontSize: kSmall, color: k.muted);
     Widget body;
     if (plan.cant != null) {
-      body = Text('Can\'t measure: ${plan.cant}', style: small);
+      body = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: small);
     } else {
       body = FutureBuilder<List<BlastLines>?>(
         future: _lines,
@@ -101,7 +101,7 @@ class _BlastRadiusState extends State<BlastRadius> {
           ),
         ),
       ),
-      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200), child: SingleChildScrollView(child: body)),
+      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 260), child: SingleChildScrollView(child: body)),
     ]);
   }
 }

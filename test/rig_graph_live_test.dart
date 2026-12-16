@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
+import 'package:pocket_rig/ui/rig/rig_graph.dart' show WireChip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
@@ -79,6 +83,8 @@ void main() {
     tester.view.physicalSize = phone ? const Size(390, 900) : const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    isDesktop = !phone;
+    addTearDown(() => isDesktop = false);
     final store = await installFakes();
     final events = StreamController<RigEvent>.broadcast();
     var made = false, fail = false;
@@ -122,6 +128,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(reads.length, before + 1);
     expect(find.textContaining('q-ab12'), findsWidgets, reason: 'the new task is on the graph');
+    if (!phone) {
+      // A chip opens the task's details: the card the Work tab opens.
+      await tester.tap(find.byType(WireChip).first);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(QueueCardDetail), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
     // A failed read leaves it.
     fail = true;
     await tester.pump(const Duration(seconds: 2));

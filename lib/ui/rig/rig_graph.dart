@@ -14,14 +14,20 @@ import 'graph_router.dart';
 /// colour of what they carry (see [WireKind]). A tap selects a seat: its wires go to full strength and the rest fade, its observes
 /// wires show; a tap on the selected seat opens it.
 class RigGraph extends StatefulWidget {
-  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore});
+  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true});
+
+  /// The tasks have been read: the ones in them when this turns true are not new, so they do not travel.
+  final bool settled;
   final List<Seat> seats;
   final RigTopology? topology;
 
-  /// The rig's tasks: open ones, and the recently done for the past hops.
+  /// The rig's tasks: the open ones (a closed task leaves no line).
   final List<QueueItem> queue;
   final void Function(Seat) onOpen;
   final void Function(Seat)? onMore;
+
+  /// A task chip tapped: its details.
+  final void Function(QueueItem)? onTask;
 
   @override
   State<RigGraph> createState() => _RigGraphState();
@@ -31,15 +37,19 @@ class _RigGraphState extends State<RigGraph> {
   static const minScale = 0.75;
   String? _selected;
   String? _hover;
+  final _new = NewChips();
 
   String? get _focus => _hover ?? _selected;
 
   @override
   Widget build(BuildContext context) {
     final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
-    final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires);
+    final fresh = _new.take(model, widget.settled);
+    // The room the page has (the window's height less the header, tabs and legend), for the pods and lanes to spread into.
+    final room = MediaQuery.sizeOf(context).height - 320;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
+        final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires, fillWidth: box.maxWidth, fillHeight: room);
         // Fit to the page's width, down to minScale (about 9 px text); below that the graph pans from the first pod.
         final scale = (box.maxWidth / routed.size.width).clamp(minScale, 1.0);
         return Scrollbar(
@@ -53,6 +63,7 @@ class _RigGraphState extends State<RigGraph> {
               alignment: Alignment.topLeft,
               child: GraphCanvas(
             shown: scale,
+            fresh: fresh,
             model: model,
             routed: routed,
             focus: _focus,
@@ -67,6 +78,7 @@ class _RigGraphState extends State<RigGraph> {
               }
             },
             onLongPress: widget.onMore == null ? null : (c) => widget.onMore!(c.seat!),
+            onTask: widget.onTask,
           ),
             ),
           ),
@@ -90,16 +102,22 @@ class GraphCanvas extends StatelessWidget {
     this.selected,
     this.hideWires = false,
     this.shown = 1,
+    this.fresh = const {},
     this.onHover,
     required this.onTap,
     this.onLongPress,
+    this.onTask,
   });
+  final void Function(QueueItem)? onTask;
   final GraphModel model;
   final RoutedGraph routed;
   final String? focus;
   final String? selected;
   final bool hideWires;
   final double shown;
+
+  /// The chips that travel along their wire as they appear ([NewChips]).
+  final Set<String> fresh;
   final void Function(String? id)? onHover;
   final void Function(GraphCardData) onTap;
   final void Function(GraphCardData)? onLongPress;
@@ -116,16 +134,6 @@ class GraphCanvas extends StatelessWidget {
             child: CustomPaint(painter: GraphPainter(model, routed, focus, k, hideWires: hideWires, shown: shown)),
           ),
         ),
-        if (!hideWires)
-          for (final w in model.wires)
-            if (w.item != null && w.shownFor(focus) && routed.wires[w.id] != null)
-              Positioned(
-                left: routed.wires[w.id]!.chipAt.dx - RigGraphRouter.chipW / 2,
-                top: routed.wires[w.id]!.chipAt.dy - 10,
-                width: RigGraphRouter.chipW,
-                height: RigGraphRouter.chipH,
-                child: Center(child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus)),
-              ),
         for (final c in model.cards)
           Positioned.fromRect(
             rect: routed.cards[c.id]!,
@@ -143,21 +151,110 @@ class GraphCanvas extends StatelessWidget {
                     ),
                   )),
           ),
+        // Over the cards, so a chip leaving one is seen from its first frame.
+        if (!hideWires)
+          for (final w in model.wires)
+            if (w.item != null && routed.wires[w.id] != null)
+              ChipRide(
+                key: ValueKey(chipKey(w)),
+                wire: routed.wires[w.id]!,
+                reverse: w.reverse,
+                ride: fresh.contains(chipKey(w)),
+                child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus, onTap: onTask == null ? null : () => onTask!(w.item!)),
+              ),
       ]),
     );
   }
 }
 
+/// A chip's identity: the task and the seat it is with. A task handed to another seat is a new chip.
+String chipKey(GraphWire w) => '${w.item!.id}>${w.item!.destinationSession}';
+
+/// Which chips are new since the graph last built, so they travel once. What is there when the graph is first built, and what the first read
+/// of the tasks brings, is the baseline: nothing travels on opening.
+class NewChips {
+  final _seen = <String>{};
+  var _live = false;
+
+  Set<String> take(GraphModel model, bool settled) {
+    final keys = {for (final w in model.wires) if (w.item != null) chipKey(w)};
+    final fresh = _live ? keys.difference(_seen) : <String>{};
+    _seen.addAll(keys);
+    if (settled) _live = true;
+    return fresh;
+  }
+}
+
+/// A task chip on its wire. When [ride] is set it first travels along the wire from the sender to where it rests (600 ms, once);
+/// not with reduce motion or while the window is inactive.
+class ChipRide extends StatefulWidget {
+  const ChipRide({super.key, required this.wire, required this.reverse, required this.ride, required this.child});
+  final RoutedWire wire;
+  final bool reverse;
+  final bool ride;
+  final Widget child;
+
+  @override
+  State<ChipRide> createState() => _ChipRideState();
+}
+
+class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  late final PathMetric _m = widget.wire.path().computeMetrics().first;
+  var _stop = 0.0; // how far along the wire the chip rests
+  var _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    var bd = double.infinity;
+    for (var d = 0.0; d <= _m.length; d += 4) {
+      final gap = (_m.getTangentForOffset(d)!.position - widget.wire.chipAt).distance;
+      if (gap < bd) {
+        bd = gap;
+        _stop = d;
+      }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.ride && windowActive.value && !MediaQuery.disableAnimationsOf(context)) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (context, child) {
+          final t = Curves.easeInOut.transform(_c.value);
+          final at = !_c.isAnimating ? widget.wire.chipAt : _m.getTangentForOffset((widget.reverse ? _m.length : 0) + ((_stop) - (widget.reverse ? _m.length : 0)) * t)!.position;
+          return Positioned(left: at.dx - RigGraphRouter.chipW / 2, top: at.dy - 10, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH, child: Center(child: child));
+        },
+      );
+}
+
 /// The line a wire is drawn in.
 ({Color color, double width, bool dashed, bool dotted}) wireInk(Tokens k, WireKind kind) => switch (kind) {
-      WireKind.flight => (color: toneColor(k, Tone.good), width: 2, dashed: false, dotted: false),
-      WireKind.blocked => (color: k.removed, width: 2, dashed: false, dotted: false),
-      WireKind.needsYou => (color: k.wait, width: 2, dashed: false, dotted: false),
-      WireKind.next => (color: k.ink, width: 2, dashed: true, dotted: false),
-      WireKind.past => (color: k.faint, width: 3, dashed: false, dotted: false),
-      WireKind.spec => (color: k.faint, width: 1, dashed: false, dotted: false),
-      WireKind.observes => (color: k.faint, width: 1, dashed: false, dotted: true),
+      WireKind.flight => (color: toneColor(k, Tone.good), width: 2.5, dashed: false, dotted: false),
+      WireKind.blocked => (color: k.removed, width: 2.5, dashed: false, dotted: false),
+      WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
+      WireKind.next => (color: k.ink, width: 2.5, dashed: true, dotted: false),
+      WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1, dashed: false, dotted: false),
+      WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1, dashed: false, dotted: true),
     };
+
+/// How strongly a wire is drawn: full, until a seat is pointed at; then that seat's wires stay full and the others fade.
+double wireAlpha(String? focus, bool touches) => focus == null || touches ? 1.0 : 0.3;
 
 /// The pods' frames and the wires. Repaints only when the graph, the focused seat or the theme changes.
 class GraphPainter extends CustomPainter {
@@ -195,21 +292,20 @@ class GraphPainter extends CustomPainter {
       final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
       tp.paint(canvas, Offset(r.right - 12 - tp.width, r.top + 9));
     }
-    // Spec, past and observes underneath, then the live wires. Only the live ones are drawn unless a seat is hovered or selected,
-    // and then that seat's too.
-    final order = [...model.wires.where((w) => w.shownFor(focus))]..sort((a, b) => (a.live ? 1 : 0) - (b.live ? 1 : 0));
+    // Every wire at full strength, the live ones over the rest; with a seat pointed at or selected, its wires stay and the others fade.
+    final order = [...model.wires]..sort((a, b) => (a.live ? 1 : 0) - (b.live ? 1 : 0));
     for (final w in (hideWires ? const <GraphWire>[] : order)) {
       final r = routed.wires[w.id];
       if (r == null) continue;
       final ink = wireInk(k, w.kind);
       final touches = focus != null && (w.from == focus || w.to == focus);
-      final alpha = focus != null && !touches ? 0.25 : 1.0;
+      final alpha = wireAlpha(focus, touches);
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = ink.width
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = ink.color.withValues(alpha: ink.color.a * alpha);
+        ..color = touches ? ink.color.withValues(alpha: 1) : ink.color.withValues(alpha: ink.color.a * alpha);
       final path = r.path();
       if (ink.dashed) {
         for (final d in dashes(path, 6, 4)) {
@@ -228,7 +324,7 @@ class GraphPainter extends CustomPainter {
       // The receiver's end: a filled 8 px arrowhead in the wire's colour, so direction reads on a still page.
       if (r.points.length >= 2) {
         final tip = r.points.last, from = r.points[r.points.length - 2];
-        final d = (tip - from) / (tip - from).distance, n = Offset(-d.dy, d.dx), h = 8 / shown;
+        final d = (tip - from) / (tip - from).distance, n = Offset(-d.dy, d.dx), h = (ink.width >= 2 ? 8 : 6) / shown;
         canvas.drawPath(
             Path()
               ..moveTo(tip.dx, tip.dy)
@@ -251,16 +347,19 @@ class GraphPainter extends CustomPainter {
 
 /// The task's chip on its wire: its short id in the Work colour of its state.
 class WireChip extends StatelessWidget {
-  const WireChip(this.wire, {super.key, this.dim = false});
+  const WireChip(this.wire, {super.key, this.dim = false, this.onTap});
   final GraphWire wire;
   final bool dim;
+
+  /// Opens the task.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
     final color = wire.kind == WireKind.needsYou ? k.wait : toneColor(k, statusTone(q.state));
-    return Opacity(
+    final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -272,6 +371,14 @@ class WireChip extends StatelessWidget {
           style: TextStyle(fontFamily: fontMono, fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color),
         )),
       ),
+    );
+    if (onTap == null) return chip;
+    return Semantics(
+      button: true,
+      onTap: onTap,
+      label: 'Open task ${shortTaskId(q.id)}, ${q.state}',
+      excludeSemantics: true,
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: chip)),
     );
   }
 }
@@ -389,10 +496,9 @@ class GraphWireLegend extends StatelessWidget {
     return Wrap(spacing: 20, runSpacing: 8, children: [
       item(WireKind.flight, 'in flight (red when blocked or failed)'),
       item(WireKind.needsYou, 'needs you'),
-      item(WireKind.spec, 'delegates to (shown for the seat you point at)'),
+      item(WireKind.spec, 'delegates to'),
       item(WireKind.next, 'next hop'),
-      item(WireKind.past, 'past hop (the same)'),
-      item(WireKind.observes, 'observes (the same)'),
+      item(WireKind.observes, 'observes'),
     ]);
   }
 }

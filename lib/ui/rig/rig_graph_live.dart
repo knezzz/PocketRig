@@ -7,6 +7,10 @@ import '../../data/event_refetch.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
+import '../theme.dart' show compactAction;
+import 'work_queue_screen.dart' show isOpenQueueState;
+import 'queue_actions.dart';
+import 'queue_board.dart' show showQueueCard;
 import 'rig_graph.dart';
 import 'rig_graph_phone.dart';
 
@@ -52,6 +56,38 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   bool _reading = false;
   bool _again = false;
 
+  /// The tasks as shown, for a task's details opened from a chip to follow.
+  late final _live = ValueNotifier<List<QueueItem>>(widget.queue);
+
+  /// A chip's task: the card the Work tab opens, with its Reassign…, Mark done… and Open <owner>; an ask is answered on its agent's page.
+  void _openTask(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: const {});
+
+  Seat? _ownerOf(String? session) => widget.seats.where((s) => s.sessionName == session).firstOrNull;
+
+  Widget _cardActions(QueueItem item) {
+    final owner = _ownerOf(item.destinationSession);
+    return Row(children: [
+      if (isOpenQueueState(item.state)) ...[
+        OutlinedButton(onPressed: () => reassignItem(context, widget.rig, item, onDone: _refetch.poke), style: compactAction, child: const Text('Reassign…')),
+        const SizedBox(width: 8),
+        OutlinedButton(onPressed: () => markItemDone(context, item, onDone: _refetch.poke), style: compactAction, child: const Text('Mark done…')),
+      ],
+      const Spacer(),
+      if (owner != null) FilledButton(onPressed: () => widget.onOpen(owner), style: compactAction, child: Text('Open ${owner.logicalId}')),
+    ]);
+  }
+
+  void _answer(QueueItem q) {
+    final asker = _ownerOf(q.sourceSession);
+    if (asker != null) widget.onOpen(asker);
+  }
+
+  @override
+  void didUpdateWidget(RigGraphLive old) {
+    super.didUpdateWidget(old);
+    if (_tasks == null && !identical(old.queue, widget.queue)) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _live.value = widget.queue : null);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,7 +118,10 @@ class _RigGraphLiveState extends State<RigGraphLive> {
     _reading = true;
     try {
       final tasks = await api.queueGraph(widget.rig.name);
-      if (mounted && identical(api, _api)) setState(() => _tasks = tasks);
+      if (mounted && identical(api, _api)) {
+        setState(() => _tasks = tasks);
+        _live.value = tasks;
+      }
     } catch (_) {
       // The next event or the 30 s read tries again; what is shown stays.
     } finally {
@@ -99,6 +138,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
     _sub?.cancel();
     _safety?.cancel();
     _refetch.dispose();
+    _live.dispose();
     super.dispose();
   }
 
@@ -107,7 +147,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   Widget build(BuildContext context) {
     final queue = _tasks ?? widget.queue;
     return isDesktop
-        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore)
-        : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore);
+        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null)
+        : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null);
   }
 }

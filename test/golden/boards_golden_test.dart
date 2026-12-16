@@ -490,6 +490,35 @@ void main() {
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: _asDesktop);
     _board('2c_rig_graph_wide', '2c · Rig › Graph, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720, before: _asDesktop);
+    // The graph reads its tasks when it opens (a few frames), then the 250 ms of the live refetch.
+    Future<void> readGraph(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // The graph with a task on each kind of link (in flight, blocked, next hop, past, an ask for you), at a laptop and a wide window.
+    void chips() {
+      _asDesktop();
+      Map<String, Object?> q(String id, String state, String from, String to, String summary) =>
+          {'qitemId': id, 'state': state, 'priority': 'routine', 'summary': summary, 'sourceSession': '$from@conveyor', 'destinationSession': to, 'tsUpdated': DateTime.now().subtract(const Duration(minutes: 5)).toUtc().toIso8601String()};
+      queueAdded.addAll([
+        q('qitem-ke-a1', 'in-progress', 'lead', 'impl@conveyor', 'Slice opened'),
+        q('qitem-ke-b2', 'pending', 'impl', 'review@conveyor', 'Review the diff'),
+        q('qitem-ke-c3', 'blocked', 'lead', 'review@conveyor', 'Waits on the designer'),
+        q('qitem-ke-d4', 'done', 'review', 'tests@conveyor', 'Checked'),
+        q('qitem-ke-e5', 'pending', 'tests', 'human@host', 'Pick the wording'),
+      ]);
+    }
+
+    // The tasks are in the fake daemon before the screen is built (a board's `before` runs after it).
+    group('graph with tasks', () {
+      setUp(chips);
+      _board('2c_rig_graph_chips_1280', '2c · Rig › Graph with tasks, 1280 wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720, before: _asDesktop, after: readGraph);
+      _board('2c_rig_graph_chips_1600', '2c · Rig › Graph with tasks, 1600 wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1600, height: 900, before: _asDesktop, after: readGraph);
+    });
     // A rig still starting: the dashed STARTING… card, then its agents, one up and the rest dimmed "not ready".
     _board('2c_rig_starting', '2c · Rig starting', () {
       Seat seat(String id, String? startup) => Seat.fromJson({

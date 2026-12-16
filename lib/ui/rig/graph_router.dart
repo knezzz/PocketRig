@@ -3,10 +3,13 @@ import 'dart:ui';
 
 /// A card to place: its id, the pod it is in (pods are columns, left to right in [podCount] order) and its height.
 class RouterCard {
-  const RouterCard(this.id, this.pod, {this.height = RigGraphRouter.cardH});
+  const RouterCard(this.id, this.pod, {this.height = RigGraphRouter.cardH, this.width});
   final String id;
   final int pod;
   final double height;
+
+  /// A fixed width (the you card is a small pill); null is the cards' width, which widens to fill the page.
+  final double? width;
 }
 
 /// A wire from one card to another. [below]: it runs in the corridor under the pods, else the one above them.
@@ -82,9 +85,36 @@ class RigGraphRouter {
   static const chipW = 56.0;
   static const chipH = 20.0;
   static const gutterBase = 76.0;
-  static const margin = 16.0;
+  static const margin = 16.0; // above and under
+  static const marginX = 1.0; // at the sides: the page's own padding is the edge
 
-  static RoutedGraph route(int podCount, List<RouterCard> cards, List<RouterWire> wires) {
+  /// The layout at its own size; with [fillWidth] and [fillHeight] (a page's room) larger than that, the cards widen (to [cardW] +
+  /// [maxCardExtra] at most), the gutters between the pods grow until the last pod ends at [fillWidth], and the cards of a pod spread
+  /// by at most [maxSpread] more between two (only where the pods are shorter than [fillHeight]). Text keeps its size; a page
+  /// smaller than the layout changes nothing.
+  static RoutedGraph route(int podCount, List<RouterCard> cards, List<RouterWire> wires, {double fillWidth = 0, double fillHeight = 0}) {
+    final base = _route(podCount, cards, wires, 0, 0, 0);
+    final extra = fillWidth - base.size.width;
+    var cardExtra = 0.0, gutterExtra = 0.0;
+    if (extra > 0 && podCount > 0) {
+      // Only pods with a card that widens take part (a fixed-width pod stays as it is).
+      final widening = max(1, {for (final c in cards) if (c.width == null) c.pod}.length);
+      cardExtra = podCount == 1 ? min(maxCardExtra, extra) : min(maxCardExtra, extra * 0.4 / widening);
+      gutterExtra = podCount > 1 ? (extra - widening * cardExtra) / (podCount - 1) : 0;
+    }
+    var rows = 1;
+    for (var i = 0; i < podCount; i++) {
+      rows = max(rows, cards.where((c) => c.pod == i).length);
+    }
+    final gapExtra = fillHeight > base.size.height && rows > 1 ? min(maxSpread, (fillHeight - base.size.height) / (rows - 1)) : 0.0;
+    return cardExtra == 0 && gutterExtra == 0 && gapExtra == 0 ? base : _route(podCount, cards, wires, gutterExtra, gapExtra, cardExtra);
+  }
+
+  static const maxSpread = 24.0;
+  static const maxCardExtra = 108.0; // a card at most 280 wide
+
+  static RoutedGraph _route(int podCount, List<RouterCard> cards, List<RouterWire> wires, double gutterExtra, double gapExtra, double cardExtra) {
+    final cw = cardW + cardExtra;
     final byId = {for (final c in cards) c.id: c};
     final ok = [
       for (final w in wires)
@@ -100,9 +130,15 @@ class RigGraphRouter {
     // two cards, 10 px under the one before, so none lies on another.
     final nth = <String, int>{};
     final dup = <String, int>{};
+    // The wires into one card come in on rows of their own, [dupGap] apart: [rank] is a wire's place among them, [into] how many.
+    // A bracket (two cards of one pod) leaves a card's left edge too, so it takes one of those rows ([startRank]).
+    final rank = <String, int>{}, startRank = <String, int>{}, into = <String, int>{};
     for (final w in ok) {
       dup[w.id] = nth.update('${w.from}>${w.to}', (n) => n + 1, ifAbsent: () => 0);
+      rank[w.id] = into.update(w.to, (n) => n + 1, ifAbsent: () => 1) - 1;
+      if (byId[w.from]!.pod == byId[w.to]!.pod) startRank[w.id] = into.update(w.from, (n) => n + 1, ifAbsent: () => 1) - 1;
     }
+    double row(String card, int r) => (r - (into[card]! - 1) / 2) * dupGap;
     for (final w in ok) {
       final a = byId[w.from]!.pod, b = byId[w.to]!.pod;
       final n = dup[w.id]!, tag = n == 0 ? '' : '#$n';
@@ -116,13 +152,19 @@ class RigGraphRouter {
     }
 
     // Geometry: column x from the gutters' widths, card y from each pod's stack.
-    final gutterW = [for (final g in lanes) gutterBase + max(0, g.length - 1) * lane + (g.isEmpty ? 0 : 6)];
+    // The outer gutters (before the first pod, after the last) hold only the lanes that reach them: the graph starts at the page's left
+    // edge and ends at its right one. The inner ones are where the extra width goes.
+    final gutterW = [
+      for (final (i, g) in lanes.indexed)
+        i == 0 || i == podCount ? (g.isEmpty ? 0.0 : 24.0 + (g.length - 1) * lane) : gutterBase + gutterExtra + max(0, g.length - 1) * lane + (g.isEmpty ? 0 : 6)
+    ];
     final colX = <double>[];
-    var x = margin + gutterW[0];
-    const podW = cardW + 2 * podPad;
+    var x = marginX + gutterW[0];
+    // A pod is as wide as its widest card.
+    final podWs = [for (var i = 0; i < podCount; i++) cards.where((c) => c.pod == i).map((c) => c.width ?? cw).fold(0.0, max) + 2 * podPad];
     for (var i = 0; i < podCount; i++) {
       colX.add(x);
-      x += podW + gutterW[i + 1];
+      x += podWs[i] + gutterW[i + 1];
     }
     final topLanes = corridor[false]!.length, bottomLanes = corridor[true]!.length;
     final top = margin + (topLanes == 0 ? 0 : 10 + topLanes * corridorStep);
@@ -132,20 +174,20 @@ class RigGraphRouter {
     for (var i = 0; i < podCount; i++) {
       var y = top + podHeader;
       for (final c in cards.where((c) => c.pod == i)) {
-        cardRects[c.id] = Rect.fromLTWH(colX[i] + podPad, y, cardW, c.height);
-        y += c.height + cardGap;
+        cardRects[c.id] = Rect.fromLTWH(colX[i] + podPad, y, c.width ?? cw, c.height);
+        y += c.height + cardGap + gapExtra;
       }
-      final h = (y - cardGap < top + podHeader ? top + podHeader : y - cardGap) + podPad - top;
-      podRects.add(Rect.fromLTWH(colX[i], top, podW, h));
+      final h = (y - cardGap - gapExtra < top + podHeader ? top + podHeader : y - cardGap - gapExtra) + podPad - top;
+      podRects.add(Rect.fromLTWH(colX[i], top, podWs[i], h));
       bottom = max(bottom, top + h);
     }
-    double laneX(int g, int k) => (g == 0 ? margin : colX[g - 1] + podW) + 14 + k * lane;
+    double laneX(int g, int k) => (g == 0 ? marginX : colX[g - 1] + podWs[g - 1]) + 14 + k * lane;
     final routed = <String, RoutedWire>{};
     for (final w in ok) {
       final p = plans[w.id]!;
       final a = cardRects[w.from]!, b = cardRects[w.to]!;
       final ca = byId[w.from]!.pod, cb = byId[w.to]!.pod;
-      final ya = a.center.dy + dup[w.id]! * dupGap, yb = b.center.dy + dup[w.id]! * dupGap;
+      final ya = a.center.dy + (startRank.containsKey(w.id) ? row(w.from, startRank[w.id]!) : dup[w.id]! * dupGap), yb = b.center.dy + row(w.to, rank[w.id]!);
       final List<Offset> pts;
       switch (p.kind) {
         case _Kind.bracket:
@@ -171,7 +213,7 @@ class RigGraphRouter {
       }
     }
     _placeChips(routed, cardRects.values.toList(), {for (final w in ok) if (w.live) w.id});
-    final width = (colX.isEmpty ? margin : colX.last + podW) + gutterW.last + margin;
+    final width = (colX.isEmpty ? marginX : colX.last + podWs.last) + gutterW.last + marginX;
     final height = bottom + (bottomLanes == 0 ? 0 : 14 + bottomLanes * corridorStep) + margin;
     return RoutedGraph(Size(width, height), podRects, cardRects, routed);
   }

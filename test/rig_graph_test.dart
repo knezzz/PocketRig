@@ -26,21 +26,39 @@ void main() {
   final lead = seats.firstWhere((s) => s.logicalId == 'lead'), impl = seats.firstWhere((s) => s.logicalId == 'impl');
   final review = seats.firstWhere((s) => s.logicalId == 'review'), tests = seats.firstWhere((s) => s.logicalId == 'tests');
 
-  test('a task between two seats is a wire of its state, newest chip, and hides the spec link on that pair', () {
+  test('every link of the spec is a wire, a task between linked seats rides it, one between others has a line of its own while it is open', () {
+    String id(Seat s) => s.nodeId ?? s.logicalId;
+    Iterable<GraphWire> between(GraphModel m, Seat a, Seat b) => m.wires.where((w) => {w.from, w.to}.containsAll({id(a), id(b)}));
+    final none = GraphModel.build(seats, topo, []);
+    final links = none.wires.where((w) => w.to != youId).toList(); // a seat that waits on you has its wire to you too
+    expect(links.length, 4, reason: 'the four links of the spec');
+    expect(links.every((w) => w.kind == WireKind.spec && w.item == null), isTrue);
     final m = GraphModel.build(seats, topo, [
       item('qitem-1-aaaa', 'in-progress', lead, impl),
       item('qitem-2-bbbb', 'pending', impl, review),
       item('qitem-3-cccc', 'done', review, tests),
       item('qitem-4-dddd', 'blocked', lead, review),
+      item('qitem-5-eeee', 'in-progress', lead, tests),
     ]);
-    WireKind? kind(Seat a, Seat b) => m.wires.where((w) => w.from == (a.nodeId ?? a.logicalId) && w.to == (b.nodeId ?? b.logicalId) && w.work).firstOrNull?.kind;
-    expect(kind(lead, impl), WireKind.flight);
-    expect(kind(impl, review), WireKind.next);
-    expect(kind(review, tests), WireKind.past);
-    expect(kind(lead, review), WireKind.blocked);
-    expect(m.wires.where((w) => w.kind == WireKind.spec && w.from == (lead.nodeId ?? lead.logicalId) && w.to == (impl.nodeId ?? impl.logicalId)), isEmpty,
-        reason: 'a task already runs on that pair');
+    expect(between(m, lead, impl).map((w) => w.kind), [WireKind.flight], reason: 'rides the link, no second line');
+    expect(between(m, lead, impl).single.item?.id, 'qitem-1-aaaa');
+    expect(between(m, impl, review).single.kind, WireKind.next);
+    expect(between(m, lead, review).single.kind, WireKind.blocked);
+    expect(between(m, impl, tests).single.kind, WireKind.spec, reason: 'a link with no task stays as drawn');
+    expect(between(m, lead, tests).single.kind, WireKind.flight, reason: 'no link: a line for the task');
+    expect(between(m, review, tests), isEmpty, reason: 'a closed task on no link leaves no line');
+    final closed = GraphModel.build(seats, topo, [item('qitem-6-ffff', 'done', lead, impl)]);
+    expect(between(closed, lead, impl).single.kind, WireKind.spec, reason: 'a closed task on a link leaves the link as it was');
+    expect(closed.wires.any((w) => w.item != null), isFalse, reason: 'and no chip');
+    expect(m.wires.where((w) => w.to != youId).length, 5);
     expect(shortTaskId('qitem-1-aaaa'), 'q-aaaa');
+  });
+
+  test('a task against the link\'s direction rides the same wire, marked reversed', () {
+    final m = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'pending', impl, lead)]);
+    final w = m.wires.singleWhere((w) => w.item != null);
+    expect([w.from, w.to], [lead.nodeId ?? lead.logicalId, impl.nodeId ?? impl.logicalId]);
+    expect(w.reverse, isTrue);
   });
 
   test('a seat\'s card shows the task it picked up first, else a blocked one, else the newest waiting', () {
@@ -158,16 +176,132 @@ void main() {
                     child: RigGraph(seats: seats, topology: topo, queue: [item('qitem-1-aaaa', 'in-progress', lead, impl)], onOpen: (_) {}))))));
   }
 
-  testWidgets('only live wires are drawn until a seat is pointed at, and then that seat\'s too', (tester) async {
+  test('every wire is drawn at full strength; pointing at a seat keeps its wires and fades the rest', () {
+    expect(wireAlpha(null, false), 1.0);
+    expect(wireAlpha('a', true), 1.0);
+    expect(wireAlpha('a', false), lessThan(1.0));
+  });
+
+  testWidgets('every wire has its chip when nothing is pointed at: a blocked or needs-you task shows', (tester) async {
     await openGraph(tester);
-    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'in-progress', lead, impl)]);
-    expect(g.wires.where((w) => w.live).map((w) => w.kind), contains(WireKind.flight));
-    expect(g.wires.where((w) => !w.live).every((w) => !w.shownFor(null)), isTrue);
-    final spec = g.wires.firstWhere((w) => w.kind == WireKind.spec);
-    expect(spec.shownFor(null), isFalse);
-    expect(spec.shownFor(spec.from), isTrue);
-    expect(spec.shownFor(spec.to), isTrue);
-    expect(spec.shownFor('someone-else'), isFalse);
+    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl), item('qitem-2-bbbb', 'pending', impl, 'human@host')]);
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: SingleChildScrollView(scrollDirection: Axis.horizontal, child: GraphCanvas(model: g, routed: RigGraphRouter.route(g.pods.length, g.routerCards, g.routerWires), onTap: (_) {})))));
+    expect(find.byType(WireChip), findsNWidgets(g.wires.where((w) => w.item != null).length));
+    expect(g.wires.where((w) => w.item != null).length, greaterThanOrEqualTo(2));
+  });
+
+  test('the room given spreads the pods and lanes, the cards and gutters never shrink', () {
+    final cards = [for (var i = 0; i < 3; i++) RouterCard('c$i', i, height: 92), const RouterCard('d0', 0, height: 92)];
+    final wires = [const RouterWire('w', 'c0', 'c1'), const RouterWire('x', 'c1', 'c2')];
+    final base = RigGraphRouter.route(3, cards, wires);
+    final wide = RigGraphRouter.route(3, cards, wires, fillWidth: 1600, fillHeight: 700);
+    expect(base.size.width, lessThan(1600));
+    expect(wide.size.width, closeTo(1600, 1));
+    expect(wide.size.height, greaterThan(base.size.height));
+    expect(wide.size.height, lessThanOrEqualTo(700 + 1));
+    expect(wide.cards['c0']!.width, allOf(greaterThan(base.cards['c0']!.width), lessThanOrEqualTo(280)), reason: 'cards widen up to 280');
+    expect(wide.cards['c0']!.height, base.cards['c0']!.height);
+    expect(wide.pods.first.left, lessThanOrEqualTo(2), reason: 'it starts at the page\'s left edge');
+    expect(wide.size.width - wide.pods.last.right, lessThanOrEqualTo(30), reason: 'and ends at the right edge');
+    expect(wide.size.height - base.size.height, lessThan(24 * 2 + 1), reason: 'the vertical spread is small');
+    final small = RigGraphRouter.route(3, cards, wires, fillWidth: 200, fillHeight: 100);
+    expect(small.size, base.size, reason: 'a page smaller than the layout changes nothing');
+  });
+
+  group('a new task\'s chip travels its wire once', () {
+    Future<void> show(WidgetTester tester, List<QueueItem> q, {bool still = false}) => tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
+        home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: seats, topology: topo, queue: q, onOpen: (_) {})))));
+
+    void wide(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('from the sender to where it rests, in 600 ms, and not for what was there when the graph opened', (tester) async {
+      wide(tester);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)]);
+      expect(find.byType(WireChip), findsOneWidget);
+      final rest = tester.getCenter(find.byType(WireChip));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getCenter(find.byType(WireChip)), rest, reason: 'a task already there does not travel');
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
+      expect(find.byType(WireChip), findsNWidgets(2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getCenter(find.widgetWithText(WireChip, 'q-aaaa')), rest, reason: 'the old chip stays');
+    });
+
+    testWidgets('it starts at the sender\'s end and rests on the wire after 600 ms', (tester) async {
+      wide(tester);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)]);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
+      final chip = find.widgetWithText(WireChip, 'q-bbbb');
+      final start = tester.getCenter(chip);
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(const Duration(milliseconds: 300));
+      final mid = tester.getCenter(chip);
+      await tester.pump(const Duration(milliseconds: 400));
+      final rest = tester.getCenter(chip);
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(start, isNot(rest));
+      expect(mid, isNot(start));
+      expect(mid, isNot(rest));
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.getCenter(chip), rest);
+    });
+
+    testWidgets('not with reduce motion', (tester) async {
+      wide(tester);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)], still: true);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)], still: true);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('not while the window is inactive; a task handed to another seat travels again', (tester) async {
+      wide(tester);
+      addTearDown(() => windowActive.value = true);
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)]);
+      windowActive.value = false;
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
+      expect(tester.hasRunningAnimations, isFalse);
+      windowActive.value = true;
+      await show(tester, [item('qitem-1-aaaa', 'pending', lead, review), item('qitem-2-bbbb', 'pending', lead, review)]);
+      expect(tester.hasRunningAnimations, isTrue, reason: 'qitem-1 is with another seat now');
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
+  testWidgets('tapping a task chip opens that task; the chip is a button with a label', (tester) async {
+    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl)]);
+    QueueItem? opened;
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(
+            body: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: GraphCanvas(model: g, routed: RigGraphRouter.route(g.pods.length, g.routerCards, g.routerWires), onTap: (_) {}, onTask: (q) => opened = q)))));
+    expect(find.bySemanticsLabel(RegExp('Open task .*blocked')), findsOneWidget);
+    await tester.tap(find.byType(WireChip).first);
+    expect(opened?.id, 'qitem-1-aaaa');
+    handle.dispose();
+  });
+
+  test('the you card is a small pill: its column is narrower, and a filled page still ends at its right edge', () {
+    RouterCard c(int i, {double? width}) => RouterCard('c$i', i, width: width);
+    List<RouterWire> w = const [RouterWire('a', 'c0', 'c1'), RouterWire('b', 'c1', 'c2')];
+    final plain = RigGraphRouter.route(3, [c(0), c(1), c(2)], w);
+    final pill = RigGraphRouter.route(3, [c(0), c(1), c(2, width: 96)], w);
+    expect(plain.size.width - pill.size.width, closeTo(RigGraphRouter.cardW - 96, 0.1));
+    expect(pill.cards['c2']!.width, 96);
+    final fill = RigGraphRouter.route(3, [c(0), c(1), c(2, width: 96)], w, fillWidth: 1200);
+    expect(fill.size.width, closeTo(1200, 1));
+    expect(fill.cards['c2']!.width, 96);
+    expect(fill.cards['c2']!.right, lessThanOrEqualTo(fill.size.width));
   });
 
   test('pods are in the order work flows, ties and cycles in the spec\'s order', () {
@@ -268,6 +402,32 @@ void main() {
       final c1 = Rect.fromCenter(center: one.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
       final c2 = Rect.fromCenter(center: two.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
       expect(c1.overlaps(c2), isFalse, reason: 'both chips show');
+    }
+  });
+
+  test('no two wires lie on one horizontal run unless they leave the same card, faded ones included (the conveyor rig, a task on each link)', () {
+    final m = GraphModel.build(seats, topo, [
+      item('qitem-1-aaaa', 'in-progress', lead, impl),
+      item('qitem-2-bbbb', 'pending', impl, review),
+      item('qitem-3-cccc', 'blocked', lead, review),
+      item('qitem-4-dddd', 'done', review, tests),
+      item('qitem-5-eeee', 'pending', tests, 'human@host'),
+    ]);
+    final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires);
+    final ws = m.wires.where((w) => g.wires[w.id] != null).toList();
+    for (var i = 0; i < ws.length; i++) {
+      for (var j = i + 1; j < ws.length; j++) {
+        if (ws[i].from == ws[j].from) continue; // wires from one card share their first lane
+        final a = g.wires[ws[i].id]!.points, b = g.wires[ws[j].id]!.points;
+        for (var x = 0; x < a.length - 1; x++) {
+          for (var y = 0; y < b.length - 1; y++) {
+            if (a[x].dy != a[x + 1].dy || b[y].dy != b[y + 1].dy || a[x].dy != b[y].dy) continue;
+            final lo = [a[x].dx < a[x + 1].dx ? a[x].dx : a[x + 1].dx, b[y].dx < b[y + 1].dx ? b[y].dx : b[y + 1].dx].reduce((p, q) => p > q ? p : q);
+            final hi = [a[x].dx > a[x + 1].dx ? a[x].dx : a[x + 1].dx, b[y].dx > b[y + 1].dx ? b[y].dx : b[y + 1].dx].reduce((p, q) => p < q ? p : q);
+            expect(hi - lo, lessThanOrEqualTo(0.5), reason: '${ws[i].id} and ${ws[j].id} share a run at y ${a[x].dy}');
+          }
+        }
+      }
     }
   });
 }

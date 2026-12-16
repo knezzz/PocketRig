@@ -3,10 +3,9 @@ import '../../models.dart';
 import 'graph_router.dart';
 import 'seat_graph.dart' show graphInput;
 
-/// What a wire of the rig graph says. In flight and blocked are tasks being worked; next hop is one not yet picked up; past hop one
-/// that has been done; needs you is a seat asking the person; spec is a link in the rig's spec (delegates to); observes is the
+/// What a wire of the rig graph says. In flight and blocked are tasks being worked; next hop is one not yet picked up;/// that has been done; needs you is a seat asking the person; spec is a link in the rig's spec (delegates to); observes is the
 /// spec's watching link.
-enum WireKind { flight, blocked, needsYou, next, past, spec, observes }
+enum WireKind { flight, blocked, needsYou, next, spec, observes }
 
 /// The card the person is on the other end of.
 const youId = 'you';
@@ -22,7 +21,7 @@ class GraphCardData {
 }
 
 class GraphWire {
-  GraphWire(this.id, this.from, this.to, this.kind, {this.item, this.more = 0});
+  GraphWire(this.id, this.from, this.to, this.kind, {this.item, this.more = 0, this.watch = false, this.reverse = false});
   final String id;
   final String from;
   final String to;
@@ -34,11 +33,15 @@ class GraphWire {
 
   bool get work => kind != WireKind.spec && kind != WireKind.observes;
 
-  /// Drawn without anyone pointing at a seat: what is happening now. The rest (the spec's links, the past hops, the observes
-  /// links) show only for the seat that is hovered or selected.
+  /// What is happening now (in flight, blocked, next hop, needs you); drawn over the rest, which is spec and observes.
   bool get live => kind == WireKind.flight || kind == WireKind.blocked || kind == WireKind.needsYou || kind == WireKind.next;
 
-  bool shownFor(String? focus) => live || (focus != null && (from == focus || to == focus));
+  /// A spec link that watches (can_observe), whatever task rides it: routed under the pods.
+  final bool watch;
+
+  /// The task on it goes from [to] to [from] (a task against the link's direction).
+  final bool reverse;
+
 }
 
 /// [pods] (in the spec's order) in the order work flows. The rule, from the spec's links only (so it never moves as tasks come and go):
@@ -100,12 +103,12 @@ class GraphModel {
   Map<String, GraphCardData> get byId => {for (final c in cards) c.id: c};
 
   List<RouterCard> get routerCards =>
-      [for (final c in cards) RouterCard(c.id, c.pod, height: c.id == youId ? 44 : RigGraphRouter.cardH)];
+      [for (final c in cards) RouterCard(c.id, c.pod, height: c.id == youId ? 44 : RigGraphRouter.cardH, width: c.id == youId ? 96 : null)];
 
   List<RouterWire> get routerWires =>
-      [for (final w in wires) RouterWire(w.id, w.from, w.to, below: w.kind == WireKind.observes, live: w.live)];
+      [for (final w in wires) RouterWire(w.id, w.from, w.to, below: w.watch || w.kind == WireKind.observes)];
 
-  /// Builds the graph from the rig's seats, its topology and its tasks ([queue]: open ones, and the recently done for the past hops).
+  /// Builds the graph from the rig's seats, its topology and its tasks ([queue]: its open ones; a closed task leaves no line).
   static GraphModel build(List<Seat> seats, RigTopology? topology, List<QueueItem> queue) {
     final input = graphInput(seats, topology);
     final seatOf = {for (final s in seats) s.nodeId ?? s.logicalId: s};
@@ -146,6 +149,22 @@ class GraphModel {
       }
     }
 
+    // Every link of the spec is a wire, always. A task between two seats that share a link rides that wire; one between seats with no
+    // link gets a line of its own, for as long as the task is open.
+    final links = <String, (String, String, bool)>{}; // a link's wire key -> (from, to, watches)
+    final linkOf = <String, String>{}; // a pair of seats (either way) -> the first link's key
+    for (final e in topology?.edges ?? const <TopoEdge>[]) {
+      if (!seatOf.containsKey(e.sourceId) || !seatOf.containsKey(e.targetId) || e.sourceId == e.targetId) continue;
+      final (from, to) = e.kind == 'spawned_by' ? (e.targetId, e.sourceId) : (e.sourceId, e.targetId);
+      final watch = e.kind == 'can_observe';
+      final key = '$from>$to:${watch ? WireKind.observes.name : WireKind.spec.name}';
+      links[key] = (from, to, watch);
+      linkOf.putIfAbsent('$from>$to', () => key);
+      linkOf.putIfAbsent('$to>$from', () => key);
+    }
+    const rank = [WireKind.blocked, WireKind.flight, WireKind.next];
+    final rides = <String, List<(WireKind, QueueItem, bool)>>{};
+
     final newest = [...queue]..sort((a, b) => (b.updated ?? DateTime(0)).compareTo(a.updated ?? DateTime(0)));
     var asksYou = false;
     for (final q in newest) {
@@ -162,10 +181,25 @@ class GraphModel {
         'in-progress' => WireKind.flight,
         'blocked' => WireKind.blocked,
         'pending' => WireKind.next,
-        'done' || 'handed-off' => WireKind.past,
         _ => null,
       };
-      if (kind != null) add(from, to, kind, q);
+      if (kind == null) continue; // a closed task leaves no line and no chip
+      final link = linkOf['$from>$to'];
+      if (link != null) {
+        (rides[link] ??= []).add((kind, q, links[link]!.$1 != from));
+      } else {
+        add(from, to, kind, q);
+      }
+    }
+    for (final MapEntry(key: key, value: (from, to, watch)) in links.entries) {
+      final on = rides[key];
+      if (on == null) {
+        wires[key] = GraphWire(key, from, to, watch ? WireKind.observes : WireKind.spec, watch: watch);
+        continue;
+      }
+      final kind = rank.firstWhere((k) => on.any((r) => r.$1 == k));
+      final same = on.where((r) => r.$1 == kind).toList();
+      wires[key] = GraphWire(key, from, to, kind, item: same.first.$2, more: same.length - 1, watch: watch, reverse: same.first.$3);
     }
     // A seat that waits on the person with no task naming it still gets its wire.
     for (final n in input) {
@@ -174,15 +208,6 @@ class GraphModel {
         asksYou = true;
         add(n.id, youId, WireKind.needsYou, null);
       }
-    }
-
-    // The spec's links, where no task already runs between the two.
-    final worked = {for (final w in wires.values) if (w.work) '${w.from}>${w.to}', for (final w in wires.values) if (w.work) '${w.to}>${w.from}'};
-    for (final e in topology?.edges ?? const <TopoEdge>[]) {
-      if (!seatOf.containsKey(e.sourceId) || !seatOf.containsKey(e.targetId) || e.sourceId == e.targetId) continue;
-      final (from, to) = e.kind == 'spawned_by' ? (e.targetId, e.sourceId) : (e.sourceId, e.targetId);
-      if (worked.contains('$from>$to')) continue;
-      add(from, to, e.kind == 'can_observe' ? WireKind.observes : WireKind.spec, null);
     }
 
     final pods = [...podNames, if (asksYou) youId];

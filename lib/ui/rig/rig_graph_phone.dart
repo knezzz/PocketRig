@@ -12,12 +12,16 @@ import 'rig_graph.dart';
 /// The rig's graph on a phone: a List (the default: the seats by pod, each with its wires) or the Graph (pan, pinch, a minimap, a
 /// double tap to fit; a tap selects a seat and a panel under it shows the seat, with Open agent and Hide wires).
 class RigGraphPhone extends StatefulWidget {
-  const RigGraphPhone({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore});
+  const RigGraphPhone({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true});
+
+  /// The tasks have been read ([RigGraph.settled]).
+  final bool settled;
   final List<Seat> seats;
   final RigTopology? topology;
   final List<QueueItem> queue;
   final void Function(Seat) onOpen;
   final void Function(Seat)? onMore;
+  final void Function(QueueItem)? onTask;
 
   @override
   State<RigGraphPhone> createState() => _RigGraphPhoneState();
@@ -29,12 +33,16 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
   bool _graph = false;
   String? _selected;
   bool _hide = false;
+  final _new = NewChips();
   final _tc = TransformationController();
   Size _view = Size.zero;
   Size _canvas = Size.zero;
   double _tp = 0; // the top of what is drawn, in canvas units ([_top])
   bool _fitted = false;
   bool _touched = false;
+
+  /// The graph has been panned or zoomed: the minimap shows from then on (before, it would only cover the first view's wires).
+  bool _panned = false;
   int? _openedOn;
 
   /// Null until it is known whether the hint was ever shown; it shows once ever.
@@ -104,13 +112,14 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
   @override
   Widget build(BuildContext context) {
     final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
+    final fresh = _new.take(model, widget.settled);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Switch(graph: _graph, onChanged: (g) => setState(() {
         _graph = g;
         if (!g) _hintOpen = false;
       })),
       const SizedBox(height: 16),
-      if (_graph) _graphView(model) else _list(model),
+      if (_graph) _graphView(model, fresh) else _list(model),
     ]);
   }
 
@@ -146,7 +155,7 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
     ]);
   }
 
-  Widget _graphView(GraphModel model) {
+  Widget _graphView(GraphModel model, Set<String> fresh) {
     final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires);
     _canvas = routed.size;
     _tp = _top(routed, model);
@@ -175,7 +184,10 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
                 onDoubleTap: () => setState(_fit),
                 child: InteractiveViewer(
                   transformationController: _tc,
-                  onInteractionStart: (_) => _touched = true,
+                  onInteractionStart: (_) {
+                    _touched = true;
+                    if (!_panned) setState(() => _panned = true);
+                  },
                   constrained: false,
                   minScale: 0.2,
                   maxScale: 2.5,
@@ -186,15 +198,17 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
                     focus: _selected,
                     selected: _selected,
                     hideWires: _hide,
+                    fresh: fresh,
                     onTap: (c) => setState(() {
                       _touched = true;
                       _selected = c.id;
                     }),
                     onLongPress: widget.onMore == null ? null : (c) => widget.onMore!(c.seat!),
+                    onTask: widget.onTask,
                   ),
                 ),
               ),
-              Positioned(right: 8, bottom: 8, child: GraphMinimap(routed: routed, controller: _tc, view: _view)),
+              if (_panned) Positioned(right: 8, top: 8, child: GraphMinimap(routed: routed, controller: _tc, view: _view)),
             ]),
           );
         }),
@@ -273,7 +287,6 @@ class GraphWireRow extends StatelessWidget {
         WireKind.blocked => 'blocked',
         WireKind.needsYou => 'needs you',
         WireKind.next => 'next hop',
-        WireKind.past => 'past hop',
         WireKind.spec => 'delegates to',
         WireKind.observes => 'watches',
       };

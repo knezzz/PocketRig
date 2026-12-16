@@ -19,7 +19,7 @@ class GridRouter {
 
   static const _dx = [1, 0, -1, 0]; // right, down, left, up
   static const _dy = [0, 1, 0, -1];
-  static const _step = 10, _bend = 30, _cross = 50, _beside = 12, _onFrame = 20, _inPod = 12, _merge = 2, _above = 6;
+  static const _step = 10, _bend = 30, _cross = 50, _beside = 12, _onFrame = 120, _inPod = 12, _merge = 2, _above = 6;
 
   /// Shared wires (observes) keep to the margin under the pods: a cell above this y costs them extra.
   double sharedMinY = 0;

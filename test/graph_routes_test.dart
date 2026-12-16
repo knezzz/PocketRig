@@ -76,6 +76,20 @@ void main() {
         final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
         final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
         expectClean(g, where: 'at $w');
+        // No wire runs up or down along a pod's side nearer than 10 px.
+        for (final x in g.wires.values) {
+          for (var i = 0; i < x.points.length - 1; i++) {
+            final p = x.points[i], q = x.points[i + 1];
+            if (p.dx != q.dx) continue;
+            for (final pod in g.pods) {
+              final along = Rect.fromPoints(p, q).intersect(Rect.fromLTRB(0, pod.top, 1e6, pod.bottom));
+              if (along.height < 12) continue;
+              for (final side in [pod.left, pod.right]) {
+                expect((p.dx - side).abs(), greaterThanOrEqualTo(10), reason: '${x.id} runs along a pod side at $w');
+              }
+            }
+          }
+        }
       });
     }
   }

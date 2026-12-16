@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../data/blast_radius.dart';
+import '../data/needs_you.dart' show PermissionAsk;
+import '../models.dart' show Host;
+import 'theme.dart';
+
+/// A collapsed "Blast radius" row under a risky Bash command on a permission request (Chat and Needs you only): what the
+/// command would touch, measured on the agent's host when it is opened. A report only; Allow and Deny never wait on it.
+/// Nothing for a command that isn't risky, or isn't Bash.
+class BlastRadius extends StatefulWidget {
+  const BlastRadius({super.key, required this.host, required this.ask, required this.cwd, this.since});
+  final Host host;
+  final PermissionAsk ask;
+
+  /// The agent's working folder on [host].
+  final String? cwd;
+
+  /// When the request began: two asks for the same command are two requests.
+  final String? since;
+
+  @visibleForTesting
+  static void forget() => _measured.clear();
+
+  static final _measured = <String, Future<List<BlastLines>?>>{};
+
+  @override
+  State<BlastRadius> createState() => _BlastRadiusState();
+}
+
+class _BlastRadiusState extends State<BlastRadius> {
+  Future<List<BlastLines>?>? _lines;
+
+  BlastPlan? get _plan => !widget.ask.isPermission || widget.ask.tool != 'Bash'
+      ? null
+      : widget.ask.partial
+          ? const BlastPlan.cant('Only the start of the command is known here.')
+          : blastPlan(widget.ask.detail, cwd: widget.cwd);
+
+  bool _open = false;
+
+  void _toggle(BlastPlan plan) {
+    setState(() => _open = !_open);
+    if (!_open || plan.cant != null || _lines != null) return;
+    // Once per request: closing and opening again, or the list rebuilding, doesn't measure again.
+    final key = '${widget.host.id}|${widget.cwd}|${widget.since}|${widget.ask.detail}';
+    final f = BlastRadius._measured[key] ??= measureBlast(widget.host, plan).then<List<BlastLines>?>((l) => l).catchError((_) => null);
+    setState(() {
+      _lines = f;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = _plan;
+    if (plan == null) return const SizedBox.shrink();
+    final k = Tokens.of(context);
+    final small = TextStyle(fontSize: kSmall, color: k.muted);
+    Widget body;
+    if (plan.cant != null) {
+      body = Text('Can\'t measure: ${plan.cant}', style: small);
+    } else {
+      body = FutureBuilder<List<BlastLines>?>(
+        future: _lines,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return Text('Measuring…', style: small);
+          final lines = snap.data;
+          if (lines == null) return Text('Can\'t measure: the computer didn\'t answer in time.', style: small);
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final l in lines) ...[
+              if (lines.length > 1) Text(l.title, style: small),
+              Text(l.summary, style: TextStyle(fontSize: kText)),
+              for (final f in l.files) Text(f, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.muted)),
+              if (l.more > 0) Text('+ ${l.more} more', style: small),
+              const SizedBox(height: 4),
+            ],
+          ]);
+        },
+      );
+    }
+    final open = _open;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+        button: true,
+        expanded: open,
+        label: 'Blast radius',
+        onTap: () => _toggle(plan),
+        excludeSemantics: true,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _toggle(plan),
+            child: SizedBox(
+              height: 44,
+              child: Row(children: [
+                Expanded(child: Text('Blast radius', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: k.muted),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200), child: SingleChildScrollView(child: body)),
+    ]);
+  }
+}

@@ -5,6 +5,7 @@ import '../../data/needs_you.dart' show askSig;
 import '../../models.dart';
 import '../../terminal/transport.dart';
 import '../answer_bar.dart';
+import '../blast_radius.dart';
 import '../common.dart';
 import '../permission_card.dart';
 import '../theme.dart';
@@ -104,6 +105,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
             if (widget.pending?.why case final why?)
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.muted))),
             PermissionCode(command),
+            BlastRadius(host: widget.host, ask: ask, cwd: loose?.cwd ?? s.cwd, since: widget.age?.toIso8601String()),
           ] else
             // Reading text stops at about 80 characters a line; the card itself takes the width.
             Align(

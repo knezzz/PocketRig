@@ -154,6 +154,22 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('Needs you: a risky command carries a collapsed Blast radius row, a safe one none', (tester) async {
+    final store = await installFakes();
+    Widget card(String command) {
+      final a = LooseAgent(id: 'x', tmuxSession: 'x', waiting: true, waitingKind: 'permission', tool: 'Bash', detail: command, cwd: '/w/app', since: DateTime(2026, 12, 8));
+      return MaterialApp(home: phone(store, Scaffold(body: NeedsYouCard(host: homelab, seat: a.toSeat(), loose: a, where: 'homelab', age: DateTime(2026, 12, 8)))));
+    }
+
+    await tester.pumpWidget(card('rm -rf build'));
+    expect(find.text('Blast radius'), findsOneWidget);
+    expect(find.text('Measuring…'), findsNothing, reason: 'collapsed');
+    expect(find.text('Allow once'), findsOneWidget, reason: 'the answers are there at once');
+    await tester.pumpWidget(card('ls'));
+    expect(find.text('Blast radius'), findsNothing);
+    await _end(tester);
+  });
+
   testWidgets('an answer that may have arrived offers no second send', (tester) async {
     await pumpKeys(tester, 'POCKETRIG_READY\n');
     expect(find.text('May have arrived: open the agent to check.'), findsOneWidget);

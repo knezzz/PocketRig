@@ -6,6 +6,20 @@ import 'package:pocket_rig/ui/permission_card.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
+  testWidgets('the dock shows the blast row it is given under the command; the card without one (seat sheet) shows none', (tester) async {
+    final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(
+        body: Column(children: [
+          PermissionDock(who: 'lead', ask: ask, question: ask.question('lead'), desktop: false, onAllow: () {}, onDeny: () {}, blast: const Text('BLAST')),
+          PermissionCard(who: 'lead', ask: ask, answer: const SizedBox()),
+        ]),
+      ),
+    ));
+    expect(find.text('BLAST'), findsOneWidget);
+  });
+
   testWidgets('a permission request: a band that says who wants what, the command in the dark block, one filled button; ⌘↵ allows and esc denies',
       (tester) async {
     final semantics = tester.ensureSemantics();

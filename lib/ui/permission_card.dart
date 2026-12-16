@@ -148,6 +148,7 @@ class PermissionCard extends StatelessWidget {
     this.where,
     this.age,
     this.compact = false,
+    this.blast,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
   });
@@ -160,6 +161,9 @@ class PermissionCard extends StatelessWidget {
   final String? where;
   final String? age;
   final bool compact;
+
+  /// The "Blast radius" row under the command (Chat's dock; not the seat sheet).
+  final Widget? blast;
   final EdgeInsets margin;
 
   /// What a screen reader says for the card; defaults to the header's line.
@@ -182,6 +186,7 @@ class PermissionCard extends StatelessWidget {
             child: Text(note!, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
         PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
+        if (blast != null) blast!,
         const SizedBox(height: 12),
         answer,
       ]),

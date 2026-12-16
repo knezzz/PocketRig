@@ -40,6 +40,7 @@ import 'chat/jobs_view.dart';
 import 'chat/media_view.dart';
 import 'chat/selection_join.dart';
 import 'chat/message_views.dart';
+import 'blast_radius.dart';
 import 'chat/permission_dock.dart';
 import 'chat/question_card.dart';
 import 'common.dart';
@@ -962,12 +963,14 @@ class _ChatPageState extends State<ChatPage> {
     final c = call;
     final ask = _permissionAsk(c);
     final note = c?.name == 'Bash' ? c!.input['description'] : null;
+    final host = AppScope.of(context).active;
     return PermissionDock(
       key: ValueKey('perm${c?.id}'),
       who: _seat.logicalId,
       ask: ask,
       question: ask.question(_seat.logicalId),
       note: note is String ? note : null,
+      blast: host == null ? null : BlastRadius(host: host, ask: ask, cwd: _seat.cwd, since: _seat.waitingSince?.toIso8601String()),
       where: _askWhere(),
       age: _askAge(),
       onRetry: _retryAnswer,

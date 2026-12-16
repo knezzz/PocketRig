@@ -32,7 +32,12 @@ class PermissionDock extends StatelessWidget {
     this.onDenyWithNote,
     this.onAllowAuto,
     this.desktop,
+    this.blast,
   });
+
+  /// The "Blast radius" row for a risky command, under the command.
+  final Widget? blast;
+
   /// The seat's name, for the band: "lead wants to run".
   final String who;
   final PermissionAsk ask;
@@ -75,6 +80,7 @@ class PermissionDock extends StatelessWidget {
       who: who,
       ask: ask,
       note: note,
+      blast: blast,
       semanticsLabel: 'Permission request: $question',
       margin: const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 4),
       where: where,

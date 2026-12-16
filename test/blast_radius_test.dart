@@ -358,6 +358,25 @@ void main() {
       expect(t.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
+    test('a capped listing says so: the folder it stopped in has a count that is a floor, and more is not listed', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh('mkdir -p cap/z && cd cap/z && seq 1 10100 | xargs touch');
+      final l = (await measure('rm -rf cap')).single;
+      expect(l.capped, isTrue);
+      expect(l.more, greaterThan(0), reason: 'the stopped line shows');
+      final z = l.entries.singleWhere((e) => e.path == 'cap/z');
+      expect(z.partial, isTrue, reason: 'where the listing stopped');
+      expect(z.inside, lessThan(10100));
+      expect((await measure('rm -rf build')).single.entries.every((e) => !e.partial), isTrue, reason: 'listed whole: exact');
+    });
+
+    test('the host cuts a listing line at 1024 characters, so a tree of long names cannot flood the phone', () async {
+      final r = await Process.run('sh', ['-c', "{ head -c 3000 /dev/zero | tr '\\0' x; echo; echo short; } $blastCap"]);
+      final lines = r.stdout.toString().trim().split('\n');
+      expect(lines.first.length, 1025, reason: '= and 1024 characters');
+      expect(lines, containsAll(['=short', '#count 2']));
+    });
+
     test('git push --force shows the remote commits HEAD lacks, from the last fetch', () async {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       // origin has two commits this checkout lacks.
@@ -422,6 +441,20 @@ void main() {
       expect(find.textContaining('build/file-9', findRichText: true), findsWidgets);
       await mouse.moveTo(const Offset(5, 5));
       await t.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    testWidgets('a capped listing: + N+ more, the folder it stopped in counted as a floor, and the stopped line in the popover', (t) async {
+      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 10000\n#kb 12\n=big\n${[for (var i = 1; i <= 6; i++) '=big/c$i\n=big/c$i/a\n=big/c$i/b'].join('\n')}\n#capped\n');
+      await show(t, PermissionAsk(tool: 'Bash', detail: 'rm -rf big'));
+      await t.tap(find.text('Blast radius'));
+      await t.pumpAndSettle();
+      expect(find.text('+ 2+ more'), findsOneWidget, reason: '6 folders, 5 shown, and more not listed');
+      await t.tap(find.text('+ 2+ more'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('big/c6/  2+ files', findRichText: true), findsOneWidget, reason: 'where it stopped: at least');
+      expect(find.textContaining('did not list', findRichText: true), findsOneWidget);
+      expect(find.textContaining('big/c1/  2 files', findRichText: true), findsOneWidget, reason: 'listed whole: exact');
+      await t.pumpAndSettle(const Duration(seconds: 15));
     });
 
     testWidgets('a command it can\'t parse says so, runs nothing, and a failure is one line', (t) async {

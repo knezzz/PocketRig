@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../models.dart' show Host;
 import '../ssh/ssh_exec.dart';
 import 'projects.dart' show shQuote, shellDir;
@@ -36,14 +38,17 @@ class BlastPlan {
 
 /// One line of the list: a file or a git line, or a folder with the [inside] entries that go with it (`build/  1,204 files`).
 class BlastEntry {
-  const BlastEntry(this.path, [this.inside = 0]);
+  const BlastEntry(this.path, [this.inside = 0, this.partial = false]);
   final String path;
   final int inside;
+
+  /// The listing stopped inside this folder (the cap), so [inside] is at least that.
+  final bool partial;
 }
 
 /// What one measured step shows.
 class BlastLines {
-  const BlastLines(this.title, this.summary, this.entries, this.more);
+  const BlastLines(this.title, this.summary, this.entries, this.more, {this.capped = false});
   final String title;
   final String summary;
 
@@ -52,6 +57,9 @@ class BlastLines {
 
   /// Listing entries the host did not send (it stops at 10000).
   final int more;
+
+  /// The host stopped at its cap: [more] is a floor, and the last folder's count is too.
+  final bool capped;
 
   /// The paths of [entries].
   List<String> get files => [for (final e in entries) e.path];
@@ -64,7 +72,7 @@ const blastRows = 5;
 //
 // Output framing: every listing line is printed with a leading `=`, and the only other lines are our own `#...` markers, so
 // no file name (a name with a newline is turned into `?`) can pass for a marker. Counts and listings stop at 10001 entries
-// (`#capped`), so a huge tree ends the traversal instead of running on.
+// (`#capped`), so a huge tree ends the traversal instead of running on; a line is cut at 1024 characters.
 
 /// $1 = how many folder steps follow, then that many (L or P, path) pairs: the agent's folder, then each `cd` of the command
 /// (L: as the shell's cd) and each `git -C` (P: as git's chdir). The kernel resolves `..` and symlinks on the host exactly
@@ -86,7 +94,11 @@ $G rev-parse --git-dir >/dev/null 2>&1 || { echo '#norepo'; exit; }
 { $G config --local --includes --get-regexp '^filter\.' || $G config --worktree --includes --get-regexp '^filter\.'; } >/dev/null 2>&1 && { echo '#unsafe'; exit; }
 ''';
 
-const _cap = r'''| head -n 10001 | awk 'NR<=10000{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
+const _cap = r'''| head -n 10001 | awk 'NR<=10000{print "=" substr($0,1,1024)} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
+
+/// The listing cap as a shell fragment, for its test.
+@visibleForTesting
+const blastCap = _cap;
 
 String _script(String raw) => '$_chain${raw.replaceAll('@PRE@', _gitPrelude)}'.replaceAll('@CAP@', _cap);
 
@@ -482,12 +494,15 @@ BlastLines _read(BlastStep s, String out) {
           if (text != null && text.isNotEmpty) text else '$count${capped ? '+' : ''} ${s.noun}',
           if (kb >= 0) _size(kb),
         ].join(' · ');
-  return BlastLines(s.title, summary, s.group ? _byFolder(files) : [for (final f in files) BlastEntry(f)], count > files.length ? count - files.length : 0);
+  // Capped: the host listed 10000 and stopped, so more exists that was not listed.
+  return BlastLines(s.title, summary, s.group ? _byFolder(files, capped: capped) : [for (final f in files) BlastEntry(f)],
+      capped ? 1 : (count > files.length ? count - files.length : 0),
+      capped: capped);
 }
 
 /// [paths] (what `find` printed, in tree order) as entries: one tree, its children (a folder with its count of entries inside, a
 /// file by itself); several trees (a glob), the trees themselves. The most entries first, then by name.
-List<BlastEntry> _byFolder(List<String> paths) {
+List<BlastEntry> _byFolder(List<String> paths, {bool capped = false}) {
   if (paths.isEmpty) return const [];
   String under(String r) => r.endsWith('/') ? r : '$r/';
   // The trees: a path no earlier one is the folder of.
@@ -498,6 +513,7 @@ List<BlastEntry> _byFolder(List<String> paths) {
   final isRoot = roots.toSet();
   final inside = <String, int>{};
   final names = <String>[];
+  String? last; // the entry the last path belongs to: where a capped listing stopped
   if (roots.length == 1) {
     final r = under(roots.single);
     for (final p in paths) {
@@ -507,6 +523,7 @@ List<BlastEntry> _byFolder(List<String> paths) {
       final child = '$r${slash < 0 ? rel : rel.substring(0, slash)}';
       if (!inside.containsKey(child)) names.add(child);
       inside[child] = (inside[child] ?? 0) + (slash < 0 ? 0 : 1);
+      last = child;
     }
     if (names.isEmpty) return [BlastEntry(roots.single)]; // a file, or an empty folder
   } else {
@@ -520,8 +537,9 @@ List<BlastEntry> _byFolder(List<String> paths) {
         inside[root] = (inside[root] ?? 0) + 1;
       }
     }
+    last = root;
   }
-  final e = [for (final n in names) BlastEntry(n, inside[n] ?? 0)];
+  final e = [for (final n in names) BlastEntry(n, inside[n] ?? 0, capped && n == last && (inside[n] ?? 0) > 0)];
   e.sort((a, b) => b.inside != a.inside ? b.inside.compareTo(a.inside) : a.path.compareTo(b.path));
   return e;
 }

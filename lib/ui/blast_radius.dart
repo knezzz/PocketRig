@@ -127,7 +127,9 @@ class _BlastRadiusState extends State<BlastRadius> {
 /// "1,204" for a count.
 String _n(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
-String _entryText(BlastEntry e) => e.inside > 0 ? '${e.path.endsWith('/') ? e.path : '${e.path}/'}  ${_n(e.inside)} files' : e.path;
+String _count(BlastEntry e) => '${_n(e.inside)}${e.partial ? '+' : ''} files';
+
+String _entryText(BlastEntry e) => e.inside > 0 ? '${e.path.endsWith('/') ? e.path : '${e.path}/'}  ${_count(e)}' : e.path;
 
 /// One path in the open list; a folder says how many files go with it, at the right.
 class _EntryRow extends StatelessWidget {
@@ -141,7 +143,7 @@ class _EntryRow extends StatelessWidget {
     if (e.inside == 0) return Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return Row(children: [
       Expanded(child: Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
-      Text('  ${_n(e.inside)} files', style: style),
+      Text('  ${_count(e)}', style: style),
     ]);
   }
 }
@@ -167,7 +169,7 @@ class _MoreState extends State<_More> {
     final text = [
       for (final e in all.take(_shown)) _entryText(e),
       if (all.length > _shown) '… and ${all.length - _shown} more',
-      if (widget.lines.more > 0) '… and more the computer did not list (it stops at 10,000)',
+      if (widget.lines.capped) '… and more the computer did not list (it stops at 10,000)',
     ].join('\n');
     return Semantics(
       button: true,
@@ -185,7 +187,7 @@ class _MoreState extends State<_More> {
         textStyle: mono(context, size: kCode, color: Colors.white),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text('+ ${widget.count} more', style: TextStyle(fontSize: kSmall, color: k.muted)),
+          child: Text('+ ${widget.count}${widget.lines.capped ? '+' : ''} more', style: TextStyle(fontSize: kSmall, color: k.muted)),
         ),
       ),
     );

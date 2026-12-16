@@ -405,6 +405,13 @@ void main() {
       'log behind': await leadAfterRefresh(tester, [_log([earlier])], screen: screen, reason: 'dialog owns input'),
       'no log': await leadAfterRefresh(tester, const [], screen: screen, reason: 'dialog owns input'),
       'no dialog': await leadAfterRefresh(tester, [_log([bash])], screen: '@@scroll\tlead@conveyor\n\n@@screen\tlead@conveyor\n', reason: 'dialog owns input'),
+      // One message calls [ExitPlanMode, Bash]: the plan dialog may be up, drawn like the Bash one, and Allow would answer the plan.
+      'plan and bash open': await leadAfterRefresh(
+          tester, [_log([{'type': 'tool_use', 'id': 'tp', 'name': 'ExitPlanMode', 'input': {'plan': 'x'}}, bash])],
+          screen: screenOf(['npm run test:integration', 'Run the suite']), reason: 'dialog owns input'),
+      'question and bash open': await leadAfterRefresh(
+          tester, [_log([{'type': 'tool_use', 'id': 'tq', 'name': 'AskUserQuestion', 'input': {'questions': []}}, bash])],
+          screen: screenOf(['npm run test:integration', 'Run the suite']), reason: 'dialog owns input'),
       'selection': await leadAfterRefresh(tester, [_log([bash])],
           screen: '@@scroll\tlead@conveyor\nWhich option?\n\n❯ 1. Red\n  2. Blue\n@@screen\tlead@conveyor\n❯ 1. Red\n  2. Blue', reason: 'dialog owns input'),
     };

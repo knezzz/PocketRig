@@ -519,10 +519,13 @@ class HostFeed extends ChangeNotifier {
           // what the agent printed (a heredoc line that reads like a header), so it is never shown by itself. Until the log
           // catches up the row says to open the terminal.
           PermissionAsk? log;
+          var lines = const <String>[];
           try {
-            log = PermissionAsk.fromLog(await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const []);
+            lines = await chatCache?.lastLines(host.id, chatKey(s), 80) ?? const [];
+            log = PermissionAsk.fromLog(lines);
           } catch (_) {}
-          if (log != null && a.matchesLog(log)) {
+          // 'dialog owns input' names no tool: with another call open in the log the dialog may be that one's (a plan, a question).
+          if (log != null && a.matchesLog(log) && (s.needsInputReason != 'dialog owns input' || PermissionAsk.unfinishedCalls(lines) == 1)) {
             asks[s.sessionName!] = (PermissionAsk(tool: log.tool, detail: log.detail, permission: true, always: a.always), s.waitingSince);
           }
         }

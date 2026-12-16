@@ -182,6 +182,11 @@ class PermissionAsk {
     return d == null ? null : PermissionAsk(tool: c!.name, detail: d, permission: true, why: why);
   }
 
+  /// How many calls in a log have no result yet. A dialog that says nothing of its tool (the daemon's 'dialog owns input') is a
+  /// permission for the log's one open call only when it is the only one: with another open (an ExitPlanMode or AskUserQuestion
+  /// whose dialog is up) the dialog may be that one, and Allow would answer it.
+  static int unfinishedCalls(List<String> lines) => (ChatTranscript()..addAll(lines)).items.whereType<ToolCall>().where((c) => !c.done).length;
+
   /// What a terminal's permission dialog asks, from its visible [screen]. Claude's dialog has a header (`Bash command`,
   /// `Edit file`), then the request, then the question (`Do you want to proceed?`) and numbered choices; another agent's
   /// has the request above its question. A command is kept whole (every line down to the question, its description line

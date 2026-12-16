@@ -196,7 +196,8 @@ class PermissionAsk {
   /// included, so nothing is cut), a file tool gives the line under its header. [always] is what option 2 says it covers.
   /// Null when no dialog shows or nothing is above it.
   static PermissionAsk? fromScreen(String screen) {
-    final lines = [for (final l in screen.split('\n')) l.replaceAll(RegExp(r'[│╭╮╰╯─┌┐└┘├┤]'), '').trim()];
+    final raw = screen.split('\n');
+    final lines = [for (final l in raw) l.replaceAll(RegExp(r'[│╭╮╰╯─┌┐└┘├┤]'), '').trim()];
     final option = RegExp(r'^(?:[❯›>]\s*)?\d\.\s+\S');
     // The lowest "1." is the live dialog: a scrollback read also holds earlier ones.
     final choice = lines.lastIndexWhere((l) => RegExp(r'^(?:[❯›>]\s*)?1\.\s+\S').hasMatch(l));
@@ -243,13 +244,14 @@ class PermissionAsk {
     if (h > 0 && lines[h - 1].isNotEmpty && (stopped || end > 80)) return null;
     if (h < 0) return null;
     var body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
+    // The dashed rules are Claude's own: bare lines, as dialogShows counts them (a boxed '│ ╌╌╌' line is the command's).
+    final rules = [for (var i = h + 1; i < end; i++) if (RegExp(r'^[ \t]*╌{10,}[ \t]*$').hasMatch(raw[i])) i];
     // A call an `ask` rule stopped is drawn between two dashed rules, with the rule's own words under it:
     //   Bash command / Run shell command / ╌╌╌ / the command / ╌╌╌ / Rule Bash(git *) … says to ask. / /permissions to update rules
-    final dashes = [for (var i = 0; i < body.length; i++) if (RegExp(r'^╌+$').hasMatch(body[i])) i];
     // Exactly two: a command with a dashed line of its own makes more, and its middle could read as another, shorter call.
-    if (dashes.isNotEmpty) {
-      if (dashes.length != 2) return null;
-      body = body.sublist(dashes[0] + 1, dashes[1]);
+    if (rules.isNotEmpty) {
+      if (rules.length != 2) return null;
+      body = [for (var i = rules[0] + 1; i < rules[1]; i++) if (lines[i].isNotEmpty) lines[i]];
     }
     if (body.isEmpty) return null;
     final tool = switch (lines[h].split(' ').first) {

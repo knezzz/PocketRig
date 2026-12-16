@@ -172,6 +172,17 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('a seat the daemon says only "dialog owns input" for: the title says it waits, the card says nothing more, no internal reason', (tester) async {
+    final store = await installFakes();
+    final seat = Seat(rigId: 'r', logicalId: 'lead', sessionName: 'lead@r', needsInput: true, needsInputReason: 'dialog owns input');
+    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: NeedsYouCard(host: homelab, seat: seat, where: 'homelab', age: DateTime(2026, 12, 8))))));
+    expect(find.textContaining('is waiting for you'), findsOneWidget);
+    expect(find.textContaining('dialog owns input'), findsNothing);
+    expect(find.textContaining('Waiting for your input'), findsNothing);
+    expect(find.text('Allow once'), findsNothing, reason: 'no Allow keys for a dialog nobody has read');
+    await _end(tester);
+  });
+
   testWidgets('Needs you measures in the folder the log last saw; a seat with none known gets no launch folder', (tester) async {
     final store = await installFakes();
     Widget card({PendingAsk? pending}) {

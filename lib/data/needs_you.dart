@@ -121,6 +121,9 @@ class PermissionAsk {
   final bool partial;
   static const more = ' … (more in its terminal)';
 
+  /// The detail of a seat that waits with nothing more to say: the card's title already says "is waiting for you".
+  static const waiting = 'Waiting for your input';
+
   /// The detail without the [more] note.
   String get rawDetail => partial && detail.endsWith(more) ? detail.substring(0, detail.length - more.length) : detail;
 
@@ -146,7 +149,7 @@ class PermissionAsk {
       case 'dialog owns input':
         final d = seat.askDetail;
         if (d != null && d.isNotEmpty) return PermissionAsk(tool: seat.askTool, detail: d, permission: true, always: seat.askAlways);
-        return PermissionAsk(detail: 'Waiting for your input');
+        return PermissionAsk(detail: PermissionAsk.waiting);
       case 'permission_prompt':
         // The feed read what it waits on from the log or the terminal; without either, say so shortly.
         final d = seat.askDetail;
@@ -155,7 +158,7 @@ class PermissionAsk {
       case 'selection_prompt':
         return PermissionAsk(detail: 'Asked you to pick an option');
       case 'idle_prompt':
-        return PermissionAsk(detail: 'Waiting for your input');
+        return PermissionAsk(detail: PermissionAsk.waiting);
     }
     final m = _toolCall.firstMatch(r) ?? _toolLine.firstMatch(r);
     if (m != null && m.group(2)!.trim().isNotEmpty) {

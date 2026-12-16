@@ -106,7 +106,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(why, style: TextStyle(fontSize: kSmall, color: k.muted))),
             PermissionCode(command),
             BlastRadius(host: widget.host, ask: ask, cwd: widget.pending?.cwd ?? loose?.cwd, since: widget.age?.toIso8601String()),
-          ] else
+          ] else if (ask.detail != PermissionAsk.waiting)
             // Reading text stops at about 80 characters a line; the card itself takes the width.
             Align(
               alignment: Alignment.centerLeft,

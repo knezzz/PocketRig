@@ -33,10 +33,14 @@ class PermissionDock extends StatelessWidget {
     this.onAllowAuto,
     this.desktop,
     this.blast,
+    this.short = false,
   });
 
   /// The "Blast radius" row for a risky command, under the command.
   final Widget? blast;
+
+  /// A short pane: no key hint row, and "Deny & tell it instead…" on the buttons' row, so the command and the answers fit together.
+  final bool short;
 
   /// The seat's name, for the band: "lead wants to run".
   final String who;
@@ -63,14 +67,15 @@ class PermissionDock extends StatelessWidget {
   /// Keyboard shortcuts and their hint; defaults to [isDesktop].
   final bool? desktop;
 
-  /// Below this much room the card can't hold its header, the command, the Blast radius label and the answers: the body scrolls
-  /// from the answers.
-  static const _roomForCard = 360.0;
+  /// The height the pinned parts need (measured: header, the command, the Blast radius label with its list closed, the answers, the
+  /// card's margins), plus up to two lines of note: below it the card can't hold them and the body scrolls from the answers.
+  double _roomForCard(double width) =>
+      (short ? (width > ButtonRow.wide ? 240 : 260) : 300) + (note != null && note!.isNotEmpty ? 40 : 0);
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxHeight));
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxHeight, box.maxWidth));
 
-  Widget _build(BuildContext context, double room) {
+  Widget _build(BuildContext context, double room, double width) {
     final k = Tokens.of(context);
     final keys = desktop ?? isDesktop;
     final bar = AnswerBar(
@@ -79,6 +84,7 @@ class PermissionDock extends StatelessWidget {
       onAlways: onAlways,
       alwaysScope: ask.alwaysScope,
       onDenyWithNote: onDenyWithNote,
+      short: short,
       onAllowAuto: onAllowAuto,
       askKey: (ask.tool, ask.detail, question),
     );
@@ -88,8 +94,8 @@ class PermissionDock extends StatelessWidget {
       note: note,
       blast: blast,
       // Under a height limit (the chat's): the header stays; with room only the Blast radius list scrolls, else all scrolls from the answers.
-      bounded: room.isFinite && room >= _roomForCard,
-      scrolls: room.isFinite && room < _roomForCard,
+      bounded: room.isFinite && room >= _roomForCard(width),
+      scrolls: room.isFinite && room < _roomForCard(width),
       semanticsLabel: 'Permission request: $question',
       margin: const EdgeInsets.fromLTRB(chatGutter, 8, chatGutter, 12),
       where: where,
@@ -97,7 +103,7 @@ class PermissionDock extends StatelessWidget {
       answer: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         bar,
         if (onRetry != null) NotSent(onRetry: onRetry),
-        if (keys)
+        if (keys && !short)
           Builder(
             // Hidden, not removed: the card keeps its height as focus moves.
             builder: (context) => Visibility(

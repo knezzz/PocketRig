@@ -24,6 +24,7 @@ class AnswerBar extends StatelessWidget {
     this.onOpen,
     this.busy = false,
     this.compact = false,
+    this.short = false,
     this.askKey,
   });
 
@@ -44,6 +45,10 @@ class AnswerBar extends StatelessWidget {
 
   /// Smaller buttons for list rows (Deny · Allow only).
   final bool compact;
+
+  /// Little room for the bar (the Chat dock on a short pane): "Deny & tell it instead…" sits on the buttons' row where it fits,
+  /// and the gap above the links is small. The buttons keep their size.
+  final bool short;
 
   /// Names the ask this bar answers (its tool, command and when it began waiting): the ⋯ menu closes when it changes, and a
   /// row picked for another ask does nothing, so 'Allow & switch to auto' can never answer a different ask than it was opened for.
@@ -87,9 +92,11 @@ class AnswerBar extends StatelessWidget {
       final scoped = onAlways != null && alwaysScope != null;
       final menu = more.isEmpty ? null : _MoreMenu(rows: more, askKey: askKey, side: side);
       final open = onOpen == null ? null : LinkButton('Open agent', onPressed: onOpen);
+      final tell = onDenyWithNote == null ? null : LinkButton('Deny & tell it instead…', onPressed: busy ? null : onDenyWithNote);
+      final onRow = short && wide && tell != null;
       final under = [
         if (!wide && scoped) Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: kSmall, color: k.muted)),
-        if (onDenyWithNote != null) LinkButton('Deny & tell it instead…', onPressed: busy ? null : onDenyWithNote),
+        if (tell != null && !onRow) tell,
         if (!wide && open != null) open,
       ];
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -101,6 +108,7 @@ class AnswerBar extends StatelessWidget {
                 if (onAlways != null) outlined(scoped ? 'Always allow “$alwaysScope”' : 'Always', onAlways),
                 allow(16),
                 if (menu != null) menu,
+                if (onRow) tell,
               ]),
             ),
             if (open != null) ...[const SizedBox(width: 12), open],
@@ -113,7 +121,7 @@ class AnswerBar extends StatelessWidget {
           ]),
         if (under.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: short ? 4 : 12),
             child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: under),
           ),
       ]);

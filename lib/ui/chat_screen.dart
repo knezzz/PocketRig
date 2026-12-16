@@ -867,8 +867,9 @@ class _ChatPageState extends State<ChatPage> {
               Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
               if (permission && !canRestartInTmux(_seat))
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
-                  child: _permissionDock(_permissionCall(), modeLabel),
+                  // A short pane gives the dock nearly all of it (the transcript keeps 24 px): the command and the answers fit together.
+                  constraints: BoxConstraints(maxHeight: box.maxHeight < 600 ? box.maxHeight - 24 : box.maxHeight * 0.75),
+                  child: _permissionDock(_permissionCall(), modeLabel, short: box.maxHeight < 600),
                 ),
             ]),
           ),
@@ -959,7 +960,7 @@ class _ChatPageState extends State<ChatPage> {
     return c == null ? ShownPrompt.ofAsk(PermissionAsk.from(_seat)) : ShownPrompt.ofCall(c);
   }
 
-  Widget _permissionDock(ToolCall? call, String? modeLabel) {
+  Widget _permissionDock(ToolCall? call, String? modeLabel, {bool short = false}) {
     final c = call;
     final ask = _permissionAsk(c);
     final note = c?.name == 'Bash' ? c!.input['description'] : null;
@@ -979,6 +980,7 @@ class _ChatPageState extends State<ChatPage> {
       onAlways: _loose ? null : () => _answer(SeatAnswer.allowAlways, 'Always allowed for ${_seat.logicalId}'),
       onDenyWithNote: _seat.sessionName == null ? null : _denyWithNote,
       onAllowAuto: _loose || !_seat.isClaude || modeLabel == PermissionMode.auto.label ? null : _allowAndAuto,
+      short: short,
     );
   }
 }

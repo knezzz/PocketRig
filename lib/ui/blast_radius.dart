@@ -70,16 +70,18 @@ class _BlastRadiusState extends State<BlastRadius> {
     if (plan == null) return const SizedBox.shrink();
     final k = Tokens.of(context);
     final small = TextStyle(fontSize: kSmall, color: k.muted);
+    // The can't-measure line is the answer: the list's size and the normal text colour.
+    final answer = TextStyle(fontSize: kCode);
     Widget body;
     if (plan.cant != null) {
-      body = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: small);
+      body = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: answer);
     } else {
       body = FutureBuilder<List<BlastLines>?>(
         future: _lines,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return Text('Measuring…', style: small);
           final lines = snap.data;
-          if (lines == null) return Text('Can\'t measure: the computer didn\'t answer in time.', style: small);
+          if (lines == null) return Text('Can\'t measure: the computer didn\'t answer in time.', style: answer);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final l in lines) ...[
               if (lines.length > 1) Text(l.title, style: small),

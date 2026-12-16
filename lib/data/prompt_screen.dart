@@ -233,11 +233,11 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd, List<String>? f
   final h = lines.indexWhere((l) => l.trim().isNotEmpty);
   if (h < 0) return false;
   final header = lines[h].trim();
-  // The lines between the first two dashed rules: the request itself.
+  // The lines between the dialog's two dashed rules: the request itself. Exactly two: a command with a dashed line of its own
+  // makes more, and its middle could read as another, shorter call.
   List<String>? block() {
-    final a = lines.indexWhere(_dashRule.hasMatch, h);
-    final b = a < 0 ? -1 : lines.indexWhere(_dashRule.hasMatch, a + 1);
-    return b < 0 ? null : [for (final l in lines.sublist(a + 1, b)) _unbox(l)];
+    final rules = [for (var i = h; i < lines.length; i++) if (_dashRule.hasMatch(lines[i])) i];
+    return rules.length != 2 ? null : [for (final l in lines.sublist(rules[0] + 1, rules[1])) _unbox(l)];
   }
 
   switch (shown) {

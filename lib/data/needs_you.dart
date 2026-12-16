@@ -246,7 +246,11 @@ class PermissionAsk {
     // A call an `ask` rule stopped is drawn between two dashed rules, with the rule's own words under it:
     //   Bash command / Run shell command / ╌╌╌ / the command / ╌╌╌ / Rule Bash(git *) … says to ask. / /permissions to update rules
     final dashes = [for (var i = 0; i < body.length; i++) if (RegExp(r'^╌+$').hasMatch(body[i])) i];
-    if (dashes.length >= 2) body = body.sublist(dashes[0] + 1, dashes[1]);
+    // Exactly two: a command with a dashed line of its own makes more, and its middle could read as another, shorter call.
+    if (dashes.isNotEmpty) {
+      if (dashes.length != 2) return null;
+      body = body.sublist(dashes[0] + 1, dashes[1]);
+    }
     if (body.isEmpty) return null;
     final tool = switch (lines[h].split(' ').first) {
       'Bash' => 'Bash',

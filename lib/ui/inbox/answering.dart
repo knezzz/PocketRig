@@ -19,11 +19,15 @@ import '../theme.dart';
 /// waiting (the exact command), its questions when it's an AskUserQuestion,
 /// and the task it's on. Read from the chat cache, so it costs no SSH.
 class PendingAsk {
-  PendingAsk({this.call, this.questions});
+  PendingAsk({this.call, this.questions, this.cwd});
 
   /// The newest call without a result: what the permission prompt is for.
   final ToolCall? call;
   final List<AskQuestion>? questions;
+
+  /// The agent's folder at its latest log line: Claude Code's Bash keeps a `cd` between calls, so this, not the folder the
+  /// seat launched in, is where a relative path in the command points.
+  final String? cwd;
 
   /// The exact command, file or address the call wants.
   String? get command {
@@ -39,7 +43,7 @@ class PendingAsk {
     final t = ChatTranscript()..addAll(lines);
     final calls = t.items.whereType<ToolCall>().toList();
     final waiting = switch (calls.lastOrNull) { final c? when !c.done => c, _ => null };
-    return PendingAsk(call: waiting, questions: AskQuestion.from(waiting));
+    return PendingAsk(call: waiting, questions: AskQuestion.from(waiting), cwd: t.cwd);
   }
 
   /// [seat]'s pending ask from the chat cache; null without a cache or log.

@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/chat/session_log.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
+import 'package:pocket_rig/ui/blast_radius.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 
@@ -181,6 +182,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 12));
   }
+
+  testWidgets('the dock measures in the folder the log last saw (a cd between calls), else the seat\'s own', (tester) async {
+    final launch = seatFromFixture('r-conveyor', 'lead').cwd;
+    await open(tester, needs: 1, newer: [
+      _j({'type': 'assistant', 'uuid': 'a3', 'cwd': '/Users/me/code/app/packages/web', 'message': {'id': 'm3', 'content': [{'type': 'text', 'text': 'Running it.'}]}}),
+    ]);
+    expect(tester.widget<BlastRadius>(find.byType(BlastRadius)).cwd, '/Users/me/code/app/packages/web');
+    await close(tester);
+
+    await open(tester, needs: 1, newer: const []);
+    expect(tester.widget<BlastRadius>(find.byType(BlastRadius)).cwd, launch, reason: 'no cwd in the log: the launch folder');
+    await close(tester);
+  });
 
   testWidgets('an ask answered while away never shows, though the cache and the list still have it', (tester) async {
     final seen = await open(tester, needs: 0, newer: _answered);

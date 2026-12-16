@@ -970,7 +970,7 @@ class _ChatPageState extends State<ChatPage> {
       ask: ask,
       question: ask.question(_seat.logicalId),
       note: note is String ? note : null,
-      blast: host == null ? null : BlastRadius(host: host, ask: ask, cwd: _seat.cwd, since: _seat.waitingSince?.toIso8601String()),
+      blast: host == null ? null : BlastRadius(host: host, ask: ask, cwd: _transcript.cwd ?? _seat.cwd, since: _seat.waitingSince?.toIso8601String()),
       where: _askWhere(),
       age: _askAge(),
       onRetry: _retryAnswer,

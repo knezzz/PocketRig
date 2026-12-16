@@ -14,6 +14,17 @@ import 'golden/fixtures.dart' show homelab;
 
 BlastPlan? plan(String c, {String? cwd = '/w/app'}) => blastPlan(c, cwd: cwd);
 
+/// What a step passes the fixed script: the folder chain, then the target and flags, as written.
+String args(String c) {
+  final cmd = plan(c)!.steps.single.command;
+  return cmd.substring(cmd.lastIndexOf("' sh ") + 5);
+}
+
+String args2(String c, String? cwd) {
+  final cmd = plan(c, cwd: cwd)!.steps.single.command;
+  return cmd.substring(cmd.lastIndexOf("' sh ") + 5);
+}
+
 /// [s] with every single-quoted run removed: what the host's shell would read as syntax.
 String bare(String s) => s.replaceAll(RegExp(r"'(?:[^']|'\\'')*'"), '');
 
@@ -40,45 +51,56 @@ void main() {
       }
     });
 
-    test('rm -r/-f lists each target, relative to the folder, ~ on the host, a glob by name', () {
+    test('rm -r/-f lists each target as written, ~ on the host, a glob by name; the folder chain goes first', () {
       final p = plan('rm -rf build ~/tmp/x "a b"')!;
       expect(p.cant, isNull);
       expect(p.steps.map((s) => s.title), ['rm · build', 'rm · ~/tmp/x', 'rm · a b']);
-      expect(p.steps[0].command, contains("'/w/app/build'"));
-      expect(p.steps[1].command, contains(r'"$HOME"/'));
-      expect(p.steps[2].command, contains("'/w/app/a b'"));
-      final g = plan('rm -rf dist/*.map')!.steps.single.command;
-      expect(g, endsWith("'/w/app/dist' '*.map' 0"), reason: 'the folder and the pattern, as two arguments');
-      expect(plan('rm -f a')!.steps.single.command, contains(' 0 '), reason: 'no -r: files only');
-      expect(plan('rm -Rf a')!.steps.single.command, contains(' 1 '));
+      final tails = [for (final st in p.steps) st.command.substring(st.command.lastIndexOf("' sh ") + 5)];
+      expect(tails[0], "1 L '/w/app' 1 'build' '' 0");
+      expect(tails[1], r"""0 1 "$HOME"/'tmp/x' '' 0""", reason: 'an absolute target needs no folder');
+      expect(tails[2], "1 L '/w/app' 1 'a b' '' 0");
+      expect(args('rm -rf dist/*.map'), "1 L '/w/app' 1 'dist' '*.map' 0", reason: 'the folder and the pattern, as two arguments');
+      expect(args('rm -f a'), "1 L '/w/app' 0 'a' '' 0", reason: 'no -r: files only');
+      expect(args('rm -Rf a'), startsWith("1 L '/w/app' 1 "));
+      expect(args('rm -rf -- -x'), "1 L '/w/app' 1 './-x' '' 0");
     });
 
     test('a quoted wildcard is a name, not a pattern; a wildcard in a folder is refused', () {
-      expect(plan("rm -rf 'dist/*.map'")!.steps.single.command, endsWith("'/w/app/dist/*.map' '' 0"), reason: 'quoted: a file with that name');
+      expect(args("rm -rf 'dist/*.map'"), "1 L '/w/app' 1 'dist/*.map' '' 0", reason: 'quoted: a file with that name');
       expect(plan('rm -rf */x')!.cant, isNotNull);
       expect(plan('rm -rf ~root/x')!.cant, isNotNull);
     });
 
-    test('cd dir && and git -C dir move the folder', () {
-      expect(plan('cd sub && rm -rf out')!.steps.single.command, contains("'/w/app/sub/out'"));
-      expect(plan('cd /tmp/x && cd .. && rm -rf y')!.steps.single.command, contains("'/tmp/y'"));
-      expect(plan('cd ~/code && rm -rf y')!.steps.single.command, contains(r'"$HOME"/'));
-      expect(plan('git -C other reset --hard')!.steps.single.command, endsWith("'/w/app/other' 'HEAD' --"));
+    test('cd dir && and git -C dir are passed on as written: the host resolves them, symlinks and .. included', () {
+      expect(args('cd sub && rm -rf out'), "2 L '/w/app' L 'sub' 1 'out' '' 0");
+      expect(args('cd /tmp/x && cd .. && rm -rf y'), "2 L '/tmp/x' L '..' 1 'y' '' 0");
+      expect(args('cd ~/code && rm -rf y'), r"""1 L "$HOME"/'code' 1 'y' '' 0""");
+      expect(args('git -C other reset --hard'), "2 L '/w/app' P 'other' 'HEAD' --");
+      expect(args('cd link && rm -rf ../x'), "2 L '/w/app' L 'link' 1 '../x' '' 0");
+      expect(args('rm -rf link/../x'), "1 L '/w/app' 1 'link/../x' '' 0");
+      expect(args('git -C link/../x reset --hard'), "2 L '/w/app' P 'link/../x' 'HEAD' --");
+      expect(args('git -C /abs -C sub clean -fd'), "2 P '/abs' P 'sub' -d --");
+    });
+
+    test('a folder that isn\'t known: relative targets can\'t be measured, absolute ones still are', () {
       expect(plan('cd - && rm -rf y', cwd: null)!.cant, isNotNull, reason: 'cd - needs the shell');
-      expect(plan('rm -rf y', cwd: null)!.cant, isNotNull, reason: 'a relative path with no folder');
-      expect(plan('rm -rf /abs/y', cwd: null)!.steps, isNotEmpty);
+      expect(plan('rm -rf y', cwd: null)!.cant, contains('current folder isn\'t known'));
+      expect(plan('git reset --hard', cwd: null)!.cant, contains('current folder isn\'t known'));
+      expect(plan('cd sub && rm -rf y', cwd: null)!.cant, isNotNull);
+      expect(plan('rm -rf y', cwd: 'relative/launch')!.cant, isNotNull, reason: 'not an absolute folder');
+      expect(args2('rm -rf /abs/y', null), "0 1 '/abs/y' '' 0");
+      expect(args2('cd /abs && rm -rf y', null), "1 L '/abs' 1 'y' '' 0");
     });
 
     test('git reset --hard, checkout -- ., restore ., clean, push --force', () {
-      expect(plan('git reset --hard origin/main')!.steps.single.command, endsWith("'/w/app' 'origin/main' --"));
-      expect(plan('git checkout -- .')!.steps.single.command, endsWith("'/w/app' -- '.'"));
-      expect(plan('git restore .')!.steps.single.command, endsWith("'/w/app' -- '.'"));
-      expect(plan('git clean -fdx')!.steps.single.command, endsWith("'/w/app' -d -x --"));
-      expect(plan('git push --force')!.steps.single.command, endsWith("'/w/app' 'HEAD' '@{push}'"));
-      expect(plan('git push -f origin main')!.steps.single.command, endsWith("'/w/app' 'main' 'refs/remotes/origin/main'"));
-      expect(plan('git push --force-with-lease origin HEAD:feat/x')!.steps.single.command,
-          endsWith("'/w/app' 'HEAD' 'refs/remotes/origin/feat/x'"));
-      expect(plan('git push origin +main')!.steps.single.command, endsWith("'main' 'refs/remotes/origin/main'"));
+      expect(args('git reset --hard origin/main'), "1 L '/w/app' 'origin/main' --");
+      expect(args('git checkout -- .'), "1 L '/w/app' -- '.'");
+      expect(args('git restore .'), "1 L '/w/app' -- '.'");
+      expect(args('git clean -fdx'), "1 L '/w/app' -d -x --");
+      expect(args('git push --force'), "1 L '/w/app' 'HEAD' '@{push}'");
+      expect(args('git push -f origin main'), "1 L '/w/app' 'main' 'refs/remotes/origin/main'");
+      expect(args('git push --force-with-lease origin HEAD:feat/x'), "1 L '/w/app' 'HEAD' 'refs/remotes/origin/feat/x'");
+      expect(args('git push origin +main'), "1 L '/w/app' 'main' 'refs/remotes/origin/main'");
     });
 
     test('anything it can\'t follow with certainty is "can\'t measure", and nothing is built to run', () {
@@ -104,12 +126,6 @@ void main() {
         'git restore --source=HEAD~3 .',
         'git checkout other -- .',
         'git reset --hard --foo',
-        'rm -rf link/../x',
-        'rm -rf a/b/../x',
-        'rm -rf ../a/../x',
-        'cd link && rm -rf ../x',
-        'git -C link/../x reset --hard',
-        'git -C a -C ../b clean -fd',
         'sudo rm -rf build',
         'command rm -rf build',
         'env rm -rf build',
@@ -130,13 +146,6 @@ void main() {
       }
     });
 
-    test('.. is resolved as text only where the shell does the same: cd, and a leading .. from the agent\'s folder', () {
-      expect(plan('cd .. && rm -rf x')!.steps.single.command, contains("'/w/x'"));
-      expect(plan('rm -rf ../x')!.steps.single.command, contains("'/w/x'"));
-      expect(plan('git -C .. reset --hard')!.steps.single.command, contains("'/w'"));
-      expect(plan('cd sub && rm -rf ../y')!.cant, isNotNull, reason: 'a .. after a cd is on disk');
-    });
-
     test('the command word is matched by its basename; both diffs skip submodules', () {
       expect(plan('/bin/rm -rf x')!.steps, hasLength(1));
       expect(plan('/usr/bin/git push --force')!.steps, hasLength(1));
@@ -150,8 +159,8 @@ void main() {
       for (final want in ['GIT_NO_LAZY_FETCH=1', 'log.showSignature=false', 'core.fsmonitor=false', '--no-optional-locks', "'^filter\\.'"]) {
         expect(g, contains(want));
       }
-      expect(plan('rm -rf link/')!.steps.single.command, endsWith("'/w/app/link' '' 1"));
-      expect(plan('rm -rf link')!.steps.single.command, endsWith("'/w/app/link' '' 0"));
+      expect(args('rm -rf link/'), "1 L '/w/app' 1 'link' '' 1");
+      expect(args('rm -rf link'), "1 L '/w/app' 1 'link' '' 0");
     });
 
     test('blastTail cuts the head of a long path, never the file name', () {
@@ -271,6 +280,18 @@ void main() {
       expect(slash.summary, startsWith('15 files'), reason: 'the target\'s contents, like rm');
       expect(slash.summary, isNot(contains(' 0 KB')));
       expect((await measure('rm -rf link/*')).single.summary, startsWith('14 files'));
+    });
+
+    test('.. after a symlink is resolved by the host, as rm will: on disk, not as text', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      final out = Directory.systemTemp.createTempSync('blastout');
+      addTearDown(() => out.deleteSync(recursive: true));
+      await sh('mkdir -p ${out.path}/inner ${out.path}/x && echo f > ${out.path}/x/f && ln -s ${out.path}/inner link');
+      for (final c in ['rm -rf link/../x', 'cd link && rm -rf ../x']) {
+        final l = (await measure(c)).single;
+        expect(l.summary, startsWith('2 files'), reason: '$c: outside/x and its file, not <folder>/x');
+      }
+      expect((await measure('git -C link/.. clean -fd')).single.summary, 'It isn\'t a git repository.', reason: 'the real parent is not a repo, though the text parent is');
     });
 
     test('a git repo with a filter.* config is not measured, and the filter never runs', () async {

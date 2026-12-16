@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
-import 'package:pocket_rig/models.dart' show LooseAgent;
+import 'package:pocket_rig/models.dart' show LooseAgent, Seat;
+import 'package:pocket_rig/ui/blast_radius.dart' show BlastRadius;
+import 'package:pocket_rig/ui/inbox/answering.dart' show PendingAsk;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/common.dart' show ToastKind, toastKindOf;
 import 'package:pocket_rig/ui/link_button.dart';
@@ -167,6 +169,24 @@ void main() {
     expect(find.text('Allow once'), findsOneWidget, reason: 'the answers are there at once');
     await tester.pumpWidget(card('ls'));
     expect(find.text('Blast radius'), findsNothing);
+    await _end(tester);
+  });
+
+  testWidgets('Needs you measures in the folder the log last saw; a seat with none known gets no launch folder', (tester) async {
+    final store = await installFakes();
+    Widget card({PendingAsk? pending}) {
+      final seat = Seat(rigId: 'r', logicalId: 'lead', sessionName: 'lead@r', needsInput: true, needsInputReason: 'Bash: rm -rf build', cwd: '/launch/dir');
+      return MaterialApp(home: phone(store, Scaffold(body: NeedsYouCard(host: homelab, seat: seat, pending: pending, where: 'homelab', age: DateTime(2026, 12, 8)))));
+    }
+
+    await tester.pumpWidget(card(pending: PendingAsk(cwd: '/launch/dir/packages/web')));
+    expect(tester.widget<BlastRadius>(find.byType(BlastRadius)).cwd, '/launch/dir/packages/web');
+    await tester.pumpWidget(card());
+    expect(tester.widget<BlastRadius>(find.byType(BlastRadius)).cwd, isNull, reason: 'the launch folder is not where the agent is');
+    await tester.tap(find.text('Blast radius'));
+    await tester.pump();
+    expect(find.textContaining('current folder isn\'t known here'), findsOneWidget);
+    expect(PendingAsk.fromLines(['{"type":"assistant","uuid":"a","cwd":"/w/x","message":{"id":"m","content":[]}}'])!.cwd, '/w/x');
     await _end(tester);
   });
 

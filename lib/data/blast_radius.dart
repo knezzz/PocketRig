@@ -11,10 +11,7 @@ import 'projects.dart' show shQuote, shellDir;
 /// `--no-optional-locks` so git writes no index, and no fsmonitor, signature check or lazy fetch. A repository with a
 /// `filter.*` config (git would run its clean filter on diff) is not measured.
 class BlastStep {
-  const BlastStep(this.title, this.noun, this.command, {this.base});
-
-  /// The folder the command runs in: a listed path under it is shown relative to it, as the command names it.
-  final String? base;
+  const BlastStep(this.title, this.noun, this.command);
 
   /// "rm · build", "git reset --hard".
   final String title;
@@ -53,20 +50,30 @@ const _listCap = 10;
 // no file name (a name with a newline is turned into `?`) can pass for a marker. Counts and listings stop at 10001 entries
 // (`#capped`), so a huge tree ends the traversal instead of running on.
 
+/// $1 = how many folder steps follow, then that many (L or P, path) pairs: the agent's folder, then each `cd` of the command
+/// (L: as the shell's cd) and each `git -C` (P: as git's chdir). The kernel resolves `..` and symlinks on the host exactly
+/// as the real command will; nothing is joined or normalised here.
+const _chain = r'''
+c=$1; shift
+while [ "$c" -gt 0 ]; do
+  if [ "$1" = P ]; then cd -P -- "$2" 2>/dev/null || { echo '#gone'; exit; }
+  else cd -- "$2" 2>/dev/null || { echo '#gone'; exit; }; fi
+  shift 2; c=$((c-1))
+done
+''';
+
 const _gitPrelude = r'''
 export GIT_NO_LAZY_FETCH=1
 G='git --no-optional-locks -c core.fsmonitor=false -c log.showSignature=false'
-cd "$1" 2>/dev/null || { echo '#gone'; exit; }
-shift
 $G rev-parse --git-dir >/dev/null 2>&1 || { echo '#norepo'; exit; }
 $G config --get-regexp '^filter\.' >/dev/null 2>&1 && { echo '#unsafe'; exit; }
 ''';
 
 const _cap = r'''| head -n 10001 | awk 'NR<=10{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
 
-String _script(String raw) => raw.replaceAll('@PRE@', _gitPrelude).replaceAll('@CAP@', _cap);
+String _script(String raw) => '$_chain${raw.replaceAll('@PRE@', _gitPrelude)}'.replaceAll('@CAP@', _cap);
 
-/// $1 recursive (1/0), $2 path, or its folder when $3 is a name pattern, $4 (1/0) the path ended in a slash, so a symlink
+/// Then $1 recursive (1/0), $2 path as written, or its folder when $3 is a name pattern, $4 (1/0) the path ended in a slash, so a symlink
 /// there is followed (as rm does); a pattern's folder is always followed.
 final _rmScript = _script(r'''
 r=$1; d=$2; n=$3
@@ -92,7 +99,7 @@ echo "$R"
 printf '%s\n' "$R" | grep -qx '#capped' || echo "#kb $(Q 2>/dev/null | awk '{s+=$1}END{print s+0}')"
 ''');
 
-/// $1 folder, then git diff arguments (a ref, then `--` and pathspecs): files whose changes would be lost.
+/// Then git diff arguments (a ref, then `--` and pathspecs): files whose changes would be lost.
 final _diffScript = _script(r'''
 @PRE@
 # --ignore-submodules=all: a submodule's own filter config would still run, so a change inside one is not listed.
@@ -100,13 +107,13 @@ echo "#text $($G diff --shortstat --ignore-submodules=all --no-ext-diff --no-tex
 $G diff --name-status --ignore-submodules=all --no-ext-diff --no-textconv "$@" 2>/dev/null @CAP@
 ''');
 
-/// $1 folder, then `git clean` flags (-d, -x, -X), `--` and pathspecs.
+/// Then `git clean` flags (-d, -x, -X), `--` and pathspecs.
 final _cleanScript = _script(r'''
 @PRE@
 $G clean -n "$@" 2>/dev/null | sed 's/^Would remove //' @CAP@
 ''');
 
-/// $1 folder, $2 the commits the push sends from (HEAD or a branch), $3 the remote-tracking ref it overwrites.
+/// Then $1 the commits the push sends from (HEAD or a branch), $3 the remote-tracking ref it overwrites.
 final _pushScript = _script(r'''
 @PRE@
 $G rev-parse --verify --quiet "$2^{commit}" >/dev/null && $G rev-parse --verify --quiet "$1^{commit}" >/dev/null || { echo '#noref'; exit; }
@@ -114,7 +121,7 @@ echo "#count $($G rev-list --count "$1..$2" 2>/dev/null)"
 $G log --oneline -n 10 "$1..$2" -- 2>/dev/null | sed 's/^/=/'
 ''');
 
-String _run(String script, List<String> args) => "sh -c ${shQuote(script)} sh ${args.join(' ')}";
+String _run(String script, List<String> args, List<String> chain) => "sh -c ${shQuote(script)} sh ${[chain.length ~/ 2, ...chain, ...args].join(' ')}";
 
 // ---- the parser ----
 
@@ -190,28 +197,22 @@ List<List<_Word>>? _split(String s) {
   return segs;
 }
 
-/// [p] resolved against [base] (both absolute or `~`-rooted), or null when it can't be done without the host.
-String? _resolve(String? base, String p) {
-  final String joined;
-  if (p == '~' || p.startsWith('~/') || p.startsWith('/')) {
-    joined = p;
-  } else if (p.startsWith('~') || base == null) {
-    return null;
-  } else {
-    joined = '$base/$p';
-  }
-  final root = joined.startsWith('/') ? '/' : '~';
-  final parts = <String>[];
-  for (final part in joined.split('/').skip(root == '~' ? 1 : 0)) {
-    if (part.isEmpty || part == '.') continue;
-    if (part == '..') {
-      if (parts.isEmpty) return root == '/' ? '/' : null;
-      parts.removeLast();
-    } else {
-      parts.add(part);
-    }
-  }
-  return root == '/' ? '/${parts.join('/')}' : (parts.isEmpty ? '~' : '~/${parts.join('/')}');
+/// Where the command runs, as steps for [_chain]; [known] false when the agent's current folder isn't known here.
+class _Here {
+  const _Here(this.chain, this.known);
+  const _Here.unknown() : this(const [], false);
+  final List<String> chain;
+  final bool known;
+}
+
+const _unknownHere = 'The agent\'s current folder isn\'t known here.';
+
+bool _absolute(_Word w) => w.text.startsWith('/') || (w.tilde && (w.text == '~' || w.text.startsWith('~/')));
+
+/// [t] (a path from [w]) as one host-shell word: `~` as "$HOME", a quoted leading `~` or a leading `-` made literal.
+String _pathArg(_Word w, String t) {
+  final x = !w.tilde && t.startsWith('~') ? './$t' : t;
+  return shellDir(x.startsWith('-') ? './$x' : x);
 }
 
 final _refName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*$');
@@ -229,8 +230,7 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
   if (segs == null) return _riskyLooking.hasMatch(command) ? const BlastPlan.cant('It chains or substitutes in a way this can\'t follow safely.') : null;
   final steps = <BlastStep>[];
   String? why;
-  String? dir = cwd == null ? null : _resolve(null, cwd);
-  var moved = false; // a cd happened: the folder may now be reached through a symlink
+  var here = cwd != null && (cwd.startsWith('/') || cwd == '~' || cwd.startsWith('~/')) ? _Here(['L', shellDir(cwd)], true) : const _Here.unknown();
   for (final seg in segs) {
     if (seg.isEmpty) continue;
     final words = [for (final w in seg) w.text];
@@ -240,8 +240,14 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
     final name = words[at].split('/').last; // /bin/rm and /usr/bin/git are rm and git
     final args = seg.sublist(at + 1);
     if (name == 'cd' || name == 'pushd') {
-      dir = args.length == 1 && !args.first.glob && args.first.text != '-' ? _resolve(dir, _lit(args.first, args.first.text)) : null;
-      moved = true;
+      final a = args.length == 1 && !args.first.glob && !args.first.text.startsWith('-') ? args.first : null;
+      if (a == null || (a.tilde && !_absolute(a))) {
+        here = const _Here.unknown();
+      } else if (_absolute(a)) {
+        here = _Here(['L', _pathArg(a, a.text)], true);
+      } else if (here.known) {
+        here = _Here([...here.chain, 'L', _pathArg(a, a.text)], true);
+      }
       continue;
     }
     if (_wrappers.contains(name) && _riskyLooking.hasMatch(words.skip(at).join(' '))) {
@@ -249,8 +255,8 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
       continue;
     }
     final BlastPlan? p = switch (name) {
-      'rm' => _rm(args, dir, moved),
-      'git' => _git(args, dir, moved),
+      'rm' => _rm(args, here),
+      'git' => _git(args, here),
       _ => null,
     };
     if (p == null) continue;
@@ -266,24 +272,7 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
   return steps.isEmpty ? null : BlastPlan.steps(steps);
 }
 
-/// [t] (a path from [w]) with a quoted leading `~` made literal, as the shell would.
-String _lit(_Word w, String t) => !w.tilde && t.startsWith('~') ? './$t' : t;
-
-/// A `..` the shell resolves on disk (rm, git -C), not as text: one after a folder part (`link/../x`), or any after a `cd`
-/// (the folder may be a symlink). A leading `../x` from the agent's own folder is fine.
-bool _diskDots(String path, bool moved) {
-  var seenFolder = moved;
-  for (final part in path.split('/')) {
-    if (part == '..') {
-      if (seenFolder) return true;
-    } else if (part.isNotEmpty && part != '.' && part != '~') {
-      seenFolder = true;
-    }
-  }
-  return false;
-}
-
-BlastPlan? _rm(List<_Word> args, String? dir, bool moved) {
+BlastPlan? _rm(List<_Word> args, _Here here) {
   var recursive = false, force = false, flags = true;
   final targets = <_Word>[];
   for (final a in args) {
@@ -315,36 +304,41 @@ BlastPlan? _rm(List<_Word> args, String? dir, bool moved) {
   if (!recursive && !force || targets.isEmpty) return null;
   final steps = <BlastStep>[];
   for (final w in targets) {
-    if (w.tilde && w.text.startsWith('~') && w.text != '~' && !w.text.startsWith('~/')) return const BlastPlan.cant('It names another user\'s home.');
-    if (_diskDots(w.text, moved)) return const BlastPlan.cant('A .. after a folder may go through a symlink, so it can\'t be resolved without the host.');
-    String? folder, name;
+    final t = w.text;
+    if (w.tilde && t != '~' && !t.startsWith('~/')) return const BlastPlan.cant('It names another user\'s home.');
+    final abs = _absolute(w);
+    if (!abs && !here.known) return const BlastPlan.cant(_unknownHere);
+    var path = t, name = '';
+    // A trailing slash makes rm follow a symlink there: so does the measuring (find -H).
+    final slash = !w.glob && t.length > 1 && t.endsWith('/');
     if (w.glob) {
-      final j = w.text.lastIndexOf('/');
-      final head = j < 0 ? '.' : w.text.substring(0, j == 0 ? 1 : j);
-      if (RegExp(r'[*?\[]').hasMatch(head)) return const BlastPlan.cant('A wildcard in a folder name can\'t be listed safely.');
-      folder = _resolve(dir, _lit(w, head));
+      final j = t.lastIndexOf('/');
+      path = j < 0 ? '.' : (j == 0 ? '/' : t.substring(0, j));
+      if (RegExp(r'[*?\[]').hasMatch(path)) return const BlastPlan.cant('A wildcard in a folder name can\'t be listed safely.');
       name = w.pattern.substring(w.pattern.lastIndexOf('/') + 1);
-    } else {
-      folder = _resolve(dir, _lit(w, w.text));
+    } else if (slash) {
+      path = t.substring(0, t.length - 1);
     }
-    if (folder == null) return const BlastPlan.cant('It names a folder this can\'t resolve without running the command.');
-    // A trailing slash makes rm follow a symlink there: so does the measuring.
-    final slash = !w.glob && w.text.length > 1 && w.text.endsWith('/');
-    steps.add(BlastStep('rm · ${w.text}', 'files', _run(_rmScript, [recursive ? '1' : '0', shellDir(folder), shQuote(name ?? ''), slash ? '1' : '0']), base: dir));
+    steps.add(BlastStep('rm · $t', 'files', _run(_rmScript, [recursive ? '1' : '0', _pathArg(w, path), shQuote(name), slash ? '1' : '0'], abs ? const [] : here.chain)));
   }
   return BlastPlan.steps(steps);
 }
 
-BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
+BlastPlan? _git(List<_Word> args, _Here here) {
   final words = [for (final a in args) a.text];
   var i = 0;
-  var cant = false, dots = false;
+  var cant = false;
   while (i < words.length && words[i].startsWith('-')) {
     final w = words[i];
     if (w == '-C' && i + 1 < words.length) {
-      if (_diskDots(words[i + 1], moved)) dots = true;
-      dir = _resolve(dir, words[i + 1]);
-      moved = true;
+      final a = args[i + 1];
+      if (a.glob || (a.tilde && !_absolute(a))) {
+        here = const _Here.unknown();
+      } else if (_absolute(a)) {
+        here = _Here(['P', _pathArg(a, a.text)], true);
+      } else if (here.known) {
+        here = _Here([...here.chain, 'P', _pathArg(a, a.text)], true);
+      }
       i += 2;
     } else if (w == '--no-pager' || w == '-P' || w == '--no-optional-locks') {
       i++;
@@ -363,8 +357,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
   bool has(String long, [String? c]) => rest.contains(long) || (c != null && short(c));
 
   BlastPlan fail(String why) => BlastPlan.cant(why);
-  BlastPlan? done(bool risky, BlastPlan Function() plan) => !risky ? null : cant ? fail('It changes git\'s own settings or paths (-c, --git-dir).') : dots ? fail('A .. after a folder may go through a symlink, so it can\'t be resolved without the host.') : dir == null ? fail('It runs in a folder this can\'t resolve.') : plan();
-  final d = dir == null ? '' : shellDir(dir);
+  BlastPlan? done(bool risky, BlastPlan Function() plan) => !risky ? null : cant ? fail('It changes git\'s own settings or paths (-c, --git-dir).') : !here.known ? fail(_unknownHere) : plan();
 
   switch (sub) {
     case 'reset':
@@ -373,7 +366,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
         if (refs.length > 1 || refs.any((r) => !_refName.hasMatch(r)) || opts.any((o) => o != '--hard' && o != '-q' && o != '--quiet')) {
           return fail('It resets to something this can\'t read safely.');
         }
-        return BlastPlan.steps([BlastStep('git reset --hard', 'files changed', _run(_diffScript, [d, shQuote(refs.isEmpty ? 'HEAD' : refs.first), '--']))]);
+        return BlastPlan.steps([BlastStep('git reset --hard', 'files changed', _run(_diffScript, [shQuote(refs.isEmpty ? 'HEAD' : refs.first), '--'], here.chain))]);
       });
     case 'switch':
       return done(has('--force', 'f') || rest.contains('--discard-changes'), () => fail('It forces a switch this can\'t read safely.'));
@@ -385,7 +378,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
         final specs = sub == 'checkout' ? rest.sublist(rest.contains('--') ? rest.indexOf('--') + 1 : 0) : pos;
         if (sub == 'restore' && opts.any((o) => !const ['--worktree', '-W', '--staged', '-S', '--quiet', '-q'].contains(o))) return fail('It restores from somewhere this can\'t read safely.');
         if (sub == 'checkout' && rest.indexOf('--') > 0) return fail('It checks out from a branch this can\'t read safely.');
-        return BlastPlan.steps([BlastStep('git $sub', 'files changed', _run(_diffScript, [d, '--', ...specs.map(shQuote)]))]);
+        return BlastPlan.steps([BlastStep('git $sub', 'files changed', _run(_diffScript, ['--', ...specs.map(shQuote)], here.chain))]);
       });
     case 'clean':
       return done(!has('--dry-run', 'n'), () {
@@ -396,7 +389,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
         ];
         final known = opts.every((o) => RegExp(r'^-[dxXfq]+$').hasMatch(o) || o == '--force' || o == '--quiet');
         if (!known) return fail('It uses a git clean option this can\'t read safely.');
-        return BlastPlan.steps([BlastStep('git clean', 'to remove', _run(_cleanScript, [d, ...flags, '--', ...pos.map(shQuote)]))]);
+        return BlastPlan.steps([BlastStep('git clean', 'to remove', _run(_cleanScript, [...flags, '--', ...pos.map(shQuote)], here.chain))]);
       });
     case 'push':
       final plus = pos.skip(1).any((w) => w.startsWith('+'));
@@ -405,7 +398,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
       return done(force || plus || destructive, () {
         const ok = ['-u', '--set-upstream', '--no-verify', '-v', '--verbose', '-q', '--quiet', '--follow-tags'];
         if (opts.any((o) => !ok.contains(o) && !o.startsWith('--force') && !RegExp(r'^-[fuvq]+$').hasMatch(o))) return fail('It pushes with an option this can\'t read safely.');
-        if (pos.isEmpty) return BlastPlan.steps([BlastStep('git push --force', 'commits', _run(_pushScript, [d, shQuote('HEAD'), shQuote('@{push}')]))]);
+        if (pos.isEmpty) return BlastPlan.steps([BlastStep('git push --force', 'commits', _run(_pushScript, [shQuote('HEAD'), shQuote('@{push}')], here.chain))]);
         final remote = pos.first;
         if (pos.length == 1 || !_plainName.hasMatch(remote)) return fail('It pushes to a remote or branch this can\'t read safely.');
         final steps = <BlastStep>[];
@@ -417,7 +410,7 @@ BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
           if (src.isEmpty || dst.isEmpty || !_plainName.hasMatch(dst) || !(_plainName.hasMatch(src) || src == 'HEAD') || dst.contains('..') || src.contains('..')) {
             return fail('It pushes a branch this can\'t read safely.');
           }
-          steps.add(BlastStep('git push --force · $dst', 'commits', _run(_pushScript, [d, shQuote(src), shQuote('refs/remotes/$remote/$dst')])));
+          steps.add(BlastStep('git push --force · $dst', 'commits', _run(_pushScript, [shQuote(src), shQuote('refs/remotes/$remote/$dst')], here.chain)));
         }
         return BlastPlan.steps(steps);
       });
@@ -443,9 +436,7 @@ BlastLines _read(BlastStep s, String out) {
   for (final line in out.split('\n')) {
     // A listing line starts with `=`; anything else is a marker of ours.
     if (line.startsWith('=')) {
-      final f = line.substring(1);
-      final b = s.base;
-      if (files.length < _listCap) files.add(b != null && f.startsWith('${b == '/' ? '' : b}/') ? f.substring((b == '/' ? 0 : b.length) + 1) : f);
+      if (files.length < _listCap) files.add(line.substring(1));
     } else if (line == '#gone') {
       said = 'That folder isn\'t there.';
     } else if (line == '#norepo') {

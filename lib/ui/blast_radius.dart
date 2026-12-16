@@ -81,7 +81,7 @@ class _BlastRadiusState extends State<BlastRadius> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return Text('Measuring…', style: small);
           final lines = snap.data;
-          if (lines == null) return Text('Can\'t measure: the computer didn\'t answer in time.', style: answer);
+          if (lines == null) return const Text('Can\'t measure: the computer didn\'t answer in time.', style: answer);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final l in lines) ...[
               if (lines.length > 1) Text(l.title, style: small),

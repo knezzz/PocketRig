@@ -28,7 +28,7 @@ void main() {
   for (final room in [200.0, 260.0, 300.0, 380.0, 480.0, 700.0]) {
     testWidgets('a ${room.toInt()} px dock with an open 10-row Blast radius list: header, command, label and answers all in view, the list from its first rows', (tester) async {
       BlastRadius.forget();
-      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
+      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n=build\n${[for (var i = 0; i < 23; i++) '=build/file-$i'].join('\n')}\n');
       addTearDown(() => SshExec.debugConnect = null);
       final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
       await tester.pumpWidget(MaterialApp(
@@ -63,13 +63,14 @@ void main() {
       // too, the Blast radius list the only thing that scrolls; a shorter pane scrolls the whole body, from the answers.
       // What the pinned parts need: measured, a short pane 240 (a note up to 40 more), a tall one 300.
       final need = (room < 450 ? 240 : 300) + 40;
-      final inView = ['lead wants to run a command', 'homelab', 'Deny', 'Allow once', if (room >= need) ...['Remove the build folder', 'rm -rf build', 'Blast radius'], if (room >= 480) '+ 18 more'];
+      final inView = ['lead wants to run a command', 'homelab', 'Deny', 'Allow once', if (room >= need) ...['Remove the build folder', 'rm -rf build', 'Blast radius'], if (room >= 480) '+ 18 more files'];
       for (final t in inView) {
         final r = tester.getRect(find.text(t));
         expect(r.top, greaterThanOrEqualTo(dock.top), reason: '$t at $room');
         expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: '$t at $room');
       }
-      expect(find.text('+ 18 more'), findsOneWidget, reason: 'the more line is there, scrolled to if the pane is short');
+      expect(find.textContaining(RegExp(r'^file-\d+$')).evaluate().length, isNot(1), reason: 'never a lone row at $room: none, or two and up');
+      expect(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\+ \d+ more files$').hasMatch(w.data ?? '')), findsOneWidget, reason: 'the more line is there');
       // Scrolling the list (or the body, on a short pane) never takes the command or the answers away where the card has room.
       await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
       await tester.pump();

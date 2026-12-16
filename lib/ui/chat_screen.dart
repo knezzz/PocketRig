@@ -797,14 +797,15 @@ class _ChatPageState extends State<ChatPage> {
     } else if (_locating || (rows.every((r) => r is NoteLine) && _error == null)) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
-      body = ListView(padding: const EdgeInsets.all(20), children: [
-        ErrorBanner(_error!, margin: EdgeInsets.zero),
-        const SizedBox(height: 16),
+      // From the foot, as the transcript is: when the dock above the composer grows, the buttons stay against it.
+      body = ListView(reverse: true, padding: const EdgeInsets.all(20), children: [
         Row(children: [
           OutlinedButton(onPressed: _open, child: const Text('Try again')),
           const SizedBox(width: 8),
           FilledButton(onPressed: _toTerminal, child: const Text('Open terminal')),
         ]),
+        const SizedBox(height: 16),
+        ErrorBanner(_error!, margin: EdgeInsets.zero),
       ]);
     } else {
       // New rows at the bottom push the page up: after the frame, scroll back by how far the row on screen moved.

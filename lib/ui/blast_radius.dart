@@ -72,28 +72,44 @@ class _BlastRadiusState extends State<BlastRadius> {
     final small = TextStyle(fontSize: kSmall, color: k.muted);
     // The can't-measure line is the answer: the list's size and the normal text colour.
     const answer = TextStyle(fontSize: kCode);
-    Widget body;
+    // The open section, given the room it has (infinite in a list, what the card has left in the dock).
+    Widget Function(double room) body;
     if (plan.cant != null) {
-      body = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: answer);
+      final said = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: answer);
+      body = (_) => SingleChildScrollView(child: said);
     } else {
-      body = FutureBuilder<List<BlastLines>?>(
-        future: _lines,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return Text('Measuring…', style: small);
-          final lines = snap.data;
-          if (lines == null) return const Text('Can\'t measure: the computer didn\'t answer in time.', style: answer);
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final l in lines) ...[
-              if (lines.length > 1) Text(l.title, style: small),
-              Text(l.summary, style: TextStyle(fontSize: kText)),
-              if (l.entries.isNotEmpty) const SizedBox(height: 4),
-              for (final e in l.entries.take(blastRows)) _EntryRow(e),
-              if (l.entries.length - blastRows + l.more case final more when more > 0) _More(more, l),
-              const SizedBox(height: 4),
-            ],
-          ]);
-        },
-      );
+      body = (room) => FutureBuilder<List<BlastLines>?>(
+            future: _lines,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) return Text('Measuring…', style: small);
+              final lines = snap.data;
+              if (lines == null) return const Text('Can\'t measure: the computer didn\'t answer in time.', style: answer);
+              final rowH = _height(context, mono(context, size: kCode)), textH = _height(context, TextStyle(fontSize: kText));
+              final smallH = _height(context, small);
+              // Whole rows only: what is left after each step's summary (and its title and "+ N more") is shared by the steps; under
+              // two rows the summary stands alone, and "+ N more" opens the list.
+              final per = room.isFinite ? room / lines.length : double.infinity;
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final l in lines) ...[
+                  if (lines.length > 1) Text(l.title, style: small),
+                  Text(l.summary, style: TextStyle(fontSize: kText)),
+                  Builder(builder: (context) {
+                    final left = per - textH - (lines.length > 1 ? smallH : 0) - 4 - 32 - 4;
+                    var fit = left.isFinite ? (left / rowH).floor() : blastRows;
+                    fit = fit < 2 ? 0 : (fit > blastRows ? blastRows : fit);
+                    if (fit > l.entries.length) fit = l.entries.length;
+                    final rest = l.entries.skip(fit).toList();
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (fit > 0) const SizedBox(height: 4),
+                      for (final e in l.entries.take(fit)) _EntryRow(e),
+                      if (rest.length + l.more > 0) _More(rest, l),
+                      const SizedBox(height: 4),
+                    ]);
+                  }),
+                ],
+              ]);
+            },
+          );
     }
     final open = _open;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -119,7 +135,7 @@ class _BlastRadiusState extends State<BlastRadius> {
         ),
       ),
       // In a bounded card (the Chat dock) the list is the one thing that gives way: it scrolls in what the card has left.
-      if (open) Flexible(child: SingleChildScrollView(child: body)),
+      if (open) Flexible(child: LayoutBuilder(builder: (context, box) => SingleChildScrollView(child: body(box.maxHeight)))),
     ]);
   }
 }
@@ -127,9 +143,9 @@ class _BlastRadiusState extends State<BlastRadius> {
 /// "1,204" for a count.
 String _n(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
-String _count(BlastEntry e) => '${_n(e.inside)}${e.partial ? '+' : ''} files';
+String _count(BlastEntry e) => '${_n(e.inside)}${e.partial ? '+' : ''} ${e.inside == 1 && !e.partial ? 'file' : 'files'}';
 
-String _entryText(BlastEntry e) => e.inside > 0 ? '${e.path.endsWith('/') ? e.path : '${e.path}/'}  ${_count(e)}' : e.path;
+String _entryText(BlastEntry e) => e.inside > 0 ? '${e.name.endsWith('/') ? e.name : '${e.name}/'}  ${_count(e)}' : e.name;
 
 /// One path in the open list; a folder says how many files go with it, at the right.
 class _EntryRow extends StatelessWidget {
@@ -139,7 +155,7 @@ class _EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = mono(context, size: kCode, color: Tokens.of(context).muted);
-    final path = e.inside > 0 && !e.path.endsWith('/') ? '${e.path}/' : e.path;
+    final path = e.inside > 0 && !e.name.endsWith('/') ? '${e.name}/' : e.name;
     if (e.inside == 0) return Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return Row(children: [
       Expanded(child: Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
@@ -148,10 +164,30 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
+/// The height of one line of [style].
+double _height(BuildContext context, TextStyle style) {
+  final p = TextPainter(text: TextSpan(text: 'X', style: style), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
+  return p.height;
+}
+
+/// "+ 3 more files", "+ 2 more folders", "+ 5 more items", "+ 4 more commits": what the others are.
+String moreLabel(List<BlastEntry> rest, BlastLines l) {
+  final folders = rest.where((e) => e.inside > 0).length;
+  final total = rest.length + l.more;
+  final word = l.noun == 'commits'
+      ? (total == 1 ? 'commit' : 'commits')
+      : folders == 0
+          ? (total == 1 ? 'file' : 'files')
+          : folders == rest.length && l.more == 0
+              ? (total == 1 ? 'folder' : 'folders')
+              : 'items';
+  return '+ ${_n(total)}${l.capped ? '+' : ''} more $word';
+}
+
 /// "+ N more": the whole list in a popover, on the Mac while the pointer is over it, on a phone when it is tapped.
 class _More extends StatefulWidget {
-  const _More(this.count, this.lines);
-  final int count;
+  const _More(this.rest, this.lines);
+  final List<BlastEntry> rest;
   final BlastLines lines;
 
   @override
@@ -166,6 +202,7 @@ class _MoreState extends State<_More> {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final all = widget.lines.entries;
+    final label = moreLabel(widget.rest, widget.lines);
     final text = [
       for (final e in all.take(_shown)) _entryText(e),
       if (all.length > _shown) '… and ${all.length - _shown} more',
@@ -173,7 +210,7 @@ class _MoreState extends State<_More> {
     ].join('\n');
     return Semantics(
       button: true,
-      label: '${widget.count} more, show all',
+      label: label.substring(2),
       onTap: () => _tip.currentState?.ensureTooltipVisible(),
       excludeSemantics: true,
       child: Tooltip(
@@ -187,7 +224,7 @@ class _MoreState extends State<_More> {
         textStyle: mono(context, size: kCode, color: Colors.white),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text('+ ${widget.count}${widget.lines.capped ? '+' : ''} more', style: TextStyle(fontSize: kSmall, color: k.muted)),
+          child: Text(label, style: TextStyle(fontSize: kSmall, color: k.muted)),
         ),
       ),
     );

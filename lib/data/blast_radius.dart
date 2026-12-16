@@ -38,8 +38,11 @@ class BlastPlan {
 
 /// One line of the list: a file or a git line, or a folder with the [inside] entries that go with it (`build/  1,204 files`).
 class BlastEntry {
-  const BlastEntry(this.path, [this.inside = 0, this.partial = false]);
+  const BlastEntry(this.path, [this.inside = 0, this.partial = false, String? name]) : name = name ?? path;
   final String path;
+
+  /// What the list shows: relative to the rm target (`node_modules`), so every row starts at the same place.
+  final String name;
   final int inside;
 
   /// The listing stopped inside this folder (the cap), so [inside] is at least that.
@@ -48,7 +51,10 @@ class BlastEntry {
 
 /// What one measured step shows.
 class BlastLines {
-  const BlastLines(this.title, this.summary, this.entries, this.more, {this.capped = false});
+  const BlastLines(this.title, this.summary, this.entries, this.more, {this.capped = false, this.noun = 'files'});
+
+  /// What the lines are: files, or commits.
+  final String noun;
   final String title;
   final String summary;
 
@@ -487,18 +493,28 @@ BlastLines _read(BlastStep s, String out) {
   }
   if (said != null) return BlastLines(s.title, said, const [], 0);
   if (capped) count = 10000;
+  // A tree's folders are not counted: the count is its files, as the lines say.
+  if (s.group && !capped && count > 0) count = _leaves(files).where((x) => x).length;
   final summary = count == 0
       ? 'Nothing ${s.noun == 'commits' ? 'to drop' : 'there'}.'
       : [
           // git's shortstat already says "3 files changed".
-          if (text != null && text.isNotEmpty) text else '$count${capped ? '+' : ''} ${s.noun}',
+          if (text != null && text.isNotEmpty) text else '$count${capped ? '+' : ''} ${count == 1 ? s.noun.replaceFirst(RegExp(r's\b'), '') : s.noun}',
           if (kb >= 0) _size(kb),
         ].join(' · ');
   // Capped: the host listed 10000 and stopped, so more exists that was not listed.
   return BlastLines(s.title, summary, s.group ? _byFolder(files, capped: capped) : [for (final f in files) BlastEntry(f)],
       capped ? 1 : (count > files.length ? count - files.length : 0),
-      capped: capped);
+      capped: capped,
+      noun: s.noun);
 }
+
+/// Which of [paths] (what `find` printed, depth first) are files: a folder is followed by what is inside it. An empty folder counts
+/// as one.
+List<bool> _leaves(List<String> paths) => [
+      for (var i = 0; i < paths.length; i++)
+        i + 1 >= paths.length || !paths[i + 1].startsWith(paths[i].endsWith('/') ? paths[i] : '${paths[i]}/'),
+    ];
 
 /// [paths] (what `find` printed, in tree order) as entries: one tree, its children (a folder with its count of entries inside, a
 /// file by itself); several trees (a glob), the trees themselves. The most entries first, then by name.
@@ -511,35 +527,41 @@ List<BlastEntry> _byFolder(List<String> paths, {bool capped = false}) {
     if (roots.isEmpty || !p.startsWith(under(roots.last))) roots.add(p);
   }
   final isRoot = roots.toSet();
+  final leaf = _leaves(paths);
   final inside = <String, int>{};
   final names = <String>[];
   String? last; // the entry the last path belongs to: where a capped listing stopped
   if (roots.length == 1) {
     final r = under(roots.single);
-    for (final p in paths) {
+    for (var i = 0; i < paths.length; i++) {
+      final p = paths[i];
       if (!p.startsWith(r) || p.length == r.length) continue;
       final rel = p.substring(r.length);
       final slash = rel.indexOf('/');
       final child = '$r${slash < 0 ? rel : rel.substring(0, slash)}';
       if (!inside.containsKey(child)) names.add(child);
-      inside[child] = (inside[child] ?? 0) + (slash < 0 ? 0 : 1);
+      inside[child] = (inside[child] ?? 0) + (slash >= 0 && leaf[i] ? 1 : 0);
       last = child;
     }
-    if (names.isEmpty) return [BlastEntry(roots.single)]; // a file, or an empty folder
+    if (names.isEmpty) return [BlastEntry(roots.single)]; // a file, or an empty folder, as the command wrote it
   } else {
     var root = '';
-    for (final p in paths) {
+    for (var i = 0; i < paths.length; i++) {
+      final p = paths[i];
       if (isRoot.contains(p)) {
         root = p;
         names.add(p);
         inside[p] = 0;
-      } else {
+      } else if (leaf[i]) {
         inside[root] = (inside[root] ?? 0) + 1;
       }
     }
     last = root;
   }
-  final e = [for (final n in names) BlastEntry(n, inside[n] ?? 0, capped && n == last && (inside[n] ?? 0) > 0)];
+  // Named from the target: under the one tree, the part after it; for a glob's matches, their own name.
+  final from = roots.length == 1 ? under(roots.single).length : 0;
+  String named(String n) => roots.length == 1 ? n.substring(from) : n.substring(n.lastIndexOf('/') + 1);
+  final e = [for (final n in names) BlastEntry(n, inside[n] ?? 0, capped && n == last && (inside[n] ?? 0) > 0, named(n))];
   e.sort((a, b) => b.inside != a.inside ? b.inside.compareTo(a.inside) : a.path.compareTo(b.path));
   return e;
 }

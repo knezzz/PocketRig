@@ -217,7 +217,7 @@ void main() {
     test('rm -rf build: count, size, the entries (a folder by its count, biggest first), and nothing changes', () async {
       final before = snapshot();
       final l = (await measure('rm -rf build')).single;
-      expect(l.summary, matches(RegExp(r'^15 files · \d+(\.\d)? [KM]B$')), reason: '1 dir + 1 subdir + 12 + 1 file');
+      expect(l.summary, matches(RegExp(r'^13 files · \d+(\.\d)? [KM]B$')), reason: '12 + 1 files; the two folders are not counted');
       expect(l.entries.first.path, 'build/sub', reason: 'the folder with files inside, first');
       expect(l.entries.first.inside, 1);
       expect(l.entries, hasLength(13), reason: 'sub and the 12 files, not each file and folder of the tree');
@@ -230,7 +230,7 @@ void main() {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       await sh('mkdir -p big/node_modules/a big/src big/docs && seq 1 40 | xargs -I{} touch big/node_modules/a/f{} && seq 1 7 | xargs -I{} touch big/src/s{} && touch big/docs/d big/.DS_Store');
       final l = (await measure('rm -rf big')).single;
-      expect(l.entries.map((e) => (e.path, e.inside)).take(3), [('big/node_modules', 41), ('big/src', 7), ('big/docs', 1)]);
+      expect(l.entries.map((e) => (e.path, e.inside)).take(3), [('big/node_modules', 40), ('big/src', 7), ('big/docs', 1)]);
       expect(l.entries.last.path, 'big/.DS_Store', reason: 'a lone file after the folders');
     });
 
@@ -241,7 +241,7 @@ void main() {
       expect(l[2].single.path, 'keep.map');
       final g = (await measure('rm -rf *')).single.entries;
       expect(g.first.path, 'build', reason: 'the match, not its files');
-      expect(g.first.inside, 14);
+      expect(g.first.inside, 13);
     });
 
     test('a glob is expanded by find on the host, dotfiles skipped like the shell does', () async {
@@ -257,7 +257,7 @@ void main() {
     });
 
     test('cd and -C pick the folder; a missing one says so', () async {
-      expect((await measure('cd build && rm -rf sub')).single.summary, startsWith('2 files'));
+      expect((await measure('cd build && rm -rf sub')).single.summary, startsWith('1 file '));
       expect((await measure('rm -rf gone/x')).single.summary, 'Nothing there.');
       final p = blastPlan('git -C nowhere reset --hard', cwd: dir.path)!;
       expect((await measureBlast(Host.local(me), p)).single.summary, 'That folder isn\'t there.');
@@ -285,7 +285,7 @@ void main() {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       await sh("mkdir trap && cd trap && echo x > '#count 0' && echo x > '#gone' && echo x > '#capped' && echo x > '#unsafe' && touch \"\$(printf 'a\\n#count 0')\"");
       var l = (await measure('rm -rf trap')).single;
-      expect(l.summary, startsWith('6 files'), reason: 'the folder and its 5 files, newline name counted once');
+      expect(l.summary, startsWith('5 files'), reason: '5 files in the folder (it is not counted), newline name counted once');
       expect(l.files.map((f) => f.split('/').last), containsAll(['#count 0', '#gone', '#capped', '#unsafe', 'a?#count 0']));
       await sh("git add -A trap >/dev/null; git reset -q trap");
       l = (await measure('git clean -fdx')).single;
@@ -296,11 +296,11 @@ void main() {
     test('a symlink with a trailing slash or a glob shows what rm would really delete', () async {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       await sh('ln -s build link');
-      expect((await measure('rm -rf link')).single.summary, startsWith('1 files'), reason: 'no slash: only the link');
+      expect((await measure('rm -rf link')).single.summary, startsWith('1 file '), reason: 'no slash: only the link');
       final slash = (await measure('rm -rf link/')).single;
-      expect(slash.summary, startsWith('15 files'), reason: 'the target\'s contents, like rm');
+      expect(slash.summary, startsWith('13 files'), reason: 'the target\'s contents, like rm');
       expect(slash.summary, isNot(contains(' 0 KB')));
-      expect((await measure('rm -rf link/*')).single.summary, startsWith('14 files'));
+      expect((await measure('rm -rf link/*')).single.summary, startsWith('13 files'));
     });
 
     test('.. after a symlink is resolved by the host, as rm will: on disk, not as text', () async {
@@ -310,7 +310,7 @@ void main() {
       await sh('mkdir -p ${out.path}/inner ${out.path}/x && echo f > ${out.path}/x/f && ln -s ${out.path}/inner link');
       for (final c in ['rm -rf link/../x', 'cd link && rm -rf ../x']) {
         final l = (await measure(c)).single;
-        expect(l.summary, startsWith('2 files'), reason: '$c: outside/x and its file, not <folder>/x');
+        expect(l.summary, startsWith('1 file '), reason: '$c: outside/x and its file, not <folder>/x');
       }
       expect((await measure('git -C link/.. clean -fd')).single.summary, 'It isn\'t a git repository.', reason: 'the real parent is not a repo, though the text parent is');
     });
@@ -398,7 +398,7 @@ void main() {
       runs = [];
       SshExec.debugConnect = (_) async => SshExec.fake((cmd) async {
             runs.add(cmd);
-            return '#count 3\n#kb 12\n=build/a\n=build/b\n=build/c\n';
+            return '#count 4\n#kb 12\n=build\n=build/a\n=build/b\n=build/c\n';
           });
     });
     tearDown(() => SshExec.debugConnect = null);
@@ -416,7 +416,7 @@ void main() {
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
       expect(find.text('3 files · 12 KB'), findsOneWidget);
-      expect(find.text('build/b'), findsOneWidget);
+      expect(find.text('b'), findsOneWidget, reason: 'named from the target');
       expect(runs, hasLength(1));
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
@@ -425,20 +425,31 @@ void main() {
       expect(runs, hasLength(1), reason: 'opened again: the same answer');
     });
 
+    test('+ N more says what the others are', () {
+      const dir = BlastEntry('a/d', 2, false, 'd'), file = BlastEntry('a/f', 0, false, 'f');
+      BlastLines l(int more, [String noun = 'files']) => BlastLines('t', 's', const [], more, noun: noun);
+      expect(moreLabel([file, file], l(0)), '+ 2 more files');
+      expect(moreLabel([file], l(0)), '+ 1 more file');
+      expect(moreLabel([dir, dir], l(0)), '+ 2 more folders');
+      expect(moreLabel([dir, file], l(0)), '+ 2 more items');
+      expect(moreLabel([file], l(1)), '+ 2 more files');
+      expect(moreLabel([file, file], l(0, 'commits')), '+ 2 more commits');
+    });
+
     testWidgets('a long list shows 5 paths and always the + N more line', (t) async {
-      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
+      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n=build\n${[for (var i = 0; i < 23; i++) '=build/file-$i'].join('\n')}\n');
       await show(t, PermissionAsk(tool: 'Bash', detail: 'rm -rf build'));
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
-      expect(find.text('build/file-4'), findsOneWidget);
-      expect(find.text('build/file-5'), findsNothing, reason: 'the sixth path is in the count');
-      expect(find.text('+ 18 more'), findsOneWidget, reason: '23 files, 5 listed');
+      expect(find.text('file-0'), findsOneWidget);
+      expect(find.text('file-9'), findsNothing, reason: 'sorted by name, the sixth path is in the count');
+      expect(find.text('+ 18 more files'), findsOneWidget, reason: '23 files, 5 listed');
       // The pointer over it shows every entry, a tap too.
       final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(t.getCenter(find.text('+ 18 more')));
+      await mouse.moveTo(t.getCenter(find.text('+ 18 more files')));
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('build/file-9', findRichText: true), findsWidgets);
+      expect(find.textContaining('file-22', findRichText: true), findsWidgets);
       await mouse.moveTo(const Offset(5, 5));
       await t.pumpAndSettle(const Duration(seconds: 1));
     });
@@ -448,12 +459,12 @@ void main() {
       await show(t, PermissionAsk(tool: 'Bash', detail: 'rm -rf big'));
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
-      expect(find.text('+ 2+ more'), findsOneWidget, reason: '6 folders, 5 shown, and more not listed');
-      await t.tap(find.text('+ 2+ more'));
+      expect(find.text('+ 2+ more items'), findsOneWidget, reason: '6 folders, 5 shown, and more not listed');
+      await t.tap(find.text('+ 2+ more items'));
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('big/c6/  2+ files', findRichText: true), findsOneWidget, reason: 'where it stopped: at least');
+      expect(find.textContaining('c6/  2+ files', findRichText: true), findsOneWidget, reason: 'where it stopped: at least');
       expect(find.textContaining('did not list', findRichText: true), findsOneWidget);
-      expect(find.textContaining('big/c1/  2 files', findRichText: true), findsOneWidget, reason: 'listed whole: exact');
+      expect(find.textContaining('c1/  2 files', findRichText: true), findsOneWidget, reason: 'listed whole: exact');
       await t.pumpAndSettle(const Duration(seconds: 15));
     });
 

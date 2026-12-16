@@ -63,12 +63,16 @@ class RequestCard extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
     this.scrolls = false,
+    this.bounded = false,
   });
   final String title;
 
-  /// Under a height limit (the Chat dock): the header stays and the body scrolls, from its top, where the command is. Needs a
-  /// bounded height.
+  /// Under a height limit too short for the card (a phone with its keyboard up): the header stays and the body scrolls from its
+  /// foot, where the answers are. Needs a bounded height.
   final bool scrolls;
+
+  /// Under a height limit with room: the header stays and the body takes the rest ([PermissionCard] scrolls its command in it).
+  final bool bounded;
   final String? where;
   final String? age;
   final bool done;
@@ -108,7 +112,9 @@ class RequestCard extends StatelessWidget {
             ]),
           ),
           if (scrolls)
-            Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: child))
+            Flexible(child: SingleChildScrollView(reverse: true, padding: const EdgeInsets.all(12), child: child))
+          else if (bounded)
+            Flexible(child: Padding(padding: const EdgeInsets.all(12), child: child))
           else
             Padding(padding: const EdgeInsets.all(12), child: child),
         ]),
@@ -160,9 +166,10 @@ class PermissionCard extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
     this.scrolls = false,
+    this.bounded = false,
   });
   final String who;
-  final bool scrolls;
+  final bool scrolls, bounded;
   final PermissionAsk ask;
   final Widget answer;
 
@@ -189,6 +196,7 @@ class PermissionCard extends StatelessWidget {
       age: age,
       margin: margin,
       scrolls: scrolls,
+      bounded: bounded,
       semanticsLabel: semanticsLabel ?? 'Permission request: $title',
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (note != null && note!.isNotEmpty)
@@ -196,8 +204,19 @@ class PermissionCard extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(note!, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
-        PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
-        if (blast != null) blast!,
+        // Bounded: the command and the Blast radius scroll from the command, above the answers, which stay in view (a Not sent
+        // with Retry, the note after a Deny & tell it, are among them).
+        if (bounded)
+          Flexible(
+              child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PermissionCode(ask.detail, maxHeight: 140),
+            if (blast != null) blast!,
+          ])))
+        else ...[
+          PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
+          if (blast != null) blast!,
+        ],
         const SizedBox(height: 12),
         answer,
       ]),

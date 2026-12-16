@@ -25,7 +25,7 @@ void main() {
   });
 
   // The Chat dock under a short pane with the longest Blast radius list open: the list gives way, nothing else.
-  for (final room in [300.0, 380.0, 480.0, 700.0]) {
+  for (final room in [200.0, 300.0, 380.0, 480.0, 700.0]) {
     testWidgets('a ${room.toInt()} px dock with an open 10-row Blast radius list: header, command, label and answers all in view, the list from its first rows', (tester) async {
       BlastRadius.forget();
       SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
@@ -58,17 +58,15 @@ void main() {
       expect(tester.takeException(), isNull);
       final dock = tester.getRect(find.byType(PermissionDock));
       expect(dock.height, lessThanOrEqualTo(room));
-      // On any pane the card opens on its header, the command and the label; the answers are in view when the card fits, and a
-      // short pane scrolls to them.
-      for (final t in ['lead wants to run a command', 'homelab', 'Remove the build folder', 'rm -rf build', 'Blast radius', if (room >= 480) ...['Deny', 'Allow once', '+ 18 more']]) {
+      // The header and the answers are in view on any pane. With room for the card (280 px and up) the command and the label are
+      // too, and the Blast radius list scrolls above the answers; a shorter pane scrolls the whole body, from the answers.
+      final inView = ['lead wants to run a command', 'homelab', 'Deny', 'Allow once', if (room >= 280) ...['Remove the build folder', 'rm -rf build', 'Blast radius'], if (room >= 480) '+ 18 more'];
+      for (final t in inView) {
         final r = tester.getRect(find.text(t));
-        expect(r.top, greaterThanOrEqualTo(dock.top), reason: t);
-        expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: t);
+        expect(r.top, greaterThanOrEqualTo(dock.top), reason: '$t at $room');
+        expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: '$t at $room');
       }
       expect(find.text('+ 18 more'), findsOneWidget, reason: 'the more line is there, scrolled to if the pane is short');
-      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
-      await tester.pump();
-      expect(tester.getRect(find.text('Allow once')).bottom, lessThanOrEqualTo(dock.bottom), reason: 'scrolled to the foot: the answers');
     });
   }
 

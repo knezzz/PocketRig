@@ -58,15 +58,23 @@ void main() {
       expect(tester.takeException(), isNull);
       final dock = tester.getRect(find.byType(PermissionDock));
       expect(dock.height, lessThanOrEqualTo(room));
-      // The header and the answers are in view on any pane. With room for the card (280 px and up) the command and the label are
-      // too, and the Blast radius list scrolls above the answers; a shorter pane scrolls the whole body, from the answers.
-      final inView = ['lead wants to run a command', 'homelab', 'Deny', 'Allow once', if (room >= 280) ...['Remove the build folder', 'rm -rf build', 'Blast radius'], if (room >= 480) '+ 18 more'];
+      // The header and the answers are in view on any pane. With room for the card (360 px and up) the command and the label are
+      // too, the Blast radius list the only thing that scrolls; a shorter pane scrolls the whole body, from the answers.
+      final inView = ['lead wants to run a command', 'homelab', 'Deny', 'Allow once', if (room >= 360) ...['Remove the build folder', 'rm -rf build', 'Blast radius'], if (room >= 480) '+ 18 more'];
       for (final t in inView) {
         final r = tester.getRect(find.text(t));
         expect(r.top, greaterThanOrEqualTo(dock.top), reason: '$t at $room');
         expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: '$t at $room');
       }
       expect(find.text('+ 18 more'), findsOneWidget, reason: 'the more line is there, scrolled to if the pane is short');
+      // Scrolling the list (or the body, on a short pane) never takes the command or the answers away where the card has room.
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
+      await tester.pump();
+      for (final t in ['lead wants to run a command', 'Deny', 'Allow once', if (room >= 360) ...['rm -rf build', 'Blast radius']]) {
+        final r = tester.getRect(find.text(t));
+        expect(r.top, greaterThanOrEqualTo(dock.top), reason: '$t after scrolling at $room');
+        expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: '$t after scrolling at $room');
+      }
     });
   }
 

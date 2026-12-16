@@ -204,19 +204,10 @@ class PermissionCard extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(note!, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
-        // Bounded: the command and the Blast radius scroll from the command, above the answers, which stay in view (a Not sent
-        // with Retry, the note after a Deny & tell it, are among them).
-        if (bounded)
-          Flexible(
-              child: SingleChildScrollView(
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PermissionCode(ask.detail, maxHeight: 140),
-            if (blast != null) blast!,
-          ])))
-        else ...[
-          PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
-          if (blast != null) blast!,
-        ],
+        // Bounded: the header, the command and the answers stay in view (a Not sent with Retry and the note after a Deny & tell it
+        // are among the answers); only the Blast radius list gives way, and scrolls.
+        PermissionCode(ask.detail, maxHeight: compact ? 90 : 140),
+        if (blast != null) bounded ? Flexible(child: blast!) : blast!,
         const SizedBox(height: 12),
         answer,
       ]),

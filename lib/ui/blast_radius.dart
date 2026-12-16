@@ -123,7 +123,8 @@ class _BlastRadiusState extends State<BlastRadius> {
           ),
         ),
       ),
-      if (open) body,
+      // In a bounded card (the Chat dock) the list is the one thing that gives way: it scrolls in what the card has left.
+      if (open) Flexible(child: SingleChildScrollView(child: body)),
     ]);
   }
 }

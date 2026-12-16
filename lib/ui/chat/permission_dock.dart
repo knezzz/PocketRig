@@ -63,8 +63,9 @@ class PermissionDock extends StatelessWidget {
   /// Keyboard shortcuts and their hint; defaults to [isDesktop].
   final bool? desktop;
 
-  /// Below this much room the card can't hold its header, a command and its answers: the body scrolls from the answers.
-  static const _roomForCard = 280.0;
+  /// Below this much room the card can't hold its header, the command, the Blast radius label and the answers: the body scrolls
+  /// from the answers.
+  static const _roomForCard = 360.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _build(context, box.maxHeight));
@@ -86,7 +87,7 @@ class PermissionDock extends StatelessWidget {
       ask: ask,
       note: note,
       blast: blast,
-      // Under a height limit (the chat's): the header stays; with room the answers stay and the command scrolls, else all scrolls.
+      // Under a height limit (the chat's): the header stays; with room only the Blast radius list scrolls, else all scrolls from the answers.
       bounded: room.isFinite && room >= _roomForCard,
       scrolls: room.isFinite && room < _roomForCard,
       semanticsLabel: 'Permission request: $question',

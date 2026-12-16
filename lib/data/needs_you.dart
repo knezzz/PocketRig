@@ -242,7 +242,11 @@ class PermissionAsk {
     }
     if (h > 0 && lines[h - 1].isNotEmpty && (stopped || end > 80)) return null;
     if (h < 0) return null;
-    final body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
+    var body = [for (final l in lines.sublist(h + 1, end)) if (l.isNotEmpty) l];
+    // A call an `ask` rule stopped is drawn between two dashed rules, with the rule's own words under it:
+    //   Bash command / Run shell command / ╌╌╌ / the command / ╌╌╌ / Rule Bash(git *) … says to ask. / /permissions to update rules
+    final dashes = [for (var i = 0; i < body.length; i++) if (RegExp(r'^╌+$').hasMatch(body[i])) i];
+    if (dashes.length >= 2) body = body.sublist(dashes[0] + 1, dashes[1]);
     if (body.isEmpty) return null;
     final tool = switch (lines[h].split(' ').first) {
       'Bash' => 'Bash',

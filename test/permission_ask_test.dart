@@ -398,6 +398,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // A call an ask rule stopped (the throwaway rig's, read off its real screen): the command sits between dashed rules.
+  const ruleDialog = ' Bash command\n\n Run shell command\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n git -C repo status\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Rule Bash(git *) from command line arguments says to ask.\n /permissions to update rules\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n';
+
+  test('the dialog an ask rule shows: the command between its dashed rules, not the rule\'s words', () {
+    final a = PermissionAsk.fromScreen(ruleDialog)!;
+    expect(a.tool, 'Bash');
+    expect(a.detail, 'git -C repo status');
+  });
+
+  testWidgets('"dialog owns input" with an ask-rule dialog on screen and the log\'s call the same: the Bash permission card', (tester) async {
+    const status = {'type': 'tool_use', 'id': 't5', 'name': 'Bash', 'input': {'command': 'git -C repo status'}};
+    final lead = await leadAfterRefresh(tester, [_log([status])],
+        screen: '@@scroll\tlead@conveyor\n$ruleDialog\n@@screen\tlead@conveyor\n$ruleDialog', reason: 'dialog owns input');
+    final ask = askOf(lead, null);
+    expect(ask.isPermission, isTrue);
+    expect(ask.detail, 'git -C repo status');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('"dialog owns input": the log a sync behind, no log, no dialog, or a selection dialog: the plain card, no Allow', (tester) async {
     const earlier = {'type': 'tool_use', 'id': 't0', 'name': 'Bash', 'input': {'command': 'ls'}};
     final screen = screenOf(['git push --force origin main'], opt2: "Yes, and don't ask again for git push commands in /w");

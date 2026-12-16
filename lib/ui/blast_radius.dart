@@ -94,7 +94,11 @@ class _BlastRadiusState extends State<BlastRadius> {
                   if (lines.length > 1) Text(l.title, style: small),
                   Text(l.summary, style: TextStyle(fontSize: kText)),
                   Builder(builder: (context) {
-                    final left = per - textH - (lines.length > 1 ? smallH : 0) - 4 - 32 - 4;
+                    final moreH = smallH + 12; // the "+ N more" line with its 6 px above and below
+                    final head = textH + (lines.length > 1 ? smallH : 0);
+                    final left = per - head - 4 - moreH - 4;
+                    // Not even the summary and "+ N more" fit: the summary stands alone, with nothing clipped under it.
+                    if (per - head < moreH + 4) return const SizedBox.shrink();
                     var fit = left.isFinite ? (left / rowH).floor() : blastRows;
                     fit = fit < 2 ? 0 : (fit > blastRows ? blastRows : fit);
                     if (fit > l.entries.length) fit = l.entries.length;

@@ -869,7 +869,7 @@ class _ChatPageState extends State<ChatPage> {
               if (permission && !canRestartInTmux(_seat))
                 ConstrainedBox(
                   // A short pane gives the dock nearly all of it (the transcript keeps 24 px): the command and the answers fit together.
-                  constraints: BoxConstraints(maxHeight: box.maxHeight < 400 ? box.maxHeight - 24 : box.maxHeight * 0.75),
+                  constraints: BoxConstraints(maxHeight: box.maxHeight < 400 ? box.maxHeight - 24 : box.maxHeight * 0.85),
                   child: _permissionDock(_permissionCall(), modeLabel, short: box.maxHeight < 400),
                 ),
             ]),

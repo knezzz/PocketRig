@@ -70,7 +70,11 @@ void main() {
         expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: '$t at $room');
       }
       expect(find.textContaining(RegExp(r'^file-\d+$')).evaluate().length, isNot(1), reason: 'never a lone row at $room: none, or two and up');
-      expect(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\+ \d+ more files$').hasMatch(w.data ?? '')), findsOneWidget, reason: 'the more line is there');
+      // With room for the summary and the more line the list opens on at least two whole rows; under it, the summary alone (no clipped speck).
+      final rows = find.textContaining(RegExp(r'^file-\d+$')).evaluate().length;
+      expect(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\+ \d+ more files$').hasMatch(w.data ?? '')), room == 300 ? findsNothing : findsOneWidget, reason: 'the more line at $room (300: pinned with no room for it)');
+      if (room >= 380 || room < 300) expect(rows, greaterThanOrEqualTo(2), reason: 'rows at $room');
+      if (room == 300) expect(rows, 0, reason: 'rows at $room');
       // Scrolling the list (or the body, on a short pane) never takes the command or the answers away where the card has room.
       await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
       await tester.pump();

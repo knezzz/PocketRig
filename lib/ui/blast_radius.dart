@@ -1,14 +1,9 @@
-import 'dart:math' show max;
-
 import 'package:flutter/material.dart';
 
 import '../data/blast_radius.dart';
 import '../data/needs_you.dart' show PermissionAsk;
 import '../models.dart' show Host;
 import 'theme.dart';
-
-/// The paths listed under a summary; the rest is the "+ N more" line, which always shows.
-const blastRows = 5;
 
 /// A collapsed "Blast radius" row under a risky Bash command on a permission request (Chat and Needs you only): what the
 /// command would touch, measured on the agent's host when it is opened. A report only; Allow and Deny never wait on it.
@@ -91,9 +86,9 @@ class _BlastRadiusState extends State<BlastRadius> {
             for (final l in lines) ...[
               if (lines.length > 1) Text(l.title, style: small),
               Text(l.summary, style: TextStyle(fontSize: kText)),
-              if (l.files.isNotEmpty) const SizedBox(height: 4),
-              for (final f in l.files.take(blastRows)) Text(_tail(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kCode, color: k.muted)),
-              if (l.more + max(0, l.files.length - blastRows) case final more when more > 0) Text('+ $more more', style: small),
+              if (l.entries.isNotEmpty) const SizedBox(height: 4),
+              for (final e in l.entries.take(blastRows)) _EntryRow(e),
+              if (l.entries.length - blastRows + l.more case final more when more > 0) _More(more, l),
               const SizedBox(height: 4),
             ],
           ]);
@@ -126,5 +121,73 @@ class _BlastRadiusState extends State<BlastRadius> {
       // In a bounded card (the Chat dock) the list is the one thing that gives way: it scrolls in what the card has left.
       if (open) Flexible(child: SingleChildScrollView(child: body)),
     ]);
+  }
+}
+
+/// "1,204" for a count.
+String _n(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+String _entryText(BlastEntry e) => e.inside > 0 ? '${e.path.endsWith('/') ? e.path : '${e.path}/'}  ${_n(e.inside)} files' : e.path;
+
+/// One path in the open list; a folder says how many files go with it, at the right.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow(this.e);
+  final BlastEntry e;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = mono(context, size: kCode, color: Tokens.of(context).muted);
+    final path = e.inside > 0 && !e.path.endsWith('/') ? '${e.path}/' : e.path;
+    if (e.inside == 0) return Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    return Row(children: [
+      Expanded(child: Text(_tail(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+      Text('  ${_n(e.inside)} files', style: style),
+    ]);
+  }
+}
+
+/// "+ N more": the whole list in a popover, on the Mac while the pointer is over it, on a phone when it is tapped.
+class _More extends StatefulWidget {
+  const _More(this.count, this.lines);
+  final int count;
+  final BlastLines lines;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  final _tip = GlobalKey<TooltipState>();
+  static const _shown = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final all = widget.lines.entries;
+    final text = [
+      for (final e in all.take(_shown)) _entryText(e),
+      if (all.length > _shown) '… and ${all.length - _shown} more',
+      if (widget.lines.more > 0) '… and more the computer did not list (it stops at 10,000)',
+    ].join('\n');
+    return Semantics(
+      button: true,
+      label: '${widget.count} more, show all',
+      onTap: () => _tip.currentState?.ensureTooltipVisible(),
+      excludeSemantics: true,
+      child: Tooltip(
+        key: _tip,
+        message: text,
+        triggerMode: TooltipTriggerMode.tap,
+        preferBelow: false,
+        waitDuration: Duration.zero,
+        showDuration: const Duration(seconds: 12),
+        constraints: const BoxConstraints(maxWidth: 640),
+        textStyle: mono(context, size: kCode, color: Colors.white),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text('+ ${widget.count} more', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        ),
+      ),
+    );
   }
 }

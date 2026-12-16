@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/blast_radius.dart';
@@ -213,14 +214,34 @@ void main() {
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
-    test('rm -rf build: count, size, the first 10 listed, and nothing changes', () async {
+    test('rm -rf build: count, size, the entries (a folder by its count, biggest first), and nothing changes', () async {
       final before = snapshot();
       final l = (await measure('rm -rf build')).single;
       expect(l.summary, matches(RegExp(r'^15 files · \d+(\.\d)? [KM]B$')), reason: '1 dir + 1 subdir + 12 + 1 file');
-      expect(l.files, hasLength(10));
-      expect(l.files.every((f) => f.startsWith('build')), isTrue, reason: 'relative to the folder, as rm names them: ${l.files.first}');
-      expect(l.more, 5);
+      expect(l.entries.first.path, 'build/sub', reason: 'the folder with files inside, first');
+      expect(l.entries.first.inside, 1);
+      expect(l.entries, hasLength(13), reason: 'sub and the 12 files, not each file and folder of the tree');
+      expect(l.files.every((f) => f.startsWith('build/')), isTrue, reason: 'relative to the folder, as rm names them: ${l.files.first}');
+      expect(l.more, 0);
       expect(snapshot(), before);
+    });
+
+    test('a big tree is one line per folder, the most files first', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh('mkdir -p big/node_modules/a big/src big/docs && seq 1 40 | xargs -I{} touch big/node_modules/a/f{} && seq 1 7 | xargs -I{} touch big/src/s{} && touch big/docs/d big/.DS_Store');
+      final l = (await measure('rm -rf big')).single;
+      expect(l.entries.map((e) => (e.path, e.inside)).take(3), [('big/node_modules', 41), ('big/src', 7), ('big/docs', 1)]);
+      expect(l.entries.last.path, 'big/.DS_Store', reason: 'a lone file after the folders');
+    });
+
+    test('each target is its own list; a glob lists the matches themselves, with what is inside each', () async {
+      final l = (await measure('rm -rf build other keep.map')).map((x) => x.entries).toList();
+      expect(l[0].first.path, 'build/sub');
+      expect(l[1].single.path, 'other', reason: 'an empty folder is itself');
+      expect(l[2].single.path, 'keep.map');
+      final g = (await measure('rm -rf *')).single.entries;
+      expect(g.first.path, 'build', reason: 'the match, not its files');
+      expect(g.first.inside, 14);
     });
 
     test('a glob is expanded by find on the host, dotfiles skipped like the shell does', () async {
@@ -333,7 +354,7 @@ void main() {
       final t = Stopwatch()..start();
       final l = (await measure('rm -rf big')).single;
       expect(l.summary, '10000+ files');
-      expect(l.files, hasLength(10));
+      expect(l.entries, hasLength(9999), reason: 'the entries of the 10000 it listed');
       expect(t.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
@@ -393,6 +414,14 @@ void main() {
       expect(find.text('build/file-4'), findsOneWidget);
       expect(find.text('build/file-5'), findsNothing, reason: 'the sixth path is in the count');
       expect(find.text('+ 18 more'), findsOneWidget, reason: '23 files, 5 listed');
+      // The pointer over it shows every entry, a tap too.
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(t.getCenter(find.text('+ 18 more')));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('build/file-9', findRichText: true), findsWidgets);
+      await mouse.moveTo(const Offset(5, 5));
+      await t.pumpAndSettle(const Duration(seconds: 1));
     });
 
     testWidgets('a command it can\'t parse says so, runs nothing, and a failure is one line', (t) async {

@@ -11,7 +11,10 @@ import 'projects.dart' show shQuote, shellDir;
 /// `--no-optional-locks` so git writes no index, and no fsmonitor, signature check or lazy fetch. A repository with a
 /// `filter.*` config (git would run its clean filter on diff) is not measured.
 class BlastStep {
-  const BlastStep(this.title, this.noun, this.command);
+  const BlastStep(this.title, this.noun, this.command, {this.group = false});
+
+  /// The listing is a tree of paths (rm): its lines are summarised by folder. Else they are a list (git's), kept in its order.
+  final bool group;
 
   /// "rm · build", "git reset --hard".
   final String title;
@@ -31,18 +34,31 @@ class BlastPlan {
   final String? cant;
 }
 
-/// What one measured step shows.
-class BlastLines {
-  const BlastLines(this.title, this.summary, this.files, this.more);
-  final String title;
-  final String summary;
-  final List<String> files;
-
-  /// Listing entries beyond [files].
-  final int more;
+/// One line of the list: a file or a git line, or a folder with the [inside] entries that go with it (`build/  1,204 files`).
+class BlastEntry {
+  const BlastEntry(this.path, [this.inside = 0]);
+  final String path;
+  final int inside;
 }
 
-const _listCap = 10;
+/// What one measured step shows.
+class BlastLines {
+  const BlastLines(this.title, this.summary, this.entries, this.more);
+  final String title;
+  final String summary;
+
+  /// What would go, folders summarised, the biggest first (a git list keeps git's order).
+  final List<BlastEntry> entries;
+
+  /// Listing entries the host did not send (it stops at 10000).
+  final int more;
+
+  /// The paths of [entries].
+  List<String> get files => [for (final e in entries) e.path];
+}
+
+/// The entries shown under the summary; the rest are behind "+ N more".
+const blastRows = 5;
 
 // ---- the fixed scripts (never built from the command text) ----
 //
@@ -70,7 +86,7 @@ $G rev-parse --git-dir >/dev/null 2>&1 || { echo '#norepo'; exit; }
 { $G config --local --includes --get-regexp '^filter\.' || $G config --worktree --includes --get-regexp '^filter\.'; } >/dev/null 2>&1 && { echo '#unsafe'; exit; }
 ''';
 
-const _cap = r'''| head -n 10001 | awk 'NR<=10{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
+const _cap = r'''| head -n 10001 | awk 'NR<=10000{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
 
 String _script(String raw) => '$_chain${raw.replaceAll('@PRE@', _gitPrelude)}'.replaceAll('@CAP@', _cap);
 
@@ -119,7 +135,7 @@ final _pushScript = _script(r'''
 @PRE@
 $G rev-parse --verify --quiet "$2^{commit}" >/dev/null && $G rev-parse --verify --quiet "$1^{commit}" >/dev/null || { echo '#noref'; exit; }
 echo "#count $($G rev-list --count "$1..$2" 2>/dev/null)"
-$G log --oneline -n 10 "$1..$2" -- 2>/dev/null | sed 's/^/=/'
+$G log --oneline -n 200 "$1..$2" -- 2>/dev/null | sed 's/^/=/'
 ''');
 
 String _run(String script, List<String> args, List<String> chain) => "sh -c ${shQuote(script)} sh ${[chain.length ~/ 2, ...chain, ...args].join(' ')}";
@@ -320,7 +336,7 @@ BlastPlan? _rm(List<_Word> args, _Here here) {
     } else if (slash) {
       path = t.substring(0, t.length - 1);
     }
-    steps.add(BlastStep('rm · $t', 'files', _run(_rmScript, [recursive ? '1' : '0', _pathArg(w, path), shQuote(name), slash ? '1' : '0'], abs ? const [] : here.chain)));
+    steps.add(BlastStep('rm · $t', 'files', _run(_rmScript, [recursive ? '1' : '0', _pathArg(w, path), shQuote(name), slash ? '1' : '0'], abs ? const [] : here.chain), group: true));
   }
   return BlastPlan.steps(steps);
 }
@@ -437,7 +453,8 @@ BlastLines _read(BlastStep s, String out) {
   for (final line in out.split('\n')) {
     // A listing line starts with `=`; anything else is a marker of ours.
     if (line.startsWith('=')) {
-      if (files.length < _listCap) files.add(line.substring(1));
+      // A glob is found from `.`: its matches print as `./build`, which no one writes.
+      files.add(s.group && line.startsWith('=./') ? line.substring(3) : line.substring(1));
     } else if (line == '#gone') {
       said = 'That folder isn\'t there.';
     } else if (line == '#norepo') {
@@ -465,5 +482,46 @@ BlastLines _read(BlastStep s, String out) {
           if (text != null && text.isNotEmpty) text else '$count${capped ? '+' : ''} ${s.noun}',
           if (kb >= 0) _size(kb),
         ].join(' · ');
-  return BlastLines(s.title, summary, files, count > files.length ? count - files.length : 0);
+  return BlastLines(s.title, summary, s.group ? _byFolder(files) : [for (final f in files) BlastEntry(f)], count > files.length ? count - files.length : 0);
+}
+
+/// [paths] (what `find` printed, in tree order) as entries: one tree, its children (a folder with its count of entries inside, a
+/// file by itself); several trees (a glob), the trees themselves. The most entries first, then by name.
+List<BlastEntry> _byFolder(List<String> paths) {
+  if (paths.isEmpty) return const [];
+  String under(String r) => r.endsWith('/') ? r : '$r/';
+  // The trees: a path no earlier one is the folder of.
+  final roots = <String>[];
+  for (final p in paths) {
+    if (roots.isEmpty || !p.startsWith(under(roots.last))) roots.add(p);
+  }
+  final isRoot = roots.toSet();
+  final inside = <String, int>{};
+  final names = <String>[];
+  if (roots.length == 1) {
+    final r = under(roots.single);
+    for (final p in paths) {
+      if (!p.startsWith(r) || p.length == r.length) continue;
+      final rel = p.substring(r.length);
+      final slash = rel.indexOf('/');
+      final child = '$r${slash < 0 ? rel : rel.substring(0, slash)}';
+      if (!inside.containsKey(child)) names.add(child);
+      inside[child] = (inside[child] ?? 0) + (slash < 0 ? 0 : 1);
+    }
+    if (names.isEmpty) return [BlastEntry(roots.single)]; // a file, or an empty folder
+  } else {
+    var root = '';
+    for (final p in paths) {
+      if (isRoot.contains(p)) {
+        root = p;
+        names.add(p);
+        inside[p] = 0;
+      } else {
+        inside[root] = (inside[root] ?? 0) + 1;
+      }
+    }
+  }
+  final e = [for (final n in names) BlastEntry(n, inside[n] ?? 0)];
+  e.sort((a, b) => b.inside != a.inside ? b.inside.compareTo(a.inside) : a.path.compareTo(b.path));
+  return e;
 }

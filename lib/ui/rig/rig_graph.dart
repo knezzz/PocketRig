@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -281,13 +281,40 @@ class GraphPainter extends CustomPainter {
   final String? focus;
   final Tokens k;
 
+  /// The dashes of [path]: on a straight run each one covers [k*period, k*period + on] in the canvas's own x (or y), whichever way the wire
+  /// goes and wherever it starts, so wires drawn over the same cells draw the same dashes. A corner is drawn solid.
   static Iterable<Path> dashes(Path path, double on, double off) sync* {
+    final p = on + off;
     for (final PathMetric m in path.computeMetrics()) {
+      double? start;
       var d = 0.0;
       while (d < m.length) {
-        yield m.extractPath(d, (d + on).clamp(0, m.length));
-        d += on + off;
+        final t = m.getTangentForOffset(d)!;
+        final v = t.vector, horizontal = v.dy.abs() < 0.01, vertical = v.dx.abs() < 0.01;
+        bool inDash = true;
+        var len = 0.5;
+        if (horizontal || vertical) {
+          final up = (horizontal ? v.dx : v.dy) > 0;
+          // a hair along the run, so a boundary counts as the state after it
+          final c = (horizontal ? t.position.dx : t.position.dy) + (up ? 1e-4 : -1e-4);
+          final r = ((c % p) + p) % p;
+          if (up) {
+            inDash = r < on;
+            len = inDash ? on - r : p - r;
+          } else {
+            inDash = r > 0 && r <= on;
+            len = inDash ? r : (r > on ? r - on : p - on);
+          }
+        }
+        if (inDash) {
+          start ??= d;
+        } else if (start != null) {
+          yield m.extractPath(start, d);
+          start = null;
+        }
+        d += max(len, 0.25);
       }
+      if (start != null) yield m.extractPath(start, m.length);
     }
   }
 
@@ -306,6 +333,13 @@ class GraphPainter extends CustomPainter {
       tp.paint(canvas, Offset(r.right - 12 - tp.width, r.top + 9));
     }
     // Every wire at full strength, the live ones over the rest; with a seat pointed at or selected, its wires stay and the others fade.
+    // A dotted or dashed piece two wires share (observes lanes) is drawn once: the dashes are at the canvas's own positions, so the same piece has the same bounds and is not stacked (alpha adds).
+    final drawn = <Rect>{};
+    void once(Canvas canvas, Path d, Paint paint) {
+      final b = d.getBounds();
+      if (drawn.add(Rect.fromLTRB((b.left * 2).roundToDouble() / 2, (b.top * 2).roundToDouble() / 2, (b.right * 2).roundToDouble() / 2, (b.bottom * 2).roundToDouble() / 2))) canvas.drawPath(d, paint);
+    }
+
     final order = [...model.wires]..sort((a, b) => (a.live ? 1 : 0) - (b.live ? 1 : 0));
     for (final w in (hideWires ? const <GraphWire>[] : order)) {
       final r = routed.wires[w.id];
@@ -326,7 +360,7 @@ class GraphPainter extends CustomPainter {
         }
       } else if (ink.dotted) {
         for (final d in dashes(path, 2, 3)) {
-          canvas.drawPath(d, paint);
+          once(canvas, d, paint);
         }
       } else {
         canvas.drawPath(path, paint);

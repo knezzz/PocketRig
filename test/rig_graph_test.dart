@@ -336,6 +336,24 @@ void main() {
     await check(300);
   });
 
+  test('dashes sit at the canvas\'s own positions: a line drawn either way, from anywhere, has the same dashes', () {
+    Set<double> starts(Path p) => {for (final d in GraphPainter.dashes(p, 2, 3)) (d.getBounds().left * 2).round() / 2};
+    final right = starts(Path()..moveTo(10, 5)..lineTo(110, 5)), left = starts(Path()..moveTo(97, 5)..lineTo(33, 5));
+    // every dash that starts in the part both cover is a dash of the other, at a multiple of the period (5)
+    for (final x in right.where((x) => x > 35 && x < 95)) {
+      expect(x % 5, 0);
+      expect(left.contains(x), isTrue, reason: 'dash at $x');
+    }
+  });
+
+  test('dotted pieces two wires share are the same pieces (so the painter draws them once)', () {
+    Set<List<double>> pieces(Path p) => {for (final d in GraphPainter.dashes(p, 2, 3)) [for (final v in [d.getBounds().top, d.getBounds().bottom]) (v * 2).roundToDouble() / 2]};
+    final a = pieces(Path()..moveTo(100, 20)..lineTo(100, 200)), b = pieces(Path()..moveTo(100, 150)..lineTo(100, 31));
+    final mine = b.where((r) => r[0] > 36 && r[1] < 145).toList();
+    expect(mine, isNotEmpty);
+    expect(mine.every((r) => a.any((x) => x[0] == r[0] && x[1] == r[1])), isTrue);
+  });
+
   test('no chip sits on a pod\'s border', () {
     final m = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'in-progress', lead, impl), item('qitem-2-bbbb', 'pending', impl, review), item('qitem-4-dddd', 'blocked', lead, review)]);
     final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: 1200, fillHeight: 400);

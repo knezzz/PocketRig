@@ -34,7 +34,7 @@ class RigGraph extends StatefulWidget {
 }
 
 class _RigGraphState extends State<RigGraph> {
-  static const minScale = 0.75;
+  static const minScale = 0.6; // a 5-column rig next to the sidebar fits at about 0.7; below 0.6 the text is too small and the graph pans
   String? _selected;
   String? _hover;
   final _new = NewChips();
@@ -50,7 +50,7 @@ class _RigGraphState extends State<RigGraph> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
         final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires, fillWidth: box.maxWidth, fillHeight: room);
-        // Fit to the page's width, down to minScale (about 9 px text); below that the graph pans from the first pod.
+        // Fit to the page's width, down to minScale (about 7 px text); below that the graph pans from the first pod.
         final scale = (box.maxWidth / routed.size.width).clamp(minScale, 1.0);
         return Scrollbar(
         thumbVisibility: false,

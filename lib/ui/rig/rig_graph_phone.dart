@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -41,8 +42,9 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
   bool _fitted = false;
   bool _touched = false;
 
-  /// The graph has been panned or zoomed: the minimap shows from then on (before, it would only cover the first view's wires).
-  bool _panned = false;
+  /// The graph is being panned or zoomed (and for a second after): the minimap shows only then, so it never sits over content at rest.
+  bool _moving = false;
+  Timer? _fade;
   int? _openedOn;
 
   /// Null until it is known whether the hint was ever shown; it shows once ever.
@@ -62,6 +64,7 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
 
   @override
   void dispose() {
+    _fade?.cancel();
     _tc.dispose();
     super.dispose();
   }
@@ -186,7 +189,12 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
                   transformationController: _tc,
                   onInteractionStart: (_) {
                     _touched = true;
-                    if (!_panned) setState(() => _panned = true);
+                    _fade?.cancel();
+                    if (!_moving) setState(() => _moving = true);
+                  },
+                  onInteractionEnd: (_) {
+                    _fade?.cancel();
+                    _fade = Timer(const Duration(seconds: 1), () => mounted ? setState(() => _moving = false) : null);
                   },
                   constrained: false,
                   minScale: 0.2,
@@ -208,7 +216,12 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
                   ),
                 ),
               ),
-              if (_panned) Positioned(right: 8, top: 8, child: GraphMinimap(routed: routed, controller: _tc, view: _view)),
+              Positioned(
+                  right: 8,
+                  top: 8,
+                  child: IgnorePointer(
+                      child: AnimatedOpacity(
+                          opacity: _moving ? 1 : 0, duration: const Duration(milliseconds: 250), child: GraphMinimap(routed: routed, controller: _tc, view: _view)))),
             ]),
           );
         }),

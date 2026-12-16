@@ -12,6 +12,9 @@ import 'package:pocket_rig/ui/rig/rig_graph.dart' show WireChip;
 import 'package:pocket_rig/ui/rig/graph_hint.dart' show forgetGraphHint;
 import 'golden/fixtures.dart';
 
+double mapOpacity(WidgetTester tester) =>
+    tester.widget<AnimatedOpacity>(find.ancestor(of: find.byType(GraphMinimap), matching: find.byType(AnimatedOpacity))).opacity;
+
 void main() {
   setUp(forgetGraphHint);
   testWidgets('phone: List by default with each seat\'s wires; Graph shows the minimap; a tap selects and the panel opens the agent', (tester) async {
@@ -35,7 +38,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(GraphMinimap), findsNothing, reason: 'the minimap waits for a pan or zoom');
+    expect(mapOpacity(tester), 0, reason: 'the minimap shows only while the graph is dragged');
     expect(find.text('Open agent'), findsNothing);
     final m = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).transformationController!.value;
     expect(m.getMaxScaleOnAxis(), 1.0, reason: 'opens at a readable size, not fit-all');
@@ -76,7 +79,7 @@ void main() {
     expect(find.textContaining('next hop'), findsOneWidget, reason: 'the kind is whole');
   });
 
-  testWidgets('the minimap is a quarter of the graph at most 140 wide, shown once the graph is panned, and absent while the whole graph is in view', (tester) async {
+  testWidgets('the minimap is a quarter of the graph at most 140 wide, shown only while the graph is dragged, and absent while the whole graph is in view', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -95,16 +98,28 @@ void main() {
     }
 
     await show(390);
-    expect(find.byType(GraphMinimap), findsNothing, reason: 'hidden until the graph is panned or zoomed');
-    await tester.drag(find.byType(InteractiveViewer), const Offset(-40, 0));
-    await tester.pump(const Duration(seconds: 2)); // the pan's glide ends
-    expect(find.byType(GraphMinimap), findsOneWidget);
+    expect(mapOpacity(tester), 0, reason: 'hidden at rest');
+    final drag = await tester.startGesture(tester.getCenter(find.byType(InteractiveViewer)));
+    await drag.moveBy(const Offset(-40, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(mapOpacity(tester), 1, reason: 'shown while dragged');
+    await drag.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(mapOpacity(tester), 1, reason: 'and for a second after');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(mapOpacity(tester), 0, reason: 'then it fades out');
+    final held = await tester.startGesture(tester.getCenter(find.byType(InteractiveViewer)));
+    await held.moveBy(const Offset(-40, 0));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getSize(find.byType(GraphMinimap)).width, lessThanOrEqualTo(148));
     final view = tester.getRect(find.byType(InteractiveViewer));
     expect(tester.getRect(find.byType(GraphMinimap)).top, lessThan(view.top + 20), reason: 'the minimap sits at the top right, off the wires below');
     expect(tester.getRect(find.byType(GraphMinimap)).right, closeTo(view.right - 8, 1));
+    await held.up();
+    await tester.pump(const Duration(seconds: 3));
     await show(1600);
-    expect(find.byType(GraphMinimap), findsNothing);
+    expect(tester.getSize(find.byType(GraphMinimap)).isEmpty, isTrue, reason: 'everything is in view');
   });
 
   testWidgets('it opens on the pod with the wire to you even when that task arrives after the seats, with no dead space above; the hint shows once per run', (tester) async {

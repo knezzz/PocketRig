@@ -304,6 +304,18 @@ void main() {
     expect(fill.cards['c2']!.right, lessThanOrEqualTo(fill.size.width));
   });
 
+  testWidgets('a page narrower than the graph still shows all of it, the you card whole, down to the 0.6 floor', (tester) async {
+    tester.view.physicalSize = const Size(560, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: Padding(padding: const EdgeInsets.all(20), child: RigGraph(seats: seats, topology: topo, queue: const [], onOpen: (_) {})))));
+    final r = tester.getRect(find.byType(YouCard));
+    expect(r.right, lessThanOrEqualTo(540), reason: 'inside the page, not past its edge');
+    expect(r.width, greaterThanOrEqualTo(96 * 0.6 - 1));
+  });
+
   test('pods are in the order work flows, ties and cycles in the spec\'s order', () {
     expect(flowOrder(['design', 'dev', 'product', 'quality'], [('product', 'dev'), ('dev', 'quality'), ('quality', 'design')]), ['product', 'dev', 'quality', 'design']);
     expect(flowOrder(['b', 'a', 'c'], const []), ['b', 'a', 'c']);

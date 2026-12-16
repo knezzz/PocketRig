@@ -13,7 +13,7 @@ QueueItem task(String id, String state, Seat from, Seat to) => QueueItem(
 
 /// What a routed graph must satisfy: wires share no run longer than a bend, none passes through a card, and the arrowheads into one card
 /// land apart.
-void expectClean(RoutedGraph g, {String? where}) {
+void expectClean(RoutedGraph g, {String? where, Set<String> shared = const {}}) {
   final segs = <(String, Offset, Offset)>[
     for (final w in g.wires.values)
       for (var i = 0; i < w.points.length - 1; i++) (w.id, w.points[i], w.points[i + 1]),
@@ -22,7 +22,7 @@ void expectClean(RoutedGraph g, {String? where}) {
     for (var j = i + 1; j < segs.length; j++) {
       final a = segs[i], b = segs[j];
       if (a.$1 == b.$1) continue;
-      if (a.$1.endsWith(':observes') && b.$1.endsWith(':observes')) continue; // observes share one lane under the pods, on purpose
+      if ((a.$1.endsWith(':observes') && b.$1.endsWith(':observes')) || (shared.contains(a.$1) && shared.contains(b.$1))) continue; // observes share one lane under the pods, on purpose
       final ah = a.$2.dy == a.$3.dy, bh = b.$2.dy == b.$3.dy;
       if (ah != bh) continue;
       if (ah && (a.$2.dy - b.$2.dy).abs() < 4) {
@@ -59,6 +59,27 @@ void expectClean(RoutedGraph g, {String? where}) {
   });
 }
 
+/// Two shared (observes) runs side by side are on one line or 10 px apart, never in between.
+void expectSharedLanesExact(RoutedGraph g, Set<String> below, String where) {
+  final obs = [for (final x in g.wires.values) if (below.contains(x.id)) x];
+  for (var i = 0; i < obs.length; i++) {
+    for (var j = i + 1; j < obs.length; j++) {
+      for (var a = 0; a < obs[i].points.length - 1; a++) {
+        for (var b = 0; b < obs[j].points.length - 1; b++) {
+          final p = obs[i].points[a], q = obs[i].points[a + 1], r = obs[j].points[b], t = obs[j].points[b + 1];
+          final v = p.dx == q.dx && r.dx == t.dx, h = p.dy == q.dy && r.dy == t.dy;
+          if (!v && !h) continue;
+          final gap = v ? (p.dx - r.dx).abs() : (p.dy - r.dy).abs();
+          final lap = v
+              ? min(max(p.dy, q.dy), max(r.dy, t.dy)) - max(min(p.dy, q.dy), min(r.dy, t.dy))
+              : min(max(p.dx, q.dx), max(r.dx, t.dx)) - max(min(p.dx, q.dx), min(r.dx, t.dx));
+          if (lap > 12 && gap > 0.5) expect(gap, greaterThanOrEqualTo(10), reason: '${obs[i].id} and ${obs[j].id} run $gap px apart $where');
+        }
+      }
+    }
+  }
+}
+
 void main() {
   final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
   final topo = RigTopology.fromJson(teamTopology);
@@ -76,6 +97,7 @@ void main() {
         final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
         final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
         expectClean(g, where: 'at $w');
+        expectSharedLanesExact(g, {for (final x in m.routerWires) if (x.below) x.id}, 'at $w');
         // No wire runs up or down along a pod's side nearer than 10 px.
         for (final x in g.wires.values) {
           for (var i = 0; i < x.points.length - 1; i++) {
@@ -128,6 +150,16 @@ void main() {
     expect(g.size.height - bottom, lessThanOrEqualTo(8.5), reason: 'equal room above and under the extent');
   });
 
+  test('the real rig: shared lanes are exact at every width', () {
+    for (var w = 900.0; w <= 1700; w += 20) {
+      for (final withTasks in [false, true]) {
+        final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
+        final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
+        expectSharedLanesExact(g, {for (final x in m.routerWires) if (x.below) x.id}, 'at $w');
+      }
+    }
+  });
+
   test('random rigs of up to six pods and fourteen wires route clean', () {
     final rnd = Random(7);
     for (var n = 0; n < 40; n++) {
@@ -141,10 +173,11 @@ void main() {
       final wires = <RouterWire>[];
       for (var w = 0; w < 4 + rnd.nextInt(11); w++) {
         final a = cards[rnd.nextInt(cards.length)], b = cards[rnd.nextInt(cards.length)];
-        if (a.id != b.id && !wires.any((x) => x.from == a.id && x.to == b.id)) wires.add(RouterWire('w$w', a.id, b.id));
+        if (a.id != b.id && !wires.any((x) => x.from == a.id && x.to == b.id)) wires.add(RouterWire('w$w', a.id, b.id, below: rnd.nextInt(3) == 0));
       }
       final g = RigGraphRouter.route(pods, cards, wires, fillWidth: 1240, fillHeight: 420);
-      expectClean(g, where: 'random rig $n: ${wires.map((w) => '${w.from}>${w.to}').join(' ')}');
+      expectSharedLanesExact(g, {for (final w in wires) if (w.below) w.id}, 'random rig $n');
+      expectClean(g, shared: {for (final w in wires) if (w.below) w.id}, where: 'random rig $n: ${wires.map((w) => '${w.from}>${w.to}').join(' ')}');
     }
   });
 }

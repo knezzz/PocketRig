@@ -257,9 +257,13 @@ class RigBody extends StatelessWidget {
                 : [...agentsColumn, _gap, ...aside, if (footer != null) footer!],
           ),
         ),
-      RigPart.graph => scroll([
-          RigGraphLive(rig: rig, seats: seats, topology: topology, queue: queue, onOpen: onOpenSeat, onMore: onSeatMore),
-        ]),
+      // The graph centres itself in the height the tab's body gets (less the list's 12 px above and 28 under).
+      RigPart.graph => LayoutBuilder(
+          builder: (context, box) => scroll([
+            RigGraphLive(
+                rig: rig, seats: seats, topology: topology, queue: queue, onOpen: onOpenSeat, onMore: onSeatMore, height: box.hasBoundedHeight ? box.maxHeight - 40 : null),
+          ]),
+        ),
       // The queue as a board, and its handoffs (the Work screen, embedded), on the phone as on the Mac.
       RigPart.work => WorkScreen(key: ValueKey('work-${rig.id}'), rig: rig, embedded: true),
       // A wide pane: the changed files at the left (with the branch and PR above them), the chosen file's diff beside them.

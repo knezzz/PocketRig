@@ -1,0 +1,136 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ui/rig/graph_model.dart';
+import 'package:pocket_rig/ui/rig/graph_router.dart';
+
+import 'golden/fixtures.dart';
+
+QueueItem task(String id, String state, Seat from, Seat to) => QueueItem(
+    id: id, summary: 'Do $id', state: state, sourceSession: from.sessionName, destinationSession: to.sessionName, updated: DateTime.utc(2026, 12, 15, 9));
+
+/// What a routed graph must satisfy: wires share no run longer than a bend, none passes through a card, and the arrowheads into one card
+/// land apart.
+void expectClean(RoutedGraph g, {String? where}) {
+  final segs = <(String, Offset, Offset)>[
+    for (final w in g.wires.values)
+      for (var i = 0; i < w.points.length - 1; i++) (w.id, w.points[i], w.points[i + 1]),
+  ];
+  for (var i = 0; i < segs.length; i++) {
+    for (var j = i + 1; j < segs.length; j++) {
+      final a = segs[i], b = segs[j];
+      if (a.$1 == b.$1) continue;
+      if (a.$1.endsWith(':observes') && b.$1.endsWith(':observes')) continue; // observes share one lane under the pods, on purpose
+      final ah = a.$2.dy == a.$3.dy, bh = b.$2.dy == b.$3.dy;
+      if (ah != bh) continue;
+      if (ah && (a.$2.dy - b.$2.dy).abs() < 4) {
+        final lo = [a.$2.dx < a.$3.dx ? a.$2.dx : a.$3.dx, b.$2.dx < b.$3.dx ? b.$2.dx : b.$3.dx].reduce((x, y) => x > y ? x : y);
+        final hi = [a.$2.dx > a.$3.dx ? a.$2.dx : a.$3.dx, b.$2.dx > b.$3.dx ? b.$2.dx : b.$3.dx].reduce((x, y) => x < y ? x : y);
+        expect(hi - lo, lessThan(12), reason: '${a.$1} and ${b.$1} share a horizontal run ${where ?? ''}');
+      }
+      if (!ah && (a.$2.dx - b.$2.dx).abs() < 4) {
+        final lo = [a.$2.dy < a.$3.dy ? a.$2.dy : a.$3.dy, b.$2.dy < b.$3.dy ? b.$2.dy : b.$3.dy].reduce((x, y) => x > y ? x : y);
+        final hi = [a.$2.dy > a.$3.dy ? a.$2.dy : a.$3.dy, b.$2.dy > b.$3.dy ? b.$2.dy : b.$3.dy].reduce((x, y) => x < y ? x : y);
+        expect(hi - lo, lessThan(12), reason: '${a.$1} and ${b.$1} share a vertical run ${where ?? ''}');
+      }
+    }
+  }
+  for (final s in segs) {
+    final box = Rect.fromPoints(s.$2, s.$3);
+    for (final e in g.cards.entries) {
+      // The wire's own end touches its card's edge; anything deeper is a crossing.
+      expect(box.overlaps(e.value.deflate(1)), isFalse, reason: '${s.$1} crosses card ${e.key} ${where ?? ''}');
+    }
+  }
+  final ends = <String, List<double>>{};
+  for (final w in g.wires.values) {
+    final tip = w.points.last;
+    for (final e in g.cards.entries) {
+      if ((tip.dx - e.value.left).abs() < 1 && tip.dy >= e.value.top && tip.dy <= e.value.bottom) (ends[e.key] ??= []).add(tip.dy);
+    }
+  }
+  ends.forEach((card, ys) {
+    ys.sort();
+    for (var i = 1; i < ys.length; i++) {
+      expect(ys[i] - ys[i - 1], greaterThanOrEqualTo(10), reason: 'arrowheads into $card land apart ${where ?? ''}');
+    }
+  });
+}
+
+void main() {
+  final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
+  final topo = RigTopology.fromJson(teamTopology);
+  Seat s(String l) => seats.firstWhere((x) => x.logicalId == l);
+  final tasks = [
+    task('qitem-1-aaaa', 'in-progress', s('lead'), s('dev1')),
+    task('qitem-2-bbbb', 'pending', s('lead'), s('designer')),
+    task('qitem-3-cccc', 'blocked', s('qa'), s('dev1')),
+    task('qitem-4-dddd', 'pending', s('dev2'), s('review')),
+    task('qitem-6-ffff', 'pending', s('pm'), s('designer')), // no link: a line of its own
+  ];
+  for (final withTasks in [false, true]) {
+    for (final w in [900.0, 1240.0, 1500.0]) {
+      test('the real rig\'s shape, ${withTasks ? 'with tasks' : 'bare'}, in $w px: no shared runs, nothing through a card, arrowheads apart', () {
+        final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
+        final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
+        expectClean(g, where: 'at $w');
+      });
+    }
+  }
+
+  test('the real rig with four tasks from the lead to the pm: no chip on a pod border, and the drawing starts 8 px in', () {
+    final more = [
+      ...tasks,
+      task('qitem-7-aaaa', 'pending', s('lead'), s('pm')),
+      task('qitem-7-bbbb', 'pending', s('lead'), s('pm')),
+      task('qitem-7-cccc', 'in-progress', s('lead'), s('pm')),
+      task('qitem-7-dddd', 'blocked', s('lead'), s('pm')),
+    ];
+    final m = GraphModel.build(seats, topo, more);
+    final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: 940, fillHeight: 300);
+    expectClean(g);
+    for (final w in g.wires.values) {
+      final box = Rect.fromCenter(center: w.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
+      for (final pod in g.pods) {
+        expect(!box.overlaps(pod.inflate(2)) || (pod.deflate(2).contains(box.topLeft) && pod.deflate(2).contains(box.bottomRight)), isTrue, reason: '${w.id} chip on a pod border');
+      }
+    }
+    var top = double.infinity, bottom = -double.infinity;
+    for (final w in g.wires.values) {
+      for (final p in w.points) {
+        top = top < p.dy ? top : p.dy;
+        bottom = bottom > p.dy ? bottom : p.dy;
+      }
+      top = top < w.chipAt.dy - 10 ? top : w.chipAt.dy - 10;
+      bottom = bottom > w.chipAt.dy + 10 ? bottom : w.chipAt.dy + 10;
+    }
+    for (final r in g.pods) {
+      top = top < r.top ? top : r.top;
+      bottom = bottom > r.bottom ? bottom : r.bottom;
+    }
+    expect(top, lessThanOrEqualTo(8.5));
+    expect(g.size.height - bottom, lessThanOrEqualTo(8.5), reason: 'equal room above and under the extent');
+  });
+
+  test('random rigs of up to six pods and fourteen wires route clean', () {
+    final rnd = Random(7);
+    for (var n = 0; n < 40; n++) {
+      final pods = 2 + rnd.nextInt(5);
+      final cards = <RouterCard>[];
+      for (var p = 0; p < pods; p++) {
+        for (var k = 0; k < 1 + rnd.nextInt(3); k++) {
+          cards.add(RouterCard('c$p.$k', p, height: 92));
+        }
+      }
+      final wires = <RouterWire>[];
+      for (var w = 0; w < 4 + rnd.nextInt(11); w++) {
+        final a = cards[rnd.nextInt(cards.length)], b = cards[rnd.nextInt(cards.length)];
+        if (a.id != b.id && !wires.any((x) => x.from == a.id && x.to == b.id)) wires.add(RouterWire('w$w', a.id, b.id));
+      }
+      final g = RigGraphRouter.route(pods, cards, wires, fillWidth: 1240, fillHeight: 420);
+      expectClean(g, where: 'random rig $n: ${wires.map((w) => '${w.from}>${w.to}').join(' ')}');
+    }
+  });
+}

@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'graph_grid.dart';
+
 /// A card to place: its id, the pod it is in (pods are columns, left to right in [podCount] order) and its height.
 class RouterCard {
   const RouterCard(this.id, this.pod, {this.height = RigGraphRouter.cardH, this.width});
@@ -59,33 +61,30 @@ class RoutedGraph {
   final Map<String, RoutedWire> wires;
 }
 
-/// Lays pods out as columns with a gutter between them and routes every wire at right angles so that none crosses a card.
+/// Lays pods out as columns with a gutter between them, gives every wire its own place on the two cards it joins (a port on a card's right
+/// edge, one on the other's left, 24 px apart), and routes it at right angles on a grid ([GridRouter]): around every card and pod title,
+/// never along a track another wire uses, crossing one only at right angles, keeping to the gutters and the margins above and under the pods
+/// (the same on both sides, so the drawing is centred) rather than through a pod. A wire arrives going right, so its arrowhead lands on
+/// its own port. If the grid has no way for one (a crowded gap) it is a plain elbow, which may lie over another wire.
 ///
-/// A wire leaves its card on the right and enters the next on the left. Between neighbouring columns it takes a lane in the gutter
-/// between them. Any other pair (a pod further away, or an earlier one) goes out into the gutter beside its own column, along the
-/// corridor above (or, for [RouterWire.below], under) all the pods, and down a lane in the gutter before the target's column: a card
-/// is never on that way. Two cards of one pod are joined by a bracket in the gutter on the left of their column. Wires from one card
-/// share their first lane (a trunk), as do wires into one card their last.
-///
-/// Not handled: a pod's cards in one column only (a very tall pod is tall; a very wide rig is wide, for the page to pan); a lane
-/// is 14 px, so a gutter with many wires widens (no limit, no avoiding of wires over each other); wires between the same two cards
-/// in both directions run on top of each other.
+/// Not handled: a pod's cards in one column only (a very tall pod is tall; a very wide rig is wide, for the page to pan).
 class RigGraphRouter {
   static const cardW = 172.0;
   static const cardH = 92.0;
   static const podPad = 12.0;
   static const podHeader = 30.0;
-  static const cardGap = 10.0;
-  /// Between the rows of two wires of one pair on a card: room for a chip on each.
-  static const dupGap = chipH + 2;
-  static const lane = 14.0; // 10 px or more on a page where the Mac fits the graph down to 0.75
+  static const cardGap = 34.0; // room for a wire or two to cross between cards
+  static const gridPitch = 6.0;
+  /// Between the ports on a card's edge: room for a chip on each of two wires side by side.
+  static const portPitch = 24.0; // a multiple of the grid, and over chipH
+  /// What a gutter or margin holds per wire.
+  static const track = 12.0;
 
-  /// Between the parallel runs of the corridors above and under the pods (the gutters' lanes are [lane]).
-  static const corridorStep = 12.0;
   static const chipW = 56.0;
   static const chipH = 20.0;
-  static const gutterBase = 76.0;
+  static const gutterBase = chipW + 24; // a chip fits between two pods
   static const margin = 16.0; // above and under
+  static const trim = 8.0; // what is left round the drawing's extent
   static const marginX = 1.0; // at the sides: the page's own padding is the edge
 
   /// The layout at its own size; with [fillWidth] and [fillHeight] (a page's room) larger than that, the cards widen (to [cardW] +
@@ -113,51 +112,41 @@ class RigGraphRouter {
   static const maxSpread = 24.0;
   static const maxCardExtra = 108.0; // a card at most 280 wide
 
+  static final _cache = <String, RoutedGraph>{};
+
   static RoutedGraph _route(int podCount, List<RouterCard> cards, List<RouterWire> wires, double gutterExtra, double gapExtra, double cardExtra) {
+    // The same layout is asked for on every hover and frame: keep the last few.
+    final key = '$podCount|$gutterExtra|$gapExtra|$cardExtra|${[for (final c in cards) '${c.id},${c.pod},${c.height},${c.width}']}|${[for (final w in wires) '${w.id},${w.from},${w.to}']}';
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    final routed = _layout(podCount, cards, wires, gutterExtra, gapExtra, cardExtra);
+    if (_cache.length > 12) _cache.remove(_cache.keys.first);
+    return _cache[key] = routed;
+  }
+
+  static RoutedGraph _layout(int podCount, List<RouterCard> cards, List<RouterWire> wires, double gutterExtra, double gapExtra, double cardExtra) {
     final cw = cardW + cardExtra;
     final byId = {for (final c in cards) c.id: c};
     final ok = [
       for (final w in wires)
         if (byId.containsKey(w.from) && byId.containsKey(w.to) && w.from != w.to) w
     ];
-    // Lanes. A gutter g is left of column g (g = podCount is the one after the last). Key: the card whose trunk it is.
-    final lanes = List.generate(podCount + 1, (_) => <String, int>{});
-    int laneIn(int g, String key) => lanes[g].putIfAbsent(key, () => lanes[g].length);
-    final corridor = {false: <String, int>{}, true: <String, int>{}};
-    int corridorLane(bool below, String key) => corridor[below]!.putIfAbsent(key, () => corridor[below]!.length);
-    final plans = <String, _Plan>{};
-    // The n-th wire between one pair of cards (a blocked task and the next hop, say) gets lanes of its own and its own rows on the
-    // two cards, 10 px under the one before, so none lies on another.
-    final nth = <String, int>{};
-    final dup = <String, int>{};
-    // The wires into one card come in on rows of their own, [dupGap] apart: [rank] is a wire's place among them, [into] how many.
-    // A bracket (two cards of one pod) leaves a card's left edge too, so it takes one of those rows ([startRank]).
-    final rank = <String, int>{}, startRank = <String, int>{}, into = <String, int>{};
-    for (final w in ok) {
-      dup[w.id] = nth.update('${w.from}>${w.to}', (n) => n + 1, ifAbsent: () => 0);
-      rank[w.id] = into.update(w.to, (n) => n + 1, ifAbsent: () => 1) - 1;
-      if (byId[w.from]!.pod == byId[w.to]!.pod) startRank[w.id] = into.update(w.from, (n) => n + 1, ifAbsent: () => 1) - 1;
-    }
-    double row(String card, int r) => (r - (into[card]! - 1) / 2) * dupGap;
+    // Room for the wires: a gutter holds a track for each wire that has to pass or end in it, the margins above and under the pods one for
+    // each wire that must go round (to a pod further away, or back).
+    final use = List.filled(podCount + 1, 0);
+    var round = 0;
     for (final w in ok) {
       final a = byId[w.from]!.pod, b = byId[w.to]!.pod;
-      final n = dup[w.id]!, tag = n == 0 ? '' : '#$n';
-      if (a == b) {
-        plans[w.id] = _Plan.bracket(laneIn(a, '${w.from}|${w.to}$tag'));
-      } else if (b == a + 1) {
-        plans[w.id] = _Plan.adjacent(laneIn(b, '${w.from}$tag'));
-      } else {
-        plans[w.id] = _Plan.corridor(laneIn(a + 1, '${w.from}$tag'), corridorLane(w.below, '${w.from}$tag'), laneIn(b, 'to|${w.to}$tag'));
+      for (var g = min(a + 1, b); g <= max(a + 1, b); g++) {
+        use[g]++;
       }
+      if (b <= a || b - a > 1) round++;
     }
-
-    // Geometry: column x from the gutters' widths, card y from each pod's stack.
-    // The outer gutters (before the first pod, after the last) hold only the lanes that reach them: the graph starts at the page's left
-    // edge and ends at its right one. The inner ones are where the extra width goes.
     final gutterW = [
-      for (final (i, g) in lanes.indexed)
-        i == 0 || i == podCount ? (g.isEmpty ? 0.0 : 24.0 + (g.length - 1) * lane) : gutterBase + gutterExtra + max(0, g.length - 1) * lane + (g.isEmpty ? 0 : 6)
+      for (final (i, u) in use.indexed)
+        i == 0 || i == podCount ? (u == 0 ? 0.0 : 24.0 + min(u, 6) * track) : max(gutterBase, 24.0 + min(u, 8) * track) + gutterExtra
     ];
+    final edge = round == 0 ? margin : 24.0 + min(10, (round + 1) ~/ 2) * track; // the same above and under: the drawing is centred
     final colX = <double>[];
     var x = marginX + gutterW[0];
     // A pod is as wide as its widest card.
@@ -166,8 +155,7 @@ class RigGraphRouter {
       colX.add(x);
       x += podWs[i] + gutterW[i + 1];
     }
-    final topLanes = corridor[false]!.length, bottomLanes = corridor[true]!.length;
-    final top = margin + (topLanes == 0 ? 0 : 10 + topLanes * corridorStep);
+    final top = edge;
     final cardRects = <String, Rect>{};
     final podRects = <Rect>[];
     var bottom = top;
@@ -181,46 +169,113 @@ class RigGraphRouter {
       podRects.add(Rect.fromLTWH(colX[i], top, podWs[i], h));
       bottom = max(bottom, top + h);
     }
-    double laneX(int g, int k) => (g == 0 ? marginX : colX[g - 1] + podWs[g - 1]) + 14 + k * lane;
-    final routed = <String, RoutedWire>{};
-    for (final w in ok) {
-      final p = plans[w.id]!;
-      final a = cardRects[w.from]!, b = cardRects[w.to]!;
-      final ca = byId[w.from]!.pod, cb = byId[w.to]!.pod;
-      final ya = a.center.dy + (startRank.containsKey(w.id) ? row(w.from, startRank[w.id]!) : dup[w.id]! * dupGap), yb = b.center.dy + row(w.to, rank[w.id]!);
-      final List<Offset> pts;
-      switch (p.kind) {
-        case _Kind.bracket:
-          final lx = laneX(ca, p.out);
-          pts = [Offset(a.left, ya), Offset(lx, ya), Offset(lx, yb), Offset(b.left, yb)];
-        case _Kind.adjacent:
-          final lx = laneX(cb, p.out);
-          pts = [Offset(a.right, ya), Offset(lx, ya), Offset(lx, yb), Offset(b.left, yb)];
-        case _Kind.corridor:
-          final out = laneX(ca + 1, p.out), into = laneX(cb, p.into);
-          final cy = w.below ? bottom + 14 + p.corridor * corridorStep : top - 14 - p.corridor * corridorStep;
-          pts = [Offset(a.right, ya), Offset(out, ya), Offset(out, cy), Offset(into, cy), Offset(into, yb), Offset(b.left, yb)];
-      }
-      routed[w.id] = RoutedWire(w.id, _dedupe(pts), _chip(pts), const []);
-    }
-    // Where wires of one card split off its trunk: a dot at the corner they share.
-    for (final key in {for (final w in ok) w.from}) {
-      final mine = [for (final w in ok) if (w.from == key) routed[w.id]!];
-      for (final r in mine) {
-        if (r.points.length > 1 && mine.where((o) => o.points.length > 1 && o.points[1] == r.points[1]).length > 1) {
-          routed[r.id] = RoutedWire(r.id, r.points, r.chipAt, [r.points[1]]);
-        }
-      }
-    }
-    _placeChips(routed, cardRects.values.toList(), {for (final w in ok) if (w.live) w.id});
     final width = (colX.isEmpty ? marginX : colX.last + podWs.last) + gutterW.last + marginX;
-    final height = bottom + (bottomLanes == 0 ? 0 : 14 + bottomLanes * corridorStep) + margin;
-    return RoutedGraph(Size(width, height), podRects, cardRects, routed);
+    final height = bottom + edge;
+
+    // Ports: each wire has its own place on the two cards it joins, in the order of the cards it goes to or comes from (fewest crossings).
+    double cy(String id) => cardRects[id]!.center.dy;
+    // Two seats stacked in one pod: a short straight vertical wire from the upper card's bottom to the lower card's top (no port, no loop).
+    final order0 = [for (var i = 0; i < podCount; i++) [for (final c in cards) if (c.pod == i) c.id]];
+    final stacked = <String, List<RouterWire>>{}; // by the pair, upper card first
+    for (final w in ok) {
+      final a = byId[w.from]!, b = byId[w.to]!;
+      if (a.pod != b.pod) continue;
+      final seats = order0[a.pod], i = seats.indexOf(a.id), j = seats.indexOf(b.id);
+      if ((i - j).abs() == 1) (stacked['${seats[min(i, j)]}|${seats[max(i, j)]}'] ??= []).add(w);
+    }
+    final stackedIds = {for (final l in stacked.values) for (final w in l) w.id};
+    final leaving = <String, List<RouterWire>>{}, entering = <String, List<RouterWire>>{};
+    for (final w in ok) {
+      if (stackedIds.contains(w.id)) continue;
+      (leaving[w.from] ??= []).add(w);
+      (entering[w.to] ??= []).add(w);
+    }
+    final portFrom = <String, double>{}, portTo = <String, double>{};
+    void ports(Map<String, List<RouterWire>> of, Map<String, double> out, String Function(RouterWire) other) {
+      of.forEach((id, list) {
+        final r = cardRects[id]!;
+        list.sort((a, b) {
+          final c = cy(other(a)).compareTo(cy(other(b)));
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+        final pitch = list.length <= 1 ? 0.0 : min(portPitch, (r.height - 24) / (list.length - 1));
+        for (final (i, w) in list.indexed) {
+          out[w.id] = ((r.center.dy + (i - (list.length - 1) / 2) * pitch) / gridPitch).round() * gridPitch;
+        }
+      });
+    }
+
+    ports(leaving, portFrom, (w) => w.to);
+    ports(entering, portTo, (w) => w.from);
+
+    final grid = GridRouter(Size(width, height), pitch: gridPitch);
+    for (final c in cardRects.values) {
+      grid.block(c);
+    }
+    // A pod is an obstacle (its padding and border too): the only thing that enters one is the stub into a card's port.
+    for (final p in podRects) {
+      grid.block(p);
+      grid.frame(p);
+    }
+    grid.sharedMinY = podRects.isEmpty ? 0 : podRects.map((p) => p.bottom).reduce(max);
+    final routed = <String, RoutedWire>{};
+    stacked.forEach((pair, list) {
+      final up = cardRects[pair.split('|').first]!, down = cardRects[pair.split('|').last]!;
+      for (final (i, w) in list.indexed) {
+        final x = up.center.dx + (i - (list.length - 1) / 2) * (chipW + 4);
+        final pts = w.from == pair.split('|').first ? [Offset(x, up.bottom), Offset(x, down.top)] : [Offset(x, down.top), Offset(x, up.bottom)];
+        routed[w.id] = RoutedWire(w.id, pts, _chip(pts), const []);
+      }
+    });
+    // The short ones first: they stay straight, the long ones go round them. Observes share one lane under the pods.
+    final order = [...ok.where((w) => !stackedIds.contains(w.id))]..sort((a, b) {
+        if (a.below != b.below) return a.below ? 1 : -1;
+        return ((cardRects[a.from]!.center - cardRects[a.to]!.center).distance).compareTo((cardRects[b.from]!.center - cardRects[b.to]!.center).distance);
+      });
+    for (final w in order) {
+      final a = cardRects[w.from]!, b = cardRects[w.to]!;
+      final pa = podRects[byId[w.from]!.pod], pb = podRects[byId[w.to]!.pod];
+      final tipA = Offset(a.right, portFrom[w.id]!), tipB = Offset(b.left, portTo[w.id]!);
+      // From the border of the card's pod to the border of the other's: the stubs inside the pods are straight.
+      final from = Offset(pa.right, tipA.dy), to = Offset(pb.left, tipB.dy);
+      var pts = grid.route(from, to, shared: w.below);
+      // No way through (a crowded gap): a plain elbow, which may lie over another wire.
+      pts ??= [from, Offset((from.dx + to.dx) / 2, from.dy), Offset((from.dx + to.dx) / 2, to.dy), to];
+      pts = _dedupe([tipA, ...pts, tipB]);
+      routed[w.id] = RoutedWire(w.id, pts, _chip(pts), const []);
+    }
+    _placeChips(routed, cardRects.values.toList(), {for (final w in ok) if (w.live) w.id}, podRects);
+    // Trim the empty margins to what is drawn (pods, wires, chips), so the space above and under the drawing is the page's to centre.
+    var minY = double.infinity, maxY = -double.infinity;
+    void see(double y) {
+      minY = min(minY, y);
+      maxY = max(maxY, y);
+    }
+
+    for (final r in podRects) {
+      see(r.top);
+      see(r.bottom);
+    }
+    for (final w in routed.values) {
+      for (final p in w.points) {
+        see(p.dy);
+      }
+      see(w.chipAt.dy - chipH / 2);
+      see(w.chipAt.dy + chipH / 2);
+    }
+    final dy = minY.isFinite ? trim - minY : 0.0;
+    Offset down(Offset o) => o.translate(0, dy);
+    return RoutedGraph(
+      Size(width, minY.isFinite ? maxY - minY + 2 * trim : height),
+      [for (final r in podRects) r.shift(Offset(0, dy))],
+      {for (final e in cardRects.entries) e.key: e.value.shift(Offset(0, dy))},
+      {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)])},
+    );
   }
 
   /// Moves each chip to a spot on its own wire where it covers no other wire, no card and no other chip: along each long horizontal
   /// run of the wire, the middle first, then either side of it. A wire with no such spot keeps its default place.
-  static void _placeChips(Map<String, RoutedWire> routed, List<Rect> cards, Set<String> live) {
+  static void _placeChips(Map<String, RoutedWire> routed, List<Rect> cards, Set<String> live, List<Rect> pods) {
     final taken = <Rect>[];
     for (final r in routed.values) {
       final own = r.points;
@@ -231,6 +286,8 @@ class RigGraphRouter {
         for (final o in routed.values)
           if (o.id != r.id && live.contains(o.id))
             for (var i = 0; i < o.points.length - 1; i++) (o.points[i], o.points[i + 1]),
+        // A pod's border is a line too: a chip never sits on one.
+        for (final p in pods) ...[(p.topLeft, p.topRight), (p.topRight, p.bottomRight), (p.bottomRight, p.bottomLeft), (p.bottomLeft, p.topLeft)],
       ];
       bool free(Offset c, bool apart) {
         final box = Rect.fromCenter(center: c, width: chipW, height: chipH);
@@ -249,9 +306,29 @@ class RigGraphRouter {
           final dir = b.dx > a.dx ? 1.0 : -1.0;
           for (final c in [
             Offset(a.dx + dir * (chipW / 2 + 4), a.dy), // nearest the sender: on a phone's first view it is the one that is not cut
+            // just outside the sender's pod, in the gutter
+            for (final p in pods)
+              if (dir > 0 && p.right > a.dx && p.right < b.dx && a.dy > p.top && a.dy < p.bottom) Offset(p.right + chipW / 2 + 4, a.dy),
             for (final t in const [0.5, 0.3, 0.7, 0.15, 0.85]) Offset(a.dx + (b.dx - a.dx) * t, a.dy),
             Offset(b.dx - dir * (chipW / 2 + 4), a.dy),
+            // Failing those, anywhere along the run.
+            for (var d = chipW / 2 + 4; d < (b.dx - a.dx).abs() - chipW / 2 - 4; d += 8) Offset(a.dx + dir * d, a.dy),
           ]) {
+            if (free(c, apart)) {
+              pick = c;
+              break;
+            }
+          }
+        }
+        if (pick != null) break;
+      }
+      // No room on a horizontal run (a short bracket): on a vertical one.
+      for (final apart in const [true, false]) {
+        for (var i = own.length - 2; i >= 0 && pick == null; i--) {
+          final a = own[i], b = own[i + 1];
+          if (a.dx != b.dx || (b.dy - a.dy).abs() < chipH + 8) continue;
+          for (final t in const [0.5, 0.3, 0.7, 0.15, 0.85]) {
+            final c = Offset(a.dx, a.dy + (b.dy - a.dy) * t);
             if (free(c, apart)) {
               pick = c;
               break;
@@ -299,22 +376,4 @@ class RigGraphRouter {
     }
     return best ?? pts.first;
   }
-}
-
-enum _Kind { bracket, adjacent, corridor }
-
-class _Plan {
-  _Plan.bracket(this.out)
-      : kind = _Kind.bracket,
-        corridor = 0,
-        into = 0;
-  _Plan.adjacent(this.out)
-      : kind = _Kind.adjacent,
-        corridor = 0,
-        into = 0;
-  _Plan.corridor(this.out, this.corridor, this.into) : kind = _Kind.corridor;
-  final _Kind kind;
-  final int out;
-  final int corridor;
-  final int into;
 }

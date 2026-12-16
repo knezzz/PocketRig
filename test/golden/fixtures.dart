@@ -108,6 +108,16 @@ final nodes = <String, List<Map<String, Object?>>>{
     _node('r-conveyor', 'conveyor', 'review', 'build', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 9)),
     _node('r-conveyor', 'conveyor', 'tests', 'build', 'codex', app, ctx: 9),
   ],
+  // The shape of a real six-seat team (product, design, dev, quality); not in /api/ps. The graph tests and boards open it directly.
+  'r-team': [
+    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48),
+    _node('r-team', 'team', 'pm', 'product', 'claude-code', app, ctx: 20),
+    _node('r-team', 'team', 'designer', 'design', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 1)),
+    _node('r-team', 'team', 'dev1', 'dev', 'claude-code', app, activity: 'working', ctx: 70),
+    _node('r-team', 'team', 'dev2', 'dev', 'codex', app, ctx: 40),
+    _node('r-team', 'team', 'qa', 'quality', 'claude-code', app, ctx: 25),
+    _node('r-team', 'team', 'review', 'quality', 'claude-code', app, ctx: 12),
+  ],
   'r-adv': [
     _node('r-adv', 'adversarial-review', 'attacker', 'review', 'claude-code', app,
         activity: 'working', ctx: 40, active: const Duration(minutes: 1)),
@@ -203,6 +213,20 @@ Map<String, Object?> get releaseTopology => {
         {'sourceId': 'n-release-train-impl', 'targetId': 'n-release-train-review', 'kind': 'delegates_to'},
         {'sourceId': 'n-release-train-tests', 'targetId': 'n-release-train-smoke', 'kind': 'hands_off_to'},
         {'sourceId': 'n-release-train-review', 'targetId': 'n-release-train-lead', 'kind': 'escalates_to'},
+      ],
+    };
+
+/// The team's links: the lead delegates to the other pods, quality watches dev, the two devs work together.
+Map<String, Object?> get teamTopology => {
+      'rig': {'id': 'r-team', 'name': 'team'},
+      'nodes': [
+        for (final n in nodes['r-team']!) {'id': n['nodeId'], 'logicalId': n['logicalId'], 'podId': n['podId']},
+      ],
+      'edges': [
+        for (final to in ['designer', 'dev1', 'dev2', 'qa', 'review']) {'sourceId': 'n-team-lead', 'targetId': 'n-team-$to', 'kind': 'delegates_to'},
+        for (final from in ['qa', 'review'])
+          for (final to in ['dev1', 'dev2']) {'sourceId': 'n-team-$from', 'targetId': 'n-team-$to', 'kind': 'can_observe'},
+        {'sourceId': 'n-team-dev1', 'targetId': 'n-team-dev2', 'kind': 'collaborates_with'},
       ],
     };
 

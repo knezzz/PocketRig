@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -14,7 +15,10 @@ import 'graph_router.dart';
 /// colour of what they carry (see [WireKind]). A tap selects a seat: its wires go to full strength and the rest fade, its observes
 /// wires show; a tap on the selected seat opens it.
 class RigGraph extends StatefulWidget {
-  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true});
+  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true, this.height});
+
+  /// The height the graph and its legend are centred in (the tab body's); null: no centring, just 24 px under the top.
+  final double? height;
 
   /// The tasks have been read: the ones in them when this turns true are not new, so they do not travel.
   final bool settled;
@@ -46,13 +50,21 @@ class _RigGraphState extends State<RigGraph> {
     final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
     final fresh = _new.take(model, widget.settled);
     // The room the page has (the window's height less the header, tabs and legend), for the pods and lanes to spread into.
-    final room = MediaQuery.sizeOf(context).height - 320;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final room = (widget.height ?? 0) - 24 - 60; // for the pods and lanes to spread into: the height less the top gap and the legend
+    // The drawing and the legend under it are one block, centred in the height given (24 px under the top at the least).
+    return Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: max(0, (widget.height ?? 0) - 24)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
         final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires, fillWidth: box.maxWidth, fillHeight: room);
         // Fit to the page's width, down to minScale (about 7 px text); below that the graph pans from the first pod.
         final scale = (box.maxWidth / routed.size.width).clamp(minScale, 1.0);
-        return Scrollbar(
+        final h = routed.size.height * scale;
+        return SizedBox(
+        height: h,
+        child: Scrollbar(
         thumbVisibility: false,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -83,11 +95,12 @@ class _RigGraphState extends State<RigGraph> {
             ),
           ),
         ),
+        ),
         );
       }),
       const SizedBox(height: 12),
       const GraphWireLegend(),
-    ]);
+    ])));
   }
 }
 

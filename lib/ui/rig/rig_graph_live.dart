@@ -35,7 +35,10 @@ bool movesGraphTask(RigEvent e, String rigName, [Map<String, String> shown = con
 /// most once every 2 s), and every 30 s in case an event was missed. Until the first read, and if a read fails, it draws [queue]
 /// (the page's own open tasks), so a slow or failed read leaves what is shown.
 class RigGraphLive extends StatefulWidget {
-  const RigGraphLive({super.key, required this.rig, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore});
+  const RigGraphLive({super.key, required this.rig, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.height});
+
+  /// The height the Mac graph has to centre itself in (null: it does not centre).
+  final double? height;
   final Rig rig;
   final List<Seat> seats;
   final RigTopology? topology;
@@ -147,7 +150,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   Widget build(BuildContext context) {
     final queue = _tasks ?? widget.queue;
     return isDesktop
-        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null)
+        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null, height: widget.height)
         : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null);
   }
 }

@@ -316,6 +316,38 @@ void main() {
     expect(r.width, greaterThanOrEqualTo(96 * 0.6 - 1));
   });
 
+  testWidgets('the drawing and the legend under it are centred in the height given, 24 px under the top at the least, and stay so after a resize', (tester) async {
+    Future<void> check(double h) async {
+      tester.view.physicalSize = const Size(1400, 1400);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Tokens.light, Brightness.light),
+          home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: seats, topology: topo, queue: const [], onOpen: (_) {}, height: h)))));
+      final top = tester.getRect(find.byType(GraphCanvas)).top - tester.getTopLeft(find.byType(RigGraph)).dy;
+      final below = tester.getRect(find.byType(RigGraph)).bottom - tester.getRect(find.byType(GraphWireLegend)).bottom;
+      expect(top, greaterThanOrEqualTo(24));
+      if (tester.getSize(find.byType(RigGraph)).height > h + 0.5) return; // taller than the room: it scrolls
+      expect(top - 24, closeTo(below, 1), reason: 'equal space above the drawing and under the legend in $h');
+    }
+
+    addTearDown(tester.view.reset);
+    await check(900);
+    await check(700);
+    await check(300);
+  });
+
+  test('no chip sits on a pod\'s border', () {
+    final m = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'in-progress', lead, impl), item('qitem-2-bbbb', 'pending', impl, review), item('qitem-4-dddd', 'blocked', lead, review)]);
+    final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: 1200, fillHeight: 400);
+    for (final w in g.wires.values) {
+      final box = Rect.fromCenter(center: w.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
+      for (final pod in g.pods) {
+        final inner = pod.deflate(2), outer = pod.inflate(2);
+        expect(!box.overlaps(outer) || (inner.contains(box.topLeft) && inner.contains(box.bottomRight)), isTrue, reason: '${w.id} chip $box pod $pod pts ${w.points}');
+      }
+    }
+  });
+
   test('pods are in the order work flows, ties and cycles in the spec\'s order', () {
     expect(flowOrder(['design', 'dev', 'product', 'quality'], [('product', 'dev'), ('dev', 'quality'), ('quality', 'design')]), ['product', 'dev', 'quality', 'design']);
     expect(flowOrder(['b', 'a', 'c'], const []), ['b', 'a', 'c']);

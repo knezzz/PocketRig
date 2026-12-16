@@ -1,4 +1,4 @@
-import 'dart:math' show max, min;
+import 'dart:math' show max;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';

@@ -8,9 +8,13 @@ import 'projects.dart' show shQuote, shellDir;
 /// paths and refs as separate, single-quoted arguments (`sh -c '<fixed script>' sh 'arg' 'arg'`). Anything the parser can't
 /// follow with certainty (`;` `|` `$()` backticks, redirects, a backslash, a brace, a `cd` it can't resolve) is "can't
 /// measure", never a guess. The scripts only read: find, du, git diff / rev-list / log / clean -n, with
-/// `--no-optional-locks` and `core.fsmonitor=false` so git writes nothing and starts no helper.
+/// `--no-optional-locks` so git writes no index, and no fsmonitor, signature check or lazy fetch. A repository with a
+/// `filter.*` config (git would run its clean filter on diff) is not measured.
 class BlastStep {
-  const BlastStep(this.title, this.noun, this.command);
+  const BlastStep(this.title, this.noun, this.command, {this.base});
+
+  /// The folder the command runs in: a listed path under it is shown relative to it, as the command names it.
+  final String? base;
 
   /// "rm · build", "git reset --hard".
   final String title;
@@ -44,59 +48,70 @@ class BlastLines {
 const _listCap = 10;
 
 // ---- the fixed scripts (never built from the command text) ----
+//
+// Output framing: every listing line is printed with a leading `=`, and the only other lines are our own `#...` markers, so
+// no file name (a name with a newline is turned into `?`) can pass for a marker. Counts and listings stop at 10001 entries
+// (`#capped`), so a huge tree ends the traversal instead of running on.
 
 const _gitPrelude = r'''
-G='git --no-optional-locks -c core.fsmonitor=false'
+export GIT_NO_LAZY_FETCH=1
+G='git --no-optional-locks -c core.fsmonitor=false -c log.showSignature=false'
 cd "$1" 2>/dev/null || { echo '#gone'; exit; }
 shift
 $G rev-parse --git-dir >/dev/null 2>&1 || { echo '#norepo'; exit; }
+$G config --get-regexp '^filter\.' >/dev/null 2>&1 && { echo '#unsafe'; exit; }
 ''';
 
-/// $1 recursive (1/0), $2 path, or its folder when $3 is a name pattern.
-const _rmScript = r'''
+const _cap = r'''| head -n 10001 | awk 'NR<=10{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';
+
+String _script(String raw) => raw.replaceAll('@PRE@', _gitPrelude).replaceAll('@CAP@', _cap);
+
+/// $1 recursive (1/0), $2 path, or its folder when $3 is a name pattern, $4 (1/0) the path ended in a slash, so a symlink
+/// there is followed (as rm does); a pattern's folder is always followed.
+final _rmScript = _script(r'''
 r=$1; d=$2; n=$3
+if [ -n "$n" ]; then h=-H; i=; elif [ "$4" = 1 ]; then h=-H; i=-H; else h=; i=; fi
 E() {
-  if [ -z "$n" ]; then find "$d" -maxdepth 0 "$@"
+  if [ -z "$n" ]; then find $h "$d" -maxdepth 0 "$@"
   else
     case $n in
-      .*) find "$d" -mindepth 1 -maxdepth 1 -name "$n" "$@" ;;
-      *) find "$d" -mindepth 1 -maxdepth 1 -name "$n" ! -name '.*' "$@" ;;
+      .*) find $h "$d" -mindepth 1 -maxdepth 1 -name "$n" "$@" ;;
+      *) find $h "$d" -mindepth 1 -maxdepth 1 -name "$n" ! -name '.*' "$@" ;;
     esac
   fi
 }
 if [ "$r" = 1 ]; then
-  L=$(E -exec find {} \; 2>/dev/null)
-  S=$(E -exec du -sk {} + 2>/dev/null | awk '{s+=$1}END{print s+0}')
+  P() { E -exec find $i {} -print0 \; ; }
+  Q() { E -exec du -sk $i {} + ; }
 else
-  L=$(E ! -type d 2>/dev/null)
-  S=$(E ! -type d -exec du -k {} + 2>/dev/null | awk '{s+=$1}END{print s+0}')
+  P() { E ! -type d -print0 ; }
+  Q() { E ! -type d -exec du -k {} + ; }
 fi
-echo "#count $(printf '%s\n' "$L" | grep -c .)"
-echo "#kb $S"
-printf '%s\n' "$L" | head -n 10
-''';
+R=$(P 2>/dev/null | tr '\n' '?' | tr '\0' '\n' @CAP@)
+echo "$R"
+printf '%s\n' "$R" | grep -qx '#capped' || echo "#kb $(Q 2>/dev/null | awk '{s+=$1}END{print s+0}')"
+''');
 
 /// $1 folder, then git diff arguments (a ref, then `--` and pathspecs): files whose changes would be lost.
-const _diffScript = '''$_gitPrelude
-L=\$(\$G diff --name-status --no-ext-diff --no-textconv "\$@" 2>/dev/null)
-echo "#count \$(printf '%s\\n' "\$L" | grep -c .)"
-echo "#text \$(\$G diff --shortstat --no-ext-diff --no-textconv "\$@" 2>/dev/null)"
-printf '%s\\n' "\$L" | head -n 10
-''';
+final _diffScript = _script(r'''
+@PRE@
+echo "#text $($G diff --shortstat --no-ext-diff --no-textconv "$@" 2>/dev/null)"
+$G diff --name-status --no-ext-diff --no-textconv "$@" 2>/dev/null @CAP@
+''');
 
 /// $1 folder, then `git clean` flags (-d, -x, -X), `--` and pathspecs.
-const _cleanScript = '''$_gitPrelude
-L=\$(\$G clean -n "\$@" 2>/dev/null | sed 's/^Would remove //')
-echo "#count \$(printf '%s\\n' "\$L" | grep -c .)"
-printf '%s\\n' "\$L" | head -n 10
-''';
+final _cleanScript = _script(r'''
+@PRE@
+$G clean -n "$@" 2>/dev/null | sed 's/^Would remove //' @CAP@
+''');
 
 /// $1 folder, $2 the commits the push sends from (HEAD or a branch), $3 the remote-tracking ref it overwrites.
-const _pushScript = '''$_gitPrelude
-\$G rev-parse --verify --quiet "\$2^{commit}" >/dev/null && \$G rev-parse --verify --quiet "\$1^{commit}" >/dev/null || { echo '#noref'; exit; }
-echo "#count \$(\$G rev-list --count "\$1..\$2" 2>/dev/null)"
-\$G log --oneline -n 10 "\$1..\$2" -- 2>/dev/null
-''';
+final _pushScript = _script(r'''
+@PRE@
+$G rev-parse --verify --quiet "$2^{commit}" >/dev/null && $G rev-parse --verify --quiet "$1^{commit}" >/dev/null || { echo '#noref'; exit; }
+echo "#count $($G rev-list --count "$1..$2" 2>/dev/null)"
+$G log --oneline -n 10 "$1..$2" -- 2>/dev/null | sed 's/^/=/'
+''');
 
 String _run(String script, List<String> args) => "sh -c ${shQuote(script)} sh ${args.join(' ')}";
 
@@ -204,6 +219,9 @@ final _plainName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._/-]*$');
 // A risky word anywhere, for a command whose syntax we can't follow: say so rather than show nothing.
 final _riskyLooking = RegExp(r'(^|[\s;&|(])rm\s+-\S*[rRf]|\bgit\b.*\b(reset|checkout|restore|clean|push)\b');
 
+/// Commands that run another command: a risky one behind them is not parsed, so it is "can't measure", not silence.
+const _wrappers = {'sudo', 'doas', 'command', 'env', 'exec', 'nohup', 'time', 'nice', 'xargs', 'builtin', 'sh', 'bash', 'zsh', 'eval'};
+
 /// The plan for [command] run in [cwd] on the agent's host, or null when it isn't a risky command (no section at all).
 BlastPlan? blastPlan(String command, {required String? cwd}) {
   final segs = _split(command);
@@ -221,6 +239,10 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
     final args = seg.sublist(at + 1);
     if (name == 'cd' || name == 'pushd') {
       dir = args.length == 1 && !args.first.glob && args.first.text != '-' ? _resolve(dir, _lit(args.first, args.first.text)) : null;
+      continue;
+    }
+    if (_wrappers.contains(name) && _riskyLooking.hasMatch(words.skip(at).join(' '))) {
+      why ??= 'It runs the risky command through $name, which this can\'t follow.';
       continue;
     }
     final BlastPlan? p = switch (name) {
@@ -288,7 +310,9 @@ BlastPlan? _rm(List<_Word> args, String? dir) {
       folder = _resolve(dir, _lit(w, w.text));
     }
     if (folder == null) return const BlastPlan.cant('It names a folder this can\'t resolve without running the command.');
-    steps.add(BlastStep('rm · ${w.text}', 'files', _run(_rmScript, [recursive ? '1' : '0', shellDir(folder), shQuote(name ?? '')])));
+    // A trailing slash makes rm follow a symlink there: so does the measuring.
+    final slash = !w.glob && w.text.length > 1 && w.text.endsWith('/');
+    steps.add(BlastStep('rm · ${w.text}', 'files', _run(_rmScript, [recursive ? '1' : '0', shellDir(folder), shQuote(name ?? ''), slash ? '1' : '0']), base: dir));
   }
   return BlastPlan.steps(steps);
 }
@@ -331,9 +355,13 @@ BlastPlan? _git(List<_Word> args, String? dir) {
         }
         return BlastPlan.steps([BlastStep('git reset --hard', 'files changed', _run(_diffScript, [d, shQuote(refs.isEmpty ? 'HEAD' : refs.first), '--']))]);
       });
+    case 'switch':
+      return done(has('--force', 'f') || rest.contains('--discard-changes'), () => fail('It forces a switch this can\'t read safely.'));
     case 'checkout' || 'restore':
-      final tree = sub == 'checkout' ? rest.contains('--') || (pos.length == 1 && pos.first == '.' && rest.length == 1) : !has('--staged', 'S') || has('--worktree', 'W');
+      final forced = sub == 'checkout' && has('--force', 'f');
+      final tree = forced || (sub == 'checkout' ? rest.contains('--') || (pos.length == 1 && pos.first == '.' && rest.length == 1) : !has('--staged', 'S') || has('--worktree', 'W'));
       return done(tree, () {
+        if (forced) return fail('It forces a checkout this can\'t read safely.');
         final specs = sub == 'checkout' ? rest.sublist(rest.contains('--') ? rest.indexOf('--') + 1 : 0) : pos;
         if (sub == 'restore' && opts.any((o) => !const ['--worktree', '-W', '--staged', '-S', '--quiet', '-q'].contains(o))) return fail('It restores from somewhere this can\'t read safely.');
         if (sub == 'checkout' && rest.indexOf('--') > 0) return fail('It checks out from a branch this can\'t read safely.');
@@ -353,7 +381,8 @@ BlastPlan? _git(List<_Word> args, String? dir) {
     case 'push':
       final plus = pos.skip(1).any((w) => w.startsWith('+'));
       final force = rest.any((w) => w == '--force' || w == '--force-if-includes' || w.startsWith('--force-with-lease') || (w.startsWith('-') && !w.startsWith('--') && w.contains('f')));
-      return done(force || plus, () {
+      final destructive = rest.contains('--mirror') || rest.contains('--delete') || short('d') || pos.skip(1).any((w) => w.startsWith(':'));
+      return done(force || plus || destructive, () {
         const ok = ['-u', '--set-upstream', '--no-verify', '-v', '--verbose', '-q', '--quiet', '--follow-tags'];
         if (opts.any((o) => !ok.contains(o) && !o.startsWith('--force') && !RegExp(r'^-[fuvq]+$').hasMatch(o))) return fail('It pushes with an option this can\'t read safely.');
         if (pos.isEmpty) return BlastPlan.steps([BlastStep('git push --force', 'commits', _run(_pushScript, [d, shQuote('HEAD'), shQuote('@{push}')]))]);
@@ -388,32 +417,40 @@ String _size(int kb) => kb < 1024 ? '$kb KB' : kb < 1024 * 1024 ? '${(kb / 1024)
 
 BlastLines _read(BlastStep s, String out) {
   var count = 0, kb = -1;
+  var capped = false;
   String? text, said;
   final files = <String>[];
   for (final line in out.split('\n')) {
-    if (line.isEmpty) continue;
-    if (line == '#gone') {
+    // A listing line starts with `=`; anything else is a marker of ours.
+    if (line.startsWith('=')) {
+      final f = line.substring(1);
+      final b = s.base;
+      if (files.length < _listCap) files.add(b != null && f.startsWith('${b == '/' ? '' : b}/') ? f.substring((b == '/' ? 0 : b.length) + 1) : f);
+    } else if (line == '#gone') {
       said = 'That folder isn\'t there.';
     } else if (line == '#norepo') {
       said = 'It isn\'t a git repository.';
+    } else if (line == '#unsafe') {
+      said = 'Can\'t measure: the repository has a content filter (filter.*) that git would run.';
     } else if (line == '#noref') {
       said = 'No fetched copy of the remote branch, so there is nothing to compare. (It never fetches.)';
+    } else if (line == '#capped') {
+      capped = true;
     } else if (line.startsWith('#count ')) {
       count = int.tryParse(line.substring(7).trim()) ?? 0;
     } else if (line.startsWith('#kb ')) {
       kb = int.tryParse(line.substring(4).trim()) ?? -1;
     } else if (line.startsWith('#text ')) {
       text = line.substring(6).trim();
-    } else if (files.length < _listCap) {
-      files.add(line);
     }
   }
   if (said != null) return BlastLines(s.title, said, const [], 0);
+  if (capped) count = 10000;
   final summary = count == 0
       ? 'Nothing ${s.noun == 'commits' ? 'to drop' : 'there'}.'
       : [
           // git's shortstat already says "3 files changed".
-          if (text != null && text.isNotEmpty) text else '$count ${s.noun}',
+          if (text != null && text.isNotEmpty) text else '$count${capped ? '+' : ''} ${s.noun}',
           if (kb >= 0) _size(kb),
         ].join(' · ');
   return BlastLines(s.title, summary, files, count > files.length ? count - files.length : 0);

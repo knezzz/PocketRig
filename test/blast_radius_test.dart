@@ -33,6 +33,8 @@ void main() {
         'git checkout main',
         'git clean -n',
         'git commit -m "fix: reset --hard and push --force"',
+        'sudo ls /root',
+        'echo sudo rm -rf build',
       ]) {
         expect(plan(c), isNull, reason: c);
       }
@@ -46,13 +48,13 @@ void main() {
       expect(p.steps[1].command, contains(r'"$HOME"/'));
       expect(p.steps[2].command, contains("'/w/app/a b'"));
       final g = plan('rm -rf dist/*.map')!.steps.single.command;
-      expect(g, endsWith("'/w/app/dist' '*.map'"), reason: 'the folder and the pattern, as two arguments');
+      expect(g, endsWith("'/w/app/dist' '*.map' 0"), reason: 'the folder and the pattern, as two arguments');
       expect(plan('rm -f a')!.steps.single.command, contains(' 0 '), reason: 'no -r: files only');
       expect(plan('rm -Rf a')!.steps.single.command, contains(' 1 '));
     });
 
     test('a quoted wildcard is a name, not a pattern; a wildcard in a folder is refused', () {
-      expect(plan("rm -rf 'dist/*.map'")!.steps.single.command, endsWith("'/w/app/dist/*.map' ''"), reason: 'quoted: a file with that name');
+      expect(plan("rm -rf 'dist/*.map'")!.steps.single.command, endsWith("'/w/app/dist/*.map' '' 0"), reason: 'quoted: a file with that name');
       expect(plan('rm -rf */x')!.cant, isNotNull);
       expect(plan('rm -rf ~root/x')!.cant, isNotNull);
     });
@@ -102,12 +104,39 @@ void main() {
         'git restore --source=HEAD~3 .',
         'git checkout other -- .',
         'git reset --hard --foo',
+        'sudo rm -rf build',
+        'command rm -rf build',
+        'env rm -rf build',
+        'xargs rm -rf',
+        "sh -c 'rm -rf build'",
+        'git push --mirror',
+        'git push --delete origin old',
+        'git push origin :main',
+        'git checkout -f',
+        'git checkout --force main',
+        'git switch -f main',
+        'git switch --discard-changes main',
       ]) {
         final p = plan(c);
         expect(p, isNotNull, reason: '$c: risky, so it says so');
         expect(p!.cant, isNotNull, reason: c);
         expect(p.steps, isEmpty, reason: c);
       }
+    });
+
+    test('every git script pins git down and the symlink flag follows a trailing slash', () {
+      final g = plan('git reset --hard')!.steps.single.command;
+      for (final want in ['GIT_NO_LAZY_FETCH=1', 'log.showSignature=false', 'core.fsmonitor=false', '--no-optional-locks', "'^filter\\.'"]) {
+        expect(g, contains(want));
+      }
+      expect(plan('rm -rf link/')!.steps.single.command, endsWith("'/w/app/link' '' 1"));
+      expect(plan('rm -rf link')!.steps.single.command, endsWith("'/w/app/link' '' 0"));
+    });
+
+    test('blastTail cuts the head of a long path, never the file name', () {
+      expect(blastTail('a/b.txt'), 'a/b.txt');
+      expect(blastTail('build/app/outputs/flutter-apk/output-metadata.json'), '…/flutter-apk/output-metadata.json');
+      expect(blastTail('${'x' * 60}.so'), '…/${'x' * 60}.so', reason: 'one long name stays whole');
     });
 
     test('the command text never reaches a shell outside single quotes', () {
@@ -159,6 +188,7 @@ void main() {
       final l = (await measure('rm -rf build')).single;
       expect(l.summary, matches(RegExp(r'^15 files · \d+(\.\d)? [KM]B$')), reason: '1 dir + 1 subdir + 12 + 1 file');
       expect(l.files, hasLength(10));
+      expect(l.files.every((f) => f.startsWith('build')), isTrue, reason: 'relative to the folder, as rm names them: ${l.files.first}');
       expect(l.more, 5);
       expect(snapshot(), before);
     });
@@ -168,6 +198,11 @@ void main() {
       expect((await measure('rm -rf *')).single.files.any((f) => f.endsWith('.hidden')), isFalse);
       expect((await measure('rm -rf .h*')).single.files.single, endsWith('.hidden'));
       expect((await measure('rm -rf nothing-here')).single.summary, 'Nothing there.');
+    });
+
+    test('a path outside the command\'s folder stays absolute', () async {
+      final l = (await measure('cd build && rm -f ../keep.map /etc/hosts')).toList();
+      expect(l.map((x) => x.files.single), ['${dir.path}/keep.map', '/etc/hosts']);
     });
 
     test('cd and -C pick the folder; a missing one says so', () async {
@@ -195,6 +230,49 @@ void main() {
       expect(File('${dir.path}/.git/index').readAsBytesSync(), index, reason: 'git wrote no index');
     });
 
+    test('a file named like a marker cannot hide the listing (rm and git clean)', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh("mkdir trap && cd trap && echo x > '#count 0' && echo x > '#gone' && echo x > '#capped' && echo x > '#unsafe' && touch \"\$(printf 'a\\n#count 0')\"");
+      var l = (await measure('rm -rf trap')).single;
+      expect(l.summary, startsWith('6 files'), reason: 'the folder and its 5 files, newline name counted once');
+      expect(l.files.map((f) => f.split('/').last), containsAll(['#count 0', '#gone', '#capped', '#unsafe', 'a?#count 0']));
+      await sh("git add -A trap >/dev/null; git reset -q trap");
+      l = (await measure('git clean -fdx')).single;
+      expect(l.summary, isNot(startsWith('Nothing')));
+      expect(l.files.any((f) => f.contains('trap')), isTrue);
+    });
+
+    test('a symlink with a trailing slash or a glob shows what rm would really delete', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh('ln -s build link');
+      expect((await measure('rm -rf link')).single.summary, startsWith('1 files'), reason: 'no slash: only the link');
+      final slash = (await measure('rm -rf link/')).single;
+      expect(slash.summary, startsWith('15 files'), reason: 'the target\'s contents, like rm');
+      expect(slash.summary, isNot(contains(' 0 KB')));
+      expect((await measure('rm -rf link/*')).single.summary, startsWith('14 files'));
+    });
+
+    test('a git repo with a filter.* config is not measured, and the filter never runs', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh("echo '*.map filter=evil' > .gitattributes && git config filter.evil.clean 'touch ${dir.path}/pwned; cat'");
+      final before = snapshot();
+      for (final c in ['git reset --hard', 'git restore .', 'git clean -fd']) {
+        expect((await measure(c)).single.summary, startsWith('Can\'t measure: the repository has a content filter'), reason: c);
+      }
+      expect(File('${dir.path}/pwned').existsSync(), isFalse);
+      expect(snapshot(), before);
+    });
+
+    test('a huge folder stops at 10000 entries, quickly, without a size', () async {
+      Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
+      await sh('mkdir big && cd big && seq 1 10100 | xargs touch');
+      final t = Stopwatch()..start();
+      final l = (await measure('rm -rf big')).single;
+      expect(l.summary, '10000+ files');
+      expect(l.files, hasLength(10));
+      expect(t.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('git push --force shows the remote commits HEAD lacks, from the last fetch', () async {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       // origin has two commits this checkout lacks.
@@ -216,7 +294,7 @@ void main() {
       runs = [];
       SshExec.debugConnect = (_) async => SshExec.fake((cmd) async {
             runs.add(cmd);
-            return '#count 3\n#kb 12\nbuild/a\nbuild/b\nbuild/c\n';
+            return '#count 3\n#kb 12\n=build/a\n=build/b\n=build/c\n';
           });
     });
     tearDown(() => SshExec.debugConnect = null);

@@ -8,6 +8,20 @@ import 'theme.dart';
 /// A collapsed "Blast radius" row under a risky Bash command on a permission request (Chat and Needs you only): what the
 /// command would touch, measured on the agent's host when it is opened. A report only; Allow and Deny never wait on it.
 /// Nothing for a command that isn't risky, or isn't Bash.
+/// A long path with its head cut, `…/flutter-apk/app.so`: the file name is the part that matters.
+@visibleForTesting
+String blastTail(String p, [int max = 38]) {
+  if (p.length <= max) return p;
+  final parts = p.split('/');
+  var out = parts.removeLast();
+  while (parts.isNotEmpty && out.length + parts.last.length + 1 <= max - 2) {
+    out = '${parts.removeLast()}/$out';
+  }
+  return '…/$out';
+}
+
+String _tail(String p) => blastTail(p);
+
 class BlastRadius extends StatefulWidget {
   const BlastRadius({super.key, required this.host, required this.ask, required this.cwd, this.since});
   final Host host;
@@ -70,7 +84,8 @@ class _BlastRadiusState extends State<BlastRadius> {
             for (final l in lines) ...[
               if (lines.length > 1) Text(l.title, style: small),
               Text(l.summary, style: TextStyle(fontSize: kText)),
-              for (final f in l.files) Text(f, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.muted)),
+              if (l.files.isNotEmpty) const SizedBox(height: 4),
+              for (final f in l.files) Text(_tail(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kCode, color: k.muted)),
               if (l.more > 0) Text('+ ${l.more} more', style: small),
               const SizedBox(height: 4),
             ],

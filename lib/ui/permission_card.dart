@@ -62,8 +62,12 @@ class RequestCard extends StatelessWidget {
     this.done = false,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
+    this.scrolls = false,
   });
   final String title;
+
+  /// Under a height limit: the header stays and the body scrolls (from its foot, where the answers are). Needs a bounded height.
+  final bool scrolls;
   final String? where;
   final String? age;
   final bool done;
@@ -102,7 +106,10 @@ class RequestCard extends StatelessWidget {
               if (age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: kSmall, color: done ? k.muted : k.wait))],
             ]),
           ),
-          Padding(padding: const EdgeInsets.all(12), child: child),
+          if (scrolls)
+            Flexible(child: SingleChildScrollView(reverse: true, padding: const EdgeInsets.all(12), child: child))
+          else
+            Padding(padding: const EdgeInsets.all(12), child: child),
         ]),
       ),
     );
@@ -151,8 +158,10 @@ class PermissionCard extends StatelessWidget {
     this.blast,
     this.margin = EdgeInsets.zero,
     this.semanticsLabel,
+    this.scrolls = false,
   });
   final String who;
+  final bool scrolls;
   final PermissionAsk ask;
   final Widget answer;
 
@@ -178,6 +187,7 @@ class PermissionCard extends StatelessWidget {
       where: where,
       age: age,
       margin: margin,
+      scrolls: scrolls,
       semanticsLabel: semanticsLabel ?? 'Permission request: $title',
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (note != null && note!.isNotEmpty)

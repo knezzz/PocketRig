@@ -20,6 +20,30 @@ void main() {
     expect(find.text('BLAST'), findsOneWidget);
   });
 
+  testWidgets('a dock under a height limit keeps its header and its answers in view while a long Blast radius list scrolls', (tester) async {
+    final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 300),
+            child: PermissionDock(
+                who: 'lead', ask: ask, question: ask.question('lead'), desktop: false, onAllow: () {}, onDeny: () {}, where: 'homelab', age: '2m', blast: const SizedBox(height: 500, child: Text('BLAST'))),
+          ),
+        ),
+      ),
+    ));
+    final view = tester.getRect(find.byType(PermissionDock));
+    expect(tester.takeException(), isNull);
+    final title = tester.getRect(find.text('lead wants to run a command'));
+    expect(title.top, greaterThanOrEqualTo(view.top), reason: 'the header is whole, at the top of the dock');
+    expect(tester.getRect(find.text('homelab')).bottom, lessThan(view.top + 60));
+    expect(tester.getRect(find.text('Allow once')).bottom, lessThanOrEqualTo(view.bottom), reason: 'the answers are in view');
+    expect(tester.getRect(find.text('Deny')).bottom, lessThanOrEqualTo(view.bottom));
+  });
+
   testWidgets('a permission request: a band that says who wants what, the command in the dark block, one filled button; ⌘↵ allows and esc denies',
       (tester) async {
     final semantics = tester.ensureSemantics();

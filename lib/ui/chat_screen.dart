@@ -860,7 +860,7 @@ class _ChatPageState extends State<ChatPage> {
     if (widget.embedded && widget.active) _publishHeader(subtitle, git);
     final content = <Widget>[
         // A pending permission sits between the conversation and the message field. It takes at most three quarters of that
-        // room and scrolls to keep its answers in view, so a phone keyboard can't push it off the screen.
+        // room: its header stays and the rest scrolls from the answers, so a phone keyboard can't push them off the screen.
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => Column(children: [
@@ -868,7 +868,7 @@ class _ChatPageState extends State<ChatPage> {
               if (permission && !canRestartInTmux(_seat))
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
-                  child: SingleChildScrollView(reverse: true, child: _permissionDock(_permissionCall(), modeLabel)),
+                  child: _permissionDock(_permissionCall(), modeLabel),
                 ),
             ]),
           ),

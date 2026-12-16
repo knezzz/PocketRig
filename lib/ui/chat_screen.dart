@@ -860,7 +860,7 @@ class _ChatPageState extends State<ChatPage> {
     if (widget.embedded && widget.active) _publishHeader(subtitle, git);
     final content = <Widget>[
         // A pending permission sits between the conversation and the message field. It takes at most three quarters of that
-        // room: its header stays and the rest scrolls from the answers, so a phone keyboard can't push them off the screen.
+        // room: its header stays and the rest scrolls from the command, so a short pane never opens on the answers alone.
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => Column(children: [

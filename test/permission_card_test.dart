@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/blast_radius.dart' show BlastRadius;
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
 import 'package:pocket_rig/ui/permission_card.dart';
 import 'package:pocket_rig/ui/theme.dart';
+
+import 'golden/fixtures.dart' show homelab;
 
 void main() {
   testWidgets('the dock shows the blast row it is given under the command; the card without one (seat sheet) shows none', (tester) async {
@@ -20,53 +24,53 @@ void main() {
     expect(find.text('BLAST'), findsOneWidget);
   });
 
-  testWidgets('a dock under a height limit keeps its header and its answers in view while a long Blast radius list scrolls', (tester) async {
-    final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
-    await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Tokens.light, Brightness.light),
-      home: Scaffold(
-        body: Align(
-          alignment: Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 300),
-            child: PermissionDock(
-                who: 'lead', ask: ask, question: ask.question('lead'), desktop: false, onAllow: () {}, onDeny: () {}, where: 'homelab', age: '2m', blast: const SizedBox(height: 500, child: Text('BLAST'))),
+  // The Chat dock under a short pane with the longest Blast radius list open: the list gives way, nothing else.
+  for (final room in [300.0, 380.0, 480.0, 700.0]) {
+    testWidgets('a ${room.toInt()} px dock with an open 10-row Blast radius list: header, command, label and answers all in view, the list from its first rows', (tester) async {
+      BlastRadius.forget();
+      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
+      addTearDown(() => SshExec.debugConnect = null);
+      final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room),
+              child: PermissionDock(
+                  who: 'lead',
+                  ask: ask,
+                  question: ask.question('lead'),
+                  desktop: true,
+                  onAllow: () {},
+                  onDeny: () {},
+                  where: 'homelab',
+                  age: '2m',
+                  note: 'Remove the build folder',
+                  blast: BlastRadius(host: homelab, ask: ask, cwd: '/w/app', since: 's')),
+            ),
           ),
         ),
-      ),
-    ));
-    final view = tester.getRect(find.byType(PermissionDock));
-    expect(tester.takeException(), isNull);
-    final title = tester.getRect(find.text('lead wants to run a command'));
-    expect(title.top, greaterThanOrEqualTo(view.top), reason: 'the header is whole, at the top of the dock');
-    expect(tester.getRect(find.text('homelab')).bottom, lessThan(view.top + 60));
-    expect(tester.getRect(find.text('Allow once')).bottom, lessThanOrEqualTo(view.bottom), reason: 'the answers are in view');
-    expect(tester.getRect(find.text('Deny')).bottom, lessThanOrEqualTo(view.bottom));
-  });
-
-  testWidgets('a dock whose Blast radius list is open at its largest (234 px) on a 640 px pane (the dock takes three quarters) shows the header, the whole command and the answers, scrolled to nothing', (tester) async {
-    final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
-    await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Tokens.light, Brightness.light),
-      home: Scaffold(
-        body: Align(
-          alignment: Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 480),
-            child: PermissionDock(
-                who: 'lead', ask: ask, question: ask.question('lead'), desktop: true, onAllow: () {}, onDeny: () {}, where: 'homelab', age: '2m', note: 'Remove the build folder', blast: const SizedBox(height: 234, child: Text('BLAST'))),
-          ),
-        ),
-      ),
-    ));
-    final dock = tester.getRect(find.byType(PermissionDock));
-    for (final t in ['lead wants to run a command', 'Remove the build folder', 'rm -rf build', 'BLAST', 'Deny', 'Allow once']) {
-      final r = tester.getRect(find.text(t));
-      expect(r.top, greaterThanOrEqualTo(dock.top), reason: t);
-      expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: t);
-    }
-    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0, reason: 'nothing scrolls out of sight');
-  });
+      ));
+      await tester.tap(find.text('Blast radius'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final dock = tester.getRect(find.byType(PermissionDock));
+      expect(dock.height, lessThanOrEqualTo(room));
+      // On any pane the card opens on its header, the command and the label; the answers are in view when the card fits, and a
+      // short pane scrolls to them.
+      for (final t in ['lead wants to run a command', 'homelab', 'Remove the build folder', 'rm -rf build', 'Blast radius', if (room >= 480) ...['Deny', 'Allow once', '+ 18 more']]) {
+        final r = tester.getRect(find.text(t));
+        expect(r.top, greaterThanOrEqualTo(dock.top), reason: t);
+        expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: t);
+      }
+      expect(find.text('+ 18 more'), findsOneWidget, reason: 'the more line is there, scrolled to if the pane is short');
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
+      await tester.pump();
+      expect(tester.getRect(find.text('Allow once')).bottom, lessThanOrEqualTo(dock.bottom), reason: 'scrolled to the foot: the answers');
+    });
+  }
 
   testWidgets('a permission request: a band that says who wants what, the command in the dark block, one filled button; ⌘↵ allows and esc denies',
       (tester) async {

@@ -66,7 +66,8 @@ class RequestCard extends StatelessWidget {
   });
   final String title;
 
-  /// Under a height limit: the header stays and the body scrolls (from its foot, where the answers are). Needs a bounded height.
+  /// Under a height limit (the Chat dock): the header stays and the body scrolls, from its top, where the command is. Needs a
+  /// bounded height.
   final bool scrolls;
   final String? where;
   final String? age;
@@ -107,7 +108,7 @@ class RequestCard extends StatelessWidget {
             ]),
           ),
           if (scrolls)
-            Flexible(child: SingleChildScrollView(reverse: true, padding: const EdgeInsets.all(12), child: child))
+            Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: child))
           else
             Padding(padding: const EdgeInsets.all(12), child: child),
         ]),

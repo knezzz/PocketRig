@@ -1,9 +1,14 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../data/blast_radius.dart';
 import '../data/needs_you.dart' show PermissionAsk;
 import '../models.dart' show Host;
 import 'theme.dart';
+
+/// The paths listed under a summary; the rest is the "+ N more" line, which always shows.
+const blastRows = 5;
 
 /// A collapsed "Blast radius" row under a risky Bash command on a permission request (Chat and Needs you only): what the
 /// command would touch, measured on the agent's host when it is opened. A report only; Allow and Deny never wait on it.
@@ -87,8 +92,8 @@ class _BlastRadiusState extends State<BlastRadius> {
               if (lines.length > 1) Text(l.title, style: small),
               Text(l.summary, style: TextStyle(fontSize: kText)),
               if (l.files.isNotEmpty) const SizedBox(height: 4),
-              for (final f in l.files) Text(_tail(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kCode, color: k.muted)),
-              if (l.more > 0) Text('+ ${l.more} more', style: small),
+              for (final f in l.files.take(blastRows)) Text(_tail(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kCode, color: k.muted)),
+              if (l.more + max(0, l.files.length - blastRows) case final more when more > 0) Text('+ $more more', style: small),
               const SizedBox(height: 4),
             ],
           ]);
@@ -96,7 +101,7 @@ class _BlastRadiusState extends State<BlastRadius> {
       );
     }
     final open = _open;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Semantics(
         button: true,
         expanded: open,
@@ -118,7 +123,7 @@ class _BlastRadiusState extends State<BlastRadius> {
           ),
         ),
       ),
-      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 190), child: SingleChildScrollView(child: body)),
+      if (open) body,
     ]);
   }
 }

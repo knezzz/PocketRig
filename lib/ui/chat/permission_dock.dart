@@ -81,7 +81,7 @@ class PermissionDock extends StatelessWidget {
       ask: ask,
       note: note,
       blast: blast,
-      scrolls: true, // the dock sits under a height limit: its header stays, the rest scrolls
+      scrolls: true, // the dock sits under a height limit: its header stays, the rest scrolls from the command
       semanticsLabel: 'Permission request: $question',
       margin: const EdgeInsets.fromLTRB(chatGutter, 6, chatGutter, 4),
       where: where,

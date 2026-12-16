@@ -385,13 +385,14 @@ void main() {
       expect(runs, hasLength(1), reason: 'opened again: the same answer');
     });
 
-    testWidgets('a long list scrolls inside its own height: 10 rows and the summary, so the dock keeps the command in view', (t) async {
-      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 400\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
+    testWidgets('a long list shows 5 paths and always the + N more line', (t) async {
+      SshExec.debugConnect = (_) async => SshExec.fake((cmd) async => '#count 23\n#kb 12\n${[for (var i = 0; i < 10; i++) '=build/file-$i'].join('\n')}\n');
       await show(t, PermissionAsk(tool: 'Bash', detail: 'rm -rf build'));
       await t.tap(find.text('Blast radius'));
       await t.pumpAndSettle();
-      expect(find.text('build/file-9'), findsOneWidget);
-      expect(t.getSize(find.byType(BlastRadius)).height, lessThanOrEqualTo(44 + 190));
+      expect(find.text('build/file-4'), findsOneWidget);
+      expect(find.text('build/file-5'), findsNothing, reason: 'the sixth path is in the count');
+      expect(find.text('+ 18 more'), findsOneWidget, reason: '23 files, 5 listed');
     });
 
     testWidgets('a command it can\'t parse says so, runs nothing, and a failure is one line', (t) async {

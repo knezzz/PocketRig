@@ -71,7 +71,7 @@ class _BlastRadiusState extends State<BlastRadius> {
     final k = Tokens.of(context);
     final small = TextStyle(fontSize: kSmall, color: k.muted);
     // The can't-measure line is the answer: the list's size and the normal text colour.
-    final answer = TextStyle(fontSize: kCode);
+    const answer = TextStyle(fontSize: kCode);
     Widget body;
     if (plan.cant != null) {
       body = Text('Can\'t measure: ${plan.cant!.substring(0, 1).toLowerCase()}${plan.cant!.substring(1)}', style: answer);

@@ -104,6 +104,12 @@ void main() {
         'git restore --source=HEAD~3 .',
         'git checkout other -- .',
         'git reset --hard --foo',
+        'rm -rf link/../x',
+        'rm -rf a/b/../x',
+        'rm -rf ../a/../x',
+        'cd link && rm -rf ../x',
+        'git -C link/../x reset --hard',
+        'git -C a -C ../b clean -fd',
         'sudo rm -rf build',
         'command rm -rf build',
         'env rm -rf build',
@@ -122,6 +128,21 @@ void main() {
         expect(p!.cant, isNotNull, reason: c);
         expect(p.steps, isEmpty, reason: c);
       }
+    });
+
+    test('.. is resolved as text only where the shell does the same: cd, and a leading .. from the agent\'s folder', () {
+      expect(plan('cd .. && rm -rf x')!.steps.single.command, contains("'/w/x'"));
+      expect(plan('rm -rf ../x')!.steps.single.command, contains("'/w/x'"));
+      expect(plan('git -C .. reset --hard')!.steps.single.command, contains("'/w'"));
+      expect(plan('cd sub && rm -rf ../y')!.cant, isNotNull, reason: 'a .. after a cd is on disk');
+    });
+
+    test('the command word is matched by its basename; both diffs skip submodules', () {
+      expect(plan('/bin/rm -rf x')!.steps, hasLength(1));
+      expect(plan('/usr/bin/git push --force')!.steps, hasLength(1));
+      expect(plan('/usr/bin/sudo /bin/rm -rf x')!.cant, isNotNull);
+      final d = plan('git reset --hard')!.steps.single.command;
+      expect('--ignore-submodules=all'.allMatches(d).length, greaterThanOrEqualTo(2), reason: 'both diffs (and the comment)');
     });
 
     test('every git script pins git down and the symlink flag follows a trailing slash', () {
@@ -201,7 +222,7 @@ void main() {
     });
 
     test('a path outside the command\'s folder stays absolute', () async {
-      final l = (await measure('cd build && rm -f ../keep.map /etc/hosts')).toList();
+      final l = (await measure('cd build && rm -f ${dir.path}/keep.map /etc/hosts')).toList();
       expect(l.map((x) => x.files.single), ['${dir.path}/keep.map', '/etc/hosts']);
     });
 

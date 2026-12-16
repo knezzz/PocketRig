@@ -87,7 +87,7 @@ else
   P() { E ! -type d -print0 ; }
   Q() { E ! -type d -exec du -k {} + ; }
 fi
-R=$(P 2>/dev/null | tr '\n' '?' | tr '\0' '\n' @CAP@)
+R=$(P 2>/dev/null | tr '\n' '?' 2>/dev/null | tr '\0' '\n' 2>/dev/null @CAP@)
 echo "$R"
 printf '%s\n' "$R" | grep -qx '#capped' || echo "#kb $(Q 2>/dev/null | awk '{s+=$1}END{print s+0}')"
 ''');
@@ -95,8 +95,9 @@ printf '%s\n' "$R" | grep -qx '#capped' || echo "#kb $(Q 2>/dev/null | awk '{s+=
 /// $1 folder, then git diff arguments (a ref, then `--` and pathspecs): files whose changes would be lost.
 final _diffScript = _script(r'''
 @PRE@
-echo "#text $($G diff --shortstat --no-ext-diff --no-textconv "$@" 2>/dev/null)"
-$G diff --name-status --no-ext-diff --no-textconv "$@" 2>/dev/null @CAP@
+# --ignore-submodules=all: a submodule's own filter config would still run, so a change inside one is not listed.
+echo "#text $($G diff --shortstat --ignore-submodules=all --no-ext-diff --no-textconv "$@" 2>/dev/null)"
+$G diff --name-status --ignore-submodules=all --no-ext-diff --no-textconv "$@" 2>/dev/null @CAP@
 ''');
 
 /// $1 folder, then `git clean` flags (-d, -x, -X), `--` and pathspecs.
@@ -217,7 +218,7 @@ final _refName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*$');
 final _plainName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._/-]*$');
 
 // A risky word anywhere, for a command whose syntax we can't follow: say so rather than show nothing.
-final _riskyLooking = RegExp(r'(^|[\s;&|(])rm\s+-\S*[rRf]|\bgit\b.*\b(reset|checkout|restore|clean|push)\b');
+final _riskyLooking = RegExp(r'(^|[\s;&|(/])rm\s+-\S*[rRf]|\bgit\b.*\b(reset|checkout|restore|clean|push)\b');
 
 /// Commands that run another command: a risky one behind them is not parsed, so it is "can't measure", not silence.
 const _wrappers = {'sudo', 'doas', 'command', 'env', 'exec', 'nohup', 'time', 'nice', 'xargs', 'builtin', 'sh', 'bash', 'zsh', 'eval'};
@@ -229,16 +230,18 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
   final steps = <BlastStep>[];
   String? why;
   String? dir = cwd == null ? null : _resolve(null, cwd);
+  var moved = false; // a cd happened: the folder may now be reached through a symlink
   for (final seg in segs) {
     if (seg.isEmpty) continue;
     final words = [for (final w in seg) w.text];
     final env = RegExp(r'^[A-Za-z_]\w*=').hasMatch(words.first);
     final at = words.indexWhere((w) => !RegExp(r'^[A-Za-z_]\w*=').hasMatch(w));
     if (at < 0) continue;
-    final name = words[at];
+    final name = words[at].split('/').last; // /bin/rm and /usr/bin/git are rm and git
     final args = seg.sublist(at + 1);
     if (name == 'cd' || name == 'pushd') {
       dir = args.length == 1 && !args.first.glob && args.first.text != '-' ? _resolve(dir, _lit(args.first, args.first.text)) : null;
+      moved = true;
       continue;
     }
     if (_wrappers.contains(name) && _riskyLooking.hasMatch(words.skip(at).join(' '))) {
@@ -246,8 +249,8 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
       continue;
     }
     final BlastPlan? p = switch (name) {
-      'rm' => _rm(args, dir),
-      'git' => _git(args, dir),
+      'rm' => _rm(args, dir, moved),
+      'git' => _git(args, dir, moved),
       _ => null,
     };
     if (p == null) continue;
@@ -266,7 +269,21 @@ BlastPlan? blastPlan(String command, {required String? cwd}) {
 /// [t] (a path from [w]) with a quoted leading `~` made literal, as the shell would.
 String _lit(_Word w, String t) => !w.tilde && t.startsWith('~') ? './$t' : t;
 
-BlastPlan? _rm(List<_Word> args, String? dir) {
+/// A `..` the shell resolves on disk (rm, git -C), not as text: one after a folder part (`link/../x`), or any after a `cd`
+/// (the folder may be a symlink). A leading `../x` from the agent's own folder is fine.
+bool _diskDots(String path, bool moved) {
+  var seenFolder = moved;
+  for (final part in path.split('/')) {
+    if (part == '..') {
+      if (seenFolder) return true;
+    } else if (part.isNotEmpty && part != '.' && part != '~') {
+      seenFolder = true;
+    }
+  }
+  return false;
+}
+
+BlastPlan? _rm(List<_Word> args, String? dir, bool moved) {
   var recursive = false, force = false, flags = true;
   final targets = <_Word>[];
   for (final a in args) {
@@ -299,6 +316,7 @@ BlastPlan? _rm(List<_Word> args, String? dir) {
   final steps = <BlastStep>[];
   for (final w in targets) {
     if (w.tilde && w.text.startsWith('~') && w.text != '~' && !w.text.startsWith('~/')) return const BlastPlan.cant('It names another user\'s home.');
+    if (_diskDots(w.text, moved)) return const BlastPlan.cant('A .. after a folder may go through a symlink, so it can\'t be resolved without the host.');
     String? folder, name;
     if (w.glob) {
       final j = w.text.lastIndexOf('/');
@@ -317,14 +335,16 @@ BlastPlan? _rm(List<_Word> args, String? dir) {
   return BlastPlan.steps(steps);
 }
 
-BlastPlan? _git(List<_Word> args, String? dir) {
+BlastPlan? _git(List<_Word> args, String? dir, bool moved) {
   final words = [for (final a in args) a.text];
   var i = 0;
-  var cant = false;
+  var cant = false, dots = false;
   while (i < words.length && words[i].startsWith('-')) {
     final w = words[i];
     if (w == '-C' && i + 1 < words.length) {
+      if (_diskDots(words[i + 1], moved)) dots = true;
       dir = _resolve(dir, words[i + 1]);
+      moved = true;
       i += 2;
     } else if (w == '--no-pager' || w == '-P' || w == '--no-optional-locks') {
       i++;
@@ -343,7 +363,7 @@ BlastPlan? _git(List<_Word> args, String? dir) {
   bool has(String long, [String? c]) => rest.contains(long) || (c != null && short(c));
 
   BlastPlan fail(String why) => BlastPlan.cant(why);
-  BlastPlan? done(bool risky, BlastPlan Function() plan) => !risky ? null : cant ? fail('It changes git\'s own settings or paths (-c, --git-dir).') : dir == null ? fail('It runs in a folder this can\'t resolve.') : plan();
+  BlastPlan? done(bool risky, BlastPlan Function() plan) => !risky ? null : cant ? fail('It changes git\'s own settings or paths (-c, --git-dir).') : dots ? fail('A .. after a folder may go through a symlink, so it can\'t be resolved without the host.') : dir == null ? fail('It runs in a folder this can\'t resolve.') : plan();
   final d = dir == null ? '' : shellDir(dir);
 
   switch (sub) {

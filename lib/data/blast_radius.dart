@@ -66,7 +66,8 @@ const _gitPrelude = r'''
 export GIT_NO_LAZY_FETCH=1
 G='git --no-optional-locks -c core.fsmonitor=false -c log.showSignature=false'
 $G rev-parse --git-dir >/dev/null 2>&1 || { echo '#norepo'; exit; }
-$G config --get-regexp '^filter\.' >/dev/null 2>&1 && { echo '#unsafe'; exit; }
+# Only the repository's own config (and its includes): the user's global and system config, git-lfs's filter.lfs.* among it, is theirs.
+{ $G config --local --includes --get-regexp '^filter\.' || $G config --worktree --includes --get-regexp '^filter\.'; } >/dev/null 2>&1 && { echo '#unsafe'; exit; }
 ''';
 
 const _cap = r'''| head -n 10001 | awk 'NR<=10{print "=" $0} END{print "#count " NR; if (NR>10000) print "#capped"}' ''';

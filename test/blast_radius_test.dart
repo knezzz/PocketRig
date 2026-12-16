@@ -305,6 +305,28 @@ void main() {
       expect(snapshot(), before);
     });
 
+    test('only the repository\'s own filter config refuses: git-lfs in the global config measures, a local include refuses', () async {
+      final gc = File('${dir.parent.path}/blast-global-$pid.cfg')..writeAsStringSync('[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\trequired = true\n');
+      final inc = File('${dir.parent.path}/blast-inc-$pid.cfg')..writeAsStringSync('[filter "evil"]\n\tclean = touch ${dir.path}/pwned\n');
+      addTearDown(() {
+        gc.deleteSync();
+        inc.deleteSync();
+      });
+      Future<String> run(String command) async {
+        final p = blastPlan(command, cwd: dir.path)!.steps.single.command;
+        final r = await Process.run('sh', ['-c', p], environment: {'GIT_CONFIG_GLOBAL': gc.path, 'GIT_CONFIG_NOSYSTEM': '1'});
+        return r.stdout as String;
+      }
+
+      var out = await run('git reset --hard');
+      expect(out, contains('#count 2'), reason: out);
+      expect(out, isNot(contains('#unsafe')));
+      await Process.run('git', ['config', '--local', 'include.path', inc.path], workingDirectory: dir.path);
+      out = await run('git reset --hard');
+      expect(out, contains('#unsafe'), reason: 'a filter in a file the repo includes');
+      expect(File('${dir.path}/pwned').existsSync(), isFalse);
+    });
+
     test('a huge folder stops at 10000 entries, quickly, without a size', () async {
       Future<void> sh(String s) async => expect((await Process.run('sh', ['-c', s], workingDirectory: dir.path)).exitCode, 0, reason: s);
       await sh('mkdir big && cd big && seq 1 10100 | xargs touch');

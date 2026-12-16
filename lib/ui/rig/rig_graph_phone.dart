@@ -218,7 +218,7 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
               ),
               Positioned(
                   right: 8,
-                  top: 8,
+                  bottom: 8,
                   child: IgnorePointer(
                       child: AnimatedOpacity(
                           opacity: _moving ? 1 : 0, duration: const Duration(milliseconds: 250), child: GraphMinimap(routed: routed, controller: _tc, view: _view)))),

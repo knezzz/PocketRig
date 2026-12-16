@@ -114,7 +114,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getSize(find.byType(GraphMinimap)).width, lessThanOrEqualTo(148));
     final view = tester.getRect(find.byType(InteractiveViewer));
-    expect(tester.getRect(find.byType(GraphMinimap)).top, lessThan(view.top + 20), reason: 'the minimap sits at the top right, off the wires below');
+    expect(tester.getRect(find.byType(GraphMinimap)).bottom, closeTo(view.bottom - 8, 1), reason: 'the minimap sits at the bottom right of the graph area, where it is empty');
     expect(tester.getRect(find.byType(GraphMinimap)).right, closeTo(view.right - 8, 1));
     await held.up();
     await tester.pump(const Duration(seconds: 3));

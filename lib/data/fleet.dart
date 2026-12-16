@@ -502,7 +502,7 @@ class HostFeed extends ChangeNotifier {
     final asking2 = [
       for (final r in rigs)
         for (final s in r.seats)
-          if (s.needsInputReason == 'permission_prompt' && s.daemonAsks && s.isClaude && s.sessionName != null) s
+          if ((s.needsInputReason == 'permission_prompt' || s.needsInputReason == 'dialog owns input') && s.daemonAsks && s.isClaude && s.sessionName != null) s
     ];
     final asks = <String, (PermissionAsk, DateTime?)>{};
     var clear = <String>{};

@@ -272,7 +272,7 @@ void main() {
 
   Host? host;
 
-  Future<Seat> leadAfterRefresh(WidgetTester tester, List<String> log, {required String screen, String who = 'lead'}) async {
+  Future<Seat> leadAfterRefresh(WidgetTester tester, List<String> log, {required String screen, String who = 'lead', String reason = 'permission_prompt'}) async {
     final store = await installFakes();
     final shell = SshExec.debugConnect!;
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('capture-pane') ? screen : (await shell(h)).run(cmd));
@@ -291,7 +291,7 @@ void main() {
                       ...j,
                       'activityState': {
                         ...(j['activityState'] as Map),
-                        'needsInput': {'count': 1, 'reason': 'permission_prompt'}
+                        'needsInput': {'count': 1, 'reason': reason}
                       }
                     },
                   Map() => {for (final e in j.entries) e.key: edit(e.value)},
@@ -383,6 +383,36 @@ void main() {
     final noTime = Seat(rigId: lead.rigId, logicalId: 'lead', sessionName: lead.sessionName, needsInput: true, needsInputReason: 'permission_prompt');
     fleet.feedFor(host!).applyShells([noTime]);
     expect(PermissionAsk.from(noTime).detail, 'Needs approval, open its terminal');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // The real daemon (self-report rung, no hook) says "dialog owns input" for any Claude dialog: no tool, no command.
+  testWidgets('"dialog owns input": a Bash permission card only when the screen and the log show the same call', (tester) async {
+    final lead = await leadAfterRefresh(tester, [_log([bash])], screen: screenOf(['npm run test:integration', 'Run the suite']), reason: 'dialog owns input');
+    expect(lead.needsInputReason, 'dialog owns input');
+    final ask = askOf(lead, null);
+    expect(ask.isPermission, isTrue);
+    expect(ask.tool, 'Bash');
+    expect(ask.detail, 'npm run test:integration');
+    expect(ask.alwaysScope, 'npm run:*');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('"dialog owns input": the log a sync behind, no log, no dialog, or a selection dialog: the plain card, no Allow', (tester) async {
+    const earlier = {'type': 'tool_use', 'id': 't0', 'name': 'Bash', 'input': {'command': 'ls'}};
+    final screen = screenOf(['git push --force origin main'], opt2: "Yes, and don't ask again for git push commands in /w");
+    final cases = {
+      'log behind': await leadAfterRefresh(tester, [_log([earlier])], screen: screen, reason: 'dialog owns input'),
+      'no log': await leadAfterRefresh(tester, const [], screen: screen, reason: 'dialog owns input'),
+      'no dialog': await leadAfterRefresh(tester, [_log([bash])], screen: '@@scroll\tlead@conveyor\n\n@@screen\tlead@conveyor\n', reason: 'dialog owns input'),
+      'selection': await leadAfterRefresh(tester, [_log([bash])],
+          screen: '@@scroll\tlead@conveyor\nWhich option?\n\n❯ 1. Red\n  2. Blue\n@@screen\tlead@conveyor\n❯ 1. Red\n  2. Blue', reason: 'dialog owns input'),
+    };
+    for (final e in cases.entries) {
+      final ask = askOf(e.value, null);
+      expect(ask.isPermission, isFalse, reason: e.key);
+      expect(ask.detail, 'Waiting for your input', reason: e.key);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 }

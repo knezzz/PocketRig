@@ -141,6 +141,12 @@ class PermissionAsk {
     if (r == null || r.isEmpty) return PermissionAsk(detail: 'Waiting for permission — see the terminal');
     switch (r) {
       // The daemon knows a permission menu is up, not which tool asked.
+      // Claude's own "waiting" status (what the daemon reports when no hook arrives) is any dialog: permission, selection, trust, plan.
+      // A permission ask only when the feed saw the screen and the log agree on the call (askDetail); else the plain card.
+      case 'dialog owns input':
+        final d = seat.askDetail;
+        if (d != null && d.isNotEmpty) return PermissionAsk(tool: seat.askTool, detail: d, permission: true, always: seat.askAlways);
+        return PermissionAsk(detail: 'Waiting for your input');
       case 'permission_prompt':
         // The feed read what it waits on from the log or the terminal; without either, say so shortly.
         final d = seat.askDetail;

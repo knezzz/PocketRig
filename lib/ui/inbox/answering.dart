@@ -65,7 +65,7 @@ PermissionAsk askOf(Seat seat, PendingAsk? pending) {
   final ask = PermissionAsk.from(seat);
   // A bare permission_prompt is the feed's to describe: it sets the detail when the log's call is the one on the screen. Without
   // it the log's newest unfinished call can be the earlier one (it lags a sync behind), so the card says to open the terminal.
-  if (seat.needsInputReason == 'permission_prompt') return ask;
+  if (seat.needsInputReason == 'permission_prompt' || seat.needsInputReason == 'dialog owns input') return ask;
   final call = pending?.call;
   final cmd = pending?.command;
   if (call == null || cmd == null || !ask.isPermission) return ask;

@@ -23,7 +23,7 @@ import 'project_tally.dart' show rigIconColor;
 import 'rig/overview_tab.dart';
 import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
-import 'rig/rig_bar.dart' show rigBarActions, rigTitle;
+import 'rig/rig_bar.dart' show RigBar, rigBarActions, rigTitle;
 import 'rig/rig_host.dart' show RigMode;
 import 'rig/rig_subline.dart' show RigSubLine;
 import 'tiles_screen.dart' show TilesScreen, tilesEnlarge;
@@ -326,7 +326,32 @@ class _RigScreenState extends State<RigScreen> with Polling {
     // The host's plugin tabs for a rig follow the built-in ones; one selected shows in the body's place.
     final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
     final plugin = plugins.where((p) => p.key == _plugin).firstOrNull;
-    final header = PageHeader(
+    final tabStrip = TabStrip<String>(
+      values: [for (final t in tabs) t.name, for (final p in plugins) pluginTabId(p)],
+      labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label, for (final p in plugins) p.title],
+      selected: plugin != null ? pluginTabId(plugin) : tab.name,
+      onChanged: (id) => setState(() {
+        final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
+        _plugin = p?.key;
+        if (p == null) _tab = _RigTab.values.byName(id);
+      }),
+      semanticLabel: 'Team views',
+      reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
+      flush: true,
+      hairline: false,
+    );
+    // On the Mac the bar is the Tiles view's own (RigBar), so toggling Details | Tiles changes only what is under it: the tabs are
+    // a row of their own below it. A phone has no Tiles, and keeps its header with the tabs inside.
+    final header = isDesktop
+        ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            RigBar(rig: _rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.rig, onDeleted: () => _leaveRig(context, _rig.id)),
+            Container(
+              decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: tabStrip,
+            ),
+          ])
+        : PageHeader(
       // The rig, in the colour of its worst state.
       titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, withSeats, host)),
       title: rigTitle(context, _rig),
@@ -342,20 +367,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
       // renamed the rig); then, on a phone, the four actions as tiles; then the tabs. The Mac has the actions in the bar.
       bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         RigSubLine(rig: _rig, seats: _seats, projectName: widget.projectName),
-        TabStrip<String>(
-          values: [for (final t in tabs) t.name, for (final p in plugins) pluginTabId(p)],
-          labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label, for (final p in plugins) p.title],
-          selected: plugin != null ? pluginTabId(plugin) : tab.name,
-          onChanged: (id) => setState(() {
-            final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
-            _plugin = p?.key;
-            if (p == null) _tab = _RigTab.values.byName(id);
-          }),
-          semanticLabel: 'Team views',
-          reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
-          flush: true,
-          hairline: false,
-        ),
+        tabStrip,
       ]),
       endsWithTabs: true,
     );

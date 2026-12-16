@@ -109,7 +109,7 @@ String rigTitle(BuildContext context, Rig rig) {
 /// The rig's header above an agent's chat on the Mac: the page's own header (the same PageHeader, so the same height, the same x
 /// and y for every button, the ⋯ at the right edge), without a Back (the agent's header under it has it).
 class RigBar extends StatelessWidget {
-  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.view});
+  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.view, this.onDeleted});
   final Rig rig;
 
   /// The tiles (the team's own screen): the bar has Details | Tiles. Null over an agent's chat.
@@ -119,6 +119,9 @@ class RigBar extends StatelessWidget {
 
   /// The tiles screen has no agent header under it: the Back is this one's.
   final bool showBack;
+
+  /// The rig was deleted from its ⋯: leave the view. Default: pop it.
+  final VoidCallback? onDeleted;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +142,7 @@ class RigBar extends StatelessWidget {
             wide: true,
             view: view,
             iconOnly: box.maxWidth < rigBarIconOnlyBelow,
-            onDeleted: () => Navigator.of(context).maybePop()),
+            onDeleted: onDeleted ?? () => Navigator.of(context).maybePop()),
       ),
     );
   }

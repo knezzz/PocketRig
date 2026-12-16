@@ -118,7 +118,7 @@ class _BlastRadiusState extends State<BlastRadius> {
           ),
         ),
       ),
-      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 260), child: SingleChildScrollView(child: body)),
+      if (open) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 190), child: SingleChildScrollView(child: body)),
     ]);
   }
 }

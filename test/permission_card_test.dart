@@ -44,6 +44,30 @@ void main() {
     expect(tester.getRect(find.text('Deny')).bottom, lessThanOrEqualTo(view.bottom));
   });
 
+  testWidgets('a dock whose Blast radius list is open at its largest (234 px) on a 640 px pane (the dock takes three quarters) shows the header, the whole command and the answers, scrolled to nothing', (tester) async {
+    final ask = PermissionAsk(tool: 'Bash', detail: 'rm -rf build');
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Tokens.light, Brightness.light),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 480),
+            child: PermissionDock(
+                who: 'lead', ask: ask, question: ask.question('lead'), desktop: true, onAllow: () {}, onDeny: () {}, where: 'homelab', age: '2m', note: 'Remove the build folder', blast: const SizedBox(height: 234, child: Text('BLAST'))),
+          ),
+        ),
+      ),
+    ));
+    final dock = tester.getRect(find.byType(PermissionDock));
+    for (final t in ['lead wants to run a command', 'Remove the build folder', 'rm -rf build', 'BLAST', 'Deny', 'Allow once']) {
+      final r = tester.getRect(find.text(t));
+      expect(r.top, greaterThanOrEqualTo(dock.top), reason: t);
+      expect(r.bottom, lessThanOrEqualTo(dock.bottom), reason: t);
+    }
+    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0, reason: 'nothing scrolls out of sight');
+  });
+
   testWidgets('a permission request: a band that says who wants what, the command in the dark block, one filled button; ⌘↵ allows and esc denies',
       (tester) async {
     final semantics = tester.ensureSemantics();

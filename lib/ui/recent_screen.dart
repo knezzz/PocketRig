@@ -21,7 +21,6 @@ import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
 import 'inbox/person_reply.dart';
-import '../data/person_reply.dart';
 import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
@@ -474,17 +473,7 @@ class _RecentScreenState extends State<RecentScreen> {
         Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
         if (target case (final rig, final seat))
           OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
-        if (replyKind(i) != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: PersonReplyBox(
-              key: ValueKey('reply|${f.host.id}|${i.id}'),
-              item: i,
-              send: (text, opId, rev) => replyToPerson(f.api, i, text, opId, revision: rev),
-              dismiss: i.kind == 'update' ? () async => f.api.dismissUpdate(i.queueId!, i.recipient ?? await f.api.defaultPerson() ?? '') : null,
-              onSent: () => f.refresh(),
-            ),
-          ),
+        if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
       ]),
     );
   }

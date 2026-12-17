@@ -58,7 +58,7 @@ import 'package:pocket_rig/ui/terminal_screen.dart';
 import 'package:pocket_rig/ui/main_agent.dart';
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
-import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
+import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
 import 'package:pocket_rig/ui/theme.dart' show compactAction;
@@ -223,6 +223,7 @@ void main() {
   // The reply box in its states (the real PersonReplyBox in the Needs you card's frame and the Work card's detail), taken by typing into
   // each box and pressing Send, the send of each ending as its title says.
   group('reply', () {
+    setUp(resetRepliedNow); // the replied state is shared by every box for a row: each board starts with none
     for (final (name, w) in [('mac', 640.0), ('390', 390.0), ('320', 320.0)]) {
       _board('11_reply_$name', '11 · Reply box states ($name)', () => const _ReplyStates(), width: w, height: 2200, after: (tester) async {
         // Each box, in the light scenario then the dark one: type, then (all but the first) press Send.
@@ -237,6 +238,7 @@ void main() {
         for (final key in ['sent', 'locked', 'refused']) {
           for (final i in [1, 0]) {
             // The dark one first: a sent box has no Send left, so the light one stays at 0.
+            if (inBox(key, find.text('Send')).evaluate().length <= i) continue; // already shown as replied: a sent row is sent in both
             await tester.tap(inBox(key, find.text('Send')).at(i), warnIfMissed: false);
             await tester.pump();
             await tester.pump();

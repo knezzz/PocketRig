@@ -3,12 +3,19 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
-import '../../data/fleet.dart' show fleet;
+import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../main.dart' show AppScope;
 import '../common.dart' show ToastKind, debugAgoClock, toastOn;
 import '../kit.dart' show navMouse;
 import '../rig/work_queue_screen.dart' show isOpenQueueState;
 import '../theme.dart';
+
+/// What the person has answered from any place, by queue id: every box for that row shows it at once, before the feed drops the row.
+/// [text] is null for a dismissed update.
+final repliedNow = ValueNotifier<Map<String, ({String? text, DateTime at})>>(const {});
+
+@visibleForTesting
+void resetRepliedNow() => repliedNow.value = const {};
 
 /// A reply box on a row addressed to the person: a text field and Send. [send] writes it (see [replyToPerson]); on failure the text
 /// stays and the card says so. After it went, the card shows what was sent, and [onSent] asks the screen to re-read so the row leaves.
@@ -65,10 +72,12 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     try {
       await act();
       if (!mounted) return;
+      final at = debugAgoClock ?? DateTime.now();
       setState(() {
         _busy = false;
-        if (sent != null) _sent = (text: sent, at: (debugAgoClock ?? DateTime.now()));
+        if (sent != null) _sent = (text: sent, at: at);
       });
+      if (widget.item.queueId case final id?) repliedNow.value = {...repliedNow.value, id: (text: sent, at: at)};
       // Outside the send's own try: a toast that cannot show must never turn a sent reply into 'Not confirmed'.
       if (sent != null) {
         try {
@@ -90,9 +99,17 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+      valueListenable: repliedNow,
+      builder: (context, done, _) => _box(context, done[widget.item.queueId]));
+
+  Widget _box(BuildContext context, ({String? text, DateTime at})? elsewhere) {
     final k = Tokens.of(context);
-    final sent = _sent;
+    // Answered here or in another place: the same line everywhere.
+    final sent = _sent ?? (elsewhere?.text == null ? null : (text: elsewhere!.text!, at: elsewhere.at));
+    if (elsewhere != null && elsewhere.text == null) {
+      return Text('Dismissed · ${_hm(elsewhere.at)}', style: TextStyle(fontSize: kText, color: k.muted));
+    }
     if (sent != null) {
       final hm = _hm(sent.at);
       return Semantics(
@@ -149,11 +166,27 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
 
 String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+/// The reply box for [i], a row the feed [f] lists for the person: one construction for every place that shows it. After it went, the
+/// feed reads again so the row leaves, and [onSent] lets the place do the same. [person] answers a dismiss when the row names none.
+Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person}) {
+  if (replyKind(i) == null) return null;
+  return PersonReplyBox(
+    key: ValueKey('reply|${f.host.id}|${i.id}'),
+    item: i,
+    send: (text, opId, rev) => replyToPerson(api, i, text, opId, revision: rev),
+    dismiss: i.kind == 'update' && i.queueId != null ? () async => api.dismissUpdate(i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
+    onSent: () {
+      f.refresh();
+      onSent?.call();
+    },
+  );
+}
+
 /// The reply box for an open queue row addressed to the person (the Work card's detail, the handoff sheet), or null: no box. The row is
 /// the host feed's own [AttentionItem] for it, so the daemon's revision and its answer verb are used, never guessed; a row the feed does
 /// not list as answerable (a runner's permission ask, a row already closed) gets none.
 Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSent}) {
-  final host = AppScope.read(context).active;
+  final host = context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active;
   final api = AppScope.clientOf(context);
   if (host == null || api == null || !isOpenQueueState(q.state) || !OpenRigClient.isPerson(q.destinationSession)) return null;
   final item = fleet.feedFor(host).attention.where((i) => i.queueId == q.id).firstOrNull;
@@ -161,11 +194,5 @@ Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSe
   if (item == null || q.tags.contains('runner-permission') || replyKind(item) == null || item.revision == null && item.kind != 'update') {
     return Text('Reply from Needs you', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
   }
-  return PersonReplyBox(
-    key: ValueKey('reply|${q.id}'),
-    item: item,
-    send: (text, opId, rev) => replyToPerson(api, item, text, opId, revision: rev),
-    dismiss: item.kind == 'update' ? () => api.dismissUpdate(q.id, item.recipient ?? q.destinationSession!) : null,
-    onSent: onSent,
-  );
+  return personReplyBoxOn(fleet.feedFor(host), api, item, onSent: onSent, person: q.destinationSession);
 }

@@ -11,6 +11,8 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/person_reply.dart';
+import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
+import 'package:pocket_rig/ui/rig/rig_chat.dart' show RigChatMessage;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -26,6 +28,31 @@ OpenRigClient _client(List<http.Request> sent, {bool fail = false}) => OpenRigCl
     }));
 
 void main() {
+  setUp(resetRepliedNow);
+
+  testWidgets('one reply marks every box for that row answered at once; a dismiss too', (tester) async {
+    Widget box(String key, {bool dismiss = false}) => PersonReplyBox(
+        key: ValueKey(key), item: _item('update'), send: (t, i, r) async {}, dismiss: dismiss ? () async {} : null);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: Column(children: [box('a'), box('b')]))));
+    await tester.enterText(find.byType(TextField).first, 'Thanks');
+    await tester.pump();
+    await tester.tap(find.text('Send').first);
+    await tester.pump();
+    await tester.pump();
+    expect(find.descendant(of: find.byType(Column), matching: find.textContaining('Replied · ')), findsNWidgets(2), reason: 'the box that sent and the one that did not');
+    expect(find.byType(TextField), findsNothing, reason: 'no place keeps an open box');
+    resetRepliedNow();
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: Column(children: [box('c', dismiss: true), box('d')]))));
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Dismissed · '), findsNWidgets(2));
+  });
+
   testWidgets('an ask the daemon offers approve on says the words are not an approval', (tester) async {
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
@@ -178,5 +205,30 @@ void main() {
     expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'done', destinationSession: 'me@external')), isNull, reason: 'closed');
     expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'pending', destinationSession: 'lead@rig')), isNull, reason: 'not to the person');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the chat stream and the card from a chip or the Info tab: an open row for the person has the same box, a closed one none', (tester) async {
+    final store = await installFakes();
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue:ask', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+    ];
+    tester.view.physicalSize = const Size(320, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    QueueItem q(String state) => QueueItem(id: 'ask', summary: 'Which key?', body: [for (var i = 1; i <= 50; i++) 'line $i'].join('\n'), state: state, sourceSession: 'lead@rig', destinationSession: 'me@external');
+    Future<void> show(Widget w) async {
+      resetRepliedNow();
+      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: w))));
+      await tester.pump();
+    }
+
+    await show(RigChatMessage(item: q('pending'), onTap: () {}));
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'the stream');
+    await show(RigChatMessage(item: q('done'), onTap: () {}));
+    expect(find.byType(PersonReplyBox), findsNothing);
+    await show(QueueCardDetail(q: q('pending'), byId: const {}, actions: const SizedBox(), onAnswer: () {}, onShow: (_) {}));
+    await tester.dragUntilVisible(find.byType(PersonReplyBox), find.byType(ListView).first, const Offset(0, -300));
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'the card, under the whole body');
+    expect(find.textContaining('line 50', findRichText: true), findsOneWidget, reason: 'the whole body, nothing cut');
   });
 }

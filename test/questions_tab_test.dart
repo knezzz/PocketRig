@@ -11,6 +11,7 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/core_ask_card.dart';
+import 'package:pocket_rig/ui/inbox/person_reply.dart';
 import 'package:pocket_rig/ui/questions_tab.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
@@ -90,16 +91,18 @@ void main() {
   var psDown = false;
   Completer<void>? detailGate;
   Completer<void>? coreGate;
+  final wrote = <String>[];
 
   /// The panel (or [child]) for [seat] on homelab, with [open] asks in the feed and [rows] the lead sent.
-  Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child}) async {
+  Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child, List<Map<String, Object?>> more = const []}) async {
     tester.view.physicalSize = const Size(390, 8000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     store = await installFakes();
     debugAgoClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
     SeatAsks.reset();
-    extraAttention = [if (open) _feedItem];
+    wrote.clear();
+    extraAttention = [if (open) _feedItem, ...more];
     sent = rows ??
         [
           _row('open-1', state: 'pending', at: '2026-12-13T19:30:00.000Z'),
@@ -120,6 +123,13 @@ void main() {
             final to = q['destinationSession'];
             final limit = int.parse(q['limit'] ?? '100');
             return http.Response(jsonEncode([for (final r in sent) if (to == null || r['destinationSession'] == to) r].take(limit).toList()), 200);
+          }
+          if (req.method == 'POST' && (p == '/api/queue/create' || p == '/api/mission-control/action')) {
+            wrote.add(p);
+            return http.Response('{}', 200);
+          }
+          if (p == '/api/queue/up-1') {
+            return http.Response(jsonEncode({'qitemId': 'up-1', 'body': [for (var i = 1; i <= 60; i++) 'line $i of the update'].join('\n'), 'summary': 'Status of 2.4'}), 200);
           }
           if (p == '/api/queue/a-chose') {
             return http.Response(
@@ -174,6 +184,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  testWidgets('an open ask has the Needs you reply box under it; an update shows whole (60 lines) with its box and Dismiss, and a reply folds it away at once',
+      (tester) async {
+    await mount(tester, more: [
+      {'id': 'queue-update:up-1', 'kind': 'update', 'asker': lead, 'recipient': 'person@external', 'summary': 'Status of 2.4', 'at': '2026-12-13T19:40:00.000Z'},
+    ]);
+    expect(find.byType(PersonReplyBox), findsNWidgets(2), reason: 'the ask and the update');
+    expect(find.text('Updates for you'), findsOneWidget);
+    expect(find.textContaining('line 60 of the update', findRichText: true), findsOneWidget, reason: 'the whole body, nothing cut');
+    expect(find.text('Dismiss'), findsOneWidget);
+    expect(openUpdatesOf(fleet.feedFor(homelab), seat), hasLength(1));
+    await tester.enterText(find.descendant(of: find.byType(PersonReplyBox).last, matching: find.byType(TextField)), 'Thanks');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Send').last);
+    await tester.tap(find.text('Send').last);
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Replied · '), findsWidgets);
+    expect(wrote, ['/api/queue/create', '/api/mission-control/action'], reason: 'the sender gets a row, the update closes: the same path as Needs you');
+    resetRepliedNow();
+  });
 
   testWidgets('open asks first as the Needs you card, then the closed ones folded; FYIs and work between seats left out',
       (tester) async {

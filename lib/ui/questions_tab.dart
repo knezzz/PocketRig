@@ -16,6 +16,7 @@ import 'agent_panels.dart' show hasQuestions;
 import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
+import 'inbox/person_reply.dart' show personReplyBoxOn;
 import 'kit.dart' show SectionLabel, navMouse;
 import 'status_shape.dart';
 import 'theme.dart';
@@ -24,6 +25,12 @@ import 'theme.dart';
 List<AttentionItem> openAsksOf(HostFeed? feed, Seat seat) => [
       for (final i in feed?.needsYouItems ?? const [])
         if (i.action case final a? when a.requestId != null && a.asker == seat.sessionName) a
+    ];
+
+/// The updates [seat] sent you that are still open: no answer is owed, but you may reply or dismiss them.
+List<AttentionItem> openUpdatesOf(HostFeed? feed, Seat seat) => [
+      for (final i in feed?.needsYouItems ?? const [])
+        if (i.action case final a? when a.id.startsWith('queue-update:') && a.asker == seat.sessionName) a
     ];
 
 /// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
@@ -266,7 +273,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     final muted = TextStyle(fontSize: kText, color: k.muted);
     // Nothing draws until the history and the Core app have answered or failed, so no card changes after it shows.
     if ((a.total == null && a.error == null) || _core == null || !_settled) return [Text('Loading questions…', style: muted)];
-    if (a.total == null && open.isEmpty) return [_offline(context, a)];
+    if (a.total == null && open.isEmpty && openUpdatesOf(widget.feed, widget.seat).isEmpty) return [_offline(context, a)];
     // For you: what this person's feed lists (what the app can answer). The agent's other open asks wait on someone else.
     _mine.addAll([for (final i in open) ...[i.requestId!, if (i.recipient != null) i.recipient!], if (me != null) me]);
     final others = <String, List<AgentAsk>>{};
@@ -275,7 +282,8 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     for (final o in unsorted ? const <AgentAsk>[] : a.open) {
       if (!_mine.contains(o.id) && !_mine.contains(o.askedOf) && !_answered.contains(o.id)) (others[o.askedOf] ??= []).add(o);
     }
-    if ((a.total ?? 0) == 0 && open.isEmpty) {
+    final updates = openUpdatesOf(widget.feed, widget.seat);
+    if ((a.total ?? 0) == 0 && open.isEmpty && updates.isEmpty) {
       return [
         Text("$who hasn't asked you anything yet", style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
         const SizedBox(height: 6),
@@ -308,6 +316,12 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
               if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
                 ('open|${i.requestId}', _card(context, i, ask, app, me)),
         ]),
+      ],
+      if (updates.isNotEmpty) ...[
+        const SectionLabel('Updates for you'),
+        const SizedBox(height: 8),
+        for (final u in updates)
+          _UpdateCard(key: ValueKey('update|${widget.host.id}|${u.id}'), feed: widget.feed!, item: u, onSent: () => unawaited(_asks.load())),
       ],
       for (final MapEntry(key: to, value: asks) in others.entries) ...[
         Padding(padding: const EdgeInsets.only(bottom: 8), child: SectionLabel('Waiting for ${to.split('@').first}')),
@@ -364,7 +378,8 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   Widget _card(BuildContext context, AttentionItem i, CoreAsk ask, CoreApp? app, String? me) => Padding(
         key: i.requestId == widget.focus ? _focusKey : null,
         padding: const EdgeInsets.only(bottom: 12),
-        child: CoreAskCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          CoreAskCard(
           key: ValueKey('ask|${widget.host.id}|${i.requestId}'),
           ask: ask,
           answeringAs: me,
@@ -382,8 +397,18 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
                 },
           onChanged: _loadCore,
           loadSaved: () => savedCoreAnswer(AppScope.read(context), widget.host, ask),
-        ),
+          ),
+          // The same reply box as Needs you: one path through the daemon. Answered, the card goes at once.
+          if (widget.feed case final f?)
+            if (personReplyBoxOn(f, f.api, i, onSent: () => _repliedHere(i)) case final box?) Padding(padding: const EdgeInsets.only(top: 8), child: box),
+        ]),
       );
+
+  void _repliedHere(AttentionItem i) {
+    if (!mounted) return;
+    setState(() => _answered.add(i.requestId!));
+    unawaited(_asks.load());
+  }
 
   Widget _offline(BuildContext context, SeatAsks a) {
     final k = Tokens.of(context);
@@ -394,6 +419,50 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         Expanded(child: Text("Can't reach ${widget.host.name}.$seen", style: TextStyle(fontSize: kText, color: k.muted))),
         TextButton(onPressed: a.loading ? null : a.load, child: const Text('Retry')),
       ]),
+    );
+  }
+}
+
+/// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
+class _UpdateCard extends StatefulWidget {
+  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent});
+  final HostFeed feed;
+  final AttentionItem item;
+  final VoidCallback onSent;
+
+  @override
+  State<_UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<_UpdateCard> {
+  String? _body;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.feed.api.queueDetail(widget.item.queueId!).then((d) {
+      if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) setState(() => _body = '${d['body']}');
+    }, onError: (_) {}); // failed: the summary stands
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final text = _body ?? widget.item.summary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_body != null && widget.item.summary.isNotEmpty && widget.item.summary != _body)
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(widget.item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+            SelectableText(text, style: TextStyle(fontSize: kText, height: 1.45, color: k.ink)),
+            if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+          ]),
+        ),
+      ),
     );
   }
 }

@@ -10,6 +10,7 @@ import '../../main.dart';
 import '../../models.dart';
 import '../action_rows.dart';
 import '../common.dart';
+import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../kit.dart';
 import '../status_shape.dart';
 import '../tab_strip.dart';
@@ -794,6 +795,8 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
             child: SelectableText(q.body.isNotEmpty ? q.body : q.summary, style: TextStyle(fontSize: kText, color: k.muted, height: 1.45)),
           ),
         ),
+        // A row for the person is answered here too, through the same box as Needs you.
+        if (personReplyBoxFor(context, q) case final box?) Padding(padding: const EdgeInsets.only(top: 16), child: box),
         if (q.tags.where((t) => !t.startsWith('mission:') && !t.startsWith('slice:')).toList() case final other when other.isNotEmpty) ...[
           const SizedBox(height: 12),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final t in other) BoardTag(t)]),

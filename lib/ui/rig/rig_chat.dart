@@ -29,7 +29,7 @@ class RigChatMessage extends StatelessWidget {
     final from = item.sourceSession == null ? null : name(item.sourceSession);
     final age = item.created ?? item.updated;
     final text = item.body.isNotEmpty ? item.body : item.summary;
-    return Semantics(
+    final card = Semantics(
       button: true,
       label: '${from == null ? 'To' : '$from to'} ${name(item.destinationSession)}, ${item.state}: ${item.summary}',
       onTap: onTap,
@@ -78,6 +78,9 @@ class RigChatMessage extends StatelessWidget {
         ),
       ]),
     );
+    // Open and for you: answered where it is read, through the same box as Needs you (outside the card's one semantic node).
+    final box = personReplyBoxFor(context, item);
+    return box == null ? card : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [card, Padding(padding: const EdgeInsets.only(top: 8), child: box)]);
   }
 }
 

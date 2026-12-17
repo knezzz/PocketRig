@@ -13,6 +13,8 @@ import '../agent_view_switch.dart';
 import '../chat_screen.dart' show ChatPage;
 import '../inbox/answering.dart';
 import '../inbox/needs_you_card.dart';
+import '../inbox/person_reply.dart' show personReplyBoxOn;
+import '../questions_tab.dart' show openAsksOf, openUpdatesOf;
 import '../open_agents_on.dart';
 import '../status_shape.dart';
 import '../theme.dart';
@@ -348,7 +350,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, if (host != null) _ForYou(host: host, seat: seat), body, foot]),
     );
   }
 }
@@ -494,6 +496,44 @@ class _PanelSwitch extends StatelessWidget {
           segment(AgentView.terminal, 'Terminal', terminal),
         ]),
       ),
+    );
+  }
+}
+
+/// What the seat sent you that is still open (its asks and updates): the text and the same reply box as Needs you, above the output.
+/// Nothing when nothing is open. At most 220 px high; it scrolls.
+class _ForYou extends StatelessWidget {
+  const _ForYou({required this.host, required this.seat});
+  final Host host;
+  final Seat seat;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = fleet.feedFor(host);
+    return ListenableBuilder(
+      listenable: feed,
+      builder: (context, _) {
+        final k = Tokens.of(context);
+        final items = [...openAsksOf(feed, seat), ...openUpdatesOf(feed, seat)];
+        if (items.isEmpty) return const SizedBox.shrink();
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: DecoratedBox(
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border), bottom: BorderSide(color: k.border))),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final i in items) ...[
+                  Text('For you', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait)),
+                  const SizedBox(height: 4),
+                  Text(i.summary, style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
+                  if (personReplyBoxOn(feed, feed.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: box),
+                ],
+              ]),
+            ),
+          ),
+        );
+      },
     );
   }
 }

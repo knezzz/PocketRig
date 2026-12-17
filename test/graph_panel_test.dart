@@ -9,6 +9,7 @@ import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
+import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
@@ -69,6 +70,22 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(GraphPanelBody), findsNothing);
+    closeGraphPanel();
+  });
+
+  testWidgets('a seat with an open ask for you: the panel says it and has the same reply box as Needs you, above the output', (tester) async {
+    await pumpGraph(tester);
+    final dev1 = nodes['r-team']!.firstWhere((n) => n['logicalId'] == 'dev1')['canonicalSessionName'] as String;
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue:ask', kind: 'action', summary: 'Which key?', asker: dev1, answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+    ];
+    await tester.tap(find.text('dev1').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Which key?'), findsOneWidget);
+    expect(find.byType(PersonReplyBox), findsOneWidget);
+    fleet.feedFor(homelab).attention = [];
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
     closeGraphPanel();
   });
 

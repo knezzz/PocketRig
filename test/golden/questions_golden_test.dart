@@ -62,7 +62,7 @@ final _rows = [
 late HostStore _store;
 
 /// The fake daemon: [rows] the lead sent, [open] in the feed and the Core app.
-void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
+void _daemon(List<Map<String, Object?>> rows, {bool open = true, bool longUpdate = false}) {
   extraAttention = [
     if (open)
       {
@@ -76,12 +76,17 @@ void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
         'summary': 'Release 2.4',
         'at': _now.subtract(const Duration(minutes: 12)).toIso8601String(),
         'revision': 'r1',
-      }
+      },
+    if (longUpdate)
+      {'id': 'queue-update:up-long', 'kind': 'update', 'recipient': 'person@external', 'asker': _lead, 'summary': 'Release notes for 2.4', 'at': _now.subtract(const Duration(minutes: 30)).toIso8601String()},
   ];
   OpenRigClient.factory = (h) => OpenRigClient(h,
       httpClient: MockClient((req) async {
         final p = req.url.path, q = req.url.queryParameters;
         if (p == '/api/queue/list' && q['sourceSession'] == _lead) return http.Response(jsonEncode(rows), 200);
+        if (p == '/api/queue/up-long') {
+          return http.Response(jsonEncode({'qitemId': 'up-long', 'summary': 'Release notes for 2.4', 'body': [for (var i = 1; i <= 45; i++) 'Line $i: the retry change in router.ts, covered by the integration suite on staging.'].join('\n')}), 200);
+        }
         if (p == '/api/queue/q-card') {
           return http.Response(
               jsonEncode({
@@ -128,7 +133,7 @@ void _daemon(List<Map<String, Object?>> rows, {bool open = true}) {
   fleet.sync(_store.hosts);
 }
 
-void _board(String fileName, String title, {Future<void> Function(WidgetTester tester)? after}) {
+void _board(String fileName, String title, {Future<void> Function(WidgetTester tester)? after, double width = 320, double height = 900}) {
   Widget panel() => Scaffold(body: QuestionsPanel(host: homelab, seat: _seat, feed: fleet.feedFor(homelab)));
   goldenTest(
     title,
@@ -142,9 +147,9 @@ void _board(String fileName, String title, {Future<void> Function(WidgetTester t
         await tester.pump(const Duration(milliseconds: 100));
       }
     },
-    builder: () => GoldenTestGroup(columns: 2, children: [
-      GoldenTestScenario(name: 'light', child: phone(_store, panel(), height: 900, width: 320)),
-      GoldenTestScenario(name: 'dark', child: phone(_store, panel(), dark: true, height: 900, width: 320)),
+    builder: () => GoldenTestGroup(columns: width > 400 ? 1 : 2, children: [
+      GoldenTestScenario(name: 'light', child: phone(_store, panel(), height: height, width: width)),
+      GoldenTestScenario(name: 'dark', child: phone(_store, panel(), dark: true, height: height, width: width)),
     ]),
   );
 }
@@ -168,6 +173,17 @@ void main() {
         await tester.tap(row.at(i));
       }
     });
+  });
+
+  // A long update in full (45 lines, nothing cut) with the reply box under it, on a phone at 320 and on the Mac.
+  group('questions long update', () {
+    setUp(() => _daemon(_rows, longUpdate: true));
+    for (final (name, w) in [('320', 320.0), ('mac', 640.0)]) {
+      _board('2e_questions_long_$name', 'Questions tab: a long update in full with its reply box ($name)', width: w, height: 3400, after: (tester) async {
+        await tester.enterText(find.byType(TextField).last, 'Thanks, I read all of it.');
+        await tester.pump();
+      });
+    }
   });
 
   group('questions empty', () {

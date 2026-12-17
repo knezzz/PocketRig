@@ -231,4 +231,113 @@ void main() {
     expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'the card, under the whole body');
     expect(find.textContaining('line 50', findRichText: true), findsOneWidget, reason: 'the whole body, nothing cut');
   });
+
+  testWidgets('the same row parked on the person again (a new revision) is an open ask: the field shows, answered state or not', (tester) async {
+    AttentionItem at(String rev) => AttentionItem(id: 'queue:q1', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'answer', revision: rev, recipient: 'me@external');
+    Future<void> show(String rev) => tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: PersonReplyBox(key: const ValueKey('same'), item: at(rev), send: (t, i, r) async {}))));
+    await show('r1');
+    await tester.enterText(find.byType(TextField), 'Yes');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    await show('r2');
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget, reason: 'the live box that sent, given the new revision');
+    resetRepliedNow();
+    await tester.pumpWidget(const SizedBox());
+    await show('r2'); // a box built afresh, with the old entry still in the shared state
+    repliedNow.value = {'q1': (text: 'old', at: DateTime(2026), revision: 'r1')};
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget, reason: 'an entry for another revision never beats the feed');
+  });
+
+  test('another agent: a new row to it with the op id, then the original answered "Sent to X"; an update is dismissed after', () async {
+    final sent = <http.Request>[];
+    await replyToPerson(_client(sent), _item('action', verb: 'answer'), 'Use the sandbox', 'op9', revision: 'r7', forwardTo: 'impl@rig');
+    expect(sent.map((r) => r.url.path), ['/api/queue/create', '/api/mission-control/action']);
+    final c = jsonDecode(sent[0].body) as Map, a = jsonDecode(sent[1].body) as Map;
+    expect([c['qitemId'], c['destinationSession'], c['sourceSession']], ['op9', 'impl@rig', 'me@external']);
+    expect(c['body'], contains('Use the sandbox'));
+    expect([a['verb'], a['decision'], a['expectedRevision']], ['answer', 'Sent to impl: Use the sandbox', 'r7']);
+    sent.clear();
+    await replyToPerson(_client(sent), _item('update'), 'FYI', 'op10', forwardTo: 'impl@rig');
+    expect((jsonDecode(sent[0].body) as Map)['destinationSession'], 'impl@rig');
+    expect((jsonDecode(sent[1].body) as Map)['verb'], 'dismiss');
+  });
+
+  test('the row went to the other agent but the answer was refused: AlreadyForwarded, so nothing else may be written for those words', () async {
+    final sent = <http.Request>[];
+    final api = OpenRigClient(Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'),
+        httpClient: MockClient((r) async {
+          sent.add(r);
+          return r.url.path == '/api/queue/create' ? http.Response('{}', 200) : http.Response('{"error":"stale"}', 409);
+        }));
+    await expectLater(replyToPerson(api, _item('action', verb: 'answer'), 'x', 'op1', revision: 'r7', forwardTo: 'impl@rig'),
+        throwsA(isA<AlreadyForwarded>().having((e) => e.cause.status, 'status', 409)));
+    expect(sent.map((r) => r.url.path), ['/api/queue/create', '/api/mission-control/action']);
+  });
+
+  testWidgets('the To picker: the words go to the one chosen; once they are there the field and picker lock, the op id stays, and a 409 says who has them', (tester) async {
+    final calls = <String>[];
+    var refuse = true;
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: PersonReplyBox(
+                item: _item('action', verb: 'answer'),
+                others: const ['impl@rig'],
+                send: (t, i, r) async => calls.add('sender|$i'),
+                sendTo: (t, i, r, to) async {
+                  calls.add('$to|$i|$t');
+                  if (refuse) throw AlreadyForwarded(to, OpenRigException('stale', status: 409));
+                }))));
+    expect(find.text('To lead'), findsOneWidget);
+    await tester.tap(find.text('To lead'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('impl').last);
+    await tester.pumpAndSettle();
+    expect(find.text('To impl'), findsOneWidget);
+    expect(find.textContaining('row is answered "Sent to impl"'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Use the sandbox');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('impl already has your text. This row changed'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue, reason: 'no edited resend can make a second row');
+    refuse = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(calls, hasLength(2));
+    expect(calls[1].split('|')[1], calls[0].split('|')[1], reason: 'the same row id until the answer is confirmed');
+  });
+
+  testWidgets("the sheet's Answer link puts the cursor in its own reply field, under a long message, and opens no other screen", (tester) async {
+    final store = await installFakes();
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue:ask', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+    ];
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    resetRepliedNow();
+    var opened = false;
+    final q = QueueItem(id: 'ask', summary: 'Which key?', body: [for (var i = 1; i <= 60; i++) 'line $i'].join('\n'), state: 'pending', sourceSession: 'lead@rig', destinationSession: 'me@external');
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(
+            theme: buildTheme(Tokens.light, Brightness.light),
+            home: Scaffold(body: QueueCardDetail(q: q, byId: const {}, yours: const {'ask'}, actions: const SizedBox(), onAnswer: () => opened = true, onShow: (_) {})))));
+    await tester.pump();
+    await tester.tap(find.text('Answer'));
+    await tester.pumpAndSettle();
+    expect(opened, isFalse);
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(700), reason: 'scrolled into view');
+  });
 }

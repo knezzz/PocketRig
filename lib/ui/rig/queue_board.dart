@@ -10,7 +10,7 @@ import '../../main.dart';
 import '../../models.dart';
 import '../action_rows.dart';
 import '../common.dart';
-import '../inbox/person_reply.dart' show personReplyBoxFor;
+import '../inbox/person_reply.dart' show PersonReplyBox, personReplyBoxFor;
 import '../kit.dart';
 import '../status_shape.dart';
 import '../tab_strip.dart';
@@ -698,6 +698,21 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
   List<QueueTransition>? _history;
   String? _error;
   String? _readFor;
+  final _replyFocus = FocusNode();
+  final _replyKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _replyFocus.dispose();
+    super.dispose();
+  }
+
+  /// Answer: the sheet's own reply field, scrolled into view with the cursor in it; no other screen opens.
+  void _toReply() {
+    final c = _replyKey.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 200));
+    _replyFocus.requestFocus();
+  }
 
   void _read() {
     final q = widget.q;
@@ -740,6 +755,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
             if (trailing != null) trailing,
           ]),
         );
+    final reply = personReplyBoxFor(context, q, focus: _replyFocus);
     final firstAsk = q.humanQuestions.whereType<Map>().firstOrNull;
     final rows = [
       row('Owner', toYou(q, widget.yours) || (widget.yours == null && personAsk(q))
@@ -759,7 +775,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         row('Wakes', '${_who(q.wakeOwner)} in ${span(now, q.wakeAt!)}, at ${hm(q.wakeAt!)}'),
       if (forYou(q, widget.yours))
         row('Asked you', firstAsk != null ? '${firstAsk['question'] ?? q.summary}' : q.summary,
-            trailing: TextButton(onPressed: widget.onAnswer, style: compactAction, child: const Text('Answer'))),
+            trailing: TextButton(onPressed: reply is PersonReplyBox ? _toReply : widget.onAnswer, style: compactAction, child: const Text('Answer'))),
     ];
     // The actions stay pinned under the scrolling body: a short window must not hide them.
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -767,6 +783,8 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         child: ListView(
           controller: widget.controller,
           shrinkWrap: widget.controller == null,
+          // ignore: deprecated_member_use
+          cacheExtent: double.maxFinite, // a dozen children: the reply box is built under a long message, so Answer can scroll to it
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -796,7 +814,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           ),
         ),
         // A row for the person is answered here too, through the same box as Needs you.
-        if (personReplyBoxFor(context, q) case final box?) Padding(padding: const EdgeInsets.only(top: 16), child: box),
+        if (reply != null) Padding(key: _replyKey, padding: const EdgeInsets.only(top: 16), child: reply),
         if (q.tags.where((t) => !t.startsWith('mission:') && !t.startsWith('slice:')).toList() case final other when other.isNotEmpty) ...[
           const SizedBox(height: 12),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final t in other) BoardTag(t)]),

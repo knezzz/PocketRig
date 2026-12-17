@@ -14,7 +14,7 @@ import '../chat_screen.dart' show ChatPage;
 import '../inbox/answering.dart';
 import '../inbox/needs_you_card.dart';
 import '../inbox/person_reply.dart' show personReplyBoxOn;
-import '../questions_tab.dart' show openAsksOf, openUpdatesOf;
+import '../questions_tab.dart' show SeatAsks, openAsksOf, openUpdatesOf, permissionAsk;
 import '../open_agents_on.dart';
 import '../status_shape.dart';
 import '../theme.dart';
@@ -511,7 +511,7 @@ class _ForYou extends StatelessWidget {
   Widget build(BuildContext context) {
     final feed = fleet.feedFor(host);
     return ListenableBuilder(
-      listenable: feed,
+      listenable: Listenable.merge([feed, SeatAsks.of(host, seat.sessionName ?? '')]),
       builder: (context, _) {
         final k = Tokens.of(context);
         final items = [...openAsksOf(feed, seat), ...openUpdatesOf(feed, seat)];
@@ -527,7 +527,8 @@ class _ForYou extends StatelessWidget {
                   Text('For you', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait)),
                   const SizedBox(height: 4),
                   Text(i.summary, style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
-                  if (personReplyBoxOn(feed, feed.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: box),
+                  if (i.requestId == null || !permissionAsk(host, seat, i.requestId!))
+                    if (personReplyBoxOn(feed, feed.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: box),
                 ],
               ]),
             ),

@@ -41,6 +41,7 @@ Map<String, Object?> _row(String id,
         String to = 'person@external',
         String? intent,
         Map<String, Object?> answers = const {},
+        List<String> tags = const [],
         String at = '2026-12-13T18:45:00.000Z'}) =>
     {
       'qitemId': id,
@@ -48,6 +49,7 @@ Map<String, Object?> _row(String id,
       'sourceSession': lead,
       'destinationSession': to,
       'humanIntent': intent,
+      'tags': tags,
       'summary': 'Ask $id',
       'body': 'Staging rejects the test card.',
       'tsCreated': at,
@@ -204,6 +206,12 @@ void main() {
     expect(find.textContaining('Replied · '), findsWidgets);
     expect(wrote, ['/api/queue/create', '/api/mission-control/action'], reason: 'the sender gets a row, the update closes: the same path as Needs you');
     resetRepliedNow();
+  });
+
+  testWidgets("a runner's permission ask gets no reply box (it is approved or denied)", (tester) async {
+    await mount(tester, rows: [_row('open-1', state: 'pending', tags: ['runner-permission'], at: '2026-12-13T19:30:00.000Z')]);
+    expect(find.byType(CoreAskCard), findsOneWidget);
+    expect(find.byType(PersonReplyBox), findsNothing);
   });
 
   testWidgets('open asks first as the Needs you card, then the closed ones folded; FYIs and work between seats left out',

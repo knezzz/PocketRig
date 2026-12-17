@@ -59,6 +59,7 @@ import 'package:pocket_rig/ui/main_agent.dart';
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
 import 'package:pocket_rig/ui/theme.dart' show compactAction;
@@ -222,6 +223,58 @@ void main() {
 
   // The reply box in its states (the real PersonReplyBox in the Needs you card's frame and the Work card's detail), taken by typing into
   // each box and pressing Send, the send of each ending as its title says.
+  // The Work task sheet of a row for you: the whole long message, the reply field open under it, Reassign… at the foot.
+  group('work sheet', () {
+    for (final (name, w) in [('mac', 480.0), ('320', 320.0)]) {
+      _board('13_work_sheet_$name', '13 · Work task sheet with the reply field open ($name)', () {
+        final q = QueueItem(
+            id: 'sheet1',
+            summary: '6 design/copy questions from today\'s reviews (none blocks staging)',
+            body: 'The reviews found 6 questions for you and design. None of them blocks today\'s work on staging; they need answers before production. I recommend:\n\n${[
+              for (var i = 1; i <= 6; i++) '$i. **Question $i:** the finding in one sentence, and why it matters on this account. → What I recommend, in a few words.'
+            ].join('\n')}\n\nReply e.g. "all recommended", or by number.',
+            state: 'pending',
+            priority: 'routine',
+            sourceSession: 'lead@conveyor',
+            destinationSession: 'person@external',
+            created: DateTime.now().subtract(const Duration(minutes: 55)));
+        return Scaffold(
+            body: ListenableBuilder(listenable: fleet.feedFor(homelab), builder: (_, __) => QueueCardDetail(
+                q: q,
+                byId: const {},
+                yours: const {'sheet1'},
+                actions: Row(children: [
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Reassign…')),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Mark done…')),
+                ]),
+                onAnswer: () {},
+                onShow: (_) {})));
+      }, width: w, height: 900, before: () {
+        resetRepliedNow();
+        // The feed reads the row and the team from the fake daemon, as the app does; the sheet draws again when it lands.
+        extraAttention = [
+          {'id': 'queue:sheet1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'lead@conveyor', 'summary': 'x', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+        ];
+        fleet.sync(_store.hosts);
+      }, after: (tester) async {
+        final read = fleet.feedFor(homelab).refresh(); // the feed was read by an earlier board: read it again with this row in the daemon
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await read;
+        for (var i = 0; i < 2; i++) {
+          // light, then dark
+          await tester.drag(find.byType(ListView).at(i), const Offset(0, -2000)); // the sheet scrolled down to the field, as the Answer link does
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).at(i), 'All recommended, but send number 3 to impl.');
+          await tester.pump();
+        }
+        FocusManager.instance.primaryFocus?.unfocus();
+      });
+    }
+  });
+
   group('reply', () {
     setUp(resetRepliedNow); // the replied state is shared by every box for a row: each board starts with none
     for (final (name, w) in [('mac', 640.0), ('390', 390.0), ('320', 320.0)]) {
@@ -583,6 +636,16 @@ void main() {
     _board('12_graph_panel_need', '12 · Graph panel, a seat that needs you, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
         before: _asDesktop, after: (t) => clickSeat(t, 'lead'));
+    // impl has an ask open to you: its panel leads with it and the same reply box as Needs you.
+    _board('12_graph_panel_foryou', '12 · Graph panel, a seat with an ask for you, 1280 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
+        before: () {
+          _asDesktop();
+          extraAttention = [
+            {'id': 'queue:ask-impl', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'impl@conveyor', 'summary': 'Slice 3 is in. Ship it behind the flag, or wait for review?', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+          ];
+        },
+        after: (t) => clickSeat(t, 'impl'));
     // dev1 runs Claude and is working: the panel opens on its chat (the setting's default).
     _board('12_graph_panel_chat', '12 · Graph panel, Chat, 1280 wide', () {
       final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];

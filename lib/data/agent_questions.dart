@@ -22,6 +22,7 @@ class AgentAsk {
     required this.questions,
     required this.answers,
     this.decided,
+    this.tags = const [],
   });
 
   final String id;
@@ -43,6 +44,9 @@ class AgentAsk {
 
   /// Set when the person's mode decided it for them (`delegatedDecision`): by whom, in which mode, and the labels chosen.
   final ({String by, String mode, String chose})? decided;
+
+  /// The row's tags (a runner's permission ask has `runner-permission`: approved or denied, never replied to).
+  final List<String> tags;
 
   /// Whether [row] (a queue list row) is an ask to a person: to a person's address, and not an FYI.
   static bool isAsk(Map<String, Object?> row) =>
@@ -80,6 +84,7 @@ class AgentAsk {
       ],
       answers: ans is Map ? ans.cast<String, Object?>() : const {},
       decided: decided,
+      tags: [if (row['tags'] is List) for (final t in row['tags'] as List) '$t'],
     );
   }
 

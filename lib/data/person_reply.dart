@@ -10,6 +10,16 @@ String? replyKind(AttentionItem i) {
   return switch (i.answerVerb) { 'answer' || 'approve' => 'answer', 'resolve' => 'resolve', _ => null };
 }
 
+/// The words reached [to] (their row is written) but the answer on the original row did not go: nothing more may be written for these
+/// words except the same row again and then the answer. [cause] is the failure of that answer.
+class AlreadyForwarded implements Exception {
+  AlreadyForwarded(this.to, this.cause);
+  final String to;
+  final OpenRigException cause;
+  @override
+  String toString() => cause.message;
+}
+
 /// Writes [text] as the person's reply to [i], through the daemon's HTTP API and never into a terminal. Throws [OpenRigException] when
 /// it did not go (the caller keeps the text). [opId] is made once per reply and reused by a retry (see [OpenRigClient.replyOnRow]); for
 /// an update it is the new row's id, so a repeat adds no second row.
@@ -18,16 +28,49 @@ String? replyKind(AttentionItem i) {
 ///   the daemon returns the reply to the asking seat's queue (or unparks it) and nudges it itself.
 /// - update (no route replies to one): a new queue row from the person to the seat that sent it (POST /api/queue/create), then the
 ///   update is dismissed (POST /api/mission-control/action `dismiss`), so it leaves Needs you only once the reply exists.
-Future<void> replyToPerson(OpenRigClient api, AttentionItem i, String text, String opId, {String? revision}) async {
+///
+/// [forwardTo]: another agent that needs the words instead of the sender. A new queue row from the person to it carries them (id
+/// [opId], so a retry adds no second row), then the original is answered (or, for an update, dismissed) with "Sent to <agent>: <text>"
+/// under the same revision guard, so the sender sees where it went and the row never stays open. If the row was written and the answer
+/// failed, the retry sends the same row id again and then answers.
+Future<void> replyToPerson(OpenRigClient api, AttentionItem i, String text, String opId, {String? revision, String? forwardTo}) async {
   final kind = replyKind(i);
   final id = i.queueId;
   if (kind == null || id == null) throw OpenRigException('This row can\'t be replied to from here.');
   final person = i.recipient ?? await api.defaultPerson();
   if (person == null) throw OpenRigException('No person is registered on this computer to reply as.');
   if (kind == 'update') {
-    await api.queueCreate(id: opId, destination: i.asker!, body: text, sender: person);
-    await api.dismissUpdate(id, person);
+    await api.queueCreate(id: opId, destination: forwardTo ?? i.asker!, body: forwardTo == null ? text : _forwarded(person, i, id, text), sender: person);
+    try {
+      await api.dismissUpdate(id, person);
+    } on OpenRigException catch (e) {
+      if (forwardTo != null) throw AlreadyForwarded(forwardTo, e);
+      rethrow;
+    }
     return;
   }
-  await api.replyOnRow(kind, id, person, text, revision: revision, operationId: opId);
+  if (forwardTo != null) {
+    await api.queueCreate(id: opId, destination: forwardTo, body: _forwarded(person, i, id, text), sender: person);
+    text = 'Sent to ${forwardTo.split('@').first}: $text';
+  }
+  try {
+    await api.replyOnRow(kind, id, person, text, revision: revision, operationId: opId);
+  } on OpenRigException catch (e) {
+    if (forwardTo != null) throw AlreadyForwarded(forwardTo, e);
+    rethrow;
+  }
+}
+
+/// The row for another agent: its first line becomes the summary, so it says whose words they are and what they answer.
+String _forwarded(String person, AttentionItem i, String id, String text) =>
+    'From ${person.split('@').first}, re "${i.summary}" ($id):\n\n$text';
+
+/// The other agents in the team of [asker] (session names), for the reply's "To:" picker; empty when the feed doesn't place the asker.
+List<String> seatsBeside(Iterable<RigWithSeats> rigs, String? asker) {
+  for (final r in rigs) {
+    if (r.seats.any((s) => s.sessionName == asker)) {
+      return [for (final s in r.seats) if (s.sessionName != null && s.sessionName != asker) s.sessionName!];
+    }
+  }
+  return const [];
 }

@@ -33,6 +33,13 @@ List<AttentionItem> openUpdatesOf(HostFeed? feed, Seat seat) => [
         if (i.action case final a? when a.id.startsWith('queue-update:') && a.asker == seat.sessionName) a
     ];
 
+/// Whether [requestId], an open ask of [seat], is a runner's permission ask (approved or denied, never replied to). False once the
+/// asks are read and it is not one; true while they are not read, so no box shows and then goes.
+bool permissionAsk(Host host, Seat seat, String requestId) {
+  final a = SeatAsks.of(host, seat.sessionName ?? '');
+  return a.total == null || a.open.any((o) => o.id == requestId && o.tags.contains('runner-permission'));
+}
+
 /// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
 Status seatStatusOf(Seat seat, HostFeed? feed) =>
     seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
@@ -399,7 +406,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
           loadSaved: () => savedCoreAnswer(AppScope.read(context), widget.host, ask),
           ),
           // The same reply box as Needs you: one path through the daemon. Answered, the card goes at once.
-          if (widget.feed case final f?)
+          if (widget.feed case final f? when !permissionAsk(widget.host, widget.seat, i.requestId!))
             if (personReplyBoxOn(f, f.api, i, onSent: () => _repliedHere(i)) case final box?) Padding(padding: const EdgeInsets.only(top: 8), child: box),
         ]),
       );

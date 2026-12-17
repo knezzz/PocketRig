@@ -16,6 +16,7 @@ import '../inbox/needs_you_card.dart';
 import '../inbox/person_reply.dart' show personReplyBoxOn;
 import '../questions_tab.dart' show SeatAsks, openAsksOf, openUpdatesOf, permissionAsk;
 import '../open_agents_on.dart';
+import 'rig_graph.dart' show GraphSeatCard;
 import '../status_shape.dart';
 import '../theme.dart';
 
@@ -32,6 +33,64 @@ void closeGraphPanel() {
     e.remove();
   }
   _entries.clear();
+}
+
+/// Where the floating panel sits: [here] is the clicked seat, [others] the other seats' cards, all in the overlay's coordinates. The
+/// side (right or left of the seat) that covers fewer of the others, and when it still covers one, the nearest top (in steps of 16)
+/// at which it covers none, if the window has room: the seats beside the opened one stay clickable. Returns the panel's top-left.
+@visibleForTesting
+Offset placeGraphPanel({required Rect here, required List<Rect> others, required Size box, required double height, double gap = 14, double edge = 8}) {
+  final maxTop = math.max(edge, box.height - height - edge);
+  final wanted = here.top.clamp(edge, maxTop).toDouble();
+  final rightLeft = here.right + gap, leftLeft = math.max(edge, here.left - gap - graphPanelWidth);
+  final rightFits = here.right + gap + graphPanelWidth + edge <= box.width;
+  // The seat itself counts ten: the panel never sits on the seat it belongs to if any other place exists.
+  int covered(double left, double top) {
+    final panel = Rect.fromLTWH(left, top, graphPanelWidth, height);
+    return others.where(panel.overlaps).length + (panel.overlaps(here) ? 10 : 0);
+  }
+  // The side with room; when both have room, the one covering fewer (the right on a tie).
+  final sides = [if (rightFits) rightLeft, leftLeft];
+  var left = sides.first;
+  for (final l in sides) {
+    if (covered(l, wanted) < covered(left, wanted)) left = l;
+  }
+  var top = wanted;
+  if (covered(left, top) > 0) {
+    // Nearest top that covers none, trying both ways from where it wanted to be.
+    for (var d = 16.0; d <= box.height; d += 16) {
+      final up = (wanted - d).clamp(edge, maxTop).toDouble(), down = (wanted + d).clamp(edge, maxTop).toDouble();
+      if (covered(left, up) == 0) {
+        top = up;
+        break;
+      }
+      if (covered(left, down) == 0) {
+        top = down;
+        break;
+      }
+    }
+  }
+  return Offset(left, top);
+}
+
+/// The cards of the seats on this page, in the overlay's coordinates (the clicked one left out by its rect).
+List<Rect> _seatRects(BuildContext page, RenderBox? overlayBox, Rect here) {
+  final out = <Rect>[];
+  void visit(Element e) {
+    if (e.widget is GraphSeatCard) {
+      final ro = e.renderObject;
+      if (ro is RenderBox && ro.attached && ro.hasSize) {
+        final g = ro.localToGlobal(Offset.zero) & ro.size;
+        final r = overlayBox != null && overlayBox.attached ? overlayBox.globalToLocal(g.topLeft) & g.size : g;
+        if ((r.center - here.center).distance > 1) out.add(r);
+      }
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  (page as Element).visitChildren(visit);
+  return out;
 }
 
 /// Opens the panel for [seat], or moves it. With an [anchor] (the seat's rect on screen) on a wide window it floats beside the seat,
@@ -63,6 +122,7 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
   // The overlay may not start at the window's corner: the seat's rect in its own coordinates.
   final at = overlay.context.findRenderObject();
   final here = at is RenderBox && at.attached ? at.globalToLocal(anchor.topLeft) & anchor.size : anchor;
+  final others = _seatRects(context, at is RenderBox ? at : null, here);
   // The overlay sits above the page's inherited widgets: bring the theme and the app's scope along.
   final themes = InheritedTheme.capture(from: context, to: overlay.context);
   final store = AppScope.read(context);
@@ -78,10 +138,9 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
     builder: (context) => themes.wrap(AppScope(store: store, child: LayoutBuilder(builder: (context, box) {
       const gap = 14.0, edge = 8.0;
       final height = math.min(box.maxHeight - 2 * edge, 560.0);
-      // The side with room: right of the seat, else left of it.
-      final right = here.right + gap + graphPanelWidth + edge <= box.maxWidth;
-      final left = right ? here.right + gap : math.max(edge, here.left - gap - graphPanelWidth);
-      final top = here.top.clamp(edge, math.max(edge, box.maxHeight - height - edge)).toDouble();
+      final place = placeGraphPanel(here: here, others: others, box: box.biggest, height: height, gap: gap, edge: edge);
+      final left = place.dx, top = place.dy;
+      final right = left > here.center.dx;
       final tip = (here.center.dy - top).clamp(24.0, height - 24).toDouble();
       return Stack(children: [
         // A click outside shuts it, and goes on to whatever it hit (another seat moves the panel).

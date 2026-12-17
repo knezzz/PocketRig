@@ -115,6 +115,41 @@ void main() {
     expect(cmds.length, after, reason: 'nothing reads once it is closed');
   });
 
+  test('placement: the side covering fewer seats, then the nearest top that covers none', () {
+    const box = Size(1280, 800);
+    const here = Rect.fromLTWH(500, 300, 200, 80);
+    // A seat on the right side where the panel would go: the panel goes left.
+    var at = placeGraphPanel(here: here, others: [const Rect.fromLTWH(760, 300, 200, 80)], box: box, height: 400);
+    expect(at.dx, lessThan(here.left));
+    // Seats on both sides at the seat's height: it slides to a top that covers none.
+    final both = [const Rect.fromLTWH(760, 300, 200, 80), const Rect.fromLTWH(60, 300, 200, 80)];
+    at = placeGraphPanel(here: here, others: both, box: box, height: 400);
+    final panel = Rect.fromLTWH(at.dx, at.dy, graphPanelWidth, 400);
+    expect(both.any(panel.overlaps), isFalse, reason: '$panel');
+    // No other seat: beside the seat, on the right, level with it.
+    at = placeGraphPanel(here: here, others: const [], box: box, height: 400);
+    expect(at, Offset(here.right + 14, 300));
+  });
+
+  testWidgets('with a seat open at 1280, the seats beside it are not covered: a click on one hits the seat', (tester) async {
+    await pumpGraph(tester);
+    final names = ['dev1', 'pm', 'lead', 'designer'];
+    for (final n in names) {
+      final mine = find.ancestor(of: find.text(n), matching: find.byType(GraphSeatCard)).first;
+      final mineRect = tester.getRect(mine);
+      await tester.tap(mine, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 500));
+      final panel = tester.getRect(find.byType(GraphPanelBody));
+      for (final card in tester.widgetList(find.byType(GraphSeatCard))) {
+        final r = tester.getRect(find.byWidget(card));
+        if (r == mineRect) continue;
+        expect(panel.overlaps(r.deflate(1)), isFalse, reason: 'the panel for $n covers a seat card $r (panel $panel)');
+      }
+    }
+    closeGraphPanel();
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('another seat moves the panel (one at a time); a click outside and Close shut it; Open opens the agent', (tester) async {
     await pumpGraph(tester);
     await tester.tap(find.text('dev1').first);

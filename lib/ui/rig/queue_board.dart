@@ -486,7 +486,7 @@ class QueueCard extends StatelessWidget {
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
         color: lit ? k.selected : (colors.fill ?? k.surface),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : k.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : (colors.fill != null ? Color.alphaBlend(colors.edge!.withValues(alpha: 0.35), colors.fill!) : k.border))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

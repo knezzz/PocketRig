@@ -167,7 +167,9 @@ void main() {
       final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.waitLine);
       final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
-      expect(other.side.color, Tokens.dark.border, reason: 'amber only for waiting for you');
+      final red = boardColors(Tokens.dark, _q('blk', 'blocked'), false);
+      expect(other.side.color, Color.alphaBlend(red.edge!.withValues(alpha: 0.35), red.fill!), reason: 'a blocked card has its own red outline, not the amber');
+      expect(other.side.color, isNot(Tokens.dark.waitLine));
       expect(find.bySemanticsLabel('Ship 2.4 today?, Waiting, Waiting for you, 12 min'), findsOneWidget);
       expect(find.bySemanticsLabel('Release 2.4, Waiting, On an outside event, 1 min'), findsOneWidget);
       await tester.tap(find.descendant(of: ask, matching: find.text('Answer')));
@@ -207,6 +209,23 @@ void main() {
       await tester.scrollUntilVisible(find.text('Show 8 older'), 300, scrollable: find.byType(Scrollable).at(3));
       expect(find.text('Show 8 older'), findsOneWidget, reason: '5 more from today and 3 older');
       expect(find.text('Task d20'), findsNothing);
+    });
+
+    testWidgets('a tinted card keeps a 1 px outline in its own colour at 35%; a plain card keeps the grey one', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [
+        _q('a', 'in-progress', more: {'summary': 'Working card', 'claimedAt': _ago(const Duration(minutes: 1))}),
+        _q('b', 'pending', more: {'summary': 'Plain card'}),
+      ]);
+      BorderSide side(String text) => ((tester.widget<Material>(find
+              .ancestor(of: find.text(text), matching: find.byType(Material))
+              .first)).shape as RoundedRectangleBorder)
+          .side;
+      final working = boardColors(Tokens.dark, _q('a', 'in-progress'), false);
+      expect(side('Working card').width, 1);
+      expect(side('Working card').color, Color.alphaBlend(working.edge!.withValues(alpha: 0.35), working.fill!));
+      expect(side('Plain card').color, Tokens.dark.border);
     });
 
     testWidgets('a card that changes column moves there, lit on selected for a second', (tester) async {

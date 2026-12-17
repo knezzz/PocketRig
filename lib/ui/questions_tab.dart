@@ -95,8 +95,9 @@ class SeatAsks extends ChangeNotifier {
   int closedTotal = 0;
 
   /// The reply in words the daemon recorded on a closed ask with no answers on it (it records one as a row of its own): the newest
-  /// ten are read, so the folded line says what was replied, not 'no answer recorded'.
-  final replies = <String, AskAnswer>{};
+  /// ten are read, so the folded line says what was replied, not 'no answer recorded'. A read that found none is kept as null, so that
+  /// ask is not read again on every load.
+  final replies = <String, AskAnswer?>{};
 
   /// Why the last read failed, and when one last worked.
   String? error;
@@ -119,6 +120,7 @@ class SeatAsks extends ChangeNotifier {
     notifyListeners();
     try {
       final api = OpenRigClient.create(host);
+      _api = api;
       // The cheap read finds the asks and whom they went to; the full read, per person asked, brings their questions and answers.
       final sent = (await api.queueSent(session, limit: _scan, compact: true)).where(AgentAsk.isAsk).toList();
       final to = {for (final r in sent) '${r['destinationSession']}'};
@@ -128,12 +130,6 @@ class SeatAsks extends ChangeNotifier {
       closedTotal = sent.where((r) => !const {'pending', 'in-progress', 'blocked'}.contains(r['state'])).length;
       closed = [for (final a in asks) if (a.status != AskState.open) a];
       open = [for (final a in asks) if (a.status == AskState.open) a];
-      await Future.wait([
-        for (final a in closed.where((a) => a.answers.isEmpty && a.decided == null && !replies.containsKey(a.id)).take(10))
-          api.queueDetail(a.id).then((d) {
-            if (answersOf(d).firstOrNull case final r?) replies[a.id] = r;
-          }, onError: (Object _) {}),
-      ]);
       error = null;
       lastRead = DateTime.now();
     } catch (e) {
@@ -142,6 +138,26 @@ class SeatAsks extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+    // After the tab has drawn: the replies fill in when their reads land.
+    unawaited(_readReplies());
+  }
+
+  OpenRigClient? _api;
+
+  Future<void> _readReplies() async {
+    final api = _api;
+    if (api == null) return;
+    final todo = closed.where((a) => a.answers.isEmpty && a.decided == null && !replies.containsKey(a.id)).take(10).toList();
+    if (todo.isEmpty) return;
+    var read = false;
+    await Future.wait([
+      for (final a in todo)
+        api.queueDetail(a.id).then((d) {
+          replies[a.id] = answersOf(d).lastOrNull; // the newest: a row parked on the person twice has two
+          read = true;
+        }, onError: (Object _) {}), // a failed read is tried again at the next load
+    ]);
+    if (read) notifyListeners();
   }
 
   /// Reads again when the last read is over 30 s old (an ask answered or withdrawn elsewhere moves to the history).
@@ -400,7 +416,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   AskAnswer? _repliedOf(AgentAsk a, String? me) {
     final now = repliedNow.value[a.id];
     if (now?.text case final t?) return (by: me ?? '', at: now!.at, text: t);
-    return _asks.replies[a.id] ?? _details[a.id]?.firstOrNull;
+    return _asks.replies[a.id] ?? _details[a.id]?.lastOrNull;
   }
 
   Widget _card(BuildContext context, AttentionItem i, CoreAsk ask, CoreApp? app, String? me) => Padding(

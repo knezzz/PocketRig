@@ -84,6 +84,11 @@ Map<String, Object?> get _request => {
       'answer': {'job': 'human-answer', 'forms': ['option', 'typed-reply']},
     };
 
+String _hm(String iso) {
+  final t = DateTime.parse(iso).toLocal();
+  return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+}
+
 void main() {
   late List<Map<String, Object?>> sent;
   late HostStore store;
@@ -95,6 +100,9 @@ void main() {
   Completer<void>? coreGate;
   final wrote = <String>[];
   var plainReplied = false;
+  var zReads = 0;
+  Completer<void>? zGate;
+  var zAnswers = <Map<String, Object?>>[];
 
   /// The panel (or [child]) for [seat] on homelab, with [open] asks in the feed and [rows] the lead sent.
   Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child, List<Map<String, Object?>> more = const []}) async {
@@ -135,6 +143,11 @@ void main() {
           if (p == '/api/apps/v1/requests/plain-1') {
             // What the daemon answers for a plain ask: a code, no body, no asker.
             return http.Response(jsonEncode({'requestId': 'plain-1', 'answer': null, 'unsupportedReason': 'unsupported_request_kind', 'links': {}}), 200);
+          }
+          if (p == '/api/queue/z-closed') {
+            zReads++;
+            await zGate?.future;
+            return http.Response(jsonEncode({'qitemId': 'z-closed', 'answers': zAnswers}), 200);
           }
           if (p == '/api/queue/plain-1') {
             return http.Response(
@@ -190,6 +203,9 @@ void main() {
       psDown = false;
       detailGate = null;
       coreGate = null;
+      zReads = 0;
+      zGate = null;
+      zAnswers = [];
     });
     AppScope.resetClients();
     fleet.sync(store.hosts);
@@ -268,6 +284,48 @@ void main() {
     expect(find.textContaining('No answer recorded'), findsNothing);
     expect(find.textContaining('Replied · '), findsWidgets);
     expect(find.textContaining('Ship it, thanks'), findsWidgets);
+  });
+
+  testWidgets('closed asks with a reply row: the tab draws first and the replies fill in; a miss is kept, not read again; the newest reply shows', (tester) async {
+    zGate = Completer<void>();
+    zAnswers = [
+      {'by': 'human@host', 'at': '2026-12-14T09:30:00.000Z', 'text': 'first words'},
+      {'by': 'human@host', 'at': '2026-12-14T09:45:00.000Z', 'text': 'newest words'},
+    ];
+    final closedRow = {
+      'qitemId': 'z-closed',
+      'state': 'done',
+      'sourceSession': lead,
+      'destinationSession': 'person@external',
+      'humanIntent': null,
+      'summary': 'Plain closed ask',
+      'body': 'x',
+      'tsCreated': '2026-12-14T09:00:00.000Z',
+      'tsUpdated': '2026-12-14T09:50:00.000Z',
+      'humanQuestions': null,
+      'humanAnswers': null,
+    };
+    await mount(tester, open: false, rows: [closedRow]);
+    expect(find.text('Plain closed ask'), findsOneWidget, reason: 'drawn while the reply read is still out');
+    expect(find.textContaining('No answer recorded'), findsOneWidget);
+    zGate!.complete();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Replied · ${_hm('2026-12-14T09:45:00.000Z')} · newest words'), findsOneWidget);
+    // Another load: the ask that was read is not read again.
+    await SeatAsks.of(homelab, lead).load();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(zReads, 1);
+    // A read that found no reply is kept as a miss too.
+    SeatAsks.reset();
+    zAnswers = [];
+    zReads = 0;
+    final asks = SeatAsks.of(homelab, lead);
+    await asks.load();
+    await tester.pump(const Duration(milliseconds: 200));
+    await asks.load();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(zReads, 1, reason: 'a miss is not read again');
+    expect(asks.replies.containsKey('z-closed') && asks.replies['z-closed'] == null, isTrue);
   });
 
   testWidgets('open asks first as the Needs you card, then the closed ones folded; FYIs and work between seats left out',

@@ -115,20 +115,26 @@ void main() {
     expect(cmds.length, after, reason: 'nothing reads once it is closed');
   });
 
-  test('placement: the side covering fewer seats, then the nearest top that covers none', () {
+  test('placement: the side covering fewer seats, then the nearest top that covers none, else docked at the right edge', () {
     const box = Size(1280, 800);
     const here = Rect.fromLTWH(500, 300, 200, 80);
     // A seat on the right side where the panel would go: the panel goes left.
-    var at = placeGraphPanel(here: here, others: [const Rect.fromLTWH(760, 300, 200, 80)], box: box, height: 400);
-    expect(at.dx, lessThan(here.left));
+    var p = placeGraphPanel(here: here, others: [const Rect.fromLTWH(760, 300, 200, 80)], box: box, height: 400);
+    expect(p.at.dx, lessThan(here.left));
+    expect(p.docked, isFalse);
     // Seats on both sides at the seat's height: it slides to a top that covers none.
     final both = [const Rect.fromLTWH(760, 300, 200, 80), const Rect.fromLTWH(60, 300, 200, 80)];
-    at = placeGraphPanel(here: here, others: both, box: box, height: 400);
-    final panel = Rect.fromLTWH(at.dx, at.dy, graphPanelWidth, 400);
-    expect(both.any(panel.overlaps), isFalse, reason: '$panel');
+    p = placeGraphPanel(here: here, others: both, box: box, height: 400);
+    expect(both.any(Rect.fromLTWH(p.at.dx, p.at.dy, graphPanelWidth, 400).overlaps), isFalse);
+    expect(p.docked, isFalse);
     // No other seat: beside the seat, on the right, level with it.
-    at = placeGraphPanel(here: here, others: const [], box: box, height: 400);
-    expect(at, Offset(here.right + 14, 300));
+    p = placeGraphPanel(here: here, others: const [], box: box, height: 400);
+    expect(p.at, Offset(here.right + 14, 300));
+    // Seats everywhere (columns to the left and right, tall): docked at the window's right edge.
+    final wall = [for (var y = 0.0; y < 800; y += 100) ...[Rect.fromLTWH(60, y, 200, 90), Rect.fromLTWH(800, y, 300, 90)]];
+    p = placeGraphPanel(here: here, others: wall, box: box, height: 400);
+    expect(p.docked, isTrue);
+    expect(p.at, Offset(1280 - graphPanelWidth - 8, 8));
   });
 
   testWidgets('with a seat open at 1280, the seats beside it are not covered: a click on one hits the seat', (tester) async {
@@ -145,8 +151,34 @@ void main() {
         if (r == mineRect) continue;
         expect(panel.overlaps(r.deflate(1)), isFalse, reason: 'the panel for $n covers a seat card $r (panel $panel)');
       }
+      closeGraphPanel();
+      await tester.pump(const Duration(milliseconds: 300));
     }
     closeGraphPanel();
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a seat with no place beside it that covers no other docks the panel at the right edge; the graph makes room; a click on another seat keeps it docked', (tester) async {
+    await pumpGraph(tester, rig: 'r-conveyor');
+    final seatBox = find.ancestor(of: find.text('lead'), matching: find.byType(GraphSeatCard)).first;
+    await tester.tap(seatBox, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(graphPanelDock.value, greaterThan(0), reason: 'docked');
+    final panel = tester.getRect(find.byType(GraphPanelBody));
+    expect(panel.right, closeTo(1280 - 8, 0.5));
+    for (final card in tester.widgetList(find.byType(GraphSeatCard))) {
+      expect(panel.overlaps(tester.getRect(find.byWidget(card)).deflate(1)), isFalse, reason: 'no seat under the docked panel');
+    }
+    // A click on another seat (now reachable) moves the panel's content, still docked.
+    await tester.tap(find.ancestor(of: find.text('impl'), matching: find.byType(GraphSeatCard)).first, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Open impl'), findsOneWidget);
+    expect(graphPanelDock.value, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(graphPanelDock.value, 0, reason: 'shut: the graph has its width back');
     await tester.pump(const Duration(seconds: 3));
   });
 

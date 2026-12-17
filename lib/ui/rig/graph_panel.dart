@@ -27,19 +27,26 @@ const graphPanelWidth = 352.0;
 /// The panel of each overlay (the app has one: so one panel at a time).
 final _entries = <OverlayState, OverlayEntry>{};
 
+/// How much of the graph's right side the panel holds when it is docked at the window's right edge (0: it floats beside a seat, or is
+/// shut). The graph page leaves that room, so no seat is under the panel.
+final graphPanelDock = ValueNotifier<double>(0);
+
 /// Shuts the panel (a no-op when none is open).
 void closeGraphPanel() {
   for (final e in _entries.values) {
     e.remove();
   }
   _entries.clear();
+  graphPanelDock.value = 0;
 }
 
 /// Where the floating panel sits: [here] is the clicked seat, [others] the other seats' cards, all in the overlay's coordinates. The
 /// side (right or left of the seat) that covers fewer of the others, and when it still covers one, the nearest top (in steps of 16)
-/// at which it covers none, if the window has room: the seats beside the opened one stay clickable. Returns the panel's top-left.
+/// at which it covers none, if the window has room: the seats beside the opened one stay clickable. Returns the panel's top-left;
+/// [docked] when every place beside the seat covers one: then it sits at the window's right edge, the full height, and the graph
+/// makes room for it ([graphPanelDock]).
 @visibleForTesting
-Offset placeGraphPanel({required Rect here, required List<Rect> others, required Size box, required double height, double gap = 14, double edge = 8}) {
+({Offset at, bool docked}) placeGraphPanel({required Rect here, required List<Rect> others, required Size box, required double height, double gap = 14, double edge = 8}) {
   final maxTop = math.max(edge, box.height - height - edge);
   final wanted = here.top.clamp(edge, maxTop).toDouble();
   final rightLeft = here.right + gap, leftLeft = math.max(edge, here.left - gap - graphPanelWidth);
@@ -70,7 +77,8 @@ Offset placeGraphPanel({required Rect here, required List<Rect> others, required
       }
     }
   }
-  return Offset(left, top);
+  if (covered(left, top) > 0) return (at: Offset(box.width - graphPanelWidth - edge, edge), docked: true);
+  return (at: Offset(left, top), docked: false);
 }
 
 /// The cards of the seats on this page, in the overlay's coordinates (the clicked one left out by its rect).
@@ -118,6 +126,8 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
     return;
   }
   final overlay = Overlay.of(context);
+  // Docked, it stays docked when another seat is clicked (the graph has made room: no seat is under it, and it does not jump).
+  final stayDocked = graphPanelDock.value > 0;
   _entries.remove(overlay)?.remove(); // another seat moves it
   // The overlay may not start at the window's corner: the seat's rect in its own coordinates.
   final at = overlay.context.findRenderObject();
@@ -131,6 +141,7 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
     if (identical(_entries[overlay], entry)) {
       _entries.remove(overlay);
       entry.remove();
+      graphPanelDock.value = 0;
     }
   }
 
@@ -138,13 +149,24 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
     builder: (context) => themes.wrap(AppScope(store: store, child: LayoutBuilder(builder: (context, box) {
       const gap = 14.0, edge = 8.0;
       final height = math.min(box.maxHeight - 2 * edge, 560.0);
-      final place = placeGraphPanel(here: here, others: others, box: box.biggest, height: height, gap: gap, edge: edge);
-      final left = place.dx, top = place.dy;
+      final placed = stayDocked
+          ? (at: Offset(box.maxWidth - graphPanelWidth - edge, edge), docked: true)
+          : placeGraphPanel(here: here, others: others, box: box.biggest, height: height, gap: gap, edge: edge);
+      final docked = placed.docked;
+      final dockRoom = docked ? graphPanelWidth + 2 * edge : 0.0;
+      if (graphPanelDock.value != dockRoom && identical(_entries[overlay], entry)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (identical(_entries[overlay], entry)) graphPanelDock.value = dockRoom;
+        });
+      }
+      final fullHeight = box.maxHeight - 2 * edge;
+      final left = placed.at.dx, top = placed.at.dy;
       final right = left > here.center.dx;
       final tip = (here.center.dy - top).clamp(24.0, height - 24).toDouble();
       return Stack(children: [
         // A click outside shuts it, and goes on to whatever it hit (another seat moves the panel).
-        Positioned.fill(child: Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => close())),
+        // A moment's wait: a click on a seat replaces the panel at once (it keeps a docked panel docked), a click on nothing shuts it.
+        Positioned.fill(child: Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => Timer(const Duration(milliseconds: 250), close))),
         Positioned(
           left: left,
           top: top,
@@ -152,7 +174,7 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
           child: Stack(clipBehavior: Clip.none, children: [
             // As high as its content, up to the room (a short terminal leaves no gap under it).
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: height),
+              constraints: BoxConstraints(maxHeight: docked ? fullHeight : height),
               child: GraphPanelBody(
                 rigName: rigName,
                 seat: seat,
@@ -163,8 +185,9 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
                 onClose: close,
               ),
             ),
-            // The pointer toward the seat.
-            Positioned(
+            // The pointer toward the seat (none when docked).
+            if (!docked)
+              Positioned(
               left: right ? -6 : null,
               right: right ? null : -6,
               top: tip - 6,

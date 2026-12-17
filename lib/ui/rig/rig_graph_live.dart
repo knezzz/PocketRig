@@ -154,7 +154,10 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   Widget build(BuildContext context) {
     final queue = _tasks ?? widget.queue;
     return isDesktop
-        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: _peekAt, settled: _tasks != null, height: widget.height)
+        ? ValueListenableBuilder<double>(
+            valueListenable: graphPanelDock,
+            // Docked, the panel holds the window's right edge: the graph fits what is left.
+            builder: (context, dock, _) => Padding(padding: EdgeInsets.only(right: dock), child: RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: _peekAt, settled: _tasks != null, height: widget.height)))
         : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: (s) => _peekAt(s, null), settled: _tasks != null);
   }
 }

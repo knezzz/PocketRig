@@ -117,4 +117,25 @@ void main() {
     expect(seen[2].$3, isNot(seen[0].$3), reason: 'new words, new operation');
     expect(seen.map((s) => s.$2), everyElement('r7'));
   });
+
+  testWidgets('words changed after a send that may have gone through keep the operation id', (tester) async {
+    final ids = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: PersonReplyBox(
+                item: _item('update'),
+                send: (t, id, rev) async {
+                  ids.add(id);
+                  throw OpenRigException('timed out', maybeSent: true);
+                }))));
+    for (final words in ['one', 'two']) {
+      await tester.enterText(find.byType(TextField), words);
+      await tester.pump();
+      await tester.tap(find.text('Send'));
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(ids[1], ids[0]);
+  });
 }

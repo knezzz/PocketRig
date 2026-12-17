@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
+import '../../data/fleet.dart' show fleet;
 import '../../main.dart' show AppScope;
 import '../common.dart' show ToastKind, toastOn;
 import '../kit.dart' show navMouse;
@@ -30,6 +31,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
   final _text = TextEditingController();
   String _opId = OpenRigClient.newQitemId();
   String? _opText; // what the current operation id was made for
+  bool _unknown = false; // the last send may have gone through (a timeout), so its operation id stays
   String? _rev; // the row's revision when the person began typing
   bool _busy = false;
   String? _failed;
@@ -47,9 +49,10 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     _text.addListener(() => _rev ??= widget.item.revision);
   }
 
-  /// One operation id per text: a retry of the same words is absorbed by the daemon, changed words are a new reply.
+  /// One operation id per reply: a retry is absorbed by the daemon. Changed words get a new one only when the last send is known not
+  /// written (refused, or never left); if it may have gone through, the id stays so the sender never gets two rows.
   String _opFor(String text) {
-    if (_opText != null && _opText != text) _opId = OpenRigClient.newQitemId();
+    if (_opText != null && _opText != text && !_unknown) _opId = OpenRigClient.newQitemId();
     _opText = text;
     return _opId;
   }
@@ -71,6 +74,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     } catch (e) {
       if (!mounted) return;
       // The text stays in the field: nothing the person wrote is lost.
+      _unknown = e is! OpenRigException || e.maybeSent;
       final changed = e is OpenRigException && e.status == 409;
       if (changed) _rev = null; // the next try reads the row as it is now
       setState(() {
@@ -133,23 +137,22 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
 
 String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// The reply box for an open queue row addressed to the person (the Work card's detail), or null for any other row. The row is read as
-/// the same [AttentionItem] the Inbox card uses; the Work list carries no decision revision, so there the daemon is not asked to check one.
+/// The reply box for an open queue row addressed to the person (the Work card's detail, the handoff sheet), or null: no box. The row is
+/// the host feed's own [AttentionItem] for it, so the daemon's revision and its answer verb are used, never guessed; a row the feed does
+/// not list as answerable (a runner's permission ask, a row already closed) gets none.
 Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSent}) {
+  final host = AppScope.read(context).active;
   final api = AppScope.clientOf(context);
-  if (api == null || q.sourceSession == null || !isOpenQueueState(q.state) || !OpenRigClient.isPerson(q.destinationSession)) return null;
-  final item = AttentionItem(
-      id: 'queue:${q.id}',
-      kind: q.humanIntent == 'update' ? 'update' : 'action',
-      summary: q.summary,
-      asker: q.sourceSession,
-      answerVerb: q.state == 'blocked' ? 'resolve' : 'answer',
-      recipient: q.destinationSession);
+  if (host == null || api == null || !isOpenQueueState(q.state) || !OpenRigClient.isPerson(q.destinationSession)) return null;
+  final item = fleet.feedFor(host).attention.where((i) => i.queueId == q.id).firstOrNull;
+  if (item == null || replyKind(item) == null || item.revision == null && item.kind != 'update') {
+    return Text('Reply from Needs you', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
+  }
   return PersonReplyBox(
     key: ValueKey('reply|${q.id}'),
     item: item,
     send: (text, opId, rev) => replyToPerson(api, item, text, opId, revision: rev),
-    dismiss: item.kind == 'update' ? () => api.dismissUpdate(q.id, q.destinationSession!) : null,
+    dismiss: item.kind == 'update' ? () => api.dismissUpdate(q.id, item.recipient ?? q.destinationSession!) : null,
     onSent: onSent,
   );
 }

@@ -513,13 +513,14 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                         item: current,
                         padding: const EdgeInsets.all(16),
                         openSeat: _openSeatFor(current.destinationSession),
-                        actions: personReplyBoxFor(context, current, onSent: load) ??
-                            (isOpenQueueState(current.state)
-                            ? Wrap(spacing: 8, runSpacing: 8, children: [
-                                OutlinedButton(onPressed: () => reassignItem(context, widget.rig, current, onDone: load), style: compactAction, child: const Text('Reassign…')),
-                                OutlinedButton(onPressed: () => markItemDone(context, current, onDone: load), style: compactAction, child: const Text('Mark done…')),
-                              ])
-                            : null),
+                        actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (personReplyBoxFor(context, current, onSent: load) case final box?) Padding(padding: const EdgeInsets.only(bottom: 8), child: box),
+                          if (isOpenQueueState(current.state))
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              OutlinedButton(onPressed: () => reassignItem(context, widget.rig, current, onDone: load), style: compactAction, child: const Text('Reassign…')),
+                              OutlinedButton(onPressed: () => markItemDone(context, current, onDone: load), style: compactAction, child: const Text('Mark done…')),
+                            ]),
+                        ]),
                       ),
                     ),
                   ),

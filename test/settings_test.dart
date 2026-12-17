@@ -114,10 +114,10 @@ void main() {
     expect(find.text('Terminal'), findsOneWidget, reason: 'the default');
     await tester.tap(find.text('Open agents on'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Chat'));
+    await tester.tap(find.text('Chat').last); // the sheet's option (the Graph row below also says Chat)
     await tester.pumpAndSettle();
     expect(openAgentsOn.value, AgentView.chat);
-    expect(find.text('Chat'), findsOneWidget, reason: 'the row shows the choice');
+    expect(find.text('Chat'), findsNWidgets(2), reason: 'this row shows the choice, and the Graph row shows its own default, Chat');
 
     // An offline host seen earlier says when.
     hostLastSeen[macbook.id] = DateTime.now().subtract(const Duration(hours: 3));

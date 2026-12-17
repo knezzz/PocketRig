@@ -87,9 +87,10 @@ class AnswerBar extends StatelessWidget {
       if (onAllowAuto != null) (Icons.bolt_outlined, 'Allow & switch to auto', null, busy ? null : onAllowAuto),
     ];
     return LayoutBuilder(builder: (context, box) {
-      // Under 360 px the buttons are as wide as their words (10 px padding, 8 px gaps) and the ⋯ 32 wide: all three read whole.
-      final tight = box.maxWidth < 360;
-      final side = mouse || tight ? 32.0 : 48.0;
+      // A 320 phone's bar (288) is too narrow for the ratio: the buttons are as wide as their words (10 px padding, 8 px gaps), the
+      // ⋯ with the links. A 390 phone's (358) and the Mac keep the ratio.
+      final tight = !mouse && box.maxWidth < 320;
+      final side = mouse ? 32.0 : 48.0;
       final wide = box.maxWidth > ButtonRow.wide;
       final scoped = onAlways != null && alwaysScope != null;
       final menu = more.isEmpty ? null : _MoreMenu(rows: more, askKey: askKey, side: side);

@@ -32,16 +32,25 @@ void main() {
     expect(find.text('Always allows “npm run”'), findsNothing, reason: 'the button says it');
   });
 
-  testWidgets('permission buttons: narrow, they share the width 3:4:6 by their labels and Allow once stays the widest, one filled line (320 and 480)',
+  testWidgets('permission buttons: from 320 up they share the width 3:4:6 by their labels (Allow once the widest); on a 320 phone they are as wide as their words, 10 px padding, 8 px gaps; one filled line',
       (tester) async {
-    for (final width in [320.0, 480.0]) {
+    for (final width in [288.0, 480.0]) {
       await pumpIn(tester, width, bar());
       final deny = tester.getRect(find.widgetWithText(OutlinedButton, 'Deny'));
       final always = tester.getRect(find.widgetWithText(OutlinedButton, 'Always'));
       final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
-      expect(always.width / deny.width, closeTo(4 / 3, 0.05), reason: '$width');
       expect(allow.width, greaterThan(always.width), reason: 'Allow once is the widest');
-      expect(allow.right, closeTo(width, 0.01));
+      if (width < 320) { // a 320 phone's bar
+        expect(always.left - deny.right, closeTo(8, 0.01), reason: 'gaps');
+        expect(allow.left - always.right, closeTo(8, 0.01), reason: 'gaps');
+        expect(allow.right, lessThanOrEqualTo(width));
+        for (final l in ['Deny', 'Always', 'Allow once']) {
+          expect(tester.renderObject<RenderParagraph>(find.text(l)).didExceedMaxLines, isFalse, reason: '$l whole at $width');
+        }
+      } else {
+        expect(always.width / deny.width, closeTo(4 / 3, 0.05), reason: '$width');
+        expect(allow.right, closeTo(width, 0.01));
+      }
       expect(tester.getSize(find.text('Allow once')).height, lessThan(24), reason: 'one line, not wrapped to an outline-looking block');
       expect({deny.top, always.top, allow.top}, hasLength(1), reason: 'one row');
     }

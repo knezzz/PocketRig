@@ -160,7 +160,8 @@ Widget? boardMark(BuildContext context, QueueItem q, bool you) {
 /// or failed; none (muted words, the plain surface) for pending and closed.
 ({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, bool you) {
   if (you) return (edge: k.waitLine, word: k.wait, fill: k.waitFill);
-  Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: 0.14), k.surface);
+  // Stronger on dark, where 14% of green reads as neutral.
+  Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), k.surface);
   return switch (q.state) {
     'in-progress' => (edge: k.added, word: k.added, fill: tint(k.added)),
     'blocked' || 'failed' => (edge: k.removed, word: k.removed, fill: tint(k.removed)),

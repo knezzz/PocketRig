@@ -57,6 +57,10 @@ class CoreAsk {
     return at != null && at.toIso8601String().replaceAll(RegExp(r'[-:T]'), '').startsWith('${t![1]}${t[2]}') ? at : null;
   }
 
+  /// The Core app answered with no content for it (`unsupported_request_kind`: a plain ask with no questions; `source_unavailable`): no
+  /// body, no asker. Nothing of it may be drawn as the ask, and its code is never text for a person: the host feed's own item stands.
+  bool get noContent => asker.isEmpty && body.isEmpty && const {'unsupported_request_kind', 'source_unavailable'}.contains(unsupportedReason);
+
   /// The seat's name without the rig: `lead`.
   String get who => asker.split('@').first;
 

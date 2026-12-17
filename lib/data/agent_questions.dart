@@ -106,7 +106,12 @@ class AgentAsk {
 
   /// The folded row's second line. [by] is who answered, when the detail read says ([answer]); [me] is the person this app
   /// answers as. Who answered is named only when known: a seat or another app user can fill the answers too.
-  String line2({String? by, String? me}) {
+  String line2({String? by, String? me, AskAnswer? replied}) {
+    // A reply in words on a row with no questions is recorded as an answer row, not on this one: 'Replied · 14:02 · the words'.
+    if (replied != null && status != AskState.open && answers.isEmpty && decided == null) {
+      final at = replied.at?.toLocal();
+      return ['Replied', if (at != null) '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}', replied.text].join(' · ');
+    }
     switch (status) {
       case AskState.open:
         return questions.length > 1 ? '${questions.length} questions' : (questions.firstOrNull?.text ?? summary);

@@ -94,6 +94,7 @@ void main() {
   Completer<void>? detailGate;
   Completer<void>? coreGate;
   final wrote = <String>[];
+  var plainReplied = false;
 
   /// The panel (or [child]) for [seat] on homelab, with [open] asks in the feed and [rows] the lead sent.
   Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child, List<Map<String, Object?>> more = const []}) async {
@@ -104,6 +105,7 @@ void main() {
     debugAgoClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
     SeatAsks.reset();
     wrote.clear();
+    plainReplied = false;
     extraAttention = [if (open) _feedItem, ...more];
     sent = rows ??
         [
@@ -129,6 +131,21 @@ void main() {
           if (req.method == 'POST' && (p == '/api/queue/create' || p == '/api/mission-control/action')) {
             wrote.add(p);
             return http.Response('{}', 200);
+          }
+          if (p == '/api/apps/v1/requests/plain-1') {
+            // What the daemon answers for a plain ask: a code, no body, no asker.
+            return http.Response(jsonEncode({'requestId': 'plain-1', 'answer': null, 'unsupportedReason': 'unsupported_request_kind', 'links': {}}), 200);
+          }
+          if (p == '/api/queue/plain-1') {
+            return http.Response(
+                jsonEncode({
+                  'qitemId': 'plain-1',
+                  'summary': 'TEST, ignore: QA reply-everywhere',
+                  'body': [for (var i = 1; i <= 50; i++) 'line $i of the ask'].join('\n'),
+                  'evidenceRef': '/tmp/qa-evidence.md',
+                  'answers': plainReplied ? [{'by': 'human@host', 'at': '2026-12-14T09:30:00.000Z', 'text': 'Ship it, thanks'}] : [],
+                }),
+                200);
           }
           if (p == '/api/queue/up-1') {
             return http.Response(jsonEncode({'qitemId': 'up-1', 'body': [for (var i = 1; i <= 60; i++) 'line $i of the update'].join('\n'), 'summary': 'Status of 2.4'}), 200);
@@ -158,7 +175,7 @@ void main() {
             await coreGate?.future;
             if (coreDown) return http.Response('{"error":"down"}', 503);
           }
-          if (p == '/api/apps/v1/needs-me') return http.Response(jsonEncode({'requests': extraAttention.isNotEmpty ? [_request] : []}), 200);
+          if (p == '/api/apps/v1/needs-me') return http.Response(jsonEncode({'requests': extraAttention.any((a) => a['id'] == 'queue:open-1') ? [_request] : []}), 200);
           final copy = http.Request(req.method, req.url)
             ..headers.addAll(req.headers)
             ..bodyBytes = req.bodyBytes;
@@ -212,6 +229,45 @@ void main() {
     await mount(tester, rows: [_row('open-1', state: 'pending', tags: ['runner-permission'], at: '2026-12-13T19:30:00.000Z')]);
     expect(find.byType(CoreAskCard), findsOneWidget);
     expect(find.byType(PersonReplyBox), findsNothing);
+  });
+
+  testWidgets("a plain ask (the Core app has no content for it): its whole text and evidence from the queue row, never the daemon's code; after a reply the closed row says what was replied", (tester) async {
+    Map<String, Object?> row(String state) => {
+          'qitemId': 'plain-1',
+          'state': state,
+          'sourceSession': lead,
+          'destinationSession': 'person@external',
+          'humanIntent': null,
+          'summary': 'TEST, ignore: QA reply-everywhere',
+          'body': 'line 1 of the ask',
+          'tags': ['test'],
+          'tsCreated': '2026-12-14T09:00:00.000Z',
+          'tsUpdated': '2026-12-14T09:00:00.000Z',
+          'humanQuestions': null,
+          'humanAnswers': null,
+        };
+    await mount(tester, open: false, rows: [row('pending')], more: [
+      {'id': 'queue:plain-1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'approve'}, 'asker': lead, 'summary': 'TEST, ignore: QA reply-everywhere', 'at': '2026-12-14T09:00:00.000Z', 'revision': 'r1'},
+    ]);
+    expect(find.textContaining('unsupported_request_kind'), findsNothing);
+    expect(find.byType(CoreAskCard), findsNothing);
+    expect(find.textContaining('line 50 of the ask', findRichText: true), findsOneWidget, reason: 'the whole body');
+    expect(find.text('Evidence: /tmp/qa-evidence.md'), findsOneWidget);
+    expect(find.text('lead asks'), findsOneWidget);
+    expect(find.byType(PersonReplyBox), findsOneWidget);
+    // The reply: the daemon closes the row and records the words as an answer row, nothing on the row itself.
+    await tester.enterText(find.byType(TextField), 'Ship it, thanks');
+    await tester.pump();
+    sent[0] = row('done');
+    plainReplied = true;
+    await tester.tap(find.text('Send'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(PersonReplyBox), findsNothing);
+    expect(find.textContaining('No answer recorded'), findsNothing);
+    expect(find.textContaining('Replied · '), findsWidgets);
+    expect(find.textContaining('Ship it, thanks'), findsWidgets);
   });
 
   testWidgets('open asks first as the Needs you card, then the closed ones folded; FYIs and work between seats left out',

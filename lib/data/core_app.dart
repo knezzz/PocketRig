@@ -75,7 +75,7 @@ Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host, {Itera
     try {
       final api = OpenRigClient.create(host);
       final rows = await api.appNeedsMe(app.token!, app.actor!);
-      final asks = [for (final r in rows) if (CoreAsk.fromJson(r) case final a?) a];
+      final asks = [for (final r in rows) if (CoreAsk.fromJson(r) case final a? when !a.noContent) a];
       final missing = requests.where((id) => !asks.any((a) => a.requestId == id)).toList();
       // Together, a few at a time: one after another, 25 slow reads held up every ask on the host.
       const atOnce = 6;
@@ -85,6 +85,8 @@ Future<(CoreApp, List<CoreAsk>)> loadCoreAsks(HostStore store, Host host, {Itera
           for (final id in missing.skip(i).take(atOnce))
             api.appCall('GET', '/api/apps/v1/requests/${Uri.encodeComponent(id)}', app.token!, query: {'actor': app.actor!}).then((r) {
               final a = r.status == 200 && r.json is Map ? CoreAsk.fromJson((r.json as Map).cast<String, Object?>()) : null;
+              // A plain ask (no questions) comes back with a code and no content: it is not unread, the feed's item draws it.
+              if (a != null && a.noContent) return null;
               if (a == null) unread[id] = _why(r.json, 'it answered ${r.status}');
               return a;
             }, onError: (Object e) {

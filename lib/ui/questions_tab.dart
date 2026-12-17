@@ -16,7 +16,7 @@ import 'agent_panels.dart' show hasQuestions;
 import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
-import 'inbox/person_reply.dart' show personReplyBoxOn;
+import 'inbox/person_reply.dart' show personReplyBoxOn, repliedNow;
 import 'kit.dart' show SectionLabel, navMouse;
 import 'status_shape.dart';
 import 'theme.dart';
@@ -94,6 +94,10 @@ class SeatAsks extends ChangeNotifier {
   List<AgentAsk> closed = const [];
   int closedTotal = 0;
 
+  /// The reply in words the daemon recorded on a closed ask with no answers on it (it records one as a row of its own): the newest
+  /// ten are read, so the folded line says what was replied, not 'no answer recorded'.
+  final replies = <String, AskAnswer>{};
+
   /// Why the last read failed, and when one last worked.
   String? error;
   DateTime? lastRead;
@@ -124,6 +128,12 @@ class SeatAsks extends ChangeNotifier {
       closedTotal = sent.where((r) => !const {'pending', 'in-progress', 'blocked'}.contains(r['state'])).length;
       closed = [for (final a in asks) if (a.status != AskState.open) a];
       open = [for (final a in asks) if (a.status == AskState.open) a];
+      await Future.wait([
+        for (final a in closed.where((a) => a.answers.isEmpty && a.decided == null && !replies.containsKey(a.id)).take(10))
+          api.queueDetail(a.id).then((d) {
+            if (answersOf(d).firstOrNull case final r?) replies[a.id] = r;
+          }, onError: (Object _) {}),
+      ]);
       error = null;
       lastRead = DateTime.now();
     } catch (e) {
@@ -321,7 +331,10 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
           for (final i in open)
             if (!_answered.contains(i.requestId) && _coreDone.contains(i.requestId))
               if (read.where((c) => c.requestId == i.requestId).firstOrNull ?? CoreAsk.fromAttention(i) case final ask?)
-                ('open|${i.requestId}', _card(context, i, ask, app, me)),
+                ('open|${i.requestId}', _card(context, i, ask, app, me))
+              else
+                // A plain ask (no questions; the Core app has no content for it): its whole text from the queue row, then the reply box.
+                ('open|${i.requestId}', _plainCard(i, who)),
         ]),
       ],
       if (updates.isNotEmpty) ...[
@@ -367,6 +380,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
                 ask: ask,
                 me: me,
                 answer: _details[ask.id]?.firstOrNull,
+                replied: _repliedOf(ask, me),
                 detailDone: _details.containsKey(ask.id),
                 unfolded: _unfolded == ask.id,
                 onTap: () => _unfold(ask),
@@ -380,6 +394,13 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
               child: TextButton(onPressed: a.loading ? null : a.older, child: Text(a.loading ? 'Loading…' : 'Show older'))),
       ],
     ];
+  }
+
+  /// The words replied on [a]: this app's own reply at once (the shared replied state), else the answer row the daemon recorded.
+  AskAnswer? _repliedOf(AgentAsk a, String? me) {
+    final now = repliedNow.value[a.id];
+    if (now?.text case final t?) return (by: me ?? '', at: now!.at, text: t);
+    return _asks.replies[a.id] ?? _details[a.id]?.firstOrNull;
   }
 
   Widget _card(BuildContext context, AttentionItem i, CoreAsk ask, CoreApp? app, String? me) => Padding(
@@ -411,6 +432,16 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         ]),
       );
 
+  Widget _plainCard(AttentionItem i, String who) => KeyedSubtree(
+        key: i.requestId == widget.focus ? _focusKey : ValueKey('plain|${widget.host.id}|${i.id}'),
+        child: _UpdateCard(
+            feed: widget.feed!,
+            item: i,
+            heading: '$who asks',
+            box: !permissionAsk(widget.host, widget.seat, i.requestId!),
+            onSent: () => _repliedHere(i)),
+      );
+
   void _repliedHere(AttentionItem i) {
     if (!mounted) return;
     setState(() => _answered.add(i.requestId!));
@@ -432,23 +463,32 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 
 /// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
 class _UpdateCard extends StatefulWidget {
-  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent});
+  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true});
   final HostFeed feed;
   final AttentionItem item;
   final VoidCallback onSent;
+
+  /// A line above the text ("lead asks"), and whether the reply box shows (not on a runner's permission ask).
+  final String? heading;
+  final bool box;
 
   @override
   State<_UpdateCard> createState() => _UpdateCardState();
 }
 
 class _UpdateCardState extends State<_UpdateCard> {
-  String? _body;
+  String? _body, _evidence;
 
   @override
   void initState() {
     super.initState();
     widget.feed.api.queueDetail(widget.item.queueId!).then((d) {
-      if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) setState(() => _body = '${d['body']}');
+      if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) {
+        setState(() {
+          _body = '${d['body']}';
+          _evidence = d['evidenceRef'] is String && (d['evidenceRef'] as String).isNotEmpty ? d['evidenceRef'] as String : null;
+        });
+      }
     }, onError: (_) {}); // failed: the summary stands
   }
 
@@ -463,10 +503,12 @@ class _UpdateCardState extends State<_UpdateCard> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))),
             if (_body != null && widget.item.summary.isNotEmpty && widget.item.summary != _body)
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(widget.item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
             SelectableText(text, style: TextStyle(fontSize: kText, height: 1.45, color: k.ink)),
-            if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+            if (_evidence case final e?) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText('Evidence: $e', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
           ]),
         ),
       ),
@@ -482,6 +524,7 @@ class _PastAsk extends StatelessWidget {
       required this.ask,
       required this.me,
       required this.answer,
+      this.replied,
       required this.detailDone,
       required this.unfolded,
       required this.onTap});
@@ -491,6 +534,9 @@ class _PastAsk extends StatelessWidget {
   final bool detailDone;
   final String? me;
   final AskAnswer? answer;
+
+  /// What was replied in words on a row with no questions: from this app's own reply, or the answer row the daemon recorded.
+  final AskAnswer? replied;
   final bool unfolded;
   final VoidCallback onTap;
 
@@ -498,7 +544,7 @@ class _PastAsk extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final answered = ask.status == AskState.answered;
-    final line2 = ask.line2(me: me); // never the detail: folding again before it lands must not change this line
+    final line2 = ask.line2(me: me, replied: replied); // never the detail: folding again before it lands must not change this line
     final age = ask.askedAt == null ? '' : ago(ask.askedAt);
     final state = switch (ask.status) { AskState.answered => 'answered', AskState.withdrawn => 'withdrawn', _ => 'closed' };
     final muted = TextStyle(fontSize: kText, color: k.muted);
@@ -553,7 +599,7 @@ class _PastAsk extends StatelessWidget {
       ],
       if (detailDone) ...[
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(ask.whenLine(answer: answer, me: me), style: TextStyle(fontSize: kSmall, color: k.muted))),
-        if (ask.questions.isEmpty) Text(ask.line2(by: answer?.by, me: me), style: muted),
+        if (ask.questions.isEmpty) Text(ask.line2(by: answer?.by, me: me, replied: replied), style: muted),
       ],
     ];
   }

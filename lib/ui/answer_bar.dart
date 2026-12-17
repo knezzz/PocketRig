@@ -99,6 +99,8 @@ class AnswerBar extends StatelessWidget {
       final under = [
         if (!wide && scoped) Text('Always allows “$alwaysScope”', style: TextStyle(fontSize: kSmall, color: k.muted)),
         if (tell != null && !onRow) tell,
+        // The three whole words leave no room for the ⋯ on a phone: it sits with the links.
+        if (tight && menu != null) menu,
         if (!wide && open != null) open,
       ];
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -121,7 +123,6 @@ class AnswerBar extends StatelessWidget {
             const SizedBox(width: 8),
             if (onAlways != null) ...[outlined('Always', onAlways, inset: 10), const SizedBox(width: 8)],
             allow(10),
-            if (menu != null) ...[const SizedBox(width: 8), menu],
           ])
         else
           Row(children: [

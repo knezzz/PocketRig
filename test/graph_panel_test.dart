@@ -134,7 +134,7 @@ void main() {
     final wall = [for (var y = 0.0; y < 800; y += 100) ...[Rect.fromLTWH(60, y, 200, 90), Rect.fromLTWH(800, y, 300, 90)]];
     p = placeGraphPanel(here: here, others: wall, box: box, height: 400);
     expect(p.docked, isTrue);
-    expect(p.at, Offset(1280 - graphPanelWidth - 8, 8));
+    expect(p.at, const Offset(1280 - graphPanelWidth - 8, 8));
   });
 
   testWidgets('with a seat open at 1280, the seats beside it are not covered: a click on one hits the seat', (tester) async {

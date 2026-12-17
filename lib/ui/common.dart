@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -345,9 +344,14 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
         child: SafeArea(
           bottom: false,
           child: Padding(
-            // At most 480 wide, in the middle of a wide window: Undo stays beside its text.
-            padding: EdgeInsets.fromLTRB(math.max(12, (MediaQuery.sizeOf(context).width - 480) / 2), 8, math.max(12, (MediaQuery.sizeOf(context).width - 480) / 2), 0),
-            child: Semantics(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            // At most 480 wide, in the middle of a wide window (the layout's width, not the window's): Undo stays beside its text.
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Semantics(
               liveRegion: true,
               child: Dismissible(
                 key: const ValueKey('toast'),
@@ -372,6 +376,8 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 ),
                 ),
               ),
+            ),
+            ),
             ),
           ),
         ),

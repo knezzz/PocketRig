@@ -133,6 +133,13 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
   final at = overlay.context.findRenderObject();
   final here = at is RenderBox && at.attached ? at.globalToLocal(anchor.topLeft) & anchor.size : anchor;
   final others = _seatRects(context, at is RenderBox ? at : null, here);
+  // The graph area (what the page scrolls in, else the page): docked, the panel fills its height and never the header or the tabs.
+  final areaBox = (Scrollable.maybeOf(context)?.context.findRenderObject() ?? context.findRenderObject());
+  var area = Rect.largest;
+  if (areaBox is RenderBox && areaBox.attached && areaBox.hasSize) {
+    final g = areaBox.localToGlobal(Offset.zero) & areaBox.size;
+    area = at is RenderBox && at.attached ? at.globalToLocal(g.topLeft) & g.size : g;
+  }
   // The overlay sits above the page's inherited widgets: bring the theme and the app's scope along.
   final themes = InheritedTheme.capture(from: context, to: overlay.context);
   final store = AppScope.read(context);
@@ -159,8 +166,9 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
           if (identical(_entries[overlay], entry)) graphPanelDock.value = dockRoom;
         });
       }
-      final fullHeight = box.maxHeight - 2 * edge;
-      final left = placed.at.dx, top = placed.at.dy;
+      final dockTop = math.max(edge, area.top.isFinite && area.top > -1e6 ? area.top : edge);
+      final fullHeight = math.max(120.0, math.min(area.height.isFinite && area.height < 1e6 ? area.height : box.maxHeight, box.maxHeight - dockTop) - edge);
+      final left = placed.at.dx, top = docked ? dockTop : placed.at.dy;
       final right = left > here.center.dx;
       final tip = (here.center.dy - top).clamp(24.0, height - 24).toDouble();
       return Stack(children: [

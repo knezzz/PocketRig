@@ -6,6 +6,7 @@ import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../rig_screen.dart' show RigScreen;
 import '../tiles_screen.dart' show TilesScreen, enlargeRequest;
+import 'work_queue_screen.dart' show isOpenQueueState;
 
 /// The two views of a rig on the Mac.
 enum RigMode { tiles, rig }
@@ -49,7 +50,8 @@ class RigHostState extends State<RigHost> {
 
   RigMode get mode => _mode;
 
-  /// The open tasks the page last read, for the Work tab's count in the Tiles view's row (the page reports it; 0 until it has).
+  /// The open tasks, for the Work tab's count in the Tiles view's row: read here when the host opens (the page's own read, the same
+  /// route), then kept by the page while it shows, so the row reads the same in Tiles and Details from the first frame.
   final workOpen = ValueNotifier<int>(0);
 
   /// Rig details: the page when the tiles are up, the tiles when the page is.
@@ -88,6 +90,17 @@ class RigHostState extends State<RigHost> {
     super.initState();
     (_live[widget.rig.id] ??= []).add(this);
     enlargeRequest.addListener(_onEnlarge);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _readWork());
+  }
+
+  Future<void> _readWork() async {
+    if (!mounted) return;
+    final api = AppScope.clientOf(context);
+    if (api == null) return;
+    try {
+      final rows = await api.queue(rigName: widget.rig.name);
+      if (mounted) workOpen.value = rows.where((q) => isOpenQueueState(q.state)).length;
+    } catch (_) {} // the count stays 0 until the page reads it
   }
 
   @override

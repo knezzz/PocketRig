@@ -83,16 +83,20 @@ void main() {
 
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
+    // The count is in the row from the start, so the tabs after Work are where they are on Details.
+    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).labels, contains('Work 4'));
+    final inTiles = {for (final t in ['Agents', 'Graph', 'Work 4', 'Code', 'Progress']) t: tester.getTopLeft(find.descendant(of: find.byType(TabStrip<String>), matching: find.text(t))).dx};
     expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, '', reason: 'no tab is selected in Tiles');
     expect([for (final l in tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).labels) l].take(2), ['Agents', 'Graph']);
     await tester.tap(find.descendant(of: find.byType(TabStrip<String>), matching: find.text('Code')));
     await settle();
     expect(find.byType(RigScreen), findsOneWidget, reason: 'a tab opens Details');
     expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, 'code', reason: 'on that tab');
+    final onDetails = {for (final t in ['Agents', 'Graph', 'Work 4', 'Code', 'Progress']) t: tester.getTopLeft(find.descendant(of: find.byType(TabStrip<String>), matching: find.text(t))).dx};
+    expect(onDetails, inTiles, reason: 'every tab is at the same x in Details and in Tiles');
     await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
-    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).labels, contains('Work 4'), reason: 'the count the page read, so the row reads the same');
     await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
     await settle();
     expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, 'agents', reason: 'Details from the button starts on Agents');

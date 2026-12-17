@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'agent_view_switch.dart';
+import 'rig/rig_host.dart' show RigMode;
 
 /// Which screen an agent with a tmux session opens on, from Settings › App: its terminal (the default) or its chat.
 /// Kept in a small file next to the app's other data. A subagent log, a just-started session and one without a
@@ -38,5 +39,29 @@ Future<void> setOpenAgentsOn(AgentView v) async {
     await (await openAgentsOnFile())?.writeAsString(v.name);
   } catch (_) {}
 }
+
+/// What a click on a running rig in the Mac sidebar opens, from Settings › App: its tiles (the default) or its details.
+final sidebarRigOpens = ValueNotifier<RigMode>(RigMode.tiles);
+
+const _rigFile = 'sidebar-rig-opens';
+
+Future<void> loadSidebarRigOpens() async {
+  try {
+    final f = await openAgentsOnFile(); // same folder; tests point it at a temp file
+    final g = f == null ? null : File('${f.parent.path}/$_rigFile');
+    if (g == null || !await g.exists()) return;
+    sidebarRigOpens.value = (await g.readAsString()).trim() == 'rig' ? RigMode.rig : RigMode.tiles;
+  } catch (_) {}
+}
+
+Future<void> setSidebarRigOpens(RigMode m) async {
+  sidebarRigOpens.value = m;
+  try {
+    final f = await openAgentsOnFile();
+    if (f != null) await File('${f.parent.path}/$_rigFile').writeAsString(m.name);
+  } catch (_) {}
+}
+
+String sidebarRigOpensLabel(RigMode m) => m == RigMode.rig ? 'Details' : 'Tiles';
 
 String openAgentsOnLabel(AgentView v) => v == AgentView.chat ? 'Chat' : 'Terminal';

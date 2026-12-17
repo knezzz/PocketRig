@@ -23,6 +23,8 @@ import 'common.dart' show useHost;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
+import 'open_agents_on.dart' show sidebarRigOpens;
+import 'rig/rig_host.dart' show RigMode;
 import '../data/projects.dart' show groupByWorktree;
 import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
@@ -289,9 +291,10 @@ class _AppShellState extends State<AppShell> {
       _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : 'seat:${r.rig.id}/$enlarge');
       return;
     }
-    // The sidebar's click is the tiles of a running rig (the page of a stopped one); Rig details is one click away on its bar.
+    // The sidebar's click is the tiles of a running rig, or its details as Settings says (the page of a stopped one); the other is one click
+    // away on its bar.
     if (enlarge != null && r.rig.status != 'stopped' && tilesEnlarge(r.rig.id, enlarge)) return;
-    final home = rigHome(r, projectName, enlarge: enlarge, tiles: true, key: ValueKey('${host.id}:${r.rig.id}'));
+    final home = rigHome(r, projectName, enlarge: enlarge, tiles: sidebarRigOpens.value == RigMode.tiles, key: ValueKey('${host.id}:${r.rig.id}'));
     _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : null);
   }
 

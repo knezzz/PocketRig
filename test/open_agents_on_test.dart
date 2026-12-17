@@ -8,6 +8,7 @@ import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/open_agents_on.dart';
+import 'package:pocket_rig/ui/rig/rig_host.dart' show RigMode;
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -115,5 +116,23 @@ void main() {
     f.writeAsStringSync('garbage');
     await loadOpenAgentsOn();
     expect(openAgentsOn.value, AgentView.terminal);
+  });
+
+  test('the sidebar team click is kept in a file next to it and read back; anything else reads as Tiles', () async {
+    final dir = Directory.systemTemp.createTempSync('rig-opens');
+    addTearDown(() {
+      openAgentsOnFile = () async => null;
+      sidebarRigOpens.value = RigMode.tiles;
+      dir.deleteSync(recursive: true);
+    });
+    openAgentsOnFile = () async => File('${dir.path}/open-agents-on');
+    await setSidebarRigOpens(RigMode.rig);
+    expect(File('${dir.path}/sidebar-rig-opens').readAsStringSync(), 'rig');
+    sidebarRigOpens.value = RigMode.tiles;
+    await loadSidebarRigOpens();
+    expect(sidebarRigOpens.value, RigMode.rig, reason: 'read back after a restart');
+    File('${dir.path}/sidebar-rig-opens').writeAsStringSync('garbage');
+    await loadSidebarRigOpens();
+    expect(sidebarRigOpens.value, RigMode.tiles);
   });
 }

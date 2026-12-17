@@ -10,7 +10,9 @@ import 'debug_overlay_setting.dart';
 import 'first_run.dart';
 import 'option_sheet.dart';
 import 'kit.dart';
+import '../data/host_store.dart' show isDesktop;
 import 'open_agents_on.dart';
+import 'rig/rig_host.dart' show RigMode;
 import 'theme.dart';
 import 'account_lines.dart';
 import '../data/chat_cache.dart';
@@ -171,6 +173,12 @@ class _AppSection extends StatelessWidget {
     if (picked != null) await setOpenAgentsOn(picked);
   }
 
+  Future<void> _pickRigOpens(BuildContext context) async {
+    final picked = await _pick(context, 'Clicking a team in the sidebar opens', sidebarRigOpens.value,
+        [for (final m in const [RigMode.tiles, RigMode.rig]) (m, sidebarRigOpensLabel(m))]);
+    if (picked != null) await setSidebarRigOpens(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -190,6 +198,12 @@ class _AppSection extends StatelessWidget {
         builder: (context, v, _) =>
             _SettingRow(label: 'Open agents on', value: openAgentsOnLabel(v), onTap: () => _pickOpenOn(context)),
       ),
+      if (isDesktop)
+        ValueListenableBuilder(
+          valueListenable: sidebarRigOpens,
+          builder: (context, m, _) =>
+              _SettingRow(label: 'Clicking a team in the sidebar opens', value: sidebarRigOpensLabel(m), onTap: () => _pickRigOpens(context)),
+        ),
       ValueListenableBuilder(
         valueListenable: debugOverlay,
         builder: (context, on, _) => _SettingRow(

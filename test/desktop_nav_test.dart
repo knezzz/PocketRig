@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/rig/rig_header.dart' show RigViewSwitch;
+import 'package:pocket_rig/ui/open_agents_on.dart' show sidebarRigOpens;
 import 'package:pocket_rig/ui/rig/rig_host.dart' show RigMode;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -198,6 +199,27 @@ void main() {
     final teams = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('team-tile:'));
     expect(tester.getTopLeft(teams.at(0)).dy, tester.getTopLeft(teams.at(1)).dy);
     expect(tester.getSize(teams.at(0)), tester.getSize(teams.at(1)));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('desktop: with Settings on Details, a team in the sidebar opens its details page (Tiles is on its bar)', (tester) async {
+    final store = await installFakes();
+    addTearDown(() => sidebarRigOpens.value = RigMode.tiles);
+    sidebarRigOpens.value = RigMode.rig;
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('conveyor')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<RigViewSwitch>(find.byType(RigViewSwitch)).view, RigMode.rig);
+    expect(find.byType(RigScreen), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TilesScreen), findsOneWidget, reason: 'the switch works either way');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

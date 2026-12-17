@@ -5,6 +5,7 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
 import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/open_agents_on.dart';
+import 'package:pocket_rig/ui/rig/rig_host.dart' show RigMode;
 import 'package:pocket_rig/ui/debug_overlay_setting.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -124,6 +125,33 @@ void main() {
     await tester.tap(find.text('Retry'));
     await _settle(tester);
     expect(find.text('offline · last seen 3h ago'), findsOneWidget);
+  });
+
+  testWidgets('Settings on a Mac: Clicking a team in the sidebar opens Tiles (the default) or Details, kept; no such row on a phone', (tester) async {
+    final store = await installFakes();
+    addTearDown(() {
+      isDesktop = false;
+      sidebarRigOpens.value = RigMode.tiles;
+    });
+    await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
+    await _settle(tester);
+    expect(find.text('Clicking a team in the sidebar opens'), findsNothing);
+    isDesktop = true;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
+    await _settle(tester);
+    await tester.scrollUntilVisible(find.text('Clicking a team in the sidebar opens'), 200, scrollable: _page);
+    await tester.drag(_page, const Offset(0, -300));
+    await tester.pump();
+    expect(find.text('Tiles'), findsOneWidget, reason: 'the default');
+    await tester.tap(find.text('Clicking a team in the sidebar opens'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(sidebarRigOpens.value, RigMode.rig);
+    expect(find.text('Details'), findsOneWidget, reason: 'the row shows the choice');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('first run: four steps, each saying what it still needs, then the editor with what was filled in',

@@ -273,7 +273,7 @@ class PageHeader extends StatelessWidget {
                     ),
                   ),
                 // The main agent, on the Mac while the sidebar is hidden (its entry is not on screen), right after the menu button.
-                if (menu != null && isDesktop) const MainAgentChip(),
+                if (menu != null && isDesktop) ...[const MainAgentChip(), const SizedBox(width: 10)],
                 if (canPop)
                   IconButton(
                     tooltip: 'Back',

@@ -6,6 +6,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/kit.dart' show PageHeader;
+import 'package:pocket_rig/ui/common.dart' show toast;
 import 'package:pocket_rig/ui/main_agent.dart';
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
 
@@ -136,6 +137,23 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('a toast with Undo is at most 480 wide in a wide window, Undo beside its text', (tester) async {
+    final store = await installFakes();
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    })), width: 1200)));
+    toast(ctx, 'lead is now the main agent', action: 'Undo', onAction: () {});
+    await tester.pump(const Duration(milliseconds: 500));
+    final box = tester.getRect(find.ancestor(of: find.text('Undo'), matching: find.byType(Material)).first);
+    expect(box.width, lessThanOrEqualTo(480));
+    await tester.pump(const Duration(seconds: 8));
+  });
 
   testWidgets('a greyed entry says why when tapped', (tester) async {
     final store = await installFakes();

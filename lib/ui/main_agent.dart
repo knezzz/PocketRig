@@ -231,7 +231,13 @@ class MainAgentCard extends StatelessWidget {
                           ]),
                           Padding(
                             padding: const EdgeInsets.only(left: 44, top: 2),
-                            child: Text(v.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
+                            child: v.kind == MainKind.shown && v.host != null
+                                // The team name gives way; the computer stays whole.
+                                ? Row(children: [
+                                    Flexible(child: Text(v.ref.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
+                                    Text(' · ${v.host!.name}', maxLines: 1, style: TextStyle(fontSize: kSmall, color: k.muted)),
+                                  ])
+                                : Text(v.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
                           ),
                         ]),
                 )),

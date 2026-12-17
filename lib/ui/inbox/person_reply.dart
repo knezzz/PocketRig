@@ -5,7 +5,7 @@ import '../../data/person_reply.dart';
 import '../../models.dart';
 import '../../data/fleet.dart' show fleet;
 import '../../main.dart' show AppScope;
-import '../common.dart' show ToastKind, toastOn;
+import '../common.dart' show ToastKind, debugAgoClock, toastOn;
 import '../kit.dart' show navMouse;
 import '../rig/work_queue_screen.dart' show isOpenQueueState;
 import '../theme.dart';
@@ -65,11 +65,16 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     try {
       await act();
       if (!mounted) return;
-      if (sent != null) toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm(DateTime.now())} · $sent', kind: ToastKind.done);
       setState(() {
         _busy = false;
-        if (sent != null) _sent = (text: sent, at: DateTime.now());
+        if (sent != null) _sent = (text: sent, at: (debugAgoClock ?? DateTime.now()));
       });
+      // Outside the send's own try: a toast that cannot show must never turn a sent reply into 'Not confirmed'.
+      if (sent != null) {
+        try {
+          toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm((debugAgoClock ?? DateTime.now()))} · $sent', kind: ToastKind.done);
+        } catch (_) {}
+      }
       widget.onSent?.call();
     } catch (e) {
       if (!mounted) return;
@@ -121,6 +126,12 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
                 child: Text(_busy ? 'Sending…' : _unknown ? 'Try again' : 'Send')),
           ),
         ]),
+      // The daemon offers Approve on this ask: the words go to the agent, which decides; they never approve by themselves.
+      if (widget.item.answerVerb == 'approve')
+        Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Your words go to ${widget.item.asker?.split('@').first ?? 'the agent'}, which decides what to do. They are not an approval.',
+                style: TextStyle(fontSize: kSmall, color: k.muted))),
       if (widget.dismiss != null)
         Padding(
             padding: const EdgeInsets.only(top: 8),

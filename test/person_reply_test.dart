@@ -26,6 +26,13 @@ OpenRigClient _client(List<http.Request> sent, {bool fail = false}) => OpenRigCl
     }));
 
 void main() {
+  testWidgets('an ask the daemon offers approve on says the words are not an approval', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: PersonReplyBox(item: _item('action', verb: 'approve'), send: (t, i, r) async {}))));
+    expect(find.text('Your words go to lead, which decides what to do. They are not an approval.'), findsOneWidget);
+  });
+
   test('kinds: asks answer, parked rows resolve, updates reply to the sender, permission asks have no box', () {
     expect(replyKind(_item('action', verb: 'answer')), 'answer');
     expect(replyKind(_item('action', verb: 'resolve')), 'resolve');

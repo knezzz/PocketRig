@@ -52,6 +52,12 @@ import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
 import 'package:pocket_rig/ui/main_agent.dart';
+import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
+import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
+import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
+import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
+import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
+import 'package:pocket_rig/ui/theme.dart' show compactAction;
 
 import 'fixtures.dart';
 
@@ -208,6 +214,34 @@ void main() {
     panelShows.value = null;
     _store = await installFakes();
     pinAgoClock();
+  });
+
+  // The reply box in its states (the real PersonReplyBox in the Needs you card's frame and the Work card's detail), taken by typing into
+  // each box and pressing Send, the send of each ending as its title says.
+  group('reply', () {
+    for (final (name, w) in [('mac', 640.0), ('390', 390.0), ('320', 320.0)]) {
+      _board('11_reply_$name', '11 · Reply box states ($name)', () => const _ReplyStates(), width: w, height: 2200, after: (tester) async {
+        // Each box, in the light scenario then the dark one: type, then (all but the first) press Send.
+        const words = {'typed': 'Yes, ship it today.', 'sent': 'Go ahead, but tell me when it is out.', 'locked': 'Thanks, noted.', 'refused': 'Ok, will do.', 'upd': 'Thanks, noted.', 'work': 'Yes.'};
+        Finder inBox(String key, Finder what) => find.descendant(of: find.byKey(ValueKey(key)), matching: what);
+        for (final e in words.entries) {
+          for (var i = 0; i < 2; i++) {
+            await tester.enterText(inBox(e.key, find.byType(TextField)).at(i), e.value);
+          }
+        }
+        await tester.pump();
+        for (final key in ['sent', 'locked', 'refused']) {
+          for (final i in [1, 0]) {
+            // The dark one first: a sent box has no Send left, so the light one stays at 0.
+            await tester.tap(inBox(key, find.text('Send')).at(i), warnIfMissed: false);
+            await tester.pump();
+            await tester.pump();
+          }
+        }
+        FocusManager.instance.primaryFocus?.unfocus(); // no caret to blink between runs
+        await tester.pump();
+      });
+    }
   });
 
   group('board', () {
@@ -896,4 +930,39 @@ class _StatusMarks extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The reply box's states in one column: typed (Send ready), sent, not confirmed (locked), refused, an update with Reply and Dismiss, and the
+/// Work card's detail with the box and with "Reply from Needs you".
+class _ReplyStates extends StatelessWidget {
+  const _ReplyStates();
+
+  AttentionItem _item(String id, {String kind = 'action'}) => AttentionItem(
+      id: kind == 'update' ? 'queue-update:$id' : 'queue:$id', kind: kind, summary: 's', asker: 'lead@conveyor', answerVerb: kind == 'update' ? null : 'approve', revision: 'r1', recipient: 'me@external');
+
+  Widget _box(String id, Future<void> Function(String, String, String?) send, {String kind = 'action'}) =>
+      PersonReplyBox(key: ValueKey(id), item: _item(id, kind: kind), send: send, dismiss: kind == 'update' ? () async {} : null);
+
+  @override
+  Widget build(BuildContext context) {
+    final q = QueueItem(id: 'w1', summary: 'Ship 2.4 today or wait for the fix?', state: 'pending', sourceSession: 'lead@conveyor', destinationSession: 'me@external', body: 'Ship 2.4 today or wait for the fix?');
+    Widget card(String title, Widget box, {String text = 'Ship 2.4 today or wait for the fix?'}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: RequestCard(title: title, age: '12m', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(text), const SizedBox(height: 10), box])));
+    return ScaffoldMessenger(child: Scaffold(
+      body: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        card('lead asked you something', _box('typed', (t, i, r) async => throw OpenRigException('unused'))),
+        card('lead asked you something', _box('sent', (t, i, r) async {})),
+        card('lead asked you something', _box('locked', (t, i, r) async => throw OpenRigException('The daemon did not answer in time.', maybeSent: true))),
+        card('lead asked you something', _box('refused', (t, i, r) async => throw OpenRigException('qitem is done, not waiting on an answer (it may already be answered).', status: 409))),
+        card('lead sent you an update', _box('upd', (t, i, r) async {}, kind: 'update'), text: 'Build 412 passed on every runner.'),
+        SizedBox(height: 320, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: _box('work', (t, i, r) async {})),
+          Wrap(spacing: 8, children: [OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Reassign…')), OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Mark done…'))]),
+        ])))),
+        const SizedBox(height: 12),
+        SizedBox(height: 200, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Text('Reply from Needs you', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor))))),
+      ])),
+    ));
+  }
 }

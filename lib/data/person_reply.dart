@@ -3,11 +3,11 @@ import '../models.dart';
 
 /// What the person can say back to an open row addressed to them, from its kind: `answer` (an ask), `resolve` (a row parked on them)
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
-/// (a runner's permission request is approved or denied, not replied to), so there is no reply box.
+/// (an approve verb here is a plain ask with no questions: the daemon's answer verb takes the person's words on it too), so there is no reply box.
 String? replyKind(AttentionItem i) {
   if (i.queueId == null) return null;
   if (i.kind == 'update') return i.asker == null ? null : 'update';
-  return switch (i.answerVerb) { 'answer' => 'answer', 'resolve' => 'resolve', _ => null };
+  return switch (i.answerVerb) { 'answer' || 'approve' => 'answer', 'resolve' => 'resolve', _ => null };
 }
 
 /// Writes [text] as the person's reply to [i], through the daemon's HTTP API and never into a terminal. Throws [OpenRigException] when

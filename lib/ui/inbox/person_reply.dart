@@ -145,7 +145,8 @@ Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSe
   final api = AppScope.clientOf(context);
   if (host == null || api == null || !isOpenQueueState(q.state) || !OpenRigClient.isPerson(q.destinationSession)) return null;
   final item = fleet.feedFor(host).attention.where((i) => i.queueId == q.id).firstOrNull;
-  if (item == null || replyKind(item) == null || item.revision == null && item.kind != 'update') {
+  // A runner's permission ask is approved or denied, never replied to (its tag is on the queue row, not on the attention item).
+  if (item == null || q.tags.contains('runner-permission') || replyKind(item) == null || item.revision == null && item.kind != 'update') {
     return Text('Reply from Needs you', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
   }
   return PersonReplyBox(

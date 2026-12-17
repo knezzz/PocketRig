@@ -30,7 +30,8 @@ void main() {
     expect(replyKind(_item('action', verb: 'answer')), 'answer');
     expect(replyKind(_item('action', verb: 'resolve')), 'resolve');
     expect(replyKind(_item('update')), 'update');
-    expect(replyKind(_item('action', verb: 'approve')), isNull);
+    expect(replyKind(_item('action', verb: 'approve')), 'answer', reason: 'a plain ask with no questions: proved live, the daemon\'s answer verb takes words on it');
+    expect(replyKind(_item('action')), isNull);
   });
 
   test('an ask is answered through mission-control with the revision, as the person', () async {
@@ -147,10 +148,11 @@ void main() {
     expect(ids[1], ids[0]);
   });
 
-  testWidgets('the Work card box: the feed\'s own item gives the box, none or a permission ask gives the line', (tester) async {
+  testWidgets('the Work card box: the feed\'s own item gives the box, none or a runner permission row gives the line', (tester) async {
     final store = await installFakes();
     final feed = fleet.feedFor(homelab);
-    QueueItem q(String id) => QueueItem(id: id, summary: 's', state: 'pending', sourceSession: 'lead@rig', destinationSession: 'me@external');
+    QueueItem q(String id, {List<String> tags = const []}) =>
+        QueueItem(id: id, summary: 's', state: 'pending', sourceSession: 'lead@rig', destinationSession: 'me@external', tags: tags);
     feed.attention = [
       AttentionItem(id: 'queue:ask', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
       AttentionItem(id: 'queue:perm', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'approve', revision: 'r1'),
@@ -164,7 +166,7 @@ void main() {
           return const SizedBox();
         }))));
     expect(box(ctx, 'ask'), isA<PersonReplyBox>());
-    expect((box(ctx, 'perm') as Text).data, 'Reply from Needs you');
+    expect((personReplyBoxFor(ctx, q('perm', tags: const ['runner-permission'])) as Text).data, 'Reply from Needs you');
     expect((box(ctx, 'unlisted') as Text).data, 'Reply from Needs you');
     expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'done', destinationSession: 'me@external')), isNull, reason: 'closed');
     expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'pending', destinationSession: 'lead@rig')), isNull, reason: 'not to the person');

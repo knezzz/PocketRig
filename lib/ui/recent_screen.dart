@@ -525,7 +525,7 @@ class _TaskChange extends StatelessWidget {
       ]),
     );
     return Stack(children: [
-      Material(color: you ? k.waitFill : Colors.transparent, child: row),
+      Material(color: colors.fill ?? Colors.transparent, child: row),
       if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
     ]);
   }

@@ -156,14 +156,15 @@ Widget? boardMark(BuildContext context, QueueItem q, bool you) {
   return null;
 }
 
-/// A card's 3 px left edge and the colour of its state words: amber for you, green in progress, red blocked or failed; none
-/// (and muted words) for pending and closed.
-({Color? edge, Color? word}) boardColors(Tokens k, QueueItem q, bool you) {
-  if (you) return (edge: k.waitLine, word: k.wait);
+/// A card's 3 px left edge, the colour of its state words and its faded background: amber for you, green in progress, red blocked
+/// or failed; none (muted words, the plain surface) for pending and closed.
+({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, bool you) {
+  if (you) return (edge: k.waitLine, word: k.wait, fill: k.waitFill);
+  Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: 0.14), k.surface);
   return switch (q.state) {
-    'in-progress' => (edge: k.added, word: k.added),
-    'blocked' || 'failed' => (edge: k.removed, word: k.removed),
-    _ => (edge: null, word: null),
+    'in-progress' => (edge: k.added, word: k.added, fill: tint(k.added)),
+    'blocked' || 'failed' => (edge: k.removed, word: k.removed, fill: tint(k.removed)),
+    _ => (edge: null, word: null, fill: null),
   };
 }
 
@@ -483,7 +484,7 @@ class QueueCard extends StatelessWidget {
       onTap: onTap,
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
-        color: lit ? k.selected : (you ? k.waitFill : k.surface),
+        color: lit ? k.selected : (colors.fill ?? k.surface),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : k.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

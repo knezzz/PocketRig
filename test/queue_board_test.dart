@@ -221,7 +221,7 @@ void main() {
       Color fill() => tester.widget<Material>(find.descendant(of: find.byType(QueueCard), matching: find.byType(Material)).first).color!;
       expect(fill(), Tokens.dark.selected);
       await tester.pump(const Duration(seconds: 1));
-      expect(fill(), Tokens.dark.surface, reason: 'back after a second');
+      expect(fill(), Color.alphaBlend(Tokens.dark.added.withValues(alpha: 0.14), Tokens.dark.surface), reason: 'back to its status tint after a second');
     });
 
     testWidgets('the phone: one column at a time, on Waiting when anything waits for you, else In progress', (tester) async {
@@ -323,12 +323,23 @@ void main() {
       k = Tokens.of(c);
       return const SizedBox();
     }))));
-    expect(boardColors(k, _q('a', 'in-progress'), false), (edge: k.added, word: k.added));
-    expect(boardColors(k, _q('a', 'blocked'), false), (edge: k.removed, word: k.removed));
-    expect(boardColors(k, _q('a', 'failed'), false), (edge: k.removed, word: k.removed));
-    expect(boardColors(k, _q('a', 'pending', to: _person), true), (edge: k.waitLine, word: k.wait));
-    expect(boardColors(k, _q('a', 'pending'), false), (edge: null, word: null));
-    expect(boardColors(k, _q('a', 'done'), false), (edge: null, word: null));
+    Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: 0.14), k.surface);
+    expect(boardColors(k, _q('a', 'in-progress'), false), (edge: k.added, word: k.added, fill: tint(k.added)));
+    expect(boardColors(k, _q('a', 'blocked'), false), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
+    expect(boardColors(k, _q('a', 'failed'), false), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
+    expect(boardColors(k, _q('a', 'pending', to: _person), true), (edge: k.waitLine, word: k.wait, fill: k.waitFill));
+    expect(boardColors(k, _q('a', 'pending'), false), (edge: null, word: null, fill: null), reason: 'no status: the plain surface');
+    expect(boardColors(k, _q('a', 'done'), false), (edge: null, word: null, fill: null));
+    // The words keep their contrast on their own tint (WCAG 3:1 for the small coloured line, ink 4.5:1).
+    double ratio(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+    for (final c in [boardColors(k, _q('a', 'in-progress'), false), boardColors(k, _q('a', 'failed'), false)]) {
+      expect(ratio(c.word!, c.fill!), greaterThan(3), reason: 'word on tint');
+      expect(ratio(k.ink, c.fill!), greaterThan(4.5), reason: 'ink on tint');
+      expect(ratio(k.muted, c.fill!), greaterThan(3), reason: 'muted on tint');
+    }
   });
 
   test('a row created blocked starts its history as Created', () {

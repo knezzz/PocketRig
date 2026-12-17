@@ -1414,7 +1414,7 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? Row(children: [Flexible(child: _NameAndPlace(name, place!)), if (mainMark case final m?) m]) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                         Flexible(
                           child: Text.rich(
                             TextSpan(children: [
@@ -1466,9 +1466,12 @@ typedef AgentPlace = ({String? project, String? team, String computer});
 /// An agent's name and where it runs: on one line when it all fits, else the place under the name (a phone). Short of room
 /// there, the project is cut first, then dropped, then the team the same way; the computer stays whole.
 class _NameAndPlace extends StatelessWidget {
-  const _NameAndPlace(this.name, this.place);
+  const _NameAndPlace(this.name, this.place, {this.mark});
   final String name;
   final AgentPlace place;
+
+  /// The main agent's star: just after the name, as in every other list.
+  final Widget? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -1512,8 +1515,11 @@ class _NameAndPlace extends StatelessWidget {
       Widget line(List<Widget> children) =>
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: children);
       return oneLine
-          ? line([text(name, strong), const SizedBox(width: 8), ...where])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [text(name, strong), line(where)]);
+          ? line([text(name, strong), if (mark != null) mark!, const SizedBox(width: 8), ...where])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [Flexible(child: text(name, strong)), if (mark != null) mark!]),
+              line(where),
+            ]);
     });
   }
 }

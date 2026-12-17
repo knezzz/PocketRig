@@ -227,6 +227,10 @@ void main() {
     final i = rows.indexWhere((r) => r.name == 'impl' && r.place?.team == 'conveyor');
     expect(i, isNonNegative);
     expect(find.descendant(of: find.byType(AgentRow).at(i), matching: find.byType(MainStar)), findsOneWidget, reason: 'the Dashboard row');
+    final row = find.byType(AgentRow).at(i);
+    final nameRight = tester.getRect(find.descendant(of: row, matching: find.text('impl'))).right;
+    final star = tester.getRect(find.descendant(of: row, matching: find.byType(MainStar)));
+    expect(star.left - nameRight, lessThan(10), reason: 'the star is just after the name, not at the row\'s edge');
     expect(find.byType(MainStar), findsOneWidget, reason: 'only that one');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

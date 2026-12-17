@@ -340,4 +340,64 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
     expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(700), reason: 'scrolled into view');
   });
+
+  testWidgets('hit areas: the To chip is 44 tall; Dismiss and a compact action take a tap 20 px below their centre', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    resetRepliedNow();
+    var dismissed = 0, reassigned = 0;
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: Column(children: [
+          PersonReplyBox(item: _item('update'), others: const ['impl@rig'], send: (t, i, r) async {}, sendTo: (t, i, r, to) async {}, dismiss: () async => dismissed++),
+          OutlinedButton(onPressed: () => reassigned++, style: compactAction, child: const Text('Reassign…')),
+        ]))));
+    expect(tester.getSize(find.byType(PopupMenuButton<String?>)).height, greaterThanOrEqualTo(44));
+    await tester.tapAt(tester.getCenter(find.text('Dismiss')) + const Offset(0, 20));
+    await tester.pump();
+    expect(dismissed, 1);
+    await tester.tapAt(tester.getCenter(find.text('Reassign…')) + const Offset(0, 20));
+    expect(reassigned, 1);
+  });
+
+  testWidgets("X already has the words: another box for the row (or one opened later) shows the same lock and the same row id, so no second row can go to X", (tester) async {
+    resetRepliedNow();
+    final ids = <String>[];
+    var refuse = true;
+    Widget box(String key) => PersonReplyBox(
+        key: ValueKey(key),
+        item: _item('action', verb: 'answer'),
+        others: const ['impl@rig'],
+        send: (t, i, r) async {},
+        sendTo: (t, i, r, to) async {
+          ids.add(i);
+          if (refuse) throw AlreadyForwarded(to, OpenRigException('stale', status: 409));
+        });
+    Future<void> show(List<Widget> w) => tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: Column(children: w))));
+    await show([box('a'), box('b')]);
+    await tester.tap(find.text('To lead').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('impl').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Use the sandbox');
+    await tester.pump();
+    await tester.tap(find.text('Send').first);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('impl already has your text'), findsNWidgets(2), reason: 'the box that wrote it and the other one');
+    expect(tester.widgetList<TextField>(find.byType(TextField)).every((t) => t.readOnly && t.controller!.text == 'Use the sandbox'), isTrue);
+    await show([box('c')]); // a screen opened later
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('impl already has your text'), findsOneWidget);
+    refuse = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(ids, hasLength(2));
+    expect(ids[1], ids[0], reason: 'the reopened box writes the same row id again, never a second row');
+  });
 }

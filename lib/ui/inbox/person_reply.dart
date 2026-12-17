@@ -20,10 +20,19 @@ void pruneReplied(HostFeed f) {
   final listed = {for (final a in f.attention) a.queueId};
   final kept = {for (final e in repliedNow.value.entries) if (listed.contains(e.key)) e.key: e.value};
   if (kept.length != repliedNow.value.length) repliedNow.value = kept;
+  final lock = {for (final e in forwardedNow.value.entries) if (listed.contains(e.key)) e.key: e.value};
+  if (lock.length != forwardedNow.value.length) forwardedNow.value = lock;
 }
 
+/// Words that are already with another agent while the answer on the row is not confirmed, by queue id: every box for that row (and a
+/// screen opened later) shows the same lock, so no second row can be made for X. Counts only for the same [revision].
+final forwardedNow = ValueNotifier<Map<String, ({String to, String text, String opId, String? revision})>>(const {});
+
 @visibleForTesting
-void resetRepliedNow() => repliedNow.value = const {};
+void resetRepliedNow() {
+  repliedNow.value = const {};
+  forwardedNow.value = const {};
+}
 
 /// A reply box on a row addressed to the person: a text field and Send. [send] writes it (see [replyToPerson]); on failure the text
 /// stays and the card says so. After it went, the card shows what was sent, and [onSent] asks the screen to re-read so the row leaves.
@@ -119,6 +128,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
         if (sent != null) _sent = (text: sent, at: at);
       });
       _sentRev = widget.item.revision;
+      if (widget.item.queueId case final id? when forwardedNow.value.containsKey(id)) forwardedNow.value = {...forwardedNow.value}..remove(id);
       if (widget.item.queueId case final id?) repliedNow.value = {...repliedNow.value, id: (text: sent, at: at, revision: widget.item.revision)};
       // Outside the send's own try: a toast that cannot show must never turn a sent reply into 'Not confirmed'.
       if (sent != null) {
@@ -134,7 +144,11 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
         // The words are with the other agent: the field is locked to them, and a retry writes the same row, then answers.
         final who = e.to.split('@').first;
         _wentTo = e.to;
+        _to = e.to;
         _unknown = false;
+        if (widget.item.queueId case final id?) {
+          forwardedNow.value = {...forwardedNow.value, id: (to: e.to, text: _text.text.trim(), opId: _opId, revision: widget.item.revision)};
+        }
         if (e.cause.status == 409) _rev = null;
         setState(() {
           _busy = false;
@@ -159,7 +173,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     String name(String s) => s.split('@').first;
     final asker = widget.item.asker;
     return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: 2),
         child: Align(
             alignment: Alignment.centerLeft,
             child: PopupMenuButton<String?>(
@@ -170,20 +184,43 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
                 PopupMenuItem<String?>(value: null, child: Text('${name(asker ?? 'the agent')} (asked you)')),
                 for (final o in widget.others) PopupMenuItem<String?>(value: o, child: Text(name(o))),
               ],
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('To ${name(_to ?? asker ?? 'the agent')}', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
-                    Icon(Icons.arrow_drop_down, size: 18, color: k.muted),
-                  ])),
+              // A chip, not a label: 1 px outline, accent text and the caret; the tap area is 44 px tall (the look is not).
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: DecoratedBox(
+                          decoration: BoxDecoration(border: Border.all(color: k.accent), borderRadius: BorderRadius.circular(kRadius)),
+                          child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Text('To ${name(_to ?? asker ?? 'the agent')}', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent)),
+                                Icon(Icons.arrow_drop_down, size: 18, color: k.accent),
+                              ]))))),
             )));
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-      valueListenable: repliedNow,
-      builder: (context, done, _) {
-        final e = done[widget.item.queueId];
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([repliedNow, forwardedNow]),
+      builder: (context, _) {
+        final e = repliedNow.value[widget.item.queueId];
+        final lock = forwardedNow.value[widget.item.queueId];
+        // Another place's lock: this box takes the same words, the same agent and the same row id.
+        if (lock != null && lock.revision == widget.item.revision && _wentTo == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _wentTo != null) return;
+            setState(() {
+              _wentTo = lock.to;
+              _to = lock.to;
+              _opId = lock.opId;
+              _opText = '${lock.to}|${lock.text}';
+              _text.text = lock.text;
+              _failed = '${lock.to.split('@').first} already has your text; answering this row is not confirmed. Try again.';
+            });
+          });
+        }
         return _box(context, e != null && e.revision == widget.item.revision ? e : null);
       });
 
@@ -201,9 +238,8 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
           excludeSemantics: true,
           child: Text('Replied · $hm · ${sent.text}', style: TextStyle(fontSize: kText, color: k.muted)));
     }
-    final size = navMouse()
-        ? compactAction.copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap)
-        : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
+    // The look stays compact on the Mac; the hit area is 44 or more everywhere.
+    final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
     final style = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style).merge(size);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size);

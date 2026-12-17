@@ -225,7 +225,7 @@ void main() {
   // each box and pressing Send, the send of each ending as its title says.
   // The Work task sheet of a row for you: the whole long message, the reply field open under it, Reassign… at the foot.
   group('work sheet', () {
-    for (final (name, w) in [('mac', 480.0), ('320', 320.0)]) {
+    for (final (name, w, menu) in [('mac', 480.0, false), ('320', 320.0, false), ('menu_mac', 480.0, true), ('menu_320', 320.0, true)]) {
       _board('13_work_sheet_$name', '13 · Work task sheet with the reply field open ($name)', () {
         final q = QueueItem(
             id: 'sheet1',
@@ -269,6 +269,11 @@ void main() {
           await tester.pumpAndSettle();
           await tester.enterText(find.byType(TextField).at(i), 'All recommended, but send number 3 to impl.');
           await tester.pump();
+        }
+        if (menu) {
+          // The To chip's menu open (in the light scenario: a menu is modal, so one at a time).
+          await tester.tap(find.text('To lead').first);
+          await tester.pumpAndSettle();
         }
         FocusManager.instance.primaryFocus?.unfocus();
       });

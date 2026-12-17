@@ -4,6 +4,7 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/rig/graph_model.dart';
 import 'package:pocket_rig/ui/rig/graph_router.dart';
+import 'package:pocket_rig/ui/rig/queue_board.dart' show boardTint;
 import 'package:pocket_rig/ui/rig/rig_graph.dart';
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart';
 import 'package:pocket_rig/ui/rig/rig_graph_phone.dart';
@@ -76,6 +77,37 @@ void main() {
     expect(m.pods.last, youId);
     expect(m.wires.where((w) => w.kind == WireKind.needsYou && w.to == youId).length, greaterThanOrEqualTo(1));
     expect(GraphModel.build([for (final s in seats) if (s.state != SeatState.needsYou) s], topo, const []).pods.contains(youId), isFalse);
+  });
+
+  testWidgets('a seat box wears its live status: working, shell and failed a faded fill and a 35% outline (as the work cards), needs you amber, idle plain, stopped dimmed', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final k in [Tokens.light, Tokens.dark]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(extensions: [k]),
+          home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: seats, topology: topo, queue: const [], onOpen: (_) {})))));
+      final states = {for (final x in seats) x.logicalId: x.state};
+      expect(states.values.toSet().containsAll([SeatState.working, SeatState.needsYou, SeatState.idle]), isTrue, reason: 'the fixture has the three');
+      for (final x in seats) {
+        final card = find.ancestor(of: find.text(x.logicalId), matching: find.byType(GraphSeatCard)).first;
+        final box = tester.widget<Container>(find.descendant(of: card, matching: find.byType(Container)).first).decoration! as BoxDecoration;
+        final status = Status.of(x.state);
+        switch (status) {
+          case Status.working || Status.shell || Status.failed:
+            final fill = boardTint(k, status.color(k), over: k.fill);
+            expect(box.color, fill, reason: '${x.logicalId} fill');
+            expect((box.border! as Border).top.color, Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill), reason: '${x.logicalId} outline');
+          case Status.needsYou:
+            expect(box.color, k.waitFill);
+            expect((box.border! as Border).top.color, k.waitLine);
+          default:
+            expect(box.color, k.fill, reason: '${x.logicalId} is plain');
+            expect((box.border! as Border).top.color, k.divider);
+        }
+      }
+    }
   });
 
   testWidgets('cards, chips and the legend draw; a tap selects, a tap on the selected seat opens it', (tester) async {

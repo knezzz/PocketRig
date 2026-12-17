@@ -156,12 +156,15 @@ Widget? boardMark(BuildContext context, QueueItem q, bool you) {
   return null;
 }
 
+/// A status colour washed faintly over the surface: stronger on dark, where 14% of green reads as neutral. The work cards and the graph's
+/// seat boxes use it.
+Color boardTint(Tokens k, Color c, {Color? over}) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), over ?? k.surface);
+
 /// A card's 3 px left edge, the colour of its state words and its faded background: amber for you, green in progress, red blocked
 /// or failed; none (muted words, the plain surface) for pending and closed.
 ({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, bool you) {
   if (you) return (edge: k.waitLine, word: k.wait, fill: k.waitFill);
-  // Stronger on dark, where 14% of green reads as neutral.
-  Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), k.surface);
+  Color tint(Color c) => boardTint(k, c);
   return switch (q.state) {
     'in-progress' => (edge: k.added, word: k.added, fill: tint(k.added)),
     'blocked' || 'failed' => (edge: k.removed, word: k.removed, fill: tint(k.removed)),

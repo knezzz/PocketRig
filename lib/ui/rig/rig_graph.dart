@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../common.dart' show ago;
 import '../kit.dart' show Tone, statusTone, toneColor, labelFor;
+import 'queue_board.dart' show boardTint;
 import '../status_shape.dart';
 import '../theme.dart';
 import 'graph_model.dart';
@@ -452,6 +453,11 @@ class GraphSeatCard extends StatelessWidget {
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
     final mono = TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted);
+    // The seat's live status as on the work cards: a faded fill of its colour and a 35% outline; idle and stopped stay plain (stopped dimmed).
+    final status = Status.of(state);
+    final tinted = status == Status.working || status == Status.shell || status == Status.failed;
+    final fill = asks ? k.waitFill : (tinted ? boardTint(k, status.color(k), over: k.fill) : k.fill);
+    final line0 = asks ? k.waitLine : (tinted ? Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill) : k.divider);
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
     return Semantics(
       button: true,
@@ -465,11 +471,13 @@ class GraphSeatCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
           decoration: BoxDecoration(
-            color: asks ? k.waitFill : k.fill,
+            color: fill,
             borderRadius: BorderRadius.circular(kRadius),
-            border: Border.all(color: selected ? k.accent : (asks ? k.waitLine : k.divider), width: selected ? 2 : 1),
+            border: Border.all(color: selected ? k.accent : line0, width: selected ? 2 : 1),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Opacity(
+            opacity: status == Status.stopped ? 0.6 : 1,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(Status.of(state), size: 10, semantics: false),
               const SizedBox(width: 6),
@@ -499,6 +507,7 @@ class GraphSeatCard extends StatelessWidget {
             ],
             ...extra,
           ]),
+          ),
         ),
       ),
     );

@@ -7,9 +7,13 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/needs_you.dart';
 import 'package:pocket_rig/data/person_reply.dart';
+import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/person_reply.dart';
 import 'package:pocket_rig/ui/theme.dart';
+
+import 'golden/fixtures.dart';
 
 AttentionItem _item(String kind, {String? verb, String? asker = 'lead@rig'}) => AttentionItem(
     id: kind == 'update' ? 'queue-update:q1' : 'queue:q1', kind: kind, summary: 's', asker: asker, answerVerb: verb, revision: 'r7', recipient: 'me@external');
@@ -118,7 +122,7 @@ void main() {
     expect(seen.map((s) => s.$2), everyElement('r7'));
   });
 
-  testWidgets('words changed after a send that may have gone through keep the operation id', (tester) async {
+  testWidgets('after a send that may have gone through the field is locked and Try again sends the same words, same operation id', (tester) async {
     final ids = <String>[];
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
@@ -129,13 +133,41 @@ void main() {
                   ids.add(id);
                   throw OpenRigException('timed out', maybeSent: true);
                 }))));
-    for (final words in ['one', 'two']) {
-      await tester.enterText(find.byType(TextField), words);
-      await tester.pump();
-      await tester.tap(find.text('Send'));
-      await tester.pump();
-      await tester.pump();
-    }
+    await tester.enterText(find.byType(TextField), 'one');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Not confirmed; Try again sends the same words'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse, reason: 'locked to the words that may have gone');
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(ids, hasLength(2));
     expect(ids[1], ids[0]);
+  });
+
+  testWidgets('the Work card box: the feed\'s own item gives the box, none or a permission ask gives the line', (tester) async {
+    final store = await installFakes();
+    final feed = fleet.feedFor(homelab);
+    QueueItem q(String id) => QueueItem(id: id, summary: 's', state: 'pending', sourceSession: 'lead@rig', destinationSession: 'me@external');
+    feed.attention = [
+      AttentionItem(id: 'queue:ask', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+      AttentionItem(id: 'queue:perm', kind: 'action', summary: 's', asker: 'lead@rig', answerVerb: 'approve', revision: 'r1'),
+    ];
+    Widget? box(BuildContext c, String id) => personReplyBoxFor(c, q(id));
+    late BuildContext ctx;
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(home: Builder(builder: (c) {
+          ctx = c;
+          return const SizedBox();
+        }))));
+    expect(box(ctx, 'ask'), isA<PersonReplyBox>());
+    expect((box(ctx, 'perm') as Text).data, 'Reply from Needs you');
+    expect((box(ctx, 'unlisted') as Text).data, 'Reply from Needs you');
+    expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'done', destinationSession: 'me@external')), isNull, reason: 'closed');
+    expect(personReplyBoxFor(ctx, QueueItem(id: 'x', summary: 's', state: 'pending', destinationSession: 'lead@rig')), isNull, reason: 'not to the person');
+    await tester.pumpWidget(const SizedBox());
   });
 }

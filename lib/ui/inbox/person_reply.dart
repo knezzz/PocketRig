@@ -79,7 +79,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
       if (changed) _rev = null; // the next try reads the row as it is now
       setState(() {
         _busy = false;
-        _failed = changed ? 'This row changed since you began typing, so nothing was sent. Read it again, then send.' : '$e';
+        _failed = _unknown ? 'Not confirmed; Try again sends the same words. ($e)' : changed ? 'This row changed since you began typing, so nothing was sent. Read it again, then send.' : '$e';
       });
     }
   }
@@ -107,7 +107,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
           Expanded(
               child: TextField(
                   controller: _text,
-                  enabled: !_busy,
+                  enabled: !_busy && !_unknown,
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.newline,
@@ -118,7 +118,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
             builder: (context, _) => FilledButton(
                 style: filled,
                 onPressed: _busy || _text.text.trim().isEmpty ? null : () => _go(() => widget.send(_text.text.trim(), _opFor(_text.text.trim()), _rev ?? widget.item.revision), sent: _text.text.trim()),
-                child: Text(_busy ? 'Sending…' : 'Send')),
+                child: Text(_busy ? 'Sending…' : _unknown ? 'Try again' : 'Send')),
           ),
         ]),
       if (widget.dismiss != null)
@@ -130,7 +130,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
       if (_failed case final why?)
         Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_failed!.startsWith('This row') ? why : 'Not sent: $why Your text is kept; try again.', style: TextStyle(fontSize: kSmall, color: k.removed))),
+            child: Text(_failed!.startsWith('This row') || _failed!.startsWith('Not confirmed') ? why : 'Not sent: $why Your text is kept; try again.', style: TextStyle(fontSize: kSmall, color: k.removed))),
     ]);
   }
 }

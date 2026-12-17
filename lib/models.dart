@@ -1125,6 +1125,9 @@ class AttentionItem {
   /// The queue item it is (`queue:<qitemId>`): the request a structured answer goes to. Null for other items.
   String? get requestId => id.startsWith('queue:') ? id.substring(6) : null;
 
+  /// The queue row an open row or update is, for a reply: `queue:<id>` (an ask) or `queue-update:<id>` (an update).
+  String? get queueId => id.startsWith('queue-update:') ? id.substring(13) : requestId;
+
   /// action | update
   final String kind;
   final String summary;

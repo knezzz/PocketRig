@@ -5,13 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/data/needs_you.dart';
 import 'package:pocket_rig/data/person_reply.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/inbox/person_reply.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 AttentionItem _item(String kind, {String? verb, String? asker = 'lead@rig'}) => AttentionItem(
-    id: 'queue:q1', kind: kind, summary: 's', asker: asker, answerVerb: verb, revision: 'r7', recipient: 'me@external');
+    id: kind == 'update' ? 'queue-update:q1' : 'queue:q1', kind: kind, summary: 's', asker: asker, answerVerb: verb, revision: 'r7', recipient: 'me@external');
 
 OpenRigClient _client(List<http.Request> sent, {bool fail = false}) => OpenRigClient(
     Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'),
@@ -30,7 +31,7 @@ void main() {
 
   test('an ask is answered through mission-control with the revision, as the person', () async {
     final sent = <http.Request>[];
-    await replyToPerson(_client(sent), _item('action', verb: 'answer'), 'Yes', 'op1');
+    await replyToPerson(_client(sent), _item('action', verb: 'answer'), 'Yes', 'op1', revision: 'r7');
     final b = jsonDecode(sent.single.body) as Map;
     expect(sent.single.url.path, '/api/mission-control/action');
     expect([b['verb'], b['qitemId'], b['actorSession'], b['authority'], b['decision'], b['expectedRevision']],
@@ -46,6 +47,16 @@ void main() {
     expect((jsonDecode(sent[1].body) as Map)['verb'], 'dismiss');
   });
 
+  test('health, proof and workflow records are not rows to answer; an open update is', () {
+    final got = needsYouList(const [], const [], [
+      AttentionItem(id: 'health:1', kind: 'health', summary: 'h'),
+      AttentionItem(id: 'workflow:1', kind: 'workflow', summary: 'w'),
+      _item('update'),
+      _item('action', verb: 'answer'),
+    ]).map((i) => i.action!.id).toList();
+    expect(got, ['queue-update:q1', 'queue:q1']);
+  });
+
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {
     var fail = true;
     var sentCount = 0;
@@ -55,7 +66,7 @@ void main() {
             body: PersonReplyBox(
                 item: _item('action', verb: 'answer'),
                 onSent: () => sentCount++,
-                send: (t, id) async {
+                send: (t, id, rev) async {
                   if (fail) throw OpenRigException('The row is already closed.');
                 }))));
     await tester.enterText(find.byType(TextField), 'Go ahead');
@@ -70,8 +81,40 @@ void main() {
     await tester.tap(find.text('Send'));
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('Replied'), findsOneWidget);
-    expect(find.textContaining('Go ahead'), findsOneWidget);
+    expect(find.textContaining('Replied'), findsWidgets, reason: 'on the card and in the toast');
+    expect(find.textContaining('Go ahead'), findsWidgets);
     expect(sentCount, 1);
+  });
+
+  testWidgets('the revision is taken at the first keystroke; changed words get a new operation id; a 409 says it changed', (tester) async {
+    final seen = <(String, String?, String)>[];
+    var item = _item('action', verb: 'answer');
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(
+            body: StatefulBuilder(
+                builder: (context, setState) => PersonReplyBox(
+                    item: item,
+                    send: (t, id, rev) async {
+                      seen.add((t, rev, id));
+                      throw OpenRigException('conflict', status: 409);
+                    })))));
+    await tester.enterText(find.byType(TextField), 'one');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('changed since you began typing'), findsOneWidget);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(seen[1].$3, seen[0].$3, reason: 'same words, same operation');
+    await tester.enterText(find.byType(TextField), 'two');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.pump();
+    expect(seen[2].$3, isNot(seen[0].$3), reason: 'new words, new operation');
+    expect(seen.map((s) => s.$2), everyElement('r7'));
   });
 }

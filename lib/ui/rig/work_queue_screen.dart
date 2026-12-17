@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../main.dart';
+import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../models.dart';
 import '../common.dart';
@@ -512,12 +513,13 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                         item: current,
                         padding: const EdgeInsets.all(16),
                         openSeat: _openSeatFor(current.destinationSession),
-                        actions: isOpenQueueState(current.state)
+                        actions: personReplyBoxFor(context, current, onSent: load) ??
+                            (isOpenQueueState(current.state)
                             ? Wrap(spacing: 8, runSpacing: 8, children: [
                                 OutlinedButton(onPressed: () => reassignItem(context, widget.rig, current, onDone: load), style: compactAction, child: const Text('Reassign…')),
                                 OutlinedButton(onPressed: () => markItemDone(context, current, onDone: load), style: compactAction, child: const Text('Mark done…')),
                               ])
-                            : null,
+                            : null),
                       ),
                     ),
                   ),

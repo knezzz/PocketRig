@@ -5,7 +5,7 @@ import '../models.dart';
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
 /// (a runner's permission request is approved or denied, not replied to), so there is no reply box.
 String? replyKind(AttentionItem i) {
-  if (i.requestId == null) return null;
+  if (i.queueId == null) return null;
   if (i.kind == 'update') return i.asker == null ? null : 'update';
   return switch (i.answerVerb) { 'answer' => 'answer', 'resolve' => 'resolve', _ => null };
 }
@@ -14,13 +14,13 @@ String? replyKind(AttentionItem i) {
 /// it did not go (the caller keeps the text). [opId] is made once per reply and reused by a retry (see [OpenRigClient.replyOnRow]); for
 /// an update it is the new row's id, so a repeat adds no second row.
 ///
-/// - ask or row parked on the person: POST /api/mission-control/action `answer` / `resolve`, as the person, with the row's revision;
+/// - ask or row parked on the person: POST /api/mission-control/action `answer` / `resolve`, as the app's claimed person with the primary user's authority (the daemon's audit records the unnamed primary user, asked = the person), with [revision], the row's revision as it was when the person began typing;
 ///   the daemon returns the reply to the asking seat's queue (or unparks it) and nudges it itself.
 /// - update (no route replies to one): a new queue row from the person to the seat that sent it (POST /api/queue/create), then the
 ///   update is dismissed (POST /api/mission-control/action `dismiss`), so it leaves Needs you only once the reply exists.
-Future<void> replyToPerson(OpenRigClient api, AttentionItem i, String text, String opId) async {
+Future<void> replyToPerson(OpenRigClient api, AttentionItem i, String text, String opId, {String? revision}) async {
   final kind = replyKind(i);
-  final id = i.requestId;
+  final id = i.queueId;
   if (kind == null || id == null) throw OpenRigException('This row can\'t be replied to from here.');
   final person = i.recipient ?? await api.defaultPerson();
   if (person == null) throw OpenRigException('No person is registered on this computer to reply as.');
@@ -29,5 +29,5 @@ Future<void> replyToPerson(OpenRigClient api, AttentionItem i, String text, Stri
     await api.dismissUpdate(id, person);
     return;
   }
-  await api.replyOnRow(kind, id, person, text, revision: i.revision, operationId: opId);
+  await api.replyOnRow(kind, id, person, text, revision: revision, operationId: opId);
 }

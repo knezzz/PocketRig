@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
+import '../../main.dart' show AppScope;
+import '../common.dart' show ToastKind, toastOn;
 import '../kit.dart' show navMouse;
+import '../rig/work_queue_screen.dart' show isOpenQueueState;
 import '../theme.dart';
 
 /// A reply box on a row addressed to the person: a text field and Send. [send] writes it (see [replyToPerson]); on failure the text
@@ -13,7 +16,7 @@ class PersonReplyBox extends StatefulWidget {
   final AttentionItem item;
 
   /// Sends [text]; [opId] is the same on every retry of this reply.
-  final Future<void> Function(String text, String opId) send;
+  final Future<void> Function(String text, String opId, String? revision) send;
   final VoidCallback? onSent;
 
   /// Closes the row with no reply (an update's Dismiss).
@@ -25,7 +28,9 @@ class PersonReplyBox extends StatefulWidget {
 
 class _PersonReplyBoxState extends State<PersonReplyBox> {
   final _text = TextEditingController();
-  final _opId = OpenRigClient.newQitemId();
+  String _opId = OpenRigClient.newQitemId();
+  String? _opText; // what the current operation id was made for
+  String? _rev; // the row's revision when the person began typing
   bool _busy = false;
   String? _failed;
   ({String text, DateTime at})? _sent;
@@ -36,6 +41,19 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => _rev ??= widget.item.revision);
+  }
+
+  /// One operation id per text: a retry of the same words is absorbed by the daemon, changed words are a new reply.
+  String _opFor(String text) {
+    if (_opText != null && _opText != text) _opId = OpenRigClient.newQitemId();
+    _opText = text;
+    return _opId;
+  }
+
   Future<void> _go(Future<void> Function() act, {String? sent}) async {
     setState(() {
       _busy = true;
@@ -44,6 +62,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     try {
       await act();
       if (!mounted) return;
+      if (sent != null) toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm(DateTime.now())} · $sent', kind: ToastKind.done);
       setState(() {
         _busy = false;
         if (sent != null) _sent = (text: sent, at: DateTime.now());
@@ -52,9 +71,11 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     } catch (e) {
       if (!mounted) return;
       // The text stays in the field: nothing the person wrote is lost.
+      final changed = e is OpenRigException && e.status == 409;
+      if (changed) _rev = null; // the next try reads the row as it is now
       setState(() {
         _busy = false;
-        _failed = '$e';
+        _failed = changed ? 'This row changed since you began typing, so nothing was sent. Read it again, then send.' : '$e';
       });
     }
   }
@@ -64,8 +85,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     final k = Tokens.of(context);
     final sent = _sent;
     if (sent != null) {
-      final t = sent.at;
-      final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      final hm = _hm(sent.at);
       return Semantics(
           label: 'Replied: ${sent.text}',
           excludeSemantics: true,
@@ -93,7 +113,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
             listenable: _text,
             builder: (context, _) => FilledButton(
                 style: filled,
-                onPressed: _busy || _text.text.trim().isEmpty ? null : () => _go(() => widget.send(_text.text.trim(), _opId), sent: _text.text.trim()),
+                onPressed: _busy || _text.text.trim().isEmpty ? null : () => _go(() => widget.send(_text.text.trim(), _opFor(_text.text.trim()), _rev ?? widget.item.revision), sent: _text.text.trim()),
                 child: Text(_busy ? 'Sending…' : 'Send')),
           ),
         ]),
@@ -106,7 +126,30 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
       if (_failed case final why?)
         Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('Not sent: $why Your text is kept; try again.', style: TextStyle(fontSize: kSmall, color: k.removed))),
+            child: Text(_failed!.startsWith('This row') ? why : 'Not sent: $why Your text is kept; try again.', style: TextStyle(fontSize: kSmall, color: k.removed))),
     ]);
   }
+}
+
+String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// The reply box for an open queue row addressed to the person (the Work card's detail), or null for any other row. The row is read as
+/// the same [AttentionItem] the Inbox card uses; the Work list carries no decision revision, so there the daemon is not asked to check one.
+Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSent}) {
+  final api = AppScope.clientOf(context);
+  if (api == null || q.sourceSession == null || !isOpenQueueState(q.state) || !OpenRigClient.isPerson(q.destinationSession)) return null;
+  final item = AttentionItem(
+      id: 'queue:${q.id}',
+      kind: q.humanIntent == 'update' ? 'update' : 'action',
+      summary: q.summary,
+      asker: q.sourceSession,
+      answerVerb: q.state == 'blocked' ? 'resolve' : 'answer',
+      recipient: q.destinationSession);
+  return PersonReplyBox(
+    key: ValueKey('reply|${q.id}'),
+    item: item,
+    send: (text, opId, rev) => replyToPerson(api, item, text, opId, revision: rev),
+    dismiss: item.kind == 'update' ? () => api.dismissUpdate(q.id, q.destinationSession!) : null,
+    onSent: onSent,
+  );
 }

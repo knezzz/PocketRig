@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../main.dart';
+import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
@@ -106,29 +107,9 @@ class _HandoffSheetState extends State<_HandoffSheet> {
       builder: (context, scroll) => HandoffDetail(
         item: widget.item,
         controller: scroll,
-        actions: canDismiss(widget.item)
-            ? Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(onPressed: _dismiss, style: compactAction, child: const Text('Dismiss')),
-              )
-            : null,
+        actions: personReplyBoxFor(context, widget.item, onSent: () => Navigator.of(context).maybePop()),
       ),
     );
-  }
-
-  Future<void> _dismiss() async {
-    final api = AppScope.clientOf(context);
-    final i = widget.item;
-    if (api == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final k = Tokens.of(context);
-    try {
-      await api.dismissUpdate(i.id, i.destinationSession!);
-      toastOn(messenger, k, 'Dismissed', kind: ToastKind.done);
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      toastOn(messenger, k, 'Couldn\'t dismiss: $e', kind: ToastKind.problem);
-    }
   }
 }
 

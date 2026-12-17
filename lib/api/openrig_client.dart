@@ -692,8 +692,8 @@ class OpenRigClient {
         {'qitemId': id, 'verb': 'dismiss', 'actorSession': recipient, 'authority': 'primary-user'});
   }
 
-  /// POST /api/mission-control/action `answer` or `resolve`: the person's words on a row addressed to them, as the app's claimed actor
-  /// [person] with the primary user's authority (as [dismissUpdate]). `answer` records the reply on the ask and returns it to the asking
+  /// POST /api/mission-control/action `answer` or `resolve`: the person's words on a row addressed to them, sent with the primary user's
+  /// authority (as [dismissUpdate]); the daemon records the unnamed primary user as the writer, [person] as the one asked. `answer` records the reply on the ask and returns it to the asking
   /// seat as a queue row; `resolve` unparks a row blocked on the person and nudges its owner. [revision] is the row's decisionRevision as
   /// the feed read it: the daemon writes nothing if the row changed since (a 409). [operationId] is reused by a retry, so a reply that
   /// went through but whose answer was lost is read back, not recorded twice.

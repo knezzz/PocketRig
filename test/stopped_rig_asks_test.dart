@@ -35,8 +35,8 @@ void main() {
   });
 
   test('an open update to the person is in the list too, not only asks', () {
-    final update = AttentionItem(id: 'u1', kind: 'update', summary: 'FYI', asker: 'lead@live');
-    expect([for (final i in needsYouList(const [], const [], [update])) i.action?.id], ['u1']);
+    final update = AttentionItem(id: 'queue-update:u1', kind: 'update', summary: 'FYI', asker: 'lead@live');
+    expect([for (final i in needsYouList(const [], const [], [update])) i.action?.id], ['queue-update:u1']);
   });
 
   test('an exited seat is stopped, not waiting, though the daemon kept its flag; a rig with no status is unknown', () {

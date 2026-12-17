@@ -480,8 +480,8 @@ class _RecentScreenState extends State<RecentScreen> {
             child: PersonReplyBox(
               key: ValueKey('reply|${f.host.id}|${i.id}'),
               item: i,
-              send: (text, opId) => replyToPerson(f.api, i, text, opId),
-              dismiss: i.kind == 'update' ? () async => f.api.dismissUpdate(i.requestId!, i.recipient ?? await f.api.defaultPerson() ?? '') : null,
+              send: (text, opId, rev) => replyToPerson(f.api, i, text, opId, revision: rev),
+              dismiss: i.kind == 'update' ? () async => f.api.dismissUpdate(i.queueId!, i.recipient ?? await f.api.defaultPerson() ?? '') : null,
               onSent: () => f.refresh(),
             ),
           ),

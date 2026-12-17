@@ -30,7 +30,7 @@ void main() {
         'summary': 'Pick a branch',
         'project': {'root': app}
       },
-      {'id': 'u1', 'kind': 'update', 'summary': 'Build finished', 'project': {'root': app}},
+      {'id': 'queue-update:u1', 'kind': 'update', 'summary': 'Build finished', 'project': {'root': app}},
     ];
     final feed = fleet.feedFor(homelab);
     await tester
@@ -81,7 +81,7 @@ void main() {
         'summary': 'Pick a branch',
         'project': {'root': app}
       },
-      {'id': 'u1', 'kind': 'update', 'summary': 'Build finished'},
+      {'id': 'queue-update:u1', 'kind': 'update', 'summary': 'Build finished'},
     ];
     final feed = fleet.feedFor(homelab);
     await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));

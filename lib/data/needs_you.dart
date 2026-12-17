@@ -56,7 +56,9 @@ List<NeedsYouItem> needsYouList(Iterable<RigWithSeats> rigs, Iterable<LooseAgent
         if (s.isAgent && s.state == SeatState.needsYou) NeedsYouItem.seat(r, s),
     for (final a in loose)
       if (a.waiting) NeedsYouItem.loose(a),
-    for (final i in attention) NeedsYouItem.action(i, named(i)),
+    for (final i in attention)
+      // Actions as before, plus open updates to the person; health, proof and workflow records are not rows to answer.
+      if (i.kind == 'action' || i.id.startsWith('queue-update:')) NeedsYouItem.action(i, named(i)),
   ];
 }
 

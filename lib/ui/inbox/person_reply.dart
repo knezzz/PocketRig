@@ -112,11 +112,12 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
           Expanded(
               child: TextField(
                   controller: _text,
-                  enabled: !_busy && !_unknown,
+                  enabled: !_busy,
+                  readOnly: _unknown, // locked to the words that may have gone: still read at full strength, the box greyed
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.newline,
-                  decoration: const InputDecoration(hintText: 'Your reply'))),
+                  decoration: InputDecoration(hintText: 'Your reply', filled: _unknown, fillColor: k.border.withValues(alpha: 0.4)))),
           const SizedBox(width: 8),
           ListenableBuilder(
             listenable: _text,

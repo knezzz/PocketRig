@@ -945,7 +945,7 @@ class _ReplyStates extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final q = QueueItem(id: 'w1', summary: 'Ship 2.4 today or wait for the fix?', state: 'pending', sourceSession: 'lead@conveyor', destinationSession: 'me@external', body: 'Ship 2.4 today or wait for the fix?');
+    final q = QueueItem(id: 'w1', summary: 'Ship 2.4 today or wait for the fix?', state: 'pending', sourceSession: 'lead@conveyor', destinationSession: 'me@external', body: 'The release is ready. The fix for the flaky login test lands tomorrow.');
     Widget card(String title, Widget box, {String text = 'Ship 2.4 today or wait for the fix?'}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: RequestCard(title: title, age: '12m', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(text), const SizedBox(height: 10), box])));
@@ -956,12 +956,12 @@ class _ReplyStates extends StatelessWidget {
         card('lead asked you something', _box('locked', (t, i, r) async => throw OpenRigException('The daemon did not answer in time.', maybeSent: true))),
         card('lead asked you something', _box('refused', (t, i, r) async => throw OpenRigException('qitem is done, not waiting on an answer (it may already be answered).', status: 409))),
         card('lead sent you an update', _box('upd', (t, i, r) async {}, kind: 'update'), text: 'Build 412 passed on every runner.'),
-        SizedBox(height: 320, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 400, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.only(bottom: 8), child: _box('work', (t, i, r) async {})),
           Wrap(spacing: 8, children: [OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Reassign…')), OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Mark done…'))]),
         ])))),
         const SizedBox(height: 12),
-        SizedBox(height: 200, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Text('Reply from Needs you', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor))))),
+        SizedBox(height: 260, child: Panel(child: HandoffDetail(item: q, padding: const EdgeInsets.all(16), actions: Text('Reply from Needs you', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor))))),
       ])),
     ));
   }

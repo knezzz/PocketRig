@@ -147,7 +147,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('Not confirmed; Try again sends the same words'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse, reason: 'locked to the words that may have gone');
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue, reason: 'locked to the words that may have gone');
     await tester.tap(find.text('Try again'));
     await tester.pump();
     await tester.pump();

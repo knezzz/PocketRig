@@ -180,9 +180,17 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
               tooltip: 'Send to another agent',
               enabled: !_busy && !_unknown && _wentTo == null,
               onSelected: (v) => setState(() => _to = v),
+              // The menu is a surface of its own: a 1 px border (the muted ink at 35%) keeps it apart from the card in the dark theme.
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.muted.withValues(alpha: 0.35))),
               itemBuilder: (_) => [
-                PopupMenuItem<String?>(value: null, child: Text('${name(asker ?? 'the agent')} (asked you)')),
-                for (final o in widget.others) PopupMenuItem<String?>(value: o, child: Text(name(o))),
+                for (final (value, label) in [(null, '${name(asker ?? 'the agent')} (asked you)'), for (final o in widget.others) (o, name(o))])
+                  PopupMenuItem<String?>(
+                      value: value,
+                      // The current choice: a tick and accent text.
+                      child: Row(children: [
+                        SizedBox(width: 22, child: _to == value ? Icon(Icons.check, size: 16, color: k.accent) : null),
+                        Text(label, style: TextStyle(fontWeight: _to == value ? FontWeight.w600 : FontWeight.w400, color: _to == value ? k.accent : k.ink)),
+                      ])),
               ],
               // A chip, not a label: 1 px outline, accent text and the caret; the tap area is 44 px tall (the look is not).
               child: ConstrainedBox(

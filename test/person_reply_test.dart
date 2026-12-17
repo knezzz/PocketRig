@@ -301,6 +301,12 @@ void main() {
     await tester.tap(find.text('impl').last);
     await tester.pumpAndSettle();
     expect(find.text('To impl'), findsOneWidget);
+    await tester.tap(find.text('To impl'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check), findsOneWidget, reason: 'the current choice is ticked');
+    expect(tester.widget<Text>(find.text('impl').last).style!.color, Tokens.light.accent);
+    await tester.tap(find.text('impl').last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('row is answered "Sent to impl"'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Use the sandbox');
     await tester.pump();

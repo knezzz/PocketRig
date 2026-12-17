@@ -404,9 +404,10 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               }),
           const SizedBox(height: 16),
         ],
-        SeatQueue(seat: s),
         ..._now(k, s, d),
         if (s.isAgent) ..._model(k, s, d, live),
+        // After the state and the model: Status stays in the first screen; the queue follows.
+        SeatQueue(seat: s),
         ..._code(k, s, d),
         if (canQueue(s) || (s.nodeId != null && s.rigId.isNotEmpty) || widget.extraActions.isNotEmpty) ...[
           BorderedList(children: [

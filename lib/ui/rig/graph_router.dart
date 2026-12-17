@@ -52,8 +52,11 @@ class RoutedWire {
 }
 
 class RoutedGraph {
-  RoutedGraph(this.size, this.pods, this.cards, this.wires);
+  RoutedGraph(this.size, this.pods, this.cards, this.wires, {this.squeezed = false});
   final Size size;
+
+  /// Some wire had to be put closer to another than it should be (the gutters were too narrow).
+  final bool squeezed;
 
   /// The frame of each pod, by index.
   final List<Rect> pods;
@@ -110,6 +113,7 @@ class RigGraphRouter {
   }
 
   static const maxSpread = 24.0;
+  static const stubOut = 12.0; // a wire's grid route starts and ends this far outside its pods' borders, so no lane runs beside a border
   static const maxCardExtra = 108.0; // a card at most 280 wide
 
   static final _cache = <String, RoutedGraph>{};
@@ -119,12 +123,16 @@ class RigGraphRouter {
     final key = '$podCount|$gutterExtra|$gapExtra|$cardExtra|${[for (final c in cards) '${c.id},${c.pod},${c.height},${c.width}']}|${[for (final w in wires) '${w.id},${w.from},${w.to}']}';
     final hit = _cache[key];
     if (hit != null) return hit;
-    final routed = _layout(podCount, cards, wires, gutterExtra, gapExtra, cardExtra);
+    // A gap too narrow for its wires to keep apart is widened (all the inner gutters, 24 px at a time) rather than squeezed.
+    var routed = _layout(podCount, cards, wires, gutterExtra, gapExtra, cardExtra, 0);
+    for (var widen = 24.0; widen <= 96 && routed.squeezed; widen += 24) {
+      routed = _layout(podCount, cards, wires, gutterExtra, gapExtra, cardExtra, widen);
+    }
     if (_cache.length > 12) _cache.remove(_cache.keys.first);
     return _cache[key] = routed;
   }
 
-  static RoutedGraph _layout(int podCount, List<RouterCard> cards, List<RouterWire> wires, double gutterExtra, double gapExtra, double cardExtra) {
+  static RoutedGraph _layout(int podCount, List<RouterCard> cards, List<RouterWire> wires, double gutterExtra, double gapExtra, double cardExtra, double widen) {
     final cw = cardW + cardExtra;
     final byId = {for (final c in cards) c.id: c};
     final ok = [
@@ -144,7 +152,7 @@ class RigGraphRouter {
     }
     final gutterW = [
       for (final (i, u) in use.indexed)
-        i == 0 || i == podCount ? (u == 0 ? 0.0 : 24.0 + min(u, 6) * track) : max(gutterBase, 24.0 + min(u, 8) * track) + gutterExtra
+        i == 0 || i == podCount ? (u == 0 ? 0.0 : 24.0 + min(u, 6) * track) : max(gutterBase, 24.0 + min(u, 8) * track) + gutterExtra + widen
     ];
     final edge = round == 0 ? margin : 24.0 + min(10, (round + 1) ~/ 2) * track; // the same above and under: the drawing is centred
     final colX = <double>[];
@@ -218,6 +226,7 @@ class RigGraphRouter {
       grid.frame(p);
     }
     grid.sharedMinY = podRects.isEmpty ? 0 : podRects.map((p) => p.bottom).reduce(max);
+    var squeezed = false;
     final routed = <String, RoutedWire>{};
     stacked.forEach((pair, list) {
       final up = cardRects[pair.split('|').first]!, down = cardRects[pair.split('|').last]!;
@@ -228,6 +237,18 @@ class RigGraphRouter {
       }
     });
     // The short ones first: they stay straight, the long ones go round them. Observes share one lane under the pods.
+    // Each pod's wires start (or end) at their own distance out from its border, by port, so no two share the column the others reach it by.
+    final outAt = <String, double>{}, inAt = <String, double>{};
+    for (var pod = 0; pod < podCount; pod++) {
+      final leave = [for (final w in ok) if (!stackedIds.contains(w.id) && byId[w.from]!.pod == pod) w]..sort((a, b) => portFrom[a.id]!.compareTo(portFrom[b.id]!));
+      final enter = [for (final w in ok) if (!stackedIds.contains(w.id) && byId[w.to]!.pod == pod) w]..sort((a, b) => portTo[a.id]!.compareTo(portTo[b.id]!));
+      for (final (i, w) in leave.indexed) {
+        outAt[w.id] = stubOut + i * track;
+      }
+      for (final (i, w) in enter.indexed) {
+        inAt[w.id] = stubOut + i * track;
+      }
+    }
     final order = [...ok.where((w) => !stackedIds.contains(w.id))]..sort((a, b) {
         if (a.below != b.below) return a.below ? 1 : -1;
         return ((cardRects[a.from]!.center - cardRects[a.to]!.center).distance).compareTo((cardRects[b.from]!.center - cardRects[b.to]!.center).distance);
@@ -237,8 +258,17 @@ class RigGraphRouter {
       final pa = podRects[byId[w.from]!.pod], pb = podRects[byId[w.to]!.pod];
       final tipA = Offset(a.right, portFrom[w.id]!), tipB = Offset(b.left, portTo[w.id]!);
       // From the border of the card's pod to the border of the other's: the stubs inside the pods are straight.
-      final from = Offset(pa.right, tipA.dy), to = Offset(pb.left, tipB.dy);
-      var pts = grid.route(from, to, shared: w.below);
+      final from = Offset(pa.right + outAt[w.id]!, tipA.dy), to = Offset(pb.left - inAt[w.id]!, tipB.dy);
+      var pts = grid.route(from, to, shared: w.below, apart: true);
+      if (pts == null) {
+        squeezed = true;
+        pts = grid.route(from, to, shared: w.below);
+      }
+      if (pts == null) {
+        // The staggered ends were taken: the plain ones, a stub's length out.
+        final f2 = Offset(pa.right + stubOut, tipA.dy), t2 = Offset(pb.left - stubOut, tipB.dy);
+        pts = grid.route(f2, t2, shared: w.below) ?? grid.route(Offset(pa.right, tipA.dy), Offset(pb.left, tipB.dy), shared: w.below);
+      }
       // No way through (a crowded gap): a plain elbow, which may lie over another wire.
       pts ??= [from, Offset((from.dx + to.dx) / 2, from.dy), Offset((from.dx + to.dx) / 2, to.dy), to];
       pts = _dedupe([tipA, ...pts, tipB]);
@@ -270,6 +300,7 @@ class RigGraphRouter {
       [for (final r in podRects) r.shift(Offset(0, dy))],
       {for (final e in cardRects.entries) e.key: e.value.shift(Offset(0, dy))},
       {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)])},
+      squeezed: squeezed,
     );
   }
 

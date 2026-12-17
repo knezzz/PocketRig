@@ -80,6 +80,65 @@ void expectSharedLanesExact(RoutedGraph g, Set<String> below, String where) {
   }
 }
 
+/// What the person's live rig asked for: parallel runs of different wires at least 8 px apart, no run within 8 px of a card (but the
+/// stub into its own port), arrowheads at one card edge at least 12 px apart, everything inside the drawing, no run along a pod's side.
+void expectLive(RoutedGraph g, Set<String> shared, String where) {
+  final segs = <(String, Offset, Offset)>[
+    for (final w in g.wires.values)
+      for (var i = 0; i < w.points.length - 1; i++) (w.id, w.points[i], w.points[i + 1]),
+  ];
+  final all = Rect.fromLTWH(0, 0, g.size.width, g.size.height);
+  for (final w in g.wires.values) {
+    for (final p in w.points) {
+      expect(all.inflate(0.5).contains(p), isTrue, reason: '${w.id} leaves the drawing at $p $where');
+    }
+  }
+  for (var i = 0; i < segs.length; i++) {
+    for (var j = i + 1; j < segs.length; j++) {
+      final a = segs[i], b = segs[j];
+      if (a.$1 == b.$1 || (shared.contains(a.$1) && shared.contains(b.$1))) continue;
+      final v = a.$2.dx == a.$3.dx && b.$2.dx == b.$3.dx, h = a.$2.dy == a.$3.dy && b.$2.dy == b.$3.dy;
+      if (!v && !h) continue;
+      final gap = v ? (a.$2.dx - b.$2.dx).abs() : (a.$2.dy - b.$2.dy).abs();
+      final lap = v
+          ? min(max(a.$2.dy, a.$3.dy), max(b.$2.dy, b.$3.dy)) - max(min(a.$2.dy, a.$3.dy), min(b.$2.dy, b.$3.dy))
+          : min(max(a.$2.dx, a.$3.dx), max(b.$2.dx, b.$3.dx)) - max(min(a.$2.dx, a.$3.dx), min(b.$2.dx, b.$3.dx));
+      if (lap > 1) expect(gap, greaterThanOrEqualTo(8), reason: '${a.$1} and ${b.$1} run $gap px apart $where');
+    }
+  }
+  for (final s in segs) {
+    final box = Rect.fromPoints(s.$2, s.$3);
+    for (final e in g.cards.entries) {
+      final near = box.overlaps(e.value.inflate(8).deflate(0.5));
+      if (!near) continue;
+      // Only the wire's own end may be near a card: a stub that reaches the card's edge.
+      final stub = s.$2.dy == s.$3.dy && ((s.$3.dx - e.value.left).abs() < 1 || (s.$2.dx - e.value.left).abs() < 1 || (s.$3.dx - e.value.right).abs() < 1 || (s.$2.dx - e.value.right).abs() < 1) &&
+          s.$2.dy > e.value.top && s.$2.dy < e.value.bottom;
+      final vertical = s.$2.dx == s.$3.dx && g.wires[s.$1]!.points.length == 2; // a stacked pair's wire
+      expect(stub || vertical, isTrue, reason: '${s.$1} runs within 8 px of card ${e.key} $where');
+    }
+  }
+  for (final e in g.cards.entries) {
+    final ys = [
+      for (final w in g.wires.values)
+        if ((w.points.last.dx - e.value.left).abs() < 1 && w.points.last.dy > e.value.top && w.points.last.dy < e.value.bottom) w.points.last.dy
+    ]..sort();
+    for (var i = 1; i < ys.length; i++) {
+      expect(ys[i] - ys[i - 1], greaterThanOrEqualTo(12), reason: 'arrowheads into ${e.key} $where');
+    }
+  }
+  for (final s in segs) {
+    if (s.$2.dx != s.$3.dx) continue;
+    for (final pod in g.pods) {
+      final along = Rect.fromPoints(s.$2, s.$3).intersect(Rect.fromLTRB(0, pod.top, 1e6, pod.bottom));
+      if (along.height < 12) continue;
+      for (final side in [pod.left, pod.right]) {
+        expect((s.$2.dx - side).abs(), greaterThanOrEqualTo(8), reason: '${s.$1} runs along a pod side $where');
+      }
+    }
+  }
+}
+
 void main() {
   final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
   final topo = RigTopology.fromJson(teamTopology);
@@ -156,6 +215,16 @@ void main() {
         final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
         final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
         expectSharedLanesExact(g, {for (final x in m.routerWires) if (x.below) x.id}, 'at $w');
+      }
+    }
+  });
+
+  test('the live rig (its real spec: pm delegates to lead, lead to the other five, quality observes dev, the devs collaborate): the live acceptance at widths 760-1500', () {
+    for (var w = 760.0; w <= 1500; w += 20) {
+      for (final withTasks in [false, true]) {
+        final m = GraphModel.build(seats, topo, withTasks ? tasks : []);
+        final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires, fillWidth: w, fillHeight: 420);
+        expectLive(g, {for (final x in m.routerWires) if (x.below) x.id}, 'at $w${withTasks ? ' with tasks' : ''}');
       }
     }
   });

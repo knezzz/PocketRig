@@ -68,7 +68,9 @@ class GridRouter {
 
   /// The wire from [from] (the tip on a card's right edge) to [to] (the tip on another's left edge), as the corners of its path, or null
   /// when there is no way. Both y are on the grid ([snap]). The cells it takes are then used.
-  List<Offset>? route(Offset from, Offset to, {bool shared = false}) {
+  /// [apart]: no cell right beside another wire's run (12 px clear, never 6) is taken; the caller tries again without it when there is
+  /// no way.
+  List<Offset>? route(Offset from, Offset to, {bool shared = false, bool apart = false}) {
     final sx = ((from.dx + 3) / pitch).ceil(), sy = _ix(from.dy);
     final gx = ((to.dx - 3) / pitch).floor(), gy = _ix(to.dy);
     if (!_in(sx, sy) || !_in(gx, gy) || _blocked[sy * nx + sx] == 1 || _blocked[gy * nx + gx] == 1) return null;
@@ -115,9 +117,12 @@ class GridRouter {
           // Right beside another wire running the same way.
           for (final o in const [-1, 1]) {
             final bx = horizontal ? fx : fx + o, by = horizontal ? fy + o : fy;
-            if (_in(bx, by) && (_occ[by * nx + bx] & (own | ownShared)) != 0) add += _beside;
+            if (_in(bx, by) && (_occ[by * nx + bx] & (own | ownShared)) != 0) {
+              // Right beside a run of its own lane (a shared wire on the cells it merges with) is not "beside".
+              if (!(shared && (occ & ownShared) != 0)) add += apart ? 1 << 20 : _beside;
+            }
           }
-          go(fc * 4 + d, add);
+          if (add < 1 << 20) go(fc * 4 + d, add);
         }
       }
       // Turn, where no other wire is.

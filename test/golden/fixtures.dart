@@ -227,6 +227,7 @@ Map<String, Object?> get teamTopology => {
         for (final from in ['qa', 'review'])
           for (final to in ['dev1', 'dev2']) {'sourceId': 'n-team-$from', 'targetId': 'n-team-$to', 'kind': 'can_observe'},
         {'sourceId': 'n-team-dev1', 'targetId': 'n-team-dev2', 'kind': 'collaborates_with'},
+        {'sourceId': 'n-team-pm', 'targetId': 'n-team-lead', 'kind': 'delegates_to'},
       ],
     };
 

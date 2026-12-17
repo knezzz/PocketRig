@@ -1,4 +1,5 @@
 import '../main_agent.dart' show mainAgentRow;
+import 'seat_queue.dart';
 import '../usage_strip.dart' show contextColor, compactsSoon, contextWeight;
 import 'dart:async';
 
@@ -403,6 +404,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               }),
           const SizedBox(height: 16),
         ],
+        SeatQueue(seat: s),
         ..._now(k, s, d),
         if (s.isAgent) ..._model(k, s, d, live),
         ..._code(k, s, d),

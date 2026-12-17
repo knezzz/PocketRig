@@ -10,6 +10,7 @@ import 'package:alchemist/alchemist.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/rig/seat_queue.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/data/fleet.dart';
@@ -562,6 +563,13 @@ void main() {
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
+    // An agent's Info: the current task and the queue (impl has one in progress and one waiting).
+    for (final w in [390.0, 320.0]) {
+      _board('2e_seat_queue_${w.toInt()}', '2e · Agent › Info, current task and queue, $w wide', () {
+        _withBoardTasks();
+        return Scaffold(body: ListView(padding: const EdgeInsets.only(top: 60), children: [SeatQueue(seat: seatFromFixture('r-conveyor', 'impl'))]));
+      }, width: w);
+    }
     // The queue board (docs/queue-board-2026-12-13.md), with the mockups' tasks: the Mac's four columns under the team bar's
     // Details | Tiles, a card's dialog, the phone on Waiting, and an empty column on the phone.
     _board('2d_rig_board_wide', '2d · Rig › Work, the board, Mac', () {

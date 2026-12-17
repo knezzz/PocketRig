@@ -1,3 +1,4 @@
+import 'rig/seat_queue.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show max;
@@ -400,6 +401,8 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       if (s.inputTokens != null) '${s.inputTokens} tokens in',
     ].join(' · ');
     return ListView(children: [
+      // First: what it is doing and what waits for it.
+      SeatQueue(seat: s),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

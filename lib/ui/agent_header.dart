@@ -1,3 +1,4 @@
+import 'main_agent.dart';
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart' show fleet;
@@ -156,12 +157,14 @@ class AgentHeader extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 8),
                     child: Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
                   ),
+                // The phone: the main agent, one tap to its Chat, in every header.
+                if (!isDesktop) const MainAgentChip(compact: true),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
                 if (showing != null && onSwitch != null)
                   Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, onChanged: (_) => onSwitch!())),
+                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, iconOnly: !wide && !isDesktop && mainAgentOf(context) != null, onChanged: (_) => onSwitch!())),
                 if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
                 Padding(
                   padding: const EdgeInsets.only(right: 4),

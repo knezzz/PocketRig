@@ -23,6 +23,20 @@ bool isDesktop = !kIsWeb && Platform.isMacOS && !Platform.environment.containsKe
 MacOsOptions hostStoreMacOptions({String? service}) =>
     MacOsOptions(useDataProtectionKeyChain: false, accountName: service ?? HostStore.keychainService);
 
+/// Which agent is the main one: its computer, its team's name and its seat in the team.
+class MainAgentRef {
+  const MainAgentRef(this.hostId, this.rigName, this.logicalId);
+  final String hostId, rigName, logicalId;
+
+  factory MainAgentRef.fromJson(Map<String, dynamic> j) => MainAgentRef(j['host'] as String, j['rig'] as String, j['seat'] as String);
+  Map<String, dynamic> toJson() => {'host': hostId, 'rig': rigName, 'seat': logicalId};
+
+  @override
+  bool operator ==(Object other) => other is MainAgentRef && other.hostId == hostId && other.rigName == rigName && other.logicalId == logicalId;
+  @override
+  int get hashCode => Object.hash(hostId, rigName, logicalId);
+}
+
 /// Hosts, including their SSH keys, live in the platform keychain/keystore.
 class HostStore extends ChangeNotifier {
   HostStore({FlutterSecureStorage? storage}) : _storage = storage ?? FlutterSecureStorage(mOptions: hostStoreMacOptions());
@@ -34,6 +48,21 @@ class HostStore extends ChangeNotifier {
   static const _key = 'pocketrig.hosts.v1';
   static const _activeKey = 'pocketrig.activeHost.v1';
   static const _sidebarKey = 'pocketrig.sidebarWidth.v1';
+  static const _mainKey = 'pocketrig.mainAgent.v1';
+
+  /// The agent the person marked as main, on this device only (one at a time); null when none.
+  MainAgentRef? mainAgent;
+
+  /// Marks [ref] as the main agent (it replaces any other), or clears it with null. Kept across launches.
+  Future<void> setMainAgent(MainAgentRef? ref) async {
+    mainAgent = ref;
+    notifyListeners();
+    if (ref == null) {
+      await _storage.delete(key: _mainKey);
+    } else {
+      await _storage.write(key: _mainKey, value: jsonEncode(ref.toJson()));
+    }
+  }
 
   /// The desktop sidebar's width the person dragged it to, kept across launches.
   double sidebarWidth = defaultSidebarWidth;
@@ -64,6 +93,16 @@ class HostStore extends ChangeNotifier {
     }
     _activeId = await _storage.read(key: _activeKey);
     sidebarWidth = double.tryParse(await _storage.read(key: _sidebarKey) ?? '') ?? defaultSidebarWidth;
+    mainAgent = switch (await _storage.read(key: _mainKey)) {
+      final raw? => () {
+          try {
+            return MainAgentRef.fromJson((jsonDecode(raw) as Map).cast());
+          } catch (_) {
+            return null; // a damaged value is no main agent
+          }
+        }(),
+      _ => null,
+    };
     if (isDesktop && !all.any((h) => h.isLocal)) {
       // This Mac always heads the list; saved hosts stay (a save writes the whole list back).
       all.insert(0, Host.local(Platform.environment['USER'] ?? ''));

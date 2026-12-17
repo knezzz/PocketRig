@@ -31,9 +31,12 @@ AgentViews agentViews(Seat? seat) {
 /// terminal" on the chat (desktop and phone share it). In a narrow header ([compact]) it is an icon and the view's name, still
 /// read out in full, so the agent's name keeps its room. [onChanged] gets the view to go to; the screen does the going there.
 class AgentViewSwitch extends StatelessWidget {
-  const AgentViewSwitch({super.key, required this.showing, required this.onChanged, this.views = const AgentViews(), this.compact = false});
+  const AgentViewSwitch({super.key, required this.showing, required this.onChanged, this.views = const AgentViews(), this.compact = false, this.iconOnly = false});
   final AgentView showing;
   final bool compact;
+
+  /// With [compact]: only the icon (the header has to share its row with the main agent's chip).
+  final bool iconOnly;
 
   /// The other view, when it is not there: the button is dimmed with its reason as a tooltip, and doesn't go anywhere. Never hidden.
   final AgentViews views;
@@ -63,8 +66,7 @@ class AgentViewSwitch extends StatelessWidget {
         child: compact
             ? Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(to == AgentView.chat ? Icons.chat_bubble_outline : Icons.terminal, size: 16),
-                const SizedBox(width: 6),
-                Text(to == AgentView.chat ? 'Chat' : 'Terminal'),
+                if (!iconOnly) ...[const SizedBox(width: 6), Text(to == AgentView.chat ? 'Chat' : 'Terminal')],
               ])
             : Text(label),
       ),

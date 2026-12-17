@@ -1,3 +1,4 @@
+import '../main_agent.dart' show mainAgentRow;
 import 'package:flutter/material.dart';
 
 import '../../data/fleet.dart' show fleet;
@@ -155,6 +156,7 @@ ActionRows seatMenuRows(BuildContext context, String rigName, Seat s,
     if (s.isClaude && s.resumeToken != null) (Icons.open_in_new, 'Open in Claude', null, () => openInClaude(context, s)),
     menuBreak,
     if (onDetails != null) (Icons.info_outline, 'Agent details', null, onDetails),
+    if (mainAgentRow(context, rigName, s) case final m?) (m.icon, m.label, null, m.run),
     ...extra,
     if (s.isClaude && live) (Icons.compress_outlined, 'Compact', null, () => runSeatAction(context, 'compact', s, onRefresh: refresh)),
     if (s.isClaude && live)

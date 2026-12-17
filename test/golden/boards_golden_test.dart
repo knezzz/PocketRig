@@ -50,6 +50,8 @@ import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
+import 'package:pocket_rig/ui/main_agent.dart';
+
 import 'fixtures.dart';
 
 /// Let polling, SSH and the fake streams land (3 s in 100 ms steps), without
@@ -592,6 +594,44 @@ void main() {
       addTearDown(() => isDesktop = false);
       return RigChatPager(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'));
     }, root: true, width: 1280, height: 640);
+    // The main agent (lead, marked): the Mac's sidebar entry; the phone's header chip at 390 and 320; its chip over another agent's chat;
+    // and the entry in each state.
+    void markLead() => _store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    _board('10_main_agent_mac', '10 · Main agent, Mac sidebar', () => const AppShell(), root: true, width: 1280, height: 800,
+        before: () {
+      _asDesktop();
+      markLead();
+    });
+    _board('10_main_agent_phone', '10 · Main agent, phone header chip', () => const AppShell(), root: true, before: () {
+      _withInboxLog();
+      markLead();
+    });
+    _board('10_main_agent_phone320', '10 · Main agent, phone header chip, 320 wide', () => const AppShell(),
+        root: true, width: 320, before: () {
+      _withInboxLog();
+      markLead();
+    });
+    _board('10_main_agent_chat', '10 · Main agent, chip over another agent\'s chat',
+        () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'impl'), asChat: true), before: markLead);
+    _board('10_main_agent_states', '10 · Main agent, the entry in each state', () {
+      final lead = seatFromFixture('r-conveyor', 'lead');
+      const ref = MainAgentRef('h', 'conveyor', 'lead');
+      MainView v(MainKind kind, {Status? status, String line = 'conveyor · homelab'}) => MainView(ref, kind, seat: lead, status: status, line: line);
+      return Material(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            MainAgentCard(v(MainKind.shown, status: Status.needsYou)),
+            MainAgentCard(v(MainKind.shown, status: Status.working)),
+            MainAgentCard(v(MainKind.shown, status: Status.idle)),
+            MainAgentCard(v(MainKind.shown, status: Status.working), selected: true),
+            MainAgentCard(v(MainKind.offline, line: 'homelab is offline')),
+            MainAgentCard(v(MainKind.removed, line: 'Team removed')),
+            const MainAgentCard(null),
+          ]),
+        ),
+      );
+    }, height: 560);
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

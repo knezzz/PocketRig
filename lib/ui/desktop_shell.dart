@@ -10,6 +10,7 @@ import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/ux_log.dart' show UxRouteObserver, uxRoutes;
 import 'needs_you_banner.dart' show inboxRequests;
+import 'main_agent.dart';
 import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
@@ -697,6 +698,8 @@ class _Sidebar extends StatelessWidget {
                   ),
               ]),
             ),
+            // The main agent: fixed under Search, above Teams and Needs you.
+            const MainAgentEntry(),
             NavRow(
               leading: const AppIcon(AppIconKind.rig, size: 16),
               label: 'Teams',
@@ -1259,6 +1262,7 @@ class _RigGroup extends StatelessWidget {
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
+            star: MainMarkAfter(host.id, r.rig.name, s.logicalId),
             // Its own worktree, only when it is not the rig's.
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
             ctx: s.launchFailed ? null : s.contextUsedPercent,
@@ -1374,6 +1378,7 @@ class _Row extends StatelessWidget {
     this.noIcon = false,
     this.runtime,
     this.worktree,
+    this.star,
     this.wtLine,
     required this.label,
     this.labelColor,
@@ -1424,6 +1429,9 @@ class _Row extends StatelessWidget {
 
   /// The worktree chip after the label: only a worktree that is not main.
   final String? worktree;
+
+  /// After the name: the main agent's star.
+  final Widget? star;
 
   /// The second line: the worktree this row runs in (its glyph and name, muted), from the name's column. Null in the main checkout.
   final String? wtLine;
@@ -1563,6 +1571,7 @@ class _Row extends StatelessWidget {
                                     .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null)),
                                 overflow: TextOverflow.ellipsis),
                           ),
+                          if (star case final s?) s,
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),

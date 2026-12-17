@@ -1,3 +1,4 @@
+import '../main_agent.dart' show mainAgentRow;
 import '../usage_strip.dart' show contextColor, compactsSoon, contextWeight;
 import 'dart:async';
 
@@ -408,6 +409,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
         if (canQueue(s) || (s.nodeId != null && s.rigId.isNotEmpty) || widget.extraActions.isNotEmpty) ...[
           BorderedList(children: [
             for (final (icon, label, run) in widget.extraActions) DetailRow(label, null, icon: icon, onTap: () => _leave(run)),
+            if (mainAgentRow(context, widget.rigName, s) case final m?) DetailRow(m.label, null, icon: m.icon, onTap: () => _leave(m.run)),
             if (canQueue(s)) DetailRow('Add to queue…', null, icon: Icons.playlist_add, onTap: _addToQueue),
             if (s.nodeId != null && s.rigId.isNotEmpty) DetailRow('Edit in team file', null, icon: Icons.edit_outlined, onTap: _editSpec),
           ]),

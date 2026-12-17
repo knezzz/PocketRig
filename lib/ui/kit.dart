@@ -234,12 +234,12 @@ class PageHeader extends StatelessWidget {
       // sit on the body's edges; narrower, the same 20.
       final wide = inColumn && !isDesktop && box.maxWidth > pageColumnWidth;
       final side = wide ? 0.0 : 20.0;
-      return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide);
+      return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide, box.maxWidth);
     });
   }
 
   Widget _bar(BuildContext context, Tokens k, TextTheme t, ShellMenu? menu, bool canPop, TextStyle? titleStyle,
-      double topGap, double side, bool wide) {
+      double topGap, double side, bool wide, double width) {
     // A Material, not a filled box, so ink in the header (git line, Retry, host chip) shows above the fill.
     return Material(
       color: k.ground,
@@ -308,7 +308,8 @@ class PageHeader extends StatelessWidget {
                 ),
                 if (beside != null) ...[const SizedBox(width: 24), Expanded(child: Align(alignment: Alignment.centerLeft, child: beside))],
                 // The phone: in every header, one tap to the main agent's Chat.
-                if (!isDesktop) const MainAgentChip(),
+                // Under about 360 wide the title needs the room: star and state, no name.
+                if (!isDesktop) MainAgentChip(compact: width < 360),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
                 for (final (i, a) in actions.indexed)
                   // An icon button's glyph sits 12 inside its 48 tap box: the last one is moved out so the glyph, not the box, ends on the gutter.

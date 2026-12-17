@@ -39,6 +39,13 @@ class MainView {
   final String line;
 
   bool get greyed => kind == MainKind.offline || kind == MainKind.removed;
+
+  /// What a tap on a greyed entry says: why it can't open, and what brings it back.
+  String get why => switch (kind) {
+        MainKind.offline => '${ref.logicalId} can\'t be opened: $line. It opens again when the computer is back.',
+        MainKind.removed => '${ref.logicalId} can\'t be opened: ${line.toLowerCase()}. Make another agent the main one from its ⋯ menu.',
+        _ => line,
+      };
   String get word => switch (kind) {
         MainKind.offline => 'Offline',
         MainKind.removed => 'Removed',
@@ -66,7 +73,7 @@ MainView? mainView(HostStore store) {
 /// Opens the main agent's Chat; a greyed one says why instead.
 void openMainAgent(BuildContext context, MainView v) {
   final seat = v.seat;
-  if (v.kind != MainKind.shown || seat == null) return toast(context, v.line);
+  if (v.kind != MainKind.shown || seat == null) return toast(context, v.why);
   useHost(context, v.host!);
   openSeatFromAlert(v.ref.rigName, seat, chat: true);
 }
@@ -275,7 +282,11 @@ class MainAgentChipView extends StatelessWidget {
             label: 'Main agent ${v.ref.logicalId}, ${v.word}. Opens its chat',
             excludeSemantics: true,
             onTap: () => openMainAgent(context, v),
-            child: Material(
+            // The chip is 32 tall; the tap target 44.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openMainAgent(context, v),
+              child: SizedBox(height: 44, child: Center(child: Material(
               color: need ? k.waitFill : (grey ? Colors.transparent : k.control),
               shape: StadiumBorder(side: BorderSide(color: need ? k.waitLine : k.border)),
               clipBehavior: Clip.antiAlias,
@@ -289,7 +300,7 @@ class MainAgentChipView extends StatelessWidget {
                       MainStar(outline: grey),
                       const SizedBox(width: 6),
                       // Narrow phones drop the name and keep the star and the state.
-                      if (!compact && MediaQuery.sizeOf(context).width >= 360) ...[
+                      if (!compact) ...[
                         Flexible(child: Text(v.ref.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: grey ? k.muted : null))),
                         const SizedBox(width: 6),
                       ],
@@ -298,7 +309,7 @@ class MainAgentChipView extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
+            )))),
           ),
         );
   }

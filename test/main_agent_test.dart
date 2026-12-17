@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ui/kit.dart' show PageHeader;
 import 'package:pocket_rig/ui/main_agent.dart';
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
 
@@ -112,6 +113,52 @@ void main() {
     expect(chip, findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Main agent lead, .*Opens its chat$')), findsWidgets);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [390.0, 320.0]) {
+    testWidgets('the phone chip at ${width.toInt()} px: ${width < 360 ? 'star and state, the title keeps its room' : 'with the name'}; its tap target is 44 tall', (tester) async {
+      final store = await installFakes();
+      await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+      tester.view.physicalSize = Size(width, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      fleet.sync(store.hosts);
+      await tester.pumpWidget(MaterialApp(home: phone(store, const Scaffold(body: PageHeader(title: 'Needs you 3')), width: width)));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.byType(MainAgentChipView), findsOneWidget);
+      final chip = find.descendant(of: find.byType(MainAgentChipView), matching: find.text('lead'));
+      expect(chip, width < 360 ? findsNothing : findsOneWidget);
+      expect(find.text('Needs you 3'), findsOneWidget, reason: 'the title is whole');
+      final box = tester.getSize(find.descendant(of: find.byType(MainAgentChipView), matching: find.byType(GestureDetector)).first);
+      expect(box.height, greaterThanOrEqualTo(44));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('a greyed entry says why when tapped', (tester) async {
+    final store = await installFakes();
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final feed = fleet.feedFor(homelab);
+    await store.setMainAgent(MainAgentRef(homelab.id, 'gone-team', 'lead'));
+    await tester.pump();
+    await tester.tap(find.text('Removed'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('lead can\'t be opened: team removed'), findsOneWidget);
+    await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    feed.error = 'no route';
+    feed.notifyListeners();
+    await tester.pump();
+    await tester.tap(find.text('Offline'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('is offline. It opens again when the computer is back'), findsOneWidget);
+    feed.error = null;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('the agent menu row marks, moves with Undo, and clears; an agent outside a team has none', (tester) async {

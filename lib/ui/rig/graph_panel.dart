@@ -88,9 +88,10 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
           left: left,
           top: top,
           width: graphPanelWidth,
-          height: height,
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(
+            // As high as its content, up to the room (a short terminal leaves no gap under it).
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: height),
               child: GraphPanelBody(
                 rigName: rigName,
                 seat: seat,
@@ -237,6 +238,8 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
     final chatOk = views.chatWhy == null, termOk = views.terminalWhy == null;
     // The view in use: the one asked for if the seat has it, else the other.
     final view = _view == AgentView.chat ? (chatOk ? AgentView.chat : AgentView.terminal) : (termOk ? AgentView.terminal : AgentView.chat);
+    // A terminal peek is as high as its text; a chat fills the panel.
+    final fit = !widget.sheet && !needs && view == AgentView.terminal;
     final showOutput = !needs || !widget.sheet || _output;
     final output = SizedBox(
       height: widget.sheet ? 240 : (needs ? 180 : null),
@@ -337,13 +340,15 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
               ]),
             ),
           )
-        : Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switcher, Expanded(child: output)]));
+        : fit
+            ? Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [switcher, Flexible(child: output)]))
+            : Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switcher, Expanded(child: output)]));
     return Material(
           color: k.surface,
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
     );
   }
 }
@@ -413,6 +418,7 @@ class _PeekTerminalState extends State<_PeekTerminal> {
     // lines at its foot.
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: 1,
       child: Container(
         margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
         decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(8)),

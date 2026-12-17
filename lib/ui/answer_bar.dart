@@ -60,10 +60,10 @@ class AnswerBar extends StatelessWidget {
     final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
     final mouse = navMouse();
     final size = mouse ? compactAction : _touchAction;
-    Widget outlined(String label, VoidCallback? on) => OutlinedButton(
+    Widget outlined(String label, VoidCallback? on, {double inset = 8}) => OutlinedButton(
           onPressed: busy ? null : on,
           style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: inset),
             textStyle: text,
             side: BorderSide(color: k.border),
           ).merge(compact ? compactAction : size),
@@ -86,8 +86,10 @@ class AnswerBar extends StatelessWidget {
     final more = [
       if (onAllowAuto != null) (Icons.bolt_outlined, 'Allow & switch to auto', null, busy ? null : onAllowAuto),
     ];
-    final side = mouse ? 32.0 : 48.0;
     return LayoutBuilder(builder: (context, box) {
+      // Under 360 px the buttons are as wide as their words (10 px padding, 8 px gaps) and the ⋯ 32 wide: all three read whole.
+      final tight = box.maxWidth < 360;
+      final side = mouse || tight ? 32.0 : 48.0;
       final wide = box.maxWidth > ButtonRow.wide;
       final scoped = onAlways != null && alwaysScope != null;
       final menu = more.isEmpty ? null : _MoreMenu(rows: more, askKey: askKey, side: side);
@@ -113,10 +115,18 @@ class AnswerBar extends StatelessWidget {
             ),
             if (open != null) ...[const SizedBox(width: 12), open],
           ])
+        else if (tight)
+          Row(children: [
+            outlined('Deny', onDeny, inset: 10),
+            const SizedBox(width: 8),
+            if (onAlways != null) ...[outlined('Always', onAlways, inset: 10), const SizedBox(width: 8)],
+            allow(10),
+            if (menu != null) ...[const SizedBox(width: 8), menu],
+          ])
         else
           Row(children: [
-            // The three share the width 4:5:6, about their labels' lengths, so none is cut (Deny and Always read whole at 320) and Allow once stays the widest.
-            Expanded(child: ButtonRow(leftFlexes: const [4, 5], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow(4))),
+            // The three share the width 3:4:6, about their labels' lengths, so Allow once stays the widest.
+            Expanded(child: ButtonRow(leftFlexes: const [3, 4], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow(4))),
             if (menu != null) ...[const SizedBox(width: 8), menu],
           ]),
         if (under.isNotEmpty)

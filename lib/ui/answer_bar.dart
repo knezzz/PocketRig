@@ -115,8 +115,8 @@ class AnswerBar extends StatelessWidget {
           ])
         else
           Row(children: [
-            // The three share the width 3:4:6, about their labels' lengths, so none is cut and Allow once stays the widest.
-            Expanded(child: ButtonRow(leftFlexes: const [3, 4], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow(4))),
+            // The three share the width 4:5:6, about their labels' lengths, so none is cut (Deny and Always read whole at 320) and Allow once stays the widest.
+            Expanded(child: ButtonRow(leftFlexes: const [4, 5], rightFlex: 6, left: [outlined('Deny', onDeny), if (onAlways != null) outlined('Always', onAlways)], right: allow(4))),
             if (menu != null) ...[const SizedBox(width: 8), menu],
           ]),
         if (under.isNotEmpty)

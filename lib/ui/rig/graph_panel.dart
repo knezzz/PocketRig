@@ -1,0 +1,493 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../data/fleet.dart';
+import '../../data/needs_you.dart' show askSig;
+import '../../main.dart' show AppScope;
+import '../../models.dart';
+import '../../chat/pane_preview.dart' show readPane;
+import '../agent_view_switch.dart';
+import '../chat_screen.dart' show ChatPage;
+import '../inbox/answering.dart';
+import '../inbox/needs_you_card.dart';
+import '../open_agents_on.dart';
+import '../status_shape.dart';
+import '../theme.dart';
+
+/// The graph's floating panel: a click (tap on a phone) on a seat shows its live output, read only, and when it needs you the
+/// same request card as Needs you, with the same answers. One at a time: another seat moves it.
+const graphPanelWidth = 352.0;
+
+/// The panel of each overlay (the app has one: so one panel at a time).
+final _entries = <OverlayState, OverlayEntry>{};
+
+/// Shuts the panel (a no-op when none is open).
+void closeGraphPanel() {
+  for (final e in _entries.values) {
+    e.remove();
+  }
+  _entries.clear();
+}
+
+/// Opens the panel for [seat], or moves it. With an [anchor] (the seat's rect on screen) on a wide window it floats beside the seat,
+/// on the side with room, and a click outside shuts it; otherwise it is a bottom sheet. [onOpen] opens the whole agent.
+void showGraphPanel(BuildContext context, {required String rigName, required Seat seat, Rect? anchor, required void Function(Seat) onOpen}) {
+  final wide = MediaQuery.sizeOf(context).width >= 700;
+  if (anchor == null || !wide) {
+    closeGraphPanel();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(maxHeight: _roomOf(context) * 0.62),
+      builder: (context) => GraphPanelBody(
+        rigName: rigName,
+        seat: seat,
+        sheet: true,
+        onOpen: (s) {
+          Navigator.of(context).pop();
+          onOpen(s);
+        },
+        onClose: () => Navigator.of(context).pop(),
+      ),
+    );
+    return;
+  }
+  final overlay = Overlay.of(context);
+  _entries.remove(overlay)?.remove(); // another seat moves it
+  // The overlay may not start at the window's corner: the seat's rect in its own coordinates.
+  final at = overlay.context.findRenderObject();
+  final here = at is RenderBox && at.attached ? at.globalToLocal(anchor.topLeft) & anchor.size : anchor;
+  // The overlay sits above the page's inherited widgets: bring the theme and the app's scope along.
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  final store = AppScope.read(context);
+  late final OverlayEntry entry;
+  void close() {
+    if (identical(_entries[overlay], entry)) {
+      _entries.remove(overlay);
+      entry.remove();
+    }
+  }
+
+  entry = OverlayEntry(
+    builder: (context) => themes.wrap(AppScope(store: store, child: LayoutBuilder(builder: (context, box) {
+      const gap = 14.0, edge = 8.0;
+      final height = math.min(box.maxHeight - 2 * edge, 560.0);
+      // The side with room: right of the seat, else left of it.
+      final right = here.right + gap + graphPanelWidth + edge <= box.maxWidth;
+      final left = right ? here.right + gap : math.max(edge, here.left - gap - graphPanelWidth);
+      final top = here.top.clamp(edge, math.max(edge, box.maxHeight - height - edge)).toDouble();
+      final tip = (here.center.dy - top).clamp(24.0, height - 24).toDouble();
+      return Stack(children: [
+        // A click outside shuts it, and goes on to whatever it hit (another seat moves the panel).
+        Positioned.fill(child: Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => close())),
+        Positioned(
+          left: left,
+          top: top,
+          width: graphPanelWidth,
+          height: height,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: GraphPanelBody(
+                rigName: rigName,
+                seat: seat,
+                onOpen: (s) {
+                  close();
+                  onOpen(s);
+                },
+                onClose: close,
+              ),
+            ),
+            // The pointer toward the seat.
+            Positioned(
+              left: right ? -6 : null,
+              right: right ? null : -6,
+              top: tip - 6,
+              child: IgnorePointer(child: _Pointer(toLeft: right)),
+            ),
+          ]),
+        ),
+      ]);
+    }))),
+  );
+  _entries[overlay] = entry;
+  overlay.insert(entry);
+}
+
+/// The height the app has here: its navigator's (the window's, or what a test gives it).
+double _roomOf(BuildContext context) {
+  final nav = Navigator.of(context).context.findRenderObject();
+  return nav is RenderBox && nav.hasSize ? nav.size.height : MediaQuery.sizeOf(context).height;
+}
+
+class _Pointer extends StatelessWidget {
+  const _Pointer({required this.toLeft});
+  final bool toLeft;
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Transform.rotate(
+      angle: math.pi / 4,
+      child: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          color: k.surface,
+          border: Border(
+            left: toLeft ? BorderSide(color: k.border) : BorderSide.none,
+            bottom: toLeft ? BorderSide(color: k.border) : BorderSide.none,
+            right: toLeft ? BorderSide.none : BorderSide(color: k.border),
+            top: toLeft ? BorderSide.none : BorderSide(color: k.border),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The panel's content: header (seat, state, Live, close), the request card when the seat needs you, the output (Chat or Terminal,
+/// read only), and Open <seat>. [sheet]: on a phone, in a bottom sheet.
+class GraphPanelBody extends StatefulWidget {
+  const GraphPanelBody({super.key, required this.rigName, required this.seat, required this.onOpen, required this.onClose, this.sheet = false});
+  final String rigName;
+  final Seat seat;
+  final bool sheet;
+  final void Function(Seat) onOpen;
+  final VoidCallback onClose;
+
+  @override
+  State<GraphPanelBody> createState() => _GraphPanelBodyState();
+}
+
+class _GraphPanelBodyState extends State<GraphPanelBody> {
+  /// The setting's view, for this click; the switch in the panel changes it for this panel only.
+  late AgentView _view = graphPeekView.value;
+  bool _output = false; // on a phone a seat that needs you shows its output when asked
+  PendingAsk? _pending;
+  String? _pendingFor;
+  HostFeed? _feed;
+
+  @override
+  void initState() {
+    super.initState();
+    // Esc always closes: this handler runs before any focused widget's (the chat's, a selection's).
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return false;
+    widget.onClose();
+    return true;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final host = AppScope.read(context).active;
+    final feed = host == null ? null : fleet.feedFor(host);
+    if (!identical(feed, _feed)) {
+      _feed?.removeListener(_onFeed);
+      _feed = feed?..addListener(_onFeed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _feed?.removeListener(_onFeed);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  void _onFeed() {
+    if (mounted) setState(() {});
+  }
+
+  /// The seat as the feed has it now (the state and the ask move while the panel is open); the clicked one if it is gone.
+  Seat get _seat {
+    for (final r in _feed?.rigs ?? const <RigWithSeats>[]) {
+      if (r.rig.name != widget.rigName) continue;
+      for (final s in r.seats) {
+        if (s.logicalId == widget.seat.logicalId) return s;
+      }
+    }
+    return widget.seat;
+  }
+
+  void _readPending(Host host, Seat seat) {
+    final sig = askSig(seat);
+    if (_pendingFor == sig) return;
+    _pendingFor = sig;
+    PendingAsk.load(host, seat).then((p) {
+      if (mounted && _pendingFor == sig) setState(() => _pending = p);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final host = AppScope.read(context).active;
+    final seat = _seat;
+    final status = Status.of(seat.state);
+    final needs = seat.state == SeatState.needsYou && host != null;
+    if (needs) _readPending(host, seat);
+    final views = agentViews(seat);
+    final chatOk = views.chatWhy == null, termOk = views.terminalWhy == null;
+    // The view in use: the one asked for if the seat has it, else the other.
+    final view = _view == AgentView.chat ? (chatOk ? AgentView.chat : AgentView.terminal) : (termOk ? AgentView.terminal : AgentView.chat);
+    final showOutput = !needs || !widget.sheet || _output;
+    final output = SizedBox(
+      height: widget.sheet ? 240 : (needs ? 180 : null),
+      child: view == AgentView.chat
+          ? ChatPage(rigName: widget.rigName, seat: seat, embedded: true, readOnly: true, pickers: false)
+          : _PeekTerminal(key: ValueKey('${seat.logicalId}-term'), rigName: widget.rigName, seat: seat),
+    );
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 4, 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 3), child: StatusShape(status, size: 16, semantics: false)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(seat.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(status.label, style: TextStyle(fontSize: kSmall, color: needs ? k.wait : k.muted)),
+              Text(' · ', style: TextStyle(fontSize: kSmall, color: k.muted)),
+              Icon(Icons.circle, size: 7, color: k.added),
+              Text(widget.sheet ? ' Live' : ' Live, read only', style: TextStyle(fontSize: kSmall, color: k.added)),
+            ]),
+          ]),
+        ),
+        IconButton(tooltip: 'Close', onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
+      ]),
+    );
+    // The app's small segmented switch (as Details | Tiles in a team's header), on the card's left edge.
+    final switcher = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: _PanelSwitch(view: view, chat: chatOk, terminal: termOk, onChanged: (v) => setState(() => _view = v)),
+      ),
+    );
+    final foot = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      child: Row(children: [
+        if (!widget.sheet) Expanded(child: Text('Esc closes', style: TextStyle(fontSize: kSmall, color: k.muted))) else const Spacer(),
+        widget.sheet
+            ? Expanded(child: OutlinedButton(onPressed: () => widget.onOpen(seat), style: compactAction, child: Text('Open ${seat.logicalId}')))
+            : OutlinedButton(onPressed: () => widget.onOpen(seat), style: compactAction, child: Text('Open ${seat.logicalId}')),
+      ]),
+    );
+    final body = widget.sheet
+        ? Flexible(
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                if (needs)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: NeedsYouCard(
+                      key: ValueKey('ask-${askSig(seat)}'),
+                      host: host,
+                      seat: seat,
+                      where: [host.name, widget.rigName].join(', '),
+                      age: seat.waitingSince,
+                      pending: _pending,
+                      onOpen: () => widget.onOpen(seat),
+                      onAnswered: () => setState(() {}),
+                    ),
+                  ),
+                if (needs)
+                  ListTile(
+                    title: const Text('Output: Chat, Terminal'),
+                    trailing: Icon(_output ? Icons.expand_less : Icons.chevron_right),
+                    onTap: () => setState(() => _output = !_output),
+                  ),
+                if (!needs || _output) ...[switcher, output],
+              ]),
+            ),
+          )
+        : needs
+        ? Expanded(
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: NeedsYouCard(
+                    key: ValueKey('ask-${askSig(seat)}'),
+                    host: host,
+                    seat: seat,
+                    where: [host.name, widget.rigName].join(', '),
+                    age: seat.waitingSince,
+                    pending: _pending,
+                    onOpen: () => widget.onOpen(seat),
+                    onAnswered: () => setState(() {}),
+                  ),
+                ),
+                if (widget.sheet)
+                  ListTile(
+                    title: const Text('Output: Chat, Terminal'),
+                    trailing: Icon(_output ? Icons.expand_less : Icons.chevron_right),
+                    onTap: () => setState(() => _output = !_output),
+                  )
+                else
+                  switcher,
+                if (showOutput) ...[if (widget.sheet) switcher, output],
+              ]),
+            ),
+          )
+        : Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switcher, Expanded(child: output)]));
+    return Material(
+          color: k.surface,
+          elevation: widget.sheet ? 0 : 12,
+          shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
+    );
+  }
+}
+
+/// The agent's screen, read only: its tmux pane's text, read again every 2 s while the panel is open. It does not attach or
+/// resize anything (a tile's terminal resizes the agent's window to itself; a peek must not rewrap someone else's session).
+/// Costs one short read over SSH every 2 s while open; colours are not kept.
+class _PeekTerminal extends StatefulWidget {
+  const _PeekTerminal({super.key, required this.rigName, required this.seat});
+  final String rigName;
+  final Seat seat;
+  @override
+  State<_PeekTerminal> createState() => _PeekTerminalState();
+}
+
+class _PeekTerminalState extends State<_PeekTerminal> {
+  Timer? _timer;
+  String? _text;
+  bool _read = false, _reading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _load();
+      _timer = Timer.periodic(const Duration(seconds: 2), (_) => _load());
+    });
+  }
+
+  Future<void> _load() async {
+    final host = AppScope.read(context).active;
+    if (host == null || _reading) return;
+    _reading = true;
+    try {
+      final out = await readPane(host, widget.seat);
+      if (!mounted) return;
+      // Trailing blanks go: the pane is as tall as the window, mostly empty under a short screen.
+      final lines = [for (final l in (out ?? '').split('\n')) l.trimRight()];
+      while (lines.isNotEmpty && lines.last.isEmpty) {
+        lines.removeLast();
+      }
+      final text = lines.join('\n');
+      if (!_read || text != _text) setState(() => _text = text.isEmpty ? null : text);
+      _read = true;
+    } catch (_) {
+      if (mounted) setState(() => _read = true);
+    } finally {
+      _reading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    if (!_read) return const SizedBox.shrink();
+    if (_text == null) {
+      return Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('Nothing on its screen yet.', style: TextStyle(fontSize: kSmall, color: k.muted))));
+    }
+    // A dark block in both themes (a terminal is dark; 4.5:1 and better in light too), as high as its text up to the room, the newest
+    // lines at its foot.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        decoration: BoxDecoration(color: const Color(0xFF111111), borderRadius: BorderRadius.circular(8)),
+        child: SingleChildScrollView(
+          reverse: true,
+          padding: const EdgeInsets.all(10),
+          child: SelectableText(_text!, style: mono(context, size: 11, color: const Color(0xFFE6E6E6))),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chat | Terminal as the app draws its small segmented switches (RigViewSwitch): 28 tall on the fill, the chosen segment on the
+/// control with a hairline; a view the seat does not have is dimmed and does nothing.
+class _PanelSwitch extends StatelessWidget {
+  const _PanelSwitch({required this.view, required this.chat, required this.terminal, required this.onChanged});
+  final AgentView view;
+  final bool chat, terminal;
+  final ValueChanged<AgentView> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    Widget segment(AgentView v, String label, bool enabled) {
+      final on = view == v;
+      return Semantics(
+        button: true,
+        selected: on,
+        enabled: enabled,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: enabled ? () => onChanged(v) : null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? () => onChanged(v) : null,
+          child: MouseRegion(
+            cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
+            child: Container(
+              height: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: on ? k.control : Colors.transparent,
+                borderRadius: BorderRadius.circular(kRadius - 1),
+                border: on ? Border.all(color: k.border) : null,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(label,
+                    style: TextStyle(
+                        fontFamily: fontMono,
+                        fontSize: kText,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                        color: on ? k.ink : (enabled ? k.muted : k.muted.withValues(alpha: 0.5)))),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      label: 'Output view',
+      container: true,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          segment(AgentView.chat, 'Chat', chat),
+          const SizedBox(width: 2),
+          segment(AgentView.terminal, 'Terminal', terminal),
+        ]),
+      ),
+    );
+  }
+}

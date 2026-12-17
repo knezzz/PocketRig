@@ -173,6 +173,18 @@ class _AppSection extends StatelessWidget {
     if (picked != null) await setOpenAgentsOn(picked);
   }
 
+  Future<void> _pickGraphPeek(BuildContext context) async {
+    final picked = await showDialogOrSheet<AgentView>(
+      context,
+      dialogTop: 20,
+      child: OptionSheet<AgentView>(title: 'Graph: clicking an agent shows', current: graphPeekView.value, options: const [
+        (AgentView.chat, 'Chat', 'The last messages, live'),
+        (AgentView.terminal, 'Terminal', 'The live screen'),
+      ]),
+    );
+    if (picked != null) await setGraphPeek(picked);
+  }
+
   Future<void> _pickRigOpens(BuildContext context) async {
     final picked = await _pick(context, 'Clicking a team in the sidebar opens', sidebarRigOpens.value,
         [for (final m in const [RigMode.tiles, RigMode.rig]) (m, sidebarRigOpensLabel(m))]);
@@ -204,6 +216,11 @@ class _AppSection extends StatelessWidget {
           builder: (context, m, _) =>
               _SettingRow(label: 'Clicking a team in the sidebar opens', value: sidebarRigOpensLabel(m), onTap: () => _pickRigOpens(context)),
         ),
+      ValueListenableBuilder(
+        valueListenable: graphPeekView,
+        builder: (context, v, _) =>
+            _SettingRow(label: 'Graph: clicking an agent shows', value: openAgentsOnLabel(v), onTap: () => _pickGraphPeek(context)),
+      ),
       ValueListenableBuilder(
         valueListenable: debugOverlay,
         builder: (context, on, _) => _SettingRow(

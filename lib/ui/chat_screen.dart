@@ -155,7 +155,8 @@ class ChatPage extends StatefulWidget {
       this.active = true,
       this.draft,
       this.header,
-      this.pickers = true});
+      this.pickers = true,
+      this.readOnly = false});
   final String rigName;
   final Seat seat;
 
@@ -182,6 +183,9 @@ class ChatPage extends StatefulWidget {
 
   /// The composer's text, kept by the pager so a draft survives the page being swiped away.
   final TextEditingController? draft;
+
+  /// Only the conversation: no message field, no permission dock (the graph's panel leads with the request card), no pills.
+  final bool readOnly;
 
   /// The composer's pickers row (attach, model, effort, mode): off in a small tile, whose chat is the reply box alone.
   final bool pickers;
@@ -866,7 +870,7 @@ class _ChatPageState extends State<ChatPage> {
           child: LayoutBuilder(
             builder: (context, box) => Column(children: [
               Expanded(child: ImageDropTarget(onPaste: _addPaths, child: body)),
-              if (permission && !canRestartInTmux(_seat))
+              if (!widget.readOnly && permission && !canRestartInTmux(_seat))
                 ConstrainedBox(
                   // A short pane gives the dock nearly all of it (the transcript keeps 24 px): the command and the answers fit together.
                   constraints: BoxConstraints(maxHeight: box.maxHeight < 400 ? box.maxHeight - 24 : box.maxHeight * 0.85),
@@ -875,9 +879,10 @@ class _ChatPageState extends State<ChatPage> {
             ]),
           ),
         ),
-        if (_sessionPills() case final pills?) pills
+        if (widget.readOnly) const SizedBox.shrink() else if (_sessionPills() case final pills?) pills
         // The agent's files and images, a tap from the sheet or the Mac's dock (nothing when it has none). Not under the pills: they say the same.
         else if (!isDesktop) PanelsStrip(seat: _seat), // the Mac's dock has these tabs
+        if (!widget.readOnly)
         canRestartInTmux(_seat)
               ? RestartBar(onRestart: () => confirmRestartInTmux(context, _seat))
               : Composer(

@@ -16,7 +16,7 @@ import 'graph_router.dart';
 /// colour of what they carry (see [WireKind]). A tap selects a seat: its wires go to full strength and the rest fade, its observes
 /// wires show; a tap on the selected seat opens it.
 class RigGraph extends StatefulWidget {
-  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true, this.height});
+  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.onPeek, this.settled = true, this.height});
 
   /// The height the graph and its legend are centred in (the tab body's); null: no centring, just 24 px under the top.
   final double? height;
@@ -33,6 +33,9 @@ class RigGraph extends StatefulWidget {
 
   /// A task chip tapped: its details.
   final void Function(QueueItem)? onTask;
+
+  /// A seat tapped, with its card's rect on screen: the floating panel. When set, a tap on the selected seat no longer opens it (the panel's Open does).
+  final void Function(Seat, Rect)? onPeek;
 
   @override
   State<RigGraph> createState() => _RigGraphState();
@@ -84,12 +87,13 @@ class _RigGraphState extends State<RigGraph> {
             onHover: (id) => setState(() => _hover = id),
             onTap: (c) {
               final s = c.seat;
-              if (_selected == c.id && s != null) {
+              if (_selected == c.id && s != null && widget.onPeek == null) {
                 widget.onOpen(s);
               } else {
                 setState(() => _selected = c.id);
               }
             },
+            onTapAt: widget.onPeek == null ? null : (c, r) => c.seat == null ? null : widget.onPeek!(c.seat!, r),
             onLongPress: widget.onMore == null ? null : (c) => widget.onMore!(c.seat!),
             onTask: widget.onTask,
           ),
@@ -119,6 +123,7 @@ class GraphCanvas extends StatelessWidget {
     this.fresh = const {},
     this.onHover,
     required this.onTap,
+    this.onTapAt,
     this.onLongPress,
     this.onTask,
   });
@@ -134,6 +139,9 @@ class GraphCanvas extends StatelessWidget {
   final Set<String> fresh;
   final void Function(String? id)? onHover;
   final void Function(GraphCardData) onTap;
+
+  /// A seat tapped, with where its card is on screen (the floating panel points at it).
+  final void Function(GraphCardData, Rect)? onTapAt;
   final void Function(GraphCardData)? onLongPress;
 
   @override
@@ -157,12 +165,16 @@ class GraphCanvas extends StatelessWidget {
                     child: MouseRegion(
                     onEnter: (_) => onHover?.call(c.id),
                     onExit: (_) => onHover?.call(null),
-                    child: GraphSeatCard(
+                    child: Builder(builder: (cardContext) => GraphSeatCard(
                       c,
                       selected: selected == c.id,
-                      onTap: () => onTap(c),
+                      onTap: () {
+                        onTap(c);
+                        final box = cardContext.findRenderObject();
+                        if (onTapAt != null && box is RenderBox && box.attached) onTapAt!(c, box.localToGlobal(Offset.zero) & box.size);
+                      },
                       onLongPress: c.seat == null || onLongPress == null ? null : () => onLongPress!(c),
-                    ),
+                    )),
                   )),
           ),
         // Over the cards, so a chip leaving one is seen from its first frame.

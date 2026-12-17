@@ -11,6 +11,7 @@ import '../theme.dart' show compactAction;
 import 'work_queue_screen.dart' show isOpenQueueState;
 import 'queue_actions.dart';
 import 'queue_board.dart' show showQueueCard;
+import 'graph_panel.dart';
 import 'rig_graph.dart';
 import 'rig_graph_phone.dart';
 
@@ -61,6 +62,9 @@ class _RigGraphLiveState extends State<RigGraphLive> {
 
   /// The tasks as shown, for a task's details opened from a chip to follow.
   late final _live = ValueNotifier<List<QueueItem>>(widget.queue);
+
+  /// A seat tapped: the floating panel beside it (a bottom sheet on a phone).
+  void _peekAt(Seat seat, Rect? at) => showGraphPanel(context, rigName: widget.rig.name, seat: seat, anchor: at, onOpen: widget.onOpen);
 
   /// A chip's task: the card the Work tab opens, with its Reassign…, Mark done… and Open <owner>; an ask is answered on its agent's page.
   void _openTask(QueueItem q) => showQueueCard(context, id: q.id, live: _live, actions: _cardActions, onAnswer: _answer, yours: const {});
@@ -150,7 +154,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   Widget build(BuildContext context) {
     final queue = _tasks ?? widget.queue;
     return isDesktop
-        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null, height: widget.height)
-        : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, settled: _tasks != null);
+        ? RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: _peekAt, settled: _tasks != null, height: widget.height)
+        : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: (s) => _peekAt(s, null), settled: _tasks != null);
   }
 }

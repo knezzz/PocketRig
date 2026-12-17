@@ -11,6 +11,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/rig/seat_queue.dart';
+import 'package:pocket_rig/models.dart' show Rig, Seat;
+import 'package:pocket_rig/ui/rig/rig_graph_live.dart' show RigGraphLive;
+import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/data/fleet.dart';
@@ -556,6 +559,57 @@ void main() {
       _board('2c_rig_graph_chips_1600', '2c · Rig › Graph with tasks, 1600 wide',
           () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1600, height: 900, before: _asDesktop, after: readGraph);
     });
+    // The graph's floating panel (docs/redesign-2026-12-08/graph-panel-2026-12-17.html): a click on a seat, on the Mac at 1280.
+    Future<void> clickSeat(WidgetTester tester, String name) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.text(name).evaluate().length; i++) {
+        await tester.tap(find.text(name).at(i), warnIfMissed: false); // light and dark: each has its own panel
+      }
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    _board('12_graph_panel_need', '12 · Graph panel, a seat that needs you, 1280 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
+        before: _asDesktop, after: (t) => clickSeat(t, 'lead'));
+    // dev1 runs Claude and is working: the panel opens on its chat (the setting's default).
+    _board('12_graph_panel_chat', '12 · Graph panel, Chat, 1280 wide', () {
+      final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
+      return Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 60),
+          child: RigGraphLive(
+              rig: Rig.fromJson({'rigId': 'r-team', 'name': 'team', 'nodeCount': 6, 'runningCount': 6, 'status': 'running'}),
+              seats: seats,
+              topology: null,
+              queue: const [],
+              onOpen: (_) {}),
+        ),
+      );
+    }, root: true, width: 1280, height: 720, before: _asDesktop, after: (t) => clickSeat(t, 'dev1'));
+    _board('12_graph_panel_terminal', '12 · Graph panel, Terminal (impl runs Codex: no chat), 1280 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
+        before: _asDesktop, after: (t) => clickSeat(t, 'impl'));
+    // The phone: the graph, a seat tapped, the sheet under it (its Needs you card first when it asks).
+    Future<void> tapSeatOnPhone(WidgetTester tester) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.text('Graph').evaluate().length; i++) {
+        await tester.tap(find.text('Graph').at(i));
+      }
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < find.byType(GraphSeatCard).evaluate().length; i += find.byType(GraphSeatCard).evaluate().length ~/ 2) {
+        await tester.tap(find.byType(GraphSeatCard).at(i), warnIfMissed: false);
+      }
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    for (final w in [390.0, 320.0]) {
+      _board('12_graph_panel_phone${w == 390 ? '' : '320'}', '12 · Graph panel on a phone, $w wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, after: tapSeatOnPhone);
+    }
     // A rig still starting: the dashed STARTING… card, then its agents, one up and the rest dimmed "not ready".
     _board('2c_rig_starting', '2c · Rig starting', () {
       Seat seat(String id, String? startup) => Seat.fromJson({

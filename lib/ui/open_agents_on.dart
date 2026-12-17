@@ -65,3 +65,25 @@ Future<void> setSidebarRigOpens(RigMode m) async {
 String sidebarRigOpensLabel(RigMode m) => m == RigMode.rig ? 'Details' : 'Tiles';
 
 String openAgentsOnLabel(AgentView v) => v == AgentView.chat ? 'Chat' : 'Terminal';
+
+/// What clicking an agent in the graph shows in its floating panel, from Settings › App: its chat (the default) or its terminal.
+final graphPeekView = ValueNotifier<AgentView>(AgentView.chat);
+
+const _peekFile = 'graph-peek';
+
+Future<void> loadGraphPeek() async {
+  try {
+    final f = await openAgentsOnFile(); // same folder; tests point it at a temp file
+    final g = f == null ? null : File('${f.parent.path}/$_peekFile');
+    if (g == null || !await g.exists()) return;
+    graphPeekView.value = (await g.readAsString()).trim() == 'terminal' ? AgentView.terminal : AgentView.chat;
+  } catch (_) {}
+}
+
+Future<void> setGraphPeek(AgentView v) async {
+  graphPeekView.value = v;
+  try {
+    final f = await openAgentsOnFile();
+    if (f != null) await File('${f.parent.path}/$_peekFile').writeAsString(v.name);
+  } catch (_) {}
+}

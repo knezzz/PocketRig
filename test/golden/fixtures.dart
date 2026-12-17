@@ -652,6 +652,10 @@ Future<String> fakeShell(String cmd) async {
   if (cmd.contains('git diff --no-color')) return _sampleDiff(cmd);
   if (cmd.contains('POCKETRIG_SENT')) return 'POCKETRIG_SENT\n'; // tmux send-keys answered a seat
   if (cmd.contains('window_width')) return '120 40\n';
+  // A peek at an agent's pane (the graph's Terminal view): what a Codex agent shows mid-task.
+  if (cmd.contains('tmux capture-pane -p -J -S -120')) {
+    return '> Update the retry flow\n\n• Read src/rig/router.ts (212 lines)\n• Update src/rig/router.ts\n    + 18 lines, - 4 lines\n\nimpl finished slice 3; review flagged the missing retry on 409.\n\n  Waiting for your permission...\n\n\n';
+  }
   if (cmd.contains("grep -F 'From: '")) return sentLog.join('\n');
   if (cmd.contains('@@pr-seat')) {
     // Every agent's newest lines: lead gets the board's conversation.

@@ -13,7 +13,7 @@ import 'rig_graph.dart';
 /// The rig's graph on a phone: a List (the default: the seats by pod, each with its wires) or the Graph (pan, pinch, a minimap, a
 /// double tap to fit; a tap selects a seat and a panel under it shows the seat, with Open agent and Hide wires).
 class RigGraphPhone extends StatefulWidget {
-  const RigGraphPhone({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.settled = true});
+  const RigGraphPhone({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.onPeek, this.settled = true});
 
   /// The tasks have been read ([RigGraph.settled]).
   final bool settled;
@@ -21,6 +21,8 @@ class RigGraphPhone extends StatefulWidget {
   final RigTopology? topology;
   final List<QueueItem> queue;
   final void Function(Seat) onOpen;
+  /// A seat tapped: the bottom sheet with its output (or its request).
+  final void Function(Seat)? onPeek;
   final void Function(Seat)? onMore;
   final void Function(QueueItem)? onTask;
 
@@ -207,10 +209,13 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
                     selected: _selected,
                     hideWires: _hide,
                     fresh: fresh,
-                    onTap: (c) => setState(() {
-                      _touched = true;
-                      _selected = c.id;
-                    }),
+                    onTap: (c) {
+                      setState(() {
+                        _touched = true;
+                        _selected = c.id;
+                      });
+                      if (c.seat != null) widget.onPeek?.call(c.seat!);
+                    },
                     onLongPress: widget.onMore == null ? null : (c) => widget.onMore!(c.seat!),
                     onTask: widget.onTask,
                   ),

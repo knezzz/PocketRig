@@ -211,15 +211,8 @@ class HostFeed extends ChangeNotifier {
 
   /// What waits on you here (the Inbox's Needs you list); [needsYou] is its length.
   List<NeedsYouItem> get needsYouItems =>
-      needsYouList(rigs, loose, attention, rigsLoaded: rigsSettled, archived: archivedRigs ?? const []);
+      needsYouList(rigs, loose, attention);
 
-  /// The archived rigs (with seats for the ones an ask names), or null when they could not be read.
-  List<RigWithSeats>? archivedRigs;
-
-  /// The rig lists are a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
-  /// then the last one read), not empty, and the archived rigs were read too. Only then does a rig in neither list mean the rig is
-  /// deleted.
-  bool get rigsSettled => loaded && error == null && rigs.isNotEmpty && archivedRigs != null;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and
@@ -235,7 +228,7 @@ class HostFeed extends ChangeNotifier {
   int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
 
   /// The host's projects, needs-you first.
-  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, rigsSettled, _host.dismissedFolders);
+  List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, _host.dismissedFolders);
 
   /// The host's settings changed (name, pins, notify kinds).
   void updateHost(Host h) {
@@ -385,14 +378,6 @@ class HostFeed extends ChangeNotifier {
       final results = await Future.wait<Object?>([
         client.rigsWithSeats(known: {for (final r in rigs) r.rig.id: r.seats}, reuse: _fresh),
         asks,
-        // The archived rigs, after the asks: seats only for the rigs an ask names. A failure leaves them unread (null).
-        asks.then<List<RigWithSeats>?>((list) async {
-          try {
-            return await client.archivedRigs({for (final i in list) if (askerRig(i.asker) != null) askerRig(i.asker)!});
-          } catch (_) {
-            return null;
-          }
-        }),
       ]);
       if (!current()) return;
       final previous = {for (final r in rigs) r.rig.id: r.seats};
@@ -409,7 +394,6 @@ class HostFeed extends ChangeNotifier {
       attention = results[1] as List<AttentionItem>;
       attentionFailed = asksFailed;
       if (!asksFailed) _asksRead = true;
-      archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;
       _notify();

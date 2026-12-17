@@ -298,13 +298,6 @@ class OpenRigClient {
   /// GET /api/ps — one row per rig.
   Future<List<Rig>> rigs() async => _rows(await _get('/api/ps')).map(Rig.fromJson).toList();
 
-  /// GET /api/ps?archived=only: the archived rigs, which /api/ps leaves out but whose seats can still run and ask. Seats are read
-  /// only for the rigs in [withSeatsFor] (the ones an ask names); the others come back with none.
-  Future<List<RigWithSeats>> archivedRigs(Set<String> withSeatsFor) async {
-    final rs = _rows(await _get('/api/ps', {'archived': 'only'})).map(Rig.fromJson).toList();
-    return [for (final r in rs) RigWithSeats(r, withSeatsFor.contains(r.name) ? await seats(r.id) : <Seat>[])];
-  }
-
   /// GET /api/rigs/:rigId/nodes — the rig's seats.
   Future<List<Seat>> seats(String rigId) async =>
       _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
@@ -697,6 +690,25 @@ class OpenRigClient {
   Future<void> dismissUpdate(String id, String recipient) async {
     await _post('/api/mission-control/action',
         {'qitemId': id, 'verb': 'dismiss', 'actorSession': recipient, 'authority': 'primary-user'});
+  }
+
+  /// POST /api/mission-control/action `answer` or `resolve`: the person's words on a row addressed to them, as the app's claimed actor
+  /// [person] with the primary user's authority (as [dismissUpdate]). `answer` records the reply on the ask and returns it to the asking
+  /// seat as a queue row; `resolve` unparks a row blocked on the person and nudges its owner. [revision] is the row's decisionRevision as
+  /// the feed read it: the daemon writes nothing if the row changed since (a 409). [operationId] is reused by a retry, so a reply that
+  /// went through but whose answer was lost is read back, not recorded twice.
+  Future<void> replyOnRow(String verb, String id, String person, String text, {String? revision, required String operationId}) async {
+    assert(verb == 'answer' || verb == 'resolve');
+    await _post('/api/mission-control/action', {
+      'verb': verb,
+      'qitemId': id,
+      'actorSession': person,
+      'authority': 'primary-user',
+      'decision': text.trim(),
+      'notify': true,
+      if (revision != null) 'expectedRevision': revision,
+      'auditNotes': {'operationId': operationId},
+    });
   }
 
   /// The id the CLI mints: `qitem-<yyyyMMddHHmmss UTC>-<16 hex>`.

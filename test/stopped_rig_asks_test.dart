@@ -28,48 +28,15 @@ List<String?> _who(List<RigWithSeats> rigs, List<String> askers) => [
     ];
 
 void main() {
-  test('an ask hides only on positive evidence: the seat\'s session exited or was superseded', () {
+  test('an ask stays whatever became of the seat that sent it: it still needs an answer (exited, deleted, running)', () {
     final rigs = [_rig('exited', 'stopped', 'exited'), _rig('old', 'stopped', 'superseded'), _rig('live', 'running', 'running')];
-    expect(_who(rigs, ['lead@exited', 'lead@old', 'lead@live']), ['lead@live', 'lead@live']);
+    expect(_who(rigs, ['lead@exited', 'lead@old', 'lead@live', 'lead@gone']), ['lead@live', 'lead@exited', 'lead@old', 'lead@live', 'lead@gone'],
+        reason: 'the live waiting seat first, then every ask');
   });
 
-  test('a detached seat that is waiting keeps its ask, and so does an all-detached rig (its rollup reads stopped)', () {
-    final rigs = [_rig('boot', 'stopped', 'detached', lifecycle: 'detached')];
-    expect(_who(rigs, ['lead@boot']), ['lead@boot', 'lead@boot']);
-    expect(rigs.single.seats.single.state, SeatState.needsYou, reason: 'waiting wins over detached');
-  });
-
-  test('a seat with the intentional-stop flag that is still running keeps its ask', () {
-    final rigs = [_rig('stopping', 'running', 'running', stopFlag: true)];
-    expect(_who(rigs, ['lead@stopping']), ['lead@stopping', 'lead@stopping']);
-  });
-
-  test('a deleted rig\'s ask hides once the rig lists are loaded, and stays while they are not', () {
-    final rigs = [_rig('live', 'running', 'running'), _rig('a@b', 'running', 'running')];
-    List<String?> who(List<String> askers, {required bool loaded, List<RigWithSeats> archived = const []}) => [
-          for (final i in needsYouList(rigs, const [], [for (final a in askers) _ask(a)], rigsLoaded: loaded, archived: archived))
-            i.action?.asker
-        ].whereType<String>().toList();
-    expect(who(['lead@gone'], loaded: true), isEmpty, reason: 'deleted: in neither list');
-    expect(who(['lead@gone'], loaded: false), ['lead@gone'], reason: 'the lists are not settled: nothing vanishes');
-    expect(who(['lead@live'], loaded: true), ['lead@live'], reason: 'a listed running rig keeps its ask');
-    expect(who(['lead', 'human@kernel', 'human-x@host'], loaded: true), hasLength(3), reason: 'not a rig\'s seat: stays');
-    // A rig named with an '@': the name is after the FIRST one.
-    expect(who(['lead@a@b'], loaded: true), ['lead@a@b'], reason: 'rig a@b is listed');
-    expect(askerRig('lead@a@b'), 'a@b');
-  });
-
-  test('an archived rig: a live waiting seat keeps its ask, an exited seat\'s ask hides, an unread seat list keeps it', () {
-    final rigs = [_rig('live', 'running', 'running')];
-    final archived = [_rig('old', 'stopped', 'running'), _rig('dead', 'stopped', 'exited'), _rig('bare', 'stopped', 'running')];
-    // 'bare' came back with no seats read.
-    archived[2] = RigWithSeats(archived[2].rig, const []);
-    final got = [
-      for (final i in needsYouList(rigs, const [], [_ask('lead@old'), _ask('lead@dead'), _ask('lead@bare'), _ask('lead@gone')],
-          rigsLoaded: true, archived: archived))
-        i.action?.asker
-    ].whereType<String>().toList();
-    expect(got, ['lead@old', 'lead@bare'], reason: 'live and unread keep; exited and deleted hide');
+  test('an open update to the person is in the list too, not only asks', () {
+    final update = AttentionItem(id: 'u1', kind: 'update', summary: 'FYI', asker: 'lead@live');
+    expect([for (final i in needsYouList(const [], const [], [update])) i.action?.id], ['u1']);
   });
 
   test('an exited seat is stopped, not waiting, though the daemon kept its flag; a rig with no status is unknown', () {

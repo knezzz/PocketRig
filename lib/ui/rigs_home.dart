@@ -1,3 +1,4 @@
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'dart:async';
 
 import '../data/projects.dart' show projectGroup;
@@ -517,6 +518,7 @@ class _RigsHomeState extends State<RigsHome> {
             for (final s in list)
               AgentRow(
                 name: s.logicalId,
+                mainMark: MainMarkOfSeat(s),
                 status: seatStatusOf(s, feed),
                 runtime: s.runtime,
                 needsYou: seatStatusOf(s, feed) == Status.needsYou,

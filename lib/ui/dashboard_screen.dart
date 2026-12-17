@@ -1,3 +1,4 @@
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
@@ -62,6 +63,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             tier: seatTier(s),
             row: AgentRow(
                   name: s.logicalId,
+                  mainMark: MainMarkOfSeat(s),
                   status: Status.of(s.state),
                   runtime: s.runtime,
                   needsYou: s.state == SeatState.needsYou,

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
+import 'package:pocket_rig/ui/dashboard_screen.dart' show DashboardScreen;
+import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/kit.dart' show PageHeader;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, PageHeader;
 import 'package:pocket_rig/ui/common.dart' show toast;
 import 'package:pocket_rig/ui/main_agent.dart';
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
@@ -175,6 +178,88 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('is offline. It opens again when the computer is back'), findsOneWidget);
     feed.error = null;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a greyed entry has one action: Retry offline, Change when the agent is gone (it opens the choice)', (tester) async {
+    final store = await installFakes();
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final feed = fleet.feedFor(homelab);
+    await store.setMainAgent(MainAgentRef(homelab.id, 'gone-team', 'lead'));
+    await tester.pump();
+    final card = find.byType(MainAgentCard);
+    expect(find.descendant(of: card, matching: find.text('Retry')), findsNothing);
+    await tester.tap(find.descendant(of: card, matching: find.text('Change')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Choose a main agent'), findsWidgets);
+    expect(find.text('conveyor · homelab'), findsWidgets, reason: 'each agent says its team and computer');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 500));
+    await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    feed.error = 'no route';
+    feed.notifyListeners();
+    await tester.pump();
+    expect(find.descendant(of: card, matching: find.text('Change')), findsNothing);
+    await tester.tap(find.descendant(of: card, matching: find.text('Retry')));
+    await tester.pump(const Duration(milliseconds: 100));
+    feed.error = null;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the star shows on the Dashboard row and in the Mac tile header of the marked agent', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'impl'));
+    await tester.binding.setSurfaceSize(const Size(1400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const DashboardScreen(), root: true, width: 1400, height: 1000)));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final rows = tester.widgetList<AgentRow>(find.byType(AgentRow)).toList();
+    final i = rows.indexWhere((r) => r.name == 'impl' && r.place?.team == 'conveyor');
+    expect(i, isNonNegative);
+    expect(find.descendant(of: find.byType(AgentRow).at(i), matching: find.byType(MainStar)), findsOneWidget, reason: 'the Dashboard row');
+    expect(find.byType(MainStar), findsOneWidget, reason: 'only that one');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), width: 1400, height: 1000)));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(MainStar), findsOneWidget, reason: 'the tile header of impl, and no other');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the star sits beside the main agent in a list, and only there', (tester) async {
+    final store = await installFakes();
+    await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    fleet.sync(store.hosts);
+    final lead = seatFromFixture('r-conveyor', 'lead'), impl = seatFromFixture('r-conveyor', 'impl');
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, Scaffold(body: Column(children: [
+          AgentRow(name: 'lead', status: Status.idle, mainMark: MainMarkOfSeat(lead)),
+          AgentRow(name: 'impl', status: Status.idle, mainMark: MainMarkOfSeat(impl)),
+        ])))));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.descendant(of: find.byType(AgentRow).at(0), matching: find.byType(MainStar)), findsOneWidget);
+    expect(find.descendant(of: find.byType(AgentRow).at(1), matching: find.byType(MainStar)), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
   });

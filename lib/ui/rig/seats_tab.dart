@@ -1,3 +1,4 @@
+import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
 import '../../data/agent_jobs.dart' show AgentJob, capShells;
@@ -162,6 +163,7 @@ class SeatRow extends StatelessWidget {
     final status = starting && !failed ? Status.stopped : Status.of(s.state);
     return AgentRow(
       name: s.logicalId,
+      mainMark: MainMarkOfSeat(s),
       status: status,
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,

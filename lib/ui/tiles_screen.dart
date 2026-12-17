@@ -33,6 +33,7 @@ import 'rig/rig_bar.dart' show RigBar;
 import 'rig/rig_host.dart' show RigHost, RigHostState, RigMode;
 import 'rig_screen.dart' show RigScreen;
 import 'usage_strip.dart' show contextColor, contextWeight;
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'status_shape.dart';
 import 'terminal_screen.dart' show shiftEnterNewline;
 import 'theme.dart';
@@ -600,6 +601,7 @@ class _TileState extends State<_Tile> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.wait : k.ink)),
             ),
+            MainMarkOfSeat(seat),
             const SizedBox(width: 6),
             StatusShape(state, size: 12),
             const SizedBox(width: 8),

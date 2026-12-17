@@ -1282,7 +1282,11 @@ class AgentRow extends StatelessWidget {
     this.onMore,
     this.moreTooltip,
     this.openLabel,
+    this.mainMark,
   });
+
+  /// After the name: the main agent's star ([MainMarkOfSeat]).
+  final Widget? mainMark;
   final String name;
   final Status status;
   final StatusKind kind;
@@ -1410,7 +1414,7 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? _NameAndPlace(name, place!) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? Row(children: [Flexible(child: _NameAndPlace(name, place!)), if (mainMark case final m?) m]) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                         Flexible(
                           child: Text.rich(
                             TextSpan(children: [
@@ -1422,6 +1426,7 @@ class AgentRow extends StatelessWidget {
                             style: TextStyle(fontSize: kText, color: k.ink),
                           ),
                         ),
+                        if (mainMark case final m?) m,
                       ]),
                     ),
                     if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: 11, color: k.muted))],

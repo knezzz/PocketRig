@@ -1,3 +1,4 @@
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
@@ -24,6 +25,7 @@ class _Leaf extends StatelessWidget {
   const _Leaf({
     required this.runtime,
     required this.title,
+    this.mark,
     required this.meta,
     required this.state,
     required this.onTap,
@@ -36,6 +38,9 @@ class _Leaf extends StatelessWidget {
   });
   final String? runtime;
   final String title;
+
+  /// After the title: the main agent's star.
+  final Widget? mark;
   final String meta;
   final SeatState state;
   final VoidCallback onTap;
@@ -100,6 +105,7 @@ class _Leaf extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: readOnly ? k.muted : k.ink)),
                   ),
+                  if (mark != null) mark!,
                   if (branch != null) ...[const SizedBox(width: 6), Flexible(child: WorktreeChip(branch!))],
                 ]),
               ),
@@ -205,6 +211,7 @@ class SeatLeaf extends StatelessWidget {
     return _Leaf(
       runtime: s.runtime,
       title: s.logicalId,
+      mark: MainMarkOfSeat(s),
       meta: meta,
       state: s.state,
       readOnly: s.sessionName == null,

@@ -64,8 +64,12 @@ class RequestCard extends StatelessWidget {
     this.semanticsLabel,
     this.scrolls = false,
     this.bounded = false,
+    this.mark,
   });
   final String title;
+
+  /// After the title: the main agent's star.
+  final Widget? mark;
 
   /// Under a height limit too short for the card (a phone with its keyboard up): the header stays and the body scrolls from its
   /// foot, where the answers are. Needs a bounded height.
@@ -103,7 +107,10 @@ class RequestCard extends StatelessWidget {
               if (!done) ...[const StatusShape(Status.needsYou, size: 10, semantics: false), const SizedBox(width: 10)],
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
+                  Row(children: [
+                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                    if (mark != null) mark!,
+                  ]),
                   if (where != null && where!.isNotEmpty)
                     Text(where!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
                 ]),

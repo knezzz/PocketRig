@@ -10,7 +10,7 @@ import 'package:pocket_rig/ui/agent_header.dart' show AgentHeader;
 import 'package:pocket_rig/ui/desktop_shell.dart' show panelShows;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
-import 'package:pocket_rig/ui/rig/rig_header.dart' show RigViewSwitch;
+import 'package:pocket_rig/ui/rig/rig_header.dart' show RigDetailsButton;
 import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost, RigMode;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -110,10 +110,10 @@ void main() {
     expect(find.byType(TerminalView), findsNWidgets(n));
     expect(opened, n);
     final tilesState = tester.state(find.byType(TilesScreen));
-    Finder segment(String label) => find.descendant(of: find.byType(RigViewSwitch), matching: find.text(label));
-    RigMode shown() => tester.widget<RigViewSwitch>(find.byType(RigViewSwitch)).view;
-    expect(shown(), RigMode.tiles, reason: 'on the tiles the switch shows Tiles');
-    await tester.tap(segment('Details'));
+    final details = find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details');
+    RigMode shown() => tester.widget<RigDetailsButton>(details).selected ? RigMode.rig : RigMode.tiles;
+    expect(shown(), RigMode.tiles, reason: 'on the tiles Details is not selected');
+    await tester.tap(details);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(RigScreen), findsOneWidget, reason: 'Details shows the page');
     expect(shown(), RigMode.rig, reason: 'while the page shows Details is selected');
@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(TilesScreen, skipOffstage: false), findsOneWidget, reason: 'but still mounted');
     expect(opened, n, reason: 'no new connection while the page shows');
 
-    await tester.tap(segment('Tiles'));
+    await tester.tap(details); // selected: it goes back to the tiles
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsOneWidget);
     expect(find.byType(RigScreen), findsNothing);
@@ -131,7 +131,7 @@ void main() {
     expect(routes.count, before, reason: 'two screens, one route: Back leaves the team from either');
 
     // An agent opened from the page: the tile's client is the only one (it enlarges).
-    await tester.tap(segment('Details'));
+    await tester.tap(details);
     await tester.pump(const Duration(milliseconds: 300));
     expect(tilesEnlarge('r-conveyor', 'lead'), isTrue, reason: 'the computer takes it even while the page shows');
     await tester.pump(const Duration(milliseconds: 300));
@@ -181,8 +181,8 @@ void main() {
     expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the team row above has the Back');
     // The rig row keeps Details | Tiles, New and the ⋯; Message all, Room and Reminders are on the rig's page.
     expect(find.text('New'), findsOneWidget);
-    expect(find.byType(RigViewSwitch), findsOneWidget);
-    expect(find.text('Team details'), findsNothing, reason: 'the switch takes its place on the team\'s own bar');
+    expect(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'), findsOneWidget);
+    expect(find.text('Team details'), findsNothing, reason: 'Details takes its place on the team\'s own bar');
     for (final gone in ['Message all', 'Room', 'Reminders']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }
@@ -250,7 +250,7 @@ void main() {
     final shown = panelShows.value;
     await tester.pump(const Duration(seconds: 12));
     expect(panelShows.value, shown, reason: 'the hidden enlarged tile did not take the selection back');
-    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')); // selected on the page: back to the tiles
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
     expect(opened, n, reason: 'still one client per agent after the whole round trip');

@@ -30,6 +30,7 @@ import 'chat_screen.dart' show ChatPage, seatScreen;
 import 'tile_views.dart';
 import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
 import 'rig/rig_bar.dart' show RigBar;
+import 'rig/rig_tab_strip.dart' show rigTabRowFrame, rigTabStrip;
 import 'rig/rig_host.dart' show RigHost, RigHostState, RigMode;
 import 'rig_screen.dart' show RigScreen;
 import 'usage_strip.dart' show contextColor, contextWeight;
@@ -255,6 +256,11 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
       body: Column(children: [
         // The rig's fixed row, the one the page and the chat have; Rig details opens the page in this screen's place.
         RigBar(rig: widget.rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.tiles),
+        // The page's row of tabs, in the same place as under its bar, with none selected: a tab opens the page on it.
+        ValueListenableBuilder<int>(
+            valueListenable: RigHost.maybeOf(context)?.workOpen ?? ValueNotifier(0),
+            builder: (context, open, _) =>
+                rigTabRowFrame(context, rigTabStrip(context, rig: widget.rig, open: open, selected: '', onChanged: (id) => RigHost.maybeOf(context)?.showTab(id)))),
         // An enlarged tile is the agent's full terminal: its row (name at the left; Chat | Terminal, the panels toggle and ⋯ at the
         // right) under the rig's, with the dock beside the terminal.
         if (enlarged >= 0)

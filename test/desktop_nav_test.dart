@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/ui/rig/rig_header.dart' show RigViewSwitch;
+import 'package:pocket_rig/ui/rig/rig_header.dart' show RigDetailsButton;
 import 'package:pocket_rig/ui/open_agents_on.dart' show sidebarRigOpens;
 import 'package:pocket_rig/ui/rig/rig_host.dart' show RigMode;
 import 'package:http/http.dart' as http;
@@ -215,11 +215,11 @@ void main() {
     await tester.tap(find.descendant(of: sidebar, matching: find.text('conveyor')));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(tester.widget<RigViewSwitch>(find.byType(RigViewSwitch)).view, RigMode.rig);
+    expect(tester.widget<RigDetailsButton>(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')).selected, isTrue);
     expect(find.byType(RigScreen), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TilesScreen), findsOneWidget, reason: 'the switch works either way');
+    expect(find.byType(TilesScreen), findsOneWidget, reason: 'Details, pressed while selected, goes to the tiles');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -232,7 +232,7 @@ void main() {
     }
     final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
     Finder side(String text) => find.descendant(of: sidebar, matching: find.text(text));
-    RigMode view() => tester.widget<RigViewSwitch>(find.byType(RigViewSwitch)).view;
+    RigMode view() => tester.widget<RigDetailsButton>(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')).selected ? RigMode.rig : RigMode.tiles;
 
     await tester.tap(side('conveyor'));
     await tester.pump(const Duration(seconds: 1));
@@ -248,7 +248,7 @@ void main() {
     expect(weight('app'), FontWeight.w800, reason: 'the project holding it');
 
     // Details from the bar, then a click on the team again: Tiles, not remembered.
-    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Details')));
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(RigScreen), findsOneWidget);
     expect(view(), RigMode.rig);
@@ -274,7 +274,7 @@ void main() {
     expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'adversarial-review');
     expect(view(), RigMode.tiles);
     expect(weight('attacker'), FontWeight.w600, reason: 'the enlarged agent is marked');
-    await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Details')));
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(RigScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../models.dart';
 
@@ -47,18 +46,28 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions, {bool 
 /// 'Rig details' in a rig view's header on the Mac, a toggle: the rig's page (Agents, Messages, Progress, Code) when it is not
 /// on show, the tiles when it is ([selected]). In the rig's host that is a switch inside one screen (the tiles stay alive); from
 /// an agent's chat, which is no host, it replaces the chat with the rig's host on the page (Back leaves the rig).
+/// Why a stopped team's Details button does nothing: it has no tiles to go back to.
+const stoppedWhy = 'Restore the team to see its terminals';
+
 class RigDetailsButton extends StatelessWidget {
-  const RigDetailsButton({super.key, required this.rig, required this.projectName, this.selected = false, this.iconOnly = false});
+  const RigDetailsButton({super.key, required this.rig, required this.projectName, this.selected = false, this.iconOnly = false, this.label = 'Team details', this.unavailable});
   final Rig rig;
+
+  /// The button's word: 'Details' on the team's own bar, 'Team details' over an agent's chat.
+  final String label;
+
+  /// Why pressing it does nothing (a stopped team has no tiles to go back to): greys it and says so.
+  final String? unavailable;
   final String projectName;
   final bool selected, iconOnly;
 
   @override
   Widget build(BuildContext context) => _RigViewButton(
-      label: 'Team details',
+      label: label,
       icon: Icons.info_outline,
       selected: selected,
       iconOnly: iconOnly,
+      unavailable: unavailable,
       onPressed: () {
         final host = RigHost.maybeOf(context);
         if (host != null) return host.toggle();
@@ -77,8 +86,9 @@ class RigDetailsButton extends StatelessWidget {
 }
 
 class _RigViewButton extends StatelessWidget {
-  const _RigViewButton({required this.label, required this.icon, required this.onPressed, this.selected = false, this.iconOnly = false});
+  const _RigViewButton({required this.label, required this.icon, required this.onPressed, this.selected = false, this.iconOnly = false, this.unavailable});
   final String label;
+  final String? unavailable;
   final IconData icon;
   final VoidCallback onPressed;
   final bool selected, iconOnly;
@@ -96,125 +106,16 @@ class _RigViewButton extends StatelessWidget {
       padding: const EdgeInsets.only(right: 8),
       child: Semantics(
         selected: selected,
-        label: iconOnly ? label : null,
-        child: _maybeTip(iconOnly ? label : null, OutlinedButton(
-          onPressed: onPressed,
+        enabled: unavailable == null,
+        label: unavailable != null ? '$label, unavailable: $unavailable' : (iconOnly ? label : null),
+        child: _maybeTip(unavailable ?? (iconOnly ? label : null), OutlinedButton(
+          onPressed: unavailable == null ? onPressed : null,
           style: style.copyWith(side: WidgetStatePropertyAll(BorderSide(color: selected ? k.accent : k.border, width: selected ? 1.5 : 1))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16),
             if (!iconOnly) ...[const SizedBox(width: 6), Text(label)],
           ]),
         )),
-      ),
-    );
-  }
-}
-
-/// The team's own bar on the Mac: Details | Tiles, its two views (docs/queue-board-2026-12-13.md, part 1). The same segmented
-/// control as an agent's Chat | Terminal, 28 tall, the selected segment on `control`; left and right move between the two. A
-/// stopped team has no tiles: Tiles is there but disabled, and says why. [iconOnly]: a narrow bar shows a page and a grid, the
-/// words as tooltips.
-class RigViewSwitch extends StatelessWidget {
-  const RigViewSwitch({super.key, required this.rig, required this.projectName, required this.view, this.iconOnly = false});
-  final Rig rig;
-  final String projectName;
-  final RigMode view;
-  final bool iconOnly;
-
-  static const stoppedWhy = 'Restore the team to see its terminals';
-
-  void _go(BuildContext context, RigMode to) {
-    if (to == view) return;
-    final host = RigHost.maybeOf(context);
-    if (host != null) return host.show(to);
-    // A page with no host of its own (opened plain): the rig's live host, or a new one, on that view.
-    final live = RigHostState.liveFor(rig.id);
-    if (live != null) {
-      live.show(to);
-      final route = live.route;
-      Navigator.of(context).popUntil((r) => r == route || r.isFirst);
-      return;
-    }
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RigHost(rig: rig, projectName: projectName, initial: to)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final stopped = rig.status == 'stopped';
-    Widget segment(RigMode m, String label, IconData icon) {
-      final on = view == m;
-      final why = m == RigMode.tiles && stopped ? stoppedWhy : null;
-      final tap = why == null ? () => _go(context, m) : null;
-      final other = m == RigMode.rig ? RigMode.tiles : RigMode.rig;
-      final seg = Semantics(
-        button: true,
-        selected: on,
-        enabled: why == null,
-        inMutuallyExclusiveGroup: true,
-        label: why == null ? label : '$label, unavailable: $why',
-        excludeSemantics: true,
-        onTap: tap,
-        child: CallbackShortcuts(
-          bindings: {
-            SingleActivator(m == RigMode.rig ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft): () {
-              if (other == RigMode.tiles && stopped) return;
-              _go(context, other);
-            },
-          },
-          child: FocusableActionDetector(
-            enabled: why == null,
-            mouseCursor: why == null ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
-            actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => tap?.call())},
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: tap,
-              child: AnimatedContainer(
-                duration: motionOf(context, kMotionFlip),
-                curve: kEaseOut,
-                height: 22,
-                padding: EdgeInsets.symmetric(horizontal: iconOnly ? 8 : 14),
-                decoration: BoxDecoration(
-                  color: on ? k.control : Colors.transparent,
-                  borderRadius: BorderRadius.circular(kRadius - 1),
-                  border: on ? Border.all(color: k.border) : null,
-                ),
-                // Hugs its label: centred up and down only, so a header's width never stretches the segment.
-                child: Center(
-                  widthFactor: 1,
-                  child: iconOnly
-                      ? Icon(icon, size: 14, color: on ? k.ink : (why == null ? k.muted : k.muted.withValues(alpha: 0.5)))
-                      : Text(label,
-                          style: TextStyle(
-                              fontFamily: fontMono,
-                              fontSize: kText,
-                              fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                              color: on ? k.ink : (why == null ? k.muted : k.muted.withValues(alpha: 0.5)))),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      final tip = why ?? (iconOnly ? label : null);
-      return tip == null ? seg : Tooltip(message: tip, triggerMode: TooltipTriggerMode.tap, child: seg);
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        label: 'Team view',
-        container: true,
-        child: Container(
-          height: 28,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            segment(RigMode.rig, 'Details', Icons.article_outlined),
-            const SizedBox(width: 2),
-            segment(RigMode.tiles, 'Tiles', Icons.grid_view),
-          ]),
-        ),
       ),
     );
   }

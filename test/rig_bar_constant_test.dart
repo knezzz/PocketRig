@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/kit.dart' show PageHeader;
-import 'package:pocket_rig/ui/rig/rig_header.dart' show RigViewSwitch;
+import 'package:pocket_rig/ui/rig/rig_header.dart' show RigDetailsButton;
 import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost, RigMode;
 import 'package:pocket_rig/ui/rig/rig_subline.dart' show RigSubLine;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
+import 'package:pocket_rig/ui/tab_strip.dart' show TabStrip;
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 
@@ -25,7 +26,8 @@ Map<String, Rect> bar(WidgetTester t) {
     'bar': t.getRect(head),
     'title': t.getRect(find.descendant(of: head, matching: find.textContaining('conveyor')).first),
     'subline': of(find.byType(RigSubLine), 'subline'),
-    'switch': of(find.byType(RigViewSwitch), 'switch'),
+    'details': of(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'), 'details'),
+    'tabs': of(find.byType(TabStrip<String>), 'tab row'),
     for (final (i, b) in find.descendant(of: head, matching: find.byType(ButtonStyleButton)).evaluate().indexed) 'button$i': t.getRect(find.byWidget(b.widget)),
     'more': of(find.byTooltip('Team options'), 'more'),
   };
@@ -52,9 +54,7 @@ void main() {
       await settle();
       expect(find.byType(RigScreen), findsOneWidget);
       final details = bar(tester);
-      await tester.tap(find.descendant(of: find.byType(RigViewSwitch), matching: find.byTooltip('Tiles')).evaluate().isNotEmpty
-          ? find.descendant(of: find.byType(RigViewSwitch), matching: find.byTooltip('Tiles'))
-          : find.descendant(of: find.byType(RigViewSwitch), matching: find.text('Tiles')));
+      await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
       await settle();
       expect(find.byType(TilesScreen), findsOneWidget);
       final tiles = bar(tester);
@@ -66,4 +66,37 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   }
+
+  testWidgets('in Tiles no tab is selected; a tab opens Details on that tab, and Details starts on Agents again after Tiles', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await installFakes();
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigHost(rig: rigFromFixture('r-conveyor'), projectName: 'app'), width: 1280)));
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    expect(find.byType(TilesScreen), findsOneWidget);
+    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, '', reason: 'no tab is selected in Tiles');
+    expect([for (final l in tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).labels) l].take(2), ['Agents', 'Graph']);
+    await tester.tap(find.descendant(of: find.byType(TabStrip<String>), matching: find.text('Code')));
+    await settle();
+    expect(find.byType(RigScreen), findsOneWidget, reason: 'a tab opens Details');
+    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, 'code', reason: 'on that tab');
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
+    await settle();
+    expect(find.byType(TilesScreen), findsOneWidget);
+    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).labels, contains('Work 4'), reason: 'the count the page read, so the row reads the same');
+    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
+    await settle();
+    expect(tester.widget<TabStrip<String>>(find.byType(TabStrip<String>)).selected, 'agents', reason: 'Details from the button starts on Agents');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

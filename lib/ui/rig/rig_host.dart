@@ -43,7 +43,14 @@ class RigHostState extends State<RigHost> {
   late bool _tilesBuilt = widget.initial == RigMode.tiles;
   late String? _enlarge = widget.enlarge;
 
+  /// The page's open tab when a tab was pressed in the Tiles view's row ([RigTab] name, or a plugin tab's key): the page is built
+  /// on it. Cleared when the page is left, so showing it again starts on Agents.
+  String? _tabName, _pluginKey;
+
   RigMode get mode => _mode;
+
+  /// The open tasks the page last read, for the Work tab's count in the Tiles view's row (the page reports it; 0 until it has).
+  final workOpen = ValueNotifier<int>(0);
 
   /// Rig details: the page when the tiles are up, the tiles when the page is.
   void toggle() => show(_mode == RigMode.rig ? RigMode.tiles : RigMode.rig);
@@ -51,7 +58,15 @@ class RigHostState extends State<RigHost> {
   /// The Details | Tiles switch: [m] on show; tiles built once stay mounted, so going back doesn't reconnect.
   void show(RigMode m) => setState(() {
         _mode = m;
+        _tabName = _pluginKey = null;
         if (m == RigMode.tiles) _tilesBuilt = true;
+      });
+
+  /// A tab pressed in the Tiles view's row: the page, on that tab ([id] is a [RigTab] name or a plugin tab id).
+  void showTab(String id) => setState(() {
+        _mode = RigMode.rig;
+        _pluginKey = id.startsWith('plugin:') ? id.substring(7) : null;
+        _tabName = _pluginKey == null ? id : null;
       });
 
   /// The rigs' hosts that are mounted (on any route), newest last: a chat over one sends its agent's Terminal and its Rig details
@@ -123,7 +138,7 @@ class RigHostState extends State<RigHost> {
           ),
         ),
       if (!tiles)
-        Positioned.fill(key: const ValueKey('page'), child: RigScreen(rig: widget.rig, projectName: widget.projectName, initialTab: widget.initialTab, tab: widget.tab)),
+        Positioned.fill(key: const ValueKey('page'), child: RigScreen(rig: widget.rig, projectName: widget.projectName, initialTab: widget.initialTab, tab: widget.tab, tabName: _tabName, pluginKey: _pluginKey)),
     ]);
   }
 }

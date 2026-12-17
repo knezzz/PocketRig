@@ -52,7 +52,7 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
 /// The rig's fixed row of actions, for a view's header: on a window wide enough [+ New] [Rig details] and the ⋯, whose menu has
 /// Message all, Room and Reminders above the rig's options; narrower (a phone) only the ⋯, whose sheet has those same actions above the
 /// options. [onRigPage]: this is the rig page (no Team details in its sheet). [view]: the team's own screen, showing that view, so
-/// the bar is [Details | Tiles] [+ New] [⋯]; null over an agent's chat, which keeps Rig details. [onDeleted] lets the view leave when
+/// the bar is [+ New] [Details] [⋯]; null over an agent's chat, which keeps Rig details. [onDeleted] lets the view leave when
 /// the rig goes.
 List<Widget> rigBarActions(
   BuildContext context, {
@@ -86,9 +86,16 @@ List<Widget> rigBarActions(
 
   return [
     if (wide && view != null) ...[
-      // The team's own screen: its two views as a switch, then New; Message all, Room and Reminders are in the ⋯ menu.
-      RigViewSwitch(rig: rig, projectName: projectName, view: view, iconOnly: iconOnly),
+      // The team's own screen: New, then one Details button, selected while the page shows, a way to the tiles from there, and from the
+      // tiles a way to the page. Message all, Room and Reminders are in the ⋯ menu.
       ...rigHeaderButtons(context, set, iconOnly: iconOnly),
+      RigDetailsButton(
+          rig: rig,
+          projectName: projectName,
+          label: 'Details',
+          selected: view == RigMode.rig,
+          iconOnly: iconOnly,
+          unavailable: view == RigMode.rig && rig.status == 'stopped' ? stoppedWhy : null),
     ] else if (wide) ...[
       // Over an agent's chat: New, Rig details and the ⋯.
       ...rigHeaderButtons(context, set, iconOnly: iconOnly),
@@ -112,7 +119,7 @@ class RigBar extends StatelessWidget {
   const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.view, this.onDeleted});
   final Rig rig;
 
-  /// The tiles (the team's own screen): the bar has Details | Tiles. Null over an agent's chat.
+  /// The tiles (the team's own screen): the bar has New and the Details button. Null over an agent's chat.
   final RigMode? view;
   final List<Seat> seats;
   final String projectName;

@@ -48,6 +48,7 @@ import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show StartingCard;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
 import 'package:pocket_rig/ui/rig_screen.dart';
+import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost;
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
@@ -528,6 +529,13 @@ void main() {
     // A 1280-wide window: the rig's actions are buttons in the header bar, not tiles.
     _board('2c_rig_wide', '2c · Rig, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: _asDesktop);
+    // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
+    _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
+        () => RigHost(rig: rigFromFixture('r-conveyor'), projectName: 'app'), root: true, width: 1280, height: 900, before: () {
+      _asDesktop();
+      debugOpenTerminal = (h, t) async => FakeTerminal('view');
+      addTearDown(() => debugOpenTerminal = null);
+    });
     _board('2c_rig_graph_wide', '2c · Rig › Graph, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720, before: _asDesktop);
     // The graph reads its tasks when it opens (a few frames), then the 250 ms of the live refetch.

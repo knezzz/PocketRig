@@ -24,7 +24,8 @@ import 'rig/overview_tab.dart';
 import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
 import 'rig/rig_bar.dart' show RigBar, rigBarActions, rigTitle;
-import 'rig/rig_host.dart' show RigMode;
+import 'rig/rig_host.dart' show RigHost, RigMode;
+import 'rig/rig_tab_strip.dart';
 import 'rig/rig_subline.dart' show RigSubLine;
 import 'tiles_screen.dart' show TilesScreen, tilesEnlarge;
 import 'open_agents_on.dart' show openAgentsOn;
@@ -37,7 +38,6 @@ import '../data/plugins.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'plugin_tab.dart';
 import 'reveal.dart';
-import 'tab_strip.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
 
@@ -48,9 +48,12 @@ import 'terminal_screen.dart';
 /// Seats and the /api/ps row are polled every 5 s; the rig's event stream
 /// fills Activity and triggers an early refresh when something happens.
 class RigScreen extends StatefulWidget {
-  const RigScreen({super.key, required this.rig, required this.projectName, this.initialTab = 0, this.tab = 0, this.tiles = false});
+  const RigScreen({super.key, required this.rig, required this.projectName, this.initialTab = 0, this.tab = 0, this.tiles = false, this.tabName, this.pluginKey});
   final Rig rig;
   final String projectName;
+
+  /// Opens on this tab ([RigTab] name) or plugin tab (its key): a tab pressed in the Tiles view's row. Null: [initialTab] and [tab].
+  final String? tabName, pluginKey;
 
   /// 1 opens a running rig on its Graph tab; the default opens on Agents.
   final int initialTab;
@@ -84,13 +87,15 @@ class _RigScreenState extends State<RigScreen> with Polling {
 
   /// The open tab. Graph only exists on a running rig: a stopped rig falls back to Agents.
   /// The open plugin tab's key (`pluginId/tabId`), or null while a built-in tab shows.
-  String? _plugin;
+  late String? _plugin = widget.pluginKey;
 
-  late _RigTab _tab = switch (widget.tab) {
-    1 => _RigTab.work,
-    2 => _RigTab.progress,
-    3 => _RigTab.code,
-    _ => widget.initialTab == 1 && widget.rig.status != 'stopped' ? _RigTab.graph : _RigTab.agents,
+  late RigTab _tab = widget.tabName != null && (widget.tabName != 'graph' || widget.rig.status != 'stopped') && RigTab.values.any((t) => t.name == widget.tabName)
+      ? RigTab.values.byName(widget.tabName!)
+      : switch (widget.tab) {
+    1 => RigTab.work,
+    2 => RigTab.progress,
+    3 => RigTab.code,
+    _ => widget.initialTab == 1 && widget.rig.status != 'stopped' ? RigTab.graph : RigTab.agents,
   };
 
   StreamSubscription<RigEvent>? _eventSub;
@@ -321,35 +326,28 @@ class _RigScreenState extends State<RigScreen> with Polling {
     final stopped = _rig.status == 'stopped';
     final k = Tokens.of(context);
     final open = _queue.where((q) => isOpenQueueState(q.state)).length;
-    final tabs = [_RigTab.agents, if (!stopped) _RigTab.graph, _RigTab.work, _RigTab.code, _RigTab.progress];
-    final tab = tabs.contains(_tab) ? _tab : _RigTab.agents;
+    final reported = RigHost.maybeOf(context)?.workOpen;
+    if (reported != null && reported.value != open) WidgetsBinding.instance.addPostFrameCallback((_) => reported.value = open);
+    final tabs = [RigTab.agents, if (!stopped) RigTab.graph, RigTab.work, RigTab.code, RigTab.progress];
+    final tab = tabs.contains(_tab) ? _tab : RigTab.agents;
     // The host's plugin tabs for a rig follow the built-in ones; one selected shows in the body's place.
     final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
     final plugin = plugins.where((p) => p.key == _plugin).firstOrNull;
-    final tabStrip = TabStrip<String>(
-      values: [for (final t in tabs) t.name, for (final p in plugins) pluginTabId(p)],
-      labels: [for (final t in tabs) t == _RigTab.work && open > 0 ? 'Work $open' : t.label, for (final p in plugins) p.title],
-      selected: plugin != null ? pluginTabId(plugin) : tab.name,
-      onChanged: (id) => setState(() {
-        final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
-        _plugin = p?.key;
-        if (p == null) _tab = _RigTab.values.byName(id);
-      }),
-      semanticLabel: 'Team views',
-      reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
-      flush: true,
-      hairline: false,
-    );
+    final tabStrip = rigTabStrip(context,
+        rig: _rig,
+        open: open,
+        selected: plugin != null ? pluginTabId(plugin) : tab.name,
+        onChanged: (id) => setState(() {
+          final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
+          _plugin = p?.key;
+          if (p == null) _tab = RigTab.values.byName(id);
+        }));
     // On the Mac the bar is the Tiles view's own (RigBar), so toggling Details | Tiles changes only what is under it: the tabs are
     // a row of their own below it. A phone has no Tiles, and keeps its header with the tabs inside.
     final header = isDesktop
         ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             RigBar(rig: _rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.rig, onDeleted: () => _leaveRig(context, _rig.id)),
-            Container(
-              decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: tabStrip,
-            ),
+            rigTabRowFrame(context, tabStrip),
           ])
         : PageHeader(
       // The rig, in the colour of its worst state.
@@ -387,16 +385,16 @@ class _RigScreenState extends State<RigScreen> with Polling {
             top: false,
             bottom: false, // the bar under it takes the inset
             // The graph uses the window's width (up to 1600), the other tabs the usual column.
-            child: PageColumn(alignment: Alignment.topLeft, maxWidth: wide ? double.infinity : (tab == _RigTab.graph ? 1600 : pageColumnWidth), child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [
+            child: PageColumn(alignment: Alignment.topLeft, maxWidth: wide ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth), child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [
             for (final t in tabs)
-              if (t == _RigTab.progress)
-                ProgressBody(rig: _rig, active: tab == _RigTab.progress, wide: wide)
+              if (t == RigTab.progress)
+                ProgressBody(rig: _rig, active: tab == RigTab.progress, wide: wide)
               else
                 RigBody(
                   part: switch (t) {
-                    _RigTab.agents => RigPart.seats,
-                    _RigTab.graph => RigPart.graph,
-                    _RigTab.work => RigPart.work,
+                    RigTab.agents => RigPart.seats,
+                    RigTab.graph => RigPart.graph,
+                    RigTab.work => RigPart.work,
                     _ => RigPart.code,
                   },
                   rig: _rig,
@@ -415,7 +413,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
                   onSeatMore: _seatSheet,
                   onGit: _git == null ? null : () => showGitSheet(context, _git!),
                   // Stop (or Delete once stopped) ends the Agents tab, as well as the header's ⋯.
-                  footer: t == _RigTab.agents
+                  footer: t == RigTab.agents
                       ? RigDangerZone(
                           rig: _rig,
                           action: _rig.status == 'stopped'
@@ -501,17 +499,4 @@ class RigStatusLine extends StatelessWidget {
         style: TextStyle(fontSize: kSmall, color: k.muted),
     );
   }
-}
-
-
-/// The rig page's tabs; Graph only while the rig runs.
-enum _RigTab {
-  agents('Agents'),
-  graph('Graph'),
-  work('Work'),
-  code('Code'),
-  progress('Progress');
-
-  const _RigTab(this.label);
-  final String label;
 }

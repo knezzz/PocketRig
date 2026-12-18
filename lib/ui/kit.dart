@@ -1456,7 +1456,7 @@ class AgentRow extends StatelessWidget {
                           child: Text.rich(
                             TextSpan(children: [
                               TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 10, color: k.muted)),
+                              if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 11, color: k.muted)),
                             ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

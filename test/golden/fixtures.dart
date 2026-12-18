@@ -63,6 +63,8 @@ Map<String, Object?> _node(
   int work = 0,
   Duration? waitingFor,
   Duration? active,
+  String? model,
+  String? observed,
 }) =>
     {
       'nodeId': 'n-$rigName-$id',
@@ -73,6 +75,9 @@ Map<String, Object?> _node(
       'podNamespace': pod,
       'canonicalSessionName': '$id@$rigName',
       'runtime': runtime,
+      if (model != null) 'model': model,
+      if (observed != null)
+        'modelObservation': {'status': 'observed', 'model': observed, 'source': 'claude-assistant-response', 'observedAt': _iso(const Duration(minutes: 2)), 'generation': 1, 'reason': null},
       'cwd': cwd,
       'sessionStatus': stopped ? 'exited' : 'running',
       'intentionallyStopped': stopped,
@@ -102,19 +107,19 @@ final rigs = [
 final nodes = <String, List<Map<String, Object?>>>{
   'r-conveyor': [
     _node('r-conveyor', 'conveyor', 'lead', 'orchestration', 'claude-code', app,
-        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2)),
+        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2), observed: 'claude-opus-5-5'),
     _node('r-conveyor', 'conveyor', 'impl', 'build', 'codex', app,
-        activity: 'working', ctx: 84, work: 1, active: const Duration(seconds: 20)),
-    _node('r-conveyor', 'conveyor', 'review', 'build', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 9)),
+        activity: 'working', ctx: 84, work: 1, active: const Duration(seconds: 20), model: 'gpt-5'),
+    _node('r-conveyor', 'conveyor', 'review', 'build', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 9), observed: 'claude-sonnet-5-5'),
     _node('r-conveyor', 'conveyor', 'tests', 'build', 'codex', app, ctx: 9),
   ],
   // The shape of a real six-seat team (product, design, dev, quality); not in /api/ps. The graph tests and boards open it directly.
   'r-team': [
-    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48),
+    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48, observed: 'claude-opus-5-5'),
     _node('r-team', 'team', 'pm', 'product', 'claude-code', app, ctx: 20),
-    _node('r-team', 'team', 'designer', 'design', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 1)),
-    _node('r-team', 'team', 'dev1', 'dev', 'claude-code', app, activity: 'working', ctx: 70),
-    _node('r-team', 'team', 'dev2', 'dev', 'codex', app, ctx: 40),
+    _node('r-team', 'team', 'designer', 'design', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 1), observed: 'claude-sonnet-5-5'),
+    _node('r-team', 'team', 'dev1', 'dev', 'claude-code', app, activity: 'working', ctx: 70, observed: 'claude-sonnet-5-5'),
+    _node('r-team', 'team', 'dev2', 'dev', 'codex', app, ctx: 40, model: 'gpt-5'),
     _node('r-team', 'team', 'qa', 'quality', 'claude-code', app, ctx: 25),
     _node('r-team', 'team', 'review', 'quality', 'claude-code', app, ctx: 12),
   ],

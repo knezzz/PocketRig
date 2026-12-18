@@ -10,9 +10,9 @@ void main() {
   test('which agent runs a seat: runtime and model, default when none is set, nothing without a runtime', () {
     Seat s(String? runtime, String? model) => Seat(rigId: 'r', logicalId: 'x', runtime: runtime, model: model);
     expect(seatAgentLine(s('claude-code', 'claude-opus-5-5')), 'Claude · Opus 5.5');
-    expect(seatAgentLine(s('claude-code', null)), 'Claude · default');
+    expect(seatAgentLine(s('claude-code', null)), 'Claude');
     expect(seatAgentLine(s('codex', 'gpt-5')), 'Codex · gpt-5');
-    expect(seatAgentLine(s('codex', null)), 'Codex · default');
+    expect(seatAgentLine(s('codex', null)), 'Codex');
     expect(seatAgentLine(s(null, null)), isNull);
   });
 
@@ -25,8 +25,8 @@ void main() {
     expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-opus-5-5'), null))), 'Claude · Opus 5.5');
     expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-sonnet-5-5'), 'claude-opus-5-5'))), 'Claude · Sonnet 5.5', reason: 'observed beats configured');
     expect(seatAgentLine(Seat.fromJson(node(obs('unknown', null)..['reason'] = 'not-running', 'claude-haiku-5-5'))), 'Claude · Haiku 5.5', reason: 'unknown: the configured one');
-    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', 'claude-opus-5-5'), null))), 'Claude · default', reason: 'a model is only read when observed');
-    expect(seatAgentLine(Seat.fromJson(node(null, null))), 'Claude · default');
+    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', 'claude-opus-5-5'), null))), 'Claude', reason: 'a model is only read when observed');
+    expect(seatAgentLine(Seat.fromJson(node(null, null))), 'Claude');
   });
 
   for (final w in [390.0, 320.0]) {

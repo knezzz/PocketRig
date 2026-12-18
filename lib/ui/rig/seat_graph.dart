@@ -193,7 +193,7 @@ class SeatNode extends StatelessWidget {
               TextSpan(children: [
                 TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText)),
                 if (extra != null)
-                  TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 10, color: k.muted)),
+                  TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

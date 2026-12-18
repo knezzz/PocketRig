@@ -387,8 +387,8 @@ void main() {
     expect(rowStatus(onAsk, const {}), Status.idle, reason: 'before the read links it');
     OpenRigClient.linkBlockers([onAsk, person]);
     expect(rowStatus(onAsk, const {}), Status.needsYou, reason: 'on an ask to the person: known where the queue is read, so board, graph and chat agree');
-    expect(rowStatus(_q('x', 'pending', to: 'snoopy@external'), {'x'}), Status.needsYou, reason: "the person's own ask (in the Needs you feed) is amber");
-    expect(rowStatus(_q('x', 'pending', to: 'snoopy@external'), null), Status.idle, reason: 'whose it is is not known yet');
+    expect(rowStatus(_q('x', 'pending', to: 'human@host'), {'x'}), Status.needsYou, reason: "the person's own ask (in the Needs you feed) is amber");
+    expect(rowStatus(_q('x', 'pending', to: 'human@host'), null), Status.idle, reason: 'whose it is is not known yet');
     expect(rowStatus(_q('a', 'in-progress'), const {}), Status.working);
     expect(rowStatus(_q('a', 'done'), const {}), Status.stopped);
   });

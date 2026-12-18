@@ -273,6 +273,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
   });
+
+  testWidgets('the docked scrollbar sits under the drawing, not over the pods\' lower edge', (tester) async {
+    final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
+    tester.view.physicalSize = const Size(880, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: seats, topology: null, queue: const [], onOpen: (_) {}, fitAll: true, height: 700)))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility, isTrue);
+    final barTop = tester.getRect(find.byType(Scrollbar)).bottom - 9;
+    expect(barTop, greaterThanOrEqualTo(tester.getRect(find.byType(GraphCanvas)).bottom), reason: 'the bar has its own strip under the canvas');
+  });
 }
 
 String? opened;

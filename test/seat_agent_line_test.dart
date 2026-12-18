@@ -44,11 +44,12 @@ void main() {
         }
       }
       await open(0);
-      expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'a muted agent line after the name, on the Agents list');
+      // At 320 the row's meter leaves no room for name + model whole, so the model is not there (never cut).
+      if (w > 320) expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'a muted agent line after the name, on the Agents list');
       expect(tester.takeException(), isNull);
       expect(find.textContaining('impl', findRichText: true), findsWidgets, reason: 'the name stays at $w');
       await open(1);
-      expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'and on the Graph tab');
+      if (w > 320) expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'and on the Graph tab');
       expect(tester.takeException(), isNull);
     });
   }

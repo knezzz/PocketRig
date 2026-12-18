@@ -1453,15 +1453,14 @@ class AgentRow extends StatelessWidget {
                     Expanded(
                       child: place != null ? _NameAndPlace(name, place!, mark: mainMark) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                         Flexible(
-                          child: Text.rich(
-                            TextSpan(children: [
+                          // The name first; what follows it (worktree, the model) only whole, else not at all.
+                          child: FitSpans([
+                            [
                               TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
                               if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 11, color: k.muted)),
-                            ]),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: kText, color: k.ink),
-                          ),
+                            ],
+                            [TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600))],
+                          ], style: TextStyle(fontSize: kText, color: k.ink)),
                         ),
                         if (mainMark case final m?) m,
                       ]),
@@ -1886,4 +1885,24 @@ class _InputSheetState extends State<_InputSheet> {
           ])),
         ),
       );
+}
+
+/// One line of spans that shows whole or not at all, never cut mid-word: the first of [options] that fits the width is drawn; the
+/// last (the part that must stay) is drawn with an ellipsis when even it does not fit. Put the most complete option first.
+class FitSpans extends StatelessWidget {
+  const FitSpans(this.options, {super.key, required this.style});
+  final List<List<InlineSpan>> options;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        for (final o in options.take(options.length - 1)) {
+          final p = TextPainter(text: TextSpan(style: style, children: o), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+          final fits = p.width <= box.maxWidth;
+          p.dispose();
+          if (fits) return Text.rich(TextSpan(children: o), maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: style);
+        }
+        return Text.rich(TextSpan(children: options.last), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style);
+      });
 }

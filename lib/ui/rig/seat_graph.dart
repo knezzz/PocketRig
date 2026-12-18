@@ -189,17 +189,13 @@ class SeatNode extends StatelessWidget {
             StatusShape(shape, size: 10, semantics: false),
           SizedBox(width: agent ? 6 : 8),
           Expanded(
-            child: Text.rich(
-              TextSpan(children: [
+            child: FitSpans([
+              [
                 TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText)),
-                if (extra != null)
-                  TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
-              ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              softWrap: false,
-              style: const TextStyle(height: 1.25),
-            ),
+                if (extra != null) TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+              ],
+              [TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText))],
+            ], style: const TextStyle(height: 1.25)),
           ),
           if (agent) ...[const SizedBox(width: 6), StatusShape(shape, size: 12, semantics: false)],
         ]),

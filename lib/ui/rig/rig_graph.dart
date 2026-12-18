@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../models.dart';
 import '../common.dart' show ago;
-import '../kit.dart' show Tone, toneColor, labelFor;
+import '../kit.dart' show FitSpans, Tone, toneColor, labelFor;
 import 'queue_board.dart' show boardTint, rowStatus, stateWord;
 import '../status_shape.dart';
 import '../theme.dart';
@@ -98,14 +98,17 @@ class _RigGraphState extends State<RigGraph> {
         _routed = routed;
         _scale = scale;
         _viewW = box.maxWidth;
+        // The docked bar has its own strip under the drawing (not over the pods' lower edge).
+        final scrolls = widget.fitAll && routed.size.width * scale > box.maxWidth + 1;
         return SizedBox(
-        height: h,
+        height: h + (scrolls ? 14 : 0),
         child: ScrollbarTheme(
           // A thumb that reads on the ground (3:1 on the lightest dark surface too) and is thick enough to grab.
           data: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(Tokens.of(context).isDark ? const Color(0xFF7A7F87) : const Color(0xFF8A9099)), thickness: const WidgetStatePropertyAll(9), radius: const Radius.circular(4)),
-          child: Scrollbar(
+          // The bar sits at the viewport's own bottom edge: a bottom inset (a simulated phone's home bar) must not lift it into the pods.
+          child: MediaQuery.removePadding(context: context, removeBottom: true, child: Scrollbar(
         controller: _scroll,
-        thumbVisibility: widget.fitAll && routed.size.width * scale > box.maxWidth + 1, // docked and wider than the room: the bar says it scrolls
+        thumbVisibility: scrolls, // docked and wider than the room: the bar says it scrolls
         child: SingleChildScrollView(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
@@ -138,7 +141,7 @@ class _RigGraphState extends State<RigGraph> {
             ),
           ),
         ),
-        )),
+        ))),
         );
       }),
       const SizedBox(height: 12),
@@ -537,15 +540,18 @@ class GraphSeatCard extends StatelessWidget {
               ),
             ]),
             // The state, which agent runs it, then the age: the end of the line gives way first.
-            line(Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: word, style: TextStyle(color: Status.of(state).textColor(k))),
-                  if (seat != null && seatAgentLine(seat) != null) TextSpan(text: '  ${seatAgentLine(seat)}'),
-                  // The age last: it is what gives way, never the model.
-                  if (since != null && ago(since).isNotEmpty) TextSpan(text: ' · ${ago(since)}'),
-                ]),
-                // Faded, not '…': an ellipsis would take the room of the model's last character.
-                maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: mono)),
+            // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
+            line(FitSpans(() {
+              final stateSpan = TextSpan(text: word, style: TextStyle(color: Status.of(state).textColor(k)));
+              final model = seat == null ? null : seatAgentLine(seat);
+              final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
+              return [
+                if (model != null && age != null) [stateSpan, TextSpan(text: '  $model · $age')],
+                if (model != null) [stateSpan, TextSpan(text: '  $model')],
+                if (model == null && age != null) [stateSpan, TextSpan(text: ' · $age')],
+                [stateSpan],
+              ];
+            }(), style: mono)),
             if (task == null)
               line(Text('no work', style: mono))
             else ...[

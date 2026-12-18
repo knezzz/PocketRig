@@ -410,6 +410,21 @@ void main() {
     expect((chat as ChatScreen).seat.logicalId, lead.logicalId);
   });
 
+  testWidgets('a tile header with room shows the model after the rig; with none, the rig alone (whole or not at all)', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    debugOpenTerminal = (h, t) async => _Recording(<String>[]);
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('conveyor  ·  gpt-5', findRichText: true), findsWidgets, reason: 'impl runs gpt-5: its tile header says so');
+    expect(find.textContaining('conveyor  ·  Opus 5.5', findRichText: true), findsWidgets, reason: 'the lead is observed on Opus 5.5');
+  });
+
   testWidgets('desktop: a right click on a tile does nothing; its ⋯ opens the agent list, the one the header has', (tester) async {
     final store = await installFakes();
     isDesktop = true;

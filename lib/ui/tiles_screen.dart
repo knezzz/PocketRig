@@ -16,6 +16,7 @@ import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
 import '../terminal/transport.dart';
+import 'kit.dart' show FitSpans;
 import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
@@ -214,8 +215,10 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     return AgentHeader(
       seat: s,
       title: s.logicalId,
-      subtitle: Text([cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}', seatAgentLine(s)].whereType<String>().join('  ·  '),
-          style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: FitSpans([
+        [TextSpan(text: dotJoin([cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}', seatAgentLine(s)]))],
+        [TextSpan(text: cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}')],
+      ], style: mono(context)),
       menuTooltip: 'Actions for ${s.logicalId}',
       onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(),
       // The tile's own view, switched in place: the chat and the terminal share the enlarged tile.
@@ -615,7 +618,12 @@ class _TileState extends State<_Tile> {
             // Flexible split the space in two and left the rig's unused half as a gap before the right group.
             Expanded(
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Flexible(child: Text(widget.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: k.muted))),
+                Flexible(
+                  child: FitSpans([
+                    [TextSpan(text: seatAgentLine(seat) == null ? widget.rigName : '${widget.rigName}  ·  ${seatAgentLine(seat)}')],
+                    [TextSpan(text: widget.rigName)],
+                  ], style: mono(context, size: kSmall, color: k.muted)),
+                ),
                 if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
                 if (usageLimitLine(seat) case final limit?)

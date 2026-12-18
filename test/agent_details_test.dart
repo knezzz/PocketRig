@@ -84,7 +84,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the details\' context text takes the shared context colour: grey, red from 80', (tester) async {
+  testWidgets('the details\' context text takes the shared context colour: grey, amber from 60, red from 80', (tester) async {
     final store = await installFakes();
     Future<Color?> colorAt(double pct) async {
       final details = AgentDetails(
@@ -97,7 +97,7 @@ void main() {
 
     const k = Tokens.light;
     expect(await colorAt(31), k.muted);
-    expect(await colorAt(62), k.muted);
+    expect(await colorAt(62), k.waitDot);
     expect(await colorAt(84), k.removed);
     expect(find.textContaining('compacts soon'), findsOneWidget, reason: 'red says what it means');
     await colorAt(62);

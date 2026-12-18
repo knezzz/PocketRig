@@ -28,8 +28,8 @@ void main() {
     }
   }
 
-  testWidgets('a folder row long-press list sets all, fold or active only; active lists only the rigs and loose agents that '
-      'work or need you; with nothing active the cycle still reaches it', (tester) async {
+  testWidgets('a folder row long-press list sets all, fold or active only; active lists the rigs and loose agents that '
+      'run (idle ones too); with nothing running the cycle still reaches it', (tester) async {
     await pump(tester);
     // 'bars' has solo (working), duo and the six-seat rig (need you), all-idle (nothing); starts on all.
     final bars = find.text('bars').first;
@@ -39,7 +39,7 @@ void main() {
     await chooseView(tester, bars, 'Show active only');
     expect(find.text('solo'), findsOneWidget);
     expect(find.text('duo'), findsOneWidget);
-    expect(find.text('all-idle'), findsNothing, reason: 'a rig with nothing active is not in the active view');
+    expect(find.text('all-idle'), findsOneWidget, reason: 'idle is still running: going idle takes no row out of the active view');
     await chooseView(tester, bars, 'Show all');
     expect(find.text('all-idle'), findsOneWidget);
 
@@ -72,7 +72,7 @@ void main() {
     await tester.tap(find.byTooltip('bars collapsed'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
-    expect(find.text('all-idle'), findsNothing, reason: 'the second view is active only');
+    expect(find.text('all-idle'), findsOneWidget, reason: 'the second view is active only: it still lists an idle rig');
     await tester.tap(find.byTooltip('bars showing active agents'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms

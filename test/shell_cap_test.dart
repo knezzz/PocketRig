@@ -4,7 +4,7 @@ import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, jobRows;
+import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/status_shape.dart' show StatusIcon;
 import 'package:pocket_rig/ui/rigs_home.dart';
@@ -39,23 +39,6 @@ void main() {
   }
 
   for (final (n, more) in [(5, 2), (3, 0)]) {
-    testWidgets('the sidebar: $n shells list ${n - more}${more > 0 ? " and '+$more more'" : ' and no more row'}; each opens the full list', (tester) async {
-      final opened = <String?>[];
-      await pump(tester, Column(children: jobRows(shells(n), 0, (j) => opened.add(j?.short))));
-      for (var i = 1; i <= 3; i++) {
-        expect(find.textContaining('job $i', findRichText: true), findsOneWidget);
-      }
-      expect(find.textContaining('job 4', findRichText: true), findsNothing);
-      expect(find.textContaining('more'), more > 0 ? findsOneWidget : findsNothing);
-      expect(find.text('+0 more'), findsNothing);
-      expect(find.byType(StatusIcon), findsNWidgets(3), reason: 'three shells wear the terminal icon; the +N more row has none');
-      for (var i = 1; i <= 3; i++) {
-        await tester.tap(find.textContaining('job $i', findRichText: true));
-      }
-      if (more > 0) await tester.tap(find.text('+$more more'));
-      expect(opened, ['job 1', 'job 2', 'job 3', if (more > 0) null]);
-    });
-
     testWidgets('the rig page list: $n shells list ${n - more}${more > 0 ? " and '+$more more'" : ' and no more row'}; each opens the full list', (tester) async {
       final lead = Seat(rigId: 'r', logicalId: 'lead', runtime: 'claude-code', resumeToken: 'sess-lead', activity: 'working')..jobs = shells(n);
       final opened = <String?>[];

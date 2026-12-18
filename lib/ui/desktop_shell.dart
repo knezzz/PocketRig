@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'package:flutter/services.dart';
 
-import '../data/agent_jobs.dart' show AgentJob, capShells, maxShellRows;
 import 'app_icon.dart';
 import 'dashboard_screen.dart' show DashboardScreen;
 import '../data/fleet.dart';
@@ -33,12 +32,11 @@ import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, looseActive, rigIconColor, looseState;
+import 'project_tally.dart' show SeatTally, folderColor, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
 import 'rigs_home.dart';
-import 'shells_screen.dart';
 import 'host_color.dart';
 import 'status_shape.dart';
 import 'subagent_open.dart';
@@ -987,9 +985,10 @@ class _ProjectGroup extends StatelessWidget {
     // The main checkout first, then the worktrees by name: the order does not depend on the feed's.
     groups.sort((a, b) => a.name == null ? (b.name == null ? 0 : -1) : (b.name == null ? 1 : a.name!.compareTo(b.name!)));
     final hasKids = groups.isNotEmpty;
-    // A rig shows in the active view when one of its seats is active, a loose agent when it is (the one rule: Fleet.stateActive).
-    bool rigActive(RigWithSeats r) => r.seats.any(Fleet.seatActive);
-    bool isLooseActive(LooseAgent a) => looseActive(host, a);
+    // A rig shows in the active view while one of its agents runs, a loose agent always (it is listed only while it runs): going
+    // idle takes no row away.
+    bool rigActive(RigWithSeats r) => r.seats.any(Fleet.seatRunning);
+    bool isLooseActive(LooseAgent a) => true;
     final key = Fleet.folderKey(host, p.path);
     final anyActive = groups.any((g) => g.rigs.any(rigActive) || g.loose.any(isLooseActive));
     final view = fleet.viewOf(key, anyActive, start: RigView.all);
@@ -1142,16 +1141,6 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
                   MaterialPageRoute<void>(builder: (_) => TerminalScreen(target: SeatTarget('no team', a.toSeat())))));
         },
       ),
-      ..._subagentRows(context, host, a.toSeat(), depth, () {
-        useHost(context, host);
-        openLooseAgent(detailNavigator(context), a, rigs);
-      }, guides: depth),
-      // A shell opens its agent's shells (live output, Stop).
-      ...jobRows(jobsOfLoose(host, a), depth, (job) {
-        useHost(context, host);
-        detailNavigator(context).push(MaterialPageRoute<void>(
-            builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project, tapped: job)));
-      }, guides: depth),
     ];
 
 /// A running rig: its row (fold chevron, rig icon, name), then its seats. Its seats fold as on the rig screen (the
@@ -1214,7 +1203,7 @@ class _RigGroup extends StatelessWidget {
                   openWorktreeScreen(context, host, project, worktreeName(r.primaryCwd)!);
                 },
           view: seats.isEmpty ? null : view,
-          anyActive: seats.any(Fleet.seatActive),
+          anyActive: seats.any(Fleet.seatRunning),
           onView: (v) => fleet.setView(key, v));
     }
 
@@ -1270,12 +1259,6 @@ class _RigGroup extends StatelessWidget {
                   seatMenuRows(context, r.rig.name, s, onDetails: () => showSeatSheet(context, r.rig.name, s)));
             },
           )),
-          ..._subagentRows(context, host, s, depth + 1, () => onSeat(s)),
-          ...jobRows(s.jobs, depth + 1, (job) {
-            useHost(context, host);
-            detailNavigator(context).push(MaterialPageRoute<void>(
-                builder: (_) => ShellsScreen(host: host, seat: s, title: s.logicalId, project: projectName, rigName: r.rig.name, tapped: job)));
-          }),
         ],
     ]);
   }
@@ -1299,62 +1282,6 @@ String viewLabel(String name, RigView v) => switch (v) {
       RigView.all => '$name showing all agents',
     };
 
-/// The subagents [seat] is running, as muted child rows under it (running only: a row goes when its subagent
-/// finishes). A tap opens the subagent's log, or the agent, [onOpen], when it has none yet.
-List<Widget> _subagentRows(BuildContext context, Host host, Seat seat, int depth, VoidCallback onOpen, {int? guides}) => [
-      for (final sub in fleet.feedFor(host).subagentsOf(seat))
-        _Row(
-          level: _Level.agent,
-          depth: depth + 1,
-          guides: guides,
-          // The same row as an agent's (name, age), one indent under it; only the icon and its colour differ.
-          agentStatus: Status.working,
-          kind: StatusKind.subagent,
-          label: sub.title,
-          ago: (sub.lastWrite ?? sub.started) == null ? null : ago(sub.lastWrite ?? sub.started),
-          words: 'subagent, running',
-          selected: false,
-          // Its own log as a chat; one with no log yet opens its agent.
-          onTap: canOpenSubagent(sub) ? () => requestSubagent(host, seat, sub) : onOpen,
-        ),
-    ];
-
-/// The shells an agent started (its Bash tool's processes), nested under it like its subagents: the same row, a blue
-/// terminal icon, the command as its name and how long it has run as its age. At most [maxShellRows], then '+N more'. A tap
-/// opens the agent's shells ([onOpen]; null for the '+N more' row, which has no shell of its own).
-@visibleForTesting
-List<Widget> jobRows(List<AgentJob> jobs, int depth, void Function(AgentJob? job) onOpen, {int? guides}) {
-  final (:shown, :more) = capShells(jobs);
-  return [
-    for (final j in shown)
-      _Row(
-        level: _Level.agent,
-        depth: depth + 1,
-        guides: guides,
-        agentStatus: Status.shell,
-        kind: StatusKind.shell,
-        label: j.short,
-        ago: ago(homeNow().subtract(j.elapsed)),
-        words: j.isMonitor ? 'monitor, running' : 'shell, running',
-        selected: false,
-        onTap: () => onOpen(j),
-      ),
-    if (more > 0)
-      _Row(
-        level: _Level.agent,
-        depth: depth + 1,
-        guides: guides,
-        agentStatus: Status.shell,
-        kind: StatusKind.shell,
-        noIcon: true,
-        label: '+$more more',
-        words: '$more more shells',
-        selected: false,
-        onTap: () => onOpen(null),
-      ),
-  ];
-}
-
 /// One row of the tree, the same everywhere: [depth] levels in, the icon slot (no fold slot: [view] puts a chevron at the right edge, only on
 /// project and rig rows), the icon slot, the label, then what sits at the right edge. The guides of the
 /// ancestors are drawn behind it, so they run unbroken down the rows.
@@ -1362,14 +1289,12 @@ class _Row extends StatelessWidget {
   const _Row({
     this.level,
     this.depth = 0,
-    this.guides,
     this.leading,
     this.slot = _slotW,
     this.agentStatus,
     this.statusWords,
     this.rigStatus,
     this.kind = StatusKind.agent,
-    this.noIcon = false,
     this.runtime,
     this.worktree,
     this.star,
@@ -1395,8 +1320,6 @@ class _Row extends StatelessWidget {
   final _Level? level;
   final int depth;
 
-  /// How many ancestor guides to draw when that is not [depth] (a loose agent sits at an agent's depth with only its project above it).
-  final int? guides;
   final Widget? leading;
 
   /// The icon slot's width: wider where a label has to start at an agent's name.
@@ -1416,7 +1339,6 @@ class _Row extends StatelessWidget {
   final StatusKind kind;
 
   /// The '+N more' shells row: the icon's room, no icon.
-  final bool noIcon;
 
   /// An agent's runtime: its logo is the icon, in the state's colour.
   final String? runtime;
@@ -1488,7 +1410,7 @@ class _Row extends StatelessWidget {
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
     // An agent's state is spoken with the row; its mark at the right shows it.
-    final state = kind == StatusKind.agent && !noIcon ? statusWords ?? agentStatus?.label : null;
+    final state = kind == StatusKind.agent ? statusWords ?? agentStatus?.label : null;
     final said = [
       if (state != null && !words.toLowerCase().contains(state.toLowerCase())) state,
       if (words.isNotEmpty) words,
@@ -1521,7 +1443,7 @@ class _Row extends StatelessWidget {
           onSecondaryTap: onMore,
           child: CustomPaint(
             // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
-          painter: _Guides(guides ?? (kind == StatusKind.agent ? depth : depth - 1), k.border),
+          painter: _Guides(kind == StatusKind.agent ? depth : depth - 1, k.border),
             // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
             foregroundPainter: selected && _needs ? _Edge(k.wait) : null,
             child: Padding(
@@ -1540,9 +1462,7 @@ class _Row extends StatelessWidget {
                         SizedBox(
                             width: slot,
                             child: Center(
-                                child: noIcon
-                                    ? null
-                                    : agentStatus == null
+                                child: agentStatus == null
                                     ? leading
                                     // The glyph is 17-18dp in a 16dp slot: it may overhang by a dp each side.
                                     : SizedBox(

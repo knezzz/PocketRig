@@ -723,6 +723,10 @@ class Fleet extends ChangeNotifier {
 
   /// Working, waiting on you, waiting on a shell or monitor, or idle while its subagents run. Idle ones are not active:
   /// an agent waiting on a shell is never folded away.
+  /// What the sidebar's 'active only' view lists: every agent that runs. An agent going idle does not take its row away; only
+  /// the person's view choice or a stop does.
+  static bool seatRunning(Seat s) => s.isAgent && s.state != SeatState.stopped;
+
   static bool seatActive(Seat s) => stateActive(s.state) || s.waitingSubagents > 0;
 
   /// The one rule for 'active': needs you, working, or waiting on a shell (an agent on a shell is not folded away). Every
@@ -749,16 +753,16 @@ class Fleet extends ChangeNotifier {
     notifyListeners();
   }
 
-  RigView rigView(String key, List<Seat> seats) => viewOf(key, seats.any(seatActive));
+  RigView rigView(String key, List<Seat> seats) => viewOf(key, seats.any(seatRunning));
 
   /// The seats a rig row lists under it.
   List<Seat> rigSeatsShown(String key, List<Seat> seats) => switch (rigView(key, seats)) {
         RigView.all => seats,
         RigView.collapsed => const [],
-        RigView.active => seats.where(seatActive).toList(),
+        RigView.active => seats.where(seatRunning).toList(),
       };
 
-  void cycleRig(String key, List<Seat> seats) => cycle(key, seats.any(seatActive));
+  void cycleRig(String key, List<Seat> seats) => cycle(key, seats.any(seatRunning));
 
   /// Sets a row's view directly (the sidebar's long-press list).
   void setView(String key, RigView v) {

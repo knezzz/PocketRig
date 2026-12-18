@@ -9,9 +9,9 @@ import 'golden/fixtures.dart';
 void main() {
   test('which agent runs a seat: runtime and model, default when none is set, nothing without a runtime', () {
     Seat s(String? runtime, String? model) => Seat(rigId: 'r', logicalId: 'x', runtime: runtime, model: model);
-    expect(seatAgentLine(s('claude-code', 'claude-opus-5-5')), 'Claude · Opus 5.5');
+    expect(seatAgentLine(s('claude-code', 'claude-opus-5-5')), 'Opus 5.5');
     expect(seatAgentLine(s('claude-code', null)), 'Claude');
-    expect(seatAgentLine(s('codex', 'gpt-5')), 'Codex · gpt-5');
+    expect(seatAgentLine(s('codex', 'gpt-5')), 'gpt-5');
     expect(seatAgentLine(s('codex', null)), 'Codex');
     expect(seatAgentLine(s(null, null)), isNull);
   });
@@ -22,9 +22,9 @@ void main() {
         };
     Map<String, Object?> obs(String status, String? model) =>
         {'status': status, 'model': model, 'source': 'claude-assistant-response', 'observedAt': '2026-12-18T10:00:00Z', 'generation': 3, 'reason': null};
-    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-opus-5-5'), null))), 'Claude · Opus 5.5');
-    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-sonnet-5-5'), 'claude-opus-5-5'))), 'Claude · Sonnet 5.5', reason: 'observed beats configured');
-    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', null)..['reason'] = 'not-running', 'claude-haiku-5-5'))), 'Claude · Haiku 5.5', reason: 'unknown: the configured one');
+    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-opus-5-5'), null))), 'Opus 5.5');
+    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-sonnet-5-5'), 'claude-opus-5-5'))), 'Sonnet 5.5', reason: 'observed beats configured');
+    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', null)..['reason'] = 'not-running', 'claude-haiku-5-5'))), 'Haiku 5.5', reason: 'unknown: the configured one');
     expect(seatAgentLine(Seat.fromJson(node(obs('unknown', 'claude-opus-5-5'), null))), 'Claude', reason: 'a model is only read when observed');
     expect(seatAgentLine(Seat.fromJson(node(null, null))), 'Claude');
   });
@@ -44,11 +44,11 @@ void main() {
         }
       }
       await open(0);
-      expect(find.textContaining(RegExp(r'(Claude|Codex) · '), findRichText: true), findsWidgets, reason: 'a muted agent line after the name, on the Agents list');
+      expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'a muted agent line after the name, on the Agents list');
       expect(tester.takeException(), isNull);
       expect(find.textContaining('impl', findRichText: true), findsWidgets, reason: 'the name stays at $w');
       await open(1);
-      expect(find.textContaining(RegExp(r'(Claude|Codex) · '), findRichText: true), findsWidgets, reason: 'and on the Graph tab');
+      expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'and on the Graph tab');
       expect(tester.takeException(), isNull);
     });
   }

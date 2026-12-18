@@ -869,14 +869,14 @@ String? _observedModel(Object? o) {
   return m is String && m.trim().isNotEmpty ? m.trim() : null;
 }
 
-/// Which agent runs a seat, as one muted line: 'Claude · Opus 5.5', 'Codex · gpt-5', 'Claude' alone when no model is known (the model it last answered with, else the configured one). Null for a
-/// seat with no runtime (a shell, a plain terminal).
+/// Which agent runs a seat, as one short muted line: the model ('Opus 5.5', 'gpt-5'; it names the runtime), the one it last answered
+/// with, else the configured one; the runtime word ('Claude', 'Codex') only when no model is known. Null for a seat with no runtime.
 String? seatAgentLine(Seat s) {
   final r = s.runtime;
   if (r == null) return null;
   final name = switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
   final m = s.observedModel ?? s.model;
-  return m == null || m.isEmpty ? name : '$name · ${s.isClaude ? modelLabel(m) : m}';
+  return m == null || m.isEmpty ? name : (s.isClaude ? modelLabel(m) : m);
 }
 
 /// The non-null [parts] joined with ' · ', or null when there are none.

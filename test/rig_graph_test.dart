@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart';
@@ -541,5 +542,23 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('the narrowest card shows its state, age and model whole: Working · 2m  Opus 5.5', (tester) async {
+    final seat = Seat.fromJson({
+      ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),
+      'needsInput': null,
+      'activityState': {'activity': 'working', 'needsInput': {'count': 0}},
+      'needsInputEvidence': null,
+      'lastActivityAt': DateTime.now().subtract(const Duration(minutes: 2)).toIso8601String(),
+    });
+    final c = GraphCardData(seat.logicalId, seat.logicalId, 0, seat, null);
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: Center(child: SizedBox(width: RigGraphRouter.cardW, child: GraphSeatCard(c, selected: false, onTap: () {}))))));
+    final line = find.textContaining('Opus 5.5', findRichText: true);
+    expect(line, findsOneWidget);
+    final p = tester.renderObject<RenderParagraph>(find.descendant(of: find.byType(GraphSeatCard), matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('Opus 5.5'))));
+    expect(p.didExceedMaxLines, isFalse, reason: 'not cut at the card width');
   });
 }

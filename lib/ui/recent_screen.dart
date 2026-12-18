@@ -25,7 +25,7 @@ import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
-import 'rig/queue_board.dart' show boardColors, boardMark, forYou;
+import 'rig/queue_board.dart' show boardColors, boardMark, forYou, rowStatus;
 import 'rig/rig_chat.dart';
 import 'rig/work_queue_screen.dart' show isOpenQueueState;
 import '../api/openrig_client.dart' show OpenRigClient;
@@ -496,7 +496,8 @@ class _TaskChange extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final you = forYou(q, yours);
-    final colors = boardColors(k, q, you);
+    final tone = rowStatus(q, yours);
+    final colors = boardColors(k, q, tone);
     final word = you ? 'for you' : q.state.replaceAll('-', ' ');
     final person = OpenRigClient.isPerson(q.destinationSession);
     final who = (person ? q.sourceSession : q.destinationSession)?.split('@');
@@ -506,7 +507,7 @@ class _TaskChange extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       openLabel: '$title, $word',
       onTap: onTap,
-      leading: SizedBox(width: 14, child: boardMark(context, q, you)),
+      leading: SizedBox(width: 14, child: boardMark(context, q, tone)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title,
             maxLines: 2,

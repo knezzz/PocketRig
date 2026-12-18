@@ -100,59 +100,82 @@ String? chosenLabel(QueueItem q) {
   return null;
 }
 
+/// The one status a row is in, which its state line, mark and card tint all follow. Red is for what went wrong (failed, denied); a row
+/// waiting on another item or an outside wait is waiting (grey), on the person it is amber, like an ask for you.
+Status rowStatus(QueueItem q, Set<String>? yours, [Map<String, QueueItem> byId = const {}]) {
+  if (forYou(q, yours)) return Status.needsYou;
+  if (personAsk(q)) return Status.idle;
+  if (q.state == 'failed' || q.state == 'denied' || q.closureReason == 'denied') return Status.failed;
+  switch (q.state) {
+    case 'pending':
+      return Status.idle;
+    case 'in-progress':
+      return Status.working;
+    case 'blocked':
+      final on = q.blockedOn;
+      if (on == null) return Status.idle;
+      if (OpenRigClient.isPerson(on)) return Status.needsYou;
+      final row = byId[on];
+      return row != null && OpenRigClient.isPerson(row.destinationSession) ? Status.needsYou : Status.idle;
+  }
+  if (q.state == 'handed-off' || q.closureReason == 'handed_off_to') return Status.idle;
+  return Status.stopped;
+}
+
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
 StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
-  if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: Status.needsYou, age: '');
+  final st = rowStatus(q, yours, byId);
+  if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: st, age: '');
   if (personAsk(q)) {
     // Not known whose: a line that names no one, so it never has to change to "you".
-    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: Status.idle, age: span(q.created, now));
+    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: st, age: span(q.created, now));
   }
   switch (q.state) {
     case 'pending':
-      return (text: 'Not picked up', tone: Status.idle, age: span(q.created, now));
+      return (text: 'Not picked up', tone: st, age: span(q.created, now));
     case 'in-progress':
-      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: Status.working, age: '');
+      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: st, age: '');
     case 'blocked':
       final on = q.blockedOn;
       final age = span(q.updated, now);
-      if (on == null) return (text: 'Blocked', tone: Status.failed, age: age);
-      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: Status.needsYou, age: age);
-      if (on.contains(':')) return (text: _gate(on), tone: Status.failed, age: age);
+      if (on == null) return (text: 'Blocked', tone: st, age: age);
+      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: st, age: age);
+      if (on.contains(':')) return (text: _gate(on), tone: st, age: age);
       final row = byId[on];
       if (row != null && OpenRigClient.isPerson(row.destinationSession)) {
-        return (text: 'On your answer: ${row.summary}', tone: Status.needsYou, age: age);
+        return (text: 'On your answer: ${row.summary}', tone: st, age: age);
       }
       final wake = q.wakeAt != null && q.wakeAt!.isAfter(now) ? ', wakes in ${span(now, q.wakeAt!)}' : '';
-      return (text: 'On ${row?.summary ?? on}$wake', tone: Status.failed, age: age);
+      return (text: 'On ${row?.summary ?? on}$wake', tone: st, age: age);
   }
   final age = span(q.updated, now);
   final reason = q.closureReason;
   if (q.state == 'failed') {
     final why = q.resolution?.split('\n').first.trim();
-    return (text: why == null || why.isEmpty ? 'Failed' : 'Failed: $why', tone: Status.failed, age: age);
+    return (text: why == null || why.isEmpty ? 'Failed' : 'Failed: $why', tone: st, age: age);
   }
-  if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: Status.stopped, age: age);
-  if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: Status.failed, age: age);
+  if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: st, age: age);
+  if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: st, age: age);
   if (q.state == 'handed-off' || reason == 'handed_off_to') {
-    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: Status.idle, age: age);
+    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: st, age: age);
   }
   if (q.humanAnswers.isNotEmpty) {
     final label = chosenLabel(q);
-    return (text: label != null ? 'You chose $label' : 'Answered', tone: Status.stopped, age: age);
+    return (text: label != null ? 'You chose $label' : 'Answered', tone: st, age: age);
   }
-  return (text: 'Done', tone: Status.stopped, age: age);
+  return (text: 'Done', tone: st, age: age);
 }
 
 /// The card's status mark, in the agent status colours: waiting for you, in progress (the working arc), blocked or failed,
 /// pending (the idle dot), canceled, and done (a check, not the working arc).
-Widget? boardMark(BuildContext context, QueueItem q, bool you) {
+Widget? boardMark(BuildContext context, QueueItem q, Status tone) {
   final k = Tokens.of(context);
-  if (you) return const StatusShape(Status.needsYou, size: 14);
+  if (tone == Status.needsYou) return const StatusShape(Status.needsYou, size: 14);
+  if (tone == Status.failed) return const StatusShape(Status.failed, size: 14);
   if (q.state == 'in-progress') return const StatusShape(Status.working, size: 14);
-  if (q.state == 'blocked' || q.state == 'failed') return const StatusShape(Status.failed, size: 14);
-  if (q.state == 'pending') return const StatusShape(Status.idle, size: 14);
+  if (q.state == 'blocked' || q.state == 'pending') return const StatusShape(Status.idle, size: 14);
   if (q.state == 'canceled' || q.closureReason == 'canceled') return const StatusShape(Status.stopped, size: 14);
-  if (q.state == 'done' && q.closureReason != 'denied') return Icon(Icons.check, size: 16, color: k.muted, semanticLabel: q.humanAnswers.isEmpty ? 'Done' : 'Answered');
+  if (q.state == 'done') return Icon(Icons.check, size: 16, color: k.muted, semanticLabel: q.humanAnswers.isEmpty ? 'Done' : 'Answered');
   return null;
 }
 
@@ -160,14 +183,14 @@ Widget? boardMark(BuildContext context, QueueItem q, bool you) {
 /// seat boxes use it.
 Color boardTint(Tokens k, Color c, {Color? over}) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), over ?? k.surface);
 
-/// A card's 3 px left edge, the colour of its state words and its faded background: amber for you, green in progress, red blocked
-/// or failed; none (muted words, the plain surface) for pending and closed.
-({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, bool you) {
-  if (you) return (edge: k.waitLine, word: k.wait, fill: k.waitFill);
+/// A card's 3 px left edge, the colour of its state words and its faded background: amber for you, green in progress, red (what went wrong); none (muted words, the plain surface) for waiting and closed. [tone] is [rowStatus].
+({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, Status tone) {
   Color tint(Color c) => boardTint(k, c);
-  return switch (q.state) {
-    'in-progress' => (edge: k.added, word: k.added, fill: tint(k.added)),
-    'blocked' || 'failed' => (edge: k.removed, word: k.removed, fill: tint(k.removed)),
+  if (!_open(q.state) && q.state != 'failed') return (edge: null, word: null, fill: null);
+  return switch (tone) {
+    Status.needsYou => (edge: k.waitLine, word: k.wait, fill: k.waitFill),
+    Status.working => (edge: k.added, word: k.added, fill: tint(k.added)),
+    Status.failed => (edge: k.removed, word: k.removed, fill: tint(k.removed)),
     _ => (edge: null, word: null, fill: null),
   };
 }
@@ -189,8 +212,8 @@ class BoardLegend extends StatelessWidget {
       child: Wrap(spacing: 14, runSpacing: 4, children: [
         item(const StatusShape(Status.needsYou, size: 12, semantics: false), 'for you', k.wait),
         item(const StatusShape(Status.working, size: 12, semantics: false), 'in progress', k.added),
-        item(const StatusShape(Status.failed, size: 12, semantics: false), 'blocked or failed', k.removed),
-        item(const StatusShape(Status.idle, size: 12, semantics: false), 'pending', k.muted),
+        item(const StatusShape(Status.failed, size: 12, semantics: false), 'failed', k.removed),
+        item(const StatusShape(Status.idle, size: 12, semantics: false), 'waiting', k.muted),
         item(Icon(Icons.check, size: 12, color: k.muted), 'done', k.muted),
       ]),
     );
@@ -475,10 +498,10 @@ class QueueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final you = forYou(q, yours); // 'On your answer' is amber too, but only an ask for you has Answer
-    final mark = boardMark(context, q, you);
+    final mark = boardMark(context, q, line.tone);
     final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
-    final colors = boardColors(k, q, you);
+    final colors = boardColors(k, q, line.tone);
     final lineColor = colors.word ?? line.tone.textColor(k);
     final done = !_open(q.state);
     return Semantics(
@@ -489,7 +512,7 @@ class QueueCard extends StatelessWidget {
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
         color: lit ? k.selected : (colors.fill ?? k.surface),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: you ? k.waitLine : (colors.fill != null ? Color.alphaBlend(colors.edge!.withValues(alpha: 0.35), colors.fill!) : k.border))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: line.tone == Status.needsYou ? k.waitLine : (colors.fill != null ? Color.alphaBlend(colors.edge!.withValues(alpha: 0.35), colors.fill!) : k.border))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

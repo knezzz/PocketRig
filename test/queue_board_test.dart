@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
-import 'package:pocket_rig/ui/status_shape.dart' show Status;
+import 'package:pocket_rig/ui/status_shape.dart' show Status, StatusShape;
 import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 
 import 'golden/fixtures.dart';
@@ -72,7 +72,7 @@ void main() {
         'blockedOn': 'b',
         'waiting': {'nextBackstop': {'dueAt': _now.add(const Duration(minutes: 20)).toIso8601String(), 'owner': 'reviewer@shop'}},
       });
-      expect(line(q, [other]), (text: 'On Refund endpoint, wakes in 20 min', tone: Status.failed, age: '1 h'));
+      expect(line(q, [other]), (text: 'On Refund endpoint, wakes in 20 min', tone: Status.idle, age: '1 h'));
       final noWake = _q('a', 'blocked', more: {'blockedOn': 'b'});
       expect(line(noWake, [other]).text, 'On Refund endpoint');
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'qitem-gone'})).text, 'On qitem-gone', reason: 'not in the list: its id');
@@ -162,6 +162,23 @@ void main() {
       expect(shape.side.color, Tokens.dark.border);
     });
 
+    testWidgets("a row blocked on the person ('On your answer') is an amber card with the amber triangle, like Waiting for you, and has no Answer button; one blocked on an outside wait is grey", (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [
+        _q('onme', 'blocked', age: const Duration(minutes: 5), more: {'summary': 'Ship 2.4 today?', 'blockedOn': _person}),
+        _q('wait', 'blocked', age: const Duration(minutes: 5), more: {'summary': 'Release 2.4', 'blockedOn': 'external:ci'}),
+      ]);
+      final onMe = find.widgetWithText(QueueCard, 'Ship 2.4 today?'), waiting = find.widgetWithText(QueueCard, 'Release 2.4');
+      RoundedRectangleBorder shapeOf(Finder f) => tester.widget<Material>(find.descendant(of: f, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
+      expect(shapeOf(onMe).side.color, Tokens.dark.waitLine);
+      expect(tester.widget<Material>(find.descendant(of: onMe, matching: find.byType(Material)).first).color, Tokens.dark.waitFill);
+      expect(find.descendant(of: onMe, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou)), findsOneWidget);
+      expect(find.descendant(of: onMe, matching: find.text('Answer')), findsNothing, reason: 'amber, but not an ask for you here');
+      expect(shapeOf(waiting).side.color, Tokens.dark.border);
+      expect(find.descendant(of: waiting, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.idle)), findsOneWidget);
+    });
+
     testWidgets('a card for you: the amber border, the triangle, Answer; Waiting puts it on top; spoken label', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
@@ -177,8 +194,7 @@ void main() {
       final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.waitLine);
       final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
-      final red = boardColors(Tokens.dark, _q('blk', 'blocked'), false);
-      expect(other.side.color, Color.alphaBlend(red.edge!.withValues(alpha: 0.35), red.fill!), reason: 'a blocked card has its own red outline, not the amber');
+      expect(other.side.color, Tokens.dark.border, reason: 'a card waiting on an outside wait is plain grey: not amber (for you), not red (broken)');
       expect(other.side.color, isNot(Tokens.dark.waitLine));
       expect(find.bySemanticsLabel('Ship 2.4 today?, Waiting, Waiting for you, 12 min'), findsOneWidget);
       expect(find.bySemanticsLabel('Release 2.4, Waiting, On an outside event, 1 min'), findsOneWidget);
@@ -232,7 +248,7 @@ void main() {
               .ancestor(of: find.text(text), matching: find.byType(Material))
               .first)).shape as RoundedRectangleBorder)
           .side;
-      final working = boardColors(Tokens.dark, _q('a', 'in-progress'), false);
+      final working = boardColors(Tokens.dark, _q('a', 'in-progress'), Status.working);
       expect(side('Working card').width, 1);
       expect(side('Working card').color, Color.alphaBlend(working.edge!.withValues(alpha: 0.35), working.fill!));
       expect(side('Plain card').color, Tokens.dark.border);
@@ -345,21 +361,35 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  test('rowStatus: one rule for the line, the mark and the card: red is what went wrong; waiting on an item or an outside wait is grey; on the person is amber', () {
+    final person = _q('p', 'pending', to: _person);
+    expect(rowStatus(_q('a', 'failed'), const {}), Status.failed);
+    expect(rowStatus(_q('a', 'denied'), const {}), Status.failed);
+    expect(rowStatus(_q('a', 'blocked'), const {}), Status.idle, reason: 'blocked with no reason: waiting');
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'external:ci'}), const {}), Status.idle);
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'b'}), const {}, {'b': _q('b', 'pending')}), Status.idle, reason: 'on another item');
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.needsYou);
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'p'}), const {}, {'p': person}), Status.needsYou, reason: 'on an ask to the person');
+    expect(rowStatus(_q('a', 'in-progress'), const {}), Status.working);
+    expect(rowStatus(_q('a', 'done'), const {}), Status.stopped);
+  });
+
   test('a card is coloured by its status, in both themes: edge and word amber for you, green in progress, red blocked or failed, none for pending and done', () {
     for (final k in [Tokens.light, Tokens.dark]) {
       Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), k.surface);
-      expect(boardColors(k, _q('a', 'in-progress'), false), (edge: k.added, word: k.added, fill: tint(k.added)));
-      expect(boardColors(k, _q('a', 'blocked'), false), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
-      expect(boardColors(k, _q('a', 'failed'), false), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
-      expect(boardColors(k, _q('a', 'pending', to: _person), true), (edge: k.waitLine, word: k.wait, fill: k.waitFill));
-      expect(boardColors(k, _q('a', 'pending'), false), (edge: null, word: null, fill: null), reason: 'no status: the plain surface');
-      expect(boardColors(k, _q('a', 'done'), false), (edge: null, word: null, fill: null));
+      expect(boardColors(k, _q('a', 'in-progress'), Status.working), (edge: k.added, word: k.added, fill: tint(k.added)));
+      expect(boardColors(k, _q('a', 'blocked'), Status.idle), (edge: null, word: null, fill: null), reason: 'blocked on another item or an outside wait is waiting, not broken: grey');
+      expect(boardColors(k, _q('a', 'blocked', more: {'blockedOn': _person}), Status.needsYou), (edge: k.waitLine, word: k.wait, fill: k.waitFill), reason: 'blocked on the person: amber');
+      expect(boardColors(k, _q('a', 'failed'), Status.failed), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
+      expect(boardColors(k, _q('a', 'pending', to: _person), Status.needsYou), (edge: k.waitLine, word: k.wait, fill: k.waitFill));
+      expect(boardColors(k, _q('a', 'pending'), Status.idle), (edge: null, word: null, fill: null), reason: 'no status: the plain surface');
+      expect(boardColors(k, _q('a', 'done'), Status.stopped), (edge: null, word: null, fill: null));
       // The words keep their contrast on their own tint (WCAG 3:1 for the small coloured line, ink 4.5:1).
       double ratio(Color a, Color b) {
         final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
         return x > y ? x / y : y / x;
       }
-      for (final c in [boardColors(k, _q('a', 'in-progress'), false), boardColors(k, _q('a', 'failed'), false)]) {
+      for (final c in [boardColors(k, _q('a', 'in-progress'), Status.working), boardColors(k, _q('a', 'failed'), Status.failed), boardColors(k, _q('a', 'pending', to: _person), Status.needsYou)]) {
         expect(ratio(c.word!, c.fill!), greaterThan(3), reason: 'word on tint');
         expect(ratio(k.ink, c.fill!), greaterThan(4.5), reason: 'ink on tint');
         expect(ratio(k.muted, c.fill!), greaterThan(3), reason: 'muted on tint');

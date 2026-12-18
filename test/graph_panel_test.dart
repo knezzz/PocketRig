@@ -199,6 +199,7 @@ void main() {
         home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: wide, topology: chain, queue: const [], onOpen: (_) {}, fitAll: true)))));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.widget<GraphCanvas>(find.byType(GraphCanvas)).shown, 0.8, reason: 'the readable floor, not squeezed to fit');
+    expect(tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility, isTrue, reason: 'a bar that stays, so a cut group reads as scrollable');
     Rect card(String name) => tester.getRect(find.ancestor(of: find.text(name), matching: find.byType(GraphSeatCard)).first);
     expect(wide.map((s) => card(s.logicalId)).any((r) => r.right > room), isTrue, reason: 'the board is wider than the room: it pans');
     // Pick the seat that is off to the right: it is scrolled into the room, whole.

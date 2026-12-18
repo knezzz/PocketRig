@@ -102,7 +102,7 @@ class _RigGraphState extends State<RigGraph> {
         height: h,
         child: Scrollbar(
         controller: _scroll,
-        thumbVisibility: false,
+        thumbVisibility: widget.fitAll && routed.size.width * scale > box.maxWidth + 1, // docked and wider than the room: the bar says it scrolls
         child: SingleChildScrollView(
           controller: _scroll,
           scrollDirection: Axis.horizontal,

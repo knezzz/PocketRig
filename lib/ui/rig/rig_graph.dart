@@ -21,7 +21,8 @@ class RigGraph extends StatefulWidget {
   /// The height the graph and its legend are centred in (the tab body's); null: no centring, just 24 px under the top.
   final double? height;
 
-  /// The panel holds the right edge: scale the graph down as far as it takes to show every seat in the width it has (no panning).
+  /// The panel holds the right edge: the graph fits the width left of it down to a readable [dockedMinScale] and pans inside it below
+  /// that (never under the panel); the selected seat is scrolled into view.
   final bool fitAll;
 
   /// The tasks have been read: the ones in them when this turns true are not new, so they do not travel.
@@ -45,9 +46,33 @@ class RigGraph extends StatefulWidget {
 }
 
 class _RigGraphState extends State<RigGraph> {
+  static const dockedMinScale = 0.8; // names ~9.6 px, detail ~8.8 px: the smallest the designer passes beside the panel
   static const minScale = 0.6; // a 5-column rig next to the sidebar fits at about 0.7; below 0.6 the text is too small and the graph pans
   String? _selected;
   String? _hover;
+  final _scroll = ScrollController();
+  RoutedGraph? _routed;
+  double _scale = 1;
+  double _viewW = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls the selected seat into the visible width (after a layout that changed the scale or a pick).
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final r = _selected == null ? null : _routed?.cards[_selected];
+      if (!mounted || r == null || !_scroll.hasClients) return;
+      final left = r.left * _scale, right = r.right * _scale;
+      final at = _scroll.offset;
+      if (left >= at && right <= at + _viewW) return;
+      _scroll.animateTo((left - (_viewW - (right - left)) / 2).clamp(0.0, _scroll.position.maxScrollExtent),
+          duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    });
+  }
   final _new = NewChips();
 
   String? get _focus => _hover ?? _selected;
@@ -67,13 +92,19 @@ class _RigGraphState extends State<RigGraph> {
       LayoutBuilder(builder: (context, box) {
         final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires, fillWidth: box.maxWidth, fillHeight: room);
         // Fit to the page's width, down to minScale (about 7 px text); below that the graph pans from the first pod.
-        final scale = (box.maxWidth / routed.size.width).clamp(widget.fitAll ? 0.2 : minScale, 1.0);
+        final scale = (box.maxWidth / routed.size.width).clamp(widget.fitAll ? dockedMinScale : minScale, 1.0);
         final h = routed.size.height * scale;
+        if (widget.fitAll && (scale != _scale || box.maxWidth != _viewW)) _reveal();
+        _routed = routed;
+        _scale = scale;
+        _viewW = box.maxWidth;
         return SizedBox(
         height: h,
         child: Scrollbar(
+        controller: _scroll,
         thumbVisibility: false,
         child: SingleChildScrollView(
+          controller: _scroll,
           scrollDirection: Axis.horizontal,
           child: SizedBox(
             width: routed.size.width * scale,
@@ -94,6 +125,7 @@ class _RigGraphState extends State<RigGraph> {
                 widget.onOpen(s);
               } else {
                 setState(() => _selected = c.id);
+                if (widget.fitAll) _reveal();
               }
             },
             onTapAt: widget.onPeek == null ? null : (c, r) => c.seat == null ? null : widget.onPeek!(c.seat!, r),

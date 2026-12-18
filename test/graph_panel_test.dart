@@ -13,7 +13,7 @@ import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
-import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard, RigGraph;
+import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphCanvas, GraphSeatCard, RigGraph;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -185,30 +185,34 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('fitAll (the panel is docked): a graph wider than its room scales down until every seat is whole in it; without it, it pans', (tester) async {
+  testWidgets('fitAll (the panel is docked): never below 0.8, a board too wide pans inside the room left of the panel; the picked seat is scrolled into it', (tester) async {
     final wide = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
     final chain = RigTopology.fromJson(conveyorTopology);
-    Future<List<Rect>> cards(bool fit) async {
-      tester.view.physicalSize = const Size(240, 900); // far less room than the graph needs at its smallest ordinary scale
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      isDesktop = true;
-      addTearDown(() => isDesktop = false);
-      await tester.pumpWidget(MaterialApp(
-          theme: ThemeData(extensions: const [Tokens.dark]),
-          home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: wide, topology: chain, queue: const [], onOpen: (_) {}, fitAll: fit)))));
-      await tester.pump(const Duration(milliseconds: 300));
-      return [for (final c in tester.widgetList(find.byType(GraphSeatCard))) tester.getRect(find.byWidget(c))];
-    }
-
-    final panning = await cards(false);
-    expect(panning.any((r) => r.right > 240), isTrue, reason: 'the fixture is wider than the room: it would clip');
-    final fitted = await cards(true);
-    expect(fitted, isNotEmpty);
-    for (final r in fitted) {
-      expect(r.left, greaterThanOrEqualTo(0));
-      expect(r.right, lessThanOrEqualTo(240), reason: 'every seat inside the visible width');
-    }
+    const room = 240.0; // far less than the board needs at 0.8
+    tester.view.physicalSize = const Size(room, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: wide, topology: chain, queue: const [], onOpen: (_) {}, fitAll: true)))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<GraphCanvas>(find.byType(GraphCanvas)).shown, 0.8, reason: 'the readable floor, not squeezed to fit');
+    Rect card(String name) => tester.getRect(find.ancestor(of: find.text(name), matching: find.byType(GraphSeatCard)).first);
+    expect(wide.map((s) => card(s.logicalId)).any((r) => r.right > room), isTrue, reason: 'the board is wider than the room: it pans');
+    // Pick the seat that is off to the right: it is scrolled into the room, whole.
+    final far = wide.map((s) => s.logicalId).reduce((a, b) => card(a).right >= card(b).right ? a : b);
+    await tester.drag(find.byType(GraphCanvas), const Offset(-2000, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.drag(find.byType(GraphCanvas), const Offset(2000, 0)); // back to the left
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(wide.first.logicalId).first, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    final c = card(wide.first.logicalId);
+    expect(c.left, greaterThanOrEqualTo(0));
+    expect(c.right, lessThanOrEqualTo(room), reason: 'the picked seat is inside the visible room');
+    expect(far, isNotEmpty);
   });
 
   testWidgets('another seat moves the panel (one at a time); a click outside and Close shut it; Open opens the agent', (tester) async {

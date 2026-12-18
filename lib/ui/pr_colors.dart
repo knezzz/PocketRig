@@ -25,13 +25,18 @@ Color prFill(Tokens k, PrKind kind) => k.isDark
     ? switch (kind) { PrKind.open => const Color(0xFF238636), PrKind.draft => const Color(0xFF6E7681), PrKind.merged => const Color(0xFF8957E5), PrKind.closed => const Color(0xFFDA3633) }
     : switch (kind) { PrKind.open => const Color(0xFF1F883D), PrKind.draft => const Color(0xFF6E7781), PrKind.merged => const Color(0xFF8250DF), PrKind.closed => const Color(0xFFCF222E) };
 
-/// [prLine] as text: the state word in its GitHub colour, the rest in [style].
+/// [prLine] as text: the state word in its GitHub colour, 'checks a/b' in the checks' own colour, the rest in [style].
 TextSpan prLineSpan(Tokens k, PullRequest pr, {TextStyle? style}) {
   final kind = prKind(pr), line = prLine(pr), cut = line.indexOf(' · ');
-  final word = cut < 0 ? line : line.substring(0, cut);
+  final word = cut < 0 ? line : line.substring(0, cut), rest = cut < 0 ? '' : line.substring(cut);
+  final checks = 'checks ${pr.checksPassed}/${pr.checksTotal}', at = pr.checksTotal > 0 ? rest.indexOf(checks) : -1;
   return TextSpan(style: style, children: [
     TextSpan(text: word, style: TextStyle(color: prColor(k, kind))),
-    if (cut >= 0) TextSpan(text: line.substring(cut)),
+    if (at < 0) TextSpan(text: rest) else ...[
+      TextSpan(text: rest.substring(0, at)),
+      TextSpan(text: checks, style: TextStyle(color: checkColor(k, checkKind(pr)))),
+      TextSpan(text: rest.substring(at + checks.length)),
+    ],
   ]);
 }
 

@@ -730,7 +730,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   RowTile(
                     minHeight: 52,
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                    leading: ChecksIcon(pr),
+                    leading: PrStateIcon(pr),
                     title: '#${pr.number} ${pr.title}',
                     meta: prLine(pr),
                     metaSpan: prLineSpan(k, pr),

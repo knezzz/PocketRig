@@ -157,20 +157,20 @@ class NeedsRow extends StatelessWidget {
 }
 
 /// A pull request's checks at a glance: failed, still running, or passed.
-class ChecksIcon extends StatelessWidget {
-  const ChecksIcon(this.pr, {super.key});
+/// The leading mark of a pull request row: its state in GitHub's colours (merged purple, open green, draft grey, closed red).
+/// The checks result is the row's 'checks a/b' words, in their own colour ([prLineSpan]).
+class PrStateIcon extends StatelessWidget {
+  const PrStateIcon(this.pr, {super.key});
   final PullRequest pr;
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final kind = checkKind(pr);
-    final (IconData icon, String label) = switch (kind) {
-      CheckKind.failed => (Icons.cancel_outlined, 'Checks failing'),
-      CheckKind.pending => (Icons.schedule, 'Checks running'),
-      CheckKind.passed => (Icons.check_circle_outline, 'Checks passed'),
-      CheckKind.none => (Icons.remove, 'No checks'),
+    final kind = prKind(pr);
+    final icon = switch (kind) {
+      PrKind.merged => Icons.call_merge,
+      PrKind.closed => Icons.cancel_outlined,
+      PrKind.open || PrKind.draft => Icons.call_split,
     };
-    return Icon(icon, size: 18, color: checkColor(k, kind), semanticLabel: label);
+    return Icon(icon, size: 18, color: prColor(Tokens.of(context), kind), semanticLabel: 'Pull request ${prWord(kind).toLowerCase()}');
   }
 }

@@ -295,7 +295,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                       BorderedList(children: [
                         RowTile(
                           minHeight: 52,
-                          leading: ChecksIcon(pr),
+                          leading: PrStateIcon(pr),
                           title: '#${pr.number} ${pr.title}',
                           meta: [prLine(pr), if (pr.baseRef case final b?) 'into $b'].join(' · '),
                           metaSpan: TextSpan(children: [prLineSpan(k, pr), if (pr.baseRef case final b?) TextSpan(text: ' · into $b')]),

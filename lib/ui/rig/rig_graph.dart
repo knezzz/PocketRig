@@ -310,7 +310,8 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
 /// The line a wire is drawn in.
 ({Color color, double width, bool dashed, bool dotted}) wireInk(Tokens k, WireKind kind) => switch (kind) {
       WireKind.flight => (color: toneColor(k, Tone.good), width: 2.5, dashed: false, dotted: false),
-      WireKind.blocked => (color: k.removed, width: 2.5, dashed: false, dotted: false),
+      WireKind.blocked => (color: Status.idle.color(k), // waiting: grey, like the board; a failed task has no wire
+           width: 2.5, dashed: false, dotted: false),
       WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
       WireKind.next => (color: k.ink, width: 2.5, dashed: true, dotted: false),
       WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1, dashed: false, dotted: false),
@@ -600,7 +601,8 @@ class GraphWireLegend extends StatelessWidget {
     }
 
     return Wrap(spacing: 20, runSpacing: 8, children: [
-      item(WireKind.flight, 'in flight (red when blocked or failed)'),
+      item(WireKind.flight, 'in flight'),
+      item(WireKind.blocked, 'waiting'),
       item(WireKind.needsYou, 'needs you'),
       item(WireKind.spec, 'delegates to'),
       item(WireKind.next, 'next hop'),

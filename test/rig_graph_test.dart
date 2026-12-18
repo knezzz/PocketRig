@@ -307,6 +307,13 @@ void main() {
     });
   });
 
+  test('a waiting (blocked) wire is grey like the board, and never the failed red', () {
+    for (final k in [Tokens.light, Tokens.dark]) {
+      expect(wireInk(k, WireKind.blocked).color, Status.idle.color(k));
+      expect(wireInk(k, WireKind.blocked).color, isNot(Status.failed.color(k)));
+    }
+  });
+
   testWidgets('tapping a task chip opens that task; the chip is a button with a label', (tester) async {
     final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl)]);
     QueueItem? opened;

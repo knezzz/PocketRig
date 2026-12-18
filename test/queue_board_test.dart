@@ -184,7 +184,7 @@ void main() {
       expect(find.descendant(of: waiting, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.idle)), findsOneWidget);
     });
 
-    testWidgets('a card for you: the amber border, the triangle, Answer; Waiting puts it on top; spoken label', (tester) async {
+    testWidgets('a card for you: the amber border, the triangle, Answer; its place does not change; spoken label', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
       final handle = tester.ensureSemantics();
@@ -195,7 +195,7 @@ void main() {
       ], onAnswer: (q) => answered.add(q.id));
       final ask = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
       final blk = find.widgetWithText(QueueCard, 'Release 2.4');
-      expect(tester.getTopLeft(ask).dy, lessThan(tester.getTopLeft(blk).dy), reason: 'for you on top, though older');
+      expect(tester.getTopLeft(blk).dy, lessThan(tester.getTopLeft(ask).dy), reason: 'by creation: the newer card first, though the older one is for you');
       final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.waitLine);
       final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;

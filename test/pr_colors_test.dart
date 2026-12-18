@@ -20,6 +20,16 @@ void main() {
     expect(prLine(pr('OPEN', draft: true)), startsWith('Draft'));
   });
 
+  test("a PR row: the state word in the state's colour, 'checks a/b' in the checks' colour (a merged PR is purple, its checks green)", () {
+    const k = Tokens.light;
+    final merged = PullRequest(number: 1, title: 't', state: 'MERGED', checksPassed: 2);
+    final spans = prLineSpan(k, merged).children!.cast<TextSpan>();
+    expect(spans.first.text, 'Merged');
+    expect(spans.first.style!.color, prColor(k, PrKind.merged));
+    expect(spans.singleWhere((s) => s.text == 'checks 2/2').style!.color, checkColor(k, CheckKind.passed));
+    expect(spans.map((s) => s.text).join(), prLine(merged), reason: 'the words are unchanged');
+  });
+
   test("GitHub's Primer colours, light and dark; the four states differ", () {
     const light = Tokens.light, dark = Tokens.dark;
     expect(prColor(light, PrKind.open), const Color(0xFF1A7F37));

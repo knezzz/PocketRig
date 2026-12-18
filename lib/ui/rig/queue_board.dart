@@ -320,16 +320,14 @@ class _QueueBoardState extends State<QueueBoard> {
       cols[c]!.add(q);
     }
     for (final list in cols.values) {
-      list.sort((a, b) => (b.updated ?? DateTime(0)).compareTo(a.updated ?? DateTime(0)));
+      // By creation, newest first: a card never moves because its status changed (amber says who it is for, not where it sits).
+      list.sort((a, b) => (b.created ?? b.updated ?? DateTime(0)).compareTo(a.created ?? a.updated ?? DateTime(0)));
     }
-    // Waiting puts cards for you on top (a stable sort keeps the newest-first order within each part).
-    final waiting = cols[BoardColumn.waiting]!;
-    bool you(QueueItem q) => forYou(q, widget.yours);
-    cols[BoardColumn.waiting] = [...waiting.where(you), ...waiting.where((q) => !you(q))];
     final done = cols[BoardColumn.done]!;
     final closed = widget.items.where((q) => !_open(q.state)).length;
     final older = closed - (done.length > 20 ? 20 : done.length);
     if (done.length > 20) cols[BoardColumn.done] = done.sublist(0, 20);
+    bool you(QueueItem q) => forYou(q, widget.yours);
     final counts = {for (final c in BoardColumn.values) c: c == BoardColumn.done ? done.length : cols[c]!.length};
 
     Widget column(BoardColumn c, {required bool phone}) {

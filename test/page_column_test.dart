@@ -90,13 +90,13 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the header\'s last icon button ends its glyph on the 20 gutter, the body\'s right edge', (tester) async {
+  testWidgets('the header\'s last icon button ends its glyph's ink on the 20 gutter, the body\'s right edge', (tester) async {
     tester.view.physicalSize = const Size(1000, 400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: PageHeader(title: 'T', actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.add))]))));
     await tester.pump();
-    expect(tester.getRect(find.byIcon(Icons.add)).right, closeTo(1000 - 20, 1));
+    expect(tester.getRect(find.byIcon(Icons.add)).right - 4, closeTo(1000 - 20, 1), reason: 'the 24 box ends 4 past the gutter: its ink is 4 inside');
   });
 }

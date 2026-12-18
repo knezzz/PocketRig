@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart' show Project;
 import 'package:pocket_rig/ui/progress_bar.dart' show ContextBar;
@@ -142,6 +143,27 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.widgetWithText(OutlinedButton, 'homelab ▾'), findsOneWidget, reason: 'the pill names the host now shown');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('at 320 the Teams title is never cut: the host picker shrinks to an icon, and it still opens the host list', (tester) async {
+    final store = await installFakes();
+    expect(store.hosts.length, greaterThan(1));
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: phone(store, const RigsHome())));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final title = find.descendant(of: find.byKey(const ValueKey('rigs-bar')), matching: find.text('Teams'));
+    expect(title, findsOneWidget);
+    expect(tester.renderObject<RenderParagraph>(title).didExceedMaxLines, isFalse, reason: 'the title is whole');
+    expect(find.widgetWithText(OutlinedButton, 'All computers ▾'), findsNothing, reason: 'an icon at this width');
+    await tester.tap(find.byIcon(Icons.dns_outlined));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('All computers'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

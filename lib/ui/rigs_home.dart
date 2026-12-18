@@ -157,6 +157,14 @@ class _RigsHomeState extends State<RigsHome> {
   /// The Inbox column has nothing to show (reported by it).
   bool _inboxEmpty = false;
 
+  void _pickHost(BuildContext context, List<Host> hosts) => showActionRows(context, 'Show teams of', (
+        items: [
+          (_host == null ? Icons.check : Icons.dns_outlined, 'All computers', null, () => setState(() => _host = null)),
+          for (final h in hosts) (_host == h.id ? Icons.check : Icons.dns_outlined, h.name, null, () => setState(() => _host = h.id)),
+        ],
+        danger: const [],
+      ));
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -185,18 +193,14 @@ class _RigsHomeState extends State<RigsHome> {
                 if (store.hosts.length > 1)
                   Tooltip(
                     message: 'Show teams of',
-                    child: OutlinedButton(
-                      style: compactAction,
-                      child: Text('${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),
-                      onPressed: () => showActionRows(context, 'Show teams of', (
-                        items: [
-                          (_host == null ? Icons.check : Icons.dns_outlined, 'All computers', null, () => setState(() => _host = null)),
-                          for (final h in store.hosts)
-                            (_host == h.id ? Icons.check : Icons.dns_outlined, h.name, null, () => setState(() => _host = h.id)),
-                        ],
-                        danger: const [],
-                      )),
-                    ),
+                    // The title is never cut: on the narrowest phones the picker is an icon (the sheet names the choice).
+                    child: MediaQuery.sizeOf(context).width < 360
+                        ? IconButton(icon: const Icon(Icons.dns_outlined), onPressed: () => _pickHost(context, store.hosts))
+                        : OutlinedButton(
+                            style: compactAction,
+                            child: Text('${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),
+                            onPressed: () => _pickHost(context, store.hosts),
+                          ),
                   ),
                 IconButton(tooltip: 'New…', onPressed: () => showNew(context), icon: const Icon(Icons.add)),
               ],

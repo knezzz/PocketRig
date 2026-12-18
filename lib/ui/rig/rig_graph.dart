@@ -536,13 +536,16 @@ class GraphSeatCard extends StatelessWidget {
                 child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
             ]),
-            // The state, then which agent runs it: the end of the line gives way first.
+            // The state, which agent runs it, then the age: the end of the line gives way first.
             line(Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: [word, if (since != null && ago(since).isNotEmpty) ago(since)].join(' · '), style: TextStyle(color: Status.of(state).textColor(k))),
+                  TextSpan(text: word, style: TextStyle(color: Status.of(state).textColor(k))),
                   if (seat != null && seatAgentLine(seat) != null) TextSpan(text: '  ${seatAgentLine(seat)}'),
+                  // The age last: it is what gives way, never the model.
+                  if (since != null && ago(since).isNotEmpty) TextSpan(text: ' · ${ago(since)}'),
                 ]),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
+                // Faded, not '…': an ellipsis would take the room of the model's last character.
+                maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: mono)),
             if (task == null)
               line(Text('no work', style: mono))
             else ...[

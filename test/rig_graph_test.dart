@@ -561,4 +561,21 @@ void main() {
     final p = tester.renderObject<RenderParagraph>(find.descendant(of: find.byType(GraphSeatCard), matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('Opus 5.5'))));
     expect(p.didExceedMaxLines, isFalse, reason: 'not cut at the card width');
   });
+
+  testWidgets('a Needs-you card at 172 px keeps its model whole; the age is what gives way', (tester) async {
+    final seat = Seat.fromJson({...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'review')});
+    expect(seat.state, SeatState.needsYou);
+    expect(seatAgentLine(seat), 'Sonnet 5.5');
+    final c = GraphCardData(seat.logicalId, seat.logicalId, 0, seat, null);
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: Center(child: SizedBox(width: RigGraphRouter.cardW, child: GraphSeatCard(c, selected: false, onTap: () {}))))));
+    final line = find.descendant(of: find.byType(GraphSeatCard), matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('Needs you')));
+    final text = tester.widget<RichText>(line).text.toPlainText();
+    expect(text, startsWith('Needs you  Sonnet 5.5'), reason: 'the model before the age: $text');
+    final p = tester.renderObject<RenderParagraph>(line);
+    // Whatever is cut is at the end (the age): the visible text still holds the whole model.
+    final shown = p.text.toPlainText().substring(0, p.getPositionForOffset(Offset(p.size.width, 4)).offset);
+    expect(shown, contains('Sonnet 5.5'), reason: 'the model is whole at $shown');
+  });
 }

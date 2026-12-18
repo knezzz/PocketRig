@@ -399,7 +399,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                   : Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
                       // The pickers wrap under each other when the width is short (320); Add keeps the right end.
-                      child: Row(children: [Expanded(child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: _filters(all))), addButton('Add')]),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: _filters(all))), addButton('Add')]),
                     ),
             ),
           ),

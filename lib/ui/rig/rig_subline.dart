@@ -63,15 +63,17 @@ class _RigSubLineState extends State<RigSubLine> {
     final muted = headerSubLineStyle(context);
     return ValueListenableBuilder<GitStatus?>(
         valueListenable: _feed ?? ValueNotifier<GitStatus?>(null),
-        builder: (context, git, _) => HeaderSubLine(tight: widget.tight, children: [
-          Text([widget.projectName, if (renamed) widget.rig.name].join(' · '), style: muted),
-          if (host != null) hostOverline(host, muted),
-          if (git != null && git.branch != null)
-            _GitGroup(git)
-          else if (cwd != null)
-            WorktreeChip(worktreeName(cwd) ?? 'main'),
-          if (widget.rig.status != 'running') RigStatusLine(widget.rig),
-        ]),
+        builder: (context, git, _) => LayoutBuilder(
+          builder: (context, box) => HeaderSubLine(tight: widget.tight, children: [
+            Text([widget.projectName, if (renamed) widget.rig.name].join(' · '), style: muted),
+            if (host != null) hostOverline(host, muted),
+            if (git != null && git.branch != null)
+              ..._GitGroup(git).parts(context, box.maxWidth)
+            else if (cwd != null)
+              WorktreeChip(worktreeName(cwd) ?? 'main'),
+            if (widget.rig.status != 'running') RigStatusLine(widget.rig),
+          ]),
+        ),
     );
   }
 }
@@ -106,14 +108,14 @@ double _textW(BuildContext context, String text, TextStyle style) => (TextPainte
 /// A narrow line gives way by priority, not all at once: the branch chip ellipsizes down to about 6 characters; then N changed
 /// goes, then the PR's state word and its checks words (the dot stays), then ↑↓. 'PR #N' is never cut, and the chip never draws
 /// empty.
-class _GitGroup extends StatelessWidget {
+class _GitGroup {
   const _GitGroup(this.git);
   final GitStatus git;
 
   static const _gap = 10.0, _chipPad = 6.0;
 
-  @override
-  Widget build(BuildContext context) {
+  /// The units for the header line's own Wrap (not a Wrap inside one), so a wrapped unit starts at the line's left like the first.
+  List<Widget> parts(BuildContext context, double room) {
     final k = Tokens.of(context);
     final muted = mono(context, size: kSmall, color: k.muted);
     final ink = mono(context, size: kSmall, color: k.ink);
@@ -123,8 +125,7 @@ class _GitGroup extends StatelessWidget {
         ? [if (git.ahead > 0) '↑${git.ahead}', if (git.behind > 0) '↓${git.behind}'].join(' ')
         : (git.upstream == null ? 'not pushed' : null);
     final changed = git.changedFiles > 0 ? '${git.changedFiles} changed' : null;
-    return LayoutBuilder(builder: (context, box) {
-      final room = box.maxWidth;
+    {
       double w(String t) => _textW(context, t, ink);
       final chipFull = w(branch) + 2 * _chipPad + 2;
       final chipMin = branch.length <= 6 ? chipFull : w('${branch.substring(0, 6)}…') + 2 * _chipPad + 2;
@@ -158,11 +159,8 @@ class _GitGroup extends StatelessWidget {
           ]),
         ),
       );
-      return Wrap(spacing: _gap, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        branchUnit,
-        if (pr != null) _PrLink(pr, room: room),
-      ]);
-    });
+      return [branchUnit, if (pr != null) _PrLink(pr, room: room)];
+    }
   }
 }
 

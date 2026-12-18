@@ -25,6 +25,13 @@ void main() {
       final card = tester.widgetList<Material>(find.byType(Material)).map((m) => tester.getRect(find.byWidget(m))).firstWhere((r) => r.top > 230 && r.width < w);
       expect(card.left, back, reason: 'the first card');
       expect(tester.getRect(find.text('app').first).left, back, reason: 'the meta line under the title');
+      final firstLine = tester.getRect(find.text('app').first).top;
+      for (final t in ['PR #42', 'feat/409-retry']) {
+        final r = tester.getRect(find.textContaining(t).first);
+        if (r.top > firstLine + 10) {
+          expect(tester.getRect(find.ancestor(of: find.textContaining(t).first, matching: find.byType(InkWell)).first).left, back, reason: '$t wrapped: it starts where the first line does');
+        }
+      }
       expect(tester.getRect(find.byIcon(Icons.more_horiz).first).right - 4, w - 20, reason: 'the ⋯ ink on the right margin');
       expect(card.right, w - 20, reason: 'the first card, right edge');
     });
@@ -44,6 +51,8 @@ void main() {
       expect(left(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<'))), edge, reason: 'the Board | Handoffs switcher');
       expect(left(find.ancestor(of: find.text('Everyone'), matching: find.byType(InkWell))), edge, reason: 'the filters');
       expect(left(find.text('To do 2')), edge, reason: 'the board tabs');
+      final add = tester.getRect(find.text('Add').first), every = tester.getRect(find.text('Everyone').first);
+      expect((add.center.dy - every.center.dy).abs(), lessThan(8), reason: 'Add on the first line, beside Everyone');
       expect(tester.takeException(), isNull, reason: 'no overflow at $w');
       expect(tester.getRect(find.ancestor(of: find.text('Slice 3 — retry 409s'), matching: find.byType(InkWell)).first).right, w - 20, reason: 'the card, right edge');
       expect(left(find.ancestor(of: find.text('Slice 3 — retry 409s'), matching: find.byType(InkWell))), edge, reason: 'the card');

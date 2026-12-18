@@ -66,8 +66,8 @@ void main() {
     expect(find.descendant(of: impl, matching: find.text('now')), findsOneWidget);
     expect(find.descendant(of: find.ancestor(of: find.text('40%'), matching: find.byType(InkWell)).first, matching: find.text('1m')),
         findsOneWidget);
-    expect(find.descendant(of: find.ancestor(of: find.text('62%'), matching: find.byType(InkWell)).first, matching: find.textContaining(RegExp(r'^\d+[mhd]$|^now$'))),
-        findsNothing, reason: 'lead has no work time: no ago, not the pane\'s');
+    expect(find.descendant(of: find.ancestor(of: find.text('62%'), matching: find.byType(InkWell)).first, matching: find.text('2m')),
+        findsOneWidget, reason: 'lead\'s age is its last reply (its observed model\'s time), not the pane\'s');
 
   });
 

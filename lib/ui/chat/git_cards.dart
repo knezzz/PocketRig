@@ -51,10 +51,12 @@ class GitBar extends StatelessWidget {
           TextSpan(text: '· PR #${pr.number} '),
           TextSpan(text: prWord(prKind(pr)).toLowerCase(), style: TextStyle(color: prColor(k, prKind(pr)))),
         ]),
-      if (checks case (final status, final label))
+      if (checks case (_, final label))
         TextSpan(children: [
-          WidgetSpan(alignment: PlaceholderAlignment.middle, child: StatusShape(status, size: 7, semantics: false)),
-          TextSpan(text: ' $label', style: TextStyle(color: failing ? k.removed : null)),
+          WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: DecoratedBox(decoration: BoxDecoration(color: checkColor(k, checkKind(pr!)), shape: BoxShape.circle), child: const SizedBox(width: 7, height: 7))),
+          TextSpan(text: ' $label', style: TextStyle(color: failing ? checkColor(k, CheckKind.failed) : null)),
         ]),
     ];
     return Semantics(
@@ -173,8 +175,10 @@ class PrCard extends StatelessWidget {
               Pill(prWord(prKind(pr)), fill: prFill(k, prKind(pr))),
             ]),
             const SizedBox(height: 8),
-            Text('${pr.checks == 'passing' ? '●' : '○'} $checks',
-                style: muted.copyWith(color: pr.checks == 'failing' ? k.removed : null)),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: pr.checks == 'passing' ? '● ' : '○ ', style: TextStyle(color: checkColor(k, checkKind(pr)))),
+              TextSpan(text: checks, style: TextStyle(color: pr.checksFailed > 0 ? checkColor(k, CheckKind.failed) : null)),
+            ]), style: muted),
             Text('${pr.reviewDecision == 'APPROVED' ? '●' : '○'} $review', style: muted),
             if (pr.headRef != null && pr.baseRef != null) Text('${pr.headRef} → ${pr.baseRef}', style: muted),
             if (pr.url != null) ...[

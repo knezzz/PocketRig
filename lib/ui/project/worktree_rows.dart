@@ -82,7 +82,7 @@ class WorktreeHead extends StatelessWidget {
                     TextSpan(children: [
                       TextSpan(text: 'PR #${pr.number}', style: mono(context, size: 11, color: k.ink)),
                       TextSpan(
-                        style: TextStyle(fontSize: 11, color: pr.checksFailed > 0 ? k.removed : k.muted),
+                        style: TextStyle(fontSize: 11, color: pr.checksFailed > 0 ? checkColor(k, CheckKind.failed) : k.muted),
                         children: [
                           TextSpan(text: '  ${pr.checksFailed > 0 ? '${pr.checksFailed} failing · ' : ''}'),
                           prLineSpan(k, pr),
@@ -164,13 +164,13 @@ class ChecksIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final (IconData icon, Color color, String label) = pr.checksFailed > 0
-        ? (Icons.cancel_outlined, k.removed, 'Checks failing')
-        : pr.checksPending > 0
-            ? (Icons.schedule, k.muted, 'Checks running')
-            : pr.checksTotal > 0
-                ? (Icons.check_circle_outline, k.added, 'Checks passed')
-                : (Icons.remove, k.faint, 'No checks');
-    return Icon(icon, size: 18, color: color, semanticLabel: label);
+    final kind = checkKind(pr);
+    final (IconData icon, String label) = switch (kind) {
+      CheckKind.failed => (Icons.cancel_outlined, 'Checks failing'),
+      CheckKind.pending => (Icons.schedule, 'Checks running'),
+      CheckKind.passed => (Icons.check_circle_outline, 'Checks passed'),
+      CheckKind.none => (Icons.remove, 'No checks'),
+    };
+    return Icon(icon, size: 18, color: checkColor(k, kind), semanticLabel: label);
   }
 }

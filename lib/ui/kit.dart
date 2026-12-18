@@ -996,14 +996,29 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
 
 /// One color per status word, everywhere a status is shown as a pill:
 /// queue items, slices, rigs, pull requests, inbox kinds.
-Tone statusTone(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
-      'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Tone.good,
-      'done' || 'completed' || 'passing' || 'approved' || 'ready' => Tone.done,
-      'blocked' || 'failed' || 'denied' || 'error' || 'degraded' || 'changes-requested' => Tone.bad,
-      'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Tone.hot,
-      'pending' || 'partial' || 'handed-off' || 'handed off' => Tone.outline,
+Tone statusTone(String status) => switch (statusOfWord(status)) {
+      Status.working || Status.degraded => Tone.good,
+      Status.ok => Tone.done,
+      Status.failed => Tone.bad,
+      Status.needsYou => Tone.hot,
+      Status.idle => Tone.outline,
       _ => Tone.light,
     };
+
+/// The one table of status words: each word is one [Status], and a [Status] has one colour ([Status.textColor], [Status.color]),
+/// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [statusTone] only picks the pill's style.
+Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
+      'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Status.working,
+      'done' || 'completed' || 'passing' || 'approved' || 'ready' || 'answered' => Status.ok,
+      'blocked' || 'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
+      'degraded' => Status.degraded,
+      'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Status.needsYou,
+      'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
+      _ => Status.stopped,
+    };
+
+/// The colour a status word is written in.
+Color statusColorOf(Tokens k, String status) => statusOfWord(status).textColor(k);
 
 String labelFor(SeatState s) => Status.of(s).label;
 

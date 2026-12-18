@@ -34,3 +34,22 @@ TextSpan prLineSpan(Tokens k, PullRequest pr, {TextStyle? style}) {
     if (cut >= 0) TextSpan(text: line.substring(cut)),
   ]);
 }
+
+/// A pull request's checks as GitHub shows them: success green, failure red, pending amber.
+enum CheckKind { passed, failed, pending, none }
+
+CheckKind checkKind(PullRequest pr) => pr.checksFailed > 0
+    ? CheckKind.failed
+    : pr.checksPending > 0
+        ? CheckKind.pending
+        : pr.checksTotal > 0
+            ? CheckKind.passed
+            : CheckKind.none;
+
+/// Primer's check colours (fg.success, fg.danger, fg.attention), light and dark; no checks is the faint grey.
+Color checkColor(Tokens k, CheckKind kind) => switch (kind) {
+      CheckKind.passed => prColor(k, PrKind.open),
+      CheckKind.failed => prColor(k, PrKind.closed),
+      CheckKind.pending => k.isDark ? const Color(0xFFD29922) : const Color(0xFF9A6700),
+      CheckKind.none => k.faint,
+    };

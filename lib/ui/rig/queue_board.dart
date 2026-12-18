@@ -76,10 +76,9 @@ String span(DateTime? from, DateTime now) {
   return '${d.inDays} d';
 }
 
-enum LineTone { plain, wait, bad }
 
 /// A card's one line of current state, its tone, and the age at its right (empty when the line says the time itself).
-typedef StateLine = ({String text, LineTone tone, String age});
+typedef StateLine = ({String text, Status tone, String age});
 
 /// The words for a gate a blocked row waits on: `external:…`, `auth:…`, `fold:…`.
 String _gate(String ref) => switch (ref.split(':').first) {
@@ -103,45 +102,45 @@ String? chosenLabel(QueueItem q) {
 
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
 StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
-  if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: LineTone.wait, age: '');
+  if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: Status.needsYou, age: '');
   if (personAsk(q)) {
     // Not known whose: a line that names no one, so it never has to change to "you".
-    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: LineTone.plain, age: span(q.created, now));
+    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: Status.idle, age: span(q.created, now));
   }
   switch (q.state) {
     case 'pending':
-      return (text: 'Not picked up', tone: LineTone.plain, age: span(q.created, now));
+      return (text: 'Not picked up', tone: Status.idle, age: span(q.created, now));
     case 'in-progress':
-      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: LineTone.plain, age: '');
+      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: Status.working, age: '');
     case 'blocked':
       final on = q.blockedOn;
       final age = span(q.updated, now);
-      if (on == null) return (text: 'Blocked', tone: LineTone.plain, age: age);
-      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: LineTone.plain, age: age);
-      if (on.contains(':')) return (text: _gate(on), tone: LineTone.plain, age: age);
+      if (on == null) return (text: 'Blocked', tone: Status.failed, age: age);
+      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: Status.failed, age: age);
+      if (on.contains(':')) return (text: _gate(on), tone: Status.failed, age: age);
       final row = byId[on];
       if (row != null && OpenRigClient.isPerson(row.destinationSession)) {
-        return (text: 'On your answer: ${row.summary}', tone: LineTone.plain, age: age);
+        return (text: 'On your answer: ${row.summary}', tone: Status.failed, age: age);
       }
       final wake = q.wakeAt != null && q.wakeAt!.isAfter(now) ? ', wakes in ${span(now, q.wakeAt!)}' : '';
-      return (text: 'On ${row?.summary ?? on}$wake', tone: LineTone.plain, age: age);
+      return (text: 'On ${row?.summary ?? on}$wake', tone: Status.failed, age: age);
   }
   final age = span(q.updated, now);
   final reason = q.closureReason;
   if (q.state == 'failed') {
     final why = q.resolution?.split('\n').first.trim();
-    return (text: why == null || why.isEmpty ? 'Failed' : 'Failed: $why', tone: LineTone.bad, age: age);
+    return (text: why == null || why.isEmpty ? 'Failed' : 'Failed: $why', tone: Status.failed, age: age);
   }
-  if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: LineTone.plain, age: age);
-  if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: LineTone.plain, age: age);
+  if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: Status.stopped, age: age);
+  if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: Status.failed, age: age);
   if (q.state == 'handed-off' || reason == 'handed_off_to') {
-    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: LineTone.plain, age: age);
+    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: Status.idle, age: age);
   }
   if (q.humanAnswers.isNotEmpty) {
     final label = chosenLabel(q);
-    return (text: label != null ? 'You chose $label' : 'Answered', tone: LineTone.plain, age: age);
+    return (text: label != null ? 'You chose $label' : 'Answered', tone: Status.ok, age: age);
   }
-  return (text: 'Done', tone: LineTone.plain, age: age);
+  return (text: 'Done', tone: Status.ok, age: age);
 }
 
 /// The card's status mark, in the agent status colours: waiting for you, in progress (the working arc), blocked or failed,
@@ -475,12 +474,12 @@ class QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final you = line.tone == LineTone.wait; // only an ask for you has the wait tone
+    final you = line.tone == Status.needsYou; // only an ask for you has the needs-you status
     final mark = boardMark(context, q, you);
     final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
     final colors = boardColors(k, q, you);
-    final lineColor = colors.word ?? switch (line.tone) { LineTone.wait => k.wait, LineTone.bad => k.removed, LineTone.plain => k.muted };
+    final lineColor = colors.word ?? line.tone.textColor(k);
     final done = !_open(q.state);
     return Semantics(
       button: true,

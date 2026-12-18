@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 
 import 'golden/fixtures.dart';
@@ -59,11 +60,11 @@ void main() {
         stateLine(q, {for (final o in [q, ...others]) o.id: o}, _now, yours);
 
     test('pending, not claimed: Not picked up, the age at the right', () {
-      expect(line(_q('a', 'pending')), (text: 'Not picked up', tone: LineTone.plain, age: '12 min'));
+      expect(line(_q('a', 'pending')), (text: 'Not picked up', tone: Status.idle, age: '12 min'));
     });
     test('in progress: the owner, for the time since it was claimed', () {
       final q = _q('a', 'in-progress', age: const Duration(hours: 2), more: {'claimedAt': _ago(const Duration(minutes: 41))});
-      expect(line(q), (text: 'builder, for 41 min', tone: LineTone.plain, age: ''));
+      expect(line(q), (text: 'builder, for 41 min', tone: Status.working, age: ''));
     });
     test('blocked on another row: its summary, and the wake when one is due', () {
       final other = _q('b', 'in-progress', more: {'summary': 'Refund endpoint'});
@@ -71,7 +72,7 @@ void main() {
         'blockedOn': 'b',
         'waiting': {'nextBackstop': {'dueAt': _now.add(const Duration(minutes: 20)).toIso8601String(), 'owner': 'reviewer@shop'}},
       });
-      expect(line(q, [other]), (text: 'On Refund endpoint, wakes in 20 min', tone: LineTone.plain, age: '1 h'));
+      expect(line(q, [other]), (text: 'On Refund endpoint, wakes in 20 min', tone: Status.failed, age: '1 h'));
       final noWake = _q('a', 'blocked', more: {'blockedOn': 'b'});
       expect(line(noWake, [other]).text, 'On Refund endpoint');
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'qitem-gone'})).text, 'On qitem-gone', reason: 'not in the list: its id');
@@ -87,13 +88,13 @@ void main() {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'fold:main'})).text, 'On a fold');
     });
     test('open, addressed to you: Waiting for you, amber, no age (Answer takes its place)', () {
-      expect(line(_q('a', 'pending', to: _person)), (text: 'Waiting for you, 12 min', tone: LineTone.wait, age: ''));
-      expect(line(_q('a', 'pending', to: 'human@kernel'), const [], const {}), (text: 'Waiting for human', tone: LineTone.plain, age: '12 min'),
+      expect(line(_q('a', 'pending', to: _person)), (text: 'Waiting for you, 12 min', tone: Status.needsYou, age: ''));
+      expect(line(_q('a', 'pending', to: 'human@kernel'), const [], const {}), (text: 'Waiting for human', tone: Status.idle, age: '12 min'),
           reason: 'an ask to another person: not in your feed');
     });
     test('done: Done, Answered, Handed to, Canceled, Denied (no actor: the list rows don\'t carry who closed it)', () {
       Duration h(int n) => Duration(hours: n);
-      expect(line(_q('a', 'done', age: h(1), more: {'closureReason': 'no-follow-on'})), (text: 'Done', tone: LineTone.plain, age: '1 h'));
+      expect(line(_q('a', 'done', age: h(1), more: {'closureReason': 'no-follow-on'})), (text: 'Done', tone: Status.ok, age: '1 h'));
       final answered = _q('a', 'done', to: _person, age: h(3), more: {
         'humanQuestions': [
           {'id': 'card', 'question': 'Which card?', 'options': [{'id': 'live', 'label': 'Use the live key'}, {'id': 'sandbox', 'label': 'Use the sandbox key'}]},
@@ -108,9 +109,16 @@ void main() {
       expect(line(_q('a', 'done', more: {'closureReason': 'denied'})).text, 'Denied');
       expect(line(_q('a', 'denied')).text, 'Denied');
     });
+    test("each closed word is written in its status colour: Done and Answered ok, Handed to idle, Canceled stopped, Denied failed", () {
+      expect(line(_q('a', 'done', more: {'closureReason': 'no-follow-on'})).tone, Status.ok);
+      expect(line(_q('a', 'done', more: {'humanAnswers': {'x': 'y'}})).tone, Status.ok);
+      expect(line(_q('a', 'handed-off', more: {'closureReason': 'handed_off_to', 'handedOffTo': 'tester@shop'})).tone, Status.idle);
+      expect(line(_q('a', 'canceled')).tone, Status.stopped);
+      expect(line(_q('a', 'denied')).tone, Status.failed);
+    });
     test('failed: Failed and the reason, in red', () {
       final q = _q('a', 'failed', age: const Duration(hours: 5), more: {'resolution': 'tests timed out\nmore detail'});
-      expect(line(q), (text: 'Failed: tests timed out', tone: LineTone.bad, age: '5 h'));
+      expect(line(q), (text: 'Failed: tests timed out', tone: Status.failed, age: '5 h'));
       expect(line(_q('a', 'failed')).text, 'Failed');
     });
   });

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../models.dart';
 import '../common.dart' show ago;
-import '../kit.dart' show Tone, statusTone, toneColor, labelFor;
+import '../kit.dart' show Tone, statusColorOf, toneColor, labelFor;
 import 'queue_board.dart' show boardTint;
 import '../status_shape.dart';
 import '../theme.dart';
@@ -453,7 +453,7 @@ class WireChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
-    final color = wire.kind == WireKind.needsYou ? k.wait : toneColor(k, statusTone(q.state));
+    final color = wire.kind == WireKind.needsYou ? k.wait : statusColorOf(k, q.state);
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
@@ -542,7 +542,7 @@ class GraphSeatCard extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: shortTaskId(task.id), style: TextStyle(fontWeight: FontWeight.w600, color: k.ink)),
-                      TextSpan(text: ' ${task.state.replaceAll('-', ' ')}', style: TextStyle(color: toneColor(k, statusTone(task.state)))),
+                      TextSpan(text: ' ${task.state.replaceAll('-', ' ')}', style: TextStyle(color: statusColorOf(k, task.state))),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

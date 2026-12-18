@@ -488,7 +488,7 @@ class RigStatusLine extends StatelessWidget {
     return Text.rich(
         TextSpan(children: [
           TextSpan(
-              text: status, style: TextStyle(color: toneColor(k, statusTone(rig.status)), fontWeight: FontWeight.w600)),
+              text: status, style: TextStyle(color: statusColorOf(k, rig.status), fontWeight: FontWeight.w600)),
           TextSpan(
             text: [
               '',

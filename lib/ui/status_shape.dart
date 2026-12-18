@@ -80,7 +80,8 @@ enum Status {
       };
 
   /// The color for text and counts.
-  Color textColor(Tokens k) => this == Status.needsYou ? k.wait : color(k);
+  /// A seat on a shell says 'Working', so its words are the working colour (its mark keeps the shell colour).
+  Color textColor(Tokens k) => switch (this) { Status.needsYou => k.wait, Status.shell => Status.working.color(k), _ => color(k) };
 }
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.

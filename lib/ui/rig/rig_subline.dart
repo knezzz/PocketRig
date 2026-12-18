@@ -179,7 +179,7 @@ class _PrLink extends StatelessWidget {
     final state = pr.isDraft && pr.state == 'OPEN' ? 'draft' : pr.state.toLowerCase();
     final failing = pr.checksFailed > 0;
     final showChecks = pr.state == 'OPEN' && pr.checksTotal > 0;
-    final dot = failing ? k.removed : (pr.checksPending > 0 ? k.muted : k.added);
+    final dot = checkColor(k, checkKind(pr));
     final checks = 'checks ${pr.checksPassed}/${pr.checksTotal}';
     final url = pr.url;
     final ink = mono(context, size: kSmall, color: k.ink);
@@ -211,7 +211,7 @@ class _PrLink extends StatelessWidget {
             DecoratedBox(decoration: BoxDecoration(color: dot, shape: BoxShape.circle), child: const SizedBox(width: 7, height: 7)),
             if (showChecksWords) ...[
               const SizedBox(width: 5),
-              Text(checks, maxLines: 1, style: mono(context, size: kSmall, color: failing ? k.removed : k.muted)),
+              Text(checks, maxLines: 1, style: mono(context, size: kSmall, color: failing ? checkColor(k, CheckKind.failed) : k.muted)),
             ],
           ],
         ]),

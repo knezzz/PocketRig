@@ -161,7 +161,7 @@ void main() {
     const k = Tokens.dark;
     expect(Status.working.textColor(k), k.added);
     expect(Status.needsYou.textColor(k), k.wait);
-    expect(Status.shell.textColor(k), k.shell);
+    expect(Status.shell.textColor(k), k.added, reason: "a seat on a shell says 'Working': the same word, the same colour (its mark keeps the shell colour)");
     expect(Status.idle.textColor(k), k.muted);
     expect(Status.stopped.textColor(k), k.muted, reason: 'not the mark\'s faint');
   });

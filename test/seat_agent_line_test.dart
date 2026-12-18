@@ -20,9 +20,12 @@ void main() {
     Map<String, Object?> node(Object? observed, String? model) => {
           'rigId': 'r', 'logicalId': 'x', 'runtime': 'claude-code', 'model': model, if (observed != null) 'modelObservation': observed,
         };
-    expect(seatAgentLine(Seat.fromJson(node({'model': 'claude-opus-5-5', 'observedAt': '2026-12-18T10:00:00Z'}, null))), 'Claude · Opus 5.5');
-    expect(seatAgentLine(Seat.fromJson(node(['claude-sonnet-5-5', 'claude-assistant-response', '2026-12-18T10:00:00Z'], 'claude-opus-5-5'))), 'Claude · Sonnet 5.5');
-    expect(seatAgentLine(Seat.fromJson(node({'observedAt': '2026-12-18T10:00:00Z'}, 'claude-haiku-5-5'))), 'Claude · Haiku 5.5', reason: 'an observation without a model falls back');
+    Map<String, Object?> obs(String status, String? model) =>
+        {'status': status, 'model': model, 'source': 'claude-assistant-response', 'observedAt': '2026-12-18T10:00:00Z', 'generation': 3, 'reason': null};
+    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-opus-5-5'), null))), 'Claude · Opus 5.5');
+    expect(seatAgentLine(Seat.fromJson(node(obs('observed', 'claude-sonnet-5-5'), 'claude-opus-5-5'))), 'Claude · Sonnet 5.5', reason: 'observed beats configured');
+    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', null)..['reason'] = 'not-running', 'claude-haiku-5-5'))), 'Claude · Haiku 5.5', reason: 'unknown: the configured one');
+    expect(seatAgentLine(Seat.fromJson(node(obs('unknown', 'claude-opus-5-5'), null))), 'Claude · default', reason: 'a model is only read when observed');
     expect(seatAgentLine(Seat.fromJson(node(null, null))), 'Claude · default');
   });
 

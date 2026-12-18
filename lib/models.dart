@@ -861,9 +861,11 @@ bool isUnder(String path, String root) => path == root || path.startsWith(root.e
 /// The worktree's folder [cwd] is in (`<project>/.claude/worktrees/<name>`), or null when it isn't in one.
 String? worktreeRoot(String? cwd) => cwd == null ? null : RegExp('^(.+?/$worktreeDirs/[^/]+)').firstMatch(cwd)?.group(1);
 
-/// The model id inside a node's `modelObservation`: the daemon's object ({model, observedAt, ...}) or its list form ([model, source, at]).
+/// The model id in a node's `modelObservation` ({status: 'observed'|'unknown', model, source, observedAt, generation, reason}): set
+/// only when the status is 'observed' (unknown: the seat is not running, or its transcript is unreadable).
 String? _observedModel(Object? o) {
-  final m = o is Map ? (o['model'] ?? o['observedModel']) : (o is List && o.isNotEmpty ? o.first : null);
+  if (o is! Map || o['status'] != 'observed') return null;
+  final m = o['model'];
   return m is String && m.trim().isNotEmpty ? m.trim() : null;
 }
 

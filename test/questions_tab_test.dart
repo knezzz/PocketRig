@@ -183,7 +183,7 @@ void main() {
             return http.Response('{"participants":[{"id":"p","address":"person@external"}],"default":{"id":"p"}}', 200);
           }
           if (p == '/api/apps/v1/credentials') return http.Response('{"credentialId":"c1","token":"orapp_x"}', 201);
-          if (p == '/api/ps' && psDown) return http.Response('{"error":"down"}', 503);
+          if ((p == '/api/ps' || p == '/healthz') && psDown) return http.Response('{"error":"down"}', 503); // the host is down: nothing answers
           if (p.startsWith('/api/queue/a-')) await detailGate?.future;
           if (p == '/api/attention' && attentionDown) return http.Response('{"error":"down"}', 503);
           if (p == '/api/apps/v1/needs-me' || p.startsWith('/api/apps/v1/requests/')) {

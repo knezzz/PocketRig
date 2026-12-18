@@ -119,6 +119,9 @@ class HostFeed extends ChangeNotifier {
   Host get host => _host;
 
   List<RigWithSeats> rigs = const [];
+
+  /// The last rig list read failed while the host still answers /healthz: [rigs] is the last good one (not 'offline').
+  bool stale = false;
   List<LooseAgent> loose = const [];
 
   /// Every tmux session's processes, by session: what [Seat.jobs] comes from.
@@ -406,12 +409,26 @@ class HostFeed extends ChangeNotifier {
     bool current() => !_disposed && identical(client, api);
     try {
       var asksFailed = false;
+      final readBefore = _asksRead;
+      // The asks are applied the moment they arrive, whatever the seats read is doing (a slow or failing one must not hold them).
       final asks = client.attention().catchError((_) {
         asksFailed = true;
         return <AttentionItem>[];
+      }).then((list) {
+        if (current()) {
+          attention = list;
+          attentionFailed = asksFailed;
+          if (!asksFailed) _asksRead = true;
+          _notify();
+        }
+        return list;
       });
+      Object? psError;
       final results = await Future.wait<Object?>([
-        client.rigsWithSeats(known: {for (final r in rigs) r.rig.id: r.seats}, reuse: _fresh),
+        client.rigsWithSeats(known: {for (final r in rigs) r.rig.id: r.seats}, reuse: _fresh).then<List<RigWithSeats>?>((r) => r, onError: (Object e) {
+          psError = e;
+          return null;
+        }),
         asks,
         // The archived rigs, after the asks: seats only for the rigs an ask names. A failure leaves them unread (null).
         asks.then<List<RigWithSeats>?>((list) async {
@@ -423,8 +440,28 @@ class HostFeed extends ChangeNotifier {
         }),
       ]);
       if (!current()) return;
+      // The rig list failed: one slow or failed read is not the host being gone. Reachable (/healthz answers) keeps the last list,
+      // marked stale; only an unreachable host is an error ('offline').
+      final read = results[0] as List<RigWithSeats>?;
+      if (read == null) {
+        if (!await client.healthy()) {
+          // The host is gone: asks first read in this very round are not trusted ('not known'); earlier ones stay as they were.
+          if (!readBefore && current()) {
+            _asksRead = false;
+            attentionFailed = true;
+          }
+          throw psError!;
+        }
+        if (!current()) return;
+        stale = true;
+        error = null;
+        loaded = true;
+        _notify();
+        return;
+      }
+      stale = false;
       final previous = {for (final r in rigs) r.rig.id: r.seats};
-      rigs = holdMissing(rigs, results[0] as List<RigWithSeats>, (r) => r.rig.id, _rigMisses);
+      rigs = holdMissing(rigs, read, (r) => r.rig.id, _rigMisses);
       rigs = [
         for (final r in rigs)
           if (previous[r.rig.id] == null || identical(previous[r.rig.id], r.seats))
@@ -441,10 +478,7 @@ class HostFeed extends ChangeNotifier {
       applyShells([for (final r in rigs) ...r.seats]);
       _applyLevels();
       _loadLevels(client, current);
-      attention = results[1] as List<AttentionItem>;
       archivedRigs = results[2] as List<RigWithSeats>?;
-      attentionFailed = asksFailed;
-      if (!asksFailed) _asksRead = true;
       error = null;
       loaded = true;
       _notify();

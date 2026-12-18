@@ -380,6 +380,13 @@ class _RigsHomeState extends State<RigsHome> {
       // Always in the list, so the cards' Reveal below keeps its place (and its State) when the host folds or unfolds; the
       // row folds in and out with them.
       Reveal(
+        open: feed.stale && feed.error == null && !folded,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text('Showing the last list · reading again', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        ),
+      ),
+      Reveal(
         open: feed.error != null && !folded,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),

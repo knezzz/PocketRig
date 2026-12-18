@@ -17,7 +17,7 @@ import 'golden/fixtures.dart';
 void main() {
   /// The Work screen at 1280 with one ask to a person (p1) that this person's feed carries. [attention] answers the daemon's
   /// /api/attention: return null to pass it to the fake daemon; it may wait or throw.
-  Future<void> open(WidgetTester tester, Future<http.Response?> Function() attention, {Future<http.Response?> Function()? ps}) async {
+  Future<void> open(WidgetTester tester, Future<http.Response?> Function() attention, {Future<http.Response?> Function()? ps, bool Function()? unreachable}) async {
     final store = await installFakes();
     queueAdded.add({'qitemId': 'p1', 'state': 'pending', 'summary': 'Ship 2.4 today?', 'sourceSession': 'lead@conveyor',
         'destinationSession': 'human@kernel', 'tsCreated': DateTime.now().toUtc().toIso8601String()});
@@ -33,6 +33,7 @@ void main() {
           if (req.url.path == '/api/attention') {
             if (await attention() case final r?) return r;
           }
+          if (req.url.path == '/healthz' && (unreachable?.call() ?? false)) return http.Response('down', 503);
           if (req.url.path == '/api/ps' && ps != null) {
             if (await ps() case final r?) return r;
           }
@@ -124,7 +125,7 @@ void main() {
 
   testWidgets('the whole first read fails (/api/ps): the asks are not known either; the next good read may update, after the message', (tester) async {
     var psFails = true;
-    await open(tester, () async => null, ps: () async => psFails ? http.Response('{"error":"boom"}', 500) : null);
+    await open(tester, () async => null, ps: () async => psFails ? http.Response('{"error":"boom"}', 500) : null, unreachable: () => psFails);
     expect(fleet.feedFor(homelab).attentionFailed, isTrue, reason: 'never read: not known, not "none"');
     expect(find.text('Loading tasks…'), findsNothing);
     neutral();
@@ -144,7 +145,7 @@ void main() {
     final inner = OpenRigClient.factory;
     OpenRigClient.factory = (h) => OpenRigClient(h,
         httpClient: MockClient((req) async {
-          if (req.url.path == '/api/ps' && psFails) return http.Response('{"error":"boom"}', 500);
+          if ((req.url.path == '/api/ps' || req.url.path == '/healthz') && psFails) return http.Response('{"error":"boom"}', 500);
           final copy = http.Request(req.method, req.url)
             ..headers.addAll(req.headers)
             ..bodyBytes = req.bodyBytes;
@@ -161,6 +162,36 @@ void main() {
     expect(feed.attentionFailed, isFalse, reason: 'reset with the move');
     await feed.refresh();
     expect(feed.attentionFailed, isTrue, reason: 'the new daemon\'s asks were never read: not known, not "none"');
+  });
+
+  testWidgets('/api/ps fails but the host answers /healthz: the asks still apply, the host is stale, not offline', (tester) async {
+    await open(tester, () async => null, ps: () async => http.Response('{"error":"slow"}', 500));
+    final feed = fleet.feedFor(homelab);
+    expect(feed.attentionFailed, isFalse, reason: 'the asks were read, so they apply');
+    expect(feed.attention.map((i) => i.id), contains('queue:p1'));
+    expect(feed.stale, isTrue);
+    expect(feed.error, isNull, reason: 'one failed read is not the host being offline');
+    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('/api/ps hangs: the asks apply while it is still pending', (tester) async {
+    final never = Completer<void>();
+    await open(tester, () async => null, ps: () async {
+      await never.future;
+      return null;
+    });
+    expect(fleet.feedFor(homelab).attention.map((i) => i.id), contains('queue:p1'), reason: 'applied the moment they arrive');
+    never.complete();
+    await close(tester);
+  });
+
+  testWidgets('/api/ps and /healthz both fail: the host is offline (error), as before', (tester) async {
+    await open(tester, () async => null, ps: () async => http.Response('x', 500), unreachable: () => true);
+    final feed = fleet.feedFor(homelab);
+    expect(feed.error, isNotNull);
+    expect(feed.stale, isFalse);
+    await close(tester);
   });
 
   testWidgets('the first read of the asks hangs: Loading until the client gives up, then the neutral ask and the message', (tester) async {

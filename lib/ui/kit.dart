@@ -278,7 +278,13 @@ class PageHeader extends StatelessWidget {
                   IconButton(
                     tooltip: 'Back',
                     onPressed: back ?? () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.chevron_left, size: 26),
+                    // The tap box starts on the page's left margin and stays 44 wide.
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerLeft,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    // The chevron's ink starts 8 px inside its 26 px box: drawn 8 left, so the stroke, not the box, is on the margin.
+                    icon: Transform.translate(offset: const Offset(-8, 0), child: const Icon(Icons.chevron_left, size: 26)),
                   ),
                 _titleSlot(
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

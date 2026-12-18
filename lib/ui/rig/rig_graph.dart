@@ -101,8 +101,8 @@ class _RigGraphState extends State<RigGraph> {
         return SizedBox(
         height: h,
         child: ScrollbarTheme(
-          // A thumb that reads on the ground (3:1) and is thick enough to grab.
-          data: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(Tokens.of(context).isDark ? const Color(0xFF696E76) : const Color(0xFF8A9099)), thickness: const WidgetStatePropertyAll(8), radius: const Radius.circular(4)),
+          // A thumb that reads on the ground (3:1 on the lightest dark surface too) and is thick enough to grab.
+          data: ScrollbarThemeData(thumbColor: WidgetStatePropertyAll(Tokens.of(context).isDark ? const Color(0xFF7A7F87) : const Color(0xFF8A9099)), thickness: const WidgetStatePropertyAll(9), radius: const Radius.circular(4)),
           child: Scrollbar(
         controller: _scroll,
         thumbVisibility: widget.fitAll && routed.size.width * scale > box.maxWidth + 1, // docked and wider than the room: the bar says it scrolls

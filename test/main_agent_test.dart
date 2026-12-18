@@ -42,6 +42,16 @@ void main() {
     expect(last.mainAgent, isNull);
   });
 
+  testWidgets('before its computer has listed its teams the entry holds its place (name, no state), so the list does not jump when it arrives', (tester) async {
+    final store = await installFakes();
+    await store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    final v = mainView(store)!;
+    expect(v.kind, MainKind.loading);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MainAgentCard(v))));
+    expect(find.text('lead'), findsOneWidget);
+    expect(tester.getSize(find.byType(MainAgentCard)).height, greaterThan(40));
+  });
+
   testWidgets('the sidebar entry: choose, shown with its state, hidden while its team is stopped, greyed offline and when removed', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);

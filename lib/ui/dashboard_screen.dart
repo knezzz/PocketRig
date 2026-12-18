@@ -26,8 +26,8 @@ import 'usage_strip.dart' show HostUsageBar, usageColor;
 const dashboardCompactWidth = 560.0;
 const phoneRows = 6;
 
-/// The Dashboard: every active agent on every host in one list (needs you first), then each host's usage limits now. Only what
-/// the app already reads: the host feeds ([Fleet.seatActive], [looseActive]) and `/api/provider/status` ([usageNow]).
+/// The Dashboard: every running agent on every host in one list (a row leaves only when its agent stops; its state is on the row),
+/// then each host's usage limits now. Only what the app already reads: the host feeds ([Fleet.seatRunning]) and `/api/provider/status` ([usageNow]).
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.onRigsHome});
 
@@ -38,7 +38,7 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-/// One active agent's row, with what orders it: its host, then the main agent first, then its name.
+/// One running agent's row, with what orders it: its host, then the main agent first, then its name.
 typedef _Entry = ({String name, bool main, Widget row});
 
 class _DashboardScreenState extends State<DashboardScreen> {
@@ -60,7 +60,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       for (final r in feed.rigs) {
         if (r.rig.status == 'stopped') continue;
         for (final s in r.seats) {
-          if (!s.isAgent || !Fleet.seatActive(s)) continue;
+          if (!Fleet.seatRunning(s)) continue;
           out.add((
             name: s.logicalId,
             main: isMainSeat(context, host, r.rig.name, s),
@@ -85,7 +85,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       }
       for (final a in feed.loose) {
-        if (!looseActive(host, a)) continue;
         final state = looseState(host, a);
         out.add((
           name: a.name,
@@ -130,7 +129,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final more = entries.length - shown.length;
             final offline = [for (final h in hosts) if (fleet.feedFor(h).error != null) h];
             final count = [
-              '${entries.length} active',
+              '${entries.length} ${entries.length == 1 ? 'agent' : 'agents'}',
               if (!compact && hosts.length > 1) 'on ${hosts.length} computers',
             ].join(' ');
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -147,11 +146,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ]),
                   child: PageColumn(
                     child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-                      const SectionLabel('Active agents'),
+                      const SectionLabel('Agents'),
                       if (entries.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('No active agents', style: TextStyle(fontSize: kText, color: k.muted)),
+                          child: Text('No agents', style: TextStyle(fontSize: kText, color: k.muted)),
                         )
                       else
                         BorderedList(children: [
@@ -161,7 +160,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               name: '+ $more more · Teams',
                               status: Status.idle,
                               noIcon: true,
-                              openLabel: '$more more active agents, on the Teams page',
+                              openLabel: '$more more agents, on the Teams page',
                               onTap: widget.onRigsHome,
                             ),
                         ]),

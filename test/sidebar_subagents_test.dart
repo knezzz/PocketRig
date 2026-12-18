@@ -57,7 +57,7 @@ void main() {
     // The sidebar lists agents only: what one runs is a muted count on its own row, so nothing below it moves.
     expect(find.text('Write the parser'), findsNothing);
     expect(find.text('Explore'), findsNothing);
-    expect(find.text('1 subagent'), findsNWidgets(2), reason: 'attacker and scratch each run one; the third belongs to no agent here');
+    expect(find.byTooltip('1 subagent'), findsNWidgets(2), reason: 'attacker and scratch each run one; the third belongs to no agent here');
     expect(tester.getTopLeft(find.text('scratch')).dy, scratchBefore, reason: 'no row came in: the rows below did not move');
     expect(tester.getTopLeft(find.text('attacker')).dy, attackerBefore);
     // Shells count too, on the same row.
@@ -66,10 +66,10 @@ void main() {
     // ignore: invalid_use_of_protected_member
     feed.notifyListeners();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('2 shells · 1 subagent'), findsOneWidget);
+    expect(find.byTooltip('2 shells · 1 subagent'), findsOneWidget);
     expect(tester.getTopLeft(find.text('scratch')).dy, scratchBefore, reason: 'still no movement');
     // A tap on the count opens the agent's shells.
-    await tester.tap(find.text('2 shells · 1 subagent'));
+    await tester.tap(find.byTooltip('2 shells · 1 subagent'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(ShellsScreen), findsOneWidget);
   });

@@ -23,8 +23,12 @@ enum MainKind {
   /// Its team (or the agent in it, or its computer) is gone from the list: greyed, says so.
   removed,
 
-  /// Its team is stopped (or its computer has not answered yet): nothing shows, until the team starts.
+  /// Its team is stopped: nothing shows, until the team starts.
   hidden,
+
+  /// Its computer has not listed its teams yet: the card holds its place (name, team · computer, no state) so the list does not
+  /// jump down when the answer arrives.
+  loading,
 }
 
 class MainView {
@@ -40,7 +44,7 @@ class MainView {
   /// The second line: "team · computer", or why it can't answer.
   final String line;
 
-  bool get greyed => kind == MainKind.offline || kind == MainKind.removed;
+  bool get greyed => kind == MainKind.offline || kind == MainKind.removed || kind == MainKind.loading;
 
   /// The one thing a greyed entry offers: Retry for a computer that does not answer, Change when the agent is gone.
   String? get action => switch (kind) { MainKind.offline => 'Retry', MainKind.removed => 'Change', _ => null };
@@ -68,7 +72,7 @@ MainView? mainView(HostStore store) {
   final where = '${ref.rigName} · ${host.name}';
   if (feed.error != null) return MainView(ref, MainKind.offline, host: host, line: '${host.name} is offline');
   final rig = feed.rigs.where((r) => r.rig.name == ref.rigName).firstOrNull;
-  if (rig == null) return feed.rigsSettled ? MainView(ref, MainKind.removed, host: host, line: 'Team removed') : MainView(ref, MainKind.hidden);
+  if (rig == null) return feed.rigsSettled ? MainView(ref, MainKind.removed, host: host, line: 'Team removed') : MainView(ref, MainKind.loading, host: host, line: where);
   if (rig.rig.status == 'stopped') return MainView(ref, MainKind.hidden, host: host);
   final seat = rig.seats.where((s) => s.logicalId == ref.logicalId).firstOrNull;
   if (seat == null) return MainView(ref, MainKind.removed, host: host, line: 'Removed from the team');
@@ -78,6 +82,7 @@ MainView? mainView(HostStore store) {
 /// Opens the main agent's Chat; a greyed one says why instead.
 void openMainAgent(BuildContext context, MainView v) {
   final seat = v.seat;
+  if (v.kind == MainKind.loading) return;
   if (v.kind != MainKind.shown || seat == null) {
     final act = v.action;
     return toast(context, v.why, action: act, onAction: act == null ? null : () => runMainAction(context, v));
@@ -282,7 +287,7 @@ class MainAgentCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: grey ? k.muted : null))),
                             const SizedBox(width: 8),
-                            if (v.status != null) StatusShape(v.status!, size: 14, semantics: false) else Icon(Icons.block, size: 14, color: k.muted),
+                            if (v.status != null) StatusShape(v.status!, size: 14, semantics: false) else if (v.kind == MainKind.loading) const SizedBox(width: 14, height: 14) else Icon(Icons.block, size: 14, color: k.muted),
                             // A narrow sidebar keeps the mark and drops the word (the semantics still say it).
                             if (box.maxWidth >= 200) ...[
                               const SizedBox(width: 6),
@@ -291,7 +296,7 @@ class MainAgentCard extends StatelessWidget {
                           ]),
                           Padding(
                             padding: const EdgeInsets.only(left: 44, top: 2),
-                            child: v.kind == MainKind.shown && v.host != null
+                            child: (v.kind == MainKind.shown || v.kind == MainKind.loading) && v.host != null
                                 // The team name gives way; the computer stays whole.
                                 ? Row(children: [
                                     Flexible(child: Text(v.ref.rigName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
@@ -346,7 +351,7 @@ class MainAgentChipView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
         final v = this.v;
-        if (v == null || v.kind == MainKind.hidden) return const SizedBox.shrink();
+        if (v == null || v.kind == MainKind.hidden || v.kind == MainKind.loading) return const SizedBox.shrink();
         final k = Tokens.of(context);
         final need = v.status == Status.needsYou;
         final grey = v.greyed;

@@ -1125,6 +1125,12 @@ String? _runs(int shells, int subagents) => [
       if (subagents > 0) '$subagents ${subagents == 1 ? 'subagent' : 'subagents'}',
     ].join(' · ').nullIfEmpty;
 
+/// The icons and digits for a [_runs] text: '2 shells · 1 subagent' -> shell 2, subagent 1.
+List<(AppIconKind, int)> runCounts(String r) => [
+      for (final part in r.split(' · '))
+        (part.contains('shell') ? AppIconKind.shell : AppIconKind.subagent, int.parse(part.split(' ').first)),
+    ];
+
 extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
 }
@@ -1543,9 +1549,9 @@ class _Row extends StatelessWidget {
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
                       if (runs case final r?)
-                        ConstrainedBox(
-                          // At most 96: the name keeps the room; a long one ('2 shells · 1 subagent') ends in an ellipsis, whole in its tooltip.
-                          constraints: const BoxConstraints(maxWidth: 96),
+                        // Digits with their icons, never words: the name keeps the room; the tooltip has the full text.
+                        Flexible(
+                          flex: 0,
                           child: Padding(
                             padding: const EdgeInsets.only(left: 6),
                             child: Semantics(
@@ -1558,7 +1564,17 @@ class _Row extends StatelessWidget {
                                 behavior: HitTestBehavior.opaque,
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.click,
-                                  child: Tooltip(message: r, child: Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted))),
+                                  child: Tooltip(
+                                    message: r,
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      for (final (i, c) in runCounts(r).indexed) ...[
+                                        if (i > 0) const SizedBox(width: 4),
+                                        AppIcon(c.$1, size: 12, color: k.muted),
+                                        const SizedBox(width: 2),
+                                        Text('${c.$2}', style: mono(context, size: 11, color: k.muted)),
+                                      ],
+                                    ]),
+                                  ),
                                 ),
                               ),
                             ),

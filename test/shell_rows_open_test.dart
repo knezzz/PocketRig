@@ -26,7 +26,7 @@ void main() {
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('1 shell')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.byTooltip('1 shell')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     final screen = tester.widget<ShellsScreen>(find.byType(ShellsScreen));

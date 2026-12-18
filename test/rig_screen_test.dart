@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Rig tools'), findsNothing, reason: 'the old tools list is gone: its three are header actions');
     expect(find.text('Shell here'), findsNothing, reason: 'no bottom bar: Shell here and Snapshot are in the ⋯ list');
     expect(find.text('Snapshot'), findsNothing);
-    for (final s in ['lead', 'impl  codex', 'review', 'tests  codex']) {
+    for (final s in ['lead', 'impl  Codex · default', 'review', 'tests  Codex · default']) {
       expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true)), findsOneWidget, reason: s);
     }
 

@@ -466,10 +466,10 @@ void main() {
   testWidgets('Working reads in the working green, as on the Agents tab, not blue', (tester) async {
     await openGraph(tester);
     const k = Tokens.dark;
-    final working = find.textContaining('Working');
+    final working = find.textContaining('Working', findRichText: true);
     expect(working, findsWidgets);
-    for (final w in working.evaluate()) {
-      expect((w.widget as Text).style!.color, Status.working.textColor(k), reason: 'Working is the working green');
+    for (final w in working.evaluate().where((w) => w.widget is Text && (w.widget as Text).textSpan != null)) {
+      expect(((w.widget as Text).textSpan! as TextSpan).children!.first.style!.color, Status.working.textColor(k), reason: 'Working is the working green');
     }
   });
 
@@ -478,8 +478,13 @@ void main() {
     final c = GraphCardData(shellSeat.logicalId, shellSeat.logicalId, 0, shellSeat, null);
     await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: GraphSeatCard(c, selected: false, onTap: () {}))));
     expect(shellSeat.state, SeatState.shell);
-    final t = tester.widget<Text>(find.textContaining('Shell'));
-    expect(t.style!.color, Status.shell.textColor(Tokens.dark));
+    final t = tester.widget<RichText>(find.textContaining('Shell', findRichText: true));
+    final spans = <TextSpan>[];
+    (t.text as TextSpan).visitChildren((s) {
+      if (s is TextSpan && (s.text ?? '').contains('Shell')) spans.add(s);
+      return true;
+    });
+    expect(spans.single.style!.color, Status.shell.textColor(Tokens.dark));
     expect(find.textContaining('Working'), findsNothing);
   });
 

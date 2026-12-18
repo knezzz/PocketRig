@@ -71,7 +71,7 @@ void main() {
     expect(find.byType(StatusShape), findsOneWidget, reason: 'one state mark');
     expect(tester.widget<StatusShape>(find.byType(StatusShape)).status, Status.working);
     expect(tester.widget<StatusIcon>(find.byType(StatusIcon)).runtime, 'codex');
-    expect(find.text('impl  codex', findRichText: true), findsOneWidget);
+    expect(find.text('impl  Codex · default', findRichText: true), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('impl, Codex')), findsOneWidget);
     expect(find.text('Working'), findsOneWidget);
     expect(find.text('default model'), findsOneWidget);

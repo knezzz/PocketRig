@@ -46,31 +46,31 @@ void main() {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('attacker').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     final home = find.byKey(const ValueKey('rigs-cards'));
     Finder inHome(Finder f) => find.descendant(of: home, matching: f);
     // adversarial-review: attacker works, defender is stopped: folded.
-    expect(inHome(find.text('attacker')), findsOneWidget);
-    expect(inHome(find.text('defender')), findsNothing);
+    expect(inHome(find.textContaining('attacker', findRichText: true)), findsOneWidget);
+    expect(inHome(find.textContaining('defender', findRichText: true)), findsNothing);
     Finder card(String rig) => find.ancestor(of: inHome(find.text(rig)), matching: find.byType(Column)).first;
     expect(find.descendant(of: card('adversarial-review'), matching: find.text('+1 stopped')), findsOneWidget);
     await tester.tap(find.descendant(of: card('adversarial-review'), matching: find.text('show ▾')));
     await tester.pump();
-    expect(inHome(find.text('defender')), findsOneWidget, reason: 'opened in place');
+    expect(inHome(find.textContaining('defender', findRichText: true)), findsOneWidget, reason: 'opened in place');
     expect(homeIdleOpen, hasLength(1), reason: 'remembered for the session');
     expect(find.descendant(of: card('adversarial-review'), matching: find.text('fewer ▴')), findsOneWidget);
     // Remembered: a rebuilt home keeps it open.
     await tester.pumpWidget(const SizedBox());
     await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('attacker').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.text('defender')), findsOneWidget);
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('defender', findRichText: true)), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(RigsHome), matching: find.text('fewer ▴')).first);
     await tester.pump();
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.text('defender')), findsNothing, reason: 'closed again');
+    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('defender', findRichText: true)), findsNothing, reason: 'closed again');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -246,7 +246,7 @@ void main() {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('attacker').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     final card = find.byKey(const ValueKey('rigs-cards'));

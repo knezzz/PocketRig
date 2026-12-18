@@ -39,6 +39,10 @@ class ChatHeaderInfo {
 /// between the rig's Claude agents, by tapping a tab or swiping. Only the page that has settled on screen opens its
 /// log and polls; a page swiped away is dropped (its composer text is kept here). A tab for an agent that isn't
 /// Claude replaces this screen with its terminal, as before.
+/// A page change that leaves the agent on screen: the focus is released only then.
+@visibleForTesting
+bool leavesPage(String selected, String landed) => selected != landed;
+
 class RigChatPager extends StatefulWidget {
   const RigChatPager({super.key, required this.rigName, required this.seat});
   final String rigName;
@@ -195,6 +199,9 @@ class _RigChatPagerState extends State<RigChatPager> {
               controller: _controller,
               itemCount: pages.length,
               onPageChanged: (i) {
+                // The page index moved but the agent on screen did not (a page was inserted before it and the pager jumped to keep it):
+                // nobody left a page, so nobody's focus goes (a Questions reply field focused by Answer lost it here).
+                if (!leavesPage(_selected, pages[i].logicalId)) return;
                 // A focused composer keeps its page alive offscreen and keeps the keyboard's typing; let it go.
                 FocusManager.instance.primaryFocus?.unfocus();
                 setState(() => _selected = pages[i].logicalId);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -23,6 +24,41 @@ void main() {
       expect(tester.getRect(find.byTooltip('Back')).width, greaterThanOrEqualTo(44), reason: 'the tap box is kept');
       final card = tester.widgetList<Material>(find.byType(Material)).map((m) => tester.getRect(find.byWidget(m))).firstWhere((r) => r.top > 230 && r.width < w);
       expect(card.left, back, reason: 'the first card');
+      expect(tester.getRect(find.text('app').first).left, back, reason: 'the meta line under the title');
+      expect(tester.getRect(find.byIcon(Icons.more_horiz).first).right - 4, w - 20, reason: 'the ⋯ ink on the right margin');
+      expect(card.right, w - 20, reason: 'the first card, right edge');
+    });
+    testWidgets('the Work tab at $w: the switcher, filters, board tabs and cards start on the same edge as the header', (tester) async {
+      final store = await installFakes();
+      tester.view.physicalSize = Size(w, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await fleet.feedFor(homelab).refresh();
+      final rig = fleet.feedFor(homelab).rigs.map((r) => r.rig).firstWhere((r) => r.name == 'conveyor');
+      await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rig, projectName: 'app', tab: 1))));
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final edge = tester.getRect(find.text('Agents').first).left;
+      double left(Finder f) => tester.getRect(f.first).left;
+      expect(left(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<'))), edge, reason: 'the Board | Handoffs switcher');
+      expect(left(find.ancestor(of: find.text('Everyone'), matching: find.byType(InkWell))), edge, reason: 'the filters');
+      expect(left(find.text('To do 2')), edge, reason: 'the board tabs');
+      expect(tester.takeException(), isNull, reason: 'no overflow at $w');
+      expect(tester.getRect(find.ancestor(of: find.text('Slice 3 — retry 409s'), matching: find.byType(InkWell)).first).right, w - 20, reason: 'the card, right edge');
+      expect(left(find.ancestor(of: find.text('Slice 3 — retry 409s'), matching: find.byType(InkWell))), edge, reason: 'the card');
+    });
+    testWidgets('the project page at $w: the meta line and the ⋯ on the 20 margins', (tester) async {
+      final store = await installFakes();
+      tester.view.physicalSize = Size(w, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: phone(store, const ProjectScreen(path: app))));
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.getRect(find.textContaining('~/code/app').first).left, 20, reason: 'the meta line');
+      expect(tester.getRect(find.byIcon(Icons.more_horiz).first).right - 4, w - 20, reason: 'the ⋯ ink');
     });
   }
 }

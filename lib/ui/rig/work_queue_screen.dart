@@ -397,8 +397,9 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
               filters: wide
                   ? null
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                      child: Row(children: [..._filters(all), const Spacer(), addButton('Add')]),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+                      // The pickers wrap under each other when the width is short (320); Add keeps the right end.
+                      child: Row(children: [Expanded(child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: _filters(all))), addButton('Add')]),
                     ),
             ),
           ),
@@ -451,7 +452,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       ]);
       if (widget.embedded) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: bar),
+          Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 12), child: bar),
           Expanded(child: body),
         ]);
       }

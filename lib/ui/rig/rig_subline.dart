@@ -84,7 +84,7 @@ class HeaderSubLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: tight ? EdgeInsets.zero : const EdgeInsets.fromLTRB(4, 0, 0, 12),
+        padding: tight ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
         child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: children),
       );
 }

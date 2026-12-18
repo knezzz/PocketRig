@@ -20,7 +20,11 @@ class TabStrip<T> extends StatefulWidget {
     this.leading,
     this.spoken,
     this.tabPadding = 14,
+    this.inset = 0,
   });
+
+  /// Space before the first tab and after the last, inside the scroll, so a full-width strip's line still runs edge to edge.
+  final double inset;
 
   /// Space each side of a tab's label: the Mac dock's 10 fits its four built-in tabs in its 320.
   final double tabPadding;
@@ -195,6 +199,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
                       child: SingleChildScrollView(
                         controller: _scroll,
                         scrollDirection: Axis.horizontal,
+                        padding: EdgeInsets.symmetric(horizontal: widget.inset),
                         child: Row(children: [
                           for (var i = 0; i < widget.values.length; i++) KeyedSubtree(key: _keys[i], child: _place(context, k, i)),
                         ]),

@@ -209,7 +209,7 @@ class BoardLegend extends StatelessWidget {
           Text(word, style: TextStyle(fontSize: kSmall, color: color)),
         ]);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: Wrap(spacing: 14, runSpacing: 4, children: [
         item(const StatusShape(Status.needsYou, size: 12, semantics: false), 'for you', k.wait),
         item(const StatusShape(Status.working, size: 12, semantics: false), 'in progress', k.added),
@@ -361,7 +361,7 @@ class _QueueBoardState extends State<QueueBoard> {
         // A swipe is a touch gesture: no such line on the Mac, whose narrow board still has the tabs.
         if (phone && cards.isNotEmpty && !isDesktop) _swipeHint(context, c),
       ];
-      if (phone) return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: children);
+      if (phone) return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: children);
       return DecoratedBox(
         decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(10)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -399,6 +399,8 @@ class _QueueBoardState extends State<QueueBoard> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.filters != null) widget.filters!,
         TabStrip<BoardColumn>(
+          flush: true,
+          inset: 20,
           values: BoardColumn.values,
           labels: [for (final c in BoardColumn.values) '${c.short} ${counts[c]}'],
           leading: [

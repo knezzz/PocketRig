@@ -318,8 +318,9 @@ class PageHeader extends StatelessWidget {
                 if (!isDesktop) MainAgentChip(compact: width < 360),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
                 for (final (i, a) in actions.indexed)
-                  // An icon button's glyph sits 12 inside its 48 tap box: the last one is moved out so the glyph, not the box, ends on the gutter.
-                  i == actions.length - 1 && a is IconButton ? Transform.translate(offset: const Offset(12, 0), child: a) : a,
+                  // An icon button's glyph sits 12 inside its 48 tap box (and its ink 4 inside the glyph's 24): the last one is moved out so the
+                  // ink, not the box, ends on the gutter.
+                  i == actions.length - 1 && a is IconButton ? Transform.translate(offset: const Offset(16, 0), child: a) : a,
               ]),
             ),
             if (bottom != null) ...[

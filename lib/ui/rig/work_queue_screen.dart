@@ -155,7 +155,29 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     }
   }
 
+  /// The ids of asks to a person that the feed had not listed when it was last read again for them.
+  final _reread = <String>{};
+
+  /// The feed polls on its own clock, so a fresh ask can be on this board before the feed has it: read the feed once more for each
+  /// such ask, so it is yours (amber) the moment Needs you has it, never grey first.
+  Future<void> _rereadFor(List<QueueItem>? items) async {
+    final mine = _yours();
+    if (mine == null || items == null) return;
+    final unseen = {for (final q in items) if (personAsk(q) && !mine.contains(q.id)) q.id}..removeAll(_reread);
+    if (unseen.isEmpty) return;
+    _reread.addAll(unseen);
+    await Future<void>.delayed(Duration.zero); // the read that told us is still in flight: refresh() would join it
+    await _feed?.refresh();
+  }
+
   void _onFeed() {
+    _rereadFor(_items).then((_) {
+      if (mounted) _syncYours();
+    });
+    _syncYours();
+  }
+
+  void _syncYours() {
     final now = _yours();
     final was = _yoursNow;
     final failed = _failed();
@@ -193,8 +215,11 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         return;
       }
       final items = await api.queueBoard(widget.rig.name);
+      await _rereadFor(items);
       if (mounted) {
         setState(() {
+          _yoursNow = _yours();
+          _asksFailed = _failed();
           _items = items;
           _error = null;
         });
@@ -276,7 +301,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   /// while not known: the feed hasn't loaded once, or its read of the asks failed ([_failed]).
   Set<String>? _yours() {
     final feed = _feed;
-    if (feed == null) return const {};
+    if (feed == null) return null;
     if (!feed.loaded || feed.attentionFailed) return null;
     return {
       for (final i in feed.needsYouItems)

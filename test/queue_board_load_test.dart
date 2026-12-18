@@ -89,6 +89,20 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a new ask the feed has not polled yet: the board reads the feed again, so it is amber like on Needs you, never grey first', (tester) async {
+    var reads = 0;
+    await open(tester, () async {
+      // The feed's first read is from before the ask existed.
+      if (reads++ == 0) return http.Response('{"items":[]}', 200, headers: {'content-type': 'application/json'});
+      return null;
+    });
+    expect(reads, greaterThan(1), reason: 'the board asked the feed again for the ask it did not have');
+    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(find.textContaining('Waiting for human'), findsNothing);
+    expect(find.text('Answer'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('the first read of the asks fails: the ask names no one, the board says so with Retry, and Retry makes it yours', (tester) async {
     var fail = true;
     await open(tester, () async => fail ? http.Response('{"error":"boom"}', 500) : null);

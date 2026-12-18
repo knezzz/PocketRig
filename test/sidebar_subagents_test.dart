@@ -27,7 +27,7 @@ String _hook() => jsonEncode([
     ]);
 
 void main() {
-  testWidgets('a running subagent is a child row under its agent in the tree, a rig seat or a loose agent, and goes when it finishes', (tester) async {
+  testWidgets('a running subagent adds no row to the sidebar (rows hold still)', (tester) async {
     final store = await installFakes();
     showLoose = true;
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('loose.json') ? _hook() : await fakeShell(cmd));
@@ -51,25 +51,9 @@ void main() {
     await feed.refresh();
     await tester.pump(const Duration(milliseconds: 400));
 
-    Offset at(String text) => tester.getTopLeft(find.text(text));
-    expect(find.text('Write the parser'), findsOneWidget);
-    expect(find.text('Explore'), findsOneWidget, reason: 'no description: its type');
-    expect(find.text('Belongs to no agent here'), findsNothing, reason: 'only subagents of an agent in the tree');
-    expect(at('Write the parser').dy, greaterThan(at('attacker').dy), reason: 'under its agent');
-    expect(at('Write the parser').dx, greaterThan(at('attacker').dx), reason: 'one level in');
-    expect(at('Explore').dy, greaterThan(at('scratch').dy));
-    expect(at('Explore').dx, greaterThan(at('scratch').dx));
-
-    // A screen reader hears it as a running subagent.
-    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Write the parser, subagent, running'), findsOneWidget);
-
-    // Finished: the scan no longer lists it.
-    feed.subagents = {
-      'sess-scratch': [Subagent(sessionId: 'sess-scratch', agentId: 'a2', type: 'Explore')],
-    };
-    await feed.refresh();
-    await tester.pump(const Duration(milliseconds: 400));
+    // The sidebar lists agents only: child rows came and went with each run and moved the rows below them.
     expect(find.text('Write the parser'), findsNothing);
-    expect(find.text('Explore'), findsOneWidget);
+    expect(find.text('Explore'), findsNothing);
+    expect(find.text('attacker'), findsWidgets);
   });
 }

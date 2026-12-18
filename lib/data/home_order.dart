@@ -1,94 +1,40 @@
-/// The order of the Rigs home: a project (and a rig in it, and an agent in a card) is sorted by its tier, then by name, and
-/// its tier does not jump around.
-///
-/// Tiers: 0 needs you, 1 working, 2 shell running, 3 idle. Within tier 0 the one that has waited longest comes first; within
-/// 1-3 by name, A to Z (never by activity time).
-///
-/// A promotion to needs you shows at once. Any other change of tier is held: it shows only once the new tier has lasted
-/// [hold] without interruption, so a flicker between working and idle changes nothing, and an answered ask keeps its place
-/// until the demotion has settled.
-class StableTiers {
-  StableTiers({this.hold = const Duration(minutes: 5), DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
-
-  final Duration hold;
-  final DateTime Function() _clock;
-
-  /// The tier each key shows now.
-  final Map<String, int> _shown = {};
-
-  /// A different tier seen since when, waiting out [hold].
-  final Map<String, (int, DateTime)> _pending = {};
-
-  /// When each key's current or last ask began: the order inside tier 0 (kept after it is answered).
-  final Map<String, DateTime> _askedAt = {};
-
-  /// The tier [key] shows, given its [raw] tier now (and, when it needs you, since when).
-  int tier(String key, int raw, {DateTime? askedAt}) {
-    final now = _clock();
-    if (raw == 0) {
-      _shown[key] = 0;
-      _pending.remove(key);
-      if (askedAt != null) _askedAt[key] = askedAt;
-      return 0;
+/// The one order of every list of projects, rigs and agents: the person's pins first (in the order they pinned them), then the
+/// main agent, then A to Z by name. A status (needs you, working, idle) shows on the row and never in its position, so a list
+/// holds still unless the person moves something.
+List<T> stableOrder<T>(Iterable<T> items, {required String Function(T) name, int? Function(T)? pinned, bool Function(T)? main}) {
+  final list = items.toList();
+  list.sort((a, b) {
+    final ma = main?.call(a) ?? false, mb = main?.call(b) ?? false;
+    final pa = pinned?.call(a), pb = pinned?.call(b);
+    // Pins first (in pin order), then the main agent, then the rest by name.
+    if (pa != null || pb != null) {
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      if (pa != pb) return pa.compareTo(pb);
     }
-    final shown = _shown[key];
-    if (shown == null) {
-      _shown[key] = raw; // first sight: nothing to hold against
-      return raw;
-    }
-    if (shown == raw) {
-      _pending.remove(key);
-      return shown;
-    }
-    final p = _pending[key];
-    if (p == null || p.$1 != raw) {
-      _pending[key] = (raw, now);
-      return shown;
-    }
-    if (now.difference(p.$2) >= hold) {
-      _shown[key] = raw;
-      _pending.remove(key);
-      return raw;
-    }
-    return shown;
-  }
-
-  /// When [key]'s ask began, as last seen; null if it never needed you.
-  DateTime? askedAt(String key) => _askedAt[key];
-
-  /// [items] in the home's order. [key] names an item for the memory, [raw] is its tier now, [asked] the start of its
-  /// waiting ask (tier 0), [name] its sort name.
-  List<T> sorted<T>(Iterable<T> items,
-      {required String Function(T) key,
-      required int Function(T) raw,
-      required String Function(T) name,
-      DateTime? Function(T)? asked}) {
-    final entries = [
-      for (final i in items) (i, tier(key(i), raw(i), askedAt: asked?.call(i))),
-    ];
-    entries.sort((a, b) {
-      if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
-      if (a.$2 == 0) {
-        final x = _askedAt[key(a.$1)], y = _askedAt[key(b.$1)];
-        if (x != null && y != null && x != y) return x.compareTo(y);
-        if (x != null && y == null) return -1;
-        if (x == null && y != null) return 1;
-      }
-      return name(a.$1).toLowerCase().compareTo(name(b.$1).toLowerCase());
-    });
-    return [for (final e in entries) e.$1];
-  }
-
-  /// Forgets everything (a test, or a host that went away).
-  void reset() {
-    _shown.clear();
-    _pending.clear();
-    _askedAt.clear();
-  }
+    if (ma != mb) return ma ? -1 : 1;
+    final byName = name(a).toLowerCase().compareTo(name(b).toLowerCase());
+    return byName != 0 ? byName : name(a).compareTo(name(b));
+  });
+  return list;
 }
 
-/// The one memory the Rigs home uses for the whole session.
-final homeOrder = StableTiers();
+/// [next] plus the items of [previous] that [next] lacks for the first time: a rig or seat the daemon omitted from one reply is
+/// still listed; only a second miss in a row drops it. [misses] is the memory between polls. (A stopped one is still in the reply, so it is not "missing".)
+List<T> holdMissing<T>(List<T> previous, List<T> next, String Function(T) key, Map<String, int> misses) {
+  final nextKeys = {for (final i in next) key(i)};
+  misses.removeWhere((k, _) => nextKeys.contains(k));
+  final kept = <T>[];
+  for (final i in previous) {
+    final k = key(i);
+    if (nextKeys.contains(k)) continue;
+    final n = (misses[k] ?? 0) + 1;
+    misses[k] = n;
+    if (n < 2) kept.add(i);
+  }
+  misses.removeWhere((k, _) => !previous.any((i) => key(i) == k) && !nextKeys.contains(k));
+  return [...next, ...kept];
+}
 
-/// Rig cards whose '+N idle' line is open, by rig key: remembered for the session.
+/// Rig cards whose '+N stopped' line is open, by rig key: remembered for the session.
 final Set<String> homeIdleOpen = {};

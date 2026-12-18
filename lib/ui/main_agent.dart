@@ -123,6 +123,10 @@ Future<void> chooseMainAgent(BuildContext context) async {
 /// The store, or null where there is no [AppScope] (a screen shown on its own).
 HostStore? _storeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 
+/// Whether [seat] of the team [rigName] on [host] is the marked main agent (a list puts it first).
+bool isMainSeat(BuildContext context, Host host, String rigName, Seat seat) =>
+    mainAgentOf(context) == MainAgentRef(host.id, rigName, seat.logicalId);
+
 /// The marked agent, or null.
 MainAgentRef? mainAgentOf(BuildContext context) => _storeOf(context)?.mainAgent;
 

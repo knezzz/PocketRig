@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/project_tally.dart';
-import 'package:pocket_rig/ui/rigs_home.dart' show seatVisible;
 
 void main() {
   test('a seat\'s level is its depth in the delegation hierarchy; spawned_by runs child to parent', () {
@@ -18,17 +16,6 @@ void main() {
       TopoEdge('5', '1', 'collaborates_with'), // not hierarchy
     ]);
     expect(t.levels, {'orch.lead': 0, 'dev.lead': 1, 'dev.impl': 2, 'dev.helper': 3, 'qa.check': 0});
-  });
-
-  test('an agent outside a rig stays listed for 10 minutes after it went idle, the same window as a rig\'s seats', () {
-    final now = DateTime.now();
-    LooseAgent idle(Duration ago) => LooseAgent(id: 'a', activeAt: now.subtract(ago));
-    expect(looseRecent(null, idle(const Duration(minutes: 9)), now), isTrue);
-    expect(looseRecent(null, idle(const Duration(minutes: 11)), now), isFalse);
-    Seat seat(Duration ago) => Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', activity: 'idle-at-prompt', lastActivityAt: now.subtract(ago));
-    expect(seatVisible(seat(const Duration(minutes: 9)), now), isTrue);
-    expect(seatVisible(seat(const Duration(minutes: 11)), now), isFalse);
-    expect(idleWindow, const Duration(minutes: 10));
   });
 
   test('last active is the agent\'s last reply or hook event, not a pane redraw', () {

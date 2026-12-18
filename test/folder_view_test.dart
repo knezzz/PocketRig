@@ -94,12 +94,12 @@ void main() {
     expect(folder('dotfiles'), Tokens.light.faint, reason: 'nothing runs there: the greyed, kept folder');
   });
 
-  testWidgets('a project lists its rigs needs you, working, then idle, by name inside a tier: never by activity', (tester) async {
+  testWidgets('a project lists its rigs by name: never by what they are doing or by activity', (tester) async {
     await pump(tester);
     double y(String name) => tester.getTopLeft(find.text(name).first).dy;
-    expect(y('duo'), lessThan(y('solo')), reason: 'needs you before working');
+    expect(y('all-idle'), lessThan(y('duo')), reason: 'by name, not by status');
+    expect(y('duo'), lessThan(y('six-seat-pipeline')));
     expect(y('six-seat-pipeline'), lessThan(y('solo')));
-    expect(y('solo'), lessThan(y('all-idle')), reason: 'working before idle');
   });
 
   test('folderColor: orange only when an agent needs you, green when some work and none need you, grey otherwise', () {

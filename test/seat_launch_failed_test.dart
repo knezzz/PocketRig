@@ -29,7 +29,7 @@ void main() {
     expect(rigStatus(team, null), Status.failed);
     expect(rigTier(team), lessThan(3), reason: 'not all idle');
     expect(SeatTally(null, [team], const []).counts[Status.failed], 1);
-    expect(seatVisible(failed, DateTime.now()), isTrue, reason: 'its row is on the team card');
+    expect(seatVisible(failed), isTrue, reason: 'its row is on the team card');
     expect(Fleet.seatActive(failed), isTrue, reason: 'the sidebar lists it');
   });
 

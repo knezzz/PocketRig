@@ -1,4 +1,4 @@
-import 'main_agent.dart' show MainMarkOfSeat;
+import 'main_agent.dart' show MainMarkOfSeat, isMainSeat;
 import 'dart:async';
 
 import '../data/projects.dart' show projectGroup;
@@ -101,12 +101,9 @@ int looseTier(Host host, LooseAgent a) => switch (looseState(host, a)) {
       _ => 3,
     };
 
-/// An agent's row is shown on its card when it needs you, works or is on a shell, or is idle but did something in the last
-/// [idleWindow] (its last reply or hook event, never the pane's redraw); stopped agents and older idle ones fold into '+N idle'.
-bool seatVisible(Seat s, DateTime now) =>
-    s.isAgent &&
-    s.state != SeatState.stopped &&
-    (seatTier(s) < 3 || (s.lastActivityAt != null && now.difference(s.lastActivityAt!) <= idleWindow));
+/// An agent's row is shown on its card whatever it is doing (idle too: no clock takes it off, so a row never leaves on its own);
+/// only a stopped agent folds into '+N idle', which the person opens.
+bool seatVisible(Seat s) => s.isAgent && s.state != SeatState.stopped;
 
 /// The Rigs home shows the Inbox as a column beside its cards from this content width, [inboxColumnWidth] wide.
 const inboxColumnMinWidth = 900.0, inboxColumnWidth = 380.0;
@@ -278,20 +275,8 @@ class _RigsHomeState extends State<RigsHome> {
   /// The rigs of [p] that are running (a stopped rig is on the sidebar and the project page, not here).
   List<RigWithSeats> _runningRigs(Project p) => [for (final r in p.rigs) if (r.rig.status != 'stopped') r];
 
-  /// The agents of [p] outside a rig, split into those worth a row (needs you, working, on a shell, or active in the last 10
-  /// minutes) and the idle ones that fold into the project's '+N idle agents'. An agent's tier settles over 5 minutes like
-  /// everything else on the home, so a flicker does not move it between the two.
-  (List<LooseAgent> shown, List<LooseAgent> folded) _looseSplit(Host host, Project p) {
-    final now = homeNow();
-    final shown = <LooseAgent>[], folded = <LooseAgent>[];
-    for (final a in p.loose) {
-      final settled = homeOrder.tier('a:${host.id}|${a.id}', looseTier(host, a));
-      (settled < 3 || looseRecent(host, a, now) ? shown : folded).add(a);
-    }
-    return (shown, folded);
-  }
-
-  List<LooseAgent> _looseShown(Host host, Project p) => _looseSplit(host, p).$1;
+  /// The agents of [p] outside a rig: all of them have a row, whatever they are doing (no clock folds one away).
+  List<LooseAgent> _looseShown(Host host, Project p) => p.loose;
 
   /// A project's tier: its most urgent visible item. Null when it has none (only stopped rigs): it is not listed.
   int? _projectTier(Host host, Project p) {
@@ -300,20 +285,9 @@ class _RigsHomeState extends State<RigsHome> {
     final tiers = [
       for (final r in _runningRigs(p)) rigTier(r),
       for (final a in _looseShown(host, p)) looseTier(host, a),
-      if (_looseSplit(host, p).$2.isNotEmpty) 3,
       if (p.shells.isNotEmpty) 2,
     ];
     return tiers.isEmpty ? null : tiers.reduce((a, b) => a < b ? a : b);
-  }
-
-  /// When the longest-waiting ask of the project began (the order inside Needs you).
-  DateTime? _askedSince(Project p) {
-    final times = [
-      for (final r in _runningRigs(p))
-        for (final s in r.seats)
-          if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!
-    ]..sort();
-    return times.firstOrNull;
   }
 
   bool _nothingListed(List<Host> hosts) =>
@@ -355,14 +329,14 @@ class _RigsHomeState extends State<RigsHome> {
       for (final p in feed.projects)
         if (_projectTier(host, p) != null) p
     ];
-    // Tier, then name; the longest wait first among those needing you; a change of tier held 5 minutes (StableTiers).
-    final now = homeNow();
-    final projects = homeOrder.sorted<Project>(listed,
-        key: (p) => 'p:${host.id}|${p.path}',
-        raw: (p) => _projectTier(host, p)!,
+    // The person's pins in the order they pinned them, then by name; what is happening in a project shows on its row.
+    final projects = stableOrder<Project>(listed,
         name: (p) => projectHeading(p).title,
-        asked: (p) => _askedSince(p) ?? now);
-    // Known projects, then other folders where something runs, the home folder last; the activity order is kept inside each.
+        pinned: (p) {
+          final i = host.pinnedFolders.indexOf(p.path);
+          return i < 0 ? null : i;
+        });
+    // Known projects, then other folders where something runs, the home folder last; the order above is kept inside each.
     final ordered = [for (final g in [0, 1, 2]) ...projects.where((p) => projectGroup(p) == g)];
     return [
       if (headed) ...[
@@ -427,15 +401,8 @@ class _RigsHomeState extends State<RigsHome> {
     final k = Tokens.of(context);
     final t = SeatTally(host, p.rigs, p.loose, project: p);
     final heading = projectHeading(p);
-    final now = homeNow();
-    final rigs = homeOrder.sorted<RigWithSeats>(_runningRigs(p),
-        key: (r) => Fleet.rigKey(host, r),
-        raw: rigTier,
-        name: (r) => host.rigLabel(r.rig.name),
-        asked: (r) => [for (final s in r.seats) if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!].firstOrNull ?? now);
-    final split = _looseSplit(host, p);
-    final loose = homeOrder.sorted<LooseAgent>(split.$1,
-        key: (a) => 'a:${host.id}|${a.id}', raw: (a) => looseTier(host, a), name: (a) => a.name);
+    final rigs = stableOrder<RigWithSeats>(_runningRigs(p), name: (r) => host.rigLabel(r.rig.name));
+    final loose = stableOrder<LooseAgent>(_looseShown(host, p), name: (a) => a.name);
     void more() {
       useHost(context, host);
       showProjectActions(context, p.path);
@@ -486,7 +453,7 @@ class _RigsHomeState extends State<RigsHome> {
         ),
       ),
       for (final r in rigs) _rigCard(context, host, p, r),
-      if (loose.isNotEmpty || p.shells.isNotEmpty || split.$2.isNotEmpty) _outsideRig(context, host, p, loose, split.$2),
+      if (loose.isNotEmpty || p.shells.isNotEmpty) _outsideRig(context, host, p, loose, const []),
     ];
   }
 
@@ -499,14 +466,13 @@ class _RigsHomeState extends State<RigsHome> {
       if (s.isAgent && s.state != SeatState.stopped) counts[Status.of(s.state)] = (counts[Status.of(s.state)] ?? 0) + 1;
     }
     final needsYou = (counts[Status.needsYou] ?? 0) > 0;
-    final now = homeNow();
     final key = Fleet.rigKey(host, r);
-    // The agents of the card in tier then name order; the idle (not recent) and stopped ones fold into '+N idle'.
-    List<Seat> ordered(Iterable<Seat> seats) => homeOrder.sorted<Seat>(seats,
-        key: (s) => '$key/${s.logicalId}', raw: seatTier, name: (s) => s.logicalId, asked: (s) => s.waitingSince ?? now);
-    // An agent with an ask open to you is never folded away with the idle ones.
+    // The agents of the card: the main agent, then by name; the stopped ones fold into '+N idle'.
+    List<Seat> ordered(Iterable<Seat> seats) =>
+        stableOrder<Seat>(seats, name: (s) => s.logicalId, main: (s) => isMainSeat(context, host, r.rig.name, s));
+    // An agent with an ask open to you is never folded away with the stopped ones.
     final feed = fleet.feedFor(host);
-    bool visible(Seat s) => seatVisible(s, now) || openAsksOf(feed, s).isNotEmpty;
+    bool visible(Seat s) => seatVisible(s) || openAsksOf(feed, s).isNotEmpty;
     final seats = ordered([for (final s in r.seats) if (visible(s)) s]);
     final folded = ordered([for (final s in r.seats) if (s.isAgent && !visible(s)) s]);
     final open = homeIdleOpen.contains(key);

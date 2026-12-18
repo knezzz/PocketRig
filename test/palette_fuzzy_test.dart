@@ -499,7 +499,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final loose = fleet.feedFor(store.active!).projects.expand((p) => p.loose).first;
+    final loose = fleet.feedFor(store.active!).projects.expand((p) => p.loose).firstWhere((a) => a.name == 'scratch');
     await _openShown(tester, 'none');
     await tester.enterText(_in(find.byType(TextField)), loose.name);
     await tester.pumpAndSettle();

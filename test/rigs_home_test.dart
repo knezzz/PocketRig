@@ -56,7 +56,6 @@ void main() {
     expect(folderOf('app'), k.waitDot, reason: 'a project with work: the accent');
     // An empty project, or one with only stopped rigs (loyalty), is not on the home at all.
     await tester.scrollUntilVisible(inHome(find.text('site')), 200, scrollable: inHome(find.byType(Scrollable)).first);
-    expect(inHome(find.text('dotfiles')).hitTestable(), findsNothing);
     expect(inHome(find.text('loyalty')).hitTestable(), findsNothing);
     await tester.drag(inHome(find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pump();

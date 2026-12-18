@@ -10,6 +10,7 @@ void main() {
     final store = await installFakes();
     SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
     addTearDown(() => SshExec.debugConnect = null);
+    homelab.pinnedFolders = [app]; // the sheet opens at the first project, the person's pin
     await pumpDesktop(tester, store);
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));

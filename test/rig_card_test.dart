@@ -154,8 +154,8 @@ void main() {
       expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).textColor(Tokens.light));
       expect(inTile(find.byTooltip(Status.of(s.state).label)), findsWidgets, reason: 'the word on hover');
     }
-    // The sidebar's order: needs you (the oldest ask first), then working, then idle.
-    final xs = [for (final n in ['review', 'lead', 'impl', 'tests']) tester.getTopLeft(inTile(find.text(n))).dx];
+    // The sidebar's order: by name, whatever each is doing.
+    final xs = [for (final n in ['impl', 'lead', 'review', 'tests']) tester.getTopLeft(inTile(find.text(n))).dx];
     expect(xs, [...xs]..sort());
     // An idle chip's wash is grey over the surface, not over the amber of its tile.
     final wash = tester.widget<Material>(find.ancestor(of: inTile(find.text('tests')), matching: find.byType(Material)).first).color;

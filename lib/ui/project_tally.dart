@@ -32,15 +32,6 @@ bool looseActive(Host? host, LooseAgent a) => Fleet.stateActive(looseState(host,
   return (needs: needs, active: needs + t.failed + t.working + t.shell);
 }
 
-/// How long an idle agent stays listed after it last did something: 10 minutes, for rig seats and agents outside a rig alike (the
-/// sidebar and the Rigs home). Older idle ones fold into '+N idle'.
-const idleWindow = Duration(minutes: 10);
-
-/// An agent outside a rig that is busy, or was active within [idleWindow].
-bool looseRecent(Host? host, LooseAgent a, DateTime now) =>
-    looseState(host, a) != SeatState.idle ||
-    (a.lastActivityAt != null && now.difference(a.lastActivityAt!) <= idleWindow);
-
 /// The agents that are up, by seat state: the one source for every tally on the Projects and Project screens,
 /// so a host is the sum of its cards and a card the sum of its rig rows. With a [host], the daemon's action items
 /// in scope add to [needs] (not to [up], they are not agents): those of the given [rigs], of the [project] (also

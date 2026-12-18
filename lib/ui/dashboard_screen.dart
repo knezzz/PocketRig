@@ -1,4 +1,5 @@
-import 'main_agent.dart' show MainMarkOfSeat;
+import 'main_agent.dart' show MainMarkOfSeat, isMainSeat;
+import '../data/home_order.dart' show stableOrder;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
@@ -15,7 +16,7 @@ import 'progress_bar.dart';
 import 'project_actions.dart' show projectNameOf;
 import 'project_tally.dart';
 import 'rig/seats_tab.dart' show seatTask;
-import 'rigs_home.dart' show looseTier, seatRowLabel, seatTier;
+import 'rigs_home.dart' show seatRowLabel;
 import 'chat_screen.dart' show seatScreen;
 import 'theme.dart';
 import 'status_shape.dart';
@@ -37,8 +38,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-/// One active agent's row, with what orders it: its tier (0 needs you … 3 idle), then the host and list order.
-typedef _Entry = ({int tier, Widget row});
+/// One active agent's row, with what orders it: its host, then the main agent first, then its name.
+typedef _Entry = ({String name, bool main, Widget row});
 
 class _DashboardScreenState extends State<DashboardScreen> {
   @override
@@ -52,6 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<_Entry> _entries(BuildContext context, List<Host> hosts) {
     final out = <_Entry>[];
     for (final host in hosts) {
+      final start = out.length;
       final feed = fleet.feedFor(host);
       // Offline: a failed poll keeps the last lists, which are not live; the host's note says so instead (the sidebar's rule).
       if (feed.error != null) continue;
@@ -60,7 +62,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         for (final s in r.seats) {
           if (!s.isAgent || !Fleet.seatActive(s)) continue;
           out.add((
-            tier: seatTier(s),
+            name: s.logicalId,
+            main: isMainSeat(context, host, r.rig.name, s),
             row: AgentRow(
                   name: s.logicalId,
                   mainMark: MainMarkOfSeat(s),
@@ -85,7 +88,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (!looseActive(host, a)) continue;
         final state = looseState(host, a);
         out.add((
-          tier: looseTier(host, a),
+          name: a.name,
+          main: false,
           row: AgentRow(
                 name: a.name,
                 status: Status.of(state),
@@ -102,10 +106,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
         ));
       }
+      out.replaceRange(start, out.length, stableOrder(out.sublist(start), name: (e) => e.name, main: (e) => e.main));
     }
-    // Needs you first, then working, then on a shell; within a tier the hosts' and lists' order (a stable sort).
-    final order = [for (final (i, e) in out.indexed) (i, e)]..sort((a, b) => a.$2.tier != b.$2.tier ? a.$2.tier - b.$2.tier : a.$1 - b.$1);
-    return [for (final e in order) e.$2];
+    return out;
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'page_column.dart';
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
+import '../data/home_order.dart' show stableOrder;
 import '../data/git_status.dart';
 import '../data/loose_agents.dart' show answerLooseAgent;
 import '../data/needs_you.dart' show attentionTarget;
@@ -749,10 +750,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
               ),
             ]),
           ];
-          // Agents: the running teams as tiles, the stopped ones folded under them, then the agents outside a team (the ones
-          // waiting on you first).
-          final solo = [for (final (i, a) in loose.indexed) (looseState(host, a).index, i, a)]
-            ..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+          // Agents: the running teams as tiles, the stopped ones folded under them, then the agents outside a team (by name,
+          // whatever they are doing).
+          final solo = stableOrder<LooseAgent>(loose, name: (a) => a.name);
           void toggleStopped() => setState(() => _showStopped = !_showStopped);
           final agents = <Widget>[
             ...err,
@@ -828,7 +828,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             ],
             if (solo.isNotEmpty) ...[
               SectionLabel('Agents · ${solo.length}'),
-              BorderedList(children: [for (final e in solo) looseRow(e.$3, withWorktree: true)]),
+              BorderedList(children: [for (final a in solo) looseRow(a, withWorktree: true)]),
             ],
             if (solo.isEmpty && running.isEmpty && stopped.isEmpty)
               Text('Nothing running here.', style: TextStyle(color: k.muted)),

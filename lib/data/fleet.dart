@@ -12,6 +12,7 @@ import '../chat/transcript.dart';
 import '../models.dart';
 import 'agent_jobs.dart';
 import 'git_status.dart';
+import 'home_order.dart' show holdMissing;
 import '../ssh/ssh_exec.dart';
 import 'chat_cache.dart';
 import 'chat_sync.dart';
@@ -148,6 +149,16 @@ class HostFeed extends ChangeNotifier {
   /// when their counts change, when the host reports an event, or [seatsEvery].
   final _focus = <String, int>{};
   final _seatsAt = <String, ({DateTime at, String sig})>{};
+
+  /// Polls in a row each rig / seat has been missing from the daemon's reply (see [holdMissing]).
+  final _rigMisses = <String, int>{};
+  final _seatMisses = <String, Map<String, int>>{};
+
+  /// [r] with the seats [previous] had that this reply lacks for the first time.
+  RigWithSeats _holdSeats(RigWithSeats r, List<Seat> previous) {
+    final seats = holdMissing(previous, r.seats, (s) => s.nodeId ?? s.logicalId, _seatMisses.putIfAbsent(r.rig.id, () => {}));
+    return seats.length == r.seats.length ? r : RigWithSeats(r.rig, seats);
+  }
 
   /// Each rig's seat levels (Seat.level), by rig id: fetched once per rig, as a rig's hierarchy rarely changes.
   final _levels = <String, Map<String, int>>{};
@@ -396,7 +407,14 @@ class HostFeed extends ChangeNotifier {
       ]);
       if (!current()) return;
       final previous = {for (final r in rigs) r.rig.id: r.seats};
-      rigs = results[0] as List<RigWithSeats>;
+      rigs = holdMissing(rigs, results[0] as List<RigWithSeats>, (r) => r.rig.id, _rigMisses);
+      rigs = [
+        for (final r in rigs)
+          if (previous[r.rig.id] == null || identical(previous[r.rig.id], r.seats))
+            r
+          else
+            _holdSeats(r, previous[r.rig.id]!)
+      ];
       for (final r in rigs) {
         if (identical(previous[r.rig.id], r.seats)) continue; // reused, not fetched: keeps its age
         _seatsAt[r.rig.id] = (at: DateTime.now(), sig: _sig(r.rig));

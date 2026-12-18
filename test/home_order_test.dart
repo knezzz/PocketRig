@@ -1,55 +1,48 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/home_order.dart';
+import 'package:pocket_rig/data/projects.dart';
+import 'package:pocket_rig/models.dart';
 
 void main() {
-  late DateTime now;
-  late StableTiers order;
-  setUp(() {
-    now = DateTime(2026, 11, 23, 12);
-    order = StableTiers(clock: () => now);
+  test('pins first (in pin order), then the main agent, then A to Z; a status never moves a row', () {
+    final names = ['zed', 'Beta', 'alpha', 'main', 'pin-b', 'pin-a'];
+    List<String> order({String? main}) => stableOrder<String>(names,
+        name: (n) => n,
+        main: (n) => n == main,
+        pinned: (n) => switch (n) { 'pin-a' => 0, 'pin-b' => 1, _ => null });
+    expect(order(), ['pin-a', 'pin-b', 'alpha', 'Beta', 'main', 'zed']);
+    expect(order(main: 'main'), ['pin-a', 'pin-b', 'main', 'alpha', 'Beta', 'zed']);
+    // The same items in any arrival order give the same list: the daemon's reply order does not matter.
+    expect(stableOrder<String>(names.reversed, name: (n) => n), stableOrder<String>(names, name: (n) => n));
   });
 
-  List<String> sort(Map<String, int> tiers, {Map<String, DateTime> asked = const {}}) => order.sorted(tiers.keys,
-      key: (k) => k, raw: (k) => tiers[k]!, name: (k) => k, asked: (k) => asked[k]);
-
-  test('tier, then name A to Z; needs you by the oldest ask first', () {
-    final t0 = now;
-    final got = sort({'zeta': 1, 'beta': 3, 'alpha': 1, 'late': 0, 'early': 0, 'shell': 2},
-        asked: {'late': t0.add(const Duration(minutes: 3)), 'early': t0});
-    expect(got, ['early', 'late', 'alpha', 'zeta', 'shell', 'beta']);
+  test('loose agents keep one order whether or not they are waiting', () {
+    LooseAgent a(String name, {bool waiting = false}) => LooseAgent(id: name, tmuxSession: name, waiting: waiting);
+    final before = [a('b'), a('a'), a('c')];
+    final after = [a('b'), a('a'), a('c', waiting: true)];
+    List<String> names(List<LooseAgent> l) => [for (final x in stableOrder<LooseAgent>(l, name: (x) => x.name)) x.name];
+    expect(names(before), ['a', 'b', 'c']);
+    expect(names(after), ['a', 'b', 'c']);
   });
 
-  test('a flicker shorter than 5 minutes changes nothing; the change shows after it has held 5 minutes', () {
-    expect(sort({'a': 1, 'b': 1}), ['a', 'b']);
-    // b goes idle, then back to working inside 5 minutes: nothing moved.
-    now = now.add(const Duration(minutes: 1));
-    expect(sort({'a': 1, 'b': 3}), ['a', 'b']);
-    now = now.add(const Duration(minutes: 3));
-    expect(sort({'a': 1, 'b': 1}), ['a', 'b']);
-    // a goes idle and stays idle: after 4m59s it still holds its place, at 5m it drops under b.
-    now = now.add(const Duration(minutes: 1));
-    expect(sort({'a': 3, 'b': 1}), ['a', 'b']);
-    now = now.add(const Duration(minutes: 4, seconds: 59));
-    expect(sort({'a': 3, 'b': 1}), ['a', 'b'], reason: '4m59s: not yet');
-    now = now.add(const Duration(seconds: 1));
-    expect(sort({'a': 3, 'b': 1}), ['b', 'a'], reason: 'held 5 minutes');
+  test('a project list is by pins then name; needing you changes nothing', () {
+    final one = groupIntoProjects([], ['/w/zeta', '/w/alpha'], const [], const [], const []);
+    expect([for (final p in one) p.path], ['/w/zeta', '/w/alpha']);
   });
 
-  test('promotion to needs you shows at once, and an answered ask keeps its place until the demotion has held', () {
-    sort({'a': 1, 'b': 1, 'c': 1});
-    now = now.add(const Duration(seconds: 30));
-    expect(sort({'a': 1, 'b': 1, 'c': 0}, asked: {'c': now}), ['c', 'a', 'b'], reason: 'at once');
-    // answered: c is working again, but keeps the top until it has held 5 minutes.
-    now = now.add(const Duration(minutes: 1));
-    expect(sort({'a': 1, 'b': 1, 'c': 1}), ['c', 'a', 'b']);
-    now = now.add(const Duration(minutes: 4));
-    expect(sort({'a': 1, 'b': 1, 'c': 1}), ['c', 'a', 'b'], reason: '4 minutes after the answer');
-    now = now.add(const Duration(minutes: 1));
-    expect(sort({'a': 1, 'b': 1, 'c': 1}), ['a', 'b', 'c'], reason: 'settled by name');
-  });
-
-  test('a first sight is not held against anything', () {
-    expect(sort({'new': 1}), ['new']);
-    expect(order.tier('x', 3), 3);
+  test('an item missing from one reply is kept; missing twice in a row drops it; coming back resets', () {
+    final misses = <String, int>{};
+    List<String> poll(List<String> prev, List<String> next) => holdMissing(prev, next, (s) => s, misses);
+    var shown = ['a', 'b', 'c'];
+    shown = poll(shown, ['a', 'c']);
+    expect(shown, ['a', 'c', 'b'], reason: 'b missing once: still listed');
+    shown = poll(shown, ['a', 'b', 'c']);
+    expect(shown, ['a', 'b', 'c']);
+    shown = poll(shown, ['a', 'c']);
+    expect(shown.toSet(), {'a', 'b', 'c'}, reason: 'the count started again');
+    shown = poll(shown, ['a', 'c']);
+    expect(shown, ['a', 'c'], reason: 'missing on two polls in a row');
+    shown = poll(shown, ['a', 'c']);
+    expect(shown, ['a', 'c']);
   });
 }

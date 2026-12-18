@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../api/openrig_client.dart';
 import '../models.dart';
+import 'home_order.dart' show stableOrder;
 import 'agent_jobs.dart';
 import 'needs_you.dart' show PermissionAsk;
 import '../ssh/ssh_exec.dart';
@@ -58,11 +59,7 @@ List<LooseAgent> mergeLooseAgents(
   for (final a in byId.values) {
     a.label = labels[a.id];
   }
-  return byId.values.toList()
-    ..sort((a, b) {
-      final w = (b.waiting ? 1 : 0) - (a.waiting ? 1 : 0);
-      return w != 0 ? w : a.name.compareTo(b.name);
-    });
+  return stableOrder(byId.values, name: (a) => a.name);
 }
 
 /// This round's agents plus the [previous] ones it did not return whose source failed: a tmux agent's is the daemon's list

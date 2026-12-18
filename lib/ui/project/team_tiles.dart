@@ -13,7 +13,7 @@ import '../desktop_menu.dart' show anchorNextMenu;
 import '../desktop_shell.dart' show detailNavigator;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
-import '../rigs_home.dart' show homeNow, seatTier;
+import '../main_agent.dart' show isMainSeat;
 import '../status_shape.dart';
 import '../theme.dart';
 import '../questions_tab.dart' show seatStatusOf;
@@ -30,22 +30,17 @@ class TeamTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int tier(RigWithSeats r) {
-      final t = SeatTally(host, [r], const []);
-      return t.needs > 0 ? 0 : (t.working > 0 ? 1 : 2);
-    }
-
-    final ordered = [for (final (i, r) in rigs.indexed) (tier(r), i, r)]
-      ..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+    // By name: a team's status shows on its tile, never in its place.
+    final ordered = stableOrder<RigWithSeats>(rigs, name: (r) => host.rigLabel(r.rig.name));
     final tiles = [
-      for (final e in ordered)
+      for (final r in ordered)
         _Tile(
-            key: ValueKey('team-tile:${e.$3.rig.id}'),
+            key: ValueKey('team-tile:${r.rig.id}'),
             host: host,
-            rig: e.$3,
-            busy: busy.contains(e.$3.rig.id),
-            onOpen: () => onOpen(e.$3),
-            onMenu: () => onMenu(e.$3)),
+            rig: r,
+            busy: busy.contains(r.rig.id),
+            onOpen: () => onOpen(r),
+            onMenu: () => onMenu(r)),
     ];
     return LayoutBuilder(builder: (context, box) {
       final two = box.maxWidth >= 812;
@@ -85,12 +80,8 @@ class _Tile extends StatelessWidget {
     final mark = needs ? Status.needsYou : (t.working > 0 ? Status.working : null);
     final ground = needs ? k.waitFill : k.surface;
     // The same seats as the sidebar lists, in its order.
-    final now = homeNow();
-    final seats = homeOrder.sorted<Seat>(rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped),
-        key: (s) => '${Fleet.rigKey(host, rig)}/${s.logicalId}',
-        raw: seatTier,
-        name: (s) => s.logicalId,
-        asked: (s) => s.waitingSince ?? now);
+    final seats = stableOrder<Seat>(rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped),
+        name: (s) => s.logicalId, main: (s) => isMainSeat(context, host, rig.rig.name, s));
     final nameRow = isDesktop ? 32.0 : 40.0;
     // The menu with no pointer behind it (a key, a screen reader): under the name row, or under the chip that has the focus.
     void menuHere() {

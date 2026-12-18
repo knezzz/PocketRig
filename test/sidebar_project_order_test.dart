@@ -17,9 +17,9 @@ void main() {
     }
     double y(String t) => tester.getTopLeft(find.text(t).first).dy;
     // 'bars': duo and the six-seat rig need you, solo and the 20-char rig work, all-idle has nothing.
-    expect(y('bars'), lessThan(y('duo')));
-    expect(y('duo'), lessThan(y('solo')), reason: 'needs you before working');
-    expect(y('solo'), lessThan(y('all-idle')), reason: 'working before idle');
+    expect(y('bars'), lessThan(y('all-idle')));
+    expect(y('all-idle'), lessThan(y('duo')), reason: 'by name, not by what each is doing');
+    expect(y('duo'), lessThan(y('solo')));
     // app: its rigs, then scratch (an agent outside a rig) directly under the project, before the next project.
     expect(y('app'), lessThan(y('conveyor')));
     expect(y('adversarial-review'), lessThan(y('scratch')));

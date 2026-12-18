@@ -783,7 +783,6 @@ void pinAgoClock() => debugAgoClock = _now;
 Future<HostStore> installFakes() async {
   queueOverrides.clear();
   queueAdded.clear();
-  homeOrder.reset();
   homeIdleOpen.clear();
   AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;

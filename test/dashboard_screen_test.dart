@@ -25,13 +25,13 @@ void main() {
 
   List<String> names(WidgetTester tester) => [for (final r in tester.widgetList<AgentRow>(find.byType(AgentRow))) r.name];
 
-  testWidgets('every active agent on every host, needs you first; where each runs; the limits per host', (tester) async {
+  testWidgets('every active agent on every host, in one fixed order (by name, never by status); where each runs; the limits per host', (tester) async {
     await open(tester, 1280);
-    expect(names(tester), ['lead', 'review', 'impl', 'attacker', 'impl'], reason: 'the two that need you, then the working ones; idle ones are not active');
+    expect(names(tester), ['attacker', 'impl', 'impl', 'lead', 'review'], reason: 'by name, whatever each is doing; idle ones are not active');
     // Need you: the sidebar badge's number (the two agents and the daemon's action item), not a recount of the rows.
     expect(find.text('5 active on 2 computers · 3 need you'), findsOneWidget);
     expect(hostActiveCounts(homelab).needs, 3);
-    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).place, (project: 'app', team: 'conveyor', computer: 'homelab'));
+    expect(tester.widget<AgentRow>(find.byType(AgentRow).first).place, (project: 'app', team: 'adversarial-review', computer: 'homelab'));
     expect(find.text(' › conveyor · homelab'), findsWidgets);
     expect(find.text('Claude 5h'), findsOneWidget, reason: 'from /api/provider/status');
     expect(find.text('71%'), findsOneWidget);
@@ -50,7 +50,7 @@ void main() {
         {...nodes['r-adv']!.first, 'rigId': 'r-conveyor', 'rigName': 'conveyor', 'logicalId': n, 'nodeId': 'n-conveyor-$n', 'canonicalSessionName': '$n@conveyor'},
     ]);
     expect(find.text('9 active · 3 need you'), findsOneWidget);
-    expect(names(tester), ['lead', 'review', 'impl', 'w1', 'w2', 'w3', '+ 3 more · Teams']);
+    expect(names(tester), ['attacker', 'impl', 'impl', 'lead', 'review', 'w1', '+ 3 more · Teams']);
     expect(tester.widget<AgentRow>(find.byType(AgentRow).first).place?.computer, 'homelab');
     await tester.tap(find.text('+ 3 more · Teams'));
     expect(home, 1);

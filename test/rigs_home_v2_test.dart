@@ -9,7 +9,7 @@ import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/common.dart' show ToastProblem, debugAgoClock, toastProblems;
+import 'package:pocket_rig/ui/common.dart' show ToastProblem, toastProblems;
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
@@ -27,29 +27,17 @@ void main() {
   Seat seat(String activity, {DateTime? at, String status = 'running'}) => Seat(
       rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', activity: activity, lastActivityAt: at, sessionStatus: status);
 
-  test('the home measures recency against the pinned clock, so a slow run cannot tip a 9-minute-old agent over the 10-minute line', () {
-    final pinned = DateTime(2026, 11, 23, 12);
-    debugAgoClock = pinned;
-    addTearDown(() => debugAgoClock = null);
-    expect(homeNow(), pinned);
-    final s = seat('idle-at-prompt', at: pinned.subtract(const Duration(minutes: 9)));
-    expect(seatVisible(s, homeNow()), isTrue);
-    // The wall clock moving on does not change what the home thinks of it.
-    expect(seatVisible(s, homeNow()), isTrue);
-  });
-
   test('a seat\'s tier: needs you, working, shell, idle; stopped counts as idle', () {
     expect(seatTier(Seat(rigId: 'r', logicalId: 'a', needsInput: true)), 0);
     expect(seatTier(seat('working')), 1);
     expect(seatTier(seat('idle-at-prompt')), 3);
   });
 
-  test('an idle agent is shown only when its last real activity is within 10 minutes; stopped ones are folded', () {
-    expect(seatVisible(seat('idle-at-prompt', at: now.subtract(const Duration(minutes: 9, seconds: 59))), now), isTrue);
-    expect(seatVisible(seat('idle-at-prompt', at: now.subtract(const Duration(minutes: 10, seconds: 1))), now), isFalse);
-    expect(seatVisible(seat('idle-at-prompt'), now), isFalse, reason: 'no activity known: not recent');
-    expect(seatVisible(seat('working', at: now.subtract(const Duration(hours: 3))), now), isTrue, reason: 'working is always shown');
-    expect(seatVisible(Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', intentionallyStopped: true, lastActivityAt: now), now),
+  test('an idle agent keeps its row whatever its last activity (no clock folds it); only a stopped one folds', () {
+    expect(seatVisible(seat('idle-at-prompt', at: now.subtract(const Duration(hours: 5)))), isTrue);
+    expect(seatVisible(seat('idle-at-prompt')), isTrue);
+    expect(seatVisible(seat('working', at: now.subtract(const Duration(hours: 3)))), isTrue);
+    expect(seatVisible(Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', intentionallyStopped: true, lastActivityAt: now)),
         isFalse, reason: 'a stopped agent of a running rig folds');
   });
 
@@ -232,7 +220,7 @@ void main() {
       ..waitingSubagents = 1;
     expect(waiting.state, SeatState.shell);
     expect(seatTier(waiting), 2);
-    expect(seatVisible(waiting, now), isTrue, reason: 'shown, not folded');
+    expect(seatVisible(waiting), isTrue, reason: 'shown, not folded');
     expect(labelFor(SeatState.shell), 'Working');
   });
 
@@ -290,8 +278,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('idle agents outside a rig fold into one "+N idle agents" line at the project: it opens in place (dimmed rows) and '
-      'never counts the agents that need you or work', (tester) async {
+  testWidgets('agents outside a rig all keep a row, idle and old ones too, in name order: no clock folds one away', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     showLoose = true;
@@ -300,19 +287,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final card = find.byKey(const ValueKey('rigs-cards'));
-    // scratch needs you: always a row. codex-fix is idle and old: folded.
     expect(find.descendant(of: card, matching: find.text('scratch')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('codex-fix')), findsNothing);
-    final line = find.descendant(of: card, matching: find.text('+1 idle agent')).hitTestable(); // another project's, below, is built too
-    expect(line, findsOneWidget);
-    await tester.tap(line);
-    await tester.pump();
-    expect(find.descendant(of: card, matching: find.text('codex-fix')), findsOneWidget, reason: 'opened in place');
-    expect(find.descendant(of: card, matching: find.text('1 idle agent')), findsOneWidget, reason: 'the count stays when open');
-    expect(find.descendant(of: card, matching: find.text('fewer ▴')), findsWidgets);
-    await tester.tap(find.descendant(of: card, matching: find.text('1 idle agent')));
-    await tester.pump();
-    expect(find.descendant(of: card, matching: find.text('codex-fix')), findsNothing, reason: 'closed again');
+    final idle = find.descendant(of: card, matching: find.text('codex-fix'));
+    expect(idle, findsOneWidget, reason: 'idle and old, still listed');
+    expect(find.descendant(of: card, matching: find.text('+1 idle agent')), findsNothing);
+    // By name: codex-fix before scratch, though scratch needs you.
+    expect(tester.getTopLeft(idle).dy, lessThan(tester.getTopLeft(find.descendant(of: card, matching: find.text('scratch'))).dy));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

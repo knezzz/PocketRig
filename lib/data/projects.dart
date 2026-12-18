@@ -73,12 +73,13 @@ List<Project> groupIntoProjects(List<RigWithSeats> rigs, List<String> pinned,
   final list = byPath.values.toList()
     ..sort((a, b) {
       // Known projects (pinned, or with a rig) first, then the other folders where something runs, the home folder last;
-      // within each, needs-you first, then by name.
+      // within each by name (what needs you shows on the row, never in the order).
       final byTier = projectGroup(a).compareTo(projectGroup(b));
       if (byTier != 0) return byTier;
-      final byAttention = b.attention.compareTo(a.attention);
-      if (byAttention != 0) return byAttention;
-      return a.name.compareTo(b.name);
+      // The person's pins first, in the order they pinned them.
+      final pa = pinned.indexOf(a.path), pb = pinned.indexOf(b.path);
+      if ((pa >= 0) != (pb >= 0)) return pa >= 0 ? -1 : 1;
+      return pa != pb ? pa.compareTo(pb) : a.name.compareTo(b.name);
     });
   if (noFolder.rigs.isNotEmpty || noFolder.loose.isNotEmpty) list.add(noFolder);
   return list;

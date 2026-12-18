@@ -973,22 +973,15 @@ class _ProjectGroup extends StatelessWidget {
     final k = Tokens.of(context);
     final p = project;
     final t = SeatTally(host, p.rigs, p.loose, project: p);
-    // The Rigs home's order: needs you, working, shells, idle, then by name; a change of tier held 5 minutes (StableTiers),
-    // never by activity time, so rows don't jump under the pointer.
-    final now = homeNow();
+    // The one order (stableOrder): pins, the main agent, then by name; a status shows on the row, never in its place.
     // What runs where: the main checkout's things sit directly under the project, each worktree with something running gets a
     // row of its own (groupByWorktree: names from the path, no git call). A rig is in one place, with all its seats; each
     // group's rows keep the order above.
     final groups = <_WtGroup>[];
     for (final g in groupByWorktree(p)) {
-      String suffix(RigWithSeats r) => g.name == null ? '' : '@${g.name}';
-      final rigs = homeOrder.sorted<RigWithSeats>([for (final r in g.rigs) if (r.rig.status != 'stopped') r],
-          key: (r) => Fleet.rigKey(host, r) + suffix(r),
-          raw: rigTier,
-          name: (r) => host.rigLabel(r.rig.name),
-          asked: (r) => [for (final s in r.seats) if (s.state == SeatState.needsYou && s.waitingSince != null) s.waitingSince!].firstOrNull ?? now);
-      final loose = homeOrder.sorted<LooseAgent>([...g.loose],
-          key: (a) => 'a:${host.id}|${a.id}', raw: (a) => looseTier(host, a), name: (a) => a.name);
+      final rigs = stableOrder<RigWithSeats>([for (final r in g.rigs) if (r.rig.status != 'stopped') r],
+          name: (r) => host.rigLabel(r.rig.name));
+      final loose = stableOrder<LooseAgent>([...g.loose], name: (a) => a.name);
       if (rigs.isNotEmpty || loose.isNotEmpty || g.shells.isNotEmpty) groups.add(_WtGroup(g.name, rigs, loose, g.shells));
     }
     // The main checkout first, then the worktrees by name: the order does not depend on the feed's.
@@ -1192,16 +1185,16 @@ class _RigGroup extends StatelessWidget {
     final r = rig;
     final key = Fleet.rigKey(host, r) + keySuffix;
     final seats = r.seats.where((s) => s.isAgent || s.state != SeatState.stopped).toList();
-    // The same order as the Rigs home's card: tier, then the oldest ask first, then name.
-    final now = homeNow();
+    // The same order as the Rigs home's card: the main agent, then by name.
     final feed = fleet.feedFor(host);
     // An agent with an ask open to you is listed even where the active-only view hides idle agents: a request is never hidden.
     final listed = fleet.rigSeatsShown(key, seats);
-    final shown = homeOrder.sorted<Seat>(
+    final shown = stableOrder<Seat>(
         fleet.rigView(key, seats) == RigView.collapsed
             ? listed
             : [...listed, for (final s in seats) if (!listed.contains(s) && openAsksOf(feed, s).isNotEmpty) s],
-        key: (s) => '$key/${s.logicalId}', raw: seatTier, name: (s) => s.logicalId, asked: (s) => s.waitingSince ?? now);
+        name: (s) => s.logicalId,
+        main: (s) => isMainSeat(context, host, r.rig.name, s));
     final view = fleet.rigView(key, seats);
     final name = host.rigLabel(r.rig.name);
     final t = SeatTally(host, [r], const []);

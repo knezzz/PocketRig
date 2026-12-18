@@ -28,13 +28,13 @@ void main() {
     expect(scanned.map((a) => a.name), ['scratch', 'codex-fix'], reason: 'the plain zsh pane is not an agent');
     final all = mergeLooseAgents(scanned, parseHookFile(looseHookFile), {'lead@conveyor'});
     // Waiting first; the rig seat's own hook is dropped.
-    expect(all.map((a) => a.name), ['scratch', 'claude', 'codex-fix']);
-    final s = all.first;
+    expect(all.map((a) => a.name), ['claude', 'codex-fix', 'scratch']);
+    final s = all.firstWhere((a) => a.name == 'scratch');
     expect(s.discoveryId, 'd-scratch', reason: 'scan facts kept: it can be adopted');
     expect(s.claudeSessionId, 'sess-scratch');
     expect(s.isPermission, isTrue);
     expect(s.meta, 'tmux scratch · needs you');
-    final tab = all[1];
+    final tab = all[0];
     expect(tab.inTmux, isFalse);
     expect(tab.canAdopt, isFalse);
     expect(tab.meta, 'Terminal tab, no tmux · chat only');

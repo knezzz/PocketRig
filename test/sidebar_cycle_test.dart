@@ -59,7 +59,7 @@ void main() {
     Finder tip(String t) => find.descendant(of: sidebar, matching: find.byTooltip(t));
     double turns(String t) => tester.widget<AnimatedRotation>(find.descendant(of: tip(t), matching: find.byType(AnimatedRotation))).turns;
     Future<void> tap(String t) async {
-      await tester.drag(sidebar, const Offset(0, -300));
+      await tester.ensureVisible(tip(t));
       await tester.pump();
       await tester.tap(tip(t));
       await tester.pump(const Duration(milliseconds: 300));
@@ -92,7 +92,7 @@ void main() {
     final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
     Finder tip(String t) => find.descendant(of: sidebar, matching: find.byTooltip(t));
     Future<void> tap(String t) async {
-      await tester.drag(sidebar, const Offset(0, -300));
+      await tester.ensureVisible(tip(t));
       await tester.pump();
       await tester.tap(tip(t));
       await tester.pump(const Duration(milliseconds: 300));

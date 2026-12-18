@@ -398,6 +398,10 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
     _board('1d_new_worktrees', '1d · New, worktrees', () {
+      // The sheet opens at the first project (the person's pins come first): the one with worktrees.
+      final pins = [...homelab.pinnedFolders];
+      homelab.pinnedFolders = [app];
+      addTearDown(() => homelab.pinnedFolders = pins);
       SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
       addTearDown(() => SshExec.debugConnect = null);
       return const RigsHome();
@@ -415,6 +419,10 @@ void main() {
     // New worktree…: the branch name field with the keyboard up (the sheet scrolls so the field and Start stay in view), a name with
     // a space refused in place.
     _board('1d_new_branch', '1d · New, a new worktree', () {
+      // The sheet opens at the first project (the person's pins come first): the one with worktrees.
+      final pins = [...homelab.pinnedFolders];
+      homelab.pinnedFolders = [app];
+      addTearDown(() => homelab.pinnedFolders = pins);
       SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
       addTearDown(() => SshExec.debugConnect = null);
       return const RigsHome();
@@ -425,6 +433,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
       // Each theme's own menu, one after the other (opening one closes when the item is chosen).
+      debugPrint('WT ${find.byTooltip('Worktree').evaluate().length} NEW ${find.byTooltip('New…').evaluate().length}');
       for (var i = 0; i < 2; i++) {
         await t.tap(find.byTooltip('Worktree').at(i));
         await t.pump(const Duration(seconds: 1));

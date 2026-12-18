@@ -21,10 +21,10 @@ void main() {
       rig('c', 0, [seat('c', 'lead', null)]),
     ], ['~/dotfiles', '/w/app']);
 
-    expect(projects.map((p) => p.path), ['/w/hako', '/w/app', '~/dotfiles', '(no folder)']);
+    expect(projects.map((p) => p.path), ['~/dotfiles', '/w/app', '/w/hako', '(no folder)']);
     expect(projects[1].rigs.single.rig.id, 'a');
     expect(projects[1].pinned, isTrue);
-    expect(projects[2].rigs, isEmpty);
+    expect(projects[0].rigs, isEmpty);
   });
 
   test('worktrees join their main checkout and say which one they are', () {

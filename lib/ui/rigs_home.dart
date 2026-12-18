@@ -497,7 +497,7 @@ class _RigsHomeState extends State<RigsHome> {
                 needsYou: !s.held && seatStatusOf(s, feed) == Status.needsYou,
                 taskColor: s.launchFailed ? k.removed : null,
                 // Only when it runs in another worktree than its rig.
-                extra: seatPlaceChip(s, r.primaryCwd),
+                extra: dotJoin([seatPlaceChip(s, r.primaryCwd), seatAgentLine(s)]),
                 task: s.launchFailed ? seatTask(s) : _said(host, s) ?? seatTask(s),
                 age: s.lastActivityAt == null || s.launchFailed ? null : ago(s.lastActivityAt),
                 context: s.launchFailed ? null : s.contextUsedPercent,

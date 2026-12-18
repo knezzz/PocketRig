@@ -536,8 +536,13 @@ class GraphSeatCard extends StatelessWidget {
                 child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
             ]),
-            line(Text([word, if (since != null && ago(since).isNotEmpty) ago(since)].join(' · '),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: Status.of(state).textColor(k)))),
+            // The state, then which agent runs it: the end of the line gives way first.
+            line(Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: [word, if (since != null && ago(since).isNotEmpty) ago(since)].join(' · '), style: TextStyle(color: Status.of(state).textColor(k))),
+                  if (seat != null && seatAgentLine(seat) != null) TextSpan(text: '  ${seatAgentLine(seat)}'),
+                ]),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
             if (task == null)
               line(Text('no work', style: mono))
             else ...[

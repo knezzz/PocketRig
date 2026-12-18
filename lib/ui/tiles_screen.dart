@@ -214,7 +214,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     return AgentHeader(
       seat: s,
       title: s.logicalId,
-      subtitle: Text(cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}',
+      subtitle: Text([cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}', seatAgentLine(s)].whereType<String>().join('  ·  '),
           style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis),
       menuTooltip: 'Actions for ${s.logicalId}',
       onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(),

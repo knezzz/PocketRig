@@ -291,13 +291,11 @@ class SeatNode extends StatelessWidget {
           : agoPhrase(seat.lastActivityAt!);
 }
 
-/// What follows a seat's name: its worktree, else its runtime when it isn't
-/// Claude Code ("codex"), else nothing.
+/// What follows a seat's name: its worktree (when it is in one), then which agent runs it ('Claude · Opus 5.5'); the end of the
+/// line gives way first, the name never does.
 String? seatExtra(Seat? seat) {
   if (seat == null) return null;
-  if (worktreeName(seat.cwd) case final w?) return w;
-  if (seat.runtime == null || seat.isClaude) return null;
-  return seat.runtime;
+  return dotJoin([worktreeName(seat.cwd), seatAgentLine(seat)]);
 }
 
 /// The whole seat item in its state's color: [base] with the state's [Status.color] washed over it, light enough

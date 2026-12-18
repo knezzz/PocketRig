@@ -856,6 +856,22 @@ bool isUnder(String path, String root) => path == root || path.startsWith(root.e
 /// The worktree's folder [cwd] is in (`<project>/.claude/worktrees/<name>`), or null when it isn't in one.
 String? worktreeRoot(String? cwd) => cwd == null ? null : RegExp('^(.+?/$worktreeDirs/[^/]+)').firstMatch(cwd)?.group(1);
 
+/// Which agent runs a seat, as one muted line: 'Claude · Opus 5.5', 'Codex · gpt-5', 'Claude · default' (no model set). Null for a
+/// seat with no runtime (a shell, a plain terminal).
+String? seatAgentLine(Seat s) {
+  final r = s.runtime;
+  if (r == null) return null;
+  final name = switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
+  final m = s.model;
+  return '$name · ${m == null || m.isEmpty ? 'default' : (s.isClaude ? modelLabel(m) : m)}';
+}
+
+/// The non-null [parts] joined with ' · ', or null when there are none.
+String? dotJoin(Iterable<String?> parts) {
+  final j = parts.whereType<String>().join(' · ');
+  return j.isEmpty ? null : j;
+}
+
 /// The small chip for a seat that runs somewhere other than its rig ('in main', 'in api-retry'), or null: same place, or no known
 /// folder (an unknown one never counts as elsewhere). The rig stays where most of its seats run, with every seat.
 String? seatPlaceChip(Seat s, String? rigCwd) =>

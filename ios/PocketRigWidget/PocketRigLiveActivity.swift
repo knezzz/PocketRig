@@ -100,9 +100,9 @@ struct LockScreenView: View {
                     let stale = Date().timeIntervalSince1970 - u.asOf > 15 * 60
                     HStack(spacing: 4) {
                         Text(u.provider)
-                        percent(u.h5, ahead: u.h5Ahead)
+                        percent(u.h5)
                         Text("·")
-                        percent(u.wk, ahead: u.wkAhead)
+                        percent(u.wk)
                     }
                     .opacity(stale ? 0.7 : 1)
                 }
@@ -112,11 +112,9 @@ struct LockScreenView: View {
         }
     }
 
-    /// Coloured on the pace gradient (green → amber → red); plain when pace is unknown. On black the dark stops.
-    private func percent(_ v: Double?, ahead: Int?) -> Text {
+    /// Gray under 60, amber from 60, red from 80. On black the dark colours.
+    private func percent(_ v: Double?) -> Text {
         guard let v else { return Text("–") }
-        let t = Text("\(Int(v.rounded()))%")
-        guard let ahead else { return t }
-        return t.foregroundColor(island ? Palette.paceOnBlack(Double(ahead)) : Palette.pace(Double(ahead)))
+        return Text("\(Int(v.rounded()))%").foregroundColor(island ? Palette.usedOnBlack(v) : Palette.used(v))
     }
 }

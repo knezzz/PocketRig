@@ -69,16 +69,15 @@ private class Palette(private val dark: Boolean) {
     val ink = if (dark) 0xFFEDEDED else 0xFF1A1A1A
     val muted = if (dark) 0xFFA6A6A6 else 0xFF616161
 
-    /** The percent text: the pace gradient (the app's added / muted / removed stops), plain ink when stale. */
-    fun pace(r: Reading, now: Long): Long =
-        if (r.stale(now)) ink else if (dark) PaceColour.argb(r.aheadPoints(now), 0xFFA1C181, 0xFFA6A6A6, 0xFFD07277)
-        else PaceColour.argb(r.aheadPoints(now), 0xFF34804A, 0xFF616161, 0xFFC2475A)
+    val amber = if (dark) 0xFFFFC266 else 0xFFA86200
 
-    fun fill(r: Reading?, now: Long): Long = when {
-        r == null || r.stale(now) -> faint
-        r.ahead(now) > SLACK -> red
-        else -> green
-    }
+    /** Gray under 60, amber from 60, red from 80 (the app's usedColor). */
+    private fun used(r: Reading): Long = longArrayOf(muted, amber, red)[UsedColour.level(r.usedPercent)]
+
+    /** The percent text: [used], plain ink when stale. */
+    fun pace(r: Reading, now: Long): Long = if (r.stale(now)) ink else used(r)
+
+    fun fill(r: Reading?, now: Long): Long = if (r == null || r.stale(now)) faint else used(r)
 }
 
 private fun Long.provider() = ColorProvider(Color(this))
@@ -94,8 +93,8 @@ private fun aheadPoints(r: Reading, now: Long) = Math.round(r.ahead(now) * 100)
 private fun head(ring: Ring, now: Long, p: Palette): Pair<String, Long> {
     val w = ring.windows.filter { !it.stale(now) }.maxByOrNull { it.ahead(now) }
         ?: return (ring.windows.firstOrNull()?.resetLong(now) ?: "no data") to p.faint
-    return if (w.ahead(now) > SLACK) "${label(w.window)} ${aheadPoints(w, now)}% ahead · ${w.resetShort(now)}" to p.red
-    else "on pace" to p.green
+    return if (w.ahead(now) > SLACK) "${label(w.window)} ${aheadPoints(w, now)}% ahead · ${w.resetShort(now)}" to p.fill(w, now)
+    else "on pace" to p.fill(w, now)
 }
 
 @Composable

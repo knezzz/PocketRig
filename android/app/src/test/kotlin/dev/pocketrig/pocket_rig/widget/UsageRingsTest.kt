@@ -49,19 +49,7 @@ class UsageRingsTest {
     }
 
     @Test
-    fun paceColourMatchesTheSharedCases() {
-        // Run from android/app by Gradle; the cases live with the Dart test.
-        val cases = org.json.JSONObject(java.io.File("../../test/fixtures/pace_colour.json").readText()).getJSONArray("cases")
-        for (i in 0 until cases.length()) {
-            val c = cases.getJSONObject(i)
-            val s = PaceColour.segment(c.getInt("ahead"))
-            assertEquals("ahead ${c.getInt("ahead")}", c.getInt("from"), s.from)
-            assertEquals("ahead ${c.getInt("ahead")}", c.getInt("to"), s.to)
-            assertEquals("ahead ${c.getInt("ahead")}", c.getDouble("t"), s.t, 1e-9)
-        }
-        val g = 0xFF34804AL; val a = 0xFF616161L; val r = 0xFFC2475AL
-        assertEquals(g, PaceColour.argb(-20, g, a, r))
-        assertEquals(a, PaceColour.argb(0, g, a, r))
-        assertEquals(r, PaceColour.argb(20, g, a, r))
+    fun usedColourLevels() {
+        for ((pct, want) in listOf(0 to 0, 59 to 0, 60 to 1, 79 to 1, 80 to 2, 100 to 2)) assertEquals("$pct%", want, UsedColour.level(pct))
     }
 }

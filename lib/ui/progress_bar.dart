@@ -35,7 +35,7 @@ class ProgressBar extends StatelessWidget {
   }
 }
 
-/// A seat's context window use, grey, red from 80 by [contextColor]. [height] is the bar's thickness; [base] tints the
+/// A seat's context window use, grey, amber from 60, red from 80 by [contextColor]. [height] is the bar's thickness; [base] tints the
 /// track (and is the fill [onAccent], on the orange needs-you fill); [label] reads it out (off where the row says it).
 class ContextBar extends StatelessWidget {
   const ContextBar(this.percent, {super.key, this.height = 8, this.base, this.onAccent = false, this.label = true});

@@ -182,32 +182,8 @@ object UsageRings {
 /** One app host from usage_hosts_v1; the daemon takes no token, so this carries none. */
 data class FetchHost(val id: String, val label: String, val daemonBase: String)
 
-/**
- * Green → gray → red by points ahead of pace: green at -5 or less, gray on pace, red at +5 or more, linear
- * between. Same rule and cases as Dart (test/fixtures/pace_colour.json) and Swift.
- */
-object PaceColour {
-    const val REACH = 5.0
-
-    /** Stops 0 green, 1 gray, 2 red; `t` is how far from `from` to `to`. */
-    data class Segment(val from: Int, val to: Int, val t: Double)
-
-    fun segment(ahead: Int): Segment = when {
-        ahead <= -REACH -> Segment(0, 0, 0.0)
-        ahead >= REACH -> Segment(2, 2, 0.0)
-        ahead < 0 -> Segment(0, 1, (ahead + REACH) / REACH)
-        else -> Segment(1, 2, ahead / REACH)
-    }
-
-    /** 0xAARRGGBB for [ahead] from the three stops. */
-    fun argb(ahead: Int, green: Long, gray: Long, red: Long): Long {
-        val stops = longArrayOf(green, gray, red)
-        val s = segment(ahead)
-        fun channel(shift: Int): Long {
-            val a = ((stops[s.from] shr shift) and 0xFF).toDouble()
-            val b = ((stops[s.to] shr shift) and 0xFF).toDouble()
-            return Math.round(a + (b - a) * s.t) shl shift
-        }
-        return 0xFF000000 or channel(16) or channel(8) or channel(0)
-    }
+/** How much is used as one colour: gray under 60, amber from 60, red from 80. Same rule as the app (usedColor) and Swift. */
+object UsedColour {
+    /** 0 gray, 1 amber, 2 red. */
+    fun level(percent: Int): Int = if (percent >= 80) 2 else if (percent >= 60) 1 else 0
 }

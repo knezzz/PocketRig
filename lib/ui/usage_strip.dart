@@ -9,29 +9,15 @@ import 'theme.dart';
 @visibleForTesting
 DateTime? debugUsageClock;
 
-/// Where [ahead] (percent points over pace) sits on the green → gray → red gradient, as (from, to, t) with stops
-/// 0 green, 1 gray, 2 red: green at -5 or under, gray exactly on pace, red at +5 or over, linear between.
-/// The same rule, and the same cases (test/fixtures/pace_colour.json), as the Live Activity and the home widgets.
-(int, int, double) paceStops(int ahead) {
-  if (ahead <= -5) return (0, 0, 0);
-  if (ahead >= 5) return (2, 2, 0);
-  return ahead < 0 ? (0, 1, (ahead + 5) / 5) : (1, 2, ahead / 5);
-}
+/// How much is used, in [percent], as one colour for every usage number and bar (account windows, context, seat and sidebar rows):
+/// neutral grey (`muted`) under 60, warning amber (`waitDot`) from 60, red (`removed`) from 80. The colour says only how much is used.
+Color usedColor(num percent, Tokens k) => percent >= 80 ? k.removed : (percent >= 60 ? k.waitDot : k.muted);
 
-/// The percent text colour for [ahead] on the theme's green (`added`), gray (`muted`) and red (`removed`).
-Color paceColor(int ahead, Tokens k) {
-  final stops = [k.added, k.muted, k.removed];
-  final (from, to, t) = paceStops(ahead);
-  return Color.lerp(stops[from], stops[to], t)!;
-}
+/// Context used: [usedColor]; the % text is bolder from 60 ([contextWeight]).
+Color contextColor(double percent, Tokens k) => usedColor(percent, k);
 
-/// Context used, in [percent]: neutral grey (`muted`) the whole way, red (`removed`) from 80 (orange is for needs-you only). One rule
-/// for every place context shows (the seat bars, the sidebar rows, the seat details); the % text is bolder from 60 ([contextWeight]).
-Color contextColor(double percent, Tokens k) => percent >= 80 ? k.removed : k.muted;
-
-/// An account window's bar and percent: its pace colour, always red from 80, faint when the reading is old.
-Color usageColor(UsageReading w, DateTime now, Tokens k) =>
-    w.stale(now) ? k.faint : (w.usedPercent >= 80 ? k.removed : paceColor(w.ahead(now), k));
+/// An account window's bar and percent: [usedColor], faint when the reading is old.
+Color usageColor(UsageReading w, DateTime now, Tokens k) => w.stale(now) ? k.faint : usedColor(w.usedPercent, k);
 
 /// One window in words, for a tooltip and a screen reader (which hear neither the colour nor the tick):
 /// '5h 71%, 11% ahead of pace, resets in 1h 48m'. Within 2 points of even use it is on pace.
@@ -48,7 +34,7 @@ FontWeight? contextWeight(double percent) => percent >= 60 ? FontWeight.w700 : n
 const compactsSoon = 'compacts soon';
 
 /// A thin bar for one window of [host]'s usage ([UsageWindow] names: `five_hour`, `weekly`), drawn like the
-/// strip's: green on pace, red when ahead, a tick at the pace. With several providers or sub-hosts it shows
+/// strip's: grey, amber from 60, red from 80, a tick at the pace. With several providers or sub-hosts it shows
 /// the highest; with no reading for the window, nothing.
 class HostUsageBar extends StatelessWidget {
   const HostUsageBar({super.key, required this.host, this.window = weekly, this.topGap = 0, this.asRow = false, this.now});

@@ -10,12 +10,13 @@ import 'package:pocket_rig/ui/usage_strip.dart' show contextColor, contextWeight
 import 'golden/fixtures.dart';
 
 void main() {
-  test('context colour: grey (no amber) to 79, red from 80; the % bolder from 60', () {
+  test('context colour: grey under 60, amber 60-79, red from 80; the % bolder from 60', () {
     for (final k in [Tokens.light, Tokens.dark]) {
       expect(contextColor(0, k), k.muted);
       expect(contextColor(40, k), k.muted);
-      expect(contextColor(60, k), k.muted, reason: 'no amber: orange is for needs-you');
-      expect(contextColor(79, k), k.muted);
+      expect(contextColor(59, k), k.muted);
+      expect(contextColor(60, k), k.waitDot);
+      expect(contextColor(79, k), k.waitDot);
       expect(contextColor(80, k), k.removed);
       expect(contextWeight(59), isNull);
       expect(contextWeight(60), FontWeight.w700, reason: 'the % is bolder from 60');
@@ -36,11 +37,11 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    // conveyor: review 31% (grey), lead 62% (grey, bolder), impl 84% (red).
+    // conveyor: review 31% (grey), lead 62% (amber, bolder), impl 84% (red).
     const k = Tokens.light;
     Color colorOf(String text) => tester.widget<Text>(find.text(text).first).style!.color!;
     expect(colorOf('31%'), k.muted);
-    expect(colorOf('62%'), k.muted);
+    expect(colorOf('62%'), k.waitDot);
     expect(colorOf('84%'), k.removed);
     expect(find.text('0%'), findsNothing, reason: 'only a seat that reports a value shows one');
     // The percent sits over a thin bar in the same colour, and a working agent shows how long since it worked

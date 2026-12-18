@@ -55,15 +55,15 @@ enum Palette {
     static let accentOnBlack = Color(light: 0xD9915B, dark: 0xD9915B) // the island is always black; the light accent is ~4:1 there
     static let working = Color(light: 0x34804A, dark: 0xA1C181) // the app's `added` green: working
     static let workingOnBlack = Color(light: 0xA1C181, dark: 0xA1C181)
-    // Pace gradient stops: the app's theme tokens (added / muted / removed), light and dark.
-    static func pace(_ ahead: Double) -> Color {
-        Color(light: PaceColour.hex(ahead, green: 0x34804A, gray: 0x616161, red: 0xC2475A),
-              dark: PaceColour.hex(ahead, green: 0xA1C181, gray: 0xA6A6A6, red: 0xD07277))
+    // Used colour: gray under 60, amber from 60 (the app's waitDot), red from 80.
+    static let amber = Color(light: 0xA86200, dark: 0xFFC266)
+    static func used(_ percent: Double) -> Color {
+        [muted, amber, red][UsedColour.level(percent)]
     }
-    /// The dark stops whatever the system appearance, for the always-black island.
-    static func paceOnBlack(_ ahead: Double) -> Color {
-        let h = PaceColour.hex(ahead, green: 0xA1C181, gray: 0xA6A6A6, red: 0xD07277)
-        return Color(light: h, dark: h)
+    /// The dark colours whatever the system appearance, for the always-black island.
+    static func usedOnBlack(_ percent: Double) -> Color {
+        let c: UInt32 = [0xA6A6A6, 0xFFC266, 0xF85149][UsedColour.level(percent)]
+        return Color(light: c, dark: c)
     }
     static let red = Color(light: 0xCF222E, dark: 0xF85149)
     static let muted = Color(light: 0x616161, dark: 0xA6A6A6)
@@ -72,7 +72,7 @@ enum Palette {
     static let background = Color(light: 0xFFFFFF, dark: 0x1C1C1E) // tracks and greys were tuned on these
 
     static func fill(_ w: UsageWindow, at now: Date) -> Color {
-        w.isStale(at: now) ? faint : (w.ahead(at: now) > slack ? red : green)
+        w.isStale(at: now) ? faint : used(w.usedPercent)
     }
     static func tick(_ w: UsageWindow, at now: Date) -> Color { w.isStale(at: now) ? faint : ink }
 }
@@ -135,7 +135,7 @@ struct BarRow: View {
             if showNumber {
                 Text(window.map { "\(Int($0.usedPercent.rounded()))%" } ?? "—")
                     .font(.system(size: 12, weight: .bold)).monospacedDigit()
-                    .foregroundColor(window == nil ? Palette.faint : window!.isStale(at: now) ? Palette.ink : Palette.pace(window!.aheadPoints(at: now)))
+                    .foregroundColor(window == nil ? Palette.faint : window!.isStale(at: now) ? Palette.ink : Palette.used(window!.usedPercent))
                     .frame(width: 34, alignment: .trailing)
             }
         }
@@ -154,9 +154,9 @@ extension UsageRing {
         }
         let ahead = Int((w.ahead(at: now) * 100).rounded())
         if w.ahead(at: now) > slack {
-            return ("\(w.window == "five_hour" ? "5h" : "week") \(ahead)% ahead · \(w.resetPhrase(at: now))", Palette.red)
+            return ("\(w.window == "five_hour" ? "5h" : "week") \(ahead)% ahead · \(w.resetPhrase(at: now))", Palette.used(w.usedPercent))
         }
-        return ("on pace", Palette.green)
+        return ("on pace", Palette.used(w.usedPercent))
     }
 }
 
@@ -212,7 +212,7 @@ struct SmallView: View {
                         Text("\(Int(w.usedPercent.rounded()))").font(.system(size: 36, weight: .bold)).tracking(-1)
                         Text("%").font(.system(size: 18, weight: .bold))
                     }
-                    .monospacedDigit().foregroundColor(w.isStale(at: now) ? Palette.faint : Palette.pace(w.aheadPoints(at: now)))
+                    .monospacedDigit().foregroundColor(w.isStale(at: now) ? Palette.faint : Palette.used(w.usedPercent))
                     Text(w.window == "five_hour" ? "5h" : "week")
                         .font(.system(size: 12, weight: .medium)).foregroundColor(Palette.muted)
                 }

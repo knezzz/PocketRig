@@ -158,24 +158,8 @@ enum UsageFixture {
     static var twoPairs: UsageRings { UsageRings(rings: Array(rings.rings.prefix(2))) }
 }
 
-/// Green → gray → red by points ahead of pace: green at -5 or less, gray on pace, red at +5 or more, linear
-/// between. Same rule and cases as Dart (test/fixtures/pace_colour.json) and Kotlin.
-enum PaceColour {
-    static let reach = 5.0
-    /// Stops 0 green, 1 gray, 2 red; `t` is how far from `from` to `to`.
-    static func segment(_ ahead: Double) -> (from: Int, to: Int, t: Double) {
-        if ahead <= -reach { return (0, 0, 0) }
-        if ahead >= reach { return (2, 2, 0) }
-        return ahead < 0 ? (0, 1, (ahead + reach) / reach) : (1, 2, ahead / reach)
-    }
-    /// 0xRRGGBB for `ahead`, from the three stops.
-    static func hex(_ ahead: Double, green: UInt32, gray: UInt32, red: UInt32) -> UInt32 {
-        let stops = [green, gray, red]
-        let s = segment(ahead)
-        func channel(_ shift: UInt32) -> UInt32 {
-            let a = Double((stops[s.from] >> shift) & 0xFF), b = Double((stops[s.to] >> shift) & 0xFF)
-            return UInt32((a + (b - a) * s.t).rounded()) << shift
-        }
-        return channel(16) | channel(8) | channel(0)
-    }
+/// How much is used as one colour: gray under 60, amber from 60, red from 80. Same rule as the app (usedColor) and Kotlin.
+enum UsedColour {
+    /// 0 gray, 1 amber, 2 red.
+    static func level(_ percent: Double) -> Int { percent >= 80 ? 2 : (percent >= 60 ? 1 : 0) }
 }

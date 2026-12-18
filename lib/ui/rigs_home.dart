@@ -195,7 +195,11 @@ class _RigsHomeState extends State<RigsHome> {
                     message: 'Show teams of',
                     // The title is never cut: on the narrowest phones the picker is an icon (the sheet names the choice).
                     child: MediaQuery.sizeOf(context).width < 360
-                        ? IconButton(icon: const Icon(Icons.dns_outlined), onPressed: () => _pickHost(context, store.hosts))
+                        ? IconButton(
+                            // 48 px tap area (the button's own); spoken and long-pressed as 'Computers: <the one shown>'.
+                            tooltip: 'Computers: ${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name}',
+                            icon: const Icon(Icons.dns_outlined),
+                            onPressed: () => _pickHost(context, store.hosts))
                         : OutlinedButton(
                             style: compactAction,
                             child: Text('${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),

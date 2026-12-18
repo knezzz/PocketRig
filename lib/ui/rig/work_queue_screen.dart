@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../terminal/transport.dart' show SeatTarget;
+import '../agent_panels.dart' show hasQuestions;
 import '../agent_panels_sheet.dart' show questionsOnOpen;
 import '../chat_screen.dart' show ChatScreen;
 import '../desktop_shell.dart' show detailNavigator;
@@ -460,8 +461,11 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
           nav.popUntil((r) => r is! PopupRoute);
         }
         if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
+        final quiet = questions != null && hasQuestions(seat); // the tab's reply field takes the focus, not the agent page
         detailNavigator(context).push(MaterialPageRoute<void>(
-            builder: (_) => seat.isClaude ? ChatScreen(rigName: name, seat: seat, asChat: true) : TerminalScreen(target: SeatTarget(name, seat))));
+            builder: (_) => seat.isClaude
+                ? ChatScreen(rigName: name, seat: seat, asChat: true, quiet: quiet)
+                : TerminalScreen(target: SeatTarget(name, seat), quiet: quiet)));
       },
     );
   }

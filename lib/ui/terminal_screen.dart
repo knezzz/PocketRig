@@ -53,8 +53,12 @@ class TerminalScreen extends StatefulWidget {
       {super.key,
       required this.target,
       this.loose,
-      this.rigs = const []});
+      this.rigs = const [],
+      this.quiet = false});
   final TerminalTarget target;
+
+  /// Opened for a Questions-tab ask: the terminal doesn't take the focus, the ask's reply field does.
+  final bool quiet;
   /// An agent outside a rig, kept for its chat: the chat's menu needs it (and the rigs it could join).
   final LooseAgent? loose;
   final List<RigWithSeats> rigs;
@@ -214,7 +218,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
       if (link == null) return;
       _link = link;
       setState(() => _transport = link.transport);
-      if (isDesktop) _focus.requestFocus();
+      if (isDesktop && !widget.quiet) _focus.requestFocus();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }
@@ -491,7 +495,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 controller: _selection,
                 shortcuts: terminalShortcuts(),
                 focusNode: _focus,
-                autofocus: isDesktop,
+                autofocus: isDesktop && !widget.quiet,
                 autoResize: true,
                 theme: terminalTheme(k),
                 backgroundOpacity: 0,

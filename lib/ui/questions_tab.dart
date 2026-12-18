@@ -321,7 +321,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
             if (c == null || !mounted) return;
             _scrolledTo = widget.focus;
             Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 200));
-            if (box != null) _replyFocus.requestFocus();
+            if (box != null) _replyFocus.requestFocus(); // the page opened for this ask doesn't autofocus its own field ([TerminalScreen.quiet])
           });
         }
         final body = _body(context, open);

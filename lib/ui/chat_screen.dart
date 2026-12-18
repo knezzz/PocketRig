@@ -107,7 +107,8 @@ class ChatScreen extends StatelessWidget {
       this.pendingMessage,
       this.loose,
       this.rigs = const [],
-      this.asChat = false});
+      this.asChat = false,
+      this.quiet = false});
   final String rigName;
   final Seat seat;
   final LooseAgent? loose;
@@ -117,6 +118,9 @@ class ChatScreen extends StatelessWidget {
 
   /// The chat even on desktop, where a seat with a tmux session opens as its terminal (a real keyboard is there).
   final bool asChat;
+
+  /// Opened for a Questions-tab ask: nothing here takes the focus from the ask's reply field.
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +134,7 @@ class ChatScreen extends StatelessWidget {
           pendingMessage == null &&
           !waitForLog &&
           !isSubagentLog(seat.transcriptPath)
-      ? TerminalScreen(target: SeatTarget(rigName, seat), loose: loose, rigs: rigs)
+      ? TerminalScreen(target: SeatTarget(rigName, seat), loose: loose, rigs: rigs, quiet: quiet)
       : seat.rigId.isNotEmpty &&
           rigName != 'no team' &&
           loose == null &&

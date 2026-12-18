@@ -32,6 +32,7 @@ import '../api/openrig_client.dart' show OpenRigClient;
 import 'status_shape.dart';
 import 'theme.dart';
 import 'terminal_screen.dart';
+import 'agent_panels.dart' show hasQuestions;
 import 'agent_panels_sheet.dart' show questionsOnOpen;
 
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
@@ -188,12 +189,12 @@ class _RecentScreenState extends State<RecentScreen> {
   }
 
   /// Open agent: its conversation (a runtime without one: its terminal).
-  void _openSeat(Host host, String rigName, Seat seat) {
+  void _openSeat(Host host, String rigName, Seat seat, {bool quiet = false}) {
     useHost(context, host);
     detailNavigator(context).push(MaterialPageRoute(
       builder: (_) => seat.isClaude
-          ? ChatScreen(rigName: rigName, seat: seat, asChat: true)
-          : TerminalScreen(target: SeatTarget(rigName, seat)),
+          ? ChatScreen(rigName: rigName, seat: seat, asChat: true, quiet: quiet)
+          : TerminalScreen(target: SeatTarget(rigName, seat), quiet: quiet),
     ));
   }
 
@@ -290,7 +291,7 @@ class _RecentScreenState extends State<RecentScreen> {
                           ? null
                           : () {
                               questionsOnOpen(target.$2, a.requestId);
-                              _openSeat(f.host, target.$1, target.$2);
+                              _openSeat(f.host, target.$1, target.$2, quiet: hasQuestions(target.$2));
                             },
                       onSubmit: app == null || app.state != CoreAppState.ready
                           ? null

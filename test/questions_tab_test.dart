@@ -313,6 +313,30 @@ void main() {
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
   });
 
+  testWidgets("the Work card's Answer pushes the agent's page told not to autofocus: the tab's one focus request stands", (tester) async {
+    var pushed = false;
+    const quiet = true;
+    await mount(tester, open: false, rows: [plainRow()], more: [plainFeed], height: 700, child: Builder(builder: (context) {
+      if (!pushed) {
+        pushed = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+                body: Column(children: [
+              // The agent page's own field (the terminal) takes the focus when its route has arrived, unless it is told it was opened
+              // for an ask: the push passes quiet (TerminalScreen/ChatScreen.quiet), so it doesn't autofocus.
+              const _Stealer(autofocus: !quiet),
+              Expanded(child: QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab), focus: 'plain-1')),
+            ])))));
+      }
+      return const SizedBox();
+    }));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final field = find.descendant(of: find.byType(PersonReplyBox), matching: find.byType(TextField));
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('a rebuild (the feed refreshing, the host redrawing) leaves the list where the person scrolled it', (tester) async {
     await mount(tester, open: false, rows: [plainRow()], more: [plainFeed], height: 700);
     final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
@@ -689,4 +713,31 @@ void main() {
     expect(find.textContaining('Waiting for person'), findsNothing);
     expect(find.text('Only person can answer it.'), findsNothing);
   });
+}
+
+class _Stealer extends StatefulWidget {
+  const _Stealer({required this.autofocus});
+  final bool autofocus;
+
+  @override
+  State<_Stealer> createState() => _StealerState();
+}
+
+class _StealerState extends State<_Stealer> {
+  final _node = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autofocus) Future<void>.delayed(const Duration(milliseconds: 500), () => mounted ? _node.requestFocus() : null);
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 40, child: TextField(focusNode: _node));
 }

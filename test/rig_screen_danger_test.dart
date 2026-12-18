@@ -56,7 +56,7 @@ void main() {
         expect(tester.getSemantics(button).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
         // A person with a mouse reaches a tab past the edge with the chevron (a wheel does not scroll sideways).
         final strip = find.ancestor(of: find.text('Progress'), matching: find.byType(SingleChildScrollView)).first;
-        for (var i = 0; i < 6 && tester.getCenter(find.text('Progress')).dx > tester.getRect(strip).right; i++) {
+        for (var i = 0; i < 6 && find.byKey(const ValueKey('tabs-more-after')).evaluate().isNotEmpty && tester.getCenter(find.text('Progress')).dx > tester.getRect(strip).right - 44; i++) {
           await tester.tap(find.byKey(const ValueKey('tabs-more-after')));
           await tester.pumpAndSettle();
         }
@@ -65,7 +65,7 @@ void main() {
         await tester.pump(); // the tabs scroll to the pick, and take no taps while they do
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Danger zone'), findsNothing, reason: 'one card: it moved from Progress to the Agents tab');
-        for (var i = 0; i < 6 && tester.getCenter(find.text('Agents')).dx < tester.getRect(strip).left; i++) {
+        for (var i = 0; i < 6 && find.byKey(const ValueKey('tabs-more-before')).evaluate().isNotEmpty && tester.getCenter(find.text('Agents')).dx < tester.getRect(strip).left + 44; i++) {
           await tester.tap(find.byKey(const ValueKey('tabs-more-before')));
           await tester.pumpAndSettle();
         }

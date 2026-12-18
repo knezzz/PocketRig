@@ -21,7 +21,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('tabs-more-after')), findsOneWidget, reason: 'more tabs to the right');
     expect(find.byKey(const ValueKey('tabs-more-before')), findsNothing);
-    expect(find.byIcon(Icons.chevron_right), findsOneWidget, reason: 'a chevron in its own slot');
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget, reason: 'a chevron over the tabs');
 
     await tester.pumpWidget(strip(7));
     await tester.pumpAndSettle();
@@ -46,18 +46,11 @@ void main() {
     await tester.pumpWidget(board(390));
     await tester.pump();
     await tester.pump();
-    expect(tester.getRect(find.text('To do 12')).left, 14 + 20, reason: 'Waiting is in view at 390: the first tab keeps its place, after the 20 px slot');
+    expect(tester.getRect(find.text('To do 12')).left, 14, reason: 'Waiting is in view at 390: the first tab sits at the margin (14 of padding), no slot before it');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(board(320));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('Waiting 2')).right, lessThanOrEqualTo(320), reason: 'past the edge at 320: scrolled in');
-    final chev = tester.getRect(find.byKey(const ValueKey('tabs-more-after')));
-    expect(tester.getRect(find.byType(SingleChildScrollView)).right, lessThanOrEqualTo(chev.left), reason: 'the tabs scroll inside the rest, clipped before the chevron');
-    final view = tester.getRect(find.byType(SingleChildScrollView));
-    for (final t in ['To do 12', 'In progress 5', 'Waiting 2', 'Done today 9']) {
-      final r = tester.getRect(find.text(t, skipOffstage: false));
-      expect(r.left < view.left && r.right > view.left, isFalse, reason: '$t is not cut at the left edge: no sliver beside the slot');
-    }
   });
 
   testWidgets('a mouse-only user reaches the last tab by the chevron; its hit area is 44 wide and it is a labelled button', (tester) async {
@@ -88,23 +81,26 @@ void main() {
     expect(picked, 7, reason: 'the last tab, reached with taps alone');
   });
 
-  testWidgets('slotInset: a strip that runs edge to edge keeps its chevrons off the edge, where a page margin would put them', (tester) async {
-    Widget s(double inset) => MaterialApp(
-        theme: buildTheme(Tokens.light, Brightness.light),
-        home: Scaffold(
-            body: Align(
-                alignment: Alignment.topLeft,
-                child: SizedBox(
-                    width: 240,
-                    child: TabStrip<int>(
-                        values: [for (var i = 0; i < 8; i++) i], labels: labels, selected: 7, slotInset: inset, onChanged: (_) {})))));
-    await tester.pumpWidget(s(20));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(find.byKey(const ValueKey('tabs-more-before'))).left, greaterThanOrEqualTo(20), reason: 'inset from the edge');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(s(0));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(find.byKey(const ValueKey('tabs-more-before'))).left, lessThan(10), reason: 'no inset: at the edge');
+  testWidgets('the first tab starts at the margin and the last ends at it, at 390 and 320, scrolled or not', (tester) async {
+    for (final w in [390.0, 320.0]) {
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Tokens.light, Brightness.light),
+          home: Scaffold(
+              body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                      width: w,
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: TabStrip<int>(
+                              flush: true, values: [for (var i = 0; i < 8; i++) i], labels: labels, selected: 0, onChanged: (_) {})))))));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Tab 0')).left, 16, reason: '$w: the first label at the page margin, as the cards below it');
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(-2000, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Tab 7')).right + 14, w - 16, reason: '$w: the last tab ends at the margin (its own 14 of padding after the label)');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('tabs that fit show no fade', (tester) async {

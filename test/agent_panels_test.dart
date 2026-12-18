@@ -274,7 +274,7 @@ void main() {
       for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
         // A person with a mouse reaches a tab past the edge with the chevron (a wheel does not scroll sideways).
         final strip = find.ancestor(of: find.text(tab), matching: find.byType(SingleChildScrollView)).first;
-        for (var i = 0; i < 6 && tester.getCenter(find.text(tab)).dx > tester.getRect(strip).right; i++) {
+        for (var i = 0; i < 6 && find.byKey(const ValueKey('tabs-more-after')).evaluate().isNotEmpty && tester.getCenter(find.text(tab)).dx > tester.getRect(strip).right - 44; i++) {
           await tester.tap(find.byKey(const ValueKey('tabs-more-after')));
           await tester.pumpAndSettle();
         }

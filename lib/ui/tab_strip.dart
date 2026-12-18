@@ -20,15 +20,10 @@ class TabStrip<T> extends StatefulWidget {
     this.leading,
     this.spoken,
     this.tabPadding = 14,
-    this.slotInset = 0,
   });
 
   /// Space each side of a tab's label: the Mac dock's 10 fits its four built-in tabs in its 320.
   final double tabPadding;
-
-  /// Space outside the chevron slots while the strip scrolls, for a strip that runs edge to edge: the chevrons then sit where
-  /// they do under a page header's margin.
-  final double slotInset;
 
   final List<T> values;
   final List<String> labels;
@@ -64,7 +59,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
   final _keys = <GlobalKey>[];
   // Tabs hidden past the left / right edge, and whether the strip scrolls at all: when it does, a 20 px slot at each end
   // (a chevron on the edge it goes on past) keeps the mark off the labels.
-  bool _before = false, _after = false, _over = false;
+  bool _before = false, _after = false;
 
   @override
   void initState() {
@@ -116,19 +111,15 @@ class _TabStripState<T> extends State<TabStrip<T>> {
       });
 
   bool _edges(ScrollMetrics m) {
-    final before = m.pixels > 1, after = m.pixels < m.maxScrollExtent - 1, over = m.maxScrollExtent > 1;
-    if (before == _before && after == _after && over == _over) return false;
+    final before = m.pixels > 1, after = m.pixels < m.maxScrollExtent - 1;
+    if (before == _before && after == _after) return false;
     // After this frame: the metrics arrive while the strip is laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        final slotsAppear = over && !_over;
         setState(() {
           _before = before;
           _after = after;
-          _over = over;
         });
-        // The slots narrow the room: the selected tab may need another nudge.
-        if (slotsAppear) _toSelected(animate: false);
       }
     });
     return false;
@@ -141,9 +132,8 @@ class _TabStripState<T> extends State<TabStrip<T>> {
     _scroll.animateTo(to, duration: motionOf(context), curve: kEaseOut);
   }
 
-  /// The chevron at one end, over its 20 px slot: a tap scrolls that way. Its hit area is 44 wide (it reaches a little over
-  /// the tabs beside the slot), without growing the slot.
-  Widget _chevron(Color mark, {required bool right}) => Positioned(
+  /// The chevron at one end, faded over the tabs: a tap scrolls that way. Its hit area is 44 wide.
+  Widget _chevron(Color mark, Color ground, {required bool right}) => Positioned(
         left: right ? null : 0,
         right: right ? 0 : null,
         top: 0,
@@ -161,8 +151,17 @@ class _TabStripState<T> extends State<TabStrip<T>> {
               onTap: () => _page(right: right),
               child: Align(
                 alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(left: right ? 0 : 2, right: right ? 2 : 0),
+                // Over the tabs, not beside them: the first tab starts at the margin and the last ends at it, and a tab cut by the
+                // edge fades into the page ground under the chevron.
+                child: Container(
+                  width: 28,
+                  alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: right ? Alignment.centerRight : Alignment.centerLeft,
+                          end: right ? Alignment.centerLeft : Alignment.centerRight,
+                          colors: [ground, ground.withValues(alpha: 0)],
+                          stops: const [0.5, 1])),
                   child: Icon(right ? Icons.chevron_right : Icons.chevron_left,
                       key: ValueKey(right ? 'tabs-more-after' : 'tabs-more-before'), size: 16, color: mark),
                 ),
@@ -185,11 +184,8 @@ class _TabStripState<T> extends State<TabStrip<T>> {
         decoration: BoxDecoration(border: widget.hairline ? Border(bottom: BorderSide(color: k.divider)) : null),
         child: SizedBox(
           height: TabStrip.height,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _over ? widget.slotInset : 0),
-            child: Stack(children: [
+          child: Stack(children: [
               Row(children: [
-                if (_over) const SizedBox(width: 20),
                 Expanded(
                   child: NotificationListener<ScrollMetricsNotification>(
                     onNotification: (n) => _edges(n.metrics),
@@ -206,12 +202,10 @@ class _TabStripState<T> extends State<TabStrip<T>> {
                     ),
                   ),
                 ),
-                if (_over) const SizedBox(width: 20),
               ]),
-              if (_before) _chevron(k.muted, right: false),
-              if (_after) _chevron(k.muted, right: true),
+              if (_before) _chevron(k.muted, k.ground, right: false),
+              if (_after) _chevron(k.muted, k.ground, right: true),
             ]),
-          ),
         ),
       ),
     );

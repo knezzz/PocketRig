@@ -399,7 +399,6 @@ class _QueueBoardState extends State<QueueBoard> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.filters != null) widget.filters!,
         TabStrip<BoardColumn>(
-          slotInset: 20,
           values: BoardColumn.values,
           labels: [for (final c in BoardColumn.values) '${c.short} ${counts[c]}'],
           leading: [

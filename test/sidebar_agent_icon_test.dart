@@ -45,15 +45,15 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('sidebar icon: an 18dp slot with the logo; a subagent is the same row, '
-      'one indent in, with its own icon in its state colour and a state dot', (tester) async {
+  testWidgets('sidebar icon: an 18dp slot with the logo; what an agent runs is a count on its '
+      'own row, not a row under it', (tester) async {
     final store = await installFakes();
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     fleet.feedFor(homelab).subagents = {
       'sess-lead': [Subagent(sessionId: 'sess-lead', agentId: 'a1', description: 'Write the parser', type: 'general-purpose')],
     };
     await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('Write the parser').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 5 && find.text('1 subagent').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
@@ -67,15 +67,9 @@ void main() {
     final team = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('conveyor')).first, matching: find.byType(InkWell)).first;
     expect(tester.widget<StatusShape>(find.descendant(of: team, matching: find.byType(StatusShape))).status, Status.needsYou);
 
-    final sub = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('Write the parser')), matching: find.byType(InkWell)).first;
-    final fork = find.descendant(of: sub, matching: appIcon(AppIconKind.subagent));
-    expect(tester.widget<AppIcon>(fork).color, Status.working.color(Tokens.light), reason: 'its state colour: it is working');
-    expect(tester.widget<AppIcon>(fork).size, 17);
-    // Its state is the fork's colour: no badge on it and nothing at the right end.
-    expect(find.descendant(of: sub, matching: find.byType(StatusShape)), findsNothing);
-    expect(tester.getSize(sub).height, 32, reason: 'the same row as an agent\'s');
-    expect(tester.getTopLeft(find.descendant(of: sub, matching: find.text('Write the parser'))).dx,
-        closeTo(tester.getTopLeft(find.descendant(of: lead, matching: find.text('lead'))).dx + 12, 0.5), reason: 'one indent');
+    // What an agent runs is a muted count on its own row: the same 32 dp row, no child row.
+    expect(find.descendant(of: lead, matching: find.text('1 subagent')), findsOneWidget);
+    expect(find.text('Write the parser'), findsNothing);
     // The account under the computer: its name starts at the computer name's x (the logo and bars sit in the icon's column).
     final account = tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('sam')).first).dx;
     expect(account, closeTo(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab')).first).dx, 0.5));
@@ -83,7 +77,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a shell an agent started is nested under it: the same row, one indent in, a blue terminal icon and the command',
+  testWidgets('a shell an agent started is a 1-shell count on its row, not a row under it',
       (tester) async {
     final store = await installFakes();
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
@@ -97,17 +91,14 @@ void main() {
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('sleep 99')), matching: find.byType(InkWell)).first;
-    final shell = tester.widget<AppIcon>(find.descendant(of: row, matching: appIcon(AppIconKind.shell)));
-    expect(shell.color, Tokens.light.shell);
     final agent = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('impl')).first, matching: find.byType(InkWell)).first;
-    expect(tester.getTopLeft(find.descendant(of: row, matching: find.text('sleep 99'))).dx,
-        closeTo(tester.getTopLeft(find.descendant(of: agent, matching: find.text('impl'))).dx + 12, 0.5), reason: 'one indent');
+    expect(find.descendant(of: agent, matching: find.text('1 shell')), findsOneWidget);
+    expect(find.text('sleep 99'), findsNothing, reason: 'no row of its own');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an agent waiting on a shell is always listed in the sidebar (never folded away as idle), with its shell under it',
+  testWidgets('an agent waiting on a shell is listed in the sidebar with its shell counted on its row',
       (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
@@ -116,8 +107,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    // conveyor's idle 'tests' seat is folded in the active view; once it waits on a shell it is not.
-    expect(find.descendant(of: sidebar, matching: find.text('tests')), findsNothing);
+    // conveyor's idle 'tests' seat runs: it is listed, idle or waiting on a shell alike.
+    expect(find.descendant(of: sidebar, matching: find.text('tests')), findsOneWidget);
     final tests = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'tests');
     tests.jobs = AgentJob.parse('J\t1\tS\t05:00\t0\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \'sleep 99\' < /dev/null && pwd -P >| /tmp/x\n');
     expect(tests.state, SeatState.shell);
@@ -125,7 +116,7 @@ void main() {
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     await tester.pump(const Duration(seconds: 1));
     expect(find.descendant(of: sidebar, matching: find.text('tests')), findsOneWidget);
-    expect(find.descendant(of: sidebar, matching: find.text('sleep 99')), findsOneWidget, reason: 'its shell, nested under it');
+    expect(find.descendant(of: sidebar, matching: find.text('1 shell')), findsOneWidget, reason: 'its shell, counted on its row');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

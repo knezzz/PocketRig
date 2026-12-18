@@ -65,9 +65,9 @@ void main() {
     expect(find.text('beta'), findsOneWidget);
 
     // A rig lists its working agents unasked; its long-press list (a drawer has no chevron or right click) folds it.
-    expect(find.text('lead'), findsOneWidget);
+    expect(find.text('lead'), findsNWidgets(2), reason: 'beta\'s lead is idle but runs: it keeps its row');
     await chooseView(tester, find.text('alpha-rig'), 'Fold');
-    expect(find.text('lead'), findsNothing);
+    expect(find.text('lead'), findsOneWidget, reason: 'alpha\'s folded; beta\'s stays');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));

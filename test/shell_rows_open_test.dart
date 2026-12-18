@@ -4,13 +4,12 @@ import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/shells_screen.dart';
-import 'package:pocket_rig/ui/status_shape.dart';
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('a shell row under an agent in the sidebar has no state dot and opens that agent\'s shells (live output, Stop)',
+  testWidgets('the shell count on an agent\'s sidebar row opens that agent\'s shells (live output, Stop)',
       (tester) async {
     final store = await installFakes();
     SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
@@ -27,14 +26,11 @@ void main() {
     fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    final row = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('sleep 99')), matching: find.byType(InkWell)).first;
-    expect(find.descendant(of: row, matching: find.byType(StatusShape)), findsNothing, reason: 'no green (or any) dot on a shell row');
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('sleep 99')));
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('1 shell')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     final screen = tester.widget<ShellsScreen>(find.byType(ShellsScreen));
     expect(screen.seat.logicalId, 'impl', reason: 'the agent\'s shells');
-    expect(screen.tapped?.short, 'sleep 99', reason: 'the shell that was tapped');
     expect(find.text('impl · shells'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

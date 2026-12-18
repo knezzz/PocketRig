@@ -152,7 +152,7 @@ void main() {
     expect(side('conveyor'), findsOneWidget);
     expect(side('attacker'), findsOneWidget, reason: 'working: listed unasked');
     expect(side('review'), findsOneWidget, reason: 'needs you: listed unasked');
-    expect(side('tests'), findsNothing, reason: 'idle: only after Unfold');
+    expect(side('tests'), findsOneWidget, reason: 'idle runs: it keeps its row');
     // The rig row's long-press list (no chevron) sets the view: all, fold, active only.
     final rig = side('conveyor');
     await chooseView(tester, rig, 'Show all');
@@ -163,7 +163,7 @@ void main() {
     expect(side('tests'), findsNothing);
     await chooseView(tester, rig, 'Show active only');
     expect(side('review'), findsOneWidget);
-    expect(side('tests'), findsNothing);
+    expect(side('tests'), findsOneWidget, reason: 'idle still runs');
     await chooseView(tester, rig, 'Fold');
     expect(side('review'), findsNothing, reason: 'left collapsed, as the project tab below expects');
 

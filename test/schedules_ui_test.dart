@@ -212,6 +212,8 @@ void main() {
     await tester.tap(find.text('Needs you').first);
     await tester.pumpAndSettle();
     expect(lit(), ['Needs you']);
+    await tester.ensureVisible(find.text(store.hosts.first.name).first); // the idle agents keep their rows: the list is longer
+    await tester.pumpAndSettle();
     await tester.longPress(find.text(store.hosts.first.name).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schedules'));
@@ -220,6 +222,8 @@ void main() {
     expect(lit(), isEmpty);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
+    await tester.drag(find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first, const Offset(0, 3000));
+    await tester.pumpAndSettle(); // back at the top of the sidebar: its first rows are built again
     expect(lit(), ['Needs you']);
     isDesktop = false;
     await tester.pumpWidget(const SizedBox());

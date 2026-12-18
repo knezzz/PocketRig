@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
-import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
@@ -28,8 +25,7 @@ void main() {
     }
   });
 
-  testWidgets('sidebar agent rows show their context % at the right edge in the shared colour, and a subagent row is '
-      'the same row but still opens its agent', (tester) async {
+  testWidgets('sidebar agent rows show their context % at the right edge in the shared colour', (tester) async {
     final store = await installFakes();
     store.sidebarWidth = 480; // wide enough for the state word and the age
     isDesktop = true;
@@ -38,7 +34,6 @@ void main() {
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final feed = fleet.feedFor(homelab);
     await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -76,19 +71,6 @@ void main() {
     expect(find.descendant(of: find.ancestor(of: find.text('62%'), matching: find.byType(InkWell)).first, matching: find.textContaining(RegExp(r'^\d+[mhd]$|^now$'))),
         findsNothing, reason: 'lead has no work time: no ago, not the pane\'s');
 
-    feed.subagents = {
-      'sess-lead': [Subagent(sessionId: 'sess-lead', agentId: 'a1', description: 'Write the parser', type: 'general-purpose')],
-    };
-    await feed.refresh();
-    await tester.pump(const Duration(milliseconds: 400));
-    double rowHeight(String text) =>
-        tester.getSize(find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first).height;
-    expect(rowHeight('Write the parser'), 32, reason: 'the same row as an agent\'s without a bar');
-    expect(rowHeight('lead'), greaterThanOrEqualTo(32));
-    expect(
-        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Write the parser, subagent, running' && w.properties.button == true),
-        findsWidgets,
-        reason: 'still a button for a screen reader; the whole row is the target (one under each rig whose lead runs it)');
   });
 
   testWidgets('on touch a row with a context bar is still 48dp tall, has no dots button (a long press opens its list), with the '
@@ -111,101 +93,5 @@ void main() {
     final name = tester.getRect(find.descendant(of: row, matching: find.text('impl')).first);
     expect(bar.top - name.bottom, inInclusiveRange(1, 3));
     expect(bar.bottom, lessThan(tester.getRect(row).bottom));
-  });
-
-  testWidgets('a subagent row is a button on touch and opens its log as a chat; with no log yet it opens its agent; '
-      'the agent\'s own row still opens the agent', (tester) async {
-    final store = await installFakes();
-    tester.view.physicalSize = const Size(390, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final feed = fleet.feedFor(homelab);
-    const log = '/h/.claude/projects/p/sess-lead/subagents/agent-a1.jsonl';
-    final handle = tester.ensureSemantics();
-    Future<void> openDrawer() async {
-      await tester.tap(find.byIcon(Icons.menu).first);
-      await tester.pumpAndSettle();
-      await feed.refresh();
-      await tester.pump(const Duration(milliseconds: 400));
-    }
-
-    feed.subagents = {
-      'sess-lead': [Subagent(sessionId: 'sess-lead', agentId: 'a1', description: 'Write the parser', type: 'general-purpose', path: log)],
-    };
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await openDrawer();
-    final label = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Write the parser, subagent, running');
-    expect(label, findsWidgets);
-    expect(tester.widgetList<Semantics>(label).every((w) => w.properties.button == true), isTrue, reason: 'a button for a screen reader');
-    expect(tester.getSemantics(label.first).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    // The whole row, from edge to edge, is the target; the row is not taller than before.
-    final row = find.ancestor(of: find.text('Write the parser').first, matching: find.byType(InkWell)).first;
-    final r = tester.getRect(row);
-    expect(r.height, 48, reason: 'the same row as an agent\'s');
-    await tester.tapAt(Offset(r.left + 3, r.center.dy));
-    await tester.pumpAndSettle();
-    final page = tester.widget<ChatPage>(find.byType(ChatPage));
-    expect(page.seat.transcriptPath, log, reason: 'the subagent\'s own log');
-    expect(find.byType(TerminalScreen), findsNothing);
-
-    // No log yet: its agent opens.
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-    feed.subagents = {
-      'sess-lead': [Subagent(sessionId: 'sess-lead', agentId: 'a1', description: 'Write the parser', type: 'general-purpose')],
-    };
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await openDrawer();
-    await tester.tap(find.text('Write the parser').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(TerminalScreen), findsOneWidget, reason: 'the parent agent (a phone opens agents on their terminal)');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-
-    // The agent's own row opens the agent, not a subagent.
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await openDrawer();
-    await tester.tap(find.text('lead').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(TerminalScreen), findsOneWidget);
-    handle.dispose();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('on desktop a click on a subagent row opens its log in the content panel', (tester) async {
-    final store = await installFakes();
-    store.sidebarWidth = 480; // wide enough for the state word and the age
-    isDesktop = true;
-    addTearDown(() => isDesktop = false);
-    showBarRigs = false;
-    tester.view.physicalSize = const Size(1280, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    const log = '/h/.claude/projects/p/sess-lead/subagents/agent-a1.jsonl';
-    final feed = fleet.feedFor(homelab);
-    feed.subagents = {
-      'sess-lead': [Subagent(sessionId: 'sess-lead', agentId: 'a1', description: 'Write the parser', type: 'general-purpose', path: log)],
-    };
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await feed.refresh();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Write the parser').first);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ChatPage>(find.byType(ChatPage)).seat.transcriptPath, log);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
   });
 }

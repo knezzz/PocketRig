@@ -149,14 +149,15 @@ void main() {
     expect((Seat(rigId: 'r', logicalId: 'qa', activity: 'working')..jobs = idle).state, SeatState.working,
         reason: 'blue (on shell) only while the agent itself is idle');
 
-    // On a shell: the terminal turns blue, and the rig's active view lists it (an agent waiting on a shell is never folded away).
+    // On a shell: the terminal turns blue, and the rig's active view lists every running agent.
     const k = Tokens.dark;
     expect(Status.shell.edge(k), k.shell);
     expect(Status.shell.termBg(k), isNot(k.termBg));
     final f = Fleet();
-    final quiet = Seat(rigId: 'r', logicalId: 'idle');
-    expect(f.rigSeatsShown('r', [seat, quiet]), [seat], reason: 'on a shell: listed; idle: not');
-    final working = Seat(rigId: 'r', logicalId: 'w', activity: 'working');
-    expect(f.rigSeatsShown('r', [seat, quiet, working]), [seat, working]);
+    final agent = Seat(rigId: 'r', logicalId: 'qa', runtime: 'claude-code')..jobs = idle;
+    final quiet = Seat(rigId: 'r', logicalId: 'idle', runtime: 'claude-code');
+    expect(f.rigSeatsShown('r', [agent, quiet]), [agent, quiet], reason: 'on a shell and idle both run: both listed');
+    final working = Seat(rigId: 'r', logicalId: 'w', runtime: 'claude-code', activity: 'working');
+    expect(f.rigSeatsShown('r', [agent, quiet, working]), [agent, quiet, working]);
   });
 }

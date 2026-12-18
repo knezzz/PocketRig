@@ -620,7 +620,7 @@ class _TileState extends State<_Tile> {
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Flexible(
                   child: FitSpans([
-                    [TextSpan(text: seatAgentLine(seat) == null ? widget.rigName : '${widget.rigName}  ·  ${seatAgentLine(seat)}')],
+                    [TextSpan(text: seatAgentLine(seat) == null ? widget.rigName : '${widget.rigName} · ${seatAgentLine(seat)}')],
                     [TextSpan(text: widget.rigName)],
                   ], style: mono(context, size: kSmall, color: k.muted)),
                 ),

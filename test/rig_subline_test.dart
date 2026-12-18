@@ -6,6 +6,7 @@ import 'package:pocket_rig/data/rig_git.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/rig/rig_bar.dart' show RigBar;
 import 'package:pocket_rig/ui/rig/rig_subline.dart';
+import 'package:pocket_rig/ui/pr_colors.dart' show CheckKind, checkColor;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -35,14 +36,14 @@ void main() {
     expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing);
   });
 
-  testWidgets('a PR with a failing check: branch, ↑, changed, PR #n state ↗, checks in the removed colour', (tester) async {
+  testWidgets('a PR with a failing check: branch, ↑, changed, PR #n state ↗, checks in the Primer failed colour', (tester) async {
     await open(tester, git: gitOutput.replaceFirst('"status":"IN_PROGRESS","conclusion":""', '"status":"COMPLETED","conclusion":"FAILURE"'));
     expect(find.text('feat/409-retry'), findsOneWidget);
     expect(find.text('↑2'), findsOneWidget);
     expect(find.text('3 changed'), findsOneWidget);
     expect(find.text('PR #42'), findsOneWidget);
     expect(find.text('open'), findsOneWidget);
-    expect(tester.widget<Text>(find.text('checks 2/3')).style!.color, Tokens.light.removed);
+    expect(tester.widget<Text>(find.text('checks 2/3')).style!.color, checkColor(Tokens.light, CheckKind.failed));
     expect(find.textContaining('agents'), findsNothing, reason: 'no count');
     expect(find.byIcon(Icons.north_east), findsOneWidget, reason: '↗ says the PR opens in the browser');
   });

@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../models.dart';
 import '../common.dart' show ago;
-import '../kit.dart' show Tone, statusColorOf, toneColor, labelFor;
-import 'queue_board.dart' show boardTint;
+import '../kit.dart' show Tone, toneColor, labelFor;
+import 'queue_board.dart' show boardTint, rowStatus, stateWord;
 import '../status_shape.dart';
 import '../theme.dart';
 import 'graph_model.dart';
@@ -453,7 +453,7 @@ class WireChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
-    final color = wire.kind == WireKind.needsYou ? k.wait : statusColorOf(k, q.state);
+    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, null).textColor(k);
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
@@ -471,7 +471,7 @@ class WireChip extends StatelessWidget {
     return Semantics(
       button: true,
       onTap: onTap,
-      label: 'Open task ${shortTaskId(q.id)}, ${q.state}',
+      label: 'Open task ${shortTaskId(q.id)}, ${stateWord(q)}',
       excludeSemantics: true,
       child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: chip)),
     );
@@ -510,7 +510,7 @@ class GraphSeatCard extends StatelessWidget {
       button: true,
       selected: selected,
       onTap: onTap,
-      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${shortTaskId(task.id)} ${task.state}'}',
+      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${shortTaskId(task.id)} ${stateWord(task)}'}',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -542,7 +542,7 @@ class GraphSeatCard extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: shortTaskId(task.id), style: TextStyle(fontWeight: FontWeight.w600, color: k.ink)),
-                      TextSpan(text: ' ${task.state.replaceAll('-', ' ')}', style: TextStyle(color: statusColorOf(k, task.state))),
+                      TextSpan(text: ' ${stateWord(task)}', style: TextStyle(color: rowStatus(task, null).textColor(k))),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

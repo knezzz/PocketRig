@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
+import 'package:pocket_rig/ui/kit.dart' show Tone, toneOfStatus;
 import 'package:pocket_rig/ui/status_shape.dart' show Status, StatusShape;
 import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 
@@ -359,6 +360,15 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  test("a blocked row is written 'waiting' everywhere (board, seat card, graph, queue list): grey on an item or outside wait, amber on the person", () {
+    expect(stateWord(_q('a', 'blocked')), 'waiting');
+    expect(stateWord(_q('a', 'in-progress')), 'in progress');
+    expect(stateWord(_q('a', 'failed')), 'failed');
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked'), null)), Tone.outline);
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), null)), Tone.hot);
+    expect(toneOfStatus(rowStatus(_q('a', 'failed'), null)), Tone.bad);
   });
 
   test('rowStatus: one rule for the line, the mark and the card: red is what went wrong; waiting on an item or an outside wait is grey; on the person is amber', () {

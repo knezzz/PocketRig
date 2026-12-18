@@ -6,6 +6,7 @@ import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'queue_board.dart' show rowStatus, stateWord;
 import '../theme.dart';
 import 'work_queue_screen.dart' show isOpenQueueState;
 
@@ -65,7 +66,7 @@ class RigChatMessage extends StatelessWidget {
                 style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
             const SizedBox(height: 8),
             Row(children: [
-              Pill(item.state.replaceAll('-', ' '), tone: statusTone(item.state)),
+              Pill(stateWord(item), tone: toneOfStatus(rowStatus(item, null))),
               if (item.closureReason != null) ...[
                 const SizedBox(width: 8),
                 Flexible(

@@ -996,7 +996,10 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
 
 /// One color per status word, everywhere a status is shown as a pill:
 /// queue items, slices, rigs, pull requests, inbox kinds.
-Tone statusTone(String status) => switch (statusOfWord(status)) {
+Tone statusTone(String status) => toneOfStatus(statusOfWord(status));
+
+/// The pill style of a [Status].
+Tone toneOfStatus(Status s) => switch (s) {
       Status.working => Tone.good,
       Status.ok => Tone.done,
       Status.failed => Tone.bad,

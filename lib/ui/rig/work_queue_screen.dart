@@ -30,8 +30,8 @@ bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked
 /// failed is failed, pending is idle, anything closed is stopped.
 Status queueStatus(String state) => switch (state) {
       'in-progress' => Status.ok,
-      'blocked' || 'failed' => Status.failed,
-      'pending' => Status.idle,
+      'failed' => Status.failed,
+      'blocked' || 'pending' => Status.idle,
       _ => Status.stopped,
     };
 
@@ -50,15 +50,16 @@ class QueueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final state = q.state.replaceAll('-', ' ');
-    final bad = queueStatus(q.state) == Status.failed;
+    final state = stateWord(q);
+    final tone = rowStatus(q, null); // the same rule as the board: waiting is grey, on the person amber, red only for failed
+    final bad = tone == Status.failed;
     // Opens a sheet, not a screen: no ›.
     final row = RowTile(
       minHeight: 52,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       openLabel: '${q.summary.isEmpty ? q.id : q.summary}, $state',
       onTap: onTap ?? () => showHandoff(context, q),
-      leading: StatusShape(queueStatus(q.state), size: 10, semantics: false),
+      leading: StatusShape(tone == Status.working ? Status.ok : tone, size: 10, semantics: false),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(q.summary.isEmpty ? q.id : q.summary,
             maxLines: 2,

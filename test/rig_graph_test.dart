@@ -317,7 +317,7 @@ void main() {
             body: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: GraphCanvas(model: g, routed: RigGraphRouter.route(g.pods.length, g.routerCards, g.routerWires), onTap: (_) {}, onTask: (q) => opened = q)))));
-    expect(find.bySemanticsLabel(RegExp('Open task .*blocked')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Open task .*waiting')), findsOneWidget);
     await tester.tap(find.byType(WireChip).first);
     expect(opened?.id, 'qitem-1-aaaa');
     handle.dispose();

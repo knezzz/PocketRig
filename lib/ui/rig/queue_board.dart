@@ -122,6 +122,9 @@ Status rowStatus(QueueItem q, Set<String>? yours, [Map<String, QueueItem> byId =
   return Status.stopped;
 }
 
+/// The word a row's state is written as: a blocked row is waiting (on an item, an outside wait or the person), not broken.
+String stateWord(QueueItem q) => q.state == 'blocked' ? 'waiting' : q.state.replaceAll('-', ' ');
+
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
 StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
   final st = rowStatus(q, yours, byId);

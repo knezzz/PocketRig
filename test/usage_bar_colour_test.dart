@@ -25,9 +25,12 @@ void main() {
   Future<void> pump(WidgetTester tester, Widget w) =>
       tester.pumpWidget(MaterialApp(theme: buildTheme(k, Brightness.light), home: Scaffold(body: w)));
 
-  testWidgets('a host bar fill is the pace colour too', (tester) async {
+  testWidgets('a host bar fill is the used colour too (60/80), not the pace', (tester) async {
     usageNow.set([(a, [usage(43, 80)])]); // exactly on pace, but at 80: red all the same
     await pump(tester, HostUsageBar(host: a, window: HostUsageBar.fiveHour, now: now));
     expect(fills(tester, find.byType(HostUsageBar)), [k.removed]);
+    usageNow.set([(a, [usage(43, 65)])]);
+    await pump(tester, HostUsageBar(host: a, window: HostUsageBar.fiveHour, now: now));
+    expect(fills(tester, find.byType(HostUsageBar)), [k.waitDot], reason: '60-79 is amber');
   });
 }

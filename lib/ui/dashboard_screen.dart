@@ -191,7 +191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-/// Each host's usage windows now, per provider: '5h' and 'week', a bar in the pace colour with a tick at even pace, and the %.
+/// Each host's usage windows now, per provider: '5h' and 'week', a bar in the used colour (grey, amber from 60, red from 80) with a tick at even pace, and the %.
 /// A host with no reading says so.
 class _Limits extends StatelessWidget {
   const _Limits({required this.hosts});

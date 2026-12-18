@@ -18,7 +18,7 @@ void main() {
         UsageReading(window: 'weekly', windowSeconds: 604800, usedPercent: 90, resetsAt: now.add(const Duration(days: 3, hours: 4)), asOf: now.subtract(age)),
       ]);
 
-  testWidgets('each account is its name and one compact display-only line in the pace colour, red from 80; a stale reading '
+  testWidgets('each account is its name and one compact display-only line, grey under 60, amber 60-79, red from 80; a stale reading '
       'is faint; no reading, nothing', (tester) async {
     final store = await installFakes();
     isDesktop = true;
@@ -49,12 +49,12 @@ void main() {
     expect(inSide('5h'), findsOneWidget);
     expect(inSide('wk'), findsOneWidget);
     expect(find.descendant(of: sidebar, matching: find.textContaining('resets in')), findsNothing, reason: 'the resets are in the tooltip');
-    expect(colorOf('20%'), k.added, reason: '5h: under pace');
+    expect(colorOf('20%'), k.muted, reason: '5h: under 60');
     expect(colorOf('90%'), k.removed, reason: 'week: from 80');
     final line = find.descendant(of: sidebar, matching: find.byType(HostUsageLine));
     final bars = find.descendant(of: line, matching: find.byType(ProgressBar));
     expect(bars, findsNWidgets(2), reason: 'a bar for each window, before its percent');
-    expect(bars.first, paints..rrect()..rrect(color: k.added));
+    expect(bars.first, paints..rrect()..rrect(color: k.muted));
     // Each tick is where even use would be: 1h 10m of 5h left, and 3d 4h of 7d.
     final progress = [for (final b in tester.widgetList<ProgressBar>(bars)) b];
     expect(progress[0].tick, closeTo(1 - 70 / 300, 0.001), reason: '5h pace');

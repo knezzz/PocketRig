@@ -16,10 +16,13 @@ import 'graph_router.dart';
 /// colour of what they carry (see [WireKind]). A tap selects a seat: its wires go to full strength and the rest fade, its observes
 /// wires show; a tap on the selected seat opens it.
 class RigGraph extends StatefulWidget {
-  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.onPeek, this.settled = true, this.height});
+  const RigGraph({super.key, required this.seats, required this.topology, required this.queue, required this.onOpen, this.onMore, this.onTask, this.onPeek, this.settled = true, this.height, this.fitAll = false});
 
   /// The height the graph and its legend are centred in (the tab body's); null: no centring, just 24 px under the top.
   final double? height;
+
+  /// The panel holds the right edge: scale the graph down as far as it takes to show every seat in the width it has (no panning).
+  final bool fitAll;
 
   /// The tasks have been read: the ones in them when this turns true are not new, so they do not travel.
   final bool settled;
@@ -64,7 +67,7 @@ class _RigGraphState extends State<RigGraph> {
       LayoutBuilder(builder: (context, box) {
         final routed = RigGraphRouter.route(model.pods.length, model.routerCards, model.routerWires, fillWidth: box.maxWidth, fillHeight: room);
         // Fit to the page's width, down to minScale (about 7 px text); below that the graph pans from the first pod.
-        final scale = (box.maxWidth / routed.size.width).clamp(minScale, 1.0);
+        final scale = (box.maxWidth / routed.size.width).clamp(widget.fitAll ? 0.2 : minScale, 1.0);
         final h = routed.size.height * scale;
         return SizedBox(
         height: h,

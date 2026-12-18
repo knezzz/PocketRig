@@ -13,7 +13,7 @@ import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
-import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
+import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard, RigGraph;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -35,7 +35,7 @@ void main() {
     await setGraphPeek(AgentView.chat);
   });
 
-  Future<void> pumpGraph(WidgetTester tester, {double width = 1280, String rig = 'r-team'}) async {
+  Future<void> pumpGraph(WidgetTester tester, {double width = 1280, String rig = 'r-team', List<Seat>? only}) async {
     isDesktop = width >= 700;
     addTearDown(() => isDesktop = false);
     final store = await installFakes();
@@ -43,7 +43,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     fleet.sync(store.hosts);
-    final seats = [for (final n in nodes[rig]!) Seat.fromJson(n)];
+    final seats = only ?? [for (final n in nodes[rig]!) Seat.fromJson(n)];
     await tester.pumpWidget(AppScope(
         store: store,
         child: MaterialApp(
@@ -168,7 +168,10 @@ void main() {
     final panel = tester.getRect(find.byType(GraphPanelBody));
     expect(panel.right, closeTo(1280 - 8, 0.5));
     for (final card in tester.widgetList(find.byType(GraphSeatCard))) {
-      expect(panel.overlaps(tester.getRect(find.byWidget(card)).deflate(1)), isFalse, reason: 'no seat under the docked panel');
+      final r = tester.getRect(find.byWidget(card));
+      expect(panel.overlaps(r.deflate(1)), isFalse, reason: 'no seat under the docked panel');
+      expect(r.left, greaterThanOrEqualTo(0), reason: 'every seat whole, in the width left of the panel');
+      expect(r.right, lessThanOrEqualTo(panel.left), reason: 'not clipped by the panel: the graph re-scales to what is left');
     }
     // A click on another seat (now reachable) moves the panel's content, still docked.
     await tester.tap(find.ancestor(of: find.text('impl'), matching: find.byType(GraphSeatCard)).first, warnIfMissed: false);
@@ -180,6 +183,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(graphPanelDock.value, 0, reason: 'shut: the graph has its width back');
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('fitAll (the panel is docked): a graph wider than its room scales down until every seat is whole in it; without it, it pans', (tester) async {
+    final wide = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    final chain = RigTopology.fromJson(conveyorTopology);
+    Future<List<Rect>> cards(bool fit) async {
+      tester.view.physicalSize = const Size(240, 900); // far less room than the graph needs at its smallest ordinary scale
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(extensions: const [Tokens.dark]),
+          home: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: wide, topology: chain, queue: const [], onOpen: (_) {}, fitAll: fit)))));
+      await tester.pump(const Duration(milliseconds: 300));
+      return [for (final c in tester.widgetList(find.byType(GraphSeatCard))) tester.getRect(find.byWidget(c))];
+    }
+
+    final panning = await cards(false);
+    expect(panning.any((r) => r.right > 240), isTrue, reason: 'the fixture is wider than the room: it would clip');
+    final fitted = await cards(true);
+    expect(fitted, isNotEmpty);
+    for (final r in fitted) {
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(240), reason: 'every seat inside the visible width');
+    }
   });
 
   testWidgets('another seat moves the panel (one at a time); a click outside and Close shut it; Open opens the agent', (tester) async {

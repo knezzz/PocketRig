@@ -105,13 +105,15 @@ void main() {
   var zAnswers = <Map<String, Object?>>[];
 
   /// The panel (or [child]) for [seat] on homelab, with [open] asks in the feed and [rows] the lead sent.
-  Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child, List<Map<String, Object?>> more = const []}) async {
-    tester.view.physicalSize = const Size(390, 8000);
+  Future<void> mount(WidgetTester tester, {bool open = true, List<Map<String, Object?>>? rows, Widget? child, List<Map<String, Object?>> more = const [], double height = 8000, String? focus}) async {
+    tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     store = await installFakes();
     debugAgoClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
     SeatAsks.reset();
+    resetQuestionsScroll();
+    resetRepliedNow();
     wrote.clear();
     plainReplied = false;
     extraAttention = [if (open) _feedItem, ...more];
@@ -214,7 +216,7 @@ void main() {
             store,
             Builder(
                 builder: (context) => Scaffold(
-                    body: child ?? QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab)))))));
+                    body: child ?? QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab), focus: focus))))));
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -284,6 +286,50 @@ void main() {
     expect(find.textContaining('No answer recorded'), findsNothing);
     expect(find.textContaining('Replied · '), findsWidgets);
     expect(find.textContaining('Ship it, thanks'), findsWidgets);
+  });
+
+  Map<String, Object?> plainRow() => {
+        'qitemId': 'plain-1',
+        'state': 'pending',
+        'sourceSession': lead,
+        'destinationSession': 'person@external',
+        'humanIntent': null,
+        'summary': 'TEST, ignore: QA reply-everywhere',
+        'body': 'line 1 of the ask',
+        'tags': ['test'],
+        'tsCreated': '2026-12-14T09:00:00.000Z',
+        'tsUpdated': '2026-12-14T09:00:00.000Z',
+        'humanQuestions': null,
+        'humanAnswers': null,
+      };
+  const plainFeed = {'id': 'queue:plain-1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'approve'}, 'asker': lead, 'summary': 'TEST, ignore: QA reply-everywhere', 'at': '2026-12-14T09:00:00.000Z', 'revision': 'r1'};
+
+  testWidgets("Answer opens the tab at that ask's reply field, focused and on screen, though the card is 50 lines long", (tester) async {
+    await mount(tester, open: false, rows: [plainRow()], more: [plainFeed], focus: 'plain-1', height: 700);
+    await tester.pump(const Duration(milliseconds: 500));
+    final field = find.descendant(of: find.byType(PersonReplyBox), matching: find.byType(TextField));
+    final top = tester.getTopLeft(field).dy;
+    expect(top >= 0 && top < 700, isTrue, reason: 'the field is inside the 700 px view, not below the fold (at $top)');
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a rebuild (the feed refreshing, the host redrawing) leaves the list where the person scrolled it', (tester) async {
+    await mount(tester, open: false, rows: [plainRow()], more: [plainFeed], height: 700);
+    final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    tester.state<ScrollableState>(list).position.jumpTo(300);
+    await tester.pump();
+    expect(tester.state<ScrollableState>(list).position.pixels, 300);
+    await fleet.feedFor(homelab).refresh();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first).position.pixels, 300);
+    // The panel redrawn by a parent that streams (a new widget each frame).
+    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: QuestionsPanel(host: homelab, seat: seat, feed: fleet.feedFor(homelab))))));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first).position.pixels, 300);
   });
 
   testWidgets('closed asks with a reply row: the tab draws first and the replies fill in; a miss is kept, not read again; the newest reply shows', (tester) async {

@@ -183,6 +183,10 @@ class QuestionsPanel extends StatefulWidget {
   State<QuestionsPanel> createState() => _QuestionsPanelState();
 }
 
+/// Forgets where the panels were scrolled (tests mount many).
+@visibleForTesting
+void resetQuestionsScroll() => _QuestionsPanelState._offsets.clear();
+
 class _QuestionsPanelState extends State<QuestionsPanel> {
   late SeatAsks _asks = SeatAsks.of(widget.host, widget.seat.sessionName ?? '');
   (CoreApp, List<CoreAsk>)? _core;
@@ -193,7 +197,27 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
   String? _unfolded;
   final _details = <String, List<AskAnswer>>{};
   final _focusKey = GlobalKey();
+
+  /// The focused ask's reply box and its field: Answer lands on the field, not on the top of a long card.
+  final _replyKey = GlobalKey();
+  final _replyFocus = FocusNode();
+  final _scroll = ScrollController(); // kept, so a rebuild never moves the list
+
+  /// Where each panel's list was scrolled to, kept past this State: a parent that rebuilds the panel as a new one (a chat streaming
+  /// beside it) restores it once the cards are drawn again, not clamped to the short 'Loading' list.
+  static final _offsets = <String, double>{};
+  String get _where => '${widget.host.id}|${widget.seat.sessionName}';
+  double? _restore;
+  var _tries = 0;
   String? _scrolledTo;
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_remember);
+    _replyFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// Asks answered here: their cards go at once, before the feed drops them at its next read.
   final _answered = <String>{};
@@ -216,9 +240,15 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
     }
   }
 
+  void _remember() {
+    if (_restore == null && _scroll.hasClients && _settled) _offsets[_where] = _scroll.offset;
+  }
+
   @override
   void initState() {
     super.initState();
+    _restore = widget.focus == null ? _offsets[_where] : null; // an ask asked for wins over the old place
+    _scroll.addListener(_remember);
     WidgetsBinding.instance.addPostFrameCallback((_) => _mounted());
   }
 
@@ -286,13 +316,27 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         // Once per ask asked for, when its row is built (the history may still be loading).
         if (widget.focus != null && widget.focus != _scrolledTo) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            final c = _focusKey.currentContext;
+            final box = _replyKey.currentContext;
+            final c = box ?? _focusKey.currentContext;
             if (c == null || !mounted) return;
             _scrolledTo = widget.focus;
             Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 200));
+            if (box != null) _replyFocus.requestFocus();
           });
         }
-        return ListView(padding: const EdgeInsets.all(12), children: _body(context, open));
+        final body = _body(context, open);
+        if (_restore case final r? when _settled && _core != null && _coreDone.containsAll([for (final i in open) i.requestId])) {
+          // Tried at each build until the list is long enough (a long ask's text lands after the cards), five times at most.
+          if (++_tries >= 5) _restore = null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_scroll.hasClients) return;
+            final max = _scroll.position.maxScrollExtent;
+            _scroll.jumpTo(r.clamp(0.0, max));
+            if (max >= r) _restore = null;
+          });
+        }
+        // ignore: deprecated_member_use
+        return ListView(controller: _scroll, cacheExtent: double.maxFinite, padding: const EdgeInsets.all(12), children: body);
       },
     );
   }
@@ -444,7 +488,8 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
           ),
           // The same reply box as Needs you: one path through the daemon. Answered, the card goes at once.
           if (widget.feed case final f? when !permissionAsk(widget.host, widget.seat, i.requestId!))
-            if (personReplyBoxOn(f, f.api, i, onSent: () => _repliedHere(i)) case final box?) Padding(padding: const EdgeInsets.only(top: 8), child: box),
+            if (personReplyBoxOn(f, f.api, i, onSent: () => _repliedHere(i), focus: i.requestId == widget.focus ? _replyFocus : null) case final box?)
+              Padding(key: i.requestId == widget.focus ? _replyKey : null, padding: const EdgeInsets.only(top: 8), child: box),
         ]),
       );
 
@@ -455,6 +500,13 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
             item: i,
             heading: '$who asks',
             box: !permissionAsk(widget.host, widget.seat, i.requestId!),
+            replyKey: i.requestId == widget.focus ? _replyKey : null,
+            replyFocus: i.requestId == widget.focus ? _replyFocus : null,
+            onBody: () {
+              if (!mounted) return;
+              if (_scrolledTo == widget.focus) _scrolledTo = null;
+              setState(() {});
+            },
             onSent: () => _repliedHere(i)),
       );
 
@@ -479,7 +531,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 
 /// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
 class _UpdateCard extends StatefulWidget {
-  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true});
+  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.replyKey, this.replyFocus, this.onBody});
   final HostFeed feed;
   final AttentionItem item;
   final VoidCallback onSent;
@@ -487,6 +539,13 @@ class _UpdateCard extends StatefulWidget {
   /// A line above the text ("lead asks"), and whether the reply box shows (not on a runner's permission ask).
   final String? heading;
   final bool box;
+
+  /// Set on the ask Answer opened the tab at: the box is the scroll target and its field takes the focus.
+  final GlobalKey? replyKey;
+  final FocusNode? replyFocus;
+
+  /// The full text has landed (the card grew): the tab scrolls to the box again.
+  final VoidCallback? onBody;
 
   @override
   State<_UpdateCard> createState() => _UpdateCardState();
@@ -504,6 +563,7 @@ class _UpdateCardState extends State<_UpdateCard> {
           _body = '${d['body']}';
           _evidence = d['evidenceRef'] is String && (d['evidenceRef'] as String).isNotEmpty ? d['evidenceRef'] as String : null;
         });
+        widget.onBody?.call();
       }
     }, onError: (_) {}); // failed: the summary stands
   }
@@ -524,7 +584,8 @@ class _UpdateCardState extends State<_UpdateCard> {
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(widget.item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
             SelectableText(text, style: TextStyle(fontSize: kText, height: 1.45, color: k.ink)),
             if (_evidence case final e?) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText('Evidence: $e', style: TextStyle(fontSize: kSmall, color: k.muted))),
-            if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+            if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent, focus: widget.replyFocus) case final box?)
+              Padding(key: widget.replyKey, padding: const EdgeInsets.only(top: 10), child: box),
           ]),
         ),
       ),

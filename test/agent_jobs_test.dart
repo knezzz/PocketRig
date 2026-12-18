@@ -151,7 +151,7 @@ void main() {
 
     // On a shell: the terminal turns blue, and the rig's active view lists every running agent.
     const k = Tokens.dark;
-    expect(Status.shell.edge(k), k.shell);
+    expect(Status.shell.edge(k), k.added, reason: 'a shell says Working: the Working green');
     expect(Status.shell.termBg(k), isNot(k.termBg));
     final f = Fleet();
     final agent = Seat(rigId: 'r', logicalId: 'qa', runtime: 'claude-code')..jobs = idle;

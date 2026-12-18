@@ -226,14 +226,13 @@ void main() {
     }
   });
 
-  testWidgets('shells and monitors are the accent blue, apart from Working green; the waiting line too', (tester) async {
+  testWidgets('a shell or monitor says Working, so it is the Working green (mark, spinner and the waiting line): one status, one colour', (tester) async {
     for (final k in [Tokens.light, Tokens.dark]) {
-      expect(k.shell, k.accent);
-      expect(Status.shell.color(k), isNot(Status.working.color(k)));
+      expect(Status.shell.color(k), Status.working.color(k));
     }
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
         home: const Material(child: AgentRow(name: 'lead', status: Status.shell, task: 'monitor: deploy'))));
-    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.shell);
+    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.added);
   });
 }

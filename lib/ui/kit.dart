@@ -997,10 +997,10 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
 /// One color per status word, everywhere a status is shown as a pill:
 /// queue items, slices, rigs, pull requests, inbox kinds.
 Tone statusTone(String status) => switch (statusOfWord(status)) {
-      Status.working || Status.degraded => Tone.good,
+      Status.working => Tone.good,
       Status.ok => Tone.done,
       Status.failed => Tone.bad,
-      Status.needsYou => Tone.hot,
+      Status.needsYou || Status.degraded => Tone.hot,
       Status.idle => Tone.outline,
       _ => Tone.light,
     };
@@ -1009,11 +1009,12 @@ Tone statusTone(String status) => switch (statusOfWord(status)) {
 /// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [statusTone] only picks the pill's style.
 Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
       'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Status.working,
-      'done' || 'completed' || 'passing' || 'approved' || 'ready' || 'answered' => Status.ok,
+      'passing' || 'approved' || 'ready' => Status.ok,
       'blocked' || 'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
       'degraded' => Status.degraded,
       'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Status.needsYou,
       'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
+      // Done is over, not running: grey like its mark (green means working).
       _ => Status.stopped,
     };
 
@@ -1461,7 +1462,7 @@ class AgentRow extends StatelessWidget {
                     Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? k.shell : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? Status.shell.textColor(k) : k.muted))),
                 ]),
               ),
             ),

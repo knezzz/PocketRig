@@ -149,7 +149,8 @@ void main() {
   test('status words map to one color each', () {
     expect([statusTone('active'), statusTone('in-progress'), statusTone('running'), statusTone('OPEN')],
         everyElement(Tone.good));
-    expect([statusTone('done'), statusTone('completed')], everyElement(Tone.done));
+    expect([statusTone('passing'), statusTone('approved')], everyElement(Tone.done));
+    expect([statusTone('done'), statusTone('completed')], everyElement(Tone.light), reason: 'done is over: grey like its mark');
     expect([statusTone('blocked'), statusTone('failed'), statusTone('denied')], everyElement(Tone.bad));
     expect([statusTone('permission'), statusTone('question'), statusTone('needs you')], everyElement(Tone.hot));
     expect([statusTone('pending'), statusTone('handed-off')], everyElement(Tone.outline));

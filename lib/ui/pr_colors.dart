@@ -49,7 +49,8 @@ CheckKind checkKind(PullRequest pr) => pr.checksFailed > 0
 /// Primer's check colours (fg.success, fg.danger, fg.attention), light and dark; no checks is the faint grey.
 Color checkColor(Tokens k, CheckKind kind) => switch (kind) {
       CheckKind.passed => prColor(k, PrKind.open),
-      CheckKind.failed => prColor(k, PrKind.closed),
+      // Primer's danger red, lightened in dark (#f85149 reads 4.4:1 on a card; #ff7b72 5.9:1).
+      CheckKind.failed => k.isDark ? const Color(0xFFFF7B72) : prColor(k, PrKind.closed),
       CheckKind.pending => k.isDark ? const Color(0xFFD29922) : const Color(0xFF9A6700),
       CheckKind.none => k.faint,
     };

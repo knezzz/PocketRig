@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/git_status.dart';
@@ -33,7 +35,8 @@ void main() {
 
   test("merged is not 'done' on a pull request, and statusTone no longer knows it", () {
     expect(statusTone('merged'), Tone.light);
-    expect(statusTone('done'), Tone.done);
+    expect(statusTone('done'), Tone.light, reason: 'done is over: grey like its mark');
+    expect(statusTone('passing'), Tone.done);
   });
 
   testWidgets("the state word of a PR line is in its colour, the rest is not", (tester) async {
@@ -48,13 +51,38 @@ void main() {
   });
 }
 
+double _lum(Color c) {
+  double f(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+}
+
+double _contrast(Color a, Color b) {
+  final x = _lum(a), y = _lum(b);
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
 void statusTests() {
+  test('check and PR state text reads at 4.5:1 on a card, light and dark', () {
+    for (final k in [Tokens.light, Tokens.dark]) {
+      for (final c in CheckKind.values.where((c) => c != CheckKind.none)) {
+        expect(_contrast(checkColor(k, c), k.surface), greaterThanOrEqualTo(4.5), reason: '$c ${k.isDark ? 'dark' : 'light'}');
+      }
+    }
+  });
+
+  test('Done is grey like its mark, not working green; a shell seat is the working green', () {
+    const k = Tokens.light;
+    expect(statusColorOf(k, 'done'), k.muted);
+    expect(statusColorOf(k, 'completed'), k.muted);
+    expect(Status.shell.color(k), Status.working.color(k));
+  });
+
   test('one table: a status word has one colour in a pill, a line of text and a mark', () {
     const k = Tokens.light;
     for (final w in ['active', 'in-progress', 'running', 'open', 'working']) {
       expect(statusColorOf(k, w), Status.working.textColor(k), reason: w);
     }
-    for (final w in ['done', 'completed', 'passing', 'approved', 'answered']) {
+    for (final w in ['passing', 'approved']) {
       expect(statusColorOf(k, w), Status.ok.textColor(k), reason: w);
     }
     for (final w in ['blocked', 'failed', 'denied']) {
@@ -63,9 +91,10 @@ void statusTests() {
     expect(statusColorOf(k, 'needs you'), k.wait);
     expect(statusColorOf(k, 'pending'), Status.idle.textColor(k), reason: 'pending was ink as a pill, muted as a seat; one now');
     expect(statusColorOf(k, 'canceled'), k.muted);
-    expect(Status.shell.textColor(k), Status.working.textColor(k), reason: "a seat on a shell says 'Working'");
     // The pill's style follows the same word.
-    expect(statusTone('degraded'), Tone.good);
+    expect(statusTone('degraded'), Tone.hot, reason: 'a warning: amber, like needs you');
+    expect(Status.degraded.color(k), Status.needsYou.color(k));
+    expect(statusColorOf(k, 'degraded'), k.wait);
     expect(statusTone('blocked'), Tone.bad);
     expect(statusTone('pending'), Tone.outline);
   });
@@ -81,7 +110,7 @@ void statusTests() {
     expect(checkColor(Tokens.light, CheckKind.failed), const Color(0xFFCF222E));
     expect(checkColor(Tokens.light, CheckKind.pending), const Color(0xFF9A6700));
     expect(checkColor(Tokens.dark, CheckKind.passed), const Color(0xFF3FB950));
-    expect(checkColor(Tokens.dark, CheckKind.failed), const Color(0xFFF85149));
+    expect(checkColor(Tokens.dark, CheckKind.failed), const Color(0xFFFF7B72), reason: 'lightened: #f85149 is 4.4:1 on a dark card');
     expect(checkColor(Tokens.dark, CheckKind.pending), const Color(0xFFD29922));
   });
 }

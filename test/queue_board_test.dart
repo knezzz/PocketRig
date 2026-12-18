@@ -81,6 +81,8 @@ void main() {
       final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'On your answer: Ship 2.4 today or wait for the fix?');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'On your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'waits on the person: amber');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).tone, Status.needsYou);
     });
     test('blocked on a gate: the gate in words', () {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'external:ci-green'})).text, 'On an outside event');
@@ -94,7 +96,7 @@ void main() {
     });
     test('done: Done, Answered, Handed to, Canceled, Denied (no actor: the list rows don\'t carry who closed it)', () {
       Duration h(int n) => Duration(hours: n);
-      expect(line(_q('a', 'done', age: h(1), more: {'closureReason': 'no-follow-on'})), (text: 'Done', tone: Status.ok, age: '1 h'));
+      expect(line(_q('a', 'done', age: h(1), more: {'closureReason': 'no-follow-on'})), (text: 'Done', tone: Status.stopped, age: '1 h'));
       final answered = _q('a', 'done', to: _person, age: h(3), more: {
         'humanQuestions': [
           {'id': 'card', 'question': 'Which card?', 'options': [{'id': 'live', 'label': 'Use the live key'}, {'id': 'sandbox', 'label': 'Use the sandbox key'}]},
@@ -110,8 +112,8 @@ void main() {
       expect(line(_q('a', 'denied')).text, 'Denied');
     });
     test("each closed word is written in its status colour: Done and Answered ok, Handed to idle, Canceled stopped, Denied failed", () {
-      expect(line(_q('a', 'done', more: {'closureReason': 'no-follow-on'})).tone, Status.ok);
-      expect(line(_q('a', 'done', more: {'humanAnswers': {'x': 'y'}})).tone, Status.ok);
+      expect(line(_q('a', 'done', more: {'closureReason': 'no-follow-on'})).tone, Status.stopped);
+      expect(line(_q('a', 'done', more: {'humanAnswers': {'x': 'y'}})).tone, Status.stopped);
       expect(line(_q('a', 'handed-off', more: {'closureReason': 'handed_off_to', 'handedOffTo': 'tester@shop'})).tone, Status.idle);
       expect(line(_q('a', 'canceled')).tone, Status.stopped);
       expect(line(_q('a', 'denied')).tone, Status.failed);

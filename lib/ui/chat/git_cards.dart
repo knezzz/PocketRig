@@ -135,6 +135,17 @@ class ChangesCard extends StatelessWidget {
   }
 }
 
+/// A drawn dot (filled, or a ring) then a space: the app's mono font has no ring glyph (U+25CB), so a typed one is a box.
+InlineSpan _dot(Color color, bool filled) => WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: DecoratedBox(
+            decoration: BoxDecoration(color: filled ? color : null, border: filled ? null : Border.all(color: color, width: 1.2), shape: BoxShape.circle),
+            child: const SizedBox(width: 8, height: 8)),
+      ),
+    );
+
 /// The branch's pull request: state, checks, review, and a link.
 class PrCard extends StatelessWidget {
   const PrCard({super.key, required this.pr});
@@ -176,10 +187,10 @@ class PrCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Text.rich(TextSpan(children: [
-              TextSpan(text: pr.checks == 'passing' ? '● ' : '○ ', style: TextStyle(color: checkColor(k, checkKind(pr)))),
+              _dot(checkColor(k, checkKind(pr)), pr.checks == 'passing'),
               TextSpan(text: checks, style: TextStyle(color: pr.checksFailed > 0 ? checkColor(k, CheckKind.failed) : null)),
             ]), style: muted),
-            Text('${pr.reviewDecision == 'APPROVED' ? '●' : '○'} $review', style: muted),
+            Text.rich(TextSpan(children: [_dot(k.muted, pr.reviewDecision == 'APPROVED'), TextSpan(text: review)]), style: muted),
             if (pr.headRef != null && pr.baseRef != null) Text('${pr.headRef} → ${pr.baseRef}', style: muted),
             if (pr.url != null) ...[
               const SizedBox(height: 8),

@@ -63,9 +63,8 @@ enum Status {
 
   /// The mark's colour in [k].
   Color color(Tokens k) => switch (this) {
-        Status.needsYou => k.waitDot,
-        Status.working || Status.degraded || Status.ok => k.added,
-        Status.shell => k.shell,
+        Status.needsYou || Status.degraded => k.waitDot, // degraded is a warning: the needs-you amber, in its own ring shape
+        Status.working || Status.shell || Status.ok => k.added, // a seat on a shell says 'Working': one status, one colour
         Status.failed => k.removed,
         Status.idle || Status.stopped || Status.unreachable => k.muted,
       };
@@ -80,8 +79,7 @@ enum Status {
       };
 
   /// The color for text and counts.
-  /// A seat on a shell says 'Working', so its words are the working colour (its mark keeps the shell colour).
-  Color textColor(Tokens k) => switch (this) { Status.needsYou => k.wait, Status.shell => Status.working.color(k), _ => color(k) };
+  Color textColor(Tokens k) => switch (this) { Status.needsYou || Status.degraded => k.wait, _ => color(k) };
 }
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.

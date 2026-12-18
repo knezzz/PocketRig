@@ -123,7 +123,7 @@ class _LooseRow extends StatelessWidget {
               if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
               if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
             ].join(' · '),
-            style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
+            style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.textColor(k) : null))),
       ]),
     );
   }
@@ -316,7 +316,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                     style: TextStyle(
                         fontSize: kText,
                         fontWeight: FontWeight.w600,
-                        color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? k.shell : null))),
+                        color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.textColor(k) : null))),
               ),
               // The runtime's mark, named: it was an unexplained sunburst.
               Text(RuntimeGlyph.label(a.runtime), style: TextStyle(fontSize: kSmall, color: k.muted)),

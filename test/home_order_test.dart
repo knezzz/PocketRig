@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/fleet.dart' show HostFeed, holdSeats;
 import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/data/projects.dart';
 import 'package:pocket_rig/models.dart';
@@ -44,5 +45,23 @@ void main() {
     expect(shown, ['a', 'c'], reason: 'missing on two polls in a row');
     shown = poll(shown, ['a', 'c']);
     expect(shown, ['a', 'c']);
+  });
+
+  test('a seat the reply left out is listed once, held (dimmed, no status); a second miss drops it; the app\'s own Remove drops it at once', () {
+    Seat seat(String id) => Seat(rigId: 'r', logicalId: id, runtime: 'claude-code', sessionName: '$id@r');
+    final rig = Rig.fromJson({'rigId': 'r', 'name': 'r', 'nodeCount': 2, 'runningCount': 2, 'status': 'running'});
+    final a = seat('a'), b = seat('b');
+    final misses = <String, int>{};
+    var shown = holdSeats(RigWithSeats(rig, [seat('a')]), [a, b], misses);
+    expect(shown.seats.map((s) => s.logicalId), ['a', 'b']);
+    expect(shown.seats.last.held, isTrue, reason: 'b was not in the reply: kept, but marked');
+    expect(shown.seats.first.held, isFalse);
+    shown = holdSeats(RigWithSeats(rig, [seat('a')]), shown.seats, misses);
+    expect(shown.seats.map((s) => s.logicalId), ['a'], reason: 'missing twice in a row');
+    // Remove: the feed lists the seat no more at once.
+    final feed = HostFeed(Host(id: 'h', name: 'h', address: 'h', sshUser: 'me'));
+    feed.rigs = [RigWithSeats(rig, [a, b])];
+    feed.forgetSeat(b);
+    expect(feed.rigs.single.seats.map((s) => s.logicalId), ['a']);
   });
 }

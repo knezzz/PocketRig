@@ -485,16 +485,16 @@ class _RigsHomeState extends State<RigsHome> {
               AgentRow(
                 name: s.logicalId,
                 mainMark: MainMarkOfSeat(s),
-                status: seatStatusOf(s, feed),
+                status: s.held ? Status.idle : seatStatusOf(s, feed),
                 runtime: s.runtime,
-                needsYou: seatStatusOf(s, feed) == Status.needsYou,
+                needsYou: !s.held && seatStatusOf(s, feed) == Status.needsYou,
                 taskColor: s.launchFailed ? k.removed : null,
                 // Only when it runs in another worktree than its rig.
                 extra: seatPlaceChip(s, r.primaryCwd),
                 task: s.launchFailed ? seatTask(s) : _said(host, s) ?? seatTask(s),
                 age: s.lastActivityAt == null || s.launchFailed ? null : ago(s.lastActivityAt),
                 context: s.launchFailed ? null : s.contextUsedPercent,
-                dim: dim,
+                dim: dim || s.held,
                 openLabel: seatRowLabel(s),
                 onTap: () {
                   useHost(context, host);
@@ -561,7 +561,7 @@ class _RigsHomeState extends State<RigsHome> {
           rows(seats),
           if (folded.isNotEmpty) ...[
             if (open) rows(folded, dim: true),
-            _foldLine(context, key, folded.length, 'idle', label),
+            _foldLine(context, key, folded.length, 'stopped', label),
           ],
         ]),
       ),

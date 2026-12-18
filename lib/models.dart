@@ -429,6 +429,9 @@ class Seat {
   /// process list, set by the feed after loading): running, but spending no tokens.
   List<AgentJob> jobs = const [];
 
+  /// Left out of the daemon's last reply but still listed (one miss is held): its status is its last, so lists dim it and show none.
+  bool held = false;
+
   /// Depth in the rig's hierarchy, 0 for the top (set by the feed from the topology); null until known.
   int? level;
 

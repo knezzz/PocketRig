@@ -41,7 +41,7 @@ void main() {
         isFalse, reason: 'a stopped agent of a running rig folds');
   });
 
-  testWidgets('a rig card folds its stopped and idle agents into "+N idle  show ▾", which opens in place, dimmed, and is remembered',
+  testWidgets('a rig card folds its stopped and idle agents into "+N stopped  show ▾", which opens in place, dimmed, and is remembered',
       (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
@@ -55,7 +55,7 @@ void main() {
     expect(inHome(find.text('attacker')), findsOneWidget);
     expect(inHome(find.text('defender')), findsNothing);
     Finder card(String rig) => find.ancestor(of: inHome(find.text(rig)), matching: find.byType(Column)).first;
-    expect(find.descendant(of: card('adversarial-review'), matching: find.text('+1 idle')), findsOneWidget);
+    expect(find.descendant(of: card('adversarial-review'), matching: find.text('+1 stopped')), findsOneWidget);
     await tester.tap(find.descendant(of: card('adversarial-review'), matching: find.text('show ▾')));
     await tester.pump();
     expect(inHome(find.text('defender')), findsOneWidget, reason: 'opened in place');
@@ -242,7 +242,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the whole "+N idle" line opens the fold, not only its words', (tester) async {
+  testWidgets('the whole "+N stopped" line opens the fold, not only its words', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
@@ -250,7 +250,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final card = find.byKey(const ValueKey('rigs-cards'));
-    final line = find.ancestor(of: find.descendant(of: card, matching: find.text('+1 idle')).first, matching: find.byType(InkWell)).first;
+    final line = find.ancestor(of: find.descendant(of: card, matching: find.text('+1 stopped')).first, matching: find.byType(InkWell)).first;
     final r = tester.getRect(line);
     await tester.tapAt(Offset(r.center.dx, r.center.dy));
     await tester.pump();

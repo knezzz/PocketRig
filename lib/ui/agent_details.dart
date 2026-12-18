@@ -267,6 +267,7 @@ Future<bool> removeSeatFromRig(BuildContext context, Seat seat, String rigName) 
   }
   try {
     await api.removeSeat(seat.rigId, seat.logicalId);
+    fleet.forgetSeat(seat);
     toastOn(messenger, k, 'Removed ${seat.logicalId}');
     return true;
   } catch (e) {

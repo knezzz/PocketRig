@@ -102,6 +102,16 @@ Map<int, LastMessage> parseLastMessages(String out) {
 /// their seats, agents outside a rig, the daemon's attention feed, and (on
 /// request) each agent's newest chat message. Reloads when the daemon's
 /// event stream reports something, and polls as the fallback.
+/// [r] with the seats [previous] had that [r] lacks for the first time (marked [Seat.held]); a second miss in a row drops them.
+RigWithSeats holdSeats(RigWithSeats r, List<Seat> previous, Map<String, int> misses) {
+  final seats = holdMissing(previous, r.seats, (s) => s.nodeId ?? s.logicalId, misses);
+  if (seats.length == r.seats.length) return r;
+  for (final s in seats) {
+    if (!r.seats.contains(s)) s.held = true;
+  }
+  return RigWithSeats(r.rig, seats);
+}
+
 class HostFeed extends ChangeNotifier {
   HostFeed(this._host);
 
@@ -154,11 +164,18 @@ class HostFeed extends ChangeNotifier {
   final _rigMisses = <String, int>{};
   final _seatMisses = <String, Map<String, int>>{};
 
-  /// [r] with the seats [previous] had that this reply lacks for the first time.
-  RigWithSeats _holdSeats(RigWithSeats r, List<Seat> previous) {
-    final seats = holdMissing(previous, r.seats, (s) => s.nodeId ?? s.logicalId, _seatMisses.putIfAbsent(r.rig.id, () => {}));
-    return seats.length == r.seats.length ? r : RigWithSeats(r.rig, seats);
+  /// [seat] was removed by the person here: gone from the lists now, and not held for a poll.
+  void forgetSeat(Seat seat) {
+    final i = rigs.indexWhere((r) => r.rig.id == seat.rigId);
+    if (i < 0) return;
+    final r = rigs[i];
+    final key = seat.nodeId ?? seat.logicalId;
+    rigs = [...rigs]..[i] = RigWithSeats(r.rig, [for (final s in r.seats) if ((s.nodeId ?? s.logicalId) != key) s]);
+    _seatMisses[seat.rigId]?.remove(key);
+    _notify();
   }
+
+  RigWithSeats _holdSeats(RigWithSeats r, List<Seat> previous) => holdSeats(r, previous, _seatMisses.putIfAbsent(r.rig.id, () => {}));
 
   /// Each rig's seat levels (Seat.level), by rig id: fetched once per rig, as a rig's hierarchy rarely changes.
   final _levels = <String, Map<String, int>>{};
@@ -786,6 +803,13 @@ class Fleet extends ChangeNotifier {
       return f;
     }
     return _feeds[host.id] = HostFeed(host);
+  }
+
+  /// Takes [seat] out of every feed's lists at once (the person removed it).
+  void forgetSeat(Seat seat) {
+    for (final f in _feeds.values) {
+      f.forgetSeat(seat);
+    }
   }
 
   /// The feeds of [hosts], in order; feeds of removed hosts are dropped.

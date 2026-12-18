@@ -1247,11 +1247,12 @@ class _RigGroup extends StatelessWidget {
       ),
       if (view == RigView.active && shown.isEmpty && seats.isNotEmpty) _noActive(context, depth + 1, asAgent: true),
       for (final s in shown) ...[
-          _Row(
+          // A seat the daemon left out of its last reply (it may be gone) is dimmed, with no status.
+          Opacity(opacity: s.held ? 0.55 : 1, child: _Row(
             level: _Level.agent,
             depth: depth + 1,
-            agentStatus: seatStatusOf(s, feed),
-            statusWords: asksSpoken(s, feed),
+            agentStatus: s.held ? Status.idle : seatStatusOf(s, feed),
+            statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
@@ -1268,7 +1269,7 @@ class _RigGroup extends StatelessWidget {
               showActionRows(context, s.logicalId,
                   seatMenuRows(context, r.rig.name, s, onDetails: () => showSeatSheet(context, r.rig.name, s)));
             },
-          ),
+          )),
           ..._subagentRows(context, host, s, depth + 1, () => onSeat(s)),
           ...jobRows(s.jobs, depth + 1, (job) {
             useHost(context, host);

@@ -285,6 +285,7 @@ class Seat {
     this.outputTokens,
     this.costUsd,
     this.model,
+    this.observedModel,
     this.effort,
     this.startupStatus,
     this.latestError,
@@ -314,6 +315,9 @@ class Seat {
 
   /// The node row's `model`: the configured model id; null means the runtime's default.
   final String? model;
+
+  /// The model the session last answered with (the node row's `modelObservation`), which is what runs whatever is configured.
+  final String? observedModel;
 
   /// "claude-opus-4-5-20250929" → "opus-4-5"; null when no model is configured.
   String? get shortModel {
@@ -495,6 +499,7 @@ class Seat {
       outputTokens: _usage(j['contextUsage'], 'totalOutputTokens')?.toInt(),
       costUsd: _usage(j['contextUsage'], 'clientCostEstimateUsd')?.toDouble(),
       model: _s(j['model']),
+      observedModel: _observedModel(j['modelObservation']),
       effort: _s(j['effort']),
       startupStatus: _s(j['startupStatus']),
       latestError: _s(j['latestError']),
@@ -856,13 +861,19 @@ bool isUnder(String path, String root) => path == root || path.startsWith(root.e
 /// The worktree's folder [cwd] is in (`<project>/.claude/worktrees/<name>`), or null when it isn't in one.
 String? worktreeRoot(String? cwd) => cwd == null ? null : RegExp('^(.+?/$worktreeDirs/[^/]+)').firstMatch(cwd)?.group(1);
 
-/// Which agent runs a seat, as one muted line: 'Claude · Opus 5.5', 'Codex · gpt-5', 'Claude · default' (no model set). Null for a
+/// The model id inside a node's `modelObservation`: the daemon's object ({model, observedAt, ...}) or its list form ([model, source, at]).
+String? _observedModel(Object? o) {
+  final m = o is Map ? (o['model'] ?? o['observedModel']) : (o is List && o.isNotEmpty ? o.first : null);
+  return m is String && m.trim().isNotEmpty ? m.trim() : null;
+}
+
+/// Which agent runs a seat, as one muted line: 'Claude · Opus 5.5', 'Codex · gpt-5', 'Claude · default' (the model it last answered with, else the configured one, else default). Null for a
 /// seat with no runtime (a shell, a plain terminal).
 String? seatAgentLine(Seat s) {
   final r = s.runtime;
   if (r == null) return null;
   final name = switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
-  final m = s.model;
+  final m = s.observedModel ?? s.model;
   return '$name · ${m == null || m.isEmpty ? 'default' : (s.isClaude ? modelLabel(m) : m)}';
 }
 

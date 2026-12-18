@@ -16,6 +16,16 @@ void main() {
     expect(seatAgentLine(s(null, null)), isNull);
   });
 
+  test('the model it last answered with wins over the configured one; default only when neither is known', () {
+    Map<String, Object?> node(Object? observed, String? model) => {
+          'rigId': 'r', 'logicalId': 'x', 'runtime': 'claude-code', 'model': model, if (observed != null) 'modelObservation': observed,
+        };
+    expect(seatAgentLine(Seat.fromJson(node({'model': 'claude-opus-5-5', 'observedAt': '2026-12-18T10:00:00Z'}, null))), 'Claude · Opus 5.5');
+    expect(seatAgentLine(Seat.fromJson(node(['claude-sonnet-5-5', 'claude-assistant-response', '2026-12-18T10:00:00Z'], 'claude-opus-5-5'))), 'Claude · Sonnet 5.5');
+    expect(seatAgentLine(Seat.fromJson(node({'observedAt': '2026-12-18T10:00:00Z'}, 'claude-haiku-5-5'))), 'Claude · Haiku 5.5', reason: 'an observation without a model falls back');
+    expect(seatAgentLine(Seat.fromJson(node(null, null))), 'Claude · default');
+  });
+
   for (final w in [390.0, 320.0]) {
     testWidgets('the rig page lists which agent runs each seat, on the row and on the graph card, at $w, without overflow', (tester) async {
       final store = await installFakes();

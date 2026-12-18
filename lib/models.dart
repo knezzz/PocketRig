@@ -627,6 +627,10 @@ class QueueItem {
   final String id;
   final String summary;
 
+  /// A blocked item waits on an ask to the person (another row, still open, sent to them): worked out once where the queue is read
+  /// ([OpenRigClient.linkBlockers]), so the board, the graph and the chat all show it the same.
+  bool waitsOnPerson = false;
+
   /// `mission:<id>`, `slice:<id>` and any others the sender gave it.
   final List<String> tags;
 

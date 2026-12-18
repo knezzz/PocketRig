@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient;
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
 import 'package:pocket_rig/ui/rig/queue_board.dart';
@@ -83,7 +84,10 @@ void main() {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'On your answer: Ship 2.4 today or wait for the fix?');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'On your answer');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'waits on the person: amber');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).tone, Status.needsYou);
+      final onAsk = _q('a', 'blocked', more: {'blockedOn': 'b'});
+      OpenRigClient.linkBlockers([onAsk, ask]); // done once where the queue is read
+      expect(line(onAsk, [ask]).tone, Status.needsYou);
+      expect(rowStatus(onAsk, null), Status.needsYou, reason: 'the graph and the chat read the same value, with no row lookup');
     });
     test('blocked on a gate: the gate in words', () {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'external:ci-green'})).text, 'On an outside event');
@@ -377,9 +381,14 @@ void main() {
     expect(rowStatus(_q('a', 'denied'), const {}), Status.failed);
     expect(rowStatus(_q('a', 'blocked'), const {}), Status.idle, reason: 'blocked with no reason: waiting');
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'external:ci'}), const {}), Status.idle);
-    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'b'}), const {}, {'b': _q('b', 'pending')}), Status.idle, reason: 'on another item');
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'b'}), const {}), Status.idle, reason: 'on another item');
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.needsYou);
-    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'p'}), const {}, {'p': person}), Status.needsYou, reason: 'on an ask to the person');
+    final onAsk = _q('a', 'blocked', more: {'blockedOn': 'p'});
+    expect(rowStatus(onAsk, const {}), Status.idle, reason: 'before the read links it');
+    OpenRigClient.linkBlockers([onAsk, person]);
+    expect(rowStatus(onAsk, const {}), Status.needsYou, reason: 'on an ask to the person: known where the queue is read, so board, graph and chat agree');
+    expect(rowStatus(_q('x', 'pending', to: 'snoopy@external'), {'x'}), Status.needsYou, reason: "the person's own ask (in the Needs you feed) is amber");
+    expect(rowStatus(_q('x', 'pending', to: 'snoopy@external'), null), Status.idle, reason: 'whose it is is not known yet');
     expect(rowStatus(_q('a', 'in-progress'), const {}), Status.working);
     expect(rowStatus(_q('a', 'done'), const {}), Status.stopped);
   });

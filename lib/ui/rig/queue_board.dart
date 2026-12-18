@@ -101,10 +101,11 @@ String? chosenLabel(QueueItem q) {
 }
 
 /// The one status a row is in, which its state line, mark and card tint all follow. Red is for what went wrong (failed, denied); a row
-/// waiting on another item or an outside wait is waiting (grey), on the person it is amber, like an ask for you.
-Status rowStatus(QueueItem q, Set<String>? yours, [Map<String, QueueItem> byId = const {}]) {
+/// waiting on another item or an outside wait is waiting (grey), on the person (or on an ask to them: [QueueItem.waitsOnPerson]) it is
+/// amber, like an ask for you.
+Status rowStatus(QueueItem q, Set<String>? yours) {
   if (forYou(q, yours)) return Status.needsYou;
-  if (personAsk(q)) return Status.idle;
+  if (personAsk(q)) return Status.idle; // another person's ask, or whose is not known yet
   if (q.state == 'failed' || q.state == 'denied' || q.closureReason == 'denied') return Status.failed;
   switch (q.state) {
     case 'pending':
@@ -114,9 +115,7 @@ Status rowStatus(QueueItem q, Set<String>? yours, [Map<String, QueueItem> byId =
     case 'blocked':
       final on = q.blockedOn;
       if (on == null) return Status.idle;
-      if (OpenRigClient.isPerson(on)) return Status.needsYou;
-      final row = byId[on];
-      return row != null && OpenRigClient.isPerson(row.destinationSession) ? Status.needsYou : Status.idle;
+      return OpenRigClient.isPerson(on) || q.waitsOnPerson ? Status.needsYou : Status.idle;
   }
   if (q.state == 'handed-off' || q.closureReason == 'handed_off_to') return Status.idle;
   return Status.stopped;
@@ -127,7 +126,7 @@ String stateWord(QueueItem q) => q.state == 'blocked' ? 'waiting' : q.state.repl
 
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
 StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
-  final st = rowStatus(q, yours, byId);
+  final st = rowStatus(q, yours);
   if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: st, age: '');
   if (personAsk(q)) {
     // Not known whose: a line that names no one, so it never has to change to "you".

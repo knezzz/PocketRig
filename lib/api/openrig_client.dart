@@ -575,18 +575,31 @@ class OpenRigClient {
   /// One row from /api/ps, refreshed (the rig screen's status line).
   Future<Rig?> rig(String rigId) async => (await rigs()).where((r) => r.id == rigId).firstOrNull;
 
+  /// Marks each blocked row in [rows] that waits on another row of the list which is an open ask to the person
+  /// ([QueueItem.waitsOnPerson]); returns [rows]. Call it wherever a list of rows is read, so no screen looks rows up again.
+  static List<QueueItem> linkBlockers(List<QueueItem> rows) {
+    final byId = {for (final q in rows) q.id: q};
+    for (final q in rows) {
+      final on = q.blockedOn == null ? null : byId[q.blockedOn];
+      q.waitsOnPerson = q.state == 'blocked' &&
+          on != null &&
+          const {'pending', 'in-progress', 'blocked'}.contains(on.state) &&
+          isPerson(on.destinationSession) &&
+          on.humanIntent != 'update';
+    }
+    return rows;
+  }
+
   /// GET /api/queue/list — active work. `rig` matches sessions ending in
   /// `@<rigName>`, so it takes the rig's name, not its id.
   Future<List<QueueItem>> queue({String? rigName, String? session, int limit = 50}) async =>
-      _rows(await _get('/api/queue/list', {
+      linkBlockers(_rows(await _get('/api/queue/list', {
         if (rigName != null) 'rig': rigName,
         if (session != null) 'destinationSession': session,
         'activeOnly': '1',
         'compact': '1',
         'limit': '$limit',
-      }))
-          .map(QueueItem.fromJson)
-          .toList();
+      })).map(QueueItem.fromJson).toList());
 
   /// The queue board's rows for [rigName], with bodies: every open row (`activeOnly`, `limit=-1`: no cap, so a team's history
   /// can't push an open row out), and every row changed in the 24 hours before [now] (`updatedSince`), for Done today.
@@ -603,7 +616,7 @@ class OpenRigClient {
         rows.putIfAbsent(q.id, () => q);
       }
     }
-    return rows.values.toList();
+    return linkBlockers(rows.values.toList());
   }
 
   /// The graph's tasks for [rigName], without bodies: the open rows (500 at most; the graph draws what fits), and every row changed in the 24 hours before [now]
@@ -620,15 +633,15 @@ class OpenRigClient {
         rows.putIfAbsent(q.id, () => q);
       }
     }
-    return rows.values.toList();
+    return linkBlockers(rows.values.toList());
   }
 
   /// GET /api/queue/list for a rig (every rig when null), closed items
   /// included and with bodies: the handoffs between seats, newest first.
   Future<List<QueueItem>> queueHistory(String? rigName, {int limit = 200}) async =>
-      _rows(await _get('/api/queue/list', {if (rigName != null) 'rig': rigName, 'limit': '$limit'}))
+      linkBlockers(_rows(await _get('/api/queue/list', {if (rigName != null) 'rig': rigName, 'limit': '$limit'}))
           .map(QueueItem.fromJson)
-          .toList();
+          .toList());
 
   /// GET /api/queue/list — the rows [session] sent, every state, newest first; [to]: only those to that address. [compact]
   /// leaves out bodies, questions and answers: the cheap read, for counting.

@@ -1556,7 +1556,7 @@ class _Row extends StatelessWidget {
                             padding: const EdgeInsets.only(left: 6),
                             child: Semantics(
                               button: true,
-                              label: '$label runs $r',
+                              label: '$label runs ${r.replaceAll(' · ', ', ')}',
                               onTap: onRuns,
                               excludeSemantics: true,
                               child: GestureDetector(

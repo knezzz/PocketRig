@@ -69,6 +69,7 @@ void main() {
     expect(find.byTooltip('2 shells · 1 subagent'), findsOneWidget);
     expect(tester.getTopLeft(find.text('scratch')).dy, scratchBefore, reason: 'still no movement');
     // A tap on the count opens the agent's shells.
+    expect(find.bySemanticsLabel(RegExp(r'runs 2 shells, 1 subagent$')), findsOneWidget, reason: 'a screen reader says it with commas');
     await tester.tap(find.byTooltip('2 shells · 1 subagent'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(ShellsScreen), findsOneWidget);

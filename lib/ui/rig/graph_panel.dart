@@ -348,7 +348,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(seat.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(status.label, style: TextStyle(fontSize: kSmall, color: needs ? k.wait : k.muted)),
+              Text(status.label, style: TextStyle(fontSize: kSmall, color: status.textColor(k))),
               Text(' · ', style: TextStyle(fontSize: kSmall, color: k.muted)),
               Icon(Icons.circle, size: 7, color: k.added),
               Text(widget.sheet ? ' Live' : ' Live, read only', style: TextStyle(fontSize: kSmall, color: k.added)),

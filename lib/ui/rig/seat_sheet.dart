@@ -24,6 +24,7 @@ import '../chat_screen.dart' show ChatScreen, showGitSheet;
 import '../common.dart';
 import '../detail_row.dart';
 import '../kit.dart';
+import '../pr_colors.dart';
 import '../needs_you_banner.dart' show needsYouAlerts;
 import '../permission_card.dart';
 import '../permission_sheet.dart';
@@ -638,7 +639,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
       if (git?.pr case final pr?)
         DetailRow(
           'PR',
-          Text('#${pr.number} ${pr.title} · ${prLine(pr)}', style: TextStyle(fontSize: kText)),
+          Text.rich(TextSpan(children: [TextSpan(text: '#${pr.number} ${pr.title} · '), prLineSpan(k, pr)]), style: TextStyle(fontSize: kText)),
           onTap: pr.url == null ? null : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),
           external: true,
         ),

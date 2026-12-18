@@ -20,6 +20,7 @@ import '../terminal/transport.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
+import 'pr_colors.dart';
 import 'launch_sheet.dart' show worktreeRigName;
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart';
@@ -732,6 +733,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                     leading: ChecksIcon(pr),
                     title: '#${pr.number} ${pr.title}',
                     meta: prLine(pr),
+                    metaSpan: prLineSpan(k, pr),
                     trailing: pr.url == null ? null : Icon(Icons.north_east, size: 16, color: k.muted),
                     onTap: pr.url == null ? null : () => _launch(pr.url!),
                   ),

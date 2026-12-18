@@ -931,8 +931,12 @@ class Pill extends StatelessWidget {
       this.fontSize = 11,
       this.width,
       this.bold = true,
+      this.fill,
       this.semanticsLabel});
   final String text;
+
+  /// A fill of its own (a pull request's GitHub colour): white text on it, over [tone].
+  final Color? fill;
 
   /// What a screen reader says instead of [text] (a bare count says "3 need you").
   final String? semanticsLabel;
@@ -945,7 +949,7 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final (Color? bg, Color fg, Color? line) = switch (tone) {
+    final (Color? bg, Color fg, Color? line) = fill != null ? (fill, Colors.white, null) : switch (tone) {
       Tone.ink => (k.ink, k.onInk, null),
       Tone.hot => (k.waitFill, k.wait, k.waitLine),
       Tone.light => (k.fill, k.ink, null),
@@ -994,7 +998,7 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
 /// queue items, slices, rigs, pull requests, inbox kinds.
 Tone statusTone(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
       'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Tone.good,
-      'done' || 'completed' || 'merged' || 'passing' || 'approved' || 'ready' => Tone.done,
+      'done' || 'completed' || 'passing' || 'approved' || 'ready' => Tone.done,
       'blocked' || 'failed' || 'denied' || 'error' || 'degraded' || 'changes-requested' => Tone.bad,
       'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Tone.hot,
       'pending' || 'partial' || 'handed-off' || 'handed off' => Tone.outline,
@@ -1063,6 +1067,7 @@ class RowTile extends StatelessWidget {
     this.extra,
     this.chips,
     this.metaColor,
+    this.metaSpan,
     this.titleTrailing,
     this.fold,
     this.openLabel,
@@ -1091,6 +1096,9 @@ class RowTile extends StatelessWidget {
   final double minHeight;
 
   final Color? metaColor;
+
+  /// [meta] as styled text (a pull request's state word in its colour); the plain [meta] still says it.
+  final InlineSpan? metaSpan;
   final EdgeInsets padding;
 
   /// A third line (spec rows show path and summary).
@@ -1159,10 +1167,13 @@ class RowTile extends StatelessWidget {
                       if (meta != null) ...[
                         const SizedBox(height: 2),
                         // Paths and addresses stay on one line.
-                        Text(meta!,
-                            style: metaMono ? mono(context) : t.bodySmall?.copyWith(color: metaColor),
-                            maxLines: metaMono ? 1 : null,
-                            overflow: metaMono ? TextOverflow.ellipsis : null),
+                        if (metaSpan != null)
+                          Text.rich(metaSpan!, style: t.bodySmall?.copyWith(color: metaColor))
+                        else
+                          Text(meta!,
+                              style: metaMono ? mono(context) : t.bodySmall?.copyWith(color: metaColor),
+                              maxLines: metaMono ? 1 : null,
+                              overflow: metaMono ? TextOverflow.ellipsis : null),
                       ],
                       if (extra != null) ...[
                         const SizedBox(height: 2),

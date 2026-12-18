@@ -14,6 +14,7 @@ import '../chat/git_cards.dart' show ChangesCard;
 import '../common.dart';
 import '../desktop_shell.dart';
 import '../kit.dart';
+import '../pr_colors.dart';
 import '../loose_agent_screen.dart';
 import '../new_session_sheet.dart';
 import '../project_tally.dart';
@@ -297,7 +298,8 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                           leading: ChecksIcon(pr),
                           title: '#${pr.number} ${pr.title}',
                           meta: [prLine(pr), if (pr.baseRef case final b?) 'into $b'].join(' · '),
-                          trailing: Pill(pr.state[0] + pr.state.substring(1).toLowerCase(), tone: statusTone(pr.state)),
+                          metaSpan: TextSpan(children: [prLineSpan(k, pr), if (pr.baseRef case final b?) TextSpan(text: ' · into $b')]),
+                          trailing: Pill(prWord(prKind(pr)), fill: prFill(k, prKind(pr))),
                           onTap: pr.url == null
                               ? null
                               : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),

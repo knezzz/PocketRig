@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../data/git_status.dart';
 import '../answer_bar.dart';
 import '../kit.dart';
+import '../pr_colors.dart';
 import '../theme.dart';
 
 /// "63 changed · 6 to push · 5 behind · main": the counts first, the branch last, so an ellipsis takes the branch and never
@@ -81,8 +82,11 @@ class WorktreeHead extends StatelessWidget {
                     TextSpan(children: [
                       TextSpan(text: 'PR #${pr.number}', style: mono(context, size: 11, color: k.ink)),
                       TextSpan(
-                        text: '  ${pr.checksFailed > 0 ? '${pr.checksFailed} failing · ' : ''}${prLine(pr)}',
                         style: TextStyle(fontSize: 11, color: pr.checksFailed > 0 ? k.removed : k.muted),
+                        children: [
+                          TextSpan(text: '  ${pr.checksFailed > 0 ? '${pr.checksFailed} failing · ' : ''}'),
+                          prLineSpan(k, pr),
+                        ],
                       ),
                     ]),
                     maxLines: 1,

@@ -16,6 +16,7 @@ import '../ssh/ssh_exec.dart';
 import 'common.dart';
 import 'detail_row.dart';
 import 'kit.dart';
+import 'pr_colors.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'rig/seat_sheet.dart';
 import 'theme.dart';
@@ -175,8 +176,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
         if (git?.pr case final pr?)
           row(
             'PR',
-            Text('#${pr.number} ${pr.title} · ${prLine(pr)}',
-                style: TextStyle(fontSize: kText, color: toneColor(k, statusTone(pr.state)))),
+            Text.rich(TextSpan(children: [TextSpan(text: '#${pr.number} ${pr.title} · '), prLineSpan(k, pr)]), style: TextStyle(fontSize: kText)),
             onTap: pr.url == null ? null : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),
           ),
         for (final (title, url) in d.prs.where((p) => p.$2.toString() != git?.pr?.url))

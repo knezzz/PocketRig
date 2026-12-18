@@ -346,7 +346,7 @@ class GitStatus {
 
 /// "Open · checks 2/3 · review requested · +142 −38": a pull request's one line.
 String prLine(PullRequest pr) => [
-      if (pr.state.isNotEmpty) '${pr.state[0]}${pr.state.substring(1).toLowerCase()}',
+      if (pr.state.isNotEmpty) pr.isDraft && pr.state == 'OPEN' ? 'Draft' : '${pr.state[0]}${pr.state.substring(1).toLowerCase()}',
       if (pr.checksTotal > 0) 'checks ${pr.checksPassed}/${pr.checksTotal}',
       pr.reviewLabel,
       if (pr.size case final size?) size,

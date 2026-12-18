@@ -17,6 +17,7 @@ import '../chat/media_view.dart';
 import '../common.dart';
 import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
+import '../pr_colors.dart';
 import '../link_button.dart';
 import '../theme.dart';
 import '../status_shape.dart';
@@ -539,9 +540,9 @@ class _CodeCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-            Text(prLine(pr), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            Text.rich(prLineSpan(k, pr), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
           ]),
-          trailing: Text('${pr.state.toLowerCase()} ↗', style: mono(context, size: 11)),
+          trailing: Text('${prWord(prKind(pr)).toLowerCase()} ↗', style: mono(context, size: 11, color: prColor(k, prKind(pr)))),
         ),
     ]);
   }
@@ -575,7 +576,7 @@ class PrChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            StatusShape(prStatus(pr), size: 8, semantics: false),
+            DecoratedBox(decoration: BoxDecoration(color: prColor(k, prKind(pr)), shape: BoxShape.circle), child: const SizedBox(width: 8, height: 8)),
             const SizedBox(width: 6),
             Text('PR #${pr.number}', style: TextStyle(fontSize: kSmall)),
           ]),

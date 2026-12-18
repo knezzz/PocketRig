@@ -8,6 +8,7 @@ import '../../models.dart';
 import '../chat/git_cards.dart' show showGitSheet;
 import '../host_color.dart' show hostOverline;
 import '../rig_screen.dart' show RigStatusLine;
+import '../pr_colors.dart';
 import '../theme.dart';
 import '../worktree_chip.dart';
 
@@ -176,7 +177,6 @@ class _PrLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final state = pr.isDraft && pr.state == 'OPEN' ? 'draft' : pr.state.toLowerCase();
-    final open = pr.state == 'OPEN' && !pr.isDraft;
     final failing = pr.checksFailed > 0;
     final showChecks = pr.state == 'OPEN' && pr.checksTotal > 0;
     final dot = failing ? k.removed : (pr.checksPending > 0 ? k.muted : k.added);
@@ -202,7 +202,7 @@ class _PrLink extends StatelessWidget {
           Text('PR #${pr.number}', maxLines: 1, style: url == null ? ink : mono(context, size: kSmall, color: k.accent)),
           if (showState) ...[
             const SizedBox(width: 6),
-            Text(state, maxLines: 1, style: mono(context, size: kSmall, color: open ? k.ink : k.muted)),
+            Text(state, maxLines: 1, style: mono(context, size: kSmall, color: prColor(k, prKind(pr)))),
           ],
           const SizedBox(width: 4),
           Icon(Icons.north_east, size: 11, color: k.muted),

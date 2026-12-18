@@ -6,6 +6,7 @@ import '../../data/git_status.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../common.dart';
 import '../kit.dart';
+import '../pr_colors.dart';
 import '../theme.dart';
 import '../status_shape.dart';
 
@@ -45,7 +46,11 @@ class GitBar extends StatelessWidget {
                 text: i == 0 ? d : ' $d',
                 style: TextStyle(color: switch (d[0]) { '+' => k.added, '−' => k.removed, _ => k.muted })),
         ]),
-      if (pr != null) TextSpan(text: '· PR #${pr.number} ${pr.isDraft && pr.state == 'OPEN' ? 'draft' : pr.state.toLowerCase()}'),
+      if (pr != null)
+        TextSpan(children: [
+          TextSpan(text: '· PR #${pr.number} '),
+          TextSpan(text: prWord(prKind(pr)).toLowerCase(), style: TextStyle(color: prColor(k, prKind(pr)))),
+        ]),
       if (checks case (final status, final label))
         TextSpan(children: [
           WidgetSpan(alignment: PlaceholderAlignment.middle, child: StatusShape(status, size: 7, semantics: false)),
@@ -137,7 +142,6 @@ class PrCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final muted = TextStyle(fontSize: kSmall, color: k.muted, height: 1.5);
-    String cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
     final checks = pr.checksTotal == 0
         ? 'No checks'
         : 'Checks ${pr.checksPassed} of ${pr.checksTotal} passed'
@@ -166,7 +170,7 @@ class PrCard extends StatelessWidget {
                     style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 8),
-              Pill(cap(pr.state), tone: statusTone(pr.state)),
+              Pill(prWord(prKind(pr)), fill: prFill(k, prKind(pr))),
             ]),
             const SizedBox(height: 8),
             Text('${pr.checks == 'passing' ? '●' : '○'} $checks',

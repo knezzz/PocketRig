@@ -90,7 +90,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the header\'s last icon button ends its glyph's ink on the 20 gutter, the body\'s right edge', (tester) async {
+  testWidgets('the header\'s last icon button ends its glyph ink on the 20 gutter, the body\'s right edge', (tester) async {
     tester.view.physicalSize = const Size(1000, 400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

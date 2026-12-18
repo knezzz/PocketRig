@@ -13,6 +13,7 @@ import 'main_agent.dart';
 import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
+import 'shells_screen.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
@@ -1117,6 +1118,17 @@ StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runti
       StatusKind.shell => StatusIcon.shell(status, ground: ground),
     };
 
+/// What an agent runs, as one muted word at its row's right: '2 shells', '1 subagent' (both: '2 shells · 1 subagent'). The row never
+/// grows or shrinks for it, and the lines under an agent never come and go with a command. Null when nothing runs.
+String? _runs(int shells, int subagents) => [
+      if (shells > 0) '$shells ${shells == 1 ? 'shell' : 'shells'}',
+      if (subagents > 0) '$subagents ${subagents == 1 ? 'subagent' : 'subagents'}',
+    ].join(' · ').nullIfEmpty;
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}
+
 /// An agent outside a rig: its row (its runtime's logo in the state colour, name, age), then the subagents it runs.
 List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigWithSeats> rigs, String? panel, int depth, String project) => [
       // The rig's sibling: the rig row's depth, its icon where the rig's is. What it runs (subagents, shells) is one in.
@@ -1128,6 +1140,11 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         label: a.name,
         wtLine: worktreeName(a.cwd),
         ago: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
+        runs: _runs(jobsOfLoose(host, a).length, fleet.feedFor(host).subagentsOf(a.toSeat()).length),
+        onRuns: () {
+          useHost(context, host);
+          detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project)));
+        },
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);
@@ -1250,6 +1267,12 @@ class _RigGroup extends StatelessWidget {
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
             ctx: s.launchFailed ? null : s.contextUsedPercent,
             ago: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
+            runs: _runs(s.jobs.length, fleet.feedFor(host).subagentsOf(s).length),
+            onRuns: () {
+              useHost(context, host);
+              detailNavigator(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ShellsScreen(host: host, seat: s, title: s.logicalId, project: projectName, rigName: r.rig.name)));
+            },
             selected: panel == seatPanelKey(s),
             onTap: () => onSeat(s),
             onMore: () {
@@ -1304,6 +1327,8 @@ class _Row extends StatelessWidget {
     this.words = '',
     this.ctx,
     this.ago,
+    this.runs,
+    this.onRuns,
     this.count = 0,
     this.onCount,
     this.tally,
@@ -1371,6 +1396,10 @@ class _Row extends StatelessWidget {
   /// How long since the agent last worked ("2m"), small mono text before the context. Real work time (its last reply or
   /// hook event), not the pane's.
   final String? ago;
+
+  /// What the agent runs ('2 shells'), muted at the right, before the age; a tap on it opens the agent's shells.
+  final String? runs;
+  final VoidCallback? onRuns;
 
 
   /// Agents waiting on you, shown as a count.
@@ -1513,6 +1542,28 @@ class _Row extends StatelessWidget {
                         ),
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
+                      if (runs case final r?)
+                        ConstrainedBox(
+                          // At most 96: the name keeps the room; a long one ('2 shells · 1 subagent') ends in an ellipsis, whole in its tooltip.
+                          constraints: const BoxConstraints(maxWidth: 96),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Semantics(
+                              button: true,
+                              label: '$label runs $r',
+                              onTap: onRuns,
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                onTap: onRuns,
+                                behavior: HitTestBehavior.opaque,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: Tooltip(message: r, child: Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted))),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (ago case final a?)
                         ExcludeSemantics(
                           // A column of its own (right-aligned), so the age never runs into what sits beside it.

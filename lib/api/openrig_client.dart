@@ -162,9 +162,9 @@ class OpenRigClient {
   }
 
   /// Daemon liveness: GET /healthz.
-  Future<bool> healthy() async {
+  Future<bool> healthy({Duration? timeout}) async {
     try {
-      final res = await _http.get(_u('/healthz')).timeout(_timeout);
+      final res = await _http.get(_u('/healthz')).timeout(timeout ?? _timeout);
       return res.statusCode < 400;
     } catch (_) {
       return false;

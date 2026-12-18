@@ -303,6 +303,7 @@ class GraphWireRow extends StatelessWidget {
   static String kindWord(WireKind k) => switch (k) {
         WireKind.flight => 'in flight',
         WireKind.blocked => 'waiting',
+        WireKind.blockedYou => 'waiting for you',
         WireKind.needsYou => 'needs you',
         WireKind.next => 'next hop',
         WireKind.spec => 'delegates to',

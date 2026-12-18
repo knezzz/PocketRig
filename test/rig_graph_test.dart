@@ -53,6 +53,12 @@ void main() {
     expect(closed.wires.any((w) => w.item != null), isFalse, reason: 'and no chip');
     expect(m.wires.where((w) => w.to != youId).length, 5);
     expect(shortTaskId('qitem-1-aaaa'), 'q-aaaa');
+    // Waiting on the person is amber (same rule as the board); on an item or outside, grey.
+    final onYou = GraphModel.build(seats, topo, [item('qitem-7-gggg', 'blocked', lead, impl)..waitsOnPerson = true]);
+    expect(between(onYou, lead, impl).single.kind, WireKind.blockedYou);
+    for (final k in [Tokens.light, Tokens.dark]) {
+      expect(wireInk(k, WireKind.blockedYou).color, k.wait);
+    }
   });
 
   test('a task against the link\'s direction rides the same wire, marked reversed', () {

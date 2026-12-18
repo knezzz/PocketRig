@@ -114,8 +114,7 @@ Status rowStatus(QueueItem q, Set<String>? yours) {
       return Status.working;
     case 'blocked':
       final on = q.blockedOn;
-      if (on == null) return Status.idle;
-      return OpenRigClient.isPerson(on) || q.waitsOnPerson ? Status.needsYou : Status.idle;
+      return q.waitsOnPerson || OpenRigClient.isPerson(on) ? Status.needsYou : Status.idle;
   }
   if (q.state == 'handed-off' || q.closureReason == 'handed_off_to') return Status.idle;
   return Status.stopped;
@@ -140,7 +139,7 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
     case 'blocked':
       final on = q.blockedOn;
       final age = span(q.updated, now);
-      if (on == null) return (text: 'Blocked', tone: st, age: age);
+      if (on == null) return (text: 'Waiting', tone: st, age: age);
       if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: st, age: age);
       if (on.contains(':')) return (text: _gate(on), tone: st, age: age);
       final row = byId[on];

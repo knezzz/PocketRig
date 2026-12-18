@@ -312,7 +312,7 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
       WireKind.flight => (color: toneColor(k, Tone.good), width: 2.5, dashed: false, dotted: false),
       WireKind.blocked => (color: Status.idle.color(k), // waiting: grey, like the board; a failed task has no wire
            width: 2.5, dashed: false, dotted: false),
-      WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
+      WireKind.blockedYou || WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
       WireKind.next => (color: k.ink, width: 2.5, dashed: true, dotted: false),
       WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1, dashed: false, dotted: false),
       WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1, dashed: false, dotted: true),

@@ -1,11 +1,14 @@
 import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../models.dart';
+import '../status_shape.dart' show Status;
 import 'graph_router.dart';
+import 'queue_board.dart' show rowStatus;
 import 'seat_graph.dart' show graphInput;
 
 /// What a wire of the rig graph says. In flight and blocked are tasks being worked; next hop is one not yet picked up;/// that has been done; needs you is a seat asking the person; spec is a link in the rig's spec (delegates to); observes is the
 /// spec's watching link.
-enum WireKind { flight, blocked, needsYou, next, spec, observes }
+/// [blocked] is waiting (on an item or an outside wait); [blockedYou] waits on the person (amber).
+enum WireKind { flight, blocked, blockedYou, needsYou, next, spec, observes }
 
 /// The card the person is on the other end of.
 const youId = 'you';
@@ -34,7 +37,7 @@ class GraphWire {
   bool get work => kind != WireKind.spec && kind != WireKind.observes;
 
   /// What is happening now (in flight, blocked, next hop, needs you); drawn over the rest, which is spec and observes.
-  bool get live => kind == WireKind.flight || kind == WireKind.blocked || kind == WireKind.needsYou || kind == WireKind.next;
+  bool get live => kind == WireKind.flight || kind == WireKind.blocked || kind == WireKind.blockedYou || kind == WireKind.needsYou || kind == WireKind.next;
 
   /// A spec link that watches (can_observe), whatever task rides it: routed under the pods.
   final bool watch;
@@ -162,7 +165,7 @@ class GraphModel {
       linkOf.putIfAbsent('$from>$to', () => key);
       linkOf.putIfAbsent('$to>$from', () => key);
     }
-    const rank = [WireKind.blocked, WireKind.flight, WireKind.next];
+    const rank = [WireKind.blockedYou, WireKind.blocked, WireKind.flight, WireKind.next];
     final rides = <String, List<(WireKind, QueueItem, bool)>>{};
 
     final newest = [...queue]..sort((a, b) => (b.updated ?? DateTime(0)).compareTo(a.updated ?? DateTime(0)));
@@ -179,7 +182,7 @@ class GraphModel {
       if (to == null || to == from) continue;
       final kind = switch (q.state) {
         'in-progress' => WireKind.flight,
-        'blocked' => WireKind.blocked,
+        'blocked' => rowStatus(q, null) == Status.needsYou ? WireKind.blockedYou : WireKind.blocked,
         'pending' => WireKind.next,
         _ => null,
       };

@@ -122,6 +122,11 @@ class HostFeed extends ChangeNotifier {
 
   /// The last rig list read failed while the host still answers /healthz: [rigs] is the last good one (not 'offline').
   bool stale = false;
+
+  /// How long the last good rig list may stand in for a failing read while the host answers /healthz.
+  static const staleFor = Duration(minutes: 2);
+  /// When the rig list was last read well; null before the first good read.
+  DateTime? rigsAt;
   List<LooseAgent> loose = const [];
 
   /// Every tmux session's processes, by session: what [Seat.jobs] comes from.
@@ -250,7 +255,7 @@ class HostFeed extends ChangeNotifier {
   /// The rig lists are a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
   /// then the last one read), not empty, and the archived rigs were read too. Only then does a rig in neither list mean the rig is
   /// deleted.
-  bool get rigsSettled => loaded && error == null && rigs.isNotEmpty && archivedRigs != null;
+  bool get rigsSettled => loaded && error == null && !stale && rigs.isNotEmpty && archivedRigs != null;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and
@@ -281,6 +286,8 @@ class HostFeed extends ChangeNotifier {
       attention = const [];
       attentionFailed = false;
       _asksRead = false; // another daemon: its asks are not read yet
+      rigsAt = null;
+      stale = false;
       lastMessages = const {};
       loaded = false;
       error = null;
@@ -444,7 +451,11 @@ class HostFeed extends ChangeNotifier {
       // marked stale; only an unreachable host is an error ('offline').
       final read = results[0] as List<RigWithSeats>?;
       if (read == null) {
-        if (!await client.healthy()) {
+        // A failing round must not add the client's 30 s: the host answers /healthz in a moment or it does not.
+        final answers = await client.healthy(timeout: const Duration(seconds: 5));
+        final lastGood = rigsAt;
+        // Stale only for [staleFor] since the last good rig list; after that (or with no good list at all) it is an error, as before.
+        if (!answers || lastGood == null || DateTime.now().difference(lastGood) > staleFor) {
           // The host is gone: asks first read in this very round are not trusted ('not known'); earlier ones stay as they were.
           if (!readBefore && current()) {
             _asksRead = false;
@@ -460,6 +471,7 @@ class HostFeed extends ChangeNotifier {
         return;
       }
       stale = false;
+      rigsAt = DateTime.now();
       final previous = {for (final r in rigs) r.rig.id: r.seats};
       rigs = holdMissing(rigs, read, (r) => r.rig.id, _rigMisses);
       rigs = [
@@ -527,6 +539,7 @@ class HostFeed extends ChangeNotifier {
     } catch (e) {
       if (!current()) return;
       error = e.toString();
+      stale = false;
       loaded = true;
       // The whole read failed: if the asks were never read, they are not known, not "none".
       if (!_asksRead) attentionFailed = true;

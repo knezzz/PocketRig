@@ -10,6 +10,7 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/ui/chat/git_cards.dart' show PrCard;
 import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/pr_colors.dart';
+import 'package:pocket_rig/ui/project/worktree_rows.dart' show PrStateIcon;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show PrChip;
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -44,6 +45,29 @@ Widget _panel() => Scaffold(
       }),
     );
 
+/// The project overview's Pull requests list: the rows as the screen builds them (state icon, title, state word, checks).
+Widget _list() => Scaffold(
+      body: Builder(builder: (context) {
+        final k = Tokens.of(context);
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          const SectionLabel('Pull requests · latest 5'),
+          BorderedList(children: [
+            for (final pr in [..._prs, PullRequest(number: 45, title: 'Failing checks', state: 'OPEN', checksPassed: 1, checksFailed: 2)])
+              RowTile(
+                minHeight: 52,
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                leading: PrStateIcon(pr),
+                title: '#${pr.number} ${pr.title}',
+                meta: prLine(pr),
+                metaSpan: prLineSpan(k, pr),
+                trailing: Icon(Icons.north_east, size: 16, color: k.muted),
+                onTap: () {},
+              ),
+          ]),
+        ]);
+      }),
+    );
+
 void main() {
   setUp(() async => _store = await installFakes());
   goldenTest(
@@ -52,6 +76,14 @@ void main() {
     builder: () => GoldenTestGroup(columns: 2, children: [
       GoldenTestScenario(name: 'light', child: phone(_store, _panel(), height: 900, width: 360)),
       GoldenTestScenario(name: 'dark', child: phone(_store, _panel(), dark: true, height: 900, width: 360)),
+    ]),
+  );
+  goldenTest(
+    'Project overview, Pull requests list',
+    fileName: '15_project_prs',
+    builder: () => GoldenTestGroup(columns: 2, children: [
+      GoldenTestScenario(name: 'light', child: phone(_store, _list(), height: 520, width: 420)),
+      GoldenTestScenario(name: 'dark', child: phone(_store, _list(), dark: true, height: 520, width: 420)),
     ]),
   );
 }

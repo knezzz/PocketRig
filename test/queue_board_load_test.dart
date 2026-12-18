@@ -164,14 +164,21 @@ void main() {
     expect(feed.attentionFailed, isTrue, reason: 'the new daemon\'s asks were never read: not known, not "none"');
   });
 
-  testWidgets('/api/ps fails but the host answers /healthz: the asks still apply, the host is stale, not offline', (tester) async {
-    await open(tester, () async => null, ps: () async => http.Response('{"error":"slow"}', 500));
+  testWidgets('/api/ps fails after a good read while the host answers /healthz: the asks still apply, the host is stale, not offline; past two minutes it is offline', (tester) async {
+    var psFails = false;
+    await open(tester, () async => null, ps: () async => psFails ? http.Response('{"error":"slow"}', 500) : null);
     final feed = fleet.feedFor(homelab);
-    expect(feed.attentionFailed, isFalse, reason: 'the asks were read, so they apply');
-    expect(feed.attention.map((i) => i.id), contains('queue:p1'));
+    expect(feed.rigsAt, isNotNull);
+    psFails = true;
+    await feed.refresh();
     expect(feed.stale, isTrue);
     expect(feed.error, isNull, reason: 'one failed read is not the host being offline');
-    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(feed.rigsSettled, isFalse, reason: 'a kept list is not settled: Team removed is never said from it');
+    expect(feed.attentionFailed, isFalse, reason: 'the asks were read, so they apply');
+    feed.rigsAt = DateTime.now().subtract(HostFeed.staleFor + const Duration(seconds: 1));
+    await feed.refresh();
+    expect(feed.error, isNotNull, reason: 'no good rig list for over two minutes: offline-style, as before');
+    expect(feed.stale, isFalse);
     await close(tester);
   });
 

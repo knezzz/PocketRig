@@ -76,7 +76,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      final heads = [for (final c in BoardColumn.values) tester.getRect(find.text(c.label))];
+      final heads = [for (final c in BoardColumn.values) tester.getRect(find.text(c.label).first)];
       for (var i = 1; i < heads.length; i++) {
         expect(heads[i].top, heads[0].top, reason: 'the four columns sit side by side');
         expect(heads[i].left, greaterThan(heads[i - 1].right));

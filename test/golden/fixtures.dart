@@ -43,12 +43,15 @@ final homelab = Host(
 );
 final macbook = Host(id: 'h2', name: 'macbook', address: 'macbook.tail1234.ts.net', sshUser: 'me');
 
-/// Times are relative to a fixed moment (today, 11:40 local), not to when the fixtures load: so "2m" stays "2m" and no wall-clock digit
-/// (a card's 'at 12:00') is in a golden.
-final _now = (() {
+/// Times are relative to when the fixtures load, so "2m" stays "2m".
+DateTime _now = DateTime.now().toUtc();
+
+/// The golden boards only: times relative to today at 11:40 local instead, so no wall-clock digit (a card's 'at 12:00') is in a golden.
+/// Call before anything reads a fixture (the start of main). Other tests keep the real clock, which the code under test reads too.
+void pinFixtureClock() {
   final d = DateTime.now();
-  return DateTime(d.year, d.month, d.day, 11, 40).toUtc();
-})();
+  _now = DateTime(d.year, d.month, d.day, 11, 40).toUtc();
+}
 String _iso(Duration ago) => _now.subtract(ago).toIso8601String();
 String _sqlite(Duration ago) => _now.subtract(ago).toIso8601String().replaceFirst('T', ' ').substring(0, 19);
 

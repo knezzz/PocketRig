@@ -221,6 +221,7 @@ void _board(
 }
 
 void main() {
+  pinFixtureClock();
   // The Plugins boards list the bundled plugins: read them here, in real time, or whether they show depends on the test order.
   setUpAll(loadCatalog);
   setUp(() async {

@@ -110,7 +110,8 @@ void _withBoardTasks() {
       'blockedOn': 'b2',
       'body': 'When impl\'s refund endpoint is in, review the retry change on feat/409-retry with it. Check the backoff caps at 3 tries.',
       'tags': slice,
-      'waiting': {'nextBackstop': {'dueAt': now.add(m * 20).toIso8601String(), 'owner': 'review@conveyor'}},
+      // Local time without 'Z': the card's 'at HH:mm' reads the same in every timezone.
+      'waiting': {'nextBackstop': {'dueAt': now.toLocal().add(m * 20).toIso8601String(), 'owner': 'review@conveyor'}},
     }),
     t('b6', 'Retry payment calls on 409', 'done', 'lead@conveyor', 'impl@conveyor', h, {'closureReason': 'no-follow-on'}),
     t('b7', 'Flaky checkout test', 'failed', 'lead@conveyor', 'tests@conveyor', h * 5, {'resolution': 'tests timed out'}),

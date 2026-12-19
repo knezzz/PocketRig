@@ -455,7 +455,7 @@ void main() {
       expect(find.text('Details'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^Files \d')), findsNothing, reason: 'no Files tab');
       expect(find.textContaining(RegExp(r'^Images \d')), findsNothing, reason: 'no Images tab');
-      expect(find.text('Files and images'), findsOneWidget, reason: 'the Details column\'s way to the agent\'s Output');
+      expect(find.textContaining('Files and images'), findsOneWidget, reason: 'the Details column\'s way to the agent\'s Output');
       expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
       for (final l in ['Folder', 'Context']) {
         expect(find.text(l), findsOneWidget, reason: 'the Details card has $l');

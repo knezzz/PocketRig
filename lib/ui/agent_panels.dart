@@ -488,7 +488,7 @@ class OutputLink extends StatelessWidget {
           color: k.surface,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(14)),
-          child: DetailRow('Files and images', Text('$n', style: TextStyle(fontSize: kText, color: k.muted)),
+          child: DetailRow('Files and images · $n', null,
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), onTap: () => openOutput(context, seat, 'Files changed')),
         );
       },

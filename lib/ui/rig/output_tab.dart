@@ -145,7 +145,7 @@ class _OutputTabState extends State<OutputTab> {
                     last: last,
                     onTap: () => _open(m),
                   );
-              return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+              return Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
                 _Section('Files changed', files.length, focus: widget.section == 'Files changed', [
                   for (final (i, m) in files.indexed) media(m, Icons.description_outlined, last: i == files.length - 1),
                 ], empty: 'No files changed yet'),
@@ -168,13 +168,14 @@ class _OutputTabState extends State<OutputTab> {
                 _Section('Shells', shells.length, focus: widget.section == 'Shells', [
                   for (final (i, (s, j)) in shells.indexed)
                     _Row(
-                      leading: StatusShape(j.state == 'running' ? Status.working : Status.idle, size: 16),
+                      leading: j.state == 'running' ? StatusShape(Status.working, size: 16, color: k.shell) : const StatusShape(Status.idle, size: 16),
                       title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 14, color: k.ink)),
+                      subColor: j.state == 'running' ? k.shell : null,
                       sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(DateTime.now().subtract(j.elapsed))}',
                       last: i == shells.length - 1,
                     ),
                 ], empty: 'No shells running'),
-              ]);
+              ])));
             },
           );
         },
@@ -230,7 +231,7 @@ class _SectionState extends State<_Section> {
                 child: Row(children: [
                   Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 18, color: k.muted),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(widget.title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+                  Expanded(child: Text(widget.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: k.ink))),
                   Text('${widget.count}', style: TextStyle(fontSize: kText, color: k.muted)),
                 ]),
               ),
@@ -251,9 +252,10 @@ class _SectionState extends State<_Section> {
 
 /// One output row: a mark, the name, a muted line under it, a line under the row unless it is [last].
 class _Row extends StatelessWidget {
-  const _Row({required this.leading, required this.title, required this.sub, this.onTap, this.last = false});
+  const _Row({required this.leading, required this.title, required this.sub, this.subColor, this.onTap, this.last = false});
   final Widget leading, title;
   final String sub;
+  final Color? subColor;
   final VoidCallback? onTap;
   final bool last;
 
@@ -270,7 +272,7 @@ class _Row extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               title,
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: subColor ?? k.muted)),
             ]),
           ),
         ]),

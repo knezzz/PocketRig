@@ -53,9 +53,9 @@ void main() {
     expect(find.textContaining('BASH flutter test'), findsOneWidget);
     expect(find.textContaining('3m ago'), findsOneWidget);
     expect(find.text('1 monitor'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Model & context'), 100);
+    await tester.scrollUntilVisible(find.text('Permissions & usage'), 100);
     await tester.scrollUntilVisible(find.textContaining('in 120k · out 8.4k · ~\$1.50'), 100);
-    expect(find.textContaining('42% · 84k'), findsOneWidget);
+    expect(find.textContaining('42% of the conversation'), findsOneWidget, reason: 'the Details card');
     expect(find.textContaining('effort high'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('#7 Fix CI'), 100);
     expect(find.text('Code'), findsOneWidget);
@@ -203,6 +203,7 @@ void main() {
     expect(find.text('Always'), findsOneWidget);
     expect(find.textContaining('Always allows'), findsNothing, reason: 'no guessed scope');
     expect(find.text('npm run test'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Rate limit login'), 200, scrollable: sheet);
     expect(find.text('Rate limit login'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('86%'), 200, scrollable: sheet);
     await tester.scrollUntilVisible(find.text('Remove from team…'), 200, scrollable: sheet);

@@ -186,7 +186,8 @@ class AccountsList extends StatelessWidget {
 /// Details: the account an agent's computer (the active one) is signed in to for its AI, with its windows. Nothing when
 /// there is no reading.
 class AccountRow extends StatelessWidget {
-  const AccountRow(this.runtime, {super.key, this.padding});
+  const AccountRow(this.runtime, {super.key, this.padding, this.stacked = false});
+  final bool stacked;
   final String? runtime;
   final EdgeInsets? padding;
 
@@ -202,7 +203,7 @@ class AccountRow extends StatelessWidget {
               if (r.email case final email?) AccountName(email, style: TextStyle(fontSize: kText)),
               AccountWindows(r),
             ]);
-            return padding == null ? DetailRow('Account', value) : DetailRow('Account', value, padding: padding!);
+            return padding == null ? DetailRow('Account', value) : DetailRow('Account', value, padding: padding!, stacked: stacked);
           },
         ),
       );

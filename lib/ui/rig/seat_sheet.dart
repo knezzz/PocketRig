@@ -1,5 +1,5 @@
+import '../details_card.dart';
 import 'seat_queue.dart';
-import '../usage_strip.dart' show contextColor, compactsSoon, contextWeight;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +14,6 @@ import '../../main.dart';
 import '../../models.dart';
 import '../../ssh/ssh_exec.dart';
 import '../../terminal/transport.dart';
-import '../account_lines.dart';
 import '../agent_details.dart';
 import '../agent_panels.dart' show hasQuestions;
 import '../answer_bar.dart';
@@ -32,7 +31,6 @@ import '../status_shape.dart';
 import '../terminal_screen.dart';
 import '../theme.dart';
 import 'add_to_queue_sheet.dart' show canQueue, showAddToQueue;
-import '../progress_bar.dart' show ContextBar;
 import '../agent_panels_sheet.dart' show openQuestions;
 import '../questions_tab.dart';
 import 'rig_chat.dart' show showHandoff;
@@ -404,6 +402,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               }),
           const SizedBox(height: 16),
         ],
+        if (s.isAgent) ...[DetailsCard(s), const SizedBox(height: 16)],
         ..._now(k, s, d),
         if (s.isAgent) ..._model(k, s, d, live),
         // After the state and the model: Status stays in the first screen; the queue follows.
@@ -512,21 +511,12 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
   Color _statusColor(Tokens k, Seat s) => Status.of(s.state).color(k);
 
   List<Widget> _model(Tokens k, Seat s, AgentDetails? d, bool live) {
-    final model = s.model ?? d?.model;
-    final pct = s.contextUsedPercent;
-    final ctxTokens = d?.contextTokens;
     final tin = s.inputTokens, tout = s.outputTokens ?? d?.outputTokens;
     final mode = PermissionMode.fromWire(_mode);
     final canClear = s.isClaude && live;
     return [
       const SizedBox(height: 16),
-      Section('Model & context', children: [
-        DetailRow(
-            'Model',
-            Text(
-                [if (model != null) modelLabel(model) else 'default', if (s.effort != null) 'effort ${s.effort}']
-                    .join(' · '),
-                style: TextStyle(fontSize: kText))),
+      Section('Permissions & usage', children: [
         DetailRow(
           'Permissions',
           Text.rich(
@@ -538,25 +528,6 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               style: TextStyle(fontSize: kText)),
           onTap: s.rigId.isEmpty ? null : _permissions,
         ),
-        // A row like the others, its value on the right; the bar sits under it, in the same list item (no divider between).
-        Column(mainAxisSize: MainAxisSize.min, children: [
-        DetailRow(
-          'Context',
-          Text(
-              [
-                if (pct != null) '${pct.round()}%',
-                if (ctxTokens != null) compactCount(ctxTokens),
-                if (pct == null && ctxTokens == null) '—',
-                if (pct != null && pct >= 80) compactsSoon,
-              ].join(' · '),
-              style: TextStyle(
-                  fontSize: kText,
-                  color: pct == null ? null : contextColor(pct, k),
-                  fontWeight: pct == null ? null : contextWeight(pct))),
-        ),
-        if (pct != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: ContextBar(pct)),
-        ]),
-        if (s.isAgent) AccountRow(s.runtime),
         if (tin != null || tout != null || s.costUsd != null)
           DetailRow(
               'Tokens',

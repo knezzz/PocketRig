@@ -16,11 +16,9 @@ import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
-import 'account_lines.dart' show AccountRow;
-import 'detail_row.dart';
+import 'details_card.dart';
 import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
-import 'progress_bar.dart' show ContextBar;
 import 'questions_tab.dart';
 import 'status_shape.dart';
 import 'tab_strip.dart';
@@ -395,30 +393,10 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
 
   Widget _info(BuildContext context, Tokens k, HostFeed? feed) {
     final s = widget.seat;
-    final pct = s.contextUsedPercent;
     final subs = subagentsIn(feed, s), shells = shellCountIn(feed, s);
     final host = AppScope.read(context).active;
-    DetailRow fact(String label, Widget v) => DetailRow(label, v, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6));
     return ListView(children: [
-      // The canvas's Details: where it runs, with what, and how full it is.
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: Container(
-          decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (host != null) fact('Computer', Text(host.name, style: TextStyle(fontSize: kText))),
-            if (s.cwd != null) fact('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.ink))),
-            if (s.model != null) fact('Model', Text(modelLabel(s.model!), style: TextStyle(fontSize: kText))),
-            if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
-            if (pct != null)
-              fact('Context', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                ContextBar(pct, height: 6),
-                const SizedBox(height: 4),
-                Text('${pct.round()}% of the conversation window used', style: metaText(context, size: kSmall, color: k.muted)),
-              ])),
-          ]),
-        ),
-      ),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: DetailsCard(s)),
       // What it is doing and what waits for it.
       SeatQueue(seat: s),
       if (host != null && hasQuestions(s))

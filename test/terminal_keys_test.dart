@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentViewSwitch;
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter/gestures.dart';
@@ -244,7 +245,7 @@ void main() {
     }
     expect(find.text('lead'), findsWidgets);
     expect(find.text('app › conveyor'), findsOneWidget, reason: 'the path only: the switch already says terminal');
-    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsOneWidget, reason: 'the switch');
+    expect(find.descendant(of: find.byType(AgentViewSwitch), matching: find.byIcon(Icons.chat_bubble_outline)), findsOneWidget, reason: 'the switch');
     expect(find.byTooltip('Agent options'), findsOneWidget);
     expect(find.byType(PermissionCard), findsNothing, reason: 'answers are in chat, the Inbox and the banner');
     expect(find.byType(AnswerBar), findsNothing);

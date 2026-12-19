@@ -49,37 +49,50 @@ class AgentViewSwitch extends StatelessWidget {
       final go = on || why != null ? null : () => onChanged(v);
       final text = TextStyle(fontFamily: fontText, fontSize: kSmall, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: why != null ? k.faint : (on ? k.ink : k.muted));
       Widget seg = Semantics(
-        button: true,
+        button: !on,
         selected: on,
-        enabled: on || why == null,
+        enabled: !on && why == null,
         label: on ? name : (why == null ? 'Switch to ${name.toLowerCase()}' : 'Switch to ${name.toLowerCase()}, unavailable: $why'),
         onTap: go,
         excludeSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-          onTap: go,
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 32, minWidth: 32),
-            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
-            alignment: Alignment.center,
-            decoration: on ? BoxDecoration(color: k.control, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(9)) : null,
-            child: compact
-                ? Icon(v == AgentView.chat ? Icons.chat_bubble_outline : Icons.terminal, size: 16, color: text.color)
-                : Text(name, style: text),
+        // The segment is its own card (filled when on): the ripple runs over exactly it.
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 32, minWidth: 32),
+          decoration: BoxDecoration(
+              color: on ? k.control : null, border: on ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(9)),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: go,
+              borderRadius: BorderRadius.circular(9),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14, vertical: 6),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: compact
+                      ? Icon(v == AgentView.chat ? Icons.chat_bubble_outline : Icons.terminal, size: 16, color: text.color)
+                      : Text(name, style: text),
+                ),
+              ),
+            ),
           ),
-        ),
         ),
       );
       if (why != null) seg = MouseRegion(cursor: SystemMouseCursors.forbidden, child: Tooltip(message: why, triggerMode: TooltipTriggerMode.tap, child: seg));
       return seg;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [segment(AgentView.chat), segment(AgentView.terminal)]),
+    // The pill behind the segments is a plain fill (not a card the ripples must match): each segment is its own card.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: ColoredBox(
+        color: k.fill,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [segment(AgentView.chat), segment(AgentView.terminal)]),
+        ),
+      ),
     );
   }
 }

@@ -305,6 +305,7 @@ class _AppShellState extends State<AppShell> {
     });
     panelShows.value = null;
     uxRoutes.tab('Settings');
+    if (!isDesktop) return _phoneRoot(const HostsScreen(), 'settings');
     _show(const HostsScreen(), id: 'settings');
   }
 
@@ -320,12 +321,18 @@ class _AppShellState extends State<AppShell> {
     panelShows.value = null;
     uxRoutes.tab('Teams');
     if (!isDesktop) {
-      // The Rigs home is the bottom of the phone's history.
-      _detail.currentState!.popUntil((r) => r.isFirst);
-      _scaffold.currentState?.closeDrawer();
+      _phoneRoot(const RigsHome(), 'rigs');
       return;
     }
     _show(const RigsHome());
+  }
+
+  /// The phone's bottom bar: a tab is the bottom of the panel's history (Back from it leaves the app), not a screen on top of the last.
+  void _phoneRoot(Widget screen, String id) {
+    _scaffold.currentState?.closeDrawer();
+    if (_history.routes.length == 1 && _history.top?.settings.name == id) return;
+    _detail.currentState!.pushAndRemoveUntil(
+        PageRouteBuilder<void>(settings: RouteSettings(name: id), pageBuilder: (_, __, ___) => screen), (_) => false);
   }
 
   void _openInbox() {
@@ -338,6 +345,7 @@ class _AppShellState extends State<AppShell> {
     });
     panelShows.value = null;
     uxRoutes.tab('Needs you');
+    if (!isDesktop) return _phoneRoot(const RecentScreen(), 'inbox');
     _show(const RecentScreen(), id: 'inbox');
   }
 
@@ -433,6 +441,13 @@ class _AppShellState extends State<AppShell> {
         child: Scaffold(
           key: _scaffold,
           drawer: wide ? null : Drawer(shape: const RoundedRectangleBorder(), child: sidebar),
+          // The phone's three places, on its tab screens only (a screen opened from one covers the bar, Back returns to it).
+          bottomNavigationBar: wide || isDesktop || _history.routes.length > 1 ? null : _PhoneBar(
+            selected: switch (_history.top?.settings.name) { 'inbox' => 1, 'settings' => 2, _ => 0 },
+            onHome: _openHome,
+            onInbox: _openInbox,
+            onSettings: _openSettings,
+          ),
           drawerEnableOpenDragGesture: !_history.canGoBack,
           body: Stack(children: [
             Row(children: [
@@ -504,6 +519,32 @@ class _PanelHistory extends NavigatorObserver {
         if (i < 0 || newRoute == null) return;
         routes[i] = newRoute;
       });
+}
+
+/// The phone's bottom bar: Home, Needs you (with the count of what waits on you) and Settings.
+class _PhoneBar extends StatelessWidget {
+  const _PhoneBar({required this.selected, required this.onHome, required this.onInbox, required this.onSettings});
+  final int selected;
+  final VoidCallback onHome, onInbox, onSettings;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: needsYouCount,
+        builder: (context, needs, _) => NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: (i) => [onHome, onInbox, onSettings][i](),
+          destinations: [
+            const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+            NavigationDestination(
+              icon: Badge(isLabelVisible: needs > 0, label: Text('$needs'), child: const Icon(Icons.inbox_outlined)),
+              selectedIcon: Badge(isLabelVisible: needs > 0, label: Text('$needs'), child: const Icon(Icons.inbox)),
+              label: 'Needs you',
+              tooltip: needs > 0 ? 'Needs you, $needs waiting' : 'Needs you',
+            ),
+            const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+          ],
+        ),
+      );
 }
 
 /// A small mark on the phone's left edge, a drag or a tap on which opens the drawer; the edge swipe elsewhere goes back.

@@ -1371,8 +1371,9 @@ class _Row extends StatelessWidget {
                                       child: Align(
                                         alignment: navTrailAlign(),
                                         child: FoldChevron(view! != RigView.collapsed,
-                                            size: 16,
-                                            turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
+                                            size: foldLeft ? 14 : 16,
+                                            // A team's: right when folded, down when open. A project's also slants for 'active only'.
+                                            turns: switch (view!) { RigView.collapsed => 0, RigView.active => foldLeft ? 0.25 : 0.125, RigView.all => 0.25 }),
                                       ),
                                     ),
                                   ),

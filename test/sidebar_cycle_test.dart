@@ -6,7 +6,7 @@ import 'package:pocket_rig/models.dart';
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
-/// The sidebar chevron cycles collapsed > active only > all > collapsed, turning 0, 0.125, 0.25.
+/// The sidebar chevron cycles collapsed > active only > all > collapsed, turning 0, 0.125, 0.25 (a team's: right when folded, down when open).
 void main() {
   testWidgets('three taps on a project chevron and on a rig chevron cycle the three views, the arrow at 0, 0.125 and 0.25 turns', (tester) async {
     final store = await installFakes();
@@ -43,7 +43,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300)); // the rows open again: two frames, then 200 ms
 
     // The conveyor rig has active agents, so it cycles active, all, collapsed, active.
-    await cycle('rig', ['conveyor showing active agents', 'conveyor showing all agents', 'conveyor collapsed'], [0.125, 0.25, 0]);
+    await cycle('rig', ['conveyor showing active agents', 'conveyor showing all agents', 'conveyor collapsed'], [0.25, 0.25, 0]);
     expect(find.descendant(of: sidebar, matching: find.byTooltip('conveyor showing active agents')), findsOneWidget, reason: 'and round again');
   });
 

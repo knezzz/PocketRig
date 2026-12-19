@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/steady_text.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 void main() {
@@ -24,4 +25,13 @@ void main() {
     })));
     expect(s.fontFamily, fontMono);
   });
+
+  testWidgets('SteadyText keeps its width when it turns bold (a selected tab must not push the next one)', (tester) async {
+  Future<double> width(bool bold) async {
+    await tester.pumpWidget(MaterialApp(home: Center(child: SteadyText('Progress tab', bold: bold, style: const TextStyle(fontFamily: fontText, fontSize: 14)))));
+    return tester.getSize(find.byType(SteadyText)).width;
+  }
+
+  expect(await width(true), await width(false));
+});
 }

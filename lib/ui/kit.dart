@@ -14,6 +14,7 @@ import 'status_shape.dart';
 import 'page_column.dart' show pageColumnWidth;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
+import 'steady_text.dart';
 import 'theme.dart';
 
 /// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
@@ -440,10 +441,7 @@ class Segmented<T> extends StatelessWidget {
                 // Shrinks rather than wraps when a narrow phone has many segments.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: size, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? k.ink : k.muted)),
                 ),
               ),
             ),
@@ -1794,11 +1792,7 @@ class SeatTabs extends StatelessWidget {
                           child: StatusShape(Status.of(s.state), size: 12, semantics: false),
                         ),
                         const SizedBox(width: 4),
-                        Text(s.logicalId,
-                            style: TextStyle(
-                                fontSize: kText,
-                                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                                color: on ? k.onInk : k.ink)),
+                        SteadyText(s.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.onInk : k.ink)),
                       ]),
                     ),
                   ),

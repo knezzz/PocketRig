@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../data/host_store.dart' show isDesktop;
+import 'steady_text.dart';
 import 'theme.dart';
 
 /// Plain text tabs on a hairline, the selected one in ink with an underline: the rig page's views and the agent
@@ -271,9 +272,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (lead != null) ...[lead, const SizedBox(width: 6)],
-              Text(label,
-                  maxLines: 1,
-                  style: TextStyle(fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+              SteadyText(label, bold: on, style: TextStyle(fontSize: kText, color: on ? k.ink : k.muted)),
             ]),
           ),
         ),

@@ -846,6 +846,11 @@ void main() {
     // Usage: an account card each (amber from 60, red from 80), which account each computer uses, the colour rule; on a phone and in the Mac window,
     // where the sidebar's Usage card is lit.
     _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
+    // The phone Home, tall enough to show the Usage card at its foot.
+    _board('11_home_phone_tall', '11 · Home, phone, with the Usage card', () {
+      showLoose = true;
+      return const RigsHome();
+    }, height: 1500);
     // Three accounts: red (88%), amber (71%) and grey (22%), so every level shows. Seeded after the first read, which would replace them.
     _board('12_usage_levels', '12 · Usage, three levels', () => const UsageScreen(), height: 1200, width: 1100, after: (t) async {
       final now = debugUsageClock!;

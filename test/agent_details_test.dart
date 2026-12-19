@@ -51,9 +51,8 @@ void main() {
     expect(find.byType(SeatSheetBody), findsOneWidget);
     expect(find.text('Now'), findsOneWidget);
     expect(find.textContaining('BASH flutter test'), findsOneWidget);
-    expect(find.textContaining('3m ago'), findsOneWidget);
     expect(find.text('1 monitor'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Permissions & usage'), 100);
+    await tester.scrollUntilVisible(find.text('Usage'), 100);
     await tester.scrollUntilVisible(find.textContaining('in 120k · out 8.4k · ~\$1.50'), 100);
     expect(find.textContaining('42% of the conversation'), findsOneWidget, reason: 'the Details card');
     expect(find.textContaining('effort high'), findsOneWidget);
@@ -63,25 +62,6 @@ void main() {
     expect(find.textContaining('fix-ci · ↑1 ↓0 · 2 changed'), findsOneWidget);
     expect(find.textContaining('2 files', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('working wins over on-shell in the details\' and the sheet\'s Now line: a working agent with a shell says working, an idle one says what it waits on', (tester) async {
-    final store = await installFakes();
-    final jobs = AgentJob.parse('J\t1\tS\t05:00\t0\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval '
-        "'flutter test' < /dev/null\n");
-    Future<void> show(String activity) async {
-      final seat = Seat(rigId: '', logicalId: 'dev.impl', sessionName: 'impl@app', runtime: 'claude-code', activity: activity);
-      await tester.pumpWidget(AppScope(
-          store: store, child: MaterialApp(home: SeatDetailsScreen(details: AgentDetails(seat: seat, jobs: jobs), rigName: 'app-rig'))));
-      await tester.pump();
-    }
-
-    await show('working');
-    expect(find.textContaining('no tokens'), findsNothing, reason: 'working: not the shell line');
-    expect(find.text('Working'), findsWidgets);
-    await show('idle-at-prompt');
-    expect(find.textContaining('no tokens'), findsWidgets, reason: 'idle at its prompt with a shell: what it waits on');
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the details\' context text takes the shared context colour: grey, amber from 60, red from 80', (tester) async {

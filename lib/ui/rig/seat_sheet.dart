@@ -15,7 +15,6 @@ import '../../models.dart';
 import '../../ssh/ssh_exec.dart';
 import '../../terminal/transport.dart';
 import '../agent_details.dart';
-import '../agent_panels.dart' show hasQuestions;
 import '../answer_bar.dart';
 import '../chat/jobs_view.dart' show showJobsSheet;
 import '../chat_screen.dart' show ChatScreen, showGitSheet;
@@ -31,11 +30,10 @@ import '../status_shape.dart';
 import '../terminal_screen.dart';
 import '../theme.dart';
 import 'add_to_queue_sheet.dart' show canQueue, showAddToQueue;
-import '../agent_panels_sheet.dart' show openQuestions;
 import '../questions_tab.dart';
 import 'rig_chat.dart' show showHandoff;
 import 'seat_actions.dart' show editSeatInSpec, runSeatAction;
-import 'seats_tab.dart' show askLine, seatLine;
+import 'seats_tab.dart' show askLine;
 
 /// The one seat sheet: who the seat is, the ways into it (Chat · Terminal ·
 /// Open in Claude), its question with the answer buttons when it asks, then
@@ -402,7 +400,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
               }),
           const SizedBox(height: 16),
         ],
-        if (s.isAgent) ...[DetailsCard(s), const SizedBox(height: 16)],
+        if (s.isAgent) ...[DetailsCard(s, mode: _mode, onMode: s.rigId.isEmpty ? null : _permissions), const SizedBox(height: 16), QuestionsCard(s), const SizedBox(height: 16)],
         ..._now(k, s, d),
         if (s.isAgent) ..._model(k, s, d, live),
         // After the state and the model: Status stays in the first screen; the queue follows.
@@ -442,42 +440,10 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
   List<Widget> _now(Tokens k, Seat s, AgentDetails? d) {
     final jobs = _jobsList;
     final subs = _subagents;
-    // Waiting, not idle: on its shells, or on subagents it left running at its prompt.
-    final (:waiting, :idleSubs) = AgentJob.seatWaiting(s, jobs: jobs.length, subagents: subs.length);
     final task = currentTaskFor(s, widget.queue);
-    final last = s.lastActivityAt ?? d?.lastActivityAt;
-    // Asking: the card above says what for; this says only the state.
-    // Asks open to you: the state's word, then how many wait ("Idle · 1 question waiting for you"), in amber.
-    final host = AppScope.read(context).active;
-    final asks = host == null || s.needsInput ? 0 : openAsksOf(fleet.feedFor(host), s).length;
-    final status = asks > 0
-        ? '${labelFor(s.state)} · $asks ${asks == 1 ? 'question' : 'questions'} waiting for you'
-        : waiting
-            ? AgentJob.waitingLine(jobs, idleSubs)
-            : s.isAgent && !s.needsInput
-                ? seatLine(s)
-                : labelFor(s.state);
     final running = subs.where((a) => a.lastWrite == null || DateTime.now().difference(a.lastWrite!).inMinutes < 2);
     return [
       Section('Now', children: [
-        DetailRow('Status',
-            Text(status, style: TextStyle(fontSize: kText, color: asks > 0 ? Status.needsYou.color(k) : waiting ? Status.working.color(k) : _statusColor(k, s)))),
-        if (AppScope.read(context).active case final host? when hasQuestions(s))
-          ListenableBuilder(
-            listenable: Listenable.merge([SeatAsks.of(host, s.sessionName!), fleet.feedFor(host)]),
-            builder: (context, _) {
-              final open = openAsksOf(fleet.feedFor(host), s).length;
-              final asked = SeatAsks.of(host, s.sessionName!).total ?? 0;
-              return DetailRow(
-                'Questions',
-                Row(children: [
-                  if (open > 0) ...[const StatusShape(Status.needsYou, size: 10), const SizedBox(width: 6)],
-                  Expanded(child: Text(questionsLine(asked, open), style: TextStyle(fontSize: kText, color: k.ink))),
-                ]),
-                onTap: asked + open == 0 ? null : () => openQuestions(context, s),
-              );
-            },
-          ),
         if (d?.now != null) DetailRow('Running', Text(d!.now!, style: mono(context, size: kSmall, color: k.ink))),
         if (task != null || s.activeWorkCount > 0)
           DetailRow(
@@ -503,31 +469,16 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
                 style: TextStyle(fontSize: kText)),
             onTap: () => _showSubagents(subs),
           ),
-        DetailRow('Last active', Text(last == null ? '—' : agoPhrase(last), style: TextStyle(fontSize: kText, color: k.muted))),
       ]),
     ];
   }
 
-  Color _statusColor(Tokens k, Seat s) => Status.of(s.state).color(k);
-
   List<Widget> _model(Tokens k, Seat s, AgentDetails? d, bool live) {
     final tin = s.inputTokens, tout = s.outputTokens ?? d?.outputTokens;
-    final mode = PermissionMode.fromWire(_mode);
     final canClear = s.isClaude && live;
     return [
       const SizedBox(height: 16),
-      Section('Permissions & usage', children: [
-        DetailRow(
-          'Permissions',
-          Text.rich(
-              TextSpan(children: [
-                TextSpan(text: mode?.label ?? _mode ?? '—'),
-                if (s.isClaude && live)
-                  TextSpan(text: ' · only Auto switches live', style: TextStyle(color: k.muted, fontSize: kSmall)),
-              ]),
-              style: TextStyle(fontSize: kText)),
-          onTap: s.rigId.isEmpty ? null : _permissions,
-        ),
+      Section('Usage', children: [
         if (tin != null || tout != null || s.costUsd != null)
           DetailRow(
               'Tokens',

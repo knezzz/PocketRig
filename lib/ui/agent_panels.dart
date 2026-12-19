@@ -394,28 +394,12 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
   Widget _info(BuildContext context, Tokens k, HostFeed? feed) {
     final s = widget.seat;
     final subs = subagentsIn(feed, s), shells = shellCountIn(feed, s);
-    final host = AppScope.read(context).active;
-    return ListView(children: [
+    // Under the tab strip: a window's top inset is not this list's.
+    return MediaQuery.removePadding(context: context, removeTop: true, child: ListView(children: [
       Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: DetailsCard(s)),
       // What it is doing and what waits for it.
       SeatQueue(seat: s),
-      if (host != null && hasQuestions(s))
-        ListenableBuilder(
-          listenable: SeatAsks.of(host, s.sessionName!),
-          builder: (context, _) {
-            final open = openAsksOf(feed, s).length;
-            return OptionRow(
-              title: const Text('Questions'),
-              subtitle: Row(children: [
-                if (open > 0) ...[const StatusShape(Status.needsYou, size: 10), const SizedBox(width: 6)],
-                Expanded(
-                    child: Text(questionsLine(SeatAsks.of(host, s.sessionName!).total ?? 0, open),
-                        style: TextStyle(fontSize: kSmall, color: k.muted))),
-              ]),
-              onTap: () => agentDockTab.value = DockTab.questions,
-            );
-          },
-        ),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: QuestionsCard(s)),
       const Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 0), child: SectionLabel('Running here')),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -425,7 +409,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Text('Shells · $shells', style: TextStyle(fontSize: kText, color: k.ink))),
       ShellsList(seat: s),
-    ]);
+    ]));
   }
 
   @override

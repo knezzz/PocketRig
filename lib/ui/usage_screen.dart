@@ -49,6 +49,8 @@ String resetsLine(UsageReading w, DateTime now) {
   return 'Resets in ${h > 0 ? '$h h ' : ''}${h > 0 && m == 0 ? '' : '$m min'}, at $clock'.replaceAll(' ,', ',');
 }
 
+const _about = 'How much of each plan your agents have used. The limits come from Claude and Codex, not from Pocket Rig.';
+
 /// The Usage page: a card per account, which account each computer uses, when it was read, and what the colours mean.
 class UsageScreen extends StatelessWidget {
   const UsageScreen({super.key});
@@ -57,10 +59,8 @@ class UsageScreen extends StatelessWidget {
   Widget build(BuildContext context) => AccountsWatch(
         child: Scaffold(
           body: Column(children: [
-            const PageHeader(
-              title: 'Usage',
-              subtitle: Text('How much of each plan your agents have used. The limits come from Claude and Codex, not from Pocket Rig.'),
-            ),
+            // A phone: arrow and title on one row, the sentence under it at the page margin (see _body).
+            PageHeader(title: 'Usage', subtitle: isDesktop ? const Text(_about) : null),
             Expanded(child: ValueListenableBuilder(valueListenable: accountsNow, builder: (context, all, _) => _body(context, all))),
           ]),
         ),
@@ -77,7 +77,8 @@ class UsageScreen extends StatelessWidget {
     return PageColumn(
       maxWidth: 1200,
       alignment: Alignment.topLeft,
-      child: ListView(padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, 4, isDesktop ? 20 : 16, 24), children: [
+      child: ListView(padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, isDesktop ? 4 : 8, isDesktop ? 20 : 16, 24), children: [
+        if (!isDesktop) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_about, style: TextStyle(fontSize: kSmall, color: k.muted))),
         LayoutBuilder(builder: (context, box) {
           final cards = [for (final b in blocks) _AccountCard(b)];
           if (box.maxWidth < 640) {

@@ -60,6 +60,9 @@ import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
+import 'package:pocket_rig/ui/usage_strip.dart' show debugUsageClock;
+import 'package:pocket_rig/data/usage_rings.dart' show UsageReading, usageWindowSeconds;
+import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -843,6 +846,19 @@ void main() {
     // Usage: an account card each (amber from 60, red from 80), which account each computer uses, the colour rule; on a phone and in the Mac window,
     // where the sidebar's Usage card is lit.
     _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
+    // Three accounts: red (88%), amber (71%) and grey (22%), so every level shows. Seeded after the first read, which would replace them.
+    _board('12_usage_levels', '12 · Usage, three levels', () => const UsageScreen(), height: 1200, width: 1100, after: (t) async {
+      final now = debugUsageClock!;
+      UsageReading w(String name, int pct, Duration left) =>
+          UsageReading(window: name, windowSeconds: usageWindowSeconds[name]!, usedPercent: pct, resetsAt: now.add(left), asOf: now);
+      AccountReading acct(String provider, String email, int five, int week) => AccountReading(
+          provider: provider, email: email, key: '$provider|$email', windows: [w('five_hour', five, const Duration(minutes: 52)), w('weekly', week, const Duration(days: 2, hours: 5))]);
+      accountsNow.value = {
+        homelab.id: [acct('claude', 'sam@acme.example', 88, 48), acct('codex', 'sam@example.com', 22, 9)],
+        macbook.id: [acct('claude', 'sam@example.com', 71, 34)],
+      };
+      await t.pump(const Duration(milliseconds: 100));
+    });
     _board('12_usage_mac', '12 · Usage, Mac', () {
       AppShell.debugStartOnTeams = true;
       addTearDown(() => AppShell.debugStartOnTeams = false);

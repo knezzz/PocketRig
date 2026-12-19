@@ -213,12 +213,11 @@ class _PluginsScreenState extends State<PluginsScreen> {
             _lookForSecrets(host, pluginStore.pluginsOf(host));
             final switcher = hosts.length < 2
                 ? null
-                : Segmented<String>(
+                : FilterPills<String>(
                     values: [for (final h in hosts) h.id],
                     labels: [for (final h in hosts) h.name],
                     selected: host.id,
                     onChanged: (id) => setState(() => _hostId = id),
-                    compact: wide,
                     semanticLabel: 'Computer',
                   );
             // One slot for the dots and the button, so the header does not move.

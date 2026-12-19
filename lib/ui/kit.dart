@@ -461,6 +461,55 @@ class Segmented<T> extends StatelessWidget {
       );
 }
 
+/// Filter pills: pick one of a few ("All teams", a computer). Idle is a hairline; the chosen one has the accent border and the
+/// selection fill, no filled block. 36 high to see, 44 to hit; they wrap.
+class FilterPills<T> extends StatelessWidget {
+  const FilterPills({super.key, required this.values, required this.labels, required this.selected, required this.onChanged, this.semanticLabel});
+  final List<T> values;
+  final List<String> labels;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Semantics(
+      label: semanticLabel,
+      container: true,
+      child: Wrap(spacing: 8, children: [
+        for (var i = 0; i < values.length; i++)
+          Semantics(
+            button: true,
+            selected: values[i] == selected,
+            inMutuallyExclusiveGroup: true,
+            onTap: () => onChanged(values[i]),
+            excludeSemantics: true,
+            label: labels[i],
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(values[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: values[i] == selected ? k.selected : Colors.transparent,
+                    border: Border.all(color: values[i] == selected ? k.accent : k.border),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(labels[i], maxLines: 1, style: TextStyle(fontSize: kSmall, color: k.ink)),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 /// The one section heading (and field label in a card): sentence case, Inter, muted.
 TextStyle sectionLabelStyle(BuildContext context, {double size = 13}) =>
     metaText(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);

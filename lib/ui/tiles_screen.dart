@@ -102,6 +102,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
   late final _eased = _flip.drive(CurveTween(curve: kEaseOut));
   String? _moving;
   bool _growing = false;
+  final _vscroll = ScrollController(); // a phone's list of tiles
 
   @override
   void initState() {
@@ -128,6 +129,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
   void _enlarge(String? seat) {
     final from = _enlarged;
     if (seat == from) return;
+    if (!isDesktop && _vscroll.hasClients) _vscroll.jumpTo(0); // the enlarged tile fills the view from the top
     setState(() {
       _focused = seat ?? from;
       _enlarged = seat;
@@ -151,6 +153,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     enlargeRequest.removeListener(_onEnlargeRequest);
     tileViews.removeListener(_onTileViews);
     _flip.dispose();
+    _vscroll.dispose();
     _poll?.cancel();
     super.dispose();
   }
@@ -243,7 +246,8 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     // Only while the tiles are the screen on show: behind the rig page (a host keeps them alive) they leave the sidebar alone.
     if (_shown) showsInPanel(context, enlarged >= 0 ? seatPanelKey(_seats[enlarged]) : 'rig:${widget.rig.id}');
     final n = _seats.length;
-    final cols = n == 0 ? 1 : math.sqrt(n).ceil();
+    // A phone: one tile to a row, 200 high, and the page scrolls (two columns left the terminals too narrow to read). A window: a grid.
+    final cols = n == 0 || !isDesktop ? 1 : math.sqrt(n).ceil();
     final rows = n == 0 ? 1 : (n / cols).ceil();
     Widget tile(Seat s, {required bool big}) => _Tile(
           key: _tileKeys.putIfAbsent(s.logicalId, () => GlobalKey<_TileState>()),
@@ -272,8 +276,9 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
             // resizes it, so each agent has one client and its window follows the tile. The others stay connected, hidden.
             child: LayoutBuilder(
               builder: (context, box) {
-                Rect cell(int i) => Rect.fromLTWH(i % cols * box.maxWidth / cols, i ~/ cols * box.maxHeight / rows,
-                    box.maxWidth / cols, box.maxHeight / rows);
+                final rowH = isDesktop ? box.maxHeight / rows : _phoneTileHeight;
+                final height = math.max(box.maxHeight, rows * rowH);
+                Rect cell(int i) => Rect.fromLTWH(i % cols * box.maxWidth / cols, i ~/ cols * rowH, box.maxWidth / cols, rowH);
                 final full = Offset.zero & box.biggest;
                 final moving = _seats.indexWhere((s) => s.logicalId == _moving);
                 Widget place(int i) {
@@ -308,11 +313,17 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
                 }
 
                 // The moving tile paints over the others.
-                return Stack(children: [
+                final stack = Stack(children: [
                   for (var i = 0; i < n; i++)
                     if (i != moving) place(i),
                   if (moving >= 0) place(moving),
                 ]);
+                if (isDesktop) return stack;
+                return SingleChildScrollView(
+                  controller: _vscroll,
+                  physics: enlarged >= 0 ? const NeverScrollableScrollPhysics() : null,
+                  child: SizedBox(height: height, child: stack),
+                );
               },
             ),
           ),
@@ -344,6 +355,9 @@ class _Tile extends StatefulWidget {
   @override
   State<_Tile> createState() => _TileState();
 }
+
+/// A phone's tile: one to a row.
+const _phoneTileHeight = 200.0;
 
 /// The grid tile's bar: 36 high.
 const _barHeight = 36.0;

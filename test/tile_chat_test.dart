@@ -95,6 +95,27 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('on a phone the tiles are one to a row, 200 high, and the page scrolls', (tester) async {
+    final store = await installFakes();
+    isDesktop = false;
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), width: 390, height: 700)));
+    await tester.pump(const Duration(milliseconds: 300));
+    final rects = [for (final e in find.byType(ClipRect).evaluate().where((e) => find.descendant(of: find.byWidget(e.widget), matching: find.byType(TerminalView)).evaluate().isNotEmpty)) tester.getRect(find.byWidget(e.widget))];
+    rects.removeWhere((r) => r.height > 300); // the scroll view's own clip
+    expect(rects.length, greaterThanOrEqualTo(3));
+    expect({for (final r in rects) r.left.round()}, hasLength(1), reason: 'one column');
+    expect(rects.first.height, closeTo(194, 2), reason: '200 high less the 3 px margins');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('the Chat toggle shows the chat in that tile (the terminal stays connected under it), the choice sticks per agent, the small tile has no pickers', (tester) async {
     await open(tester);
     final terminals = find.byType(TerminalView).evaluate().length;

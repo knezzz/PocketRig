@@ -49,7 +49,7 @@ void main() {
     await _open(tester, const Size(390, 900));
     final title = find.descendant(of: find.byType(PageHeader), matching: find.text('conveyor'));
     expect(title, findsOneWidget);
-    expect(tester.widget<Text>(title).style?.color, Status.needsYou.textColor(Tokens.light), reason: 'conveyor has seats that need you');
+    expect(tester.widget<Text>(title).style?.color, Status.needsYou.color(Tokens.light), reason: 'conveyor has seats that need you');
     expect(find.descendant(of: find.byType(PageHeader), matching: find.byType(StatusShape)), findsOneWidget, reason: 'the state icon after the name');
     expect(find.text('app · homelab'), findsOneWidget, reason: 'the phone line: project and computer');
     expect(find.widgetWithText(FilledButton, 'New'), findsNothing, reason: 'no buttons in the header: New is in the ⋯ list');

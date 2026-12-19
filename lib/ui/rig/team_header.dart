@@ -28,7 +28,7 @@ PageHeader teamHeader(BuildContext context,
   ];
   return PageHeader(
     title: host?.rigLabel(rig.name) ?? rig.name,
-    titleColor: status.textColor(k),
+    titleColor: status.color(k),
     titleTrail: StatusShape(status, size: 18),
     showBack: showBack,
     subtitle: Padding(

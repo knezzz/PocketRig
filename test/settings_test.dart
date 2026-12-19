@@ -5,7 +5,6 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
 import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/open_agents_on.dart';
-import 'package:pocket_rig/ui/open_agents_on.dart' show RigMode;
 import 'package:pocket_rig/ui/debug_overlay_setting.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/theme.dart';

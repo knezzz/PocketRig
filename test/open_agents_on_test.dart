@@ -8,7 +8,6 @@ import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/open_agents_on.dart';
-import 'package:pocket_rig/ui/open_agents_on.dart' show RigMode;
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
 import 'golden/fixtures.dart';

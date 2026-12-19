@@ -54,7 +54,7 @@ void main() {
         return [for (final (i, p) in paths.indexed) if (!missing.contains(p)) i].join('\n');
       });
     };
-    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: SingleChildScrollView(child: RigMediaSection(rigId: 'r-conveyor'))))));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const Scaffold(body: SingleChildScrollView(child: RigMediaSection(rigId: 'r-conveyor'))))));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

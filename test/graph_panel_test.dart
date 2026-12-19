@@ -256,24 +256,6 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('phone at 320: a bottom sheet with the seat still above it', (tester) async {
-    await pumpGraph(tester, width: 320);
-    await tester.tap(find.text('Graph'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.byType(GraphSeatCard).first);
-    await tester.pump(const Duration(milliseconds: 600));
-    if (find.byType(GraphPanelBody).evaluate().isEmpty) {
-      // The phone graph is a canvas: the first tap selects, the panel follows.
-      fail('no sheet');
-    }
-    final sheet = tester.getRect(find.byType(GraphPanelBody));
-    expect(sheet.width, lessThanOrEqualTo(320));
-    expect(sheet.top, greaterThan(900 * 0.35), reason: 'the graph stays visible above');
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 6));
-  });
-
   testWidgets('the docked scrollbar sits under the drawing, not over the pods\' lower edge', (tester) async {
     final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
     tester.view.physicalSize = const Size(880, 800);

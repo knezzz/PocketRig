@@ -223,7 +223,7 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
       subtitle: FitSpans([
         [TextSpan(text: dotJoin([cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}', seatAgentLine(s)]))],
         [TextSpan(text: cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}')],
-      ], style: mono(context)),
+      ], style: metaText(context)),
       menuTooltip: 'Actions for ${s.logicalId}',
       onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(),
       // The tile's own view, switched in place: the chat and the terminal share the enlarged tile.
@@ -653,11 +653,13 @@ class _TileState extends State<_Tile> {
 
   Widget _terminalBody(BuildContext context) => Builder(builder: (context) {
                 final k = Tokens.of(context);
-                const pad = 2.0;
+                const pad = 10.0; // the same at every width
                 const size = 12.0;
                 final line = size * terminalStyle(1).height;
                 return Stack(children: [
-                  Positioned.fill(child: Listener(
+                  // A small tile on a phone is not touched through: a drag on it scrolls the page, and it opens (Enlarge, a double tap) to be
+                  // scrolled or typed into.
+                  Positioned.fill(child: IgnorePointer(ignoring: !isDesktop && !widget.big, child: Listener(
                     // The wheel, a trackpad swipe or a finger scroll tmux's history, as in the single terminal.
                     onPointerMove: (e) => _scroll.onPointerMove(e, line),
                     onPointerSignal: (e) => _scroll.onPointerSignal(e, line),
@@ -672,11 +674,11 @@ class _TileState extends State<_Tile> {
                   theme: terminalTheme(k),
                   backgroundOpacity: 0,
                   textStyle: terminalStyle(size),
-                  padding: const EdgeInsets.fromLTRB(8, pad, 8, pad),
+                  padding: const EdgeInsets.all(pad),
                   simulateScroll: false,
                   onTapUp: (d, cell) => openLinkOnModClick(_terminal, d, cell),
                   onKeyEvent: shiftEnterNewline(_input),
-                ))))),
+                )))))),
                   // Scrolled back into tmux's history: the way back to the live output (typing does it too), as in the single terminal.
                   Positioned(
                     right: 8,

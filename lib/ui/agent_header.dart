@@ -206,18 +206,6 @@ class AgentHeader extends StatelessWidget {
           ]),
         ),
       ),
-        // The Mac: the context as a 2 px line along the bottom edge (over its 1 px border), from the left, no track.
-        if (isDesktop && s != null && pct != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(widthFactor: (pct / 100).clamp(0.0, 1.0), child: ColoredBox(color: contextColor(pct, k), child: const SizedBox.expand())),
-            ),
-          ),
       ]),
     );
   }

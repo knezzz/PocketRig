@@ -409,7 +409,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
           ContextBar(pct, height: 6),
           if (line.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(line, style: mono(context, size: kSmall, color: k.muted)),
+            Text(line, style: metaText(context, size: kSmall, color: k.muted)),
           ],
         ]),
       ),

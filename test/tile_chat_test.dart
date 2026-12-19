@@ -116,6 +116,35 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('on a phone a drag on a small tile scrolls the page, not the terminal; an enlarged tile is the terminal\'s', (tester) async {
+    final store = await installFakes();
+    isDesktop = false;
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), width: 390, height: 700)));
+    await tester.pump(const Duration(milliseconds: 300));
+    final list = find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(Scrollable)).first;
+    expect(tester.state<ScrollableState>(list).position.pixels, 0);
+    await tester.drag(find.byType(TerminalView).first, const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.state<ScrollableState>(list).position.pixels, greaterThan(100), reason: 'the page scrolled under the finger');
+    await tester.tap(find.byTooltip(RegExp('^Enlarge ')).at(1)); // the first is partly scrolled off
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.state<ScrollableState>(list).position.pixels, 0, reason: 'the enlarged tile starts at the top');
+    final open = [
+      for (var i = 0; i < find.byType(TerminalView).evaluate().length; i++)
+        tester.widget<IgnorePointer>(find.ancestor(of: find.byType(TerminalView).at(i), matching: find.byType(IgnorePointer)).first).ignoring
+    ];
+    expect(open.where((ignoring) => !ignoring), hasLength(1), reason: 'only the enlarged terminal takes touches');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('the Chat toggle shows the chat in that tile (the terminal stays connected under it), the choice sticks per agent, the small tile has no pickers', (tester) async {
     await open(tester);
     final terminals = find.byType(TerminalView).evaluate().length;

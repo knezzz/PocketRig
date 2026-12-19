@@ -248,7 +248,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     }
     // The look stays compact on the Mac; the hit area is 44 or more everywhere.
     final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
-    final style = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
+    final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style).merge(size);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

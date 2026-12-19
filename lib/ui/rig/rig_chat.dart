@@ -190,7 +190,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 40, child: Text(ago(t.at), style: mono(context, size: kSmall))),
+                SizedBox(width: 40, child: Text(ago(t.at), style: metaText(context))),
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [

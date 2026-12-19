@@ -137,8 +137,8 @@ class _RigGraphPhoneState extends State<RigGraphPhone> {
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
             child: Row(children: [
-              Expanded(child: Text(model.pods[i], style: TextStyle(fontFamily: fontMono, fontSize: 13, fontWeight: FontWeight.w600, color: k.ink))),
-              Text(_seats(model.cards.where((c) => c.pod == i).length), style: TextStyle(fontFamily: fontMono, fontSize: 12, color: k.muted)),
+              Expanded(child: Text(model.pods[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: k.ink))),
+              Text(_seats(model.cards.where((c) => c.pod == i).length), style: TextStyle(fontSize: 12, color: k.muted)),
             ]),
           ),
           for (final c in model.cards.where((c) => c.pod == i))
@@ -281,7 +281,7 @@ class _Switch extends StatelessWidget {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: on ? k.selected : null, borderRadius: BorderRadius.circular(kRadius), border: on ? Border.all(color: k.divider) : null),
-                child: Text(label, style: TextStyle(fontFamily: fontMono, fontSize: 13, color: on ? k.ink : k.muted)),
+                child: Text(label, style: TextStyle(fontSize: 13, color: on ? k.ink : k.muted)),
               ),
             ),
           ),

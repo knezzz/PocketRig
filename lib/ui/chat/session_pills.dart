@@ -96,9 +96,9 @@ class SessionPill extends StatelessWidget {
               ),
               if (added != null) ...[
                 const SizedBox(width: 6),
-                Text('+$added', style: mono(context, size: 11, color: k.added, weight: FontWeight.w500)),
+                Text('+$added', style: metaText(context, color: k.added, weight: FontWeight.w500)),
                 const SizedBox(width: 4),
-                Text('−$removed', style: mono(context, size: 11, color: k.removed, weight: FontWeight.w500)),
+                Text('−$removed', style: metaText(context, color: k.removed, weight: FontWeight.w500)),
               ],
             ]),
           ),

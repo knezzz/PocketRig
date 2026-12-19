@@ -186,7 +186,7 @@ class _MenuHostState extends State<_MenuHost> {
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w400)),
+        textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w400)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(3))),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),
         iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),

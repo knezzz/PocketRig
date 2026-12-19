@@ -185,7 +185,7 @@ class HostUsageLine extends StatelessWidget {
             child: Row(children: [
               for (final (i, w) in readings.indexed) ...[
                 if (i > 0) const SizedBox(width: 10),
-                Text(w.label == 'week' ? 'wk' : w.label, style: mono(context, size: 11, color: w.stale(now) ? k.faint : k.muted)),
+                Text(w.label == 'week' ? 'wk' : w.label, style: metaText(context, color: w.stale(now) ? k.faint : k.muted)),
                 const SizedBox(width: 5),
                 Expanded(
                   child: ProgressBar(
@@ -199,7 +199,7 @@ class HostUsageLine extends StatelessWidget {
                 ),
                 const SizedBox(width: 5),
                 Text('${w.usedPercent}%',
-                    style: mono(context, size: kSmall, color: usageColor(w, now, k))
+                    style: metaText(context, color: usageColor(w, now, k))
                         .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ]),

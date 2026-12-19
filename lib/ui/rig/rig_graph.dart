@@ -382,7 +382,7 @@ class GraphPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
         ..color = k.divider);
-      _text(canvas, model.pods[i], Offset(r.left + 12, r.top + 8), TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink), r.width - 80);
+      _text(canvas, model.pods[i], Offset(r.left + 12, r.top + 8), TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink), r.width - 80);
       final n = '$seats seat${seats == 1 ? '' : 's'}';
       final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
       tp.paint(canvas, Offset(r.right - 12 - tp.width, r.top + 9));
@@ -592,7 +592,7 @@ class YouCard extends StatelessWidget {
       child: Row(children: [
         const StatusShape(Status.needsYou, size: 14),
         const SizedBox(width: 8),
-        Text('you', style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.wait)),
+        Text('you', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: k.wait)),
       ]),
     );
   }

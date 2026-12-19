@@ -73,14 +73,14 @@ class WorktreeHead extends StatelessWidget {
                       [worktreeLine(w), if (pr == null) 'no PR'].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: mono(context, size: 11)),
+                      style: metaText(context)),
                 ),
               if (pr != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 20, top: 2),
                   child: Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: 'PR #${pr.number}', style: mono(context, size: 11, color: k.ink)),
+                      TextSpan(text: 'PR #${pr.number}', style: metaText(context, color: k.ink)),
                       TextSpan(
                         style: TextStyle(fontSize: 11, color: pr.checksFailed > 0 ? checkColor(k, CheckKind.failed) : k.muted),
                         children: [

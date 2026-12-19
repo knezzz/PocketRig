@@ -579,7 +579,7 @@ class _NewSheetState extends State<NewSheet> {
   Widget _hostChip(Tokens k, Host h) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-        child: Text(h.name, style: mono(context, size: kSmall, color: k.muted)),
+        child: Text(h.name, style: metaText(context, color: k.muted)),
       );
 
   /// A field that opens a menu on a tap: the Location and Worktree pickers, in the app's one menu look.

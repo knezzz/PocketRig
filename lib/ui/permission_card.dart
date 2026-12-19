@@ -115,7 +115,7 @@ class RequestCard extends StatelessWidget {
                     Text(where!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
                 ]),
               ),
-              if (age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: kSmall, color: done ? k.muted : k.wait))],
+              if (age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: done ? k.muted : k.wait))],
             ]),
           ),
           if (scrolls)

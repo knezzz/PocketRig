@@ -59,7 +59,7 @@ class AgentViewSwitch extends StatelessWidget {
         onPressed: go,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-          textStyle: TextStyle(fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600),
+          textStyle: TextStyle(fontFamily: fontText, fontSize: kSmall, fontWeight: FontWeight.w600),
           foregroundColor: k.ink,
           side: BorderSide(color: k.border),
         ).merge(compactAction),

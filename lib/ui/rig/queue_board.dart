@@ -611,7 +611,7 @@ class BoardFilter extends StatelessWidget {
           backgroundColor: k.control,
           foregroundColor: k.ink,
           side: BorderSide(color: k.border),
-          textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w400),
+          textStyle: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w400),
         ).merge(compactAction),
         child: Row(mainAxisSize: MainAxisSize.min, children: [Text(label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 16)]),
       ),

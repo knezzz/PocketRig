@@ -562,7 +562,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                       ),
-                      if (!withWorktree) Text('  no team', style: mono(context, size: 11)),
+                      if (!withWorktree) Text('  no team', style: metaText(context)),
                     ]),
                   ),
                   if (withWorktree && a.cwd != null)

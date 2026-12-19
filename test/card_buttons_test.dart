@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
@@ -14,7 +15,7 @@ Future<void> pumpIn(WidgetTester tester, double width, Widget child) async {
   tester.view.physicalSize = Size(width + 40, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child)))));
+  await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child)))));
 }
 
 void main() {

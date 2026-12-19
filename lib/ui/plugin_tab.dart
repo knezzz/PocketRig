@@ -285,7 +285,7 @@ class _PluginTabViewState extends State<PluginTabView> {
                     size: 20),
                 title: Text(f.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(f.path != null ? displayPath(f.path!) : '${f.url}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
                 onTap: () => f.path != null ? _open(f.path!) : openLink(context, f.url!, title: f.label),
               ),
             ]),
@@ -343,7 +343,7 @@ class PluginTabPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Column(children: [
-          PageHeader(title: item.title, host: host, subtitle: Text(item.plugin.title, style: mono(context)), compact: true),
+          PageHeader(title: item.title, host: host, subtitle: Text(item.plugin.title, style: metaText(context)), compact: true),
           Expanded(child: PluginTabView(host: host, item: item, env: env)),
         ]),
       );

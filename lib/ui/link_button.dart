@@ -30,7 +30,7 @@ class LinkButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.compact,
           textStyle: TextStyle(
-              fontFamily: fontMono, fontSize: kSmall, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
+              fontFamily: fontText, fontSize: kSmall, fontWeight: quiet ? FontWeight.w500 : FontWeight.w600, decoration: TextDecoration.underline),
         ),
         child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),

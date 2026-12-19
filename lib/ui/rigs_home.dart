@@ -69,7 +69,7 @@ class HostActiveCount extends StatelessWidget {
         label: '$active active agents${needs > 0 ? ', $needs need you' : ''}',
         excludeSemantics: true,
         child: Text('$active',
-            style: mono(context, size: kSmall, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
+            style: metaText(context, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
       ),
     );
   }
@@ -360,7 +360,7 @@ class _RigsHomeState extends State<RigsHome> {
               const SizedBox(width: 8),
               Expanded(
                   child: Text(host.name,
-                      style: mono(context, size: kSmall, color: hc).copyWith(fontWeight: FontWeight.w700))),
+                      style: metaText(context, color: hc).copyWith(fontWeight: FontWeight.w700))),
               // Folded: the active agents on the host (needs you in the accent); the usage stays. One fold state per host, the
               // sidebar's too (fleet.hostFolded).
               if (folded && feed.error == null) Padding(padding: const EdgeInsets.only(right: 8), child: HostActiveCount(host)),
@@ -451,7 +451,7 @@ class _RigsHomeState extends State<RigsHome> {
                   child: Text(p.nothingHere ? 'nothing running · ${heading.sub}' : heading.sub,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: p.nothingHere ? goneColor(k) : k.muted))),
             ])),
-            if (t.needs > 0) Text('${t.needs}', style: mono(context, size: kSmall, color: k.wait, weight: FontWeight.w700)),
+            if (t.needs > 0) Text('${t.needs}', style: metaText(context, color: k.wait, weight: FontWeight.w700)),
             // The x: on a hover with a mouse, always for a finger (after a confirm).
             if (p.nothingHere)
               Opacity(
@@ -568,7 +568,7 @@ class _RigsHomeState extends State<RigsHome> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (allIdle) Text('all idle', style: mono(context, size: kSmall, color: k.muted)) else StatusTally(counts),
+                  if (allIdle) Text('all idle', style: metaText(context, color: k.muted)) else StatusTally(counts),
                 ]),
               ),
             ),
@@ -692,9 +692,9 @@ class _RigsHomeState extends State<RigsHome> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(children: [
-              Text(open ? '$count $noun' : '+$count $noun', style: mono(context, size: 11, color: k.muted)),
+              Text(open ? '$count $noun' : '+$count $noun', style: metaText(context, color: k.muted)),
               const Spacer(),
-              Text(open ? 'fewer ▴' : 'show ▾', style: mono(context, size: 11, color: k.muted)),
+              Text(open ? 'fewer ▴' : 'show ▾', style: metaText(context, color: k.muted)),
             ]),
           ),
         ),

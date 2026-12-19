@@ -208,7 +208,7 @@ class _HostStateTileState extends State<HostStateTile> {
                     ),
                   ]),
                   const SizedBox(height: 2),
-                  Text(line, style: mono(context, size: 11, color: _reach == HostReach.offline && !off ? k.removed : k.muted)),
+                  Text(line, style: metaText(context, color: _reach == HostReach.offline && !off ? k.removed : k.muted)),
                 ]),
               ),
             ),

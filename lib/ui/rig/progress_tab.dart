@@ -267,7 +267,7 @@ class _SliceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text('${slice.done}/$total', style: mono(context, size: kSmall)),
+            Text('${slice.done}/$total', style: metaText(context)),
           ]),
         ],
         if (open) ...[
@@ -285,7 +285,7 @@ class _SliceCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 40, child: Text(ago(e.at), style: mono(context, size: kSmall))),
+                  SizedBox(width: 40, child: Text(ago(e.at), style: metaText(context))),
                   Expanded(
                     child: Text.rich(
                       TextSpan(children: [

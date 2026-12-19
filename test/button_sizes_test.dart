@@ -40,6 +40,6 @@ void main() {
     ));
     final sizes = {for (final l in labels) tester.widget<Text>(find.text(l)).style!.fontSize};
     expect(sizes.length, 1, reason: 'one size for all five');
-    expect(sizes.single, lessThan(13), reason: 'and it is shrunk to fit the phone');
+    expect(sizes.single, lessThan(kText), reason: 'and it is shrunk to fit the phone');
   });
 }

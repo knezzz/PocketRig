@@ -252,7 +252,7 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
                   width: 16,
                   child: problem
                       ? const Center(child: StatusShape(Status.failed, size: 10, semantics: false))
-                      : Text('✓', textAlign: TextAlign.center, style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w700, color: fg)),
+                      : Text('✓', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: fg)),
                 ),
                 const SizedBox(width: 10),
               ],

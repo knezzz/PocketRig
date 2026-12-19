@@ -136,7 +136,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               PageHeader(
                 title: 'Dashboard',
                 inColumn: true,
-                subtitle: Text([count, if (needs > 0) '$needs need you'].join(' · '), style: mono(context, size: kSmall, color: k.muted)),
+                subtitle: Text([count, if (needs > 0) '$needs need you'].join(' · '), style: metaText(context, color: k.muted)),
               ),
               Expanded(
                 child: RefreshIndicator(
@@ -210,7 +210,7 @@ class _Limits extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
             if (_rings(h).expand((r) => r.windows).where((w) => w.window == 'five_hour').firstOrNull case final w?)
-              Text('5h resets ${w.resetsIn(now)}', style: mono(context, size: kSmall, color: k.muted)),
+              Text('5h resets ${w.resetsIn(now)}', style: metaText(context, color: k.muted)),
           ]),
         ),
         if (_rings(h).isEmpty)
@@ -244,7 +244,7 @@ class _Limits extends StatelessWidget {
                     width: 40,
                     child: Text('${w.usedPercent}%',
                         textAlign: TextAlign.right,
-                        style: mono(context, size: kSmall, color: usageColor(w, now, k))
+                        style: metaText(context, color: usageColor(w, now, k))
                             .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ]),

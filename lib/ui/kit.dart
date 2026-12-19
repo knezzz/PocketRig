@@ -375,7 +375,7 @@ class Segmented<T> extends StatelessWidget {
       final room = (box.maxWidth - 6) / values.length - 8;
       for (final l in labels) {
         final w = (TextPainter(
-          text: TextSpan(text: l, style: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600)),
+          text: TextSpan(text: l, style: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600)),
           maxLines: 1,
           textDirection: TextDirection.ltr,
         )..layout())
@@ -446,7 +446,7 @@ class Segmented<T> extends StatelessWidget {
 
 /// The one section heading (and field label in a card): sentence case, mono, muted.
 TextStyle sectionLabelStyle(BuildContext context, {double size = 11}) =>
-    mono(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
+    metaText(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
 
 /// "Running · 2": the heading above a group. [leading] is a mark before it (the needs-you shape);
 /// [height] fixes the row's height and centres it (ProjectScreen's section heads), else it hugs the text.
@@ -868,7 +868,7 @@ class NavRow extends StatelessWidget {
                                           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                           color: dimmed ? k.muted : k.ink)),
                         ),
-                        if (count > 0) ExcludeSemantics(child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600))),
+                        if (count > 0) ExcludeSemantics(child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600))),
                         if (endLabel != null) Padding(padding: const EdgeInsets.only(left: 6), child: endLabel),
                         // The trailing column is there on every row that has something in it, so those counts end at one x. A row
                         // with nothing there (Inbox) has no empty column: its count hugs the row's right edge.
@@ -903,7 +903,7 @@ class NavRow extends StatelessWidget {
                           padding: EdgeInsets.only(left: leadingWidth + navIconGap, right: navTrailW()),
                           child: Align(
                               alignment: Alignment.centerLeft,
-                              child: Text(meta!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              child: Text(meta!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                         ),
                       ),
                   ]),
@@ -1390,7 +1390,7 @@ class AgentRow extends StatelessWidget {
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
         ? null
         : Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                        if (age != null && !ageOnTitle) Text(age!, style: mono(context, size: 11, color: k.muted)),
+                        if (age != null && !ageOnTitle) Text(age!, style: metaText(context, color: k.muted)),
                         if (ctx != null) ...[
                           const SizedBox(height: 4),
                           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1400,7 +1400,7 @@ class AgentRow extends StatelessWidget {
                               width: 30,
                               child: Text('${ctx.round()}%',
                                   textAlign: TextAlign.right,
-                                  style: mono(context, size: 11, color: contextColor(ctx, k)).copyWith(fontWeight: contextWeight(ctx))),
+                                  style: metaText(context, color: contextColor(ctx, k)).copyWith(fontWeight: contextWeight(ctx))),
                             ),
                           ]),
                         ],
@@ -1449,7 +1449,7 @@ class AgentRow extends StatelessWidget {
                           child: FitSpans([
                             [
                               TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 11, color: k.muted)),
+                              if (extra != null) TextSpan(text: '  $extra', style: metaText(context, color: k.muted)),
                             ],
                             [TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600))],
                           ], style: TextStyle(fontSize: kText, color: k.ink)),
@@ -1457,7 +1457,7 @@ class AgentRow extends StatelessWidget {
                         if (mainMark case final m?) m,
                       ]),
                     ),
-                    if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: 11, color: k.muted))],
+                    if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: k.muted))],
                   ]),
                   if (task != null)
                     Text(task,
@@ -1505,7 +1505,7 @@ class _NameAndPlace extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final strong = TextStyle(fontSize: kText, color: k.ink, fontWeight: FontWeight.w600);
-    final small = mono(context, size: 10, color: k.muted);
+    final small = metaText(context, size: 10, color: k.muted);
     final (:project, :team, :computer) = place;
     // As wide as what is drawn: no gap after an ellipsis.
     Text text(String s, [TextStyle? style]) =>
@@ -1730,7 +1730,7 @@ class RuntimeSquare extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
-      child: Text(label, style: mono(context, size: 11, color: k.ink, weight: FontWeight.w500)),
+      child: Text(label, style: metaText(context, color: k.ink, weight: FontWeight.w500)),
     );
   }
 }

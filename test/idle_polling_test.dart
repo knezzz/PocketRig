@@ -96,7 +96,7 @@ void main() {
     final got = await api.rigsWithSeats(known: {'r0': [], 'r1': []}, reuse: (r) => r.id == 'r0' || r.id == 'r1');
     expect(got, hasLength(8));
     expect(hits, hasLength(6), reason: 'the seats of the six rigs not reused (the representative read rides with each)');
-    expect(peak, lessThanOrEqualTo(3));
+    expect(peak, lessThanOrEqualTo(6), reason: 'three rigs at a time, each with its seats and its representative read side by side');
   });
 
   test('ChatSync starts the next timed cycle `every` after the last one ended, not while it ran', () async {

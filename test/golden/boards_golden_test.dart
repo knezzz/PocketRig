@@ -781,6 +781,7 @@ void main() {
         before: () {
       _asDesktop();
       markConveyorMain = true;
+      fleet.reset();
     });
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));

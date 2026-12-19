@@ -9,7 +9,9 @@ import 'package:pocket_rig/ui/main_agent.dart';
 
 import 'golden/fixtures.dart' show homelab;
 
-OpenRigClient client({Object? rig, bool rigFails = false}) => OpenRigClient(
+var rigReads = 0;
+
+OpenRigClient client({Object? rig, bool rigFails = false, bool Function()? failNow}) => OpenRigClient(
     homelab,
     httpClient: MockClient((req) async {
       final p = req.url.path;
@@ -23,7 +25,8 @@ OpenRigClient client({Object? rig, bool rigFails = false}) => OpenRigClient(
             }),
             200);
       }
-      if (p == '/api/rigs/r1') return rigFails ? http.Response('boom', 500) : http.Response(jsonEncode({'rig': {}, 'nodes': [], 'edges': [], 'representative': rig}), 200);
+      if (p == '/api/rigs/r1') rigReads++;
+      if (p == '/api/rigs/r1') return rigFails || (failNow?.call() ?? false) ? http.Response('boom', 500) : http.Response(jsonEncode({'rig': {}, 'nodes': [], 'edges': [], 'representative': rig}), 200);
       return http.Response('no', 404);
     }));
 
@@ -31,6 +34,17 @@ void main() {
   test('the team\'s main agent is the daemon\'s representative: one seat, matched by its session name', () async {
     final seats = await client(rig: 'lead@team').seats('r1');
     expect(seats.map((s) => s.isMain), [true, false]);
+  });
+
+  test('the representative is read once per rig while its seats stay as they are, and a failed read keeps the last known one', () async {
+    rigReads = 0;
+    var fail = false;
+    final c = client(rig: 'lead@team', failNow: () => fail);
+    expect((await c.seats('r1')).first.isMain, isTrue);
+    expect((await c.seats('r1')).first.isMain, isTrue);
+    expect(rigReads, 1, reason: 'the second poll reuses it');
+    fail = true;
+    expect((await c.seats('r1')).first.isMain, isTrue, reason: 'no flicker when a read would fail');
   });
 
   test('no representative (none or several roots), or a failed read: no main agent, and the seats still list', () async {
@@ -42,7 +56,7 @@ void main() {
   testWidgets('the star follows the seat, in the muted colour, and only the main one has it', (tester) async {
     final seats = await client(rig: 'impl@team').seats('r1');
     await tester.pumpWidget(MaterialApp(home: Column(children: [for (final s in seats) MainMarkOfSeat(s)])));
-    expect(find.byType(MainStar), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsOneWidget);
     expect(find.bySemanticsLabel('Main agent'), findsOneWidget);
   });
 }

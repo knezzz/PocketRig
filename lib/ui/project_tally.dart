@@ -153,5 +153,5 @@ class RigName extends StatelessWidget {
   Widget build(BuildContext context) => Text(name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: mono(context, size: kText, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
+      style: metaText(context, size: kText, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
 }

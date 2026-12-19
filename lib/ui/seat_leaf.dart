@@ -115,7 +115,7 @@ class _Leaf extends StatelessWidget {
                 // A fixed column for the age, so every bar starts at one x.
                 SizedBox(
                     width: 30,
-                    child: Text(age ?? '', textAlign: TextAlign.right, style: mono(context, size: 11, color: k.muted))),
+                    child: Text(age ?? '', textAlign: TextAlign.right, style: metaText(context, color: k.muted))),
                 const SizedBox(width: 8),
                 // A seat with no context reading keeps the column's width, so every row's bar and % line up.
                 ExcludeSemantics(child: SizedBox(width: 64, child: ctx == null ? null : ContextBar(ctx, height: 3, base: k.muted, label: false))),
@@ -125,7 +125,7 @@ class _Leaf extends StatelessWidget {
                     width: 30,
                     child: ctx == null ? null : Text('${ctx.round()}%',
                         textAlign: TextAlign.right,
-                        style: mono(context, size: 11, color: contextColor(ctx, k))
+                        style: metaText(context, color: contextColor(ctx, k))
                             .copyWith(fontWeight: contextWeight(ctx), fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ),

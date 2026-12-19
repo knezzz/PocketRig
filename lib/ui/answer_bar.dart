@@ -57,7 +57,7 @@ class AnswerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
+    final text = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final mouse = navMouse();
     final size = mouse ? compactAction : _touchAction;
     Widget outlined(String label, VoidCallback? on, {double inset = 8}) => OutlinedButton(

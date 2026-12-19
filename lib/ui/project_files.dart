@@ -185,7 +185,7 @@ class _ProjectFilesScreenState extends State<ProjectFilesScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Column(children: [
-          PageHeader(title: 'Files', subtitle: Text(widget.name, style: mono(context))),
+          PageHeader(title: 'Files', subtitle: Text(widget.name, style: metaText(context))),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => _files.currentState?.reload(),

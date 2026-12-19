@@ -340,7 +340,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
         : Container(
             padding: wide ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2) : EdgeInsets.zero,
             decoration: wide ? BoxDecoration(border: Border.all(color: status.$2), borderRadius: BorderRadius.circular(kRadius)) : null,
-            child: Text(status.$1, style: mono(context, size: kSmall, color: status.$2)),
+            child: Text(status.$1, style: metaText(context, color: status.$2)),
           );
     final row = RowTile(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -464,7 +464,7 @@ class _PluginPage extends StatelessWidget {
       ],
       if (p.broken) ...[
         const SizedBox(height: 16),
-        Text('Unusable', style: mono(context, size: kSmall, color: readableOn(k.removed, k.ground))),
+        Text('Unusable', style: metaText(context, color: readableOn(k.removed, k.ground))),
         const SizedBox(height: 4),
         Text('${p.problem}.', style: TextStyle(color: readableOn(k.removed, k.ground))),
       ] else ...[
@@ -669,7 +669,7 @@ class _SecretBoxState extends State<_SecretBox> {
         // Label left, state right; the state drops under the label when they don't fit on one line.
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
           Text(secret.label, style: const TextStyle(fontWeight: FontWeight.w500)),
-          Text(status, style: mono(context, size: kSmall, color: _saved == false ? k.accent : k.muted)),
+          Text(status, style: metaText(context, color: _saved == false ? k.accent : k.muted)),
         ]),
         const SizedBox(height: 10),
         if (wide) Row(children: [Expanded(child: field), const SizedBox(width: 8), save]) else field,

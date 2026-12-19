@@ -162,8 +162,8 @@ class _SchedulesSectionState extends State<SchedulesSection> {
 
     // [below]: a long value (a failure that says what to do) gets the full width under its label.
     Widget fact(String label, String value, {Color? color, bool below = false}) {
-      final name = Text(label, style: mono(context, size: kSmall, color: k.muted));
-      final text = Text(value, style: mono(context, size: kSmall, color: color ?? k.ink));
+      final name = Text(label, style: metaText(context, color: k.muted));
+      final text = Text(value, style: metaText(context, color: color ?? k.ink));
       return Padding(
         padding: const EdgeInsets.only(top: 3),
         child: below
@@ -189,7 +189,7 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                   child: Text(s.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: mono(context, size: kText, color: k.ink).copyWith(fontWeight: FontWeight.w600))),
+                      style: metaText(context, size: kText, color: k.ink).copyWith(fontWeight: FontWeight.w600))),
               if (wide) ...actions,
               const SizedBox(width: 8),
               // A row that never ran keeps the mark's place, so Delete doesn't move into it.
@@ -202,7 +202,7 @@ class _SchedulesSectionState extends State<SchedulesSection> {
                   padding: const EdgeInsets.only(top: 4, bottom: 2),
                   child: Text(
                       [if (widget.folder == null) folderName(s.folder), displayPath(s.folder)].join(' · '),
-                      style: mono(context, size: kSmall, color: k.muted)),
+                      style: metaText(context, color: k.muted)),
                 ),
                 // A failed run says what to do itself, and one that started has its OK.
                 if (guarded != null && !(e.last?.startsWith('Started') ?? false) && !(e.last?.startsWith('Failed: macOS') ?? false))

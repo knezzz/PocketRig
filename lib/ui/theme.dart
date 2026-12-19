@@ -236,11 +236,16 @@ const fontTextFallback = [fontMono, 'PocketRig Glyphs'];
 
 /// Type sizes, Mac and phone: text and row names, supporting text, page titles.
 double get kText => isDesktop ? 12 : 14;
-double get kSmall => isDesktop ? 11 : 12;
+double get kSmall => 12;
 double get kTitle => isDesktop ? 18 : 22;
 
 /// Code, commands and diffs, on both.
 const kCode = 12.0;
+
+/// Small grey reading text (meta lines, ages, counts, percentages, PR and check words, labels): Inter at the small size.
+/// Code, paths, branches and ids use [mono].
+TextStyle metaText(BuildContext context, {double? size, Color? color, FontWeight weight = FontWeight.w400}) =>
+    TextStyle(fontSize: size ?? kSmall, fontWeight: weight, color: color ?? Tokens.of(context).muted, height: 1.4);
 
 /// Monospace text (paths, branches, ids), JetBrains Mono like the boards.
 TextStyle mono(BuildContext context, {double size = 11, Color? color, FontWeight weight = FontWeight.w400}) =>

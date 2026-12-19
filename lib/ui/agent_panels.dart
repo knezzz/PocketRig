@@ -620,7 +620,7 @@ class AgentMediaCounts extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(icon, size: 12, color: k.muted),
                     const SizedBox(width: 3),
-                    Text('$n', style: mono(context, size: kSmall, color: k.muted)),
+                    Text('$n', style: metaText(context, color: k.muted)),
                   ]),
                 ),
               ),

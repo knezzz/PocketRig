@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
@@ -104,7 +105,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     isDesktop = false;
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: AppShell(key: UniqueKey()))));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -125,7 +126,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an offline host\'s address is a second line in the same pattern: mono 11, muted, from the name\'s column; the header is 40 with a mouse', (tester) async {
+  testWidgets('an offline host\'s address is a second line in the same pattern: Inter 12, muted, from the name\'s column; the header is 40 with a mouse', (tester) async {
     final store = await installFakes();
     panelShows.value = null;
     await pumpDesktop(tester, store);
@@ -138,7 +139,7 @@ void main() {
     final addr = find.descendant(of: sidebar, matching: find.textContaining('offline · ${homelab.address}'));
     expect(addr, findsOneWidget);
     final text = tester.widget<Text>(addr);
-    expect(text.style!.fontSize, 11);
+    expect(text.style!.fontSize, 12);
     final header = find.ancestor(of: addr, matching: find.byType(InkWell)).first;
     expect(tester.getSize(header).height, 40);
     final name = find.descendant(of: header, matching: find.text(homelab.name));

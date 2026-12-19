@@ -622,7 +622,7 @@ class _TileState extends State<_Tile> {
                   child: FitSpans([
                     [TextSpan(text: seatAgentLine(seat) == null ? widget.rigName : '${widget.rigName} · ${seatAgentLine(seat)}')],
                     [TextSpan(text: widget.rigName)],
-                  ], style: mono(context, size: kSmall, color: k.muted)),
+                  ], style: metaText(context, color: k.muted)),
                 ),
                 if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
@@ -637,7 +637,7 @@ class _TileState extends State<_Tile> {
             // Unknown: nothing (no 0%).
             if (showPct) ...[
               const SizedBox(width: 8),
-              Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+              Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
             ],
             if (showToggle) ...[
               const SizedBox(width: 8),

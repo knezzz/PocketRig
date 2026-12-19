@@ -175,7 +175,7 @@ class RigBody extends StatelessWidget {
       Panel(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(children: [
-          Text('${compactCount(tokensIn + tokensOut)} tokens', style: mono(context, size: kText, color: k.ink)),
+          Text('${compactCount(tokensIn + tokensOut)} tokens', style: metaText(context, size: kText, color: k.ink)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -320,7 +320,7 @@ class _ActivityState extends State<_Activity> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 36, child: Text(ago(e.at), style: mono(context, size: 11))),
+                SizedBox(width: 36, child: Text(ago(e.at), style: metaText(context))),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, right: 8),
                   child: StatusShape(eventStatus(e), size: 8, semantics: false),
@@ -542,7 +542,7 @@ class _CodeCard extends StatelessWidget {
                 style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
             Text.rich(prLineSpan(k, pr), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
           ]),
-          trailing: Text('${prWord(prKind(pr)).toLowerCase()} ↗', style: mono(context, size: 11, color: prColor(k, prKind(pr)))),
+          trailing: Text('${prWord(prKind(pr)).toLowerCase()} ↗', style: metaText(context, color: prColor(k, prKind(pr)))),
         ),
     ]);
   }
@@ -743,7 +743,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: k.ink, borderRadius: BorderRadius.circular(kRadius)),
               child: Text('Starting…',
-                  style: mono(context, size: 11, color: k.ground).copyWith(fontWeight: FontWeight.w600)),
+                  style: metaText(context, color: k.ground).copyWith(fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 10),
             Expanded(

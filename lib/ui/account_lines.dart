@@ -84,7 +84,7 @@ class AccountEntry extends StatelessWidget {
           RuntimeGlyph(reading.provider == 'claude' ? 'claude-code' : reading.provider, size: 14),
           // 14 and 5: in the sidebar the name starts where the computer's does.
           const SizedBox(width: 5),
-          Expanded(child: AccountName(reading.email ?? provider, style: mono(context, size: kSmall, color: k.muted))),
+          Expanded(child: AccountName(reading.email ?? provider, style: metaText(context, color: k.muted))),
         ]),
         if (reading.windows.isNotEmpty) HostUsageLine(readings: reading.windows),
       ]),

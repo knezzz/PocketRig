@@ -582,7 +582,7 @@ TextStyle _labelStyle(BuildContext context, _Level? level, {Color? color, bool s
   final k = Tokens.of(context);
   return switch (level) {
     // Section label: uppercase mono, in the host's color.
-    _Level.host => mono(context, size: 11, weight: FontWeight.w700, color: color ?? k.ink),
+    _Level.host => metaText(context, weight: FontWeight.w700, color: color ?? k.ink),
     // Bold ink.
     _Level.project => TextStyle(fontSize: kText, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: k.ink),
     // Normal weight, a lighter grey.
@@ -669,7 +669,7 @@ class _Sidebar extends StatelessWidget {
                               SizedBox(width: navSlotW, child: Center(child: Icon(Icons.search, size: 16, color: k.muted))),
                               const SizedBox(width: navIconGap),
                               Expanded(child: Text('Search', style: TextStyle(fontSize: kText, color: k.muted))),
-                              Text('⌘K', style: mono(context, size: 11, color: k.faint)),
+                              Text('⌘K', style: metaText(context, color: k.faint)),
                             ])),
                           ),
                         ),
@@ -759,7 +759,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(hosts.length == 1 ? '1 computer' : '${hosts.length} computers', maxLines: 1, style: mono(context, size: kSmall, color: k.muted)),
+                Text(hosts.length == 1 ? '1 computer' : '${hosts.length} computers', maxLines: 1, style: metaText(context, color: k.muted)),
               ]),
               selected: settings,
               onTap: onSettings,
@@ -789,7 +789,7 @@ class _HostNeeds extends StatelessWidget {
       child: Semantics(
         label: '$n need you',
         excludeSemantics: true,
-        child: Text('$n', style: mono(context, size: kSmall, color: Tokens.of(context).wait, weight: FontWeight.w700)),
+        child: Text('$n', style: metaText(context, color: Tokens.of(context).wait, weight: FontWeight.w700)),
       ),
     );
   }
@@ -1024,7 +1024,7 @@ class _ProjectGroup extends StatelessWidget {
             : null,
         tally: working + waiting == 0
             ? null
-            : Text.rich(TextSpan(style: mono(context, color: k.muted), children: [
+            : Text.rich(TextSpan(style: metaText(context, color: k.muted), children: [
                 TextSpan(text: '$working'),
                 const TextSpan(text: ' · '),
                 TextSpan(text: '$waiting', style: TextStyle(color: waiting > 0 ? k.wait : null)),
@@ -1535,14 +1535,14 @@ class _Row extends StatelessWidget {
                               behavior: HitTestBehavior.opaque,
                               child: MouseRegion(
                                 cursor: SystemMouseCursors.click,
-                                child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
+                                child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
                               ),
                             ),
                           ),
                         )
                       else if (count > 0)
                         ExcludeSemantics(
-                          child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
+                          child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
                         ),
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
@@ -1569,7 +1569,7 @@ class _Row extends StatelessWidget {
                                         if (i > 0) const SizedBox(width: 4),
                                         AppIcon(c.$1, size: 12, color: k.muted),
                                         const SizedBox(width: 2),
-                                        Text('${c.$2}', style: mono(context, size: 11, color: k.muted)),
+                                        Text('${c.$2}', style: metaText(context, color: k.muted)),
                                       ],
                                     ]),
                                   ),
@@ -1583,7 +1583,7 @@ class _Row extends StatelessWidget {
                           // A column of its own (right-aligned), so the age never runs into what sits beside it.
                           child: Padding(
                               padding: const EdgeInsets.only(left: 6),
-                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: mono(context, size: 11, color: _needs ? k.ink : k.muted)))),
+                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: metaText(context, color: _needs ? k.ink : k.muted)))),
                         ),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
@@ -1707,7 +1707,7 @@ Widget _ctxPercent(BuildContext context, Tokens k, double c, double width) => Si
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.visible,
-            style: mono(context, size: 11, color: contextColor(c, k))
+            style: metaText(context, color: contextColor(c, k))
                 .copyWith(fontWeight: contextWeight(c), fontFeatures: const [FontFeature.tabularFigures()])),
       ),
     );

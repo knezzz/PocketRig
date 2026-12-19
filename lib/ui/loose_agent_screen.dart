@@ -101,7 +101,7 @@ class _LooseRow extends StatelessWidget {
           Tooltip(message: 'Read only: not in tmux', child: Icon(Icons.edit_off_outlined, size: 16, color: k.muted)),
           const SizedBox(width: 6),
         ],
-        Text(agoOrDash(a.lastActivityAt), style: mono(context)),
+        Text(agoOrDash(a.lastActivityAt), style: metaText(context)),
         const SizedBox(width: 8),
         StatusShape(status, size: 14),
       ]),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/ui/dashboard_screen.dart';
 import 'package:pocket_rig/ui/project_tally.dart' show hostActiveCounts;
@@ -17,7 +18,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final store = await installFakes();
     before?.call();
-    await tester.pumpWidget(MaterialApp(home: phone(store, DashboardScreen(onRigsHome: onRigsHome), root: true, width: width, height: 1200)));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: phone(store, DashboardScreen(onRigsHome: onRigsHome), root: true, width: width, height: 1200)));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -91,7 +92,7 @@ void main() {
   });
 
   testWidgets('short of room the place goes under the name; there the project is cut first, then dropped, then the team', (tester) async {
-    Future<void> at(double width, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(
+    Future<void> at(double width, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), 
         home: Material(
             child: Align(
                 alignment: Alignment.topLeft,
@@ -107,26 +108,22 @@ void main() {
     expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [false, false]);
     double top(String t) => tester.getTopLeft(find.text(t)).dy;
     expect(top(' › conveyor · homelab'), lessThan(top('lead') + 10), reason: 'all on one line');
-    await at(345);
+    await at(300);
     expect(top(' › conveyor · homelab'), greaterThan(top('lead') + 10), reason: 'under the name');
     expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [false, false], reason: 'whole, with the line to itself');
-    await at(290);
+    await at(255);
     expect([cut('a-long-project-name'), cut(' › conveyor · homelab')], [true, false]);
-    await at(203);
+    await at(180);
     expect(find.text('a-long-project-name'), findsNothing);
     expect([cut('conveyor'), cut(' · homelab')], [true, false]);
-    // No gap after the ellipsis: the cut name is as wide as its glyphs (a whole number of them, in this mono font).
-    final team = tester.renderObject<RenderParagraph>(find.descendant(of: find.text('conveyor'), matching: find.byType(RichText)));
-    final glyphs = team.size.width / (team.getMaxIntrinsicWidth(double.infinity) / 'conveyor'.length);
-    expect(glyphs, closeTo(glyphs.roundToDouble(), 0.05));
-    await at(180);
+    await at(150);
     expect(tester.takeException(), isNull, reason: 'no overflow, well under a phone width');
     await at(900, team: null);
     expect(find.text(' · homelab'), findsOneWidget, reason: 'an agent outside a team: project · computer');
   });
 
   testWidgets('320 wide with the context bar: the project and team give way, the computer is never cut', (tester) async {
-    Future<void> at(String computer, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(
+    Future<void> at(String computer, {String? team = 'conveyor'}) => tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), 
         home: Material(
             child: Align(
                 alignment: Alignment.topLeft,

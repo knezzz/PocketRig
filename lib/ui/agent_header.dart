@@ -156,7 +156,7 @@ class AgentHeader extends StatelessWidget {
                 if (isDesktop && s != null && pct != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+                    child: Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
                   ),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
@@ -199,7 +199,7 @@ class AgentHeader extends StatelessWidget {
                     if (gitLine != null) ...[const SizedBox(width: 8), SizedBox(width: 32, child: ContextBar(pct, height: 4))]
                     else Expanded(child: ContextBar(pct, height: 4)),
                     const SizedBox(width: 8),
-                    Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k))),
+                    Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k))),
                   ],
                 ]),
               ),

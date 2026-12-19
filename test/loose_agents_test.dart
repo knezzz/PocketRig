@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
@@ -229,7 +230,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(AppScope(
       store: store,
-      child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture())),
+      child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture())),
     ));
     await tester.pump();
 
@@ -269,7 +270,7 @@ void main() {
           return fakeShell(cmd);
         });
     final tab = LooseAgent(id: 'abcd-1', claudeSessionId: 'abcd-1', runtime: 'claude-code', cwd: '/w/My App');
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
     await tester.pump();
 
     await tester.ensureVisible(find.text('Restart in tmux…'));
@@ -296,7 +297,7 @@ void main() {
     Future<void> open(WidgetTester tester, Future<SshExec> Function(Host) connect) async {
       final store = await installFakes();
       SshExec.debugConnect = connect;
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
       await tester.pump();
       await tester.ensureVisible(find.text('Restart in tmux…'));
       await tester.tap(find.text('Restart in tmux…'));
@@ -310,7 +311,7 @@ void main() {
       final store = await installFakes();
       final check = Completer<String>();
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) => check.future);
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
       await tester.pump();
       await tester.ensureVisible(find.text('Restart in tmux…'));
       await tester.tap(find.text('Restart in tmux…'));
@@ -366,7 +367,7 @@ void main() {
   testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill session…',
       (tester) async {
     final store = await installFakes();
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent()))));
     await tester.pump();
     await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
@@ -384,7 +385,7 @@ void main() {
           commands.add(cmd);
           return cmd.contains('SessionEnd') ? 'pocketrig-kill-ok\n' : fakeShell(cmd);
         });
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: agent))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: agent))));
     await tester.pump();
     expect(find.text('Kill session…'), findsNothing);
     await tester.tap(find.text('Remove from list…'));
@@ -407,7 +408,7 @@ void main() {
           if (cmd.contains('pocketrig-kill-ok')) return reply;
           return fakeShell(cmd);
         });
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent()))));
     await tester.pump();
 
     Future<void> kill() async {

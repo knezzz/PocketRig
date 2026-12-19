@@ -562,7 +562,6 @@ class _PanelSwitch extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(label,
                     style: TextStyle(
-                        fontFamily: fontMono,
                         fontSize: kText,
                         fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                         color: on ? k.ink : (enabled ? k.muted : k.muted.withValues(alpha: 0.5)))),

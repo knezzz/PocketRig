@@ -305,10 +305,24 @@ class OpenRigClient {
     return [for (final r in rs) RigWithSeats(r, withSeatsFor.contains(r.name) ? await seats(r.id) : <Seat>[])];
   }
 
+  /// The last representative read per rig, with the seat count it was read at: it changes only when the team's seats do, so a
+  /// seat poll reads it again only then (or when none was read yet), and a failed or slow read keeps the last known one.
+  final Map<String, (int, String?)> _main = {};
+
   /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
   Future<List<Seat>> seats(String rigId) async {
+    final known = _main[rigId];
+    // The first read goes out beside /nodes; a later one waits for the count, and only reads when it moved.
+    final first = known == null ? representative(rigId) : null;
     final seats = _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
-    final main = await representative(rigId);
+    var main = known?.$2;
+    if (known == null) {
+      final got = await first!;
+      if (got.$1) _main[rigId] = (seats.length, main = got.$2);
+    } else if (known.$1 != seats.length) {
+      final got = await representative(rigId);
+      if (got.$1) _main[rigId] = (seats.length, main = got.$2);
+    }
     if (main != null) {
       for (final s in seats) {
         s.isMain = s.sessionName == main;
@@ -318,13 +332,13 @@ class OpenRigClient {
   }
 
   /// GET /api/rigs/:rigId — `representative`: the session name of the team's one delegation root (the seat with a delegates_to
-  /// edge out and none in), null when the team has none or several. A failed read is no main agent, not a failed seat list.
-  Future<String?> representative(String rigId) async {
+  /// edge out and none in), null when the team has none or several. `ok` is false when the read failed: that is no news, not no main.
+  Future<(bool ok, String? main)> representative(String rigId) async {
     try {
       final r = await _get('/api/rigs/${Uri.encodeComponent(rigId)}');
-      return r is Map ? r['representative'] as String? : null;
+      return (true, r is Map ? r['representative'] as String? : null);
     } catch (_) {
-      return null;
+      return (false, null);
     }
   }
 

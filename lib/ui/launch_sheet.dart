@@ -507,7 +507,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
               Expanded(child: Text(headline, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
-              ExcludeSemantics(child: Text(clock, style: mono(context, size: kText))),
+              ExcludeSemantics(child: Text(clock, style: metaText(context, size: kText))),
             ]),
             const SizedBox(height: 10),
             ClipRRect(

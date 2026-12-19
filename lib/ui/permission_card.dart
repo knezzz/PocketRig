@@ -19,11 +19,11 @@ class PermissionCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final style = mono12 ? mono(context, size: kCode, color: k.termFg) : TextStyle(fontSize: kText, height: 1.4, color: k.termFg);
+    final style = mono12 ? mono(context, size: kCode, color: k.ink) : TextStyle(fontSize: kText, height: 1.4, color: k.ink);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(8)),
       child: maxLines != null
           ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
           : ConstrainedBox(
@@ -93,22 +93,21 @@ class RequestCard extends StatelessWidget {
       child: Container(
         margin: margin,
         decoration: BoxDecoration(
-          color: k.surface,
+          color: done ? k.surface : k.waitFill,
           border: Border.all(color: done ? k.border : k.waitLine),
-          borderRadius: BorderRadius.circular(kRadius),
+          borderRadius: BorderRadius.circular(14),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-            color: done ? k.surface : k.waitFill,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(children: [
               // The card's one status mark: swapping it for an icon is a change here only.
-              if (!done) ...[const StatusShape(Status.needsYou, size: 10, semantics: false), const SizedBox(width: 10)],
+              if (!done) ...[const StatusShape(Status.needsYou, size: 20, semantics: false), const SizedBox(width: 10)],
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: done ? null : k.wait))),
                     if (mark != null) mark!,
                   ]),
                   if (where != null && where!.isNotEmpty)

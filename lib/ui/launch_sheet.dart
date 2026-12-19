@@ -12,7 +12,7 @@ import 'check_row.dart';
 import 'common.dart';
 import 'desktop_shell.dart' show detailNavigator, shownDetailPane;
 import 'kit.dart';
-import 'rig/rig_host.dart' show rigRoute;
+import 'rig_screen.dart' show rigRoute;
 import 'status_shape.dart';
 import 'theme.dart';
 import 'thinking_dots.dart';

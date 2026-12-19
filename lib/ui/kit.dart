@@ -176,6 +176,8 @@ class PageHeader extends StatelessWidget {
     this.bottom,
     this.titleIcon,
     this.beside,
+    this.titleColor,
+    this.titleTrail,
     this.large = false,
     this.compact = false,
     this.dense = false,
@@ -199,6 +201,10 @@ class PageHeader extends StatelessWidget {
 
   /// Right after the title, on its row (Settings › Plugins' host switcher on a wide window). The title is then short.
   final Widget? beside;
+
+  /// The title in this colour (a team's, its status colour), and [titleTrail] right after it (its status icon).
+  final Color? titleColor;
+  final Widget? titleTrail;
   final bool large;
 
   /// 16 px title (chat and terminal, where the bar carries more).
@@ -304,8 +310,14 @@ class PageHeader extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
                               ])
+                            else if (titleTrail != null)
+                              Row(children: [
+                                Flexible(child: Text(title, style: titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                const SizedBox(width: 8),
+                                titleTrail!,
+                              ])
                             else
-                              Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis),
                           ]),
                     ),
                     // Outside the header's semantics, so a status line keeps its own label.

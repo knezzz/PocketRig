@@ -33,7 +33,8 @@ import 'rig/seat_actions.dart' show seatMenuRows;
 import 'file_drop.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
-import 'rig/rig_host.dart' show RigMode, rigRoute;
+import 'rig/rig_tab_strip.dart' show RigTab;
+import 'rig_screen.dart' show rigRoute;
 import 'questions_tab.dart' show QuestionsWaitingLine;
 
 /// Shift+Enter types a newline instead of submitting: ESC CR, which Claude Code binds (its /terminal-setup).
@@ -333,7 +334,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
       final cwd = target.seat.cwd;
       final project = cwd == null ? rig.name : folderName(cwd);
       Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => rigRoute(rig, project, seats: seats, mode: RigMode.tiles)));
+          MaterialPageRoute(builder: (_) => rigRoute(rig, project, seats: seats, enlarge: null, open: RigTab.tiles)));
     } catch (e) {
       if (mounted) toast(context, e.toString());
     }

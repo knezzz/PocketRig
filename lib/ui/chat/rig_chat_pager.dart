@@ -14,7 +14,7 @@ import '../needs_you_banner.dart';
 import '../project_actions.dart' show projectNameOf;
 import '../rig/rig_bar.dart' show RigBar;
 import '../terminal_screen.dart';
-import '../rig/rig_host.dart' show RigMode, rigRoute;
+import '../rig_screen.dart' show rigRoute;
 import '../tiles_screen.dart' show TilesScreen, terminalInTile;
 import '../theme.dart';
 import 'chat_header.dart';
@@ -141,7 +141,7 @@ class _RigChatPagerState extends State<RigChatPager> {
       if (isDesktop && rig != null && rig.rig.status != 'stopped' && TilesScreen.tiled(s)) {
         Navigator.of(context).pushReplacement(MaterialPageRoute(
             builder: (_) => rigRoute(rig.rig, projectNameOf(rig.primaryCwd ?? rig.rig.name),
-                seats: rig.seats, mode: RigMode.tiles, enlarge: s.logicalId)));
+                seats: rig.seats, enlarge: s.logicalId)));
         return;
       }
       Navigator.of(context).pushReplacement(

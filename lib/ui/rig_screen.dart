@@ -16,17 +16,16 @@ import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import '../terminal/transport.dart';
 import 'busy.dart';
+import 'empty_note.dart';
 import 'chat_screen.dart';
 import 'common.dart';
 import 'kit.dart';
 import 'rig/overview_tab.dart';
-import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
-import 'rig/rig_bar.dart' show RigBar, rigBarActions, rigTitle;
-import 'rig/rig_host.dart' show RigHost, RigMode;
+import 'rig/team_details.dart' show TeamDetails;
+import 'rig/team_header.dart' show teamHeader;
 import 'rig/rig_tab_strip.dart';
-import 'rig/rig_subline.dart' show RigSubLine;
-import 'tiles_screen.dart' show TilesScreen, tilesEnlarge;
+import 'tiles_screen.dart' show TilesScreen, enlargeRequest, tilesEnlarge;
 import 'open_agents_on.dart' show openAgentsOn;
 import 'agent_view_switch.dart' show AgentView;
 import 'rig/work_queue_screen.dart' show isOpenQueueState;
@@ -47,26 +46,42 @@ import 'terminal_screen.dart';
 /// Seats and the /api/ps row are polled every 5 s; the rig's event stream
 /// fills Activity and triggers an early refresh when something happens.
 class RigScreen extends StatefulWidget {
-  const RigScreen({super.key, required this.rig, required this.projectName, this.initialTab = 0, this.tab = 0, this.tiles = false, this.tabName, this.pluginKey});
+  const RigScreen({super.key, required this.rig, required this.projectName, this.initialTab = 0, this.tab = 0, this.open, this.pluginKey, this.enlarge});
   final Rig rig;
   final String projectName;
 
-  /// Opens on this tab ([RigTab] name) or plugin tab (its key): a tab pressed in the Tiles view's row. Null: [initialTab] and [tab].
-  final String? tabName, pluginKey;
+  /// Opens on this tab, or plugin tab (its key). Null: [initialTab] and [tab].
+  final RigTab? open;
+  final String? pluginKey;
 
   /// 1 opens a running rig on its Graph tab; the default opens on Agents.
   final int initialTab;
 
-  /// Opened from the tiles' List side: the Mac's header keeps a List | Tiles switch with List selected.
-  final bool tiles;
-
-  /// The open tab: 0 Agents (the default), 1 Work, 2 Progress, 3 Code.
+  /// 1 opens on Work; the default is as [initialTab].
   final int tab;
+
+  /// Opens the Tiles with this seat enlarged.
+  final String? enlarge;
+
+  /// The screens of the rigs that are mounted (on any route), newest last: a chat over one sends its agent's Terminal to its tiles
+  /// instead of opening a second client.
+  static RigScreenState? liveFor(String rigId) => RigScreenState._live[rigId]?.lastOrNull;
+
   @override
-  State<RigScreen> createState() => _RigScreenState();
+  State<RigScreen> createState() => RigScreenState();
 }
 
-class _RigScreenState extends State<RigScreen> with Polling {
+class RigScreenState extends State<RigScreen> with Polling {
+  static final _live = <String, List<RigScreenState>>{};
+
+  /// Shows the Agents tab (Team details from a chat over this screen).
+  void showAgents() {
+    if (_tab != RigTab.agents) setState(() => _tab = RigTab.agents);
+  }
+
+  /// This screen's route, to pop back to.
+  Route<dynamic>? get route => ModalRoute.of(context);
+
   late Rig _rig = widget.rig;
   List<Seat> _seats = [];
   List<QueueItem> _queue = [];
@@ -88,14 +103,19 @@ class _RigScreenState extends State<RigScreen> with Polling {
   /// The open plugin tab's key (`pluginId/tabId`), or null while a built-in tab shows.
   late String? _plugin = widget.pluginKey;
 
-  late RigTab _tab = widget.tabName != null && (widget.tabName != 'graph' || widget.rig.status != 'stopped') && RigTab.values.any((t) => t.name == widget.tabName)
-      ? RigTab.values.byName(widget.tabName!)
-      : switch (widget.tab) {
-    1 => RigTab.work,
-    2 => RigTab.progress,
-    3 => RigTab.code,
-    _ => widget.initialTab == 1 && widget.rig.status != 'stopped' ? RigTab.graph : RigTab.agents,
-  };
+  late RigTab _tab = widget.enlarge != null && widget.rig.status != 'stopped'
+      ? RigTab.tiles
+      : widget.open != null && rigTabs(widget.rig).contains(widget.open)
+          ? widget.open!
+          : widget.tab == 1
+              ? RigTab.work
+              : widget.initialTab == 1 && widget.rig.status != 'stopped'
+                  ? RigTab.graph
+                  : RigTab.agents;
+
+  /// The Tiles are built when first opened and then kept (their terminals stay connected while another tab shows).
+  late bool _tilesBuilt = _tab == RigTab.tiles;
+  late String? _enlarge = widget.enlarge;
 
   StreamSubscription<RigEvent>? _eventSub;
   Timer? _reconnect;
@@ -107,6 +127,8 @@ class _RigScreenState extends State<RigScreen> with Polling {
     super.initState();
     busyKeys.addListener(_onBusy);
     pluginStore.addListener(_onPlugins);
+    (_live[widget.rig.id] ??= []).add(this);
+    enlargeRequest.addListener(_onEnlarge);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (AppScope.read(context).active case final host?) _unfocus = fleet.feedFor(host).focus(_rig.id);
@@ -122,6 +144,22 @@ class _RigScreenState extends State<RigScreen> with Polling {
     if (mounted) setState(() {});
   }
 
+  /// An agent opened for this rig (the sidebar, a list) opens in the Tiles, enlarged: the tile's client is the agent's only one.
+  /// From another tab that means going to the Tiles first.
+  void _onEnlarge() {
+    final r = enlargeRequest.value;
+    if (r == null || r.rigId != _rig.id || _tab == RigTab.tiles || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    final built = _tilesBuilt;
+    setState(() {
+      _tab = RigTab.tiles;
+      _plugin = null;
+      _tilesBuilt = true;
+      if (!built) _enlarge = r.seat;
+    });
+    // Tiles not built yet take it as their first state; built ones take the request themselves.
+    if (!built) enlargeRequest.value = null;
+  }
+
   void _onPlugins() {
     if (mounted) setState(() {});
   }
@@ -130,6 +168,8 @@ class _RigScreenState extends State<RigScreen> with Polling {
   void dispose() {
     busyKeys.removeListener(_onBusy);
     pluginStore.removeListener(_onPlugins);
+    _live[widget.rig.id]?.remove(this);
+    enlargeRequest.removeListener(_onEnlarge);
     _unfocus?.call();
     _eventSub?.cancel();
     _reconnect?.cancel();
@@ -319,14 +359,10 @@ class _RigScreenState extends State<RigScreen> with Polling {
 
   /// [wide]: the page has room for the Mac's header buttons; narrower, the actions are tiles under the subtitle.
   Widget _page(BuildContext context, bool wide) {
-    showsInPanel(context, 'rig:${_rig.id}');
+    if (_tab != RigTab.tiles) showsInPanel(context, 'rig:${_rig.id}'); // on Tiles the tiles say which agent is enlarged
     final host = AppScope.of(context).active;
-    final withSeats = RigWithSeats(_rig, _seats);
-    final stopped = _rig.status == 'stopped';
     final open = _queue.where((q) => isOpenQueueState(q.state)).length;
-    final reported = RigHost.maybeOf(context)?.workOpen;
-    if (reported != null && reported.value != open) WidgetsBinding.instance.addPostFrameCallback((_) => reported.value = open);
-    final tabs = [RigTab.agents, if (!stopped) RigTab.graph, RigTab.work, RigTab.code, RigTab.progress];
+    final tabs = rigTabs(_rig);
     final tab = tabs.contains(_tab) ? _tab : RigTab.agents;
     // The host's plugin tabs for a rig follow the built-in ones; one selected shows in the body's place.
     final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
@@ -334,96 +370,73 @@ class _RigScreenState extends State<RigScreen> with Polling {
     final tabStrip = rigTabStrip(context,
         rig: _rig,
         open: open,
+        agents: _seats.where((s) => s.isAgent).length,
         selected: plugin != null ? pluginTabId(plugin) : tab.name,
         onChanged: (id) => setState(() {
           final p = plugins.where((p) => pluginTabId(p) == id).firstOrNull;
           _plugin = p?.key;
-          if (p == null) _tab = RigTab.values.byName(id);
+          if (p == null) {
+            _tab = RigTab.values.byName(id);
+            if (_tab == RigTab.tiles) _tilesBuilt = true;
+          }
         }));
-    // On the Mac the bar is the Tiles view's own (RigBar), so toggling Details | Tiles changes only what is under it: the tabs are
-    // a row of their own below it. A phone has no Tiles, and keeps its header with the tabs inside.
-    final header = isDesktop
-        ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            RigBar(rig: _rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.rig, onDeleted: () => _leaveRig(context, _rig.id)),
-            rigTabRowFrame(context, tabStrip),
-          ])
-        : PageHeader(
-      // The rig, in the colour of its worst state.
-      titleIcon: TeamGrid(withSeats, size: 22, feed: host == null ? null : fleet.feedFor(host)),
-      title: rigTitle(context, _rig),
-      actions: rigBarActions(context,
-          rig: _rig,
-          seats: _seats,
-          projectName: widget.projectName,
-          wide: wide,
-          onRigPage: true,
-          view: RigMode.rig,
-          onDeleted: () => _leaveRig(context, _rig.id)),
-      // Under the title row, across the whole width: project · host · worktree · N agents (the real name too when this app
-      // renamed the rig); then, on a phone, the four actions as tiles; then the tabs. The Mac has the actions in the bar.
-      bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        RigSubLine(rig: _rig, seats: _seats, projectName: widget.projectName),
-        tabStrip,
-      ]),
-      endsWithTabs: true,
-    );
+    // One header on every view of a team, Mac and phone; the tab row is under it.
+    final header = teamHeader(context,
+        rig: _rig, seats: _seats, projectName: widget.projectName, bottom: tabStrip, onDeleted: () => _leaveRig(context, _rig.id));
+    Widget body(RigTab t, bool wide) => switch (t) {
+          // The Tiles are built when first opened and then kept, so their terminals stay connected behind the other tabs.
+          RigTab.tiles => _tilesBuilt
+              ? TilesScreen(rig: _rig, seats: _seats, projectName: widget.projectName, enlarge: _enlarge)
+              : const SizedBox.shrink(),
+          RigTab.output => const EmptyNote('Output', 'What the agents changed, made and run will show here.'),
+          RigTab.details => TeamDetails(rig: _rig, seats: _seats, projectName: widget.projectName, onDeleted: () => _leaveRig(context, _rig.id)),
+          _ => RigBody(
+              part: switch (t) {
+                RigTab.agents => RigPart.seats,
+                RigTab.graph => RigPart.graph,
+                _ => RigPart.work,
+              },
+              rig: _rig,
+              seats: _seats,
+              queue: _queue,
+              events: _events,
+              git: _git,
+              gitError: _gitError,
+              gitLoading: _gitLoading,
+              busy: _working,
+              topology: _topology,
+              modes: _modes,
+              onRefresh: _refreshAll,
+              wide: wide,
+              onOpenSeat: (s) => s.isAgent ? _openSeat(s) : _openTerminal(s),
+              onSeatMore: _seatSheet,
+              onGit: _git == null ? null : () => showGitSheet(context, _git!),
+            ),
+        };
     return Scaffold(
       body: Column(children: [
         header,
         if (_working) const LinearProgressIndicator(minHeight: 2),
-        // One banner for all three tabs; it sits under the header, so the header never moves.
+        // One banner for all tabs; it sits under the header, so the header never moves.
         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.fromLTRB(16, 12, 16, 0)),
         Expanded(
           // Wide is the body's own pane (not the window): 1000dp and up, every tab is two panes and uncapped; below it, the column.
           child: plugin != null && host != null
               ? PluginTabView(key: ValueKey('${_rig.id}|${plugin.key}'), host: host, item: plugin, env: rigPluginEnv(host, _rig, _seats))
               : LayoutBuilder(builder: (context, box) {
-            final wide = box.maxWidth >= 1000;
-            return SafeArea(
-            top: false,
-            bottom: false, // the bar under it takes the inset
-            // The graph uses the window's width (up to 1600), the other tabs the usual column.
-            child: PageColumn(alignment: Alignment.topLeft, maxWidth: wide ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth), child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [
-            for (final t in tabs)
-              if (t == RigTab.progress)
-                ProgressBody(rig: _rig, active: tab == RigTab.progress, wide: wide)
-              else
-                RigBody(
-                  part: switch (t) {
-                    RigTab.agents => RigPart.seats,
-                    RigTab.graph => RigPart.graph,
-                    RigTab.work => RigPart.work,
-                    _ => RigPart.code,
-                  },
-                  rig: _rig,
-                  seats: _seats,
-                  queue: _queue,
-                  events: _events,
-                  git: _git,
-                  gitError: _gitError,
-                  gitLoading: _gitLoading,
-                  busy: _working,
-                  topology: _topology,
-                  modes: _modes,
-                  onRefresh: _refreshAll,
-                  wide: wide,
-                  onOpenSeat: (s) => s.isAgent ? _openSeat(s) : _openTerminal(s),
-                  onSeatMore: _seatSheet,
-                  onGit: _git == null ? null : () => showGitSheet(context, _git!),
-                  // Stop (or Delete once stopped) ends the Agents tab, as well as the header's ⋯.
-                  footer: t == RigTab.agents
-                      ? RigDangerZone(
-                          rig: _rig,
-                          action: _rig.status == 'stopped'
-                              ? ('Delete team…', Icons.delete_outline, () => deleteRig(context, _rig, onDeleted: () => _leaveRig(context, _rig.id)))
-                              : ('Stop team…', Icons.stop_circle_outlined, () => stopRig(context, _rig, _seats)))
-                      : null,
-                ),
-          ]))),
-          );
-          }),
+                  final wide = box.maxWidth >= 1000;
+                  return SafeArea(
+                    top: false,
+                    bottom: false, // the bar under it takes the inset
+                    // The graph uses the window's width (up to 1600), the Tiles all of it, the other tabs the usual column.
+                    child: PageColumn(
+                        alignment: Alignment.topLeft,
+                        maxWidth: wide || tab == RigTab.tiles ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth),
+                        child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [for (final t in tabs) body(t, wide)]))),
+                  );
+                }),
         ),
-        // A stopped rig keeps its green Restore in view; Stop and Delete are in the header's ⋯ and the Agents tab's Danger zone.
+        // A stopped rig keeps its green Restore in view; Stop and Delete are in the header's ⋯ and the Details tab.
         if (_rig.status == 'stopped')
           PageColumn(alignment: Alignment.topLeft, child: KillBar(primary: ('Restore team', Icons.play_arrow_rounded, _working ? null : () => restoreRigOnce(context, _rig)), const [])),
       ]),
@@ -498,3 +511,7 @@ class RigStatusLine extends StatelessWidget {
     );
   }
 }
+
+/// A team's screen: its frame with the tabs, opened on [open], or on the Tiles with [enlarge]'s agent enlarged.
+Widget rigRoute(Rig rig, String projectName, {List<Seat>? seats, RigTab? open, String? enlarge, int initialTab = 0, int tab = 0, Key? key}) =>
+    RigScreen(key: key, rig: rig, projectName: projectName, open: open, enlarge: enlarge, initialTab: initialTab, tab: tab);

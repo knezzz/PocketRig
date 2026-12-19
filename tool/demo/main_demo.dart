@@ -38,7 +38,7 @@ import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:pocket_rig/data/chat_cache.dart' show ChatCache, RigMedia, chatCache, chatKey;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show showPanelsSheet;
-import 'package:pocket_rig/ui/rig/rig_host.dart' show rigRoute;
+import 'package:pocket_rig/ui/rig_screen.dart' show rigRoute;
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/data/git_status.dart' show Worktree;

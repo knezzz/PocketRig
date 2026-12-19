@@ -1,53 +1,49 @@
 import 'package:flutter/material.dart';
 
+import '../../data/host_store.dart' show isDesktop;
 import '../../data/plugins.dart';
 import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../tab_strip.dart';
-import '../theme.dart';
 import '../plugin_tab.dart' show pluginReorder, pluginTabId;
 
-/// The rig page's tabs; Graph only while the rig runs.
+/// The team's tabs, in the canvas's order. Graph and Tiles only while the team runs.
 enum RigTab {
   agents('Agents'),
   graph('Graph'),
+  tiles('Tiles'),
+  output('Output'),
   work('Work'),
-  code('Code'),
-  progress('Progress');
+  details('Details');
 
   const RigTab(this.label);
   final String label;
 }
 
+/// The tabs a team shows: Graph and Tiles are of a running team.
+List<RigTab> rigTabs(Rig rig) => [for (final t in RigTab.values) if (rig.status != 'stopped' || (t != RigTab.graph && t != RigTab.tiles)) t];
 
-/// The rig page's tab row: Agents, Graph (a running rig), Work, Code, Progress, then the host's plugin tabs. The page and the Tiles
-/// view both show it, so it is built once. [selected] is a [RigTab] name or a plugin tab id; one that is in no tab ('') shows none
-/// selected (the Tiles view). [open]: the open tasks, shown on Work.
+/// The team's tab row: Agents, Graph, Tiles, Output, Work, Details, then the host's plugin tabs. [selected] is a [RigTab] name or a
+/// plugin tab id. [open]: the open tasks, shown on Work; [agents]: the agents, shown on Agents (a window only).
 TabStrip<String> rigTabStrip(BuildContext context,
-    {required Rig rig, required int open, required String selected, required ValueChanged<String> onChanged}) {
+    {required Rig rig, required int open, int agents = 0, required String selected, required ValueChanged<String> onChanged}) {
   final host = AppScope.of(context).active;
-  final stopped = rig.status == 'stopped';
-  final tabs = [RigTab.agents, if (!stopped) RigTab.graph, RigTab.work, RigTab.code, RigTab.progress];
+  final tabs = rigTabs(rig);
   // The host's plugin tabs for a rig follow the built-in ones.
   final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
   return TabStrip<String>(
     values: [for (final t in tabs) t.name, for (final p in plugins) pluginTabId(p)],
-    labels: [for (final t in tabs) t == RigTab.work && open > 0 ? 'Work $open' : t.label, for (final p in plugins) p.title],
+    // The counts are for a window: a phone's tabs share the row without them.
+    labels: [
+      for (final t in tabs)
+        if (!isDesktop) t.label else if (t == RigTab.work && open > 0) 'Work $open' else if (t == RigTab.agents && agents > 0) 'Agents $agents' else t.label,
+      for (final p in plugins) p.title,
+    ],
     selected: selected,
     onChanged: onChanged,
     semanticLabel: 'Team views',
     reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
     flush: true,
     hairline: false,
-  );
-}
-
-/// The Mac's row of tabs under the rig's bar: the same frame in Details and in Tiles, so neither the bar nor the row moves between them.
-Widget rigTabRowFrame(BuildContext context, Widget strip) {
-  final k = Tokens.of(context);
-  return Container(
-    decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    child: strip,
   );
 }

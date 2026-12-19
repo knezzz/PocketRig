@@ -30,9 +30,7 @@ import 'agent_view_switch.dart' show AgentView, AgentViews, agentViews;
 import 'chat_screen.dart' show ChatPage, seatScreen;
 import 'tile_views.dart';
 import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
-import 'rig/rig_bar.dart' show RigBar;
-import 'rig/rig_tab_strip.dart' show rigTabRowFrame, rigTabStrip;
-import 'rig/rig_host.dart' show RigHost, RigHostState, RigMode;
+import 'rig/rig_tab_strip.dart' show RigTab;
 import 'rig_screen.dart' show RigScreen;
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'main_agent.dart' show MainMarkOfSeat;
@@ -46,8 +44,7 @@ import 'theme.dart';
 /// as chat (a Claude agent) or terminal.
 Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key, bool tiles = false}) {
   if (r.rig.status != 'stopped' && isDesktop) {
-    return RigHost(
-        key: key, rig: r.rig, seats: r.seats, projectName: projectName, enlarge: enlarge, initial: enlarge != null || tiles ? RigMode.tiles : RigMode.rig);
+    return RigScreen(key: key, rig: r.rig, projectName: projectName, enlarge: enlarge, open: tiles ? RigTab.tiles : null);
   }
   final seat = r.seats.where((s) => TilesScreen.tiled(s) && s.logicalId == enlarge).firstOrNull;
   return seat == null || r.rig.status == 'stopped' ? RigScreen(rig: r.rig, projectName: projectName) : seatScreen(r.rig.name, seat);
@@ -68,7 +65,7 @@ bool tilesEnlarge(String rigId, String seat) {
 /// An agent's terminal from a chat on the Mac: when the rig's tiles are alive (its host is on a route under this chat) the tile
 /// enlarges and this chat goes, so the agent keeps its one client; false when there are no such tiles (open a terminal screen).
 bool terminalInTile(BuildContext context, Seat seat) {
-  final host = RigHostState.liveFor(seat.rigId);
+  final host = RigScreen.liveFor(seat.rigId);
   if (!isDesktop || !TilesScreen.tiled(seat) || host == null) return false;
   // Back to the host, past anything between it and this chat (Agent details...).
   final route = host.route;
@@ -114,6 +111,13 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     _poll = Timer.periodic(seatPollEvery, (_) => _refresh());
     enlargeRequest.addListener(_onEnlargeRequest);
     tileViews.addListener(_onTileViews);
+  }
+
+  @override
+  void didUpdateWidget(TilesScreen old) {
+    super.didUpdateWidget(old);
+    // The team's screen reads the seats too: what it has newer than the tiles' own poll shows at once.
+    if (!identical(old.seats, widget.seats)) _seats = widget.seats.where(TilesScreen.tiled).toList();
   }
 
   void _onEnlargeRequest() {
@@ -257,13 +261,6 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
       // Dark around terminals; an enlarged chat sits on the page's ground.
       backgroundColor: enlarged >= 0 && _viewOf(_seats[enlarged]) == AgentView.chat ? k.ground : k.termBg,
       body: Column(children: [
-        // The rig's fixed row, the one the page and the chat have; Rig details opens the page in this screen's place.
-        RigBar(rig: widget.rig, seats: _seats, projectName: widget.projectName, showBack: true, view: RigMode.tiles),
-        // The page's row of tabs, in the same place as under its bar, with none selected: a tab opens the page on it.
-        ValueListenableBuilder<int>(
-            valueListenable: RigHost.maybeOf(context)?.workOpen ?? ValueNotifier(0),
-            builder: (context, open, _) =>
-                rigTabRowFrame(context, rigTabStrip(context, rig: widget.rig, open: open, selected: '', onChanged: (id) => RigHost.maybeOf(context)?.showTab(id)))),
         // An enlarged tile is the agent's full terminal: its row (name at the left; Chat | Terminal, the panels toggle and ⋯ at the
         // right) under the rig's, with the dock beside the terminal.
         if (enlarged >= 0)

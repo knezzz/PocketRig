@@ -21,7 +21,7 @@ import 'detail_row.dart';
 import 'agent_view_switch.dart' show AgentView;
 import 'kit.dart';
 import 'open_agents_on.dart';
-import 'rig/rig_host.dart' show rigRoute;
+import 'rig_screen.dart' show rigRoute;
 import 'terminal_screen.dart';
 import 'theme.dart';
 

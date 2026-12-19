@@ -10,7 +10,6 @@ import '../../main.dart' show AppScope;
 import '../kit.dart' show PageHeader;
 import 'rig_actions.dart';
 import 'rig_header.dart';
-import 'rig_host.dart' show RigMode;
 import 'rig_subline.dart' show RigSubLine;
 import 'rig_room.dart' show RigRoomScreen, RemindersScreen, broadcastToRig;
 
@@ -60,7 +59,6 @@ List<Widget> rigBarActions(
   required String projectName,
   required bool wide,
   bool onRigPage = false,
-  RigMode? view,
   bool iconOnly = false,
   VoidCallback? onDeleted,
 }) {
@@ -84,18 +82,7 @@ List<Widget> rigBarActions(
   }
 
   return [
-    if (wide && view != null) ...[
-      // The team's own screen: New, then one Details button, selected while the page shows, a way to the tiles from there, and from the
-      // tiles a way to the page. Message all, Room and Reminders are in the ⋯ menu.
-      ...rigHeaderButtons(context, set, iconOnly: iconOnly),
-      RigDetailsButton(
-          rig: rig,
-          projectName: projectName,
-          label: 'Details',
-          selected: view == RigMode.rig,
-          iconOnly: iconOnly,
-          unavailable: view == RigMode.rig && rig.status == 'stopped' ? stoppedWhy : null),
-    ] else if (wide) ...[
+    if (wide) ...[
       // Over an agent's chat: New, Rig details and the ⋯.
       ...rigHeaderButtons(context, set, iconOnly: iconOnly),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage, iconOnly: iconOnly),
@@ -115,11 +102,10 @@ String rigTitle(BuildContext context, Rig rig) {
 /// The rig's header above an agent's chat on the Mac: the page's own header (the same PageHeader, so the same height, the same x
 /// and y for every button, the ⋯ at the right edge), without a Back (the agent's header under it has it).
 class RigBar extends StatelessWidget {
-  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.view, this.onDeleted});
+  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.onDeleted});
   final Rig rig;
 
   /// The tiles (the team's own screen): the bar has New and the Details button. Null over an agent's chat.
-  final RigMode? view;
   final List<Seat> seats;
   final String projectName;
 
@@ -144,7 +130,6 @@ class RigBar extends StatelessWidget {
             seats: seats,
             projectName: projectName,
             wide: true,
-            view: view,
             iconOnly: box.maxWidth < rigBarIconOnlyBelow,
             onDeleted: onDeleted ?? () => Navigator.of(context).maybePop()),
       ),

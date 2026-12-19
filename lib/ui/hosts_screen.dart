@@ -12,7 +12,6 @@ import 'option_sheet.dart';
 import 'kit.dart';
 import '../data/host_store.dart' show isDesktop;
 import 'open_agents_on.dart';
-import 'rig/rig_host.dart' show RigMode;
 import 'theme.dart';
 import 'account_lines.dart';
 import '../data/chat_cache.dart';

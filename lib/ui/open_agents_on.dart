@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'agent_view_switch.dart';
-import 'rig/rig_host.dart' show RigMode;
 
 /// Which screen an agent with a tmux session opens on, from Settings › App: its terminal (the default) or its chat.
 /// Kept in a small file next to the app's other data. A subagent log, a just-started session and one without a
@@ -41,6 +40,9 @@ Future<void> setOpenAgentsOn(AgentView v) async {
 }
 
 /// What a click on a running rig in the Mac sidebar opens, from Settings › App: its tiles (the default) or its details.
+/// What a team opens on from the sidebar: its Tiles, or its Agents list (the setting's two values).
+enum RigMode { tiles, rig }
+
 final sidebarRigOpens = ValueNotifier<RigMode>(RigMode.tiles);
 
 const _rigFile = 'sidebar-rig-opens';

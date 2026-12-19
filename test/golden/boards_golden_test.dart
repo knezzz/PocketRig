@@ -49,7 +49,8 @@ import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show StartingCard;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
 import 'package:pocket_rig/ui/rig_screen.dart';
-import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost;
+import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
@@ -615,7 +616,7 @@ void main() {
     });
     // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
     _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
-        () => RigHost(rig: rigFromFixture('r-conveyor'), projectName: 'app'), root: true, width: 1280, height: 900, before: () {
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.tiles), root: true, width: 1280, height: 900, before: () {
       _asDesktop();
       debugOpenTerminal = (h, t) async => FakeTerminal('view');
       addTearDown(() => debugOpenTerminal = null);

@@ -41,7 +41,7 @@ import 'status_shape.dart';
 import 'theme.dart';
 import 'busy.dart';
 import 'rig/rig_actions.dart';
-import 'rig/rig_host.dart' show rigRoute;
+import 'rig_screen.dart' show rigRoute;
 import 'tiles_screen.dart' show rigHome;
 import 'spec_screen.dart';
 import 'terminal_screen.dart';

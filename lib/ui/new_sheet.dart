@@ -298,31 +298,6 @@ class _NewSheetState extends State<NewSheet> {
       (!_typing || _check == _PathCheck.ok) &&
       (!_creating || _name.ok);
 
-  bool _goingHome = false;
-
-  /// A shell in the host's home folder, whatever Location says, and not added as a project. The folder is asked for, not
-  /// sent as `~`: a shell is reopened by its real folder, which must give the same tmux session name.
-  Future<void> _homeShell() async {
-    final host = _host!;
-    setState(() => _goingHome = true);
-    try {
-      final ssh = await SshExec.connect(host);
-      try {
-        final (_, home) = await ssh.folderCheck('~');
-        if (home == null) throw StateError('No home folder');
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          Navigator.pop(context, NewChoice(NewKind.shell, host, home));
-        }
-      } finally {
-        ssh.close();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _goingHome = false);
-      toast(context, 'Couldn\'t open a shell on ${host.name}: $e', kind: ToastKind.problem);
-    }
-  }
-
   Future<void> _start() async {
     final branch = _name.name;
     if (_showAddAsProject && _addAsProject) await AppScope.read(context).pinFolder(_host!, _path!);
@@ -350,7 +325,7 @@ class _NewSheetState extends State<NewSheet> {
           const SizedBox(height: 8),
           Text('New', style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          Segmented<NewKind>(
+          Segmented<NewKind>(form: true, 
             values: NewKind.values,
             labels: const ['Agent', 'Shell', 'Team'],
             selected: _kind,
@@ -447,7 +422,7 @@ class _NewSheetState extends State<NewSheet> {
           if (_kind == NewKind.agent) ...[
             const SizedBox(height: 16),
             const SectionLabel('Runtime'),
-            Segmented<AgentRuntime>(
+            Segmented<AgentRuntime>(form: true, 
               values: AgentRuntime.values,
               labels: const ['Claude', 'Codex'],
               selected: _runtime,
@@ -464,9 +439,6 @@ class _NewSheetState extends State<NewSheet> {
 
   /// Start and Cancel: stacked and full width on a phone (Start first), side by side at the right on the Mac.
   Widget _buttons() {
-    final shellHome = _kind == NewKind.shell && _host != null
-        ? TextButton(onPressed: _goingHome ? null : _homeShell, child: const Text('Shell in ~'))
-        : null;
     final start = FilledButton(
         onPressed: _canStart ? _start : null,
         // A new worktree is made when this is pressed, then the thing starts in it.
@@ -478,7 +450,6 @@ class _NewSheetState extends State<NewSheet> {
     final cancel = OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'));
     if (isDesktop) {
       return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-        if (shellHome != null) ...[shellHome, const Spacer()],
         cancel,
         const SizedBox(width: 12),
         Flexible(child: start),
@@ -489,7 +460,6 @@ class _NewSheetState extends State<NewSheet> {
       tall(start),
       const SizedBox(height: 8),
       tall(cancel),
-      if (shellHome != null) ...[const SizedBox(height: 4), shellHome],
     ]);
   }
 

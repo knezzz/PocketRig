@@ -451,7 +451,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                         ),
                       if (_rig != null && _pods(_rig!).length > 1) ...[
                         const SizedBox(height: 4),
-                        Segmented<(String, String)?>(
+                        Segmented<(String, String)?>(form: true, 
                           values: _pods(_rig!),
                           labels: [for (final p in _pods(_rig!)) 'pod ${p.$2}'],
                           selected: _pod,

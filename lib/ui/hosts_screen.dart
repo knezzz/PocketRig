@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import '../data/host_store.dart' show isDesktop;
 
 import 'page_column.dart';
 import '../main.dart';
@@ -177,14 +178,23 @@ class _AppSection extends StatelessWidget {
     Widget seg<T>(String label, ValueListenable<T> v, List<T> values, String Function(T) name, Future<void> Function(T) set, {String? hint}) =>
         ValueListenableBuilder<T>(
           valueListenable: v,
-          builder: (context, now, _) => _SettingRow(
-            label: label,
-            hint: hint,
-            trailing: SizedBox(
-              width: 190,
-              child: Segmented<T>(values: values, labels: [for (final x in values) name(x)], selected: now, onChanged: set, semanticLabel: label),
-            ),
-          ),
+          builder: (context, now, _) {
+            final control = Segmented<T>(
+                form: true, values: values, labels: [for (final x in values) name(x)], selected: now, onChanged: set, semanticLabel: label);
+            // A phone has no room beside the label: the control goes under it, full width.
+            if (!isDesktop) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(label, style: TextStyle(fontSize: kText)),
+                  if (hint != null) Text(hint, style: metaText(context, color: Tokens.of(context).muted)),
+                  const SizedBox(height: 8),
+                  control,
+                ]),
+              );
+            }
+            return _SettingRow(label: label, hint: hint, trailing: SizedBox(width: 190, child: control));
+          },
         );
     return Section('App', children: [
       if (chatCache != null) _ChatCacheRow(chatCache!),

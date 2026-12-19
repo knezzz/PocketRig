@@ -419,7 +419,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
             IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
           label('Agent'),
-          Segmented<String>(
+          Segmented<String>(form: true, 
             values: const ['claude', 'codex'],
             labels: const ['Claude Code', 'Codex'],
             selected: _agent,

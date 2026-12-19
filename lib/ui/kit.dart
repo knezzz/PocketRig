@@ -366,6 +366,7 @@ class Segmented<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.compact = false,
+    this.form = false,
     this.semanticLabel,
   });
 
@@ -376,6 +377,10 @@ class Segmented<T> extends StatelessWidget {
 
   /// Hugs its labels (in a header) instead of filling the width.
   final bool compact;
+
+  /// A form choice (Appearance, Runtime, New's kind): the selected segment is the accent. A view switcher or a filter keeps the
+  /// neutral lifted segment.
+  final bool form;
   final String? semanticLabel;
 
   @override
@@ -397,7 +402,7 @@ class Segmented<T> extends StatelessWidget {
     }
     final items = [
       for (var i = 0; i < values.length; i++)
-        _segment(context, k, labels[i], values[i] == selected, () => onChanged(values[i]), size, (by) {
+        _segment(context, k, labels[i], values[i] == selected, form, () => onChanged(values[i]), size, (by) {
           if (i + by < 0 || i + by >= values.length) return;
           onChanged(values[i + by]);
           final at = FocusManager.instance.primaryFocus;
@@ -418,7 +423,7 @@ class Segmented<T> extends StatelessWidget {
     );
   });
 
-  Widget _segment(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, double size, void Function(int) step) =>
+  Widget _segment(BuildContext context, Tokens k, String label, bool on, bool form, VoidCallback tap, double size, void Function(int) step) =>
       Semantics(
         selected: on,
         button: true,
@@ -441,13 +446,13 @@ class Segmented<T> extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: on ? k.accent : Colors.transparent,
+                  color: on ? (form ? k.accent : k.control) : Colors.transparent,
                   borderRadius: BorderRadius.circular(kRadius),
                 ),
                 // Shrinks rather than wraps when a narrow phone has many segments.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? k.onAccent : k.ink)),
+                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? (form ? k.onAccent : k.ink) : (form ? k.ink : k.muted))),
                 ),
               ),
             ),

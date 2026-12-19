@@ -378,7 +378,11 @@ class _LaunchSheetState extends State<LaunchSheet> {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // A phone stacks them, Start first; the Mac has them side by side at the right.
       if (isDesktop)
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [close, const SizedBox(width: 12), Flexible(child: start)])
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          SizedBox(width: 120, child: close),
+          const SizedBox(width: 12),
+          Flexible(child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 160), child: start)),
+        ])
       else ...[start, const SizedBox(height: 8), close],
       const SizedBox(height: 8),
       Text(

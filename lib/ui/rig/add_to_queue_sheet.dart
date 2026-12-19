@@ -100,7 +100,7 @@ class _AddToQueueSheetState extends State<AddToQueueSheet> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            Segmented<String>(
+            Segmented<String>(form: true, 
               values: _priorities,
               labels: _priorities,
               selected: _priority,

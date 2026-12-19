@@ -379,7 +379,7 @@ class _NewReminderState extends State<_NewReminder> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            Segmented<Duration>(
+            Segmented<Duration>(form: true, 
               values: _intervals,
               labels: [for (final d in _intervals) everyLabel(d.inSeconds)],
               selected: _every,

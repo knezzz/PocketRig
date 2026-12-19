@@ -131,13 +131,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    Finder under(String label, String host) => find.descendant(
-        of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first, matching: find.text(host));
+    Finder row(String host) => find.descendant(of: find.byType(HostStateTile), matching: find.text(host));
     await show();
-    expect(find.text('Enabled'), findsOneWidget);
-    expect(find.text('Disabled'), findsNothing, reason: 'an empty group is hidden');
-    expect(under('Enabled', 'homelab'), findsOneWidget);
-    expect(under('Enabled', 'macbook'), findsOneWidget);
+    expect(find.text('Computers'), findsOneWidget, reason: 'one group');
+    expect(find.text('Enabled'), findsNothing);
+    expect(row('homelab'), findsOneWidget);
+    expect(row('macbook'), findsOneWidget);
     expect(find.descendant(of: find.byType(HostStateTile), matching: find.byType(Switch)), findsNothing);
     final marks = tester.widgetList<StatusShape>(find.descendant(of: find.byType(HostStateTile), matching: find.byType(StatusShape)));
     expect(marks.map((m) => m.status), contains(Status.ok), reason: 'an online computer is the still ring');
@@ -145,16 +144,12 @@ void main() {
 
     await store.setEnabled(macbook, false);
     await show();
-    expect(find.text('Enabled'), findsOneWidget);
-    expect(find.text('Disabled'), findsOneWidget);
-    expect(under('Enabled', 'homelab'), findsOneWidget);
-    expect(under('Disabled', 'macbook'), findsOneWidget);
-    expect(find.text('+ Add computer'), findsOneWidget, reason: 'once, on the first group');
+    expect(find.text('Disabled'), findsNothing, reason: 'no separate heading');
+    expect(tester.getTopLeft(row('homelab')).dy, lessThan(tester.getTopLeft(row('macbook')).dy), reason: 'the disabled computer is last');
+    expect(find.text('+ Add computer'), findsOneWidget);
 
     await store.setEnabled(homelab, false);
     await show();
-    expect(find.text('Enabled'), findsNothing, reason: 'no enabled host: the group is hidden');
-    expect(find.text('Disabled'), findsOneWidget);
     expect(find.text('+ Add computer'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

@@ -233,7 +233,7 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
-    for (final (row, title) in [('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
+    for (final (row, title) in [('Needs you', 'Needs you'), (null, 'Settings')]) {
       await tester.tap(row == null ? find.descendant(of: sidebar, matching: find.text('Settings')) : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));

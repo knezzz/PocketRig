@@ -14,101 +14,52 @@ import 'kit.dart';
 import 'open_agents_on.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
-import 'desktop_shell.dart' show openUsage;
+import 'desktop_shell.dart' show detailNavigator, openUsage;
+import 'computers_screen.dart';
 import '../data/accounts.dart' show accountsNow;
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
 import 'plugins_screen.dart';
-import 'hosts/host_state_tile.dart';
 export 'hosts/host_editor.dart' show HostEditor;
 export 'hosts/host_state_tile.dart' show HostReach, HostStateTile, hostLastSeen;
 
-/// The Settings tab: hosts (each with one honest state line) and the app's own settings. With no host yet, the
-/// first-run steps instead. On a wide window the hosts are a list at the left with the selected host's editor beside it;
-/// narrower, a tap pushes the editor.
-class HostsScreen extends StatefulWidget {
+/// The Settings tab: one row to the Computers page, Usage, and the app's own settings. With no computer yet, the first-run
+/// steps instead.
+class HostsScreen extends StatelessWidget {
   const HostsScreen({super.key});
-
-  @override
-  State<HostsScreen> createState() => _HostsScreenState();
-}
-
-class _HostsScreenState extends State<HostsScreen> {
-  /// The host whose editor is beside the list: a host's id, or [_adding]; null: the active host.
-  String? _selected;
-  static const _adding = '+';
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 900 && store.all.isNotEmpty;
-      final picked = _selected == _adding ? null : store.all.where((h) => h.id == (_selected ?? store.active?.id)).firstOrNull ?? store.all.firstOrNull;
-      final adding = wide && _selected == _adding;
-      final list = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          if (store.all.isEmpty)
-            FirstRunSetup(
-              onContinue: (draft) => HostEditor.open(context, null, draft: draft),
-              onManual: () => HostEditor.open(context, null),
-            )
-          else ...[
-            // One group: enabled computers, then the disabled ones.
-            Section(
-              'Computers',
-              gap: 8,
-              children: [
-                for (final h in [...store.all.where((h) => h.enabled), ...store.all.where((h) => !h.enabled)])
-                  HostStateTile(
-                    key: ValueKey(h.id),
-                    host: h,
-                    active: h.id == store.active?.id,
-                    onSelect: wide ? () => setState(() => _selected = h.id) : null,
-                    selected: wide && !adding && picked?.id == h.id,
-                  ),
-              ],
-            ),
-            Align(alignment: Alignment.centerLeft, child: _addHost(context, wide)),
-            const SizedBox(height: 14),
-          ],
-          const _UsageSection(),
-          const _AppSection(),
-          const SizedBox(height: 22),
-          const _DeveloperSection(),
-        ],
-      );
-      return Scaffold(
-        body: Column(children: [
-          const PageHeader(title: 'Settings'),
-          Expanded(
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: list),
-                    VerticalDivider(width: 1, color: Tokens.of(context).border),
-                    SizedBox(
-                      width: 460,
-                      // Keyed by the host, so picking another starts its editor afresh.
-                      child: HostEditor(
-                        key: ValueKey(adding ? _adding : picked?.id),
-                        host: adding ? null : picked,
-                        onDone: () => setState(() => _selected = null),
-                      ),
-                    ),
-                  ])
-                : pageBody(list),
+    final on = store.all.where((h) => h.enabled).length;
+    final list = ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        if (store.all.isEmpty)
+          FirstRunSetup(
+            onContinue: (draft) => HostEditor.open(context, null, draft: draft),
+            onManual: () => HostEditor.open(context, null),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: Section('Computers', children: [
+              RowTile(
+                title: 'Computers',
+                meta: [if (on > 0) '$on on', if (store.all.length > on) '${store.all.length - on} off'].join(', '),
+                arrow: true,
+                onTap: () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const ComputersScreen())),
+              ),
+            ]),
           ),
-        ]),
-      );
-    });
+        const _UsageSection(),
+        const _AppSection(),
+        const SizedBox(height: 22),
+        const _DeveloperSection(),
+      ],
+    );
+    return Scaffold(body: Column(children: [const PageHeader(title: 'Settings'), Expanded(child: pageBody(list))]));
   }
-
-  /// [wide] is the layout's own (the pane's width, not the window's): beside the list the editor opens in the pane, else pushed.
-  Widget _addHost(BuildContext context, bool wide) => TextButton(
-        onPressed: () => wide ? setState(() => _selected = _adding) : HostEditor.open(context, null),
-        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
-        child: const Text('+ Add computer', style: TextStyle(fontWeight: FontWeight.w600)),
-      );
 }
 
 /// Usage: one row, the most used 5-hour window of any account; it opens the Usage page.

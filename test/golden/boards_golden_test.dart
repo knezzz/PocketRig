@@ -40,6 +40,7 @@ import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
+import 'package:pocket_rig/ui/computers_screen.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
@@ -598,7 +599,7 @@ void main() {
     }, root: true, width: 1280, height: 900, before: () {
       _markMain();
     });
-    _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
+    _board('15_computers_wide', '15 · Computers, 1280 wide (docked editor)', () => const ComputersScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
       isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
       addTearDown(() => isDesktop = false);
@@ -1124,6 +1125,7 @@ void main() {
       ]);
     }, root: true);
     _board('5_settings', '5 · Settings', () => const HostsScreen(), root: true);
+    _board('5_computers', '5 · Computers', () => const ComputersScreen(), root: true);
     _board('5_host_editor', '5 · Host editor', () => HostEditor(host: homelab));
     // A host with its own colour: the last swatch holds it, selected.
     _board('5_host_editor_custom', '5 · Host editor · custom colour', () => HostEditor(host: Host.fromJson({...homelab.toJson(), 'color': 0xFF1E88E5})));

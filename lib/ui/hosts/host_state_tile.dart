@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../api/daemon_route.dart';
 import '../../api/openrig_client.dart';
 import '../../data/fleet.dart' show fleet;
-import '../../data/host_store.dart' show isDesktop;
 import '../../data/host_setup.dart';
 import '../../data/push.dart';
 import '../../ssh/ssh_exec.dart';
@@ -15,6 +14,7 @@ import '../host_color.dart';
 import '../kit.dart';
 import '../status_shape.dart';
 import '../theme.dart';
+import '../host_actions.dart' show showHostActions;
 import 'host_editor.dart' show HostEditor;
 
 /// When each host's daemon last answered, in this run of the app: what an
@@ -215,16 +215,14 @@ class _HostStateTileState extends State<HostStateTile> {
             if (_reach == HostReach.offline && !off) ...[
               const SizedBox(width: 8),
               _small('Retry', () => _retry(direct: true)),
-            ] else if (widget.onSelect == null && !off)
-              const Padding(padding: EdgeInsets.only(top: 4), child: Chevron()),
-            if (widget.onSelect != null && !(isDesktop && h.isLocal))
-              Switch(value: h.enabled, onChanged: (on) async {
-                await setHostEnabled(context, h, on);
-                if (mounted) setState(() {});
-              })
-            else if (widget.onSelect != null)
-              // This Mac has no switch (it can't be turned off here): keep its slot, so Retry ends where it does on every row.
-              const Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Switch(value: false, onChanged: null)),
+            ],
+            // 44 high to hit; the same host actions as everywhere (Rescan, Schedules, Restore stopped teams).
+            IconButton(
+              tooltip: 'More for ${h.name}',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => showHostActions(context, h),
+              icon: const Icon(Icons.more_horiz, size: 20),
+            ),
           ]),
         ),
         ),

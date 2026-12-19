@@ -39,8 +39,6 @@ Future<void> main() async {
   await loadAppearance();
   await loadDebugOverlay();
   await loadOpenAgentsOn();
-  await loadSidebarRigOpens();
-  await loadGraphPeek();
   await loadTileViews();
   await loadAgentPanels();
   persistHostKeys = store.save;

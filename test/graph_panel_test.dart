@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -8,33 +7,18 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
-import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
-import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
 import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphCanvas, GraphSeatCard, RigGraph;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart';
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
+import 'package:pocket_rig/ui/open_agents_on.dart' show openAgentsOn;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
 
 void main() {
-  test('Graph: clicking an agent shows: Chat by default, and the choice survives a restart', () async {
-    final dir = await Directory.systemTemp.createTemp('graph-peek');
-    addTearDown(() => dir.delete(recursive: true));
-    final f = File('${dir.path}/open-agents-on');
-    openAgentsOnFile = () async => f;
-    graphPeekView.value = AgentView.chat;
-    await loadGraphPeek();
-    expect(graphPeekView.value, AgentView.chat);
-    await setGraphPeek(AgentView.terminal);
-    graphPeekView.value = AgentView.chat; // a restart
-    await loadGraphPeek();
-    expect(graphPeekView.value, AgentView.terminal);
-    await setGraphPeek(AgentView.chat);
-  });
-
   Future<void> pumpGraph(WidgetTester tester, {double width = 1280, String rig = 'r-team', List<Seat>? only}) async {
     isDesktop = width >= 700;
     addTearDown(() => isDesktop = false);
@@ -57,6 +41,8 @@ void main() {
   }
 
   testWidgets('a click on a working seat opens the panel beside it: live chat, read only, no message box; Esc closes', (tester) async {
+    openAgentsOn.value = AgentView.chat; // a click shows what Open agents on says
+    addTearDown(() => openAgentsOn.value = AgentView.terminal);
     await pumpGraph(tester);
     await tester.tap(find.text('dev1').first);
     await tester.pump(const Duration(milliseconds: 500));

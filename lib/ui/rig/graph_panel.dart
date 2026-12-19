@@ -256,8 +256,8 @@ class GraphPanelBody extends StatefulWidget {
 }
 
 class _GraphPanelBodyState extends State<GraphPanelBody> {
-  /// The setting's view, for this click; the switch in the panel changes it for this panel only.
-  late AgentView _view = graphPeekView.value;
+  /// Open agents on's view, for this click; the switch in the panel changes it for this panel only.
+  late AgentView _view = openAgentsOn.value;
   bool _output = false; // on a phone a seat that needs you shows its output when asked
   PendingAsk? _pending;
   String? _pendingFor;

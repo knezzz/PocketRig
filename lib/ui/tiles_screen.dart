@@ -28,7 +28,6 @@ import 'agent_view_switch.dart' show AgentView, AgentViews, agentViews;
 import 'chat_screen.dart' show ChatPage, seatScreen;
 import 'tile_views.dart';
 import 'desktop_shell.dart' show seatPanelKey, showsInPanel;
-import 'rig/rig_tab_strip.dart' show RigTab;
 import 'rig_screen.dart' show RigScreen;
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'main_agent.dart' show MainMarkOfSeat;
@@ -40,9 +39,9 @@ import 'theme.dart';
 /// A rig's first screen: its details (the tiles with [tiles], which the Mac sidebar's row asks for), on desktop a running rig's in its host (Details | Tiles), the tiles with [enlarge]'s
 /// agent enlarged when one is asked for; on the phone its details (never the tiles), with [enlarge]'s agent opened over them
 /// as chat (a Claude agent) or terminal.
-Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key, bool tiles = false}) {
+Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key}) {
   if (r.rig.status != 'stopped' && isDesktop) {
-    return RigScreen(key: key, rig: r.rig, projectName: projectName, enlarge: enlarge, open: tiles ? RigTab.tiles : null);
+    return RigScreen(key: key, rig: r.rig, projectName: projectName, enlarge: enlarge);
   }
   final seat = r.seats.where((s) => TilesScreen.tiled(s) && s.logicalId == enlarge).firstOrNull;
   return seat == null || r.rig.status == 'stopped' ? RigScreen(rig: r.rig, projectName: projectName) : seatScreen(r.rig.name, seat);

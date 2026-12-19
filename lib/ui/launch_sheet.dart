@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/openrig_client.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../data/git_status.dart';
 import '../data/rig_spec.dart';
 import '../data/seat_poll.dart';
@@ -364,13 +365,21 @@ class _LaunchSheetState extends State<LaunchSheet> {
     }
     final where = _worktree;
     final ready = !_planning && (_plan?.ok ?? false);
+    final start = FilledButton(
+      onPressed: ready ? _start : null,
+      style: FilledButton.styleFrom().merge(sheetAction),
+      child: Text(widget.worktrees.length > 1 && where != null ? 'Start in ${_worktreeLabel(where)}' : 'Start team'),
+    );
+    final close = OutlinedButton(
+      onPressed: () => Navigator.of(context).maybePop(),
+      style: OutlinedButton.styleFrom().merge(sheetAction),
+      child: const Text('Close'),
+    );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FilledButton.icon(
-        onPressed: ready ? _start : null,
-        style: FilledButton.styleFrom().merge(sheetAction),
-        icon: const Icon(Icons.play_arrow_rounded, size: 20),
-        label: Text(widget.worktrees.length > 1 && where != null ? 'Start in ${_worktreeLabel(where)}' : 'Start team'),
-      ),
+      // A phone stacks them, Start first; the Mac has them side by side at the right.
+      if (isDesktop)
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [close, const SizedBox(width: 12), Flexible(child: start)])
+      else ...[start, const SizedBox(height: 8), close],
       const SizedBox(height: 8),
       Text(
         ready || _planning || _plan == null

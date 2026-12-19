@@ -116,22 +116,4 @@ void main() {
     await loadOpenAgentsOn();
     expect(openAgentsOn.value, AgentView.terminal);
   });
-
-  test('the sidebar team click is kept in a file next to it and read back; anything else reads as Tiles', () async {
-    final dir = Directory.systemTemp.createTempSync('rig-opens');
-    addTearDown(() {
-      openAgentsOnFile = () async => null;
-      sidebarRigOpens.value = RigMode.tiles;
-      dir.deleteSync(recursive: true);
-    });
-    openAgentsOnFile = () async => File('${dir.path}/open-agents-on');
-    await setSidebarRigOpens(RigMode.rig);
-    expect(File('${dir.path}/sidebar-rig-opens').readAsStringSync(), 'rig');
-    sidebarRigOpens.value = RigMode.tiles;
-    await loadSidebarRigOpens();
-    expect(sidebarRigOpens.value, RigMode.rig, reason: 'read back after a restart');
-    File('${dir.path}/sidebar-rig-opens').writeAsStringSync('garbage');
-    await loadSidebarRigOpens();
-    expect(sidebarRigOpens.value, RigMode.tiles);
-  });
 }

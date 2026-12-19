@@ -441,13 +441,13 @@ class Segmented<T> extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: on ? k.control : Colors.transparent,
+                  color: on ? k.accent : Colors.transparent,
                   borderRadius: BorderRadius.circular(kRadius),
                 ),
                 // Shrinks rather than wraps when a narrow phone has many segments.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? k.ink : k.muted)),
+                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? k.onAccent : k.ink)),
                 ),
               ),
             ),

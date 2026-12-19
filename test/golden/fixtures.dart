@@ -17,7 +17,6 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/main.dart';
-import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/data/usage_rings.dart';

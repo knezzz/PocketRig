@@ -76,8 +76,8 @@ void main() {
     expect(tester.getRect(find.byTooltip('More ways to answer')).left, allow.right + 8);
   });
 
-  testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {
-    for (final (desktop, h) in [(true, 32.0), (false, 48.0)]) {
+  testWidgets('the permission buttons are the app\'s two sizes: 44 with a mouse (the canvas), 48 on touch, still one row on a narrow column', (tester) async {
+    for (final (desktop, h) in [(true, 44.0), (false, 48.0)]) {
       isDesktop = desktop;
       addTearDown(() => isDesktop = false);
       await pumpIn(tester, 320, bar());

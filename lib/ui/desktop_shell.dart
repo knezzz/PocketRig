@@ -25,7 +25,7 @@ import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import 'open_agents_on.dart' show RigMode, sidebarRigOpens;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, AgentRow, NavGuides, navIndent, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show NeedsBadge, FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, AgentRow, NavGuides, navIndent, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -537,8 +537,8 @@ class _PhoneBar extends StatelessWidget {
           destinations: [
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
             NavigationDestination(
-              icon: _NeedsPill(needs, const Icon(Icons.inbox_outlined)),
-              selectedIcon: _NeedsPill(needs, const Icon(Icons.inbox)),
+              icon: _IconWithCount(needs, const Icon(Icons.inbox_outlined)),
+              selectedIcon: _IconWithCount(needs, const Icon(Icons.inbox)),
               label: 'Needs you',
               tooltip: needs > 0 ? 'Needs you, $needs waiting' : 'Needs you',
             ),
@@ -548,28 +548,21 @@ class _PhoneBar extends StatelessWidget {
       );
 }
 
-/// The needs-you count at an icon's top right: an amber pill (the waiting colours), none at zero.
-class _NeedsPill extends StatelessWidget {
-  const _NeedsPill(this.count, this.icon);
+/// An icon with the needs-you count at its top right (none at zero).
+class _IconWithCount extends StatelessWidget {
+  const _IconWithCount(this.count, this.icon);
   final int count;
   final Widget icon;
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     return Stack(clipBehavior: Clip.none, children: [
       icon,
       if (count > 0)
         Positioned(
           left: 13,
           top: -6,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: k.waitFill, border: Border.all(color: k.waitLine), borderRadius: BorderRadius.circular(9)),
-            child: Text('$count', style: TextStyle(fontFamily: fontText, fontSize: 11, fontWeight: FontWeight.w600, color: k.wait, height: 1)),
-          ),
+          child: NeedsBadge(count),
         ),
     ]);
   }
@@ -720,7 +713,7 @@ class _Sidebar extends StatelessWidget {
             ),
             NavRow(
               leading: const AppIcon(AppIconKind.rig, size: 16),
-              label: 'Teams',
+              label: 'Home',
               selected: home,
               onTap: onHome,
             ),

@@ -796,6 +796,25 @@ const navFillInset = 6.0;
 /// A flat row of the sidebar and the drawer (Rigs, Inbox, Hosts and settings, a host's header, Add project folder):
 /// one height, inset, icon slot and label x, one ripple and selected fill. [dashed] is the only look that differs
 /// (Add project folder); [dimmed] mutes it (the host is offline). A null [onTap] is inert. Tree rows are the shell's own.
+/// The needs-you count: an amber pill (the waiting fill, line and ink), 18 high and at least 18 wide. The sidebar's rows and the
+/// phone's bottom bar draw this one.
+class NeedsBadge extends StatelessWidget {
+  const NeedsBadge(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: k.waitFill, border: Border.all(color: k.waitLine), borderRadius: BorderRadius.circular(9)),
+      child: Text('$count', style: TextStyle(fontFamily: fontText, fontSize: 11, fontWeight: FontWeight.w600, color: k.wait, height: 1)),
+    );
+  }
+}
+
 class NavRow extends StatelessWidget {
   const NavRow({
     super.key,
@@ -880,7 +899,7 @@ class NavRow extends StatelessWidget {
                                           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                           color: dimmed ? k.muted : k.ink)),
                         ),
-                        if (count > 0) ExcludeSemantics(child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600))),
+                        if (count > 0) ExcludeSemantics(child: NeedsBadge(count)),
                         if (endLabel != null) Padding(padding: const EdgeInsets.only(left: 6), child: endLabel),
                         // The trailing column is there on every row that has something in it, so those counts end at one x. A row
                         // with nothing there (Inbox) has no empty column: its count hugs the row's right edge.

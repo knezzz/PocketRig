@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/needs_you.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/kit.dart' show NavRow, navFillInset, navSideInset;
+import 'package:pocket_rig/ui/kit.dart' show NavRow, navFillInset, navSideInset, NeedsBadge;
 import 'package:pocket_rig/ui/theme.dart';
 
 /// A rig of one waiting seat with [raw] session status; [rigStatus] is the daemon's rollup.
@@ -57,6 +57,6 @@ void main() {
         home: const Scaffold(body: NavRow(leading: Icon(Icons.inbox_outlined, size: 16), label: 'Inbox', count: 3))));
     final right = tester.getTopRight(find.byType(NavRow)).dx;
     // Only the row's side padding and the fill's inset are to the count's right; the old empty column was 24 to 44 more.
-    expect(right - tester.getTopRight(find.text('3')).dx, navSideInset() + navFillInset);
+    expect(right - tester.getTopRight(find.byType(NeedsBadge)).dx, navSideInset() + navFillInset);
   });
 }

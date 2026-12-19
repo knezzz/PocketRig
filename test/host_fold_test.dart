@@ -64,7 +64,7 @@ void main() {
   testWidgets('the Rigs home folds a host on the same chevron, and the fold is one state shared with the sidebar', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.text('conveyor').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
     }

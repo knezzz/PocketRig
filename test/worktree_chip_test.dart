@@ -15,7 +15,7 @@ void main() {
     AppShell.debugStartOnTeams = true;
     showWorktrees = true;
     showLoose = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.text('retry-pair').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }

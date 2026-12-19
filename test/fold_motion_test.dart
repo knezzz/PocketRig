@@ -20,7 +20,7 @@ void main() {
   Future<void> load(WidgetTester tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.text('conveyor').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -148,7 +148,7 @@ void main() {
           return http.Response(req.url.path.startsWith('/api/discovery') ? jsonEncode({'sessions': []}) : '[]', 200);
         }),
         eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));
     }

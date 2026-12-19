@@ -1,4 +1,5 @@
 import 'project_tile.dart';
+import 'home_body.dart';
 import 'team_grid.dart';
 import 'main_agent.dart' show MainMarkOfSeat;
 import 'main_agent_card.dart';
@@ -29,7 +30,6 @@ import 'host_actions.dart' show showHostActions;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions;
 import 'project_screen.dart' show ProjectScreen;
 import 'project_tally.dart';
-import 'recent_screen.dart' show RecentScreen;
 import 'rig/seats_tab.dart' show seatTask;
 import 'chat_screen.dart' show seatScreen;
 import 'shells_screen.dart';
@@ -108,8 +108,8 @@ int looseTier(Host host, LooseAgent a) => switch (looseState(host, a)) {
 /// only a stopped agent folds into '+N idle', which the person opens.
 bool seatVisible(Seat s) => s.isAgent && s.state != SeatState.stopped;
 
-/// The Rigs home shows the Inbox as a column beside its cards from this content width, [inboxColumnWidth] wide.
-const inboxColumnMinWidth = 900.0, inboxColumnWidth = 380.0;
+/// From this content width the Home is the page of the canvas (Needs you, Working now, Projects); narrower, the phone's cards.
+const homeBodyMinWidth = 900.0;
 
 /// The Rigs home: every enabled host at once (a host header, its usage and projects), each project's rigs as cards of
 /// agent rows (needs you first), then the agents and shells running in that project outside a rig. The filter narrows to
@@ -157,9 +157,6 @@ class _RigsHomeState extends State<RigsHome> {
   /// One host's id, or null for All hosts.
   String? _host;
 
-  /// The Inbox column has nothing to show (reported by it).
-  bool _inboxEmpty = false;
-
   void _pickHost(BuildContext context, List<Host> hosts) => showActionRows(context, 'Show teams of', (
         items: [
           (_host == null ? Icons.check : Icons.dns_outlined, 'All computers', null, () => setState(() => _host = null)),
@@ -191,7 +188,7 @@ class _RigsHomeState extends State<RigsHome> {
             // The same page header as every other page: the title, the host picker and the + on its line; nothing is pinned under it.
             PageHeader(
               key: const ValueKey('rigs-bar'),
-              title: 'Teams',
+              title: 'Home',
               actions: [
                 if (store.hosts.length > 1)
                   Tooltip(
@@ -215,7 +212,7 @@ class _RigsHomeState extends State<RigsHome> {
             Expanded(
               child: LayoutBuilder(builder: (context, box) {
                 // A wide window: the cards in a column and the Inbox in its own column beside them (the strip is then not needed).
-                final wide = box.maxWidth >= inboxColumnMinWidth;
+                final wide = box.maxWidth >= homeBodyMinWidth;
                 final list = RefreshIndicator(
                   key: const ValueKey('rigs-cards'),
                   onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
@@ -231,27 +228,80 @@ class _RigsHomeState extends State<RigsHome> {
                   ),
                 );
                 if (!wide) return PageColumn(child: list);
-                return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  // The cards take the width the Inbox leaves; the Inbox is its own column of 380 at the right edge.
-                  Expanded(child: list),
-                  // An empty Inbox (it would only say 'Nothing needs you') is off the page, kept mounted so it still loads and
-                  // reports when something comes; the cards then take its width.
-                  Offstage(
-                    offstage: _inboxEmpty,
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      VerticalDivider(width: 1, color: k.border),
-                      SizedBox(
-                          width: inboxColumnWidth,
-                          child: RecentScreen(column: true, onEmpty: (e) => setState(() => _inboxEmpty = e))),
-                    ]),
-                  ),
-                ]);
+                return RefreshIndicator(
+                  key: const ValueKey('rigs-cards'),
+                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
+                  child: _homeBody(context, hosts, needs),
+                );
               }),
             ),
           ]);
         },
       ),
     ));
+  }
+
+  /// The Mac Home: what needs you, the agents working now, and the projects as cards.
+  Widget _homeBody(BuildContext context, List<Host> hosts, int needs) {
+    final k = Tokens.of(context);
+    final work = <(DateTime?, WorkingRow)>[];
+    final projects = <ProjectCard>[];
+    for (final h in hosts) {
+      final feed = fleet.feedFor(h);
+      if (feed.error != null) continue;
+      void open(Seat s, String rig) {
+        useHost(context, h);
+        detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(rig, s)));
+      }
+      for (final p in feed.projects) {
+        for (final r in _runningRigs(p)) {
+          for (final s in r.seats) {
+            if (!s.isAgent || s.held || seatStatusOf(s, feed) != Status.working) continue;
+            work.add((s.lastActivityAt, WorkingRow(
+              title: _said(h, s) ?? seatTask(s),
+              sub: '${s.logicalId} · ${h.rigLabel(r.rig.name)}',
+              age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
+              onTap: () => open(s, r.rig.name),
+            )));
+          }
+        }
+      }
+      for (final p in _orderedProjects(h)) {
+        final t = SeatTally(h, p.rigs, p.loose, project: p);
+        final teams = _runningRigs(p).length;
+        projects.add(ProjectCard(
+          name: projectHeading(p).title,
+          gone: p.nothingHere,
+          needsYou: t.needs > 0,
+          line: t.needs > 0
+              ? [if (teams > 0) '$teams ${teams == 1 ? 'team' : 'teams'}', '${t.needs} ${t.needs == 1 ? 'needs' : 'need'} you'].join(' · ')
+              : teams == 0
+                  ? 'No team yet'
+                  : ['$teams ${teams == 1 ? 'team' : 'teams'}', if (t.working > 0) '${t.working} working'].join(' · '),
+          onTap: () {
+            useHost(context, h);
+            detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: p.path)));
+          },
+        ));
+      }
+    }
+    // The newest work first.
+    work.sort((a, b) => (b.$1 ?? DateTime(0)).compareTo(a.$1 ?? DateTime(0)));
+    final summary = [
+      if (needs > 0) '$needs ${needs == 1 ? 'thing needs' : 'things need'} you',
+      if (work.isNotEmpty) '${work.length} ${work.length == 1 ? 'agent is' : 'agents are'} working',
+    ].join(' · ');
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
+      children: [
+        if (summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: Text(summary, style: TextStyle(fontSize: kText, color: k.muted))),
+        if (needs > 0) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
+        if (work.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: WorkingNowCard(rows: [for (final w in work) w.$2])),
+        if (projects.isNotEmpty) ProjectCards(cards: projects),
+        if (_nothingListed(hosts)) _empty(context),
+      ],
+    );
   }
 
   /// One quick card per active team that has a main agent (the daemon's representative), in the order the teams are listed below.
@@ -350,15 +400,11 @@ class _RigsHomeState extends State<RigsHome> {
     );
   }
 
-  List<Widget> _hostSection(BuildContext context, Host host, {required bool many, bool compact = false}) {
-    final k = Tokens.of(context);
-    final feed = fleet.feedFor(host);
-    final hc = hostTextColor(host, k);
-    final headed = many || (accountsNow.value[host.id]?.isNotEmpty ?? false);
-    // A host folds only where it has a header to unfold it from.
-    final folded = headed && fleet.hostFolded(host.id);
+  /// The projects with something to show, the person's pins first in the order they pinned them, then by name; known projects, then
+  /// other folders where something runs, the home folder last.
+  List<Project> _orderedProjects(Host host) {
     final listed = [
-      for (final p in feed.projects)
+      for (final p in fleet.feedFor(host).projects)
         if (_projectTier(host, p) != null) p
     ];
     // The person's pins in the order they pinned them, then by name; what is happening in a project shows on its row.
@@ -370,6 +416,17 @@ class _RigsHomeState extends State<RigsHome> {
         });
     // Known projects, then other folders where something runs, the home folder last; the order above is kept inside each.
     final ordered = [for (final g in [0, 1, 2]) ...projects.where((p) => projectGroup(p) == g)];
+    return ordered;
+  }
+
+  List<Widget> _hostSection(BuildContext context, Host host, {required bool many, bool compact = false}) {
+    final k = Tokens.of(context);
+    final feed = fleet.feedFor(host);
+    final hc = hostTextColor(host, k);
+    final headed = many || (accountsNow.value[host.id]?.isNotEmpty ?? false);
+    // A host folds only where it has a header to unfold it from.
+    final folded = headed && fleet.hostFolded(host.id);
+    final ordered = _orderedProjects(host);
     return [
       if (headed) ...[
         Padding(

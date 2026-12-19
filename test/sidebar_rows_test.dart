@@ -49,8 +49,8 @@ void main() {
     Finder row(String t) => find.ancestor(of: find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double h(String t) => tester.getSize(row(t)).height;
     double nameY(String t) => tester.getCenter(find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    expect(h('Teams'), 32, reason: 'a plain row');
-    expect(nameY('Teams'), closeTo(16, 0.6));
+    expect(h('Home'), 32, reason: 'a plain row');
+    expect(nameY('Home'), closeTo(16, 0.6));
     expect(h('plain'), 36, reason: 'an agent row: 36 (2 between rows)');
     expect(nameY('plain'), closeTo(18, 0.6));
     expect(h('bar'), 36, reason: 'a context value adds no bar: plain');
@@ -114,10 +114,10 @@ void main() {
     final drawer = find.byType(Drawer);
     Finder row(String t) => find.ancestor(of: find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double nameY(String t) => tester.getCenter(find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    for (final t in ['Teams', 'plain', 'bar', 'inx', 'away']) {
+    for (final t in ['Home', 'plain', 'bar', 'inx', 'away']) {
       expect(tester.getSize(row(t)).height, 48, reason: t);
     }
-    expect(nameY('Teams'), closeTo(24, 0.6));
+    expect(nameY('Home'), closeTo(24, 0.6));
     expect(nameY('plain'), closeTo(24, 0.6));
     expect(nameY('bar'), closeTo(24, 0.6));
     expect(nameY('inx'), closeTo(17, 0.6));

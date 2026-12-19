@@ -45,7 +45,7 @@ void main() {
       (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -63,7 +63,7 @@ void main() {
     expect(find.descendant(of: card('adversarial-review'), matching: find.text('fewer ▴')), findsOneWidget);
     // Remembered: a rebuilt home keeps it open.
     await tester.pumpWidget(const SizedBox());
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -124,59 +124,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(fleet.feedFor(homelab).rigs, isNotEmpty, reason: 'the failed poll kept the last lists (the case)');
     expect(find.textContaining('need you'), findsNothing, reason: 'nothing live needs you');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('wide: the Inbox column is there unless it would be empty (nothing needs you, no problem, no handoff); without it the cards take the whole width', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
-    final feed = fleet.feedFor(homelab);
-    for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final inbox = find.descendant(of: find.byType(RigsHome), matching: find.textContaining('Needs you · '));
-    final cards = find.byKey(const ValueKey('rigs-cards'));
-    final home = tester.getRect(find.byType(RigsHome));
-    expect(inbox, findsOneWidget, reason: 'agents need you: the column');
-    expect(tester.getRect(cards).right, lessThan(home.right - 300), reason: 'the cards stop at the column');
-    // Nothing needs you: no agent or structured question.
-    feed.rigs = const [];
-    feed.loose = const [];
-    feed.attention = const [];
-    feed.setCoreAsks(1);
-    feed.setCoreAsks(0);
-    await tester.pump(const Duration(seconds: 1));
-    expect(inbox, findsOneWidget, reason: 'nothing needs you, but it lists task changes: the column stays');
-    expect(find.text('Task changes'), findsOneWidget);
-    expect(find.text('Handoffs'), findsNothing);
-    // Nothing at all to show (no handoffs either): the column goes.
-    emptyQueueList = true;
-    addTearDown(() => emptyQueueList = false);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    await pumpDesktop(tester, store);
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    feed.rigs = const [];
-    feed.loose = const [];
-    feed.attention = const [];
-    feed.setCoreAsks(1);
-    feed.setCoreAsks(0);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(); // the column reports it is empty after its frame
-    expect(inbox, findsNothing, reason: 'it would only say Nothing needs you: no column');
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.byType(RecentScreen)), findsNothing);
-    expect(tester.getRect(cards).right, home.right, reason: 'the cards take the width');
-    // Something the column shows comes: a problem the app toasted brings it back.
-    toastProblems.value = [ToastProblem('Could not reach the host', DateTime.now(), null, null)];
-    addTearDown(() => toastProblems.value = const []);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(find.text('Could not reach the host'), findsOneWidget, reason: 'nothing visible disappears');
-    expect(tester.getRect(cards).right, lessThan(home.right - 300));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -245,7 +192,7 @@ void main() {
   testWidgets('the whole "+N stopped" line opens the fold, not only its words', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -262,7 +209,7 @@ void main() {
   testWidgets('an agent waiting on a shell says what it waits on, in the muted second line', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     final feed = fleet.feedFor(homelab);
     for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -282,7 +229,7 @@ void main() {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     showLoose = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -301,7 +248,7 @@ void main() {
       'and the sidebar lists a rig\'s agents in the card\'s order; ages sit in one column', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5 && find.text('implementation-pair').evaluate().length < 2; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -342,14 +289,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
 
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.descendant(of: find.byKey(const ValueKey('rigs-cards')), matching: find.byType(HostUsageLine)), findsWidgets);
     expect(find.byType(HostUsageBars), findsNothing, reason: 'wide: the compact line, not the two-bar block');
-    final cards = tester.getRect(find.byKey(const ValueKey('rigs-cards')));
-    expect(cards.right, tester.getTopLeft(find.byType(VerticalDivider).last).dx, reason: 'wide: the cards take the width up to the Inbox column');
     final chevron = tester.getRect(find.byTooltip('Fold homelab'));
     final row = tester.getRect(find.descendant(of: find.byKey(const ValueKey('rigs-cards')), matching: find.byType(AgentRow)).first);
     expect(chevron.right, closeTo(row.right, 1), reason: 'the host header\'s last button ends where the cards do');
@@ -367,7 +312,7 @@ void main() {
           return http.Response(req.url.path.startsWith('/api/discovery') ? jsonEncode({'sessions': []}) : '[]', 200);
         }),
         eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));
     }

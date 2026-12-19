@@ -71,8 +71,9 @@ void main() {
 }
 
 /// The wide desktop window over the golden fixtures' fake host.
-Future<void> pumpDesktop(WidgetTester tester, HostStore store) async {
-  tester.view.physicalSize = const Size(1280, 800);
+/// [width] under 1180 leaves the Home under 900 wide: its cards, not the Mac page ([HomeBody]).
+Future<void> pumpDesktop(WidgetTester tester, HostStore store, {double width = 1280}) async {
+  tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   isDesktop = true;
@@ -234,7 +235,7 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
-    for (final (row, title) in [('Teams', 'Teams'), ('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
+    for (final (row, title) in [('Home', 'Home'), ('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
       await tester.tap(row == null ? find.byTooltip('Computers and settings') : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));

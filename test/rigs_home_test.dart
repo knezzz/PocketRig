@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart' show Project;
 import 'package:pocket_rig/ui/progress_bar.dart' show ContextBar;
 import 'package:pocket_rig/data/fleet.dart';
+import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/data/chat_cache.dart' show chatKey;
 import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
-import 'package:pocket_rig/ui/recent_screen.dart';
+import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
+import 'package:pocket_rig/ui/home_body.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -18,6 +20,15 @@ import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 import 'app_icon_finders.dart';
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
+
+/// The phone's Home (the cards): the Mac's is the canvas page ([HomeBody] widgets), tested below.
+Future<void> pumpCards(WidgetTester tester, HostStore store) async {
+  tester.view.physicalSize = const Size(600, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: phone(store, const RigsHome(), width: 600, height: 1200)));
+  await tester.pump(const Duration(seconds: 1));
+}
 
 void main() {
   test('a project is named as the sidebar lists it, whether or not it is pinned or has a rig; only agents with no folder are '
@@ -40,9 +51,8 @@ void main() {
   testWidgets('Rigs home: every host, its projects with their rigs as cards of agent rows (no rig badge), then what runs '
       'outside a rig; the strip leads to the Inbox', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
     showLoose = true;
-    await pumpDesktop(tester, store);
+    await pumpCards(tester, store);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -65,21 +75,18 @@ void main() {
     expect(find.descendant(of: inHome(find.byType(AgentRow)).first, matching: appIcon(AppIconKind.rig)), findsNothing,
         reason: 'no rig badge inside the rig\'s own card');
 
-    // No tabs: one list. On a wide window the Inbox is a column beside the cards, in place of the strip.
+    // No tabs: one list; the strip leads to the Inbox.
     expect(inHome(find.byType(TabBar)), findsNothing, reason: 'no All / Needs you / Working tabs');
-    expect(inHome(find.textContaining('agents need you')), findsNothing);
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('Needs you · ')), findsOneWidget);
+    expect(inHome(find.textContaining('agents need you')), findsOneWidget);
 
     await tester.scrollUntilVisible(inHome(find.text('scratch')), 200, scrollable: inHome(find.byType(Scrollable)).first);
     expect(inHome(find.text('scratch')), findsOneWidget, reason: 'an agent outside a team, directly under the project');
     await tester.drag(inHome(find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pump();
 
-    // The column's Open › goes to the whole Inbox.
-    await tester.tap(find.descendant(of: find.byType(RigsHome), matching: find.text('Open ›')));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(RecentScreen), findsOneWidget);
+    final asked = inboxRequests.value;
+    await tester.tap(inHome(find.textContaining('Answer')));
+    expect(inboxRequests.value, asked + 1, reason: 'the strip asks the shell to open the Inbox');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -87,8 +94,7 @@ void main() {
   testWidgets('a row\'s context bar ends its first line (one width, the % beside it), and its second line says what the agent '
       'last did when the chat log is cached, else its state', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpCards(tester, store);
     final feed = fleet.feedFor(homelab);
     for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
@@ -124,8 +130,7 @@ void main() {
 
   testWidgets('the host filter is the kit pill; it opens the app menu and narrows the Rigs home to one host', (tester) async {
     final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpCards(tester, store);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
@@ -154,7 +159,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    final title = find.descendant(of: find.byKey(const ValueKey('rigs-bar')), matching: find.text('Teams'));
+    final title = find.descendant(of: find.byKey(const ValueKey('rigs-bar')), matching: find.text('Home'));
     expect(title, findsOneWidget);
     expect(tester.renderObject<RenderParagraph>(title).didExceedMaxLines, isFalse, reason: 'the title is whole');
     expect(find.widgetWithText(OutlinedButton, 'All computers ▾'), findsNothing, reason: 'an icon at this width');
@@ -189,6 +194,26 @@ void main() {
     }
     expect(find.byType(MainAgentCard), findsOneWidget, reason: 'conveyor is active and has a main agent');
     expect(find.textContaining('main of conveyor'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Mac Home: the summary, the agents working now (newest first), and the projects as cards; no card list, no Inbox column', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnTeams = true;
+    await pumpDesktop(tester, store);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final home = find.byKey(const ValueKey('rigs-cards'));
+    expect(home, findsOneWidget);
+    expect(find.descendant(of: home, matching: find.byType(WorkingNowCard)), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.text('Working now')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.byType(ProjectCard)), findsWidgets);
+    expect(find.descendant(of: home, matching: find.text('Projects')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.textContaining('working')), findsWidgets, reason: 'the summary and the cards\' lines');
+    expect(find.descendant(of: home, matching: find.byType(AgentRow)), findsNothing, reason: 'the agents are rows of Working now, not cards of rows');
+    expect(find.text('Open ›'), findsNothing, reason: 'the Inbox column is gone from the Home');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

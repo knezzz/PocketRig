@@ -295,8 +295,6 @@ void main() {
       onMore: (x) => more = x,
     ));
     // Pod strips, rows in the List, the ask in its row.
-    expect(find.text('core'), findsOneWidget);
-    expect(find.text('build'), findsOneWidget);
     expect(find.text('Run npm test?'), findsOneWidget);
     await tester.longPress(find.textContaining('impl', findRichText: true).first);
     expect(more?.logicalId, 'impl');

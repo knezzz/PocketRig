@@ -138,7 +138,6 @@ class RigBody extends StatelessWidget {
         const SizedBox(height: 16),
       ],
       if (agents.any((s) => s.notReady)) ...[StartingCard(agents: agents), const SizedBox(height: 16)],
-      SectionLabel('Agents · ${agents.length}'),
       SeatList(
         seats: seats,
         modes: modes,

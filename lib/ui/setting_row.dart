@@ -21,7 +21,7 @@ class SettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final row = ConstrainedBox(
+    final row = LayoutBuilder(builder: (context, box) => ConstrainedBox(
       constraints: BoxConstraints(minHeight: sub == null ? 56 : 60),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -35,7 +35,9 @@ class SettingRow extends StatelessWidget {
           if (trailing != null) ...[const SizedBox(width: 12), trailing!]
           else if (value != null) ...[
             const SizedBox(width: 12),
-            Flexible(
+            // The title keeps at least 45% of the row; the value takes what it needs of the rest, at the right.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
               child: Text(value!,
                   textAlign: TextAlign.end,
                   maxLines: 2,
@@ -45,7 +47,7 @@ class SettingRow extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
     return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 

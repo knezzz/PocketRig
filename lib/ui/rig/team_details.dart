@@ -35,24 +35,32 @@ class TeamDetails extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
-        SettingGroup('About', [
-          if (host != null) SettingRow('Computer', value: host.name),
-          if (host != null && host.rigLabel(rig.name) != rig.name) SettingRow('Name in OpenRig', sub: 'The team is shown under another name in this app.', value: rig.name),
-          SettingRow('Project', value: projectName),
-          if (cwd != null) SettingRow('Folder', value: cwd, monoValue: true),
-          if (cwd != null) SettingRow('Worktree', value: worktreeName(cwd) ?? 'main checkout'),
-          if (rig.uptime != null) SettingRow('Up for', value: rig.uptime),
-        ]),
-        SettingGroup('Seats', [
-          SettingRow('Agents',
-              sub: [if (claude > 0) '$claude Claude Code', if (codex > 0) '$codex Codex'].join(', '), value: '${agents.length}'),
-        ]),
-        SettingGroup('Team', [
-          SettingRow(stopped ? 'Delete team' : 'Stop team',
-              sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
-        ]),
-        const SizedBox(height: 20),
-        RigMessagesSection(rig: rig, active: active),
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SettingGroup('About', [
+              if (host != null) SettingRow('Computer', value: host.name),
+              if (host != null && host.rigLabel(rig.name) != rig.name) SettingRow('Name in OpenRig', sub: 'The team is shown under another name in this app.', value: rig.name),
+              SettingRow('Project', value: projectName),
+              if (cwd != null) SettingRow('Folder', value: cwd, monoValue: true),
+              if (cwd != null) SettingRow('Worktree', value: worktreeName(cwd) ?? 'main checkout'),
+              if (rig.uptime != null) SettingRow('Up for', value: rig.uptime),
+            ]),
+            SettingGroup('Seats', [
+              SettingRow('Agents',
+                  sub: [if (claude > 0) '$claude Claude Code', if (codex > 0) '$codex Codex'].join(', '), value: '${agents.length}'),
+            ]),
+            SettingGroup('Team', [
+              SettingRow(stopped ? 'Delete team' : 'Stop team',
+                  sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
+            ]),
+            const SizedBox(height: 20),
+            RigMessagesSection(rig: rig, active: active),
+            ]),
+          ),
+        ),
       ],
     );
   }

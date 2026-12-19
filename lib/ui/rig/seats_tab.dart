@@ -20,7 +20,7 @@ import 'seat_graph.dart';
 /// stop sheet all count. Terminal seats are listed apart and never counted.
 List<Seat> agentsOf(List<Seat> seats) => seats.where((s) => s.isAgent).toList();
 
-/// The List view: one card, a grey strip per pod, a row per agent. Tapping a
+/// The List view: one card, a row per agent. Tapping a
 /// row opens it ([onOpen]: chat or terminal); its ⋯ opens the seat sheet
 /// ([onMore]). Terminal seats follow under their own strip.
 class SeatList extends StatelessWidget {
@@ -107,10 +107,6 @@ class SeatList extends StatelessWidget {
         child: Text('No agents yet.', style: TextStyle(fontSize: kText, color: k.muted)),
       );
     }
-    final pods = <String, List<Seat>>{};
-    for (final s in agents) {
-      (pods[s.podLabel ?? 'agents'] ??= []).add(s);
-    }
     Widget strip(String label, {bool first = false}) => Container(
           height: 30,
           alignment: Alignment.centerLeft,
@@ -120,13 +116,9 @@ class SeatList extends StatelessWidget {
           child: Text(label, style: sectionLabelStyle(context)),
         );
     final children = <Widget>[];
-    for (final MapEntry(key: pod, value: list) in pods.entries) {
-      children.add(strip(pod, first: children.isEmpty));
-      for (final s in list) {
-        children.add(SeatRow(
-            seat: s, mode: modes[s.sessionName ?? s.logicalId], onTap: () => onOpen(s), onMore: () => onMore(s)));
-        children.addAll(_nested(context, host, s));
-      }
+    for (final s in agents) {
+      children.add(SeatRow(seat: s, mode: modes[s.sessionName ?? s.logicalId], onTap: () => onOpen(s), onMore: () => onMore(s)));
+      children.addAll(_nested(context, host, s));
     }
     if (terminals.isNotEmpty) {
       children.add(strip('terminals', first: children.isEmpty));

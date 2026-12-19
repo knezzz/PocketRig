@@ -39,7 +39,7 @@ void main() {
     return (tiled.firstWhere((s) => s.isClaude), tiled.where((s) => !s.isClaude).firstOrNull);
   }
 
-  testWidgets('a Claude agent\'s tile bar has the Terminal | Chat toggle (the terminal selected), a Codex tile has none; the context is a 2 px line', (tester) async {
+  testWidgets('a Claude agent\'s tile bar has the Terminal | Chat toggle (the terminal selected), a Codex tile has none; the context is the % alone', (tester) async {
     final (claude, other) = await open(tester);
     expect(find.byTooltip('Terminal'), findsWidgets);
     expect(find.byTooltip('Chat'), findsWidgets);
@@ -47,13 +47,22 @@ void main() {
     final tiled = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)].where(TilesScreen.tiled).toList();
     expect(claudeTiles, tiled.where((s) => s.isClaude && s.sessionName != null).length, reason: 'one toggle per Claude agent');
     if (other != null) expect(claudeTiles, lessThan(tiled.length), reason: 'no toggle on ${other.logicalId}');
-    // The % and the line: 2 px, from the left, the percent of the bar, no track.
+    // The context is the % in the bar, with no line under it.
     final pct = claude.contextUsedPercent;
-    if (pct != null) {
-      expect(find.text('${pct.round()}%'), findsWidgets);
-      final lines = find.byType(FractionallySizedBox).evaluate().map((e) => e.widget as FractionallySizedBox).where((w) => (w.widthFactor! - pct / 100).abs() < .001);
-      expect(lines, isNotEmpty, reason: 'a line the percent of the bar wide');
-    }
+    if (pct != null) expect(find.text('${pct.round()}%'), findsWidgets);
+    expect(find.byType(FractionallySizedBox).evaluate().where((e) => (e.widget as FractionallySizedBox).widthFactor != null && (e.widget as FractionallySizedBox).heightFactor == null && pct != null && ((e.widget as FractionallySizedBox).widthFactor! - pct / 100).abs() < .001), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('each tile bar has an Enlarge button that enlarges that tile', (tester) async {
+    await open(tester);
+    final before = find.byType(TerminalView).evaluate().length;
+    expect(find.byTooltip(RegExp('^Enlarge ')), findsNWidgets(before));
+    await tester.tap(find.byTooltip(RegExp('^Enlarge ')).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip(RegExp('^Enlarge ')), findsNothing, reason: 'one enlarged tile, no grid bars');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

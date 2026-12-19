@@ -582,13 +582,15 @@ class _TileState extends State<_Tile> {
         : [for (final t in pluginStore.tabsFor(host, PluginScreen.agent)) if (t.plugin.id == 'artifacts') DockTab.plugin(t.key)].firstOrNull;
     final counts = _counts = AgentMediaCounts.countsOf(snap.data ?? const []);
     final countsWidth = AgentMediaCounts.widthOf(counts.images, counts.files, artifactsTab == null ? 0 : counts.artifacts);
-    var room = box.maxWidth - 14 - 24 - 8 - 32 - 50;
+    var room = box.maxWidth - 14 - 24 - 8 - 36 - 50;
+    final showEnlarge = room >= 28;
+    if (showEnlarge) room -= 28;
     final showToggle = claude && room >= 58;
     if (showToggle) room -= 58;
     final showPct = pct != null && room >= 36;
     if (showPct) room -= 36;
     final showCounts = _countsShown = room >= countsWidth;
-    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 32 - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showCounts ? countsWidth : 0))
+    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 36 - (showEnlarge ? 28 : 0) - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showCounts ? countsWidth : 0))
         .clamp(0.0, double.infinity);
     return Container(
       height: _barHeight,
@@ -605,11 +607,11 @@ class _TileState extends State<_Tile> {
               child: Text(seat.logicalId,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state == Status.needsYou ? k.wait : k.ink)),
+                  style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: state.color(k))),
             ),
             MainMarkOfSeat(seat),
             const SizedBox(width: 6),
-            StatusShape(state, size: 12),
+            StatusShape(state, size: 14),
             const SizedBox(width: 8),
             // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
             // Flexible split the space in two and left the rig's unused half as a gap before the right group.
@@ -644,30 +646,25 @@ class _TileState extends State<_Tile> {
               ),
             ],
             const SizedBox(width: 8),
+            if (showEnlarge) IconButton(
+              tooltip: 'Enlarge ${seat.logicalId}',
+              onPressed: widget.onToggle,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+              style: IconButton.styleFrom(minimumSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              icon: Icon(Icons.open_in_full, size: 16, color: k.muted),
+            ),
             // The agent's actions, the list its header's ⋯ opens: the way in (a right click does nothing).
             IconButton(
               tooltip: 'Actions for ${seat.logicalId}',
               onPressed: _menu,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-              style: IconButton.styleFrom(minimumSize: const Size(24, 24), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+              style: IconButton.styleFrom(minimumSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
             ),
           ]),
         ),
-        // The context: 2 px along the bottom edge (over its hairline), from the left, no track.
-        if (pct != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                  widthFactor: (pct / 100).clamp(0.0, 1.0), child: ColoredBox(color: contextColor(pct, k), child: const SizedBox.expand())),
-            ),
-          ),
       ]),
     );
     })));

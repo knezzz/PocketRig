@@ -386,7 +386,7 @@ class GraphPainter extends CustomPainter {
         ..color = k.divider);
       _text(canvas, model.pods[i], Offset(r.left + 12, r.top + 8), TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink), r.width - 80);
       final n = '$seats seat${seats == 1 ? '' : 's'}';
-      final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
       tp.paint(canvas, Offset(r.right - 12 - tp.width, r.top + 9));
     }
     // Every wire at full strength, the live ones over the rest; with a seat pointed at or selected, its wires stay and the others fade.

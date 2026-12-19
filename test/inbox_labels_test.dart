@@ -18,7 +18,8 @@ void main() {
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Needs you 3'), findsOneWidget, reason: 'the page heading names the cards: no second label over them');
+    expect(find.text('Needs you'), findsWidgets);
+    expect(find.text('3 things are waiting. Each stays where it is until you answer.'), findsOneWidget, reason: 'the page says how many wait: no second label over the cards');
     expect(find.widgetWithText(SectionLabel, 'Task changes'), findsOneWidget);
     expect(find.text('Handoffs'), findsNothing);
     await tester.pumpWidget(const SizedBox());

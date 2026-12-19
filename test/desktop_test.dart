@@ -241,7 +241,8 @@ void desktopShellTests() {
       seen.add((title, tester.getTopLeft(t), tester.widget<Text>(t).style?.fontSize ?? Theme.of(tester.element(t)).textTheme.headlineSmall?.fontSize));
       expect(find.descendant(of: find.byType(PageHeader), matching: find.byTooltip('Back')), findsNothing, reason: '$title: no back arrow');
     }
-    expect({for (final s in seen) s.$2}.length, 1, reason: 'one x and y: $seen');
+    // The Needs you page has a line under its title, so the titles share x, not y.
+    expect({for (final s in seen) s.$2.dx}.length, 1, reason: 'one x: $seen');
     expect({for (final s in seen) s.$3}.length, 1, reason: 'one size: $seen');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

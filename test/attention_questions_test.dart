@@ -128,7 +128,7 @@ void main() {
   }
 
   int page(WidgetTester tester) =>
-      int.parse(RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1)!);
+      int.parse(RegExp(r'(\d+) things? (?:is|are) waiting').firstMatch(tester.widget<Text>(find.textContaining('waiting. Each stays')).data!)!.group(1)!);
 
   /// Every ask the count holds is on the page as its question, once, and the counts agree.
   void allShownOnce(WidgetTester tester, HostFeed feed) {

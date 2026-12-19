@@ -402,7 +402,11 @@ class _RecentScreenState extends State<RecentScreen> {
             WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
           }
           return Column(children: [
-            PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
+            PageHeader(
+              title: 'Needs you',
+              // The cards stay where they are until answered (the ask order is kept), so that is the one promise made.
+              subtitle: waiting == 0 ? null : Text('$waiting ${waiting == 1 ? 'thing is' : 'things are'} waiting. Each stays where it is until you answer.'),
+            ),
             Expanded(
               // The page names a computer that doesn't answer; the Teams home already does, so that alone brings no column.
               child: empty && feeds.every((f) => f.error == null)

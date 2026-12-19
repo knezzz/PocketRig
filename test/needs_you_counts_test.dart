@@ -48,7 +48,7 @@ void main() {
     expect(badge, seats + loose + 4);
 
     // The Inbox section lists exactly them.
-    expect(find.text('Needs you $badge'), findsOneWidget);
+    expect(find.textContaining('$badge ${badge == 1 ? 'thing is' : 'things are'} waiting'), findsOneWidget);
 
     // Cards: the sum of every project's count is the badge, and their tallies say the same.
     final projects = feed.projects;

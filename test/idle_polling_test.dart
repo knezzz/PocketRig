@@ -87,7 +87,7 @@ void main() {
                 ]),
                 200);
           }
-          hits.add(r.url.path);
+          if (r.url.path.endsWith('/nodes')) hits.add(r.url.path);
           peak = ++live > peak ? live : peak;
           await Future<void>.delayed(const Duration(milliseconds: 5));
           live--;
@@ -95,7 +95,7 @@ void main() {
         }));
     final got = await api.rigsWithSeats(known: {'r0': [], 'r1': []}, reuse: (r) => r.id == 'r0' || r.id == 'r1');
     expect(got, hasLength(8));
-    expect(hits, hasLength(6));
+    expect(hits, hasLength(6), reason: 'the seats of the six rigs not reused (the representative read rides with each)');
     expect(peak, lessThanOrEqualTo(3));
   });
 

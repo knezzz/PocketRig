@@ -162,7 +162,7 @@ final nodes = <String, List<Map<String, Object?>>>{
 Map<String, Object?> get conveyorTopology => {
       'rig': {'id': 'r-conveyor', 'name': 'conveyor'},
       // The team's one delegation root: its main agent.
-      'representative': 'lead@conveyor',
+      'representative': markConveyorMain ? 'lead@conveyor' : null,
       'nodes': [
         for (final n in nodes['r-conveyor']!) {'id': n['nodeId'], 'logicalId': n['logicalId'], 'podId': n['podId']},
       ],
@@ -800,6 +800,7 @@ Future<HostStore> installFakes() async {
   archivedFake = [];
   archivedNodes = {};
   homelabDown = false;
+  markConveyorMain = false;
   toastProblems.value = const [];
   extraChatLog = [];
   fleet.reset();
@@ -830,7 +831,10 @@ Future<HostStore> installFakes() async {
 Seat seatFromFixture(String rigId, String logicalId) => _seatOf(nodes[rigId]!.firstWhere((n) => n['logicalId'] == logicalId));
 
 /// A fixture seat; conveyor's lead is its team's main agent, as the daemon's representative says.
-Seat _seatOf(Map<String, Object?> n) => Seat.fromJson(n)..isMain = n['rigId'] == 'r-conveyor' && n['logicalId'] == 'lead';
+Seat _seatOf(Map<String, Object?> n) => Seat.fromJson(n)..isMain = markConveyorMain && n['rigId'] == 'r-conveyor' && n['logicalId'] == 'lead';
+
+/// Conveyor's lead is its team's main agent (the daemon's representative) in this test; off by default, so lists keep their name order.
+bool markConveyorMain = false;
 
 Rig rigFromFixture(String rigId) => Rig.fromJson(rigs.firstWhere((r) => r['rigId'] == rigId));
 

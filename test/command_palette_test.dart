@@ -48,17 +48,13 @@ void main() {
           .items)
         if (run != null) label,
     ];
-    expect(labels, containsAll(['Open as chat', 'Open as terminal', 'Make main agent']));
+    expect(labels, containsAll(['Open as chat', 'Open as terminal']));
+    expect(labels, isNot(contains('Make main agent')), reason: 'the main agent is the team\'s representative, not a choice');
     for (final l in labels) {
-      // The list builds only what is on screen: the main agent row is found by typing its name.
-      if (l == 'Make main agent') continue;
       expect(_in(find.text(l)), findsOneWidget, reason: 'the palette lists $l');
     }
     expect(_in(find.text('Agent · lead')), findsWidgets, reason: 'under the agent\'s heading');
     expect(_in(find.textContaining('Rescan')), findsWidgets, reason: 'then each computer\'s list');
-    await tester.enterText(_in(find.byType(TextField)), 'make main');
-    await tester.pumpAndSettle();
-    expect(_in(find.text('Make main agent')), findsOneWidget, reason: 'the palette lists it too');
     await tester.enterText(_in(find.byType(TextField)), 'needs you'); // the list builds only what is on screen
     await tester.pumpAndSettle();
     expect(_in(find.text('Needs you')), findsOneWidget, reason: 'then where to go');

@@ -778,7 +778,10 @@ void main() {
     }, root: true, width: 1280, height: 640);
     // The main agent is the team's representative (conveyor's lead): its star in the Mac sidebar, under its own team.
     _board('10_main_agent_mac', '10 · Main agent, Mac sidebar', () => const AppShell(), root: true, width: 1280, height: 800,
-        before: _asDesktop);
+        before: () {
+      _asDesktop();
+      markConveyorMain = true;
+    });
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

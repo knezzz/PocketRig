@@ -27,7 +27,17 @@ void main() {
     }
     expect(tester.widget<NavigationBar>(bar).selectedIndex, 1, reason: 'the app opens on Needs you');
     expect(find.byType(RecentScreen), findsOneWidget);
-    expect(find.descendant(of: bar, matching: find.byType(Badge)), findsWidgets, reason: 'the count of what waits on you');
+    final pill = find.descendant(of: bar, matching: find.text('3'));
+    expect(pill, findsOneWidget, reason: 'the count of what waits on you');
+    const k = Tokens.light;
+    final box = tester.widget<Container>(find.ancestor(of: pill, matching: find.byType(Container)).first);
+    expect((box.decoration! as BoxDecoration).color, k.waitFill, reason: 'amber, not red');
+    expect(tester.widget<Text>(pill).style!.color, k.wait);
+    expect(find.descendant(of: bar, matching: find.byIcon(Icons.tune)), findsOneWidget, reason: 'Settings is the sliders icon');
+    expect(find.byTooltip(RegExp('^Menu')), findsNothing, reason: 'the bar carries the count; no menu button on a tab');
+    expect(find.byKey(const ValueKey('drawer-lip')), findsNothing);
+    expect(tester.widget<Text>(find.descendant(of: bar, matching: find.text('Needs you'))).style!.color, k.accent, reason: 'selected: accent');
+    expect(tester.widget<Text>(find.descendant(of: bar, matching: find.text('Home'))).style!.color, k.muted, reason: 'unselected: text2');
 
     await tester.tap(find.descendant(of: bar, matching: find.text('Settings')));
     await tester.pumpAndSettle();

@@ -174,10 +174,7 @@ Future<void> _openMenu(WidgetTester tester, String tooltip) async {
 
 /// Taps the menu button in each scenario (light, then dark).
 Future<void> _openDrawer(WidgetTester tester) async {
-  final n = find.byIcon(Icons.menu).evaluate().length;
-  for (final i in [0, n ~/ 2]) {
-    await tester.tap(find.byIcon(Icons.menu).at(i), warnIfMissed: false);
-  }
+  openDrawers(tester);
 }
 
 late HostStore _store;

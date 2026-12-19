@@ -233,7 +233,9 @@ class PageHeader extends StatelessWidget {
     // A page the Mac's sidebar opened (a panel root) has no back arrow, even over a route that stayed for unsaved edits.
     final panelRoot = isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName;
     final canPop = showBack && (back != null || (!large && !panelRoot && pageHasBack(context)));
-    final menu = canPop ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
+    // The phone's Needs you tab shows its count on the bottom bar instead of a badge on the menu button.
+    final onInboxTab = !isDesktop && ModalRoute.of(context)?.settings.name == 'inbox';
+    final menu = canPop || onInboxTab ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
     final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;

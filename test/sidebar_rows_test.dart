@@ -110,8 +110,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await feedWith(tester);
-    await tester.tap(find.byIcon(Icons.menu).first);
-    await tester.pumpAndSettle();
+    await openDrawer(tester);
     final drawer = find.byType(Drawer);
     Finder row(String t) => find.ancestor(of: find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double nameY(String t) => tester.getCenter(find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;

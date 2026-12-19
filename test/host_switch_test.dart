@@ -106,7 +106,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.byIcon(Icons.menu).first);
+    openDrawers(tester);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('beta'), findsOneWidget);
     expect(find.text('alpha'), findsNothing);

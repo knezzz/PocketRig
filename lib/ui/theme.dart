@@ -345,9 +345,9 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       elevation: 0,
       height: 64,
       labelTextStyle: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? s(11, FontWeight.w600) : s(11, FontWeight.w400, color: k.muted)),
+          (st) => st.contains(WidgetState.selected) ? s(11, FontWeight.w600, color: k.accent) : s(11, FontWeight.w400, color: k.muted)),
       iconTheme: WidgetStateProperty.resolveWith(
-          (st) => IconThemeData(size: 22, color: st.contains(WidgetState.selected) ? k.ink : k.muted)),
+          (st) => IconThemeData(size: 22, color: st.contains(WidgetState.selected) ? k.accent : k.muted)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

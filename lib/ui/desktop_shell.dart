@@ -467,7 +467,8 @@ class _AppShellState extends State<AppShell> {
                       open: wide ? _toggleCollapsed : () => _scaffold.currentState?.openDrawer(), child: panel),
             ),
             ]),
-            if (!wide) _DrawerLip(open: () => _scaffold.currentState?.openDrawer()),
+            // The Needs you tab has its bar badge: no handle there.
+            if (!wide && _history.top?.settings.name != 'inbox') _DrawerLip(open: () => _scaffold.currentState?.openDrawer()),
             // The border, grabbed over 7dp (3 each side of the line): drag to resize, kept when the drag ends.
             if (wide && !_collapsed)
               Positioned(
@@ -536,62 +537,41 @@ class _PhoneBar extends StatelessWidget {
           destinations: [
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
             NavigationDestination(
-              icon: Badge(isLabelVisible: needs > 0, label: Text('$needs'), child: const Icon(Icons.inbox_outlined)),
-              selectedIcon: Badge(isLabelVisible: needs > 0, label: Text('$needs'), child: const Icon(Icons.inbox)),
+              icon: _NeedsPill(needs, const Icon(Icons.inbox_outlined)),
+              selectedIcon: _NeedsPill(needs, const Icon(Icons.inbox)),
               label: 'Needs you',
               tooltip: needs > 0 ? 'Needs you, $needs waiting' : 'Needs you',
             ),
-            const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+            const NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           ],
         ),
       );
 }
 
-/// A small mark on the phone's left edge, a drag or a tap on which opens the drawer; the edge swipe elsewhere goes back.
-class _DrawerLip extends StatelessWidget {
-  const _DrawerLip({required this.open});
-  final VoidCallback open;
+/// The needs-you count at an icon's top right: an amber pill (the waiting colours), none at zero.
+class _NeedsPill extends StatelessWidget {
+  const _NeedsPill(this.count, this.icon);
+  final int count;
+  final Widget icon;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    var dragged = 0.0;
-    return Positioned.fill(
-      child: Align(
-        alignment: const Alignment(-1, -0.2),
-        child: SizedBox(
-          key: const ValueKey('drawer-lip'),
-          width: 44,
-          height: 64,
-          child: Semantics(
-        button: true,
-        label: 'Open menu',
-        onTap: open,
-        child: ExcludeSemantics(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: open,
-            onHorizontalDragStart: (_) => dragged = 0,
-            onHorizontalDragUpdate: (d) {
-              dragged += d.delta.dx;
-              if (dragged > 12) {
-                dragged = double.negativeInfinity;
-                open();
-              }
-            },
-            child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                    width: 6,
-                    height: 52,
-                    margin: const EdgeInsets.only(left: 2),
-                    decoration: BoxDecoration(color: k.faint, borderRadius: const BorderRadius.horizontal(right: Radius.circular(3))))),
+    return Stack(clipBehavior: Clip.none, children: [
+      icon,
+      if (count > 0)
+        Positioned(
+          left: 13,
+          top: -6,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: k.waitFill, border: Border.all(color: k.waitLine), borderRadius: BorderRadius.circular(9)),
+            child: Text('$count', style: TextStyle(fontFamily: fontText, fontSize: 11, fontWeight: FontWeight.w600, color: k.wait, height: 1)),
           ),
         ),
-          ),
-        ),
-      ),
-    );
+    ]);
   }
 }
 
@@ -1553,5 +1533,53 @@ class _Row extends StatelessWidget {
       ),
     );
     return Padding(padding: EdgeInsets.symmetric(horizontal: _sideInset), child: row);
+  }
+}
+
+/// A small mark on the phone's left edge, a drag or a tap on which opens the drawer; the edge swipe elsewhere goes back.
+class _DrawerLip extends StatelessWidget {
+  const _DrawerLip({required this.open});
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    var dragged = 0.0;
+    return Positioned.fill(
+      child: Align(
+        alignment: const Alignment(-1, -0.2),
+        child: SizedBox(
+          key: const ValueKey('drawer-lip'),
+          width: 44,
+          height: 64,
+          child: Semantics(
+        button: true,
+        label: 'Open menu',
+        onTap: open,
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            onHorizontalDragStart: (_) => dragged = 0,
+            onHorizontalDragUpdate: (d) {
+              dragged += d.delta.dx;
+              if (dragged > 12) {
+                dragged = double.negativeInfinity;
+                open();
+              }
+            },
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                    width: 6,
+                    height: 52,
+                    margin: const EdgeInsets.only(left: 2),
+                    decoration: BoxDecoration(color: k.faint, borderRadius: const BorderRadius.horizontal(right: Radius.circular(3))))),
+          ),
+        ),
+          ),
+        ),
+      ),
+    );
   }
 }

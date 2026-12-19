@@ -894,8 +894,15 @@ Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = fal
 
 /// Opens the shell's sidebar drawer (the menu button at the root of the panel).
 Future<void> openDrawer(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.menu).first);
+  openDrawers(tester);
   await tester.pumpAndSettle();
+}
+
+/// Opens every shell's drawer in the tree (one per light/dark scenario): the phone's Needs you tab has no menu button, only the edge swipe.
+void openDrawers(WidgetTester tester) {
+  for (final e in find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null).evaluate()) {
+    (e as StatefulElement).state is ScaffoldState ? (e.state as ScaffoldState).openDrawer() : null;
+  }
 }
 
 /// The fake remote host's home, for the folder browser: folders with a git mark, an empty one and one nobody can read.

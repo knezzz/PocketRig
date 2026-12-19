@@ -1,16 +1,13 @@
-import 'project_tile.dart';
 import 'recent_screen.dart' show RecentScreen;
 import 'dashboard_screen.dart' show DashboardScreen;
 import 'home_body.dart';
 import 'team_grid.dart';
-import 'main_agent.dart' show MainMarkOfSeat;
 import 'main_agent_card.dart';
 import 'dart:async';
 
 import '../data/projects.dart' show projectGroup;
 import 'package:flutter/material.dart';
 
-import '../data/agent_jobs.dart' show AgentJob, capShells;
 import '../data/chat_cache.dart' show chatKey;
 import '../data/fleet.dart';
 import '../data/home_order.dart';
@@ -21,27 +18,20 @@ import '../models.dart';
 import 'app_icon.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
-import 'host_color.dart';
-import 'hosts/host_editor.dart' show HostEditor;
 import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'new_sheet.dart' show NewKind, showNew;
 import 'needs_you_banner.dart' show inboxRequests;
 import 'page_column.dart';
-import 'host_actions.dart' show showHostActions;
-import 'project_actions.dart' show openShell, removeFolder, showProjectActions;
+import 'project_actions.dart' show openShell, showProjectActions;
 import 'project_screen.dart' show ProjectScreen;
 import 'project_tally.dart';
-import 'rig/seats_tab.dart' show seatTask;
 import 'chat_screen.dart' show seatScreen;
-import 'shells_screen.dart';
 import 'status_shape.dart';
 import 'action_rows.dart' show showActionRows;
-import 'reveal.dart';
 import 'theme.dart';
-import 'worktree_chip.dart';
 import 'tiles_screen.dart' show rigHome;
-import 'questions_tab.dart' show openAsksOf, seatStatusOf;
+import 'questions_tab.dart' show seatStatusOf;
 
 /// A path as the host's person writes it: `/Users/me/code/app` and `/home/me/code/app` are `~/code/app`.
 /// shortcut: the home is read from the path's first two parts (macOS and Linux), not asked of the host; a root user's
@@ -173,7 +163,6 @@ class _RigsHomeState extends State<RigsHome> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final k = Tokens.of(context);
     // Live hosts first, offline ones after them (each group in the host list's order).
     final picked = [for (final h in store.hosts) if (_host == null || h.id == _host) h];
     fleet.sync(store.hosts);
@@ -189,63 +178,152 @@ class _RigsHomeState extends State<RigsHome> {
             if (fleet.feedFor(h).error != null) continue;
             needs += hostActiveCounts(h).needs; // agents, action items and structured questions: the badge's and the Inbox's number
           }
-          return LayoutBuilder(builder: (context, outer) {
-          final wide = outer.maxWidth >= homeBodyMinWidth;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // The phone's page header: the title, the host picker and the + on its line; nothing is pinned under it. The Mac's is the
-            // page's own (title, summary, More).
-            if (!wide) PageHeader(
-              key: const ValueKey('rigs-bar'),
-              title: 'Home',
-              actions: [
-                if (store.hosts.length > 1)
-                  Tooltip(
-                    message: 'Show teams of',
-                    // The title is never cut: on the narrowest phones the picker is an icon (the sheet names the choice).
-                    child: MediaQuery.sizeOf(context).width < 360
-                        ? IconButton(
-                            // 48 px tap area (the button's own); spoken and long-pressed as 'Computers: <the one shown>'.
-                            tooltip: 'Computers: ${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name}',
-                            icon: const Icon(Icons.dns_outlined),
-                            onPressed: () => _pickHost(context, store.hosts))
-                        : OutlinedButton(
-                            style: compactAction,
-                            child: Text('${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name} ▾'),
-                            onPressed: () => _pickHost(context, store.hosts),
-                          ),
-                  ),
-                IconButton(tooltip: 'New…', onPressed: () => showNew(context), icon: const Icon(Icons.add)),
-              ],
-            ),
-            Expanded(
-              child: LayoutBuilder(builder: (context, box) {
-                final list = RefreshIndicator(
-                  key: const ValueKey('rigs-cards'),
-                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    children: [
-                      if (needs > 0 && !wide) _needsStrip(k, needs),
-                      if (!wide) ..._mainCards(context, hosts),
-                      for (final h in hosts) ..._hostSection(context, h, many: store.hosts.length > 1, compact: !wide && box.maxWidth < 560),
-                      if (_nothingListed(hosts)) _empty(context),
-                    ],
-                  ),
-                );
-                if (!wide) return PageColumn(child: list);
-                return RefreshIndicator(
-                  key: const ValueKey('rigs-cards'),
-                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
-                  child: _homeBody(context, hosts, needs),
-                );
-              }),
-            ),
-          ]);
+          return LayoutBuilder(builder: (context, box) {
+            // The Mac's page (canvas: summary, asks, Working now, Projects) from this width; narrower and on the phone, the phone's.
+            final wide = box.maxWidth >= homeBodyMinWidth;
+            return RefreshIndicator(
+              key: const ValueKey('rigs-cards'),
+              onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
+              child: wide ? _homeBody(context, hosts, needs) : PageColumn(child: _phoneBody(context, hosts, needs)),
+            );
           });
         },
       ),
     ));
+  }
+
+  /// The page's top: 'Home' (24 px), [summary] under it on the Mac, and its buttons.
+  Widget _homeHeader(BuildContext context, {String summary = '', required List<Widget> actions}) {
+    final k = Tokens.of(context);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Home', key: const ValueKey('rigs-bar'), style: TextStyle(fontFamily: fontText, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: k.ink)))),
+          if (summary.isNotEmpty) Text(summary, style: TextStyle(fontSize: kText, color: k.muted)),
+        ]),
+      ),
+      ...actions,
+    ]);
+  }
+
+  /// The phone's Home: the asks (the first, answerable in place), each team's main agent, then a card per project with its teams,
+  /// agents outside a team and shells as 48 px rows.
+  Widget _phoneBody(BuildContext context, List<Host> hosts, int needs) {
+    final k = Tokens.of(context);
+    final store = AppScope.of(context);
+    final cards = <Widget>[];
+    for (final h in hosts) {
+      final feed = fleet.feedFor(h);
+      if (feed.error != null) continue;
+      for (final p in _orderedProjects(h)) {
+        cards.add(_projectCard(context, h, p));
+      }
+    }
+    final offline = [for (final h in hosts) if (fleet.feedFor(h).error != null) h];
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        _homeHeader(context, actions: [
+          if (store.hosts.length > 1)
+            IconButton(
+              tooltip: 'Computers: ${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name}',
+              onPressed: () => _pickHost(context, store.hosts),
+              icon: Icon(Icons.dns_outlined, color: k.muted),
+            ),
+          IconButton(
+            // The accent +: the New sheet (agent, shell or team), as the phone's + always was.
+            tooltip: 'New…',
+            style: IconButton.styleFrom(backgroundColor: k.accent, foregroundColor: k.onAccent, minimumSize: const Size(44, 44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            onPressed: () => showNew(context),
+            icon: const Icon(Icons.add, size: 20),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        // The asks: the first one answerable in place; 'N more need you ›' goes to the Needs you tab. The strip is for a count with no
+        // ask to answer here.
+        RecentScreen(embedded: true, embeddedMax: 1, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
+        if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
+        ..._mainCards(context, hosts),
+        for (final h in offline)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(children: [
+              Expanded(child: Text('${h.name} is offline · ${h.address}:${h.daemonPort}', style: TextStyle(fontSize: kText, color: k.muted))),
+              TextButton(onPressed: fleet.feedFor(h).refresh, child: const Text('Retry')),
+            ]),
+          ),
+        for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+        if (_nothingListed(hosts)) _empty(context),
+      ],
+    );
+  }
+
+  /// A project's card: its teams, then its agents outside a team, then its shells.
+  Widget _projectCard(BuildContext context, Host host, Project p) {
+    final k = Tokens.of(context);
+    final heading = projectHeading(p);
+    final rigs = stableOrder<RigWithSeats>(_runningRigs(p), name: (r) => host.rigLabel(r.rig.name));
+    final loose = stableOrder<LooseAgent>(_looseShown(host, p), name: (a) => a.name);
+    final rows = <HomeRow>[];
+    for (final r in rigs) {
+      final t = SeatTally(host, [r], const []);
+      final status = t.needs > 0 ? Status.needsYou : t.failed > 0 ? Status.failed : t.working > 0 || t.shell > 0 ? Status.working : Status.idle;
+      rows.add(HomeRow(
+        leading: TeamGrid(r, size: 20, feed: fleet.feedFor(host)),
+        name: host.rigLabel(r.rig.name),
+        color: rigIconColor(k, r, null),
+        status: status,
+        onTap: () {
+          useHost(context, host);
+          detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => rigHome(r, p.name)));
+        },
+      ));
+    }
+    for (final a in loose) {
+      final status = Status.of(looseState(host, a));
+      rows.add(HomeRow(
+        leading: RuntimeGlyph(a.runtime, size: 20, color: statusInk(status, k)),
+        name: a.name,
+        color: statusInk(status, k),
+        status: status,
+        onTap: () {
+          useHost(context, host);
+          openLooseAgent(detailNavigator(context), a, p.rigs);
+        },
+      ));
+    }
+    for (final sh in p.shells) {
+      final status = sh.running ? Status.working : Status.idle;
+      rows.add(HomeRow(
+        leading: AppIcon(shellGlyph(sh.command), size: 20, color: sh.running ? k.shell : k.muted),
+        name: host.shellLabel(sh.name),
+        color: sh.running ? k.shell : k.muted,
+        status: status,
+        statusColor: sh.running ? k.shell : null,
+        onTap: () {
+          useHost(context, host);
+          openShell(context, sh);
+        },
+      ));
+    }
+    return PhoneProjectCard(
+      name: heading.title,
+      gone: p.nothingHere,
+      rows: [for (var i = 0; i < rows.length; i++) i == rows.length - 1 ? rows[i].asLast() : rows[i]],
+      onTap: () {
+        useHost(context, host);
+        detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: p.path)));
+      },
+      onMore: () {
+        useHost(context, host);
+        showProjectActions(context, p.path);
+      },
+    );
   }
 
   /// The Mac Home: what needs you, the agents working now, and the projects as cards.
@@ -306,13 +384,7 @@ class _RigsHomeState extends State<RigsHome> {
         // The page's header: the title, what is going on, and More (New team, New…, which computers).
         Padding(
           padding: const EdgeInsets.only(bottom: 22),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Home', style: TextStyle(fontFamily: fontText, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: k.ink)),
-                if (summary.isNotEmpty) Text(summary, style: TextStyle(fontSize: kText, color: k.muted)),
-              ]),
-            ),
+          child: _homeHeader(context, summary: summary, actions: [
             IconButton(
               tooltip: 'More',
               style: IconButton.styleFrom(minimumSize: const Size(44, 44), side: BorderSide(color: k.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -464,251 +536,6 @@ class _RigsHomeState extends State<RigsHome> {
     return ordered;
   }
 
-  List<Widget> _hostSection(BuildContext context, Host host, {required bool many, bool compact = false}) {
-    final k = Tokens.of(context);
-    final feed = fleet.feedFor(host);
-    final hc = hostTextColor(host, k);
-    final headed = many || (accountsNow.value[host.id]?.isNotEmpty ?? false);
-    // A host folds only where it has a header to unfold it from.
-    final folded = headed && fleet.hostFolded(host.id);
-    final ordered = _orderedProjects(host);
-    return [
-      if (headed) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 4),
-          // The host's settings (its editor), in the content panel.
-          child: InkWell(
-            onTap: () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host))),
-            // The host's list (Rescan, Restore all stopped rigs): the ⋯, or a long press.
-            onLongPress: () => showHostActions(context, host),
-            child: Row(children: [
-              Container(width: 10, height: 10, color: hostColor(host, Tokens.of(context))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: Text(host.name,
-                      style: metaText(context, color: hc).copyWith(fontWeight: FontWeight.w700))),
-              // Folded: the active agents on the host (needs you in the accent); the usage stays. One fold state per host, the
-              // sidebar's too (fleet.hostFolded).
-              if (folded && feed.error == null) Padding(padding: const EdgeInsets.only(right: 8), child: HostActiveCount(host)),
-              IconButton(
-                tooltip: 'Actions for ${host.name}',
-                splashRadius: 16,
-                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                onPressed: () => showHostActions(context, host),
-                icon: Icon(Icons.more_horiz, size: 18, color: k.muted),
-              ),
-              IconButton(
-                tooltip: folded ? 'Unfold ${host.name}' : 'Fold ${host.name}',
-                splashRadius: 16, // the hover circle stays on the chevron, off the count
-                // the chevron's button ends on the cards' right edge
-                style: IconButton.styleFrom(minimumSize: const Size(32, 44), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                onPressed: () => fleet.toggleHost(host.id),
-                icon: FoldChevron(!folded),
-              ),
-            ]),
-          ),
-        ),
-        // A wide window: the bars stay short rather than crossing the page.
-        Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: AccountLines(host))),
-      ],
-      // Always in the list, so the cards' Reveal below keeps its place (and its State) when the host folds or unfolds; the
-      // row folds in and out with them.
-      Reveal(
-        open: feed.stale && feed.error == null && !folded,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text('Showing the last list · reading again', style: TextStyle(fontSize: kSmall, color: k.muted)),
-        ),
-      ),
-      Reveal(
-        open: feed.error != null && !folded,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(children: [
-            Expanded(
-                child: Text('${host.name} is offline · ${host.address}:${host.daemonPort}',
-                    style: TextStyle(fontSize: kText, color: k.muted))),
-            TextButton(onPressed: feed.refresh, child: const Text('Retry')),
-          ]),
-        ),
-      ),
-      Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final p in ordered) ..._project(context, host, p),
-      ])),
-    ];
-  }
-
-  List<Widget> _project(BuildContext context, Host host, Project p) {
-    final k = Tokens.of(context);
-    final t = SeatTally(host, p.rigs, p.loose, project: p);
-    final heading = projectHeading(p);
-    final rigs = stableOrder<RigWithSeats>(_runningRigs(p), name: (r) => host.rigLabel(r.rig.name));
-    final loose = stableOrder<LooseAgent>(_looseShown(host, p), name: (a) => a.name);
-    void more() {
-      useHost(context, host);
-      showProjectActions(context, p.path);
-    }
-
-    return [
-      Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 6),
-        child: InkWell(
-          onTap: () {
-            useHost(context, host);
-            detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: p.path)));
-          },
-          onLongPress: more,
-          child: HoverBuilder(builder: (context, hovered) => Row(children: [
-            // Orange when an agent needs you, green when some work, grey when it is empty or idle; a folder kept with nothing in it
-            // is greyed all through (goneColor) until the x takes it out.
-            ProjectTile(p.name, size: 22, gone: p.nothingHere),
-            const SizedBox(width: 8),
-            // One Expanded holds the title and its sub-line, so the x, the count and the ⋯ hug the right edge (a Flexible title
-            // beside an Expanded sub-line shared the free space and left half of it empty).
-            Expanded(
-                child: Row(children: [
-              Flexible(
-                  child: Text(heading.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: p.nothingHere ? goneColor(k) : null))),
-              const SizedBox(width: 8),
-              Flexible(
-                  child: Text(p.nothingHere ? 'nothing running · ${heading.sub}' : heading.sub,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: p.nothingHere ? goneColor(k) : k.muted))),
-            ])),
-            if (t.needs > 0) Text('${t.needs}', style: metaText(context, color: k.wait, weight: FontWeight.w700)),
-            // The x: on a hover with a mouse, always for a finger (after a confirm).
-            if (p.nothingHere)
-              Opacity(
-                  opacity: hovered || !navMouse() ? 1 : 0,
-                  child: IgnorePointer(
-                      ignoring: navMouse() && !hovered,
-                      child: RemoveX(tooltip: 'Remove ${p.name} from the list', onPressed: () => removeFolder(context, host, p.path)))),
-            IconButton(
-                tooltip: 'Actions for ${p.name}',
-                visualDensity: VisualDensity.compact,
-                onPressed: more,
-                icon: Icon(Icons.more_horiz, size: 18, color: k.muted)),
-          ])),
-        ),
-      ),
-      for (final r in rigs) _rigCard(context, host, p, r),
-      if (loose.isNotEmpty || p.shells.isNotEmpty) _outsideRig(context, host, p, loose, const []),
-    ];
-  }
-
-  Widget _rigCard(BuildContext context, Host host, Project p, RigWithSeats r) {
-    final k = Tokens.of(context);
-    // The card's tally, tint and icon come from its agents only: an ask in the queue is in the Inbox, and a header that says
-    // 'needs you' over rows none of which does would contradict them.
-    final counts = <Status, int>{};
-    for (final s in r.seats) {
-      if (s.isAgent && s.state != SeatState.stopped) counts[Status.of(s.state)] = (counts[Status.of(s.state)] ?? 0) + 1;
-    }
-    final needsYou = (counts[Status.needsYou] ?? 0) > 0;
-    final key = Fleet.rigKey(host, r);
-    // The agents of the card: the main agent, then by name; the stopped ones fold into '+N idle'.
-    List<Seat> ordered(Iterable<Seat> seats) =>
-        stableOrder<Seat>(seats, name: (s) => s.logicalId, main: (s) => s.isMain);
-    // An agent with an ask open to you is never folded away with the stopped ones.
-    final feed = fleet.feedFor(host);
-    bool visible(Seat s) => seatVisible(s) || openAsksOf(feed, s).isNotEmpty;
-    final seats = ordered([for (final s in r.seats) if (visible(s)) s]);
-    final folded = ordered([for (final s in r.seats) if (s.isAgent && !visible(s)) s]);
-    final open = homeIdleOpen.contains(key);
-    final allIdle = rigTier(r) == 3;
-    final label = host.rigLabel(r.rig.name);
-    Widget rows(List<Seat> list, {bool dim = false}) => ListenableBuilder(
-          listenable: minuteTick,
-          builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final s in list)
-              AgentRow(
-                name: s.logicalId,
-                mainMark: MainMarkOfSeat(s, pill: true),
-                status: s.held ? Status.idle : seatStatusOf(s, feed),
-                runtime: s.runtime,
-                needsYou: !s.held && seatStatusOf(s, feed) == Status.needsYou,
-                taskColor: s.launchFailed ? k.removed : null,
-                // Only when it runs in another worktree than its rig.
-                extra: dotJoin([seatPlaceChip(s, r.primaryCwd), seatAgentLine(s)]),
-                task: s.launchFailed ? seatTask(s) : _said(host, s) ?? seatTask(s),
-                age: s.lastActivityAt == null || s.launchFailed ? null : ago(s.lastActivityAt),
-                context: s.launchFailed ? null : s.contextUsedPercent,
-                dim: dim || s.held,
-                openLabel: seatRowLabel(s),
-                onTap: () {
-                  useHost(context, host);
-                  detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(r.rig.name, s)));
-                },
-              ),
-          ]),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      // A Container, not a DecoratedBox: it insets its child by the border, so the rows' own fills don't paint over it.
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: k.surface,
-          border: Border.all(color: needsYou ? k.waitLine : k.border),
-          borderRadius: BorderRadius.circular(kRadius),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Only the header takes the needs-you tint: each row below keeps the plain ground, so its own state reads.
-          Material(
-            color: needsYou ? k.waitFill : Colors.transparent,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius)),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(kRadius),
-              onTap: () {
-                useHost(context, host);
-                detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => rigHome(r, p.name)));
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Row(children: [
-                  // The team's grid icon and name take its state's colour (rigIconColor; with no host, its agents only, as the card's tally).
-                  TeamGrid(r, size: 22, feed: fleet.feedFor(host)),
-                  const SizedBox(width: 10),
-                  // The name is what is scanned: it never gives way to the chip. On a narrow card the chip drops under it (same
-                  // left edge); the name ellipsizes only when wider than the whole row.
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, box) => Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: box.maxWidth),
-                            child: Text(label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: rigIconColor(k, r, null))),
-                          ),
-                          // Always on a rig card: the worktree it runs in.
-                          if (r.primaryCwd != null) WorktreeChip(worktreeName(r.primaryCwd) ?? 'main'),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (allIdle) Text('all idle', style: metaText(context, color: k.muted)) else StatusTally(counts),
-                ]),
-              ),
-            ),
-          ),
-          rows(seats),
-          if (folded.isNotEmpty) ...[
-            if (open) rows(folded, dim: true),
-            _foldLine(context, key, folded.length, 'stopped', label),
-          ],
-        ]),
-      ),
-    );
-  }
-
   /// What an agent last did or said, one line: its newest tool call ("EDIT lib/ui/kit.dart"), else its last reply's first
   /// line, from the chat logs the Inbox already reads. Null without a cached log (the row then says its state).
   String? _said(Host host, Seat s) {
@@ -724,107 +551,5 @@ class _RigsHomeState extends State<RigsHome> {
     if (m.fromUser) return null;
     final line = m.text.split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
     return line.isEmpty ? null : line;
-  }
-
-  void _openShells(BuildContext context, Host host, LooseAgent a, String project, AgentJob? tapped) {
-    useHost(context, host);
-    detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project, tapped: tapped)));
-  }
-
-  /// The agents running in the project outside a rig, with their subagents and shells nested, then the project's shells.
-  Widget _outsideRig(BuildContext context, Host host, Project p, List<LooseAgent> loose, List<LooseAgent> folded) {
-    final k = Tokens.of(context);
-    final foldKey = 'a:${host.id}|${p.path}';
-    final open = homeIdleOpen.contains(foldKey);
-    Widget row(Status status, StatusKind kind, String title, String meta, {double indent = 0, String? age, VoidCallback? onTap, String? branch, String? runtime, bool noIcon = false}) =>
-        AgentRow(name: title, status: status, kind: kind, runtime: runtime, extra: branch, task: meta.toLowerCase() == status.label.toLowerCase() ? null : meta, age: age, indent: indent, noIcon: noIcon, onTap: onTap);
-    // The idle agents (older than 10 minutes), dimmed, when the fold is open.
-    List<Widget> idleRows() => [
-          for (final a in folded)
-            Opacity(
-              opacity: 0.6,
-              child: row(Status.of(looseState(host, a)), StatusKind.agent, a.name, looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
-                  age: a.lastActivityAt == null ? null : ago(a.lastActivityAt), runtime: a.runtime, branch: worktreeName(a.cwd), onTap: () {
-                useHost(context, host);
-                openLooseAgent(detailNavigator(context), a, p.rigs);
-              }),
-            ),
-        ];
-    // At most three shells under an agent, then '+N more'; each opens the agent's shells (live output and a Stop).
-    List<Widget> shellRows(LooseAgent a) {
-      final (:shown, :more) = capShells(jobsOfLoose(host, a));
-      return [
-        for (final j in shown)
-          row(Status.shell, StatusKind.shell, j.short, j.isMonitor ? 'monitor' : 'shell', indent: 32, age: ago(homeNow().subtract(j.elapsed)),
-              onTap: () => _openShells(context, host, a, p.name, j)),
-        if (more > 0) row(Status.shell, StatusKind.shell, '+$more more', '', indent: 32, noIcon: true, onTap: () => _openShells(context, host, a, p.name, null)),
-      ];
-    }
-
-    final rows = <Widget>[
-      for (final a in loose) ...[
-        row(Status.of(looseState(host, a)), StatusKind.agent, a.name,
-            looseStatus(a, null, jobsOfLoose(host, a), subagentsWaitingOf(host, a), looseGone(host, a)),
-            age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
-            // Outside a rig the project's main checkout is the default: only another worktree is named.
-            runtime: a.runtime, branch: worktreeName(a.cwd), onTap: () {
-          useHost(context, host);
-          openLooseAgent(detailNavigator(context), a, p.rigs);
-        }),
-        for (final sub in fleet.feedFor(host).subagentsOf(a.toSeat()))
-          row(Status.working, StatusKind.subagent, sub.title, 'subagent',
-              indent: 32, age: (sub.lastWrite ?? sub.started) == null ? null : ago(sub.lastWrite ?? sub.started)),
-        ...shellRows(a),
-      ],
-      for (final sh in p.shells)
-          row(Status.idle, StatusKind.shell, host.shellLabel(sh.name), 'shell in this project', onTap: () {
-            useHost(context, host);
-            openShell(context, sh);
-          }),
-      if (open) ...idleRows(),
-    ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-        child: Column(children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: k.border),
-            rows[i],
-          ],
-          if (folded.isNotEmpty) _foldLine(context, foldKey, folded.length, folded.length == 1 ? 'idle agent' : 'idle agents', p.name, divider: rows.isNotEmpty),
-        ]),
-      ),
-    );
-  }
-
-  /// The '+N idle  show ▾' line at the foot of a card: the same for a rig's agents and a project's loose agents. The whole
-  /// line taps; open it reads 'fewer ▴', and the state is remembered for the session under [key].
-  Widget _foldLine(BuildContext context, String key, int count, String noun, String of, {bool divider = true}) {
-    final k = Tokens.of(context);
-    final open = homeIdleOpen.contains(key);
-    void toggle() => setState(() => open ? homeIdleOpen.remove(key) : homeIdleOpen.add(key));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (divider) Divider(height: 1, color: k.border),
-      Semantics(
-        button: true,
-        expanded: open,
-        label: open ? 'Show fewer $noun of $of' : 'Show $count $noun of $of',
-        excludeSemantics: true,
-        onTap: toggle,
-        child: InkWell(
-          onTap: toggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(children: [
-              Text(open ? '$count $noun' : '+$count $noun', style: metaText(context, color: k.muted)),
-              const Spacer(),
-              Text(open ? 'fewer ▴' : 'show ▾', style: metaText(context, color: k.muted)),
-            ]),
-          ),
-        ),
-      ),
-    ]);
   }
 }

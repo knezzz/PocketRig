@@ -148,3 +148,93 @@ class ProjectCards extends StatelessWidget {
     ]);
   }
 }
+
+/// A row of the phone Home's project card: 48 high, its mark (team grid, agent logo, shell icon), the name in its status colour and
+/// one status icon at the right.
+class HomeRow extends StatelessWidget {
+  const HomeRow({super.key, required this.leading, required this.name, required this.color, required this.status, required this.onTap, this.statusColor, this.last = false});
+  final Widget leading;
+  final String name;
+  final Color color;
+  final Status status;
+
+  /// Overrides the status icon's colour (a running shell is blue).
+  final Color? statusColor;
+  final bool last;
+  final VoidCallback onTap;
+
+  HomeRow asLast() => HomeRow(leading: leading, name: name, color: color, status: status, statusColor: statusColor, last: true, onTap: onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Semantics(
+      button: true,
+      label: '$name, ${status.label}',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.only(left: 20, right: 16),
+            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: k.border))),
+            child: Row(children: [
+              SizedBox(width: 20, child: Center(child: leading)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: color))),
+              const SizedBox(width: 10),
+              StatusShape(status, size: 18, color: statusColor),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The phone Home's project: a card with the project's tile and name, then its [rows] (teams, agents outside a team, shells).
+class PhoneProjectCard extends StatelessWidget {
+  const PhoneProjectCard({super.key, required this.name, required this.gone, required this.rows, required this.onTap, required this.onMore});
+  final String name;
+  final bool gone;
+  final List<Widget> rows;
+  final VoidCallback onTap, onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          label: name,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.only(left: 16, right: 4),
+                decoration: BoxDecoration(border: rows.isEmpty ? null : Border(bottom: BorderSide(color: k.border))),
+                child: Row(children: [
+                  ProjectTile(name, size: 28, gone: gone),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+                  IconButton(tooltip: 'Actions for $name', onPressed: onMore, icon: Icon(Icons.more_horiz, size: 20, color: k.muted)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        ...rows,
+      ]),
+    );
+  }
+}

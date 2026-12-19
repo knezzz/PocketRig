@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/agent_jobs.dart';
-import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/status_shape.dart' show StatusIcon;
-import 'package:pocket_rig/ui/rigs_home.dart';
-import 'package:pocket_rig/ui/shells_screen.dart' show ShellsScreen;
 import 'package:pocket_rig/ui/rig/seats_tab.dart';
 
 import 'golden/fixtures.dart';
@@ -56,36 +51,4 @@ void main() {
     });
   }
 
-  testWidgets('the Rigs home: an agent outside a rig with five shells lists three and \'+2 more\'; a tap opens its shells list', (tester) async {
-    final store = await installFakes();
-    showLoose = true;
-    AppShell.debugStartOnTeams = true;
-    tester.view.physicalSize = const Size(390, 3200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final feed = fleet.feedFor(homelab);
-    feed.jobs = {'codex-fix': shells(5)};
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    feed.notifyListeners();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('job 3', findRichText: true), findsOneWidget);
-    expect(find.textContaining('job 4', findRichText: true), findsNothing);
-    expect(find.ancestor(of: find.text('+2 more'), matching: find.byType(AgentRow)), findsOneWidget);
-    expect(find.descendant(of: find.ancestor(of: find.text('+2 more'), matching: find.byType(AgentRow)), matching: find.byType(StatusIcon)), findsNothing, reason: 'not a shell: no terminal icon');
-    expect(find.descendant(of: find.ancestor(of: find.text('job 3', findRichText: true), matching: find.byType(AgentRow)), matching: find.byType(StatusIcon)), findsOneWidget);
-    await tester.tap(find.text('+2 more'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShellsScreen), findsOneWidget, reason: '+N more opens the full list');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('job 2', findRichText: true));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShellsScreen), findsOneWidget, reason: 'a shell opens it too');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
 }

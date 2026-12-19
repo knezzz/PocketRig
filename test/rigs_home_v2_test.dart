@@ -5,14 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
-import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart';
-import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, labelFor;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
 
@@ -37,40 +34,6 @@ void main() {
     expect(seatVisible(seat('working', at: now.subtract(const Duration(hours: 3)))), isTrue);
     expect(seatVisible(Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', intentionallyStopped: true, lastActivityAt: now)),
         isFalse, reason: 'a stopped agent of a running rig folds');
-  });
-
-  testWidgets('a rig card folds its stopped and idle agents into "+N stopped  show ▾", which opens in place, dimmed, and is remembered',
-      (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final home = find.byKey(const ValueKey('rigs-cards'));
-    Finder inHome(Finder f) => find.descendant(of: home, matching: f);
-    // adversarial-review: attacker works, defender is stopped: folded.
-    expect(inHome(find.textContaining('attacker', findRichText: true)), findsOneWidget);
-    expect(inHome(find.textContaining('defender', findRichText: true)), findsNothing);
-    Finder card(String rig) => find.ancestor(of: inHome(find.text(rig)), matching: find.byType(Column)).first;
-    expect(find.descendant(of: card('adversarial-review'), matching: find.text('+1 stopped')), findsOneWidget);
-    await tester.tap(find.descendant(of: card('adversarial-review'), matching: find.text('show ▾')));
-    await tester.pump();
-    expect(inHome(find.textContaining('defender', findRichText: true)), findsOneWidget, reason: 'opened in place');
-    expect(homeIdleOpen, hasLength(1), reason: 'remembered for the session');
-    expect(find.descendant(of: card('adversarial-review'), matching: find.text('fewer ▴')), findsOneWidget);
-    // Remembered: a rebuilt home keeps it open.
-    await tester.pumpWidget(const SizedBox());
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('defender', findRichText: true)), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(RigsHome), matching: find.text('fewer ▴')).first);
-    await tester.pump();
-    expect(find.descendant(of: find.byType(RigsHome), matching: find.textContaining('defender', findRichText: true)), findsNothing, reason: 'closed again');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('with nothing running the home says so, with New rig and New agent, and points to Projects', (tester) async {
@@ -126,40 +89,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the Rigs home banner counts the structured questions too, as the badge and the Inbox do', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    }
-    int shown() => int.parse(RegExp(r'^(\d+) need you').firstMatch(tester.widget<Text>(find.textContaining('need you')).data!)!.group(1)!);
-    final before = shown();
-    fleet.feedFor(homelab).setCoreAsks(2);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(shown(), before + 2, reason: 'one asking agent plus structured questions: the number Needs you shows');
-    fleet.feedFor(homelab).setCoreAsks(0);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('the Rigs home has a slim title bar with a + and nothing pinned under it: no tabs', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 3; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final home = find.byType(RigsHome);
-    expect(find.descendant(of: home, matching: find.byType(Segmented<Object?>)), findsNothing);
-    expect(find.descendant(of: home, matching: find.byTooltip('New…')), findsOneWidget, reason: 'the + is in the bar');
-    expect(tester.getSize(find.descendant(of: home, matching: find.byKey(const ValueKey('rigs-bar')))).height, lessThan(80),
-        reason: 'one page-header bar, not a 144dp pinned block');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   test('an agent waiting on a shell is tier 2 and is never folded into +N idle, however old its last activity; it reads Working', () {
     final waiting = Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', activity: 'idle-at-prompt', lastActivityAt: now.subtract(const Duration(hours: 5)))
       ..waitingSubagents = 1;
@@ -187,42 +116,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the whole "+N stopped" line opens the fold, not only its words', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5 && find.textContaining('attacker', findRichText: true).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final card = find.byKey(const ValueKey('rigs-cards'));
-    final line = find.ancestor(of: find.descendant(of: card, matching: find.text('+1 stopped')).first, matching: find.byType(InkWell)).first;
-    final r = tester.getRect(line);
-    await tester.tapAt(Offset(r.center.dx, r.center.dy));
-    await tester.pump();
-    expect(find.descendant(of: card, matching: find.text('fewer ▴')), findsOneWidget, reason: 'a tap in the middle of the line, on neither word');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('an agent waiting on a shell says what it waits on, in the muted second line', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    final feed = fleet.feedFor(homelab);
-    for (var i = 0; i < 5 && feed.rigs.isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final tests = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'tests');
-    tests.jobs = AgentJob.parse('J\t1\tS\t05:00\t0\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \'sleep 99\' < /dev/null && pwd -P >| /tmp/x\n');
-    expect(tests.state, SeatState.shell);
-    fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
-    await tester.pump(const Duration(seconds: 1));
-    final card = find.byKey(const ValueKey('rigs-cards'));
-    expect(find.descendant(of: card, matching: find.text('waiting on sleep 99')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   testWidgets('agents outside a rig all keep a row, idle and old ones too, in name order: no clock folds one away', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
@@ -242,65 +135,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a card\'s tally and tint come from its agents: a rig that only a queue item asks about is not "needs you" there; '
-      'and the sidebar lists a rig\'s agents in the card\'s order; ages sit in one column', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5 && find.text('implementation-pair').evaluate().length < 2; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final card = find.byKey(const ValueKey('rigs-cards'));
-    await tester.scrollUntilVisible(find.descendant(of: card, matching: find.text('implementation-pair')), 200,
-        scrollable: find.descendant(of: card, matching: find.byType(Scrollable)).first);
-    // implementation-pair: no seat needs you (an action item from impl does): no needs-you in its card's tally.
-    final pair = find.ancestor(of: find.descendant(of: card, matching: find.text('implementation-pair')), matching: find.byType(Column)).first;
-    final tally = tester.widget<StatusTally>(find.descendant(of: pair, matching: find.byType(StatusTally)));
-    expect(tally.counts[Status.needsYou] ?? 0, 0, reason: 'the header does not contradict its rows');
-
-    // The same order in the sidebar and in the card (tier, then the oldest ask): conveyor's agents.
-    await tester.drag(find.descendant(of: card, matching: find.byType(ListView)).first, const Offset(0, 3000));
-    await tester.pump();
-    List<String> order(Finder within) {
-      final names = ['lead', 'impl', 'review'];
-      final ys = {for (final n in names) n: tester.getTopLeft(find.descendant(of: within, matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? w.textSpan?.toPlainText() ?? '').trim().split(RegExp(r'\s+')).first == n)).first).dy};
-      return ([...names]..sort((a, b) => ys[a]!.compareTo(ys[b]!)));
-    }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    expect(order(sidebar), order(card), reason: 'one order for both');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('the computer header has its accounts under it, on a phone and wide', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.byType(HostUsageLine), findsOneWidget, reason: 'homelab\'s account; the offline macbook has none');
-    expect(find.byType(HostUsageBars), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.descendant(of: find.byKey(const ValueKey('rigs-cards')), matching: find.byType(HostUsageLine)), findsWidgets);
-    expect(find.byType(HostUsageBars), findsNothing, reason: 'wide: the compact line, not the two-bar block');
-    final chevron = tester.getRect(find.byTooltip('Fold homelab'));
-    final row = tester.getRect(find.descendant(of: find.byKey(const ValueKey('rigs-cards')), matching: find.byType(AgentRow)).first);
-    expect(chevron.right, closeTo(row.right, 1), reason: 'the host header\'s last button ends where the cards do');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('a host that is offline sorts after the live ones', (tester) async {
+  testWidgets('an offline computer is a quiet row with Retry', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     // homelab (first in the list) cannot be reached; macbook answers (an empty daemon).
@@ -315,11 +150,6 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final card = find.byKey(const ValueKey('rigs-cards'));
-    final mac = find.descendant(of: card, matching: find.text('macbook'));
-    final lab = find.descendant(of: card, matching: find.text('homelab'));
-    expect(mac, findsOneWidget);
-    expect(lab, findsOneWidget);
-    expect(tester.getTopLeft(mac).dy, lessThan(tester.getTopLeft(lab).dy), reason: 'the live computer first, the offline one after');
     expect(find.descendant(of: card, matching: find.textContaining('is offline')), findsOneWidget);
     // The sidebar does the same.
     final side = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));

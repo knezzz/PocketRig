@@ -11,7 +11,6 @@ import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ui/account_lines.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/hosts_screen.dart';
-import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine, debugUsageClock;
 
 import 'golden/fixtures.dart';
@@ -43,17 +42,6 @@ Future<HostStore> _bothAnswer() async {
 }
 
 void main() {
-  testWidgets('the phone home lists each computer\'s account under its heading, with the two bars', (tester) async {
-    _size(tester, const Size(390, 1600));
-    final store = await _bothAnswer();
-    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
-    await _settle(tester);
-    expect(find.byType(AccountEntry), findsNWidgets(2), reason: 'one under each computer');
-    expect(find.descendant(of: find.byType(AccountEntry).first, matching: find.byType(HostUsageLine)), findsOneWidget);
-    expect(find.text('@example.com'), findsNWidgets(2), reason: 'the domain is its own text, so it is never cut');
-    await _end(tester);
-  });
-
   testWidgets('the Mac sidebar: under each computer with several, above Settings with one', (tester) async {
     _size(tester, const Size(1280, 1400));
     isDesktop = true;

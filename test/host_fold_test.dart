@@ -61,33 +61,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the Rigs home folds a host on the same chevron, and the fold is one state shared with the sidebar', (tester) async {
-    final store = await installFakes();
-    AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store, width: 1100);
-    for (var i = 0; i < 5 && find.text('conveyor').evaluate().length < 2; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final sidebar = find.byKey(const ValueKey('sidebar'));
-    final cards = find.byKey(const ValueKey('rigs-cards'));
-    expect(find.descendant(of: cards, matching: find.text('conveyor')), findsOneWidget);
-    // Fold HOMELAB on the home: its cards go, the header (and its usage) stays with the count; the sidebar follows.
-    await tester.tap(find.descendant(of: cards, matching: find.byTooltip('Fold homelab')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.descendant(of: cards, matching: find.text('conveyor')), findsNothing);
-    expect(find.descendant(of: cards, matching: find.text('homelab')), findsOneWidget, reason: 'the header stays');
-    expect(find.descendant(of: sidebar, matching: find.text('conveyor')), findsNothing, reason: 'one fold state: the sidebar folded too');
-    expect(find.descendant(of: cards, matching: find.byTooltip('Unfold homelab')), findsOneWidget);
-    // And back from the sidebar.
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('homelab')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.descendant(of: cards, matching: find.text('conveyor')), findsOneWidget, reason: 'unfolded in the home too');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   testWidgets('with a single host a tap on its header opens Hosts and settings instead of folding it', (tester) async {
     final store = await installFakes();
     // This Mac is always listed on the desktop, so with the others gone it is the one host.

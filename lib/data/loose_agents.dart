@@ -120,7 +120,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
           final sessions = out.substring(j + jobsMark.length);
           mirrors = parseRunMirrors(sessions);
           onJobs!(AgentJob.parseAll(sessions));
-          onShells?.call(projectShells(AgentJob.parseSessions(sessions)));
+          onShells?.call(projectShells(AgentJob.parseSessions(sessions), AgentJob.parseCommands(sessions)));
           out = out.substring(0, j);
         }
         final at = out.indexOf(mark);

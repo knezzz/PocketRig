@@ -1,3 +1,4 @@
+import 'project_tile.dart';
 import 'package:flutter/material.dart';
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'package:flutter/services.dart';
@@ -33,7 +34,8 @@ import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, rigIconColor, looseState;
+import 'team_grid.dart';
+import 'project_tally.dart' show SeatTally, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -1014,7 +1016,7 @@ class _ProjectGroup extends StatelessWidget {
       _Row(
         level: _Level.project,
         // As on the Rigs home: orange when an agent needs you, green when some work, grey otherwise.
-        leading: AppIcon(AppIconKind.folder, size: 16, color: empty ? goneColor(k) : folderColor(k, needs: t.needs, working: t.working)),
+        leading: ProjectTile(p.name, size: 18, gone: empty),
         label: p.name,
         words: empty ? 'nothing running' : t.words(),
         // A folder with nothing in it stays, greyed, until the x (after a confirm) takes it out of the list.
@@ -1077,12 +1079,13 @@ class _ProjectGroup extends StatelessWidget {
       for (final r in showRigs) rig(r),
       // Agents outside a rig, level with the rigs.
       for (final a in showLoose) ..._looseRows(context, host, a, p.rigs, panel, depth, p.name),
-      // Project shells (tmux rp-*): the same row, a shell icon.
+      // Project shells (tmux rp-*): the same row, its process's icon, blue while something runs and grey at the prompt.
       for (final sh in showShells)
         _Row(
           level: _Level.agent,
           depth: depth,
-          agentStatus: Status.idle,
+          agentStatus: sh.running ? Status.working : Status.idle,
+          shellGlyph: shellGlyph(sh.command),
           kind: StatusKind.shell,
           label: host.shellLabel(sh.name),
           wtLine: worktreeName(sh.cwd),
@@ -1110,10 +1113,10 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint, String word) => switch (kind) {
+StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint, String word, AppIconKind glyph) => switch (kind) {
       StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint, word: word),
       StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
-      StatusKind.shell => StatusIcon.shell(status, ground: ground),
+      StatusKind.shell => StatusIcon.shell(status, ground: ground, glyph: glyph),
     };
 
 /// What an agent runs, as one muted word at its row's right: '2 shells', '1 subagent' (both: '2 shells · 1 subagent'). The row never
@@ -1234,7 +1237,8 @@ class _RigGroup extends StatelessWidget {
         depth: depth,
         // The rig's top state over all its seats, folded ones too.
         // A seat that failed to launch makes the rig's mark red, folded or not.
-        leading: AppIcon(AppIconKind.rig, size: 16, color: rigIconColor(k, r, host)),
+        leading: TeamGrid(r, size: 16),
+        labelColor: rigIconColor(k, r, host),
         label: name,
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
@@ -1328,6 +1332,7 @@ class _Row extends StatelessWidget {
     this.wtLine,
     required this.label,
     this.labelColor,
+    this.shellGlyph = AppIconKind.shell,
     this.words = '',
     this.ctx,
     this.ago,
@@ -1375,8 +1380,11 @@ class _Row extends StatelessWidget {
   /// The worktree chip after the label: only a worktree that is not main.
   final String? worktree;
 
-  /// After the name: the main agent's star.
+  /// After the name: the main agent's mark ('main').
   final Widget? star;
+
+  /// A shell's icon, by what its pane runs ([shellGlyph]).
+  final AppIconKind shellGlyph;
 
   /// The second line: the worktree this row runs in (its glyph and name, muted), from the name's column. Null in the main checkout.
   final String? wtLine;
@@ -1430,6 +1438,13 @@ class _Row extends StatelessWidget {
   final bool moreButton;
 
   bool get _needs => agentStatus == Status.needsYou;
+
+  /// An agent's or shell's name takes its status colour (grey while idle or stopped), as its icon does.
+  Color? _nameInk(Tokens k) => switch (agentStatus) {
+        null => null,
+        Status.idle || Status.stopped => k.muted,
+        final s => kind == StatusKind.shell ? k.shell : s.color(k),
+      };
 
   /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
   Color _fill(Tokens k) {
@@ -1506,7 +1521,7 @@ class _Row extends StatelessWidget {
                                             maxWidth: 18,
                                             minHeight: 18,
                                             maxHeight: 18,
-                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k), agentStatus!.label))))),
+                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k), agentStatus!.label, shellGlyph))))),
                         // An agent's icon is wider than a folder's or rig's, so its name sits further out.
                         SizedBox(width: labelGap),
                       ]),
@@ -1515,7 +1530,7 @@ class _Row extends StatelessWidget {
                           Flexible(
                             child: Text(label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
-                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null)),
+                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? (_nameInk(k) ?? labelColor) : (level == _Level.rig ? labelColor : null))),
                                 overflow: TextOverflow.ellipsis),
                           ),
                           if (star case final s?) s,

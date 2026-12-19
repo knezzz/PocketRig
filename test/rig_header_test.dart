@@ -14,9 +14,9 @@ import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/rig/rig_subline.dart' show RigSubLine;
 import 'package:pocket_rig/ui/agent_header.dart' show AgentHeader;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen, tilesEnlarge;
-import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/host_color.dart' show contrastRatio;
 import 'package:pocket_rig/ui/status_shape.dart';
+import 'package:pocket_rig/ui/team_grid.dart';
 import 'package:pocket_rig/ui/tab_strip.dart' show TabStrip;
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;
@@ -79,9 +79,7 @@ void main() {
 
   testWidgets('the phone rig page header: the rig icon in its worst state\'s colour', (tester) async {
     await _open(tester, const Size(390, 900));
-    final icon = find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.rig);
-    expect(icon, findsOneWidget, reason: 'the rig icon leads the title');
-    expect(tester.widget<AppIcon>(icon).color, Tokens.light.waitDot, reason: 'conveyor has seats that need you: the worst state\'s colour');
+    expect(find.descendant(of: find.byType(PageHeader), matching: find.byType(TeamGrid)), findsOneWidget, reason: 'the team grid leads the title');
     expect(find.descendant(of: find.byType(PageHeader), matching: find.byType(StatusIcon)), findsNothing, reason: 'no state ring on it');
     await _close(tester);
   });

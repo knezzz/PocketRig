@@ -1,3 +1,4 @@
+import '../team_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +7,6 @@ import '../../data/home_order.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
-import '../app_icon.dart';
 import '../chat_screen.dart' show seatScreen;
 import '../common.dart';
 import '../desktop_menu.dart' show anchorNextMenu;
@@ -122,7 +122,7 @@ class _Tile extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: nameRow),
                   child: Row(children: [
-                    AppIcon(AppIconKind.rig, size: isDesktop ? 18 : 20, color: rigIconColor(k, rig, host)),
+                    TeamGrid(rig, size: isDesktop ? 18 : 20),
                     const SizedBox(width: 8),
                     Expanded(child: RigName(name)),
                     if (busy)

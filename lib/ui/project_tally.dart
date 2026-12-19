@@ -36,11 +36,6 @@ bool looseActive(Host? host, LooseAgent a) => Fleet.stateActive(looseState(host,
 /// so a host is the sum of its cards and a card the sum of its rig rows. With a [host], the daemon's action items
 /// in scope add to [needs] (not to [up], they are not agents): those of the given [rigs], of the [project] (also
 /// those naming only its folder), or of the [wholeHost].
-/// A project folder's colour on the sidebar and the Rigs home: the accent (orange, which means "needs you") when any agent
-/// there needs you, the working green when some work and none need you, grey otherwise.
-Color folderColor(Tokens k, {required int needs, required int working}) =>
-    needs > 0 ? k.waitDot : (working > 0 ? k.added : k.muted);
-
 class SeatTally {
   SeatTally(Host? host, Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose,
       {Project? project, bool wholeHost = false}) {

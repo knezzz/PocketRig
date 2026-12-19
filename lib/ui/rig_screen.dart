@@ -1,3 +1,4 @@
+import 'team_grid.dart';
 import 'dart:async';
 
 import 'rig/seat_actions.dart' show seatMenuRows;
@@ -14,12 +15,10 @@ import '../main.dart';
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import '../terminal/transport.dart';
-import 'app_icon.dart';
 import 'busy.dart';
 import 'chat_screen.dart';
 import 'common.dart';
 import 'kit.dart';
-import 'project_tally.dart' show rigIconColor;
 import 'rig/overview_tab.dart';
 import 'rig/progress_tab.dart' show ProgressBody, RigDangerZone;
 import 'rig/rig_actions.dart';
@@ -324,7 +323,6 @@ class _RigScreenState extends State<RigScreen> with Polling {
     final host = AppScope.of(context).active;
     final withSeats = RigWithSeats(_rig, _seats);
     final stopped = _rig.status == 'stopped';
-    final k = Tokens.of(context);
     final open = _queue.where((q) => isOpenQueueState(q.state)).length;
     final reported = RigHost.maybeOf(context)?.workOpen;
     if (reported != null && reported.value != open) WidgetsBinding.instance.addPostFrameCallback((_) => reported.value = open);
@@ -351,7 +349,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
           ])
         : PageHeader(
       // The rig, in the colour of its worst state.
-      titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, withSeats, host)),
+      titleIcon: TeamGrid(withSeats, size: 22),
       title: rigTitle(context, _rig),
       actions: rigBarActions(context,
           rig: _rig,

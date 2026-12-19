@@ -1,4 +1,7 @@
+import 'project_tile.dart';
+import 'team_grid.dart';
 import 'main_agent.dart' show MainMarkOfSeat;
+import 'main_agent_card.dart';
 import 'dart:async';
 
 import '../data/projects.dart' show projectGroup;
@@ -221,6 +224,7 @@ class _RigsHomeState extends State<RigsHome> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     children: [
                       if (needs > 0 && !wide) _needsStrip(k, needs),
+                      if (!wide) ..._mainCards(context, hosts),
                       for (final h in hosts) ..._hostSection(context, h, many: store.hosts.length > 1, compact: !wide && box.maxWidth < 560),
                       if (_nothingListed(hosts)) _empty(context),
                     ],
@@ -249,6 +253,26 @@ class _RigsHomeState extends State<RigsHome> {
       ),
     ));
   }
+
+  /// One quick card per active team that has a main agent (the daemon's representative), in the order the teams are listed below.
+  List<Widget> _mainCards(BuildContext context, List<Host> hosts) => [
+        for (final h in hosts)
+          if (fleet.feedFor(h).error == null)
+            for (final p in fleet.feedFor(h).projects)
+              for (final r in _runningRigs(p))
+                if (rigTier(r) < 3)
+                  for (final s in r.seats)
+                    if (s.isMain)
+                      MainAgentCard(
+                        seat: s,
+                        team: h.rigLabel(r.rig.name),
+                        feed: fleet.feedFor(h),
+                        onTap: () {
+                          useHost(context, h);
+                          detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(r.rig.name, s)));
+                        },
+                      ),
+      ];
 
   /// "2 agents need you · Answer ›": the way into the Inbox, where they are answered.
   Widget _needsStrip(Tokens k, int n) => Padding(
@@ -435,7 +459,7 @@ class _RigsHomeState extends State<RigsHome> {
           child: HoverBuilder(builder: (context, hovered) => Row(children: [
             // Orange when an agent needs you, green when some work, grey when it is empty or idle; a folder kept with nothing in it
             // is greyed all through (goneColor) until the x takes it out.
-            AppIcon(AppIconKind.folder, size: 18, color: p.nothingHere ? goneColor(k) : folderColor(k, needs: t.needs, working: t.working)),
+            ProjectTile(p.name, size: 22, gone: p.nothingHere),
             const SizedBox(width: 8),
             // One Expanded holds the title and its sub-line, so the x, the count and the ⋯ hug the right edge (a Flexible title
             // beside an Expanded sub-line shared the free space and left half of it empty).
@@ -542,8 +566,8 @@ class _RigsHomeState extends State<RigsHome> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Row(children: [
-                  // The rig's state colours its icon (one rule, rigIconColor; with no host, its agents only, as the card's tally).
-                  AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, r, null)),
+                  // The team's grid icon and name take its state's colour (rigIconColor; with no host, its agents only, as the card's tally).
+                  TeamGrid(r, size: 22),
                   const SizedBox(width: 10),
                   // The name is what is scanned: it never gives way to the chip. On a narrow card the chip drops under it (same
                   // left edge); the name ellipsizes only when wider than the whole row.
@@ -559,7 +583,7 @@ class _RigsHomeState extends State<RigsHome> {
                             child: Text(label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
+                                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: rigIconColor(k, r, null))),
                           ),
                           // Always on a rig card: the worktree it runs in.
                           if (r.primaryCwd != null) WorktreeChip(worktreeName(r.primaryCwd) ?? 'main'),

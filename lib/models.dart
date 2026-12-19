@@ -942,9 +942,17 @@ class Project {
 
 /// A tmux session that "Shell here" started: its name and the folder it runs in.
 class ProjectShell {
-  const ProjectShell(this.name, this.cwd);
+  const ProjectShell(this.name, this.cwd, {this.command});
   final String name;
   final String cwd;
+
+  /// What its active pane runs now (tmux `pane_current_command`: 'zsh', 'node', 'vim'); null when the scan did not say.
+  final String? command;
+
+  static const _prompts = {'zsh', 'bash', 'sh', 'fish', 'dash', 'ksh', 'tcsh', 'login', '-zsh', '-bash'};
+
+  /// Running something other than its shell prompt.
+  bool get running => command != null && !_prompts.contains(command);
 }
 
 /// An agent started by hand, outside any rig. Seen two ways, merged by tmux

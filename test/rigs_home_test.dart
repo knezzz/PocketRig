@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/ui/project_tile.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart' show Project;
@@ -11,7 +12,8 @@ import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/status_shape.dart';
-import 'package:pocket_rig/ui/theme.dart' show Tokens;
+import 'package:pocket_rig/ui/main_agent_card.dart';
+import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 
 import 'app_icon_finders.dart';
 import 'desktop_test.dart' show pumpDesktop;
@@ -49,12 +51,7 @@ void main() {
     expect(home, findsOneWidget, reason: 'the Teams home is the start screen');
     expect(inHome(find.text('homelab')), findsOneWidget, reason: 'a computer header when there are several computers');
     expect(inHome(find.text('app')), findsOneWidget, reason: 'its project, with its path');
-    const k = Tokens.light;
-    Color? folderOf(String project) => tester
-        .widget<AppIcon>(find.descendant(
-            of: find.ancestor(of: inHome(find.text(project)), matching: find.byType(InkWell)).first, matching: appIcon(AppIconKind.folder)))
-        .color;
-    expect(folderOf('app'), k.waitDot, reason: 'a project with work: the accent');
+    expect(inHome(find.byType(ProjectTile)), findsWidgets, reason: 'a project is its letter tile');
     // An empty project, or one with only stopped rigs (loyalty), is not on the home at all.
     await tester.scrollUntilVisible(inHome(find.text('site')), 200, scrollable: inHome(find.byType(Scrollable)).first);
     expect(inHome(find.text('loyalty')).hitTestable(), findsNothing);
@@ -176,6 +173,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byTooltip('Computers: homelab'), findsOneWidget, reason: 'and follows the pick');
     sem.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('phone Home: one card per active team with a main agent, "<seat> · main of <team>", that opens the agent; none without', (tester) async {
+    final store = await installFakes();
+    markConveyorMain = true;
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: phone(store, const RigsHome(), width: 390)));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(MainAgentCard), findsOneWidget, reason: 'conveyor is active and has a main agent');
+    expect(find.textContaining('main of conveyor'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

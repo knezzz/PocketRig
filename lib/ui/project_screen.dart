@@ -1,3 +1,4 @@
+import 'project_tile.dart';
 import 'dart:async';
 
 import 'action_rows.dart' show showActionRows;
@@ -33,7 +34,6 @@ import 'schedules.dart';
 import 'tab_strip.dart';
 import 'rig/overview_tab.dart' show CountTile, SectionLink;
 import 'rig/rig_subline.dart' show HeaderSubLine, headerSubLineStyle;
-import 'app_icon.dart';
 import 'host_color.dart' show hostOverline;
 import 'project_actions.dart';
 import 'project_tally.dart';
@@ -919,10 +919,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           return Column(children: [
             PageHeader(
               // The folder, in the colour of what runs in it, as the sidebar shows it; under the title the rig page's muted line.
-              titleIcon: Builder(builder: (context) {
-                final tally = SeatTally(host, _rigs, loose, project: _project);
-                return AppIcon(AppIconKind.folder, size: 22, color: folderColor(k, needs: tally.needs, working: tally.working));
-              }),
+              titleIcon: ProjectTile(_name, size: 24),
               title: _name,
               actions: [
                 IconButton(

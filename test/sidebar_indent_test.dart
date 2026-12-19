@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/ui/app_icon.dart' show AppIcon;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/status_shape.dart' show StatusIcon;
+import 'package:pocket_rig/ui/team_grid.dart' show TeamGrid;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -22,7 +22,7 @@ void main() {
         find.ancestor(of: find.descendant(of: sidebar, matching: find.text(label, findRichText: true)).first, matching: find.byType(InkWell)).first;
     // The icons' centres: the rig's mark and an agent's logo are not the same size.
     double iconX(String label, Type icon) => tester.getCenter(find.descendant(of: row(label), matching: find.byType(icon)).first).dx;
-    final rigIcon = iconX('conveyor', AppIcon);
+    final rigIcon = iconX('conveyor', TeamGrid);
     expect(iconX('scratch', StatusIcon), rigIcon, reason: 'a loose agent\'s icon is where its rig sibling\'s is');
     expect(iconX('lead', StatusIcon), greaterThan(rigIcon), reason: 'a rig seat is a level in');
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('scratch', findRichText: true)).first).dx,

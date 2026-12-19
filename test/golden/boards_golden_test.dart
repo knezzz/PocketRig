@@ -368,6 +368,7 @@ void main() {
     // The Rigs home: every host, each project's rigs as cards of agent rows, then what runs outside a rig.
     _board('1c_rigs_home', '1c · Rigs home', () {
       showLoose = true;
+      _markMain(); // conveyor's lead is the main agent: its quick card is on top
       return const RigsHome();
     });
     // The same with the agents' cached chat logs: a working one's newest tool call, a waiting and an idle one's last reply.

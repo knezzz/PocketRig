@@ -280,9 +280,9 @@ class StatusIcon extends StatelessWidget {
         compact = true,
         kind = StatusKind.subagent;
 
-  /// A shell: a terminal glyph in violet, with the same state dot as an agent.
-  const StatusIcon.shell(this.status, {super.key, this.ground})
-      : icon = AppIconKind.shell,
+  /// A shell: its process's glyph (the prompt's by default), blue while it runs and grey when idle.
+  const StatusIcon.shell(this.status, {super.key, this.ground, AppIconKind glyph = AppIconKind.shell})
+      : icon = glyph,
         runtime = null,
         tint = null,
         word = null,
@@ -331,7 +331,7 @@ class StatusIcon extends StatelessWidget {
               color: switch (kind) {
                 // A subagent takes the state colour of what it is doing; idle and stopped stay grey.
                 StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status!.color(k),
-                StatusKind.shell => k.shell,
+                StatusKind.shell => status == Status.idle || status == Status.stopped ? k.muted : k.shell,
                 StatusKind.agent => k.muted,
               }),
         // Only a rig has the badge: a subagent's state is at its row's right end, like an agent's; a shell has none.

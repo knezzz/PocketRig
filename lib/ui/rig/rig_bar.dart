@@ -1,14 +1,12 @@
+import '../team_grid.dart';
 import 'package:flutter/material.dart';
 
 import '../../models.dart';
 import '../action_rows.dart';
-import '../app_icon.dart';
 import '../new_session_sheet.dart' show startAgentInFolder;
 import '../rig_screen.dart' show RigScreen;
 import '../../main.dart' show AppScope;
 import '../kit.dart' show PageHeader;
-import '../project_tally.dart' show rigIconColor;
-import '../theme.dart';
 import 'rig_actions.dart';
 import 'rig_header.dart';
 import 'rig_host.dart' show RigMode;
@@ -132,11 +130,9 @@ class RigBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final host = AppScope.of(context).active;
     return LayoutBuilder(
       builder: (context, box) => PageHeader(
-        titleIcon: AppIcon(AppIconKind.rig, size: 22, color: rigIconColor(k, RigWithSeats(rig, seats), host)),
+        titleIcon: TeamGrid(RigWithSeats(rig, seats), size: 22),
         title: rigTitle(context, rig),
         showBack: showBack,
         dense: true,

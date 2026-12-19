@@ -100,6 +100,8 @@ class AgentJob {
   /// First, an `@@run:` line for each pane that mirrors a scheduled helper run (`parseRunMirrors`).
   static const allSessionsScript =
       'tmux -u list-panes -a -F "#{?@pocketrig_agent,@@run:#{session_name}:#{pane_id}:#{@pocketrig_agent}:#{@pocketrig_cwd},}" 2>/dev/null | grep "^@@run:"; '
+      // An `@@cmd:` line per session: what its active pane runs now (a shell row's icon: node, python, vim, or the prompt).
+      'tmux -u list-panes -a -F "#{?pane_active,@@cmd:#{session_name}:#{pane_current_command},}" 2>/dev/null | grep "^@@cmd:"; '
       // ':' separates name and folder: tmux session names can't hold one, and with no UTF-8 locale tmux turns a tab into '_'.
       'tmux -u list-sessions -F "#{session_name}:#{session_path}" 2>/dev/null | while IFS=: read -r s p; do printf \'@@jobs\\t%s:%s\\n\' "\$s" "\$p"; '
       '( set -- "\$s"\n$_script\n); done; true';
@@ -134,6 +136,12 @@ class AgentJob {
   static Map<String, List<AgentJob>> parseAll(String out) => {
         for (final c in out.split('@@jobs\t').skip(1))
           if (c.indexOf('\n') case final nl when nl > 0) c.substring(0, nl).split(':').first: parse(c.substring(nl + 1)),
+      };
+
+  /// [allSessionsScript]'s `@@cmd:` lines: each session's active-pane command.
+  static Map<String, String> parseCommands(String out) => {
+        for (final l in out.split('\n'))
+          if (l.startsWith('@@cmd:') && l.split(':').length >= 3) l.split(':')[1]: l.split(':')[2].trim(),
       };
 
   /// [allSessionsScript]'s sessions with their folder, in scan order.

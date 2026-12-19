@@ -180,7 +180,7 @@ class _HostStateTileState extends State<HostStateTile> {
     return Semantics(
       selected: widget.active || widget.selected,
       child: Material(
-        color: widget.selected ? k.ground : Colors.transparent,
+        color: widget.selected ? k.selected : Colors.transparent,
         child: InkWell(
         onTap: edit,
         child: ConstrainedBox(

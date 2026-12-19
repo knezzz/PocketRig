@@ -1126,6 +1126,23 @@ void main() {
     }, root: true);
     _board('5_settings', '5 · Settings', () => const HostsScreen(), root: true);
     _board('5_computers', '5 · Computers', () => const ComputersScreen(), root: true);
+    _board('5_computers_menu', '5 · Computers · ⋯ open', () => const ComputersScreen(), root: true, after: (tester) async {
+      for (final e in find.byTooltip('More for homelab').evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget), warnIfMissed: false);
+      }
+      await tester.pump(const Duration(seconds: 1));
+    });
+    _board('5_computers_off', '5 · Computers · one off', () {
+      macbook.enabled = false;
+      return const ComputersScreen();
+    }, root: true, after: (tester) async => macbook.enabled = true);
+    _board('5_computers_320', '5 · Computers · 320', () => const ComputersScreen(), root: true, width: 320);
+    _board('5_host_editor_tall', '5 · Host editor · tall, Advanced open', () => HostEditor(host: homelab), height: 2600, after: (tester) async {
+      for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+      }
+      await tester.pump();
+    });
     _board('5_host_editor', '5 · Host editor', () => HostEditor(host: homelab));
     // A host with its own colour: the last swatch holds it, selected.
     _board('5_host_editor_custom', '5 · Host editor · custom colour', () => HostEditor(host: Host.fromJson({...homelab.toJson(), 'color': 0xFF1E88E5})));

@@ -854,7 +854,7 @@ class _HostEditorState extends State<HostEditor> {
                 const SizedBox(height: 24),
                 TextButton(
                   onPressed: _remove,
-                  style: TextButton.styleFrom(foregroundColor: k.removed, alignment: Alignment.centerLeft).merge(sheetAction),
+                  style: TextButton.styleFrom(foregroundColor: k.removed, alignment: Alignment.centerLeft, padding: EdgeInsets.zero).merge(sheetAction),
                   child: const Text('Remove from list…'),
                 ),
               ],

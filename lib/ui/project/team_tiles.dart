@@ -13,7 +13,6 @@ import '../desktop_menu.dart' show anchorNextMenu;
 import '../desktop_shell.dart' show detailNavigator;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
-import '../main_agent.dart' show isMainSeat;
 import '../status_shape.dart';
 import '../theme.dart';
 import '../questions_tab.dart' show seatStatusOf;
@@ -81,7 +80,7 @@ class _Tile extends StatelessWidget {
     final ground = needs ? k.waitFill : k.surface;
     // The same seats as the sidebar lists, in its order.
     final seats = stableOrder<Seat>(rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped),
-        name: (s) => s.logicalId, main: (s) => isMainSeat(context, host, rig.rig.name, s));
+        name: (s) => s.logicalId, main: (s) => s.isMain);
     final nameRow = isDesktop ? 32.0 : 40.0;
     // The menu with no pointer behind it (a key, a screen reader): under the name row, or under the chip that has the focus.
     void menuHere() {

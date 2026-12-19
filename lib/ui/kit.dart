@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'main_agent.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -273,8 +272,6 @@ class PageHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                // The main agent, on the Mac while the sidebar is hidden (its entry is not on screen), right after the menu button.
-                if (menu != null && isDesktop) ...[const MainAgentChip(), const SizedBox(width: 10)],
                 if (canPop)
                   IconButton(
                     tooltip: 'Back',
@@ -314,9 +311,6 @@ class PageHeader extends StatelessWidget {
                   ]),
                 ),
                 if (beside != null) ...[const SizedBox(width: 24), Expanded(child: Align(alignment: Alignment.centerLeft, child: beside))],
-                // The phone: in every header, one tap to the main agent's Chat.
-                // Under about 360 wide the title needs the room: star and state, no name.
-                if (!isDesktop) MainAgentChip(compact: width < 360),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
                 for (final (i, a) in actions.indexed)
                   // An icon button's glyph sits 12 inside its 48 tap box (and its ink 4 inside the glyph's 24): the last one is moved out so the

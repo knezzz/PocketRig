@@ -1,4 +1,4 @@
-import 'main_agent.dart' show MainMarkOfSeat, isMainSeat;
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'dart:async';
 
 import '../data/projects.dart' show projectGroup;
@@ -484,7 +484,7 @@ class _RigsHomeState extends State<RigsHome> {
     final key = Fleet.rigKey(host, r);
     // The agents of the card: the main agent, then by name; the stopped ones fold into '+N idle'.
     List<Seat> ordered(Iterable<Seat> seats) =>
-        stableOrder<Seat>(seats, name: (s) => s.logicalId, main: (s) => isMainSeat(context, host, r.rig.name, s));
+        stableOrder<Seat>(seats, name: (s) => s.logicalId, main: (s) => s.isMain);
     // An agent with an ask open to you is never folded away with the stopped ones.
     final feed = fleet.feedFor(host);
     bool visible(Seat s) => seatVisible(s) || openAsksOf(feed, s).isNotEmpty;

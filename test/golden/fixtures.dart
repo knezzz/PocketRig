@@ -161,6 +161,8 @@ final nodes = <String, List<Map<String, Object?>>>{
 
 Map<String, Object?> get conveyorTopology => {
       'rig': {'id': 'r-conveyor', 'name': 'conveyor'},
+      // The team's one delegation root: its main agent.
+      'representative': 'lead@conveyor',
       'nodes': [
         for (final n in nodes['r-conveyor']!) {'id': n['nodeId'], 'logicalId': n['logicalId'], 'podId': n['podId']},
       ],
@@ -343,7 +345,7 @@ LooseAgent scratchAgent() => mergeLooseAgents(
 
 List<RigWithSeats> rigsWithSeatsFromFixture() => [
       for (final r in rigs)
-        RigWithSeats(Rig.fromJson(r), (nodes[r['rigId']] ?? const []).map(Seat.fromJson).toList()),
+        RigWithSeats(Rig.fromJson(r), (nodes[r['rigId']] ?? const []).map(_seatOf).toList()),
     ];
 
 /// The fake daemon (OpenRig 0.7.6 shapes).
@@ -825,8 +827,10 @@ Future<HostStore> installFakes() async {
   return store;
 }
 
-Seat seatFromFixture(String rigId, String logicalId) =>
-    Seat.fromJson(nodes[rigId]!.firstWhere((n) => n['logicalId'] == logicalId));
+Seat seatFromFixture(String rigId, String logicalId) => _seatOf(nodes[rigId]!.firstWhere((n) => n['logicalId'] == logicalId));
+
+/// A fixture seat; conveyor's lead is its team's main agent, as the daemon's representative says.
+Seat _seatOf(Map<String, Object?> n) => Seat.fromJson(n)..isMain = n['rigId'] == 'r-conveyor' && n['logicalId'] == 'lead';
 
 Rig rigFromFixture(String rigId) => Rig.fromJson(rigs.firstWhere((r) => r['rigId'] == rigId));
 

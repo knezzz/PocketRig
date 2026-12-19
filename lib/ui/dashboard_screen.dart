@@ -1,4 +1,4 @@
-import 'main_agent.dart' show MainMarkOfSeat, isMainSeat;
+import 'main_agent.dart' show MainMarkOfSeat;
 import '../data/home_order.dart' show stableOrder;
 import 'package:flutter/material.dart';
 
@@ -63,7 +63,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (!Fleet.seatRunning(s)) continue;
           out.add((
             name: s.logicalId,
-            main: isMainSeat(context, host, r.rig.name, s),
+            main: s.isMain,
             row: AgentRow(
                   name: s.logicalId,
                   mainMark: MainMarkOfSeat(s),

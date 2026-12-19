@@ -307,6 +307,10 @@ class Seat {
   final bool atUsageLimit;
   final DateTime? usageLimitResetsAt;
 
+  /// This team's main agent: the daemon's `representative` of the team (its one delegation root, GET /api/rigs/:id), set when the
+  /// seats are read; false when the team has none.
+  bool isMain = false;
+
   /// Still starting: the daemon has the seat but its agent is not up yet.
   bool get notReady => startupStatus == 'pending';
 

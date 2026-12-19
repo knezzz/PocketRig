@@ -305,9 +305,28 @@ class OpenRigClient {
     return [for (final r in rs) RigWithSeats(r, withSeatsFor.contains(r.name) ? await seats(r.id) : <Seat>[])];
   }
 
-  /// GET /api/rigs/:rigId/nodes — the rig's seats.
-  Future<List<Seat>> seats(String rigId) async =>
-      _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
+  /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
+  Future<List<Seat>> seats(String rigId) async {
+    final seats = _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
+    final main = await representative(rigId);
+    if (main != null) {
+      for (final s in seats) {
+        s.isMain = s.sessionName == main;
+      }
+    }
+    return seats;
+  }
+
+  /// GET /api/rigs/:rigId — `representative`: the session name of the team's one delegation root (the seat with a delegates_to
+  /// edge out and none in), null when the team has none or several. A failed read is no main agent, not a failed seat list.
+  Future<String?> representative(String rigId) async {
+    try {
+      final r = await _get('/api/rigs/${Uri.encodeComponent(rigId)}');
+      return r is Map ? r['representative'] as String? : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Every rig with its seats. A rig [reuse] returns true for keeps the seats
   /// in [known]; the others are fetched [parallel] at a time, not all at once.

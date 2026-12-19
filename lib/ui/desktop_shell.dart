@@ -9,7 +9,7 @@ import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/ux_log.dart' show UxRouteObserver, uxRoutes;
 import 'needs_you_banner.dart' show inboxRequests;
-import 'main_agent.dart';
+import 'main_agent.dart' show MainMarkOfSeat;
 import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
@@ -697,8 +697,6 @@ class _Sidebar extends StatelessWidget {
                   ),
               ]),
             ),
-            // The main agent: fixed under Search, above Teams and Needs you.
-            const MainAgentEntry(),
             NavRow(
               leading: const AppIcon(AppIconKind.rig, size: 16),
               label: 'Teams',
@@ -1206,7 +1204,7 @@ class _RigGroup extends StatelessWidget {
             ? listed
             : [...listed, for (final s in seats) if (!listed.contains(s) && openAsksOf(feed, s).isNotEmpty) s],
         name: (s) => s.logicalId,
-        main: (s) => isMainSeat(context, host, r.rig.name, s));
+        main: (s) => s.isMain);
     final view = fleet.rigView(key, seats);
     final name = host.rigLabel(r.rig.name);
     final t = SeatTally(host, [r], const []);
@@ -1268,7 +1266,7 @@ class _RigGroup extends StatelessWidget {
             runtime: s.runtime,
             label: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            star: MainMarkAfter(host.id, r.rig.name, s.logicalId),
+            star: MainMarkOfSeat(s),
             // Its own worktree, only when it is not the rig's.
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
             ctx: s.launchFailed ? null : s.contextUsedPercent,

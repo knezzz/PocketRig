@@ -6,12 +6,10 @@ import '../data/host_store.dart' show isDesktop;
 import '../main.dart' show AppScope;
 import '../models.dart';
 import 'agent_view_switch.dart';
-import 'progress_bar.dart';
 import 'questions_tab.dart' show asksSpoken, seatStatusOf;
 import 'status_shape.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
-import 'usage_strip.dart' show contextColor, contextWeight;
 
 /// The one header of an agent's chat and terminal, one row: back, the runtime's mark with the state's shape at its
 /// corner, the name, the meta line, the branch, then Terminal | Chat, the panels toggle and ⋯. On a narrow window the meta
@@ -67,7 +65,6 @@ class AgentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final s = seat;
-    final pct = s?.contextUsedPercent;
     final t = Theme.of(context).textTheme;
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     // Under another header (no Back of its own: the rig's bar), it sits right against it.
@@ -152,12 +149,6 @@ class AgentHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // The Mac: the context % right before the Info icon (and a 2 px line along the header's bottom edge, below).
-                if (isDesktop && s != null && pct != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
-                  ),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
                 if (showing != null && onSwitch != null)
@@ -179,10 +170,10 @@ class AgentHeader extends StatelessWidget {
               ),
             // A phone's tabs and their rule run edge to edge; the Mac's keep the cards' edges.
             if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
-            if (gitLine != null || (s != null && !isDesktop && pct != null))
+            if (gitLine != null)
               Padding(
                 // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo (8 inside its slot).
-                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
+                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, 0, isDesktop ? 40 : 20, 0),
                 child: Row(children: [
                   // The logo sits after Back: the same button, unseen and flat, keeps the line under it.
                   if (isDesktop && tabs == null && hasBack)
@@ -194,13 +185,7 @@ class AgentHeader extends StatelessWidget {
                             maintainAnimation: true,
                             maintainState: true,
                             child: IconButton(onPressed: null, icon: Icon(Icons.chevron_left, size: 26)))),
-                  if (gitLine != null) Expanded(child: gitLine!),
-                  if (s != null && !isDesktop && pct != null) ...[
-                    if (gitLine != null) ...[const SizedBox(width: 8), SizedBox(width: 32, child: ContextBar(pct, height: 4))]
-                    else Expanded(child: ContextBar(pct, height: 4)),
-                    const SizedBox(width: 8),
-                    Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k))),
-                  ],
+                  Expanded(child: gitLine!),
                 ]),
               ),
           ]),

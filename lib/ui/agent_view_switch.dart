@@ -27,53 +27,60 @@ AgentViews agentViews(Seat? seat) {
   );
 }
 
-/// The button in an agent screen's header that goes to the agent's other view: "Switch to chat" on the terminal, "Switch to
-/// terminal" on the chat (desktop and phone share it). In a narrow header ([compact]) it is an icon and the view's name, still
-/// read out in full, so the agent's name keeps its room. [onChanged] gets the view to go to; the screen does the going there.
+/// Chat | Terminal, the segmented switch in an agent screen's header (desktop and phone share it): the view on screen is the filled
+/// segment, the other one goes to it. In a narrow header ([compact]) the segments are icons alone (the name stays in the semantics). [onChanged] gets the view to go to;
+/// the screen does the going there. The other view, when it is not there ([views]), is dimmed with its reason as a tooltip and goes
+/// nowhere; never hidden.
 class AgentViewSwitch extends StatelessWidget {
-  const AgentViewSwitch({super.key, required this.showing, required this.onChanged, this.views = const AgentViews(), this.compact = false, this.iconOnly = false});
+  const AgentViewSwitch({super.key, required this.showing, required this.onChanged, this.views = const AgentViews(), this.compact = false});
   final AgentView showing;
   final bool compact;
 
-  /// With [compact]: only the icon (the header has to share its row with the main agent's chip).
-  final bool iconOnly;
-
-  /// The other view, when it is not there: the button is dimmed with its reason as a tooltip, and doesn't go anywhere. Never hidden.
   final AgentViews views;
   final ValueChanged<AgentView> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final to = showing == AgentView.terminal ? AgentView.chat : AgentView.terminal;
-    final label = 'Switch to ${to == AgentView.chat ? 'chat' : 'terminal'}';
-    final why = views.whyNot(to);
-    final go = why != null ? null : () => onChanged(to);
-    final button = Semantics(
-      button: true,
-      enabled: why == null,
-      label: why == null ? label : '$label, unavailable: $why',
-      onTap: go,
-      excludeSemantics: true,
-      child: OutlinedButton(
-        onPressed: go,
-        style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-          textStyle: TextStyle(fontFamily: fontText, fontSize: kSmall, fontWeight: FontWeight.w600),
-          foregroundColor: k.ink,
-          side: BorderSide(color: k.border),
-        ).merge(compactAction),
-        child: compact
-            ? Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(to == AgentView.chat ? Icons.chat_bubble_outline : Icons.terminal, size: 16),
-                if (!iconOnly) ...[const SizedBox(width: 6), Text(to == AgentView.chat ? 'Chat' : 'Terminal')],
-              ])
-            : Text(label),
-      ),
+    Widget segment(AgentView v) {
+      final on = v == showing;
+      final name = v == AgentView.chat ? 'Chat' : 'Terminal';
+      final why = on ? null : views.whyNot(v);
+      final go = on || why != null ? null : () => onChanged(v);
+      final text = TextStyle(fontFamily: fontText, fontSize: kSmall, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: why != null ? k.faint : (on ? k.ink : k.muted));
+      Widget seg = Semantics(
+        button: true,
+        selected: on,
+        enabled: on || why == null,
+        label: on ? name : (why == null ? 'Switch to ${name.toLowerCase()}' : 'Switch to ${name.toLowerCase()}, unavailable: $why'),
+        onTap: go,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+          onTap: go,
+          borderRadius: BorderRadius.circular(9),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32, minWidth: 32),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
+            alignment: Alignment.center,
+            decoration: on ? BoxDecoration(color: k.control, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(9)) : null,
+            child: compact
+                ? Icon(v == AgentView.chat ? Icons.chat_bubble_outline : Icons.terminal, size: 16, color: text.color)
+                : Text(name, style: text),
+          ),
+        ),
+        ),
+      );
+      if (why != null) seg = MouseRegion(cursor: SystemMouseCursors.forbidden, child: Tooltip(message: why, triggerMode: TooltipTriggerMode.tap, child: seg));
+      return seg;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [segment(AgentView.chat), segment(AgentView.terminal)]),
     );
-    return why == null
-        ? button
-        : MouseRegion(cursor: SystemMouseCursors.forbidden, child: Tooltip(message: why, triggerMode: TooltipTriggerMode.tap, child: button));
   }
 }
 

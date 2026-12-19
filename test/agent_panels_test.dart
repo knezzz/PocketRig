@@ -703,18 +703,17 @@ void main() {
     expect(filesOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/c.dart']);
   });
 
-  testWidgets('the switch is one button to the other view; a missing view dims it and goes nowhere', (tester) async {
+  testWidgets('the switch is Chat | Terminal: the other segment goes to its view; a missing view dims it and goes nowhere', (tester) async {
     final went = <AgentView>[];
     await tester.pumpWidget(MaterialApp(
         home: Center(child: AgentViewSwitch(showing: AgentView.terminal, onChanged: went.add))));
-    expect(find.text('Terminal'), findsNothing);
-    await tester.tap(find.text('Switch to chat'));
+    await tester.tap(find.text('Chat'));
     expect(went, [AgentView.chat]);
     await tester.pumpWidget(MaterialApp(
         home: Center(
             child: AgentViewSwitch(
                 showing: AgentView.chat, views: const AgentViews(terminalWhy: 'No tmux session'), onChanged: went.add))));
-    await tester.tap(find.text('Switch to terminal'), warnIfMissed: false);
+    await tester.tap(find.text('Terminal'), warnIfMissed: false);
     expect(went, [AgentView.chat], reason: 'unavailable: nothing happens');
   });
 }

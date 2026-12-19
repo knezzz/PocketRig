@@ -159,7 +159,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
@@ -177,16 +177,16 @@ void main() {
     final agentMenu = tester.getRect(find.byTooltip('Actions for lead'));
     expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the team ⋯ above');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
-    expect(tester.getRect(find.text('Switch to chat')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
+    expect(tester.getRect(find.descendant(of: row, matching: find.text('Chat'))).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
     // Around an enlarged chat the ground is the page's, not the terminals' dark one.
     Color? gutter() => tester.widget<Scaffold>(find.descendant(of: find.byType(TilesScreen), matching: find.byType(Scaffold)).first).backgroundColor;
     final k = Tokens.of(tester.element(row));
     expect(gutter(), k.termBg);
-    await tester.tap(find.text('Switch to chat'));
+    await tester.tap(find.descendant(of: row, matching: find.text('Chat')));
     await tester.pump(const Duration(seconds: 1));
     expect(gutter(), k.ground);
-    await tester.tap(find.text('Switch to terminal')); // the choice is remembered across tests
+    await tester.tap(find.descendant(of: row, matching: find.text('Terminal'))); // the choice is remembered across tests
     await tester.pump(const Duration(seconds: 1));
     expect(gutter(), k.termBg);
     await tester.pumpWidget(const SizedBox());
@@ -245,7 +245,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).last).push(
         MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true)));
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
     await settle();
     expect(find.byType(TerminalScreen), findsNothing);
     expect(opened, n);

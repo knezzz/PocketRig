@@ -18,6 +18,7 @@ import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/models.dart' show Host, Project, Seat;
 import 'package:pocket_rig/terminal/transport.dart';
@@ -69,6 +70,13 @@ import 'fixtures.dart';
 /// pumpAndSettle, which never settles while a spinner is visible.
 /// conveyor's lead has a log in the cache, so its Inbox card shows what it did before it asked (the other seats have none).
 /// A Mac window: the rig page's List | Tiles switch shows.
+/// Conveyor's lead is the team's main agent: the flag, and a fresh fleet and clients (a client keeps the representative it read).
+void _markMain() {
+  markConveyorMain = true;
+  fleet.reset();
+  AppScope.resetClients();
+}
+
 void _asDesktop() {
   isDesktop = true;
   addTearDown(() => isDesktop = false);
@@ -548,8 +556,7 @@ void main() {
       showLoose = true;
       return const RigsHome();
     }, root: true, width: 1280, height: 900, before: () {
-      markConveyorMain = true;
-      fleet.reset();
+      _markMain();
     });
     _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
@@ -598,11 +605,12 @@ void main() {
     _board('2c_rig_seats', '2c · Rig › Seats',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1));
     // A 1280-wide window: the rig's actions are buttons in the header bar, not tiles.
-    _board('2c_rig_wide', '2c · Rig, 1280 wide',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: () {
+    _board('2c_rig_wide', '2c · Rig, 1280 wide', () {
+      _markMain(); // before the rig is read from the fixture: its seats carry the mark
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0);
+    }, root: true, width: 1280, height: 900, before: () {
       _asDesktop();
-      markConveyorMain = true;
-      fleet.reset();
+      _markMain();
     });
     // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
     _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
@@ -787,8 +795,7 @@ void main() {
     _board('10_main_agent_mac', '10 · Main agent, Mac sidebar', () => const AppShell(), root: true, width: 1280, height: 800,
         before: () {
       _asDesktop();
-      markConveyorMain = true;
-      fleet.reset();
+      _markMain();
     });
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));

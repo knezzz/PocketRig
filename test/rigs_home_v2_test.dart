@@ -9,13 +9,11 @@ import 'package:pocket_rig/data/agent_jobs.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/common.dart' show ToastProblem, toastProblems;
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageBars, HostUsageLine;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, Segmented, labelFor;
 import 'package:pocket_rig/ui/status_shape.dart';
-import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/rigs_home.dart';
 
 import 'desktop_test.dart' show pumpDesktop;

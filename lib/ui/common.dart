@@ -449,6 +449,9 @@ String agoPhrase(DateTime at, [DateTime? now]) {
   return a == 'now' ? 'just now' : '$a ago';
 }
 
+/// What the app means by now for anything shown against a time it was told (ages, working or idle): tests pin it.
+DateTime appNow() => debugAgoClock ?? DateTime.now();
+
 /// Tests pin what "now" is for [ago], so a rendered "just now" can't turn into "1m ago" while a board runs.
 DateTime? debugAgoClock;
 

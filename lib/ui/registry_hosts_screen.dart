@@ -75,7 +75,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
 
   /// Runs doctor, one at a time, on entries with no fresh result.
   Future<void> _doctorAll(List<RegistryHost> hosts) async {
-    final now = DateTime.now();
+    final now = appNow();
     for (final h in hosts) {
       final last = _doctors[_key(h.id)];
       if (h.selected || (last != null && now.difference(last.$3) < RegistryHostsScreen.doctorFresh)) continue;
@@ -91,10 +91,10 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
     try {
       out = (await _rig.doctor(h.id)).trim();
       final (ok, line) = doctorVerdict(out);
-      _doctors[_key(h.id)] = (ok, line, DateTime.now());
+      _doctors[_key(h.id)] = (ok, line, appNow());
     } catch (e) {
       out = '$e';
-      _doctors[_key(h.id)] = (false, 'couldn\'t run: ${'$e'.split('\n').first}', DateTime.now());
+      _doctors[_key(h.id)] = (false, 'couldn\'t run: ${'$e'.split('\n').first}', appNow());
     }
     if (mounted) setState(() => _doctoring.remove(h.id));
     return out;

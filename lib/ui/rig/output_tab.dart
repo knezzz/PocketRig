@@ -171,7 +171,7 @@ class _OutputTabState extends State<OutputTab> {
                       leading: j.state == 'running' ? StatusShape(Status.working, size: 16, color: k.shell) : const StatusShape(Status.idle, size: 16),
                       title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 14, color: k.ink)),
                       subColor: j.state == 'running' ? k.shell : null,
-                      sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(DateTime.now().subtract(j.elapsed))}',
+                      sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(appNow().subtract(j.elapsed))}',
                       last: i == shells.length - 1,
                     ),
                 ], empty: 'No shells running'),

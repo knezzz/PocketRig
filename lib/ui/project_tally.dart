@@ -15,7 +15,7 @@ SeatState looseState(Host? host, LooseAgent a) {
   if (looseGone(host, a)) return SeatState.stopped; // its tmux session is gone: greyed, not a live agent
   if (a.waiting) return SeatState.needsYou;
   // Working wins: on a shell means the agent itself is idle.
-  if (a.isWorking(DateTime.now())) return SeatState.working;
+  if (a.isWorking(appNow())) return SeatState.working;
   if (jobsOfLoose(host, a).isNotEmpty || subagentsWaitingOf(host, a) > 0) return SeatState.shell;
   return SeatState.idle;
 }

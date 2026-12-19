@@ -80,7 +80,7 @@ class _HostStateTileState extends State<HostStateTile> {
       int? rigs;
       String? version;
       if (ok) {
-        hostLastSeen[h.id] = DateTime.now();
+        hostLastSeen[h.id] = appNow();
         version = await client.version();
         try {
           rigs = (await client.rigs()).where((r) => r.status != 'stopped').length;

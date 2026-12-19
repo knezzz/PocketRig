@@ -32,7 +32,7 @@ import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show appNow, debugAgoClock;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
@@ -163,9 +163,9 @@ class _OwnMedia extends ChatCache {
   _OwnMedia() : super(NativeDatabase.memory());
   @override
   Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => Stream.value([
-        RigMedia('file', '$app/lib/net/retry.dart', null, DateTime.now(), key),
-        RigMedia('file', '$app/test/net/retry_test.dart', null, DateTime.now(), key),
-        RigMedia('video', '/w/shots/after.mp4', null, DateTime.now(), key),
+        RigMedia('file', '$app/lib/net/retry.dart', null, appNow(), key),
+        RigMedia('file', '$app/test/net/retry_test.dart', null, appNow(), key),
+        RigMedia('video', '/w/shots/after.mp4', null, appNow(), key),
       ]);
 }
 
@@ -173,7 +173,7 @@ class _OutputCache extends ChatCache {
   _OutputCache() : super(NativeDatabase.memory());
   @override
   Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId, {bool artifacts = false}) {
-    final at = DateTime.now();
+    final at = appNow();
     RigMedia m(String kind, String ref, int min, [String who = 'r-conveyor/impl']) => RigMedia(kind, ref, null, at.subtract(Duration(minutes: min)), who);
     return Stream.value(artifacts
         ? [m('artifact', 'https://example.com/retry-dashboard', 300)]
@@ -284,7 +284,7 @@ void main() {
             priority: 'routine',
             sourceSession: 'lead@conveyor',
             destinationSession: 'person@external',
-            created: DateTime.now().subtract(const Duration(minutes: 55)));
+            created: appNow().subtract(const Duration(minutes: 55)));
         return Scaffold(
             body: ListenableBuilder(listenable: fleet.feedFor(homelab), builder: (_, __) => QueueCardDetail(
                 q: q,
@@ -975,7 +975,7 @@ void main() {
       final r = CoreQuestion('q2', 'Retry on 409 or skip?', [(id: 'o1', label: 'Retry', recommended: true), (id: 'o2', label: 'Skip', recommended: false)]);
       AgentAsk ask(String id, CoreQuestion c, int hours) => AgentAsk(
           id: id, state: 'done', summary: c.text, body: '', asker: 'lead@conveyor', askedOf: 'person@external',
-          askedAt: DateTime.now().subtract(Duration(hours: hours)), updatedAt: DateTime.now(), questions: [c], answers: {c.id: 'o1'});
+          askedAt: appNow().subtract(Duration(hours: hours)), updatedAt: appNow(), questions: [c], answers: {c.id: 'o1'});
       asks
         ..total = 2
         ..closed = [ask('a1', q, 3), ask('a2', r, 20)]

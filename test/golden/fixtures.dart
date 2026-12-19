@@ -1,4 +1,4 @@
-// A fake host shaped like the sample data on the "RigPocket wireframes"
+import 'dart:io' show Platform;// A fake host shaped like the sample data on the "RigPocket wireframes"
 // boards: daemon (HTTP), SSH commands, a Claude Code session log and a
 // seat terminal. Goldens render the real screens against it.
 import 'dart:async';
@@ -48,7 +48,8 @@ DateTime _now = DateTime.now().toUtc();
 /// The golden boards only: times relative to today at 11:40 local instead, so no wall-clock digit (a card's 'at 12:00') is in a golden.
 /// Call before anything reads a fixture (the start of main). Other tests keep the real clock, which the code under test reads too.
 void pinFixtureClock() {
-  final d = DateTime.now();
+  // GOLDEN_CLOCK_SHIFT_DAYS moves the pinned day, to prove no board reads the real clock.
+  final d = DateTime.now().add(Duration(days: int.parse(Platform.environment['GOLDEN_CLOCK_SHIFT_DAYS'] ?? '0')));
   _now = DateTime(d.year, d.month, d.day, 11, 40).toUtc();
 }
 String _iso(Duration ago) => _now.subtract(ago).toIso8601String();

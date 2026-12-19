@@ -441,7 +441,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     final jobs = _jobsList;
     final subs = _subagents;
     final task = currentTaskFor(s, widget.queue);
-    final running = subs.where((a) => a.lastWrite == null || DateTime.now().difference(a.lastWrite!).inMinutes < 2);
+    final running = subs.where((a) => a.lastWrite == null || appNow().difference(a.lastWrite!).inMinutes < 2);
     return [
       Section('Now', children: [
         if (d?.now != null) DetailRow('Running', Text(d!.now!, style: mono(context, size: kSmall, color: k.ink))),

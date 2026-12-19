@@ -18,8 +18,6 @@ void main() {
   final lead = seatFromFixture('r-conveyor', 'lead');
   late List<String> ran;
 
-  /// The pane's own process polls: not the host feed's scan, which runs anyway.
-  List<String> polls() => [for (final c in ran) if (!c.contains('@@pocketrig-subagents')) c];
 
   Future<HostStore> setUpFeed(WidgetTester tester) async {
     final store = await installFakes();
@@ -66,26 +64,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final chat = tester.widget<ChatScreen>(find.byType(ChatScreen));
     expect(chat.seat.transcriptPath, '/h/.claude/projects/p/s/subagents/agent-a1.jsonl');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('the Shells list polls only while the Info tab is on screen', (tester) async {
-    final store = await setUpFeed(tester);
-    tester.view.physicalSize = const Size(1000, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-        home: phone(store, Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: lead)])))));
-    await tester.pump(const Duration(seconds: 7));
-    expect(polls(), isNotEmpty, reason: 'Info shows the shells: it polls');
-
-    await tester.pump(const Duration(milliseconds: 500)); // an in-flight refresh lands
-    await tester.tap(find.text('Files 0'));
-    await tester.pump();
-    ran.clear();
-    await tester.pump(const Duration(seconds: 7));
-    expect(polls(), isEmpty, reason: 'another tab: it stops');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

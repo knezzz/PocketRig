@@ -51,7 +51,7 @@ void main() {
     }
   }
 
-  /// The dock has the Files and Images tabs, so the Mac has no chips at the bottom.
+  /// The Mac has no chips at the bottom: files and images are the team's Output tab.
   Future<void> check(WidgetTester tester) async {
     expect(find.byType(AgentPanelDock), findsOneWidget);
     expect(find.byType(PanelsStrip), findsNothing);
@@ -59,7 +59,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }
 
-  testWidgets('the Mac terminal has no chips under it: the dock has those tabs', (tester) async {
+  testWidgets('the Mac terminal has no chips under it: files and images are in the team\'s Output tab', (tester) async {
     await open(tester, TerminalScreen(target: SeatTarget('conveyor', seatFromFixture('r-conveyor', 'lead'))), 1200);
     await check(tester);
   });

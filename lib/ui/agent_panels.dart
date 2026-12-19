@@ -12,12 +12,10 @@ import '../main.dart';
 import '../models.dart';
 import 'agent_panels_live.dart';
 import '../data/plugins.dart';
-import 'artifact_viewer.dart';
-import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
 import 'details_card.dart';
-import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
+import 'kit.dart' show SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
 import 'questions_tab.dart';
 import 'status_shape.dart';
@@ -31,8 +29,8 @@ import 'theme.dart';
 class DockTab {
   const DockTab._(this.id);
   final String id;
-  static const info = DockTab._('info'), questions = DockTab._('questions'), files = DockTab._('files'), images = DockTab._('images');
-  static const builtins = [info, questions, files, images];
+  static const info = DockTab._('info'), questions = DockTab._('questions');
+  static const builtins = [info, questions];
 
   /// A plugin's tab, by its `pluginId/tabId` key.
   factory DockTab.plugin(String key) => DockTab._('plugin:$key');
@@ -140,56 +138,6 @@ bool isPanelMedia(RigMedia m) => m.kind == 'image' || m.kind == 'video';
 
 /// The files the agent wrote or edited, newest first.
 List<RigMedia> filesOf(List<RigMedia> all) => [for (final m in all) if (m.kind == 'file') m];
-
-/// The Files panel: the file edits, a row each (a tap opens it). The dock's rows are denser than the phone's.
-class PanelFiles extends StatelessWidget {
-  const PanelFiles({super.key, required this.files, required this.cwd, required this.onOpen, this.dense = false});
-  final List<RigMedia> files;
-  final String? cwd;
-  final void Function(RigMedia) onOpen;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    if (files.isEmpty) return PanelEmpty('No files changed yet', dense: dense);
-    return ListView(children: [
-      for (final m in files)
-        OptionRow(
-          leading: Icon(Icons.description_outlined, size: dense ? 18 : 20),
-          title: Text(m.ref.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(cwd != null && m.ref.startsWith('$cwd/') ? m.ref.substring(cwd!.length + 1) : displayPath(m.ref),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
-          onTap: () => onOpen(m),
-        ),
-    ]);
-  }
-}
-
-/// The Images panel: thumbnails (the newest 30: each is an SSH download; the viewer swipes through all of them). With
-/// [heroWidth] the newest is shown that wide, the rest as thumbnails.
-class PanelImages extends StatelessWidget {
-  const PanelImages({super.key, required this.images, required this.onOpen, this.heroWidth, this.dense = false});
-  final List<RigMedia> images;
-  final void Function(RigMedia) onOpen;
-  final double? heroWidth;
-  final bool dense;
-
-  // shortcut: the newest 30 only.
-  static const maxThumbs = 30;
-
-  @override
-  Widget build(BuildContext context) {
-    if (images.isEmpty) return PanelEmpty('No images yet', dense: dense);
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(dense ? 8 : 12),
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (i, m) in images.take(maxThumbs).indexed)
-          MediaTile(m.ref, key: ValueKey(m.ref), size: i == 0 && heroWidth != null ? heroWidth! : 96, onOpen: () => onOpen(m)),
-      ]),
-    );
-  }
-}
 
 /// A panel with nothing in it yet.
 class PanelEmpty extends StatelessWidget {
@@ -366,31 +314,6 @@ class AgentPanelDock extends StatefulWidget {
 }
 
 class _AgentPanelDockState extends State<AgentPanelDock> {
-  Stream<List<RigMedia>>? _media;
-  String? _key;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final key = chatKey(widget.seat);
-    if (key != _key) {
-      _key = key;
-      _media = seatMedia(context, widget.seat);
-    }
-  }
-
-  @override
-  void didUpdateWidget(AgentPanelDock old) {
-    super.didUpdateWidget(old);
-    if (chatKey(widget.seat) != _key) didChangeDependencies();
-  }
-
-  void _open(BuildContext context, RigMedia m, List<RigMedia> items) {
-    if (agentDockTab.value == DockTab.files) return PanelPreviewHost.open(context, (_) => ArtifactViewer(path: m.ref));
-    final paths = [for (final i in items) i.ref];
-    PanelPreviewHost.open(context, (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: widget.seat));
-  }
-
   Widget _info(BuildContext context, Tokens k, HostFeed? feed) {
     final s = widget.seat;
     final subs = subagentsIn(feed, s), shells = shellCountIn(feed, s);
@@ -429,11 +352,8 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             shape: Border(left: BorderSide(color: k.border)),
             child: SizedBox(
               width: layout.width,
-              child: StreamBuilder<List<RigMedia>>(
-                stream: _media,
-                builder: (context, snap) {
-                  final all = snap.data ?? const <RigMedia>[];
-                  final files = filesOf(all), images = all.where(isPanelMedia).toList();
+              child: Builder(
+                builder: (context) {
                   final host = AppScope.read(context).active;
                   return ListenableBuilder(
                     listenable: pluginStore,
@@ -460,8 +380,6 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                             labels: [
                               'Details',
                               if (asks) 'Questions ${max(seatAsks!.total ?? 0, open)}',
-                              'Files ${files.length}',
-                              'Images ${images.length}',
                               for (final p in plugins) p.title
                             ],
                             leading: [null, if (asks && open > 0) const StatusShape(Status.needsYou, size: 10, semantics: false)],
@@ -485,12 +403,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                                         valueListenable: questionsFocus,
                                         builder: (context, focus, _) =>
                                             QuestionsPanel(host: host, seat: widget.seat, feed: feed, focus: focus))
-                                : tab == DockTab.files
-                                    ? PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files))
-                                    : tab == DockTab.images
-                                        ? PanelImages(
-                                            images: images, dense: true, heroWidth: layout.width - 16, onOpen: (m) => _open(context, m, images))
-                                        : _info(context, k, feed),
+                                : _info(context, k, feed),
                           ),
                         ]);
                       });

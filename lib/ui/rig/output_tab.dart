@@ -18,9 +18,15 @@ import '../theme.dart';
 /// The team's Output tab: what its agents changed (files), made (images, artifacts) and run (shells), each in a card that opens and
 /// closes. Files and images are what the phone's chat cache holds for the team's chats; shells are the processes the host feed last saw.
 class OutputTab extends StatefulWidget {
-  const OutputTab({super.key, required this.rigId, this.seats = const []});
+  const OutputTab({super.key, required this.rigId, this.seats = const [], this.agent, this.section});
   final String rigId;
   final List<Seat> seats;
+
+  /// Only this agent's output (its chat's chips open it): the cached chat's media and its own shells.
+  final Seat? agent;
+
+  /// The card to open and scroll to ('Files changed', 'Images', ...); the rest keep their usual state.
+  final String? section;
 
   @override
   State<OutputTab> createState() => _OutputTabState();
@@ -40,8 +46,15 @@ class _OutputTabState extends State<OutputTab> {
       if (host != null) {
         _host = host;
         setState(() {
-          _media = cache.watchRigMedia(host.id, widget.rigId);
-          _artifacts = cache.watchRigMedia(host.id, widget.rigId, artifacts: true);
+          final a = widget.agent;
+          if (a != null) {
+            final mine = cache.watchChatMedia(host.id, chatKey(a)).asBroadcastStream();
+            _media = mine.map((l) => [for (final m in l) if (m.kind != 'artifact') m]);
+            _artifacts = mine.map((l) => [for (final m in l) if (m.kind == 'artifact') m]);
+          } else {
+            _media = cache.watchRigMedia(host.id, widget.rigId);
+            _artifacts = cache.watchRigMedia(host.id, widget.rigId, artifacts: true);
+          }
         });
       }
     });
@@ -110,7 +123,7 @@ class _OutputTabState extends State<OutputTab> {
             builder: (context, _) {
               final feed = host == null ? null : fleet.feedFor(host);
               final shells = [
-                for (final s in widget.seats)
+                for (final s in widget.agent != null ? [widget.agent!] : widget.seats)
                   if (s.sessionName != null)
                     for (final j in (feed?.jobs[s.sessionName] ?? const <AgentJob>[]).where((j) => j.isShell)) (s, j)
               ];
@@ -123,11 +136,11 @@ class _OutputTabState extends State<OutputTab> {
                     onTap: () => _open(m),
                   );
               return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-                _Section('Files changed', files.length, [
+                _Section('Files changed', files.length, focus: widget.section == 'Files changed', [
                   for (final (i, m) in files.indexed) media(m, Icons.description_outlined, last: i == files.length - 1),
                 ], empty: 'No files changed yet'),
                 const SizedBox(height: 12),
-                _Section('Images', images.length, [
+                _Section('Images', images.length, focus: widget.section == 'Images', [
                   for (final (i, m) in images.indexed)
                     _Row(
                       leading: SizedBox(width: 36, height: 36, child: MediaTile(m.ref, key: ValueKey(m.ref), size: 36, onOpen: () => _open(m))),
@@ -138,11 +151,11 @@ class _OutputTabState extends State<OutputTab> {
                     ),
                 ], empty: 'No images yet'),
                 const SizedBox(height: 12),
-                _Section('Artifacts', arts.length, [
+                _Section('Artifacts', arts.length, focus: widget.section == 'Artifacts', [
                   for (final (i, m) in arts.indexed) media(m, Icons.language, last: i == arts.length - 1),
                 ], open: false, empty: 'No artifacts yet'),
                 const SizedBox(height: 12),
-                _Section('Shells', shells.length, [
+                _Section('Shells', shells.length, focus: widget.section == 'Shells', [
                   for (final (i, (s, j)) in shells.indexed)
                     _Row(
                       leading: StatusShape(j.state == 'running' ? Status.working : Status.idle, size: 16),
@@ -162,18 +175,27 @@ class _OutputTabState extends State<OutputTab> {
 
 /// A card that opens and closes: a 52 px header with its chevron, title and count, then the rows under a line.
 class _Section extends StatefulWidget {
-  const _Section(this.title, this.count, this.rows, {this.open = true, required this.empty});
+  const _Section(this.title, this.count, this.rows, {this.open = true, this.focus = false, required this.empty});
   final String title, empty;
   final int count;
   final List<Widget> rows;
   final bool open;
+
+  /// Asked for: open, and scrolled into view once.
+  final bool focus;
 
   @override
   State<_Section> createState() => _SectionState();
 }
 
 class _SectionState extends State<_Section> {
-  late bool _open = widget.open;
+  late bool _open = widget.open || widget.focus;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focus) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Scrollable.ensureVisible(context, duration: Duration.zero) : null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,3 +270,10 @@ class _Row extends StatelessWidget {
     return onTap == null ? shown : InkWell(onTap: onTap, child: shown);
   }
 }
+
+/// An agent's output as a page of its own (its chat's file and image chips): the same cards as the team's Output tab, only
+/// this agent's, opened on [section].
+void openOutput(BuildContext context, Seat seat, String section) => Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+        appBar: AppBar(title: Text('${seat.logicalId.split('.').last} · Output')),
+        body: OutputTab(rigId: seat.rigId, agent: seat, section: section))));

@@ -809,6 +809,12 @@ void main() {
       addTearDown(() => AppShell.debugStartOnTeams = false);
       return const AppShell();
     }, root: true, width: 1280, height: 1100, before: _asDesktop);
+    // A Mac window whose Home is under 900 wide: the phone's column beside the sidebar, left-aligned, capped at 720.
+    _board('11_home_mac_1000', '11 · Home, Mac 1000 wide', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1000, height: 1000, before: _asDesktop);
     // Project shells by what they run: node and vim in blue (running), the one at its prompt grey.
     _board('10_shells_mac', '10 · Shells by process, Mac sidebar', () {
       showShellRows = true;

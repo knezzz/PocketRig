@@ -184,7 +184,7 @@ class _RigsHomeState extends State<RigsHome> {
             return RefreshIndicator(
               key: const ValueKey('rigs-cards'),
               onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
-              child: wide ? _homeBody(context, hosts, needs) : PageColumn(child: _phoneBody(context, hosts, needs)),
+              child: wide ? _homeBody(context, hosts, needs) : PageColumn(maxWidth: 720, alignment: Alignment.topLeft, child: _phoneBody(context, hosts, needs)),
             );
           });
         },
@@ -230,10 +230,15 @@ class _RigsHomeState extends State<RigsHome> {
       children: [
         _homeHeader(context, actions: [
           if (store.hosts.length > 1)
-            IconButton(
-              tooltip: 'Computers: ${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name}',
-              onPressed: () => _pickHost(context, store.hosts),
-              icon: Icon(Icons.dns_outlined, color: k.muted),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                // Which computers' teams are shown (the 'Show teams of' list).
+                tooltip: 'Computers: ${_host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name}',
+                style: IconButton.styleFrom(minimumSize: const Size(44, 44), side: BorderSide(color: k.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                onPressed: () => _pickHost(context, store.hosts),
+                icon: Icon(Icons.dns_outlined, color: k.muted),
+              ),
             ),
           IconButton(
             // The accent +: the New sheet (agent, shell or team), as the phone's + always was.
@@ -253,7 +258,15 @@ class _RigsHomeState extends State<RigsHome> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(children: [
-              Expanded(child: Text('${h.name} is offline · ${h.address}:${h.daemonPort}', style: TextStyle(fontSize: kText, color: k.muted))),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '${h.name} is offline', style: TextStyle(color: Status.failed.color(k), fontWeight: FontWeight.w600)),
+                    TextSpan(text: ' · ${h.address}:${h.daemonPort}', style: TextStyle(color: k.muted)),
+                  ]),
+                  style: TextStyle(fontSize: kText),
+                ),
+              ),
               TextButton(onPressed: fleet.feedFor(h).refresh, child: const Text('Retry')),
             ]),
           ),

@@ -135,6 +135,26 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a Mac window whose Home is under 900 wide (1000 px window): the phone column with the sidebar, no bottom bar, capped at 720, left-aligned, one column of cards', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnTeams = true;
+    await pumpDesktop(tester, store, width: 1000);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    final cards = find.byType(PhoneProjectCard);
+    expect(cards, findsWidgets);
+    final rects = [for (final e in cards.evaluate()) tester.getRect(find.byWidget(e.widget))];
+    expect({for (final r in rects) r.left}.length, 1, reason: 'one column');
+    expect(rects.first.width, lessThanOrEqualTo(720));
+    final panelLeft = tester.getRect(find.byKey(const ValueKey('rigs-cards'))).left;
+    expect(rects.first.left - panelLeft, lessThan(40), reason: 'left-aligned under the header, not centred');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Mac Home: the summary, the agents working now (newest first), and the projects as cards; no card list, no Inbox column', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;

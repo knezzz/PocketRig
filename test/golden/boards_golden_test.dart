@@ -1,3 +1,4 @@
+import 'package:pocket_rig/data/agent_jobs.dart' show AgentJob;
 import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
 import 'package:pocket_rig/data/core_ask.dart' show CoreQuestion;
 import 'package:pocket_rig/data/agent_questions.dart' show AgentAsk;
@@ -153,6 +154,16 @@ class _InboxLog extends ChatCache {
         ];
 }
 
+class _OwnMedia extends ChatCache {
+  _OwnMedia() : super(NativeDatabase.memory());
+  @override
+  Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => Stream.value([
+        RigMedia('file', '$app/lib/net/retry.dart', null, DateTime.now(), key),
+        RigMedia('file', '$app/test/net/retry_test.dart', null, DateTime.now(), key),
+        RigMedia('video', '/w/shots/after.mp4', null, DateTime.now(), key),
+      ]);
+}
+
 class _OutputCache extends ChatCache {
   _OutputCache() : super(NativeDatabase.memory());
   @override
@@ -162,9 +173,9 @@ class _OutputCache extends ChatCache {
     return Stream.value(artifacts
         ? [m('artifact', 'https://example.com/retry-dashboard', 300)]
         : [
-            m('file', 'lib/net/retry.dart', 4),
-            m('file', 'test/net/retry_test.dart', 9),
-            m('file', 'docs/retry-design.md', 70, 'r-conveyor/lead'),
+            m('file', '$app/lib/net/retry.dart', 4),
+            m('file', '$app/test/net/retry_test.dart', 9),
+            m('file', '$app/docs/design/2026/retry-backoff-and-jitter-design.md', 70, 'r-conveyor/lead'),
             m('video', '/w/shots/after.mp4', 20),
             m('video', '/w/shots/before.mp4', 45, 'r-conveyor/lead'),
           ]);
@@ -889,13 +900,23 @@ void main() {
             details: AgentDetails(seat: seatFromFixture('r-conveyor', 'lead'), jobs: const []),
             rigName: 'conveyor',
             onJobs: () {}));
-    _board('3i_output_tab', '3i · Team Output tab', () {
+    // The team's Output tab with a shell running and one waiting (the feed's jobs by session).
+    Widget output() {
       chatCache = _OutputCache();
       SshExec.debugConnect = (_) async => SshExec.fake((c) async => c.startsWith('readable ') ? [for (var i = 0; i < 5; i++) i].join('\n') : fakeShell(c));
       addTearDown(() => SshExec.debugConnect = null);
       addTearDown(() => chatCache = null);
-      return const Scaffold(body: OutputTab(rigId: 'r-conveyor'));
-    }, root: true);
+      final seats = [seatFromFixture('r-conveyor', 'lead'), seatFromFixture('r-conveyor', 'impl')];
+      String job(int pid, String stat, String cpu, String cmd) =>
+          "J\t$pid\t$stat\t12:00\t$cpu\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval '$cmd' < /dev/null\n";
+      fleet.feedFor(homelab).jobs = {
+        seats[1].sessionName!: AgentJob.parse(job(11, 'S', '4.0', 'flutter test --no-pub') + job(12, 'S', '0.0', 'tail -f log/dev.log')),
+      };
+      return Scaffold(body: OutputTab(rigId: 'r-conveyor', seats: seats));
+    }
+
+    _board('3i_output_tab', '3i · Team Output tab', output, root: true);
+    _board('3j_output_tab_mac', '3j · Team Output tab, Mac', output, root: true, width: 1000, height: 700, before: _asDesktop);
     // The Details card with data: a model, its mode, the account, two answered questions (the Mac dock's tab and the phone's sheet).
     Seat withData() => Seat.fromJson({
           ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),
@@ -921,8 +942,12 @@ void main() {
     }
 
     _board('3g_details_data_mac', '3g · Details with data, Mac',
-        () => Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: withData())])),
-        root: true, width: 1000, height: 900, before: _asDesktop, after: answered);
+        () {
+          chatCache = _OwnMedia();
+          addTearDown(() => chatCache = null);
+          return Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: withData())]));
+        },
+        root: true, width: 1000, height: 1100, before: _asDesktop, after: answered);
     _board('3h_details_data_phone', '3h · Details with data, phone',
         () => SeatDetailsScreen(details: AgentDetails(seat: withData(), jobs: const []), rigName: 'conveyor', onJobs: () {}),
         after: answered);

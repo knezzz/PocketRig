@@ -69,16 +69,16 @@ void main() {
       m('image', '/w/shots/after.png', null),
     ]);
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('/w/docs/retry-design.md'), 200, scrollable: list);
 
     expect(cache.asked, 'h1/r-conveyor');
     expect(find.text('after.png'), findsWidgets);
-    final y = [for (final t in ['retry-design.md', 'after.png']) tester.getTopLeft(find.text(t)).dy];
+    final y = [for (final t in ['/w/docs/retry-design.md', 'after.png']) tester.getTopLeft(find.text(t)).dy];
     expect(y, [...y]..sort());
 
-    await tester.ensureVisible(find.text('retry-design.md'));
+    await tester.ensureVisible(find.text('/w/docs/retry-design.md'));
     await tester.pump();
-    await tester.tap(find.text('retry-design.md'));
+    await tester.tap(find.text('/w/docs/retry-design.md'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ArtifactViewer), findsOneWidget);
     await tester.tap(find.byTooltip('Back').last);
@@ -101,7 +101,7 @@ void main() {
       m('video', '/w/shots/run.mp4', null),
     ]);
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('/w/docs/retry-design.md'), 200, scrollable: list);
 
     await tester.pump(const Duration(milliseconds: 100));
     expect(checks, 1, reason: 'one readable call for every image and video');
@@ -119,7 +119,7 @@ void main() {
     missing = {'/w/shots/phantom.png'};
     await open(tester, [m('image', '/w/shots/phantom.png', null), m('file', '/w/docs/retry-design.md', null)]);
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('/w/docs/retry-design.md'), 200, scrollable: list);
     expect(find.text('phantom.png'), findsWidgets);
     expect(find.byType(MediaTile), findsOneWidget);
 
@@ -140,13 +140,13 @@ void main() {
 
   testWidgets('a section closes and opens from its header; Artifacts starts closed', (tester) async {
     await open(tester, [for (var i = 0; i < 3; i++) m('file', '/w/f$i.md', null)]);
-    expect(find.text('f2.md'), findsOneWidget);
+    expect(find.text('/w/f2.md'), findsOneWidget);
     await tester.tap(find.text('Files changed'));
     await tester.pump();
-    expect(find.text('f2.md'), findsNothing);
+    expect(find.text('/w/f2.md'), findsNothing);
     await tester.tap(find.text('Files changed'));
     await tester.pump();
-    expect(find.text('f2.md'), findsOneWidget);
+    expect(find.text('/w/f2.md'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

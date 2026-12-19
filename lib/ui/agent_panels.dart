@@ -15,6 +15,8 @@ import '../data/plugins.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
 import 'details_card.dart';
+import 'detail_row.dart';
+import 'rig/output_tab.dart' show openOutput;
 import 'kit.dart' show SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
 import 'questions_tab.dart';
@@ -323,6 +325,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
       // What it is doing and what waits for it.
       SeatQueue(seat: s),
       Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: QuestionsCard(s)),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: OutputLink(s)),
       const Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 0), child: SectionLabel('Running here')),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -464,4 +467,31 @@ class AgentInfoButton extends StatelessWidget {
           );
         },
       );
+}
+
+/// The Details column's way to an agent's files and images (the Mac chat has no chips): one card row with their count, opening
+/// its Output. Nothing when it made none.
+class OutputLink extends StatelessWidget {
+  const OutputLink(this.seat, {super.key});
+  final Seat seat;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return StreamBuilder<List<RigMedia>>(
+      stream: seatMedia(context, seat),
+      builder: (context, snap) {
+        final all = snap.data ?? const <RigMedia>[];
+        final n = filesOf(all).length + all.where(isPanelMedia).length;
+        if (n == 0) return const SizedBox.shrink();
+        return Material(
+          color: k.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(14)),
+          child: DetailRow('Files and images', Text('$n', style: TextStyle(fontSize: kText, color: k.muted)),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), onTap: () => openOutput(context, seat, 'Files changed')),
+        );
+      },
+    );
+  }
 }

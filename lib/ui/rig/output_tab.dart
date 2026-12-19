@@ -100,6 +100,14 @@ class _OutputTabState extends State<OutputTab> {
     }
   }
 
+  /// A file's path under the checkout of the agent (or team seat) it is in; the whole path when it is under none.
+  String _rel(String ref) {
+    for (final cwd in [for (final s in widget.agent != null ? [widget.agent!] : widget.seats) s.cwd]) {
+      if (cwd != null && cwd.isNotEmpty && ref.startsWith('$cwd/')) return ref.substring(cwd.length + 1);
+    }
+    return ref;
+  }
+
   /// Who made it: the chat's agent, `r-conveyor/lead` → lead.
   String _who(RigMedia m) => m.chatKey.contains('/') ? m.chatKey.substring(m.chatKey.indexOf('/') + 1) : m.chatKey;
 
@@ -129,8 +137,10 @@ class _OutputTabState extends State<OutputTab> {
               ];
               Widget media(RigMedia m, IconData icon, {bool last = false}) => _Row(
                     leading: Icon(icon, size: 18, color: k.muted),
-                    title: Text(m.name ?? m.ref.split('/').last,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: m.kind == 'file' ? mono(context, size: 14, color: k.ink) : TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
+                    title: m.kind == 'file'
+                        ? _StartEllipsis(_rel(m.ref), mono(context, size: 14, color: k.ink))
+                        : Text(m.name ?? m.ref.split('/').last,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
                     sub: '${_who(m)} · ${ago(m.touchedAt)}',
                     last: last,
                     onTap: () => _open(m),
@@ -277,3 +287,27 @@ void openOutput(BuildContext context, Seat seat, String section) => Navigator.of
     builder: (_) => Scaffold(
         appBar: AppBar(title: Text('${seat.logicalId.split('.').last} · Output')),
         body: OutputTab(rigId: seat.rigId, agent: seat, section: section))));
+
+/// A path that does not fit loses its start ('…/ui/project_icon.dart'), so the file name stays.
+class _StartEllipsis extends StatelessWidget {
+  const _StartEllipsis(this.text, this.style);
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        bool fits(String t) => (TextPainter(text: TextSpan(text: t, style: style), maxLines: 1, textDirection: TextDirection.ltr)..layout())
+                .width <=
+            box.maxWidth;
+        var shown = text;
+        if (!fits(text)) {
+          var lo = 0, hi = text.length; // the most characters from the end that fit with the …
+          while (lo < hi) {
+            final mid = (lo + hi + 1) ~/ 2;
+            fits('…${text.substring(text.length - mid)}') ? lo = mid : hi = mid - 1;
+          }
+          shown = '…${text.substring(text.length - lo)}';
+        }
+        return Text(shown, maxLines: 1, softWrap: false, style: style, semanticsLabel: text);
+      });
+}

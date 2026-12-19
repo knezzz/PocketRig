@@ -245,7 +245,8 @@ void main() {
       expect(focus.hasFocus, isTrue);
       final live = tester.state(find.byType(_Live));
       final mainRight = tester.getTopRight(find.byType(_Live)).dx;
-      WidgetBuilder file = (_) => const ArtifactViewer(path: '/w/c.dart'), image = (_) => const MediaViewer(paths: ['/w/a.png']);
+      Widget file(_) => const ArtifactViewer(path: '/w/c.dart');
+      Widget image(_) => const MediaViewer(paths: ['/w/a.png']);
       for (final (item, shown, page) in [('c.dart', ArtifactViewer, file), ('a.png', MediaViewer, image)]) {
         PanelPreviewHost.open(tester.element(find.byType(_Live)), page);
         await tester.pump(const Duration(milliseconds: 500));
@@ -452,8 +453,9 @@ void main() {
       addTearDown(tester.view.reset);
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
       expect(find.text('Details'), findsOneWidget);
-      expect(find.textContaining('Files'), findsNothing);
-      expect(find.textContaining('Images'), findsNothing);
+      expect(find.textContaining(RegExp(r'^Files \d')), findsNothing, reason: 'no Files tab');
+      expect(find.textContaining(RegExp(r'^Images \d')), findsNothing, reason: 'no Images tab');
+      expect(find.text('Files and images'), findsOneWidget, reason: 'the Details column\'s way to the agent\'s Output');
       expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
       for (final l in ['Folder', 'Context']) {
         expect(find.text(l), findsOneWidget, reason: 'the Details card has $l');
@@ -574,7 +576,7 @@ void main() {
         await tester.tap(chip);
         await tester.pumpAndSettle();
         expect(find.text('lead · Output'), findsOneWidget);
-        expect(find.text('c.dart'), findsOneWidget, reason: 'the Files changed card, open');
+        expect(find.text('/w/c.dart'), findsOneWidget, reason: 'the Files changed card, open');
         expect(find.byType(BottomSheet), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();

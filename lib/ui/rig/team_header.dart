@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/host_store.dart' show isDesktop;
+import '../../data/fleet.dart' show fleet;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../team_grid.dart';
@@ -29,7 +30,7 @@ PageHeader teamHeader(BuildContext context,
   ];
   return PageHeader(
     title: host?.rigLabel(rig.name) ?? rig.name,
-    titleIcon: TeamGrid(withSeats, size: 22),
+    titleIcon: TeamGrid(withSeats, size: 22, feed: host == null ? null : fleet.feedFor(host)),
     titleColor: status.color(k),
     titleTrail: StatusShape(status, size: 18),
     showBack: showBack,

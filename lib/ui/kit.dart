@@ -1421,7 +1421,6 @@ class AgentRow extends StatelessWidget {
     final k = Tokens.of(context);
     final ctx = this.context;
     final ground = tint ?? k.surface;
-    final nameStyle = TextStyle(fontWeight: FontWeight.w600, color: stateInName ? status.color(k) : null);
     final task = withoutStatusWord(status, this.task);
     final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: stateInName ? 18 : 14);
     final saysState = mark != null || (stateInLogo && kind == StatusKind.agent && !noIcon);

@@ -3,14 +3,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../data/chat_cache.dart';
 import '../../data/git_status.dart';
 import '../../main.dart';
 import '../../models.dart';
-import '../../ssh/ssh_exec.dart';
-import '../artifact_viewer.dart';
-import '../chat/media_view.dart';
-import '../common.dart';
 import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
 import '../pr_colors.dart';
@@ -274,124 +269,6 @@ class PrChip extends StatelessWidget {
           ]),
         ),
       ),
-    );
-  }
-}
-
-/// What this rig's chats made (files, images, videos) that is saved on the phone, newest first.
-/// Only what was cached: a chat never opened or synced adds nothing. Hidden when there is none.
-class RigMediaSection extends StatefulWidget {
-  const RigMediaSection({super.key, required this.rigId});
-  final String rigId;
-
-  @override
-  State<RigMediaSection> createState() => _RigMediaSectionState();
-}
-
-class _RigMediaSectionState extends State<RigMediaSection> {
-  Stream<List<RigMedia>>? _media;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final cache = chatCache;
-      if (!mounted || cache == null) return;
-      final host = AppScope.read(context).active;
-      if (host != null) {
-        _host = host;
-        setState(() => _media = cache.watchRigMedia(host.id, widget.rigId));
-      }
-    });
-  }
-
-  Host? _host;
-
-  /// Images and videos are indexed from names in chat text, so some never existed: one batched check hides those
-  /// confirmed missing. Everything shows until then, and a failed check leaves everything shown.
-  final _checked = <String>{}, _gone = <String>{};
-  bool _checking = false;
-  DateTime? _failedAt;
-
-  Future<void> _verify(List<RigMedia> all) async {
-    final host = _host;
-    final todo = [
-      for (final m in all)
-        if ((m.kind == 'image' || m.kind == 'video') && !_checked.contains(m.ref)) m.ref
-    ];
-    if (_checking || host == null || todo.isEmpty) return;
-    if (_failedAt case final t? when DateTime.now().difference(t) < const Duration(seconds: 30)) return;
-    _checking = true;
-    SshExec? ssh;
-    try {
-      ssh = await SshExec.connect(host);
-      final ok = await ssh.readable(todo);
-      _checked.addAll(todo);
-      if (mounted) setState(() => _gone.addAll(todo.where((r) => !ok.contains(r))));
-    } catch (_) {
-      _failedAt = DateTime.now(); // stays shown; a build after the pause tries again
-    } finally {
-      ssh?.close();
-      _checking = false;
-    }
-  }
-
-  static const _shown = 5;
-  bool _all = false;
-
-  void _open(RigMedia m) {
-    switch (m.kind) {
-      case 'image' || 'video':
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MediaViewer(paths: [m.ref])));
-      default:
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: m.ref)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final stream = _media;
-    if (stream == null) return const SizedBox.shrink();
-    final k = Tokens.of(context);
-    return StreamBuilder<List<RigMedia>>(
-      stream: stream,
-      builder: (context, snap) {
-        final all = snap.data ?? const <RigMedia>[];
-        if (all.isNotEmpty) scheduleMicrotask(() => _verify(all));
-        final media = [
-          for (final m in all)
-            if (!_gone.contains(m.ref)) m
-        ];
-        if (media.isEmpty) return const SizedBox.shrink();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 16),
-          SectionLabel('Made by the team · ${media.length}'),
-          BorderedList(children: [
-            for (final m in _all ? media : media.take(_shown))
-              ListTile(
-                dense: true,
-                minVerticalPadding: 12,
-                leading: Icon(
-                    switch (m.kind) {
-                      'image' => Icons.image_outlined,
-                      'video' => Icons.movie_outlined,
-                      _ => Icons.description_outlined,
-                    },
-                    size: 20),
-                title: Text(m.name ?? m.ref.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(ago(m.touchedAt), style: TextStyle(color: k.muted, fontSize: kSmall)),
-                onTap: () => _open(m),
-              ),
-            if (!_all && media.length > _shown)
-              ListTile(
-                dense: true,
-                title: Text('Show more',
-                    style: TextStyle(color: k.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
-                onTap: () => setState(() => _all = true),
-              ),
-          ]),
-        ]);
-      },
     );
   }
 }

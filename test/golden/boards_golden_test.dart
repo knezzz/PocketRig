@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
 import 'package:pocket_rig/data/core_ask.dart' show CoreQuestion;
 import 'package:pocket_rig/data/agent_questions.dart' show AgentAsk;
 import 'package:pocket_rig/ui/questions_tab.dart' show SeatAsks;
@@ -150,6 +151,24 @@ class _InboxLog extends ChatCache {
           '{"type":"assistant","uuid":"a1","timestamp":"2026-11-09T10:00:02Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"I\'d like to run the integration suite."}]}}',
           '{"type":"assistant","uuid":"a2","timestamp":"2026-11-09T10:00:03Z","message":{"id":"m2","role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"npm run test:integration"}}]}}',
         ];
+}
+
+class _OutputCache extends ChatCache {
+  _OutputCache() : super(NativeDatabase.memory());
+  @override
+  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId, {bool artifacts = false}) {
+    final at = DateTime.now();
+    RigMedia m(String kind, String ref, int min, [String who = 'r-conveyor/impl']) => RigMedia(kind, ref, null, at.subtract(Duration(minutes: min)), who);
+    return Stream.value(artifacts
+        ? [m('artifact', 'https://example.com/retry-dashboard', 300)]
+        : [
+            m('file', 'lib/net/retry.dart', 4),
+            m('file', 'test/net/retry_test.dart', 9),
+            m('file', 'docs/retry-design.md', 70, 'r-conveyor/lead'),
+            m('video', '/w/shots/after.mp4', 20),
+            m('video', '/w/shots/before.mp4', 45, 'r-conveyor/lead'),
+          ]);
+  }
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -870,6 +889,13 @@ void main() {
             details: AgentDetails(seat: seatFromFixture('r-conveyor', 'lead'), jobs: const []),
             rigName: 'conveyor',
             onJobs: () {}));
+    _board('3i_output_tab', '3i · Team Output tab', () {
+      chatCache = _OutputCache();
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async => c.startsWith('readable ') ? [for (var i = 0; i < 5; i++) i].join('\n') : fakeShell(c));
+      addTearDown(() => SshExec.debugConnect = null);
+      addTearDown(() => chatCache = null);
+      return const Scaffold(body: OutputTab(rigId: 'r-conveyor'));
+    }, root: true);
     // The Details card with data: a model, its mode, the account, two answered questions (the Mac dock's tab and the phone's sheet).
     Seat withData() => Seat.fromJson({
           ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),

@@ -13,11 +13,11 @@ import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import '../terminal/transport.dart';
 import 'busy.dart';
-import 'empty_note.dart';
 import 'chat_screen.dart';
 import 'common.dart';
 import 'kit.dart';
 import 'rig/overview_tab.dart';
+import 'rig/output_tab.dart';
 import 'rig/rig_actions.dart';
 import 'rig/team_details.dart' show TeamDetails;
 import 'rig/team_header.dart' show teamHeader;
@@ -354,7 +354,7 @@ class RigScreenState extends State<RigScreen> with Polling {
           RigTab.tiles => _tilesBuilt
               ? TilesScreen(rig: _rig, seats: _seats, projectName: widget.projectName, enlarge: _enlarge)
               : const SizedBox.shrink(),
-          RigTab.output => const EmptyNote('Output', 'What the agents changed, made and run will show here.'),
+          RigTab.output => OutputTab(rigId: _rig.id, seats: _seats),
           RigTab.details => TeamDetails(rig: _rig, seats: _seats, projectName: widget.projectName, active: t == _tab, onDeleted: () => _leaveRig(context, _rig.id)),
           _ => RigBody(
               part: switch (t) {

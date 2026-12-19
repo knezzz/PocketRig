@@ -1,0 +1,250 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../data/agent_jobs.dart';
+import '../../data/chat_cache.dart';
+import '../../data/fleet.dart' show fleet;
+import '../../main.dart';
+import '../../models.dart';
+import '../../ssh/ssh_exec.dart';
+import '../artifact_viewer.dart';
+import '../chat/media_view.dart';
+import '../common.dart';
+import '../status_shape.dart';
+import '../theme.dart';
+
+/// The team's Output tab: what its agents changed (files), made (images, artifacts) and run (shells), each in a card that opens and
+/// closes. Files and images are what the phone's chat cache holds for the team's chats; shells are the processes the host feed last saw.
+class OutputTab extends StatefulWidget {
+  const OutputTab({super.key, required this.rigId, this.seats = const []});
+  final String rigId;
+  final List<Seat> seats;
+
+  @override
+  State<OutputTab> createState() => _OutputTabState();
+}
+
+class _OutputTabState extends State<OutputTab> {
+  Stream<List<RigMedia>>? _media, _artifacts;
+  Host? _host;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final cache = chatCache;
+      if (!mounted || cache == null) return;
+      final host = AppScope.read(context).active;
+      if (host != null) {
+        _host = host;
+        setState(() {
+          _media = cache.watchRigMedia(host.id, widget.rigId);
+          _artifacts = cache.watchRigMedia(host.id, widget.rigId, artifacts: true);
+        });
+      }
+    });
+  }
+
+  /// Images and videos are indexed from names in chat text, so some never existed: one batched check hides those
+  /// confirmed missing. Everything shows until then, and a failed check leaves everything shown.
+  final _checked = <String>{}, _gone = <String>{};
+  bool _checking = false;
+  DateTime? _failedAt;
+
+  Future<void> _verify(List<RigMedia> all) async {
+    final host = _host;
+    final todo = [
+      for (final m in all)
+        if ((m.kind == 'image' || m.kind == 'video') && !_checked.contains(m.ref)) m.ref
+    ];
+    if (_checking || host == null || todo.isEmpty) return;
+    if (_failedAt case final t? when DateTime.now().difference(t) < const Duration(seconds: 30)) return;
+    _checking = true;
+    SshExec? ssh;
+    try {
+      ssh = await SshExec.connect(host);
+      final ok = await ssh.readable(todo);
+      _checked.addAll(todo);
+      if (mounted) setState(() => _gone.addAll(todo.where((r) => !ok.contains(r))));
+    } catch (_) {
+      _failedAt = DateTime.now(); // stays shown; a build after the pause tries again
+    } finally {
+      ssh?.close();
+      _checking = false;
+    }
+  }
+
+  void _open(RigMedia m) {
+    switch (m.kind) {
+      case 'image' || 'video':
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MediaViewer(paths: [m.ref])));
+      case 'artifact':
+        launchUrl(Uri.parse(m.ref), mode: LaunchMode.externalApplication);
+      default:
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: m.ref)));
+    }
+  }
+
+  /// Who made it: the chat's agent, `r-conveyor/lead` → lead.
+  String _who(RigMedia m) => m.chatKey.contains('/') ? m.chatKey.substring(m.chatKey.indexOf('/') + 1) : m.chatKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final host = AppScope.of(context).active;
+    return StreamBuilder<List<RigMedia>>(
+      stream: _media,
+      builder: (context, mediaSnap) => StreamBuilder<List<RigMedia>>(
+        stream: _artifacts,
+        builder: (context, artSnap) {
+          final all = mediaSnap.data ?? const <RigMedia>[];
+          if (all.isNotEmpty) scheduleMicrotask(() => _verify(all));
+          final shown = [for (final m in all) if (!_gone.contains(m.ref)) m];
+          final files = [for (final m in shown) if (m.kind == 'file') m];
+          final images = [for (final m in shown) if (m.kind == 'image' || m.kind == 'video') m];
+          final arts = artSnap.data ?? const <RigMedia>[];
+          return ListenableBuilder(
+            listenable: host == null ? ValueNotifier(0) : fleet.feedFor(host),
+            builder: (context, _) {
+              final feed = host == null ? null : fleet.feedFor(host);
+              final shells = [
+                for (final s in widget.seats)
+                  if (s.sessionName != null)
+                    for (final j in (feed?.jobs[s.sessionName] ?? const <AgentJob>[]).where((j) => j.isShell)) (s, j)
+              ];
+              Widget media(RigMedia m, IconData icon, {bool last = false}) => _Row(
+                    leading: Icon(icon, size: 18, color: k.muted),
+                    title: Text(m.name ?? m.ref.split('/').last,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: m.kind == 'file' ? mono(context, color: k.ink) : TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
+                    sub: '${_who(m)} · ${ago(m.touchedAt)}',
+                    last: last,
+                    onTap: () => _open(m),
+                  );
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+                _Section('Files changed', files.length, [
+                  for (final (i, m) in files.indexed) media(m, Icons.description_outlined, last: i == files.length - 1),
+                ], empty: 'No files changed yet'),
+                const SizedBox(height: 12),
+                _Section('Images', images.length, [
+                  for (final (i, m) in images.indexed)
+                    _Row(
+                      leading: SizedBox(width: 36, height: 36, child: MediaTile(m.ref, key: ValueKey(m.ref), size: 36, onOpen: () => _open(m))),
+                      title: Text(m.name ?? m.ref.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
+                      sub: '${_who(m)} · ${ago(m.touchedAt)}',
+                      last: i == images.length - 1,
+                      onTap: () => _open(m),
+                    ),
+                ], empty: 'No images yet'),
+                const SizedBox(height: 12),
+                _Section('Artifacts', arts.length, [
+                  for (final (i, m) in arts.indexed) media(m, Icons.language, last: i == arts.length - 1),
+                ], open: false, empty: 'No artifacts yet'),
+                const SizedBox(height: 12),
+                _Section('Shells', shells.length, [
+                  for (final (i, (s, j)) in shells.indexed)
+                    _Row(
+                      leading: StatusShape(j.state == 'running' ? Status.working : Status.idle, size: 16),
+                      title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.ink)),
+                      sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(DateTime.now().subtract(j.elapsed))}',
+                      last: i == shells.length - 1,
+                    ),
+                ], empty: 'No shells running'),
+              ]);
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A card that opens and closes: a 52 px header with its chevron, title and count, then the rows under a line.
+class _Section extends StatefulWidget {
+  const _Section(this.title, this.count, this.rows, {this.open = true, required this.empty});
+  final String title, empty;
+  final int count;
+  final List<Widget> rows;
+  final bool open;
+
+  @override
+  State<_Section> createState() => _SectionState();
+}
+
+class _SectionState extends State<_Section> {
+  late bool _open = widget.open;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Material(
+      color: k.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          label: '${widget.title}, ${widget.count}',
+          excludeSemantics: true,
+          onTap: () => setState(() => _open = !_open),
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 18, color: k.muted),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(widget.title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
+                  Text('${widget.count}', style: TextStyle(fontSize: kText, color: k.muted)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        if (_open)
+          DecoratedBox(
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
+            child: widget.count == 0
+                ? Padding(padding: const EdgeInsets.all(16), child: Text(widget.empty, style: metaText(context, color: k.muted)))
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.rows),
+          ),
+      ]),
+    );
+  }
+}
+
+/// One output row: a mark, the name, a muted line under it, a line under the row unless it is [last].
+class _Row extends StatelessWidget {
+  const _Row({required this.leading, required this.title, required this.sub, this.onTap, this.last = false});
+  final Widget leading, title;
+  final String sub;
+  final VoidCallback? onTap;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          leading,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              title,
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    final shown = DecoratedBox(decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: k.divider))), child: row);
+    return onTap == null ? shown : InkWell(onTap: onTap, child: shown);
+  }
+}

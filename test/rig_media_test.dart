@@ -7,7 +7,7 @@ import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart';
 import 'package:pocket_rig/ui/chat/media_view.dart';
-import 'package:pocket_rig/ui/rig/overview_tab.dart' show RigMediaSection;
+import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -17,9 +17,9 @@ class _Cache extends ChatCache {
   final List<RigMedia> media;
   String? asked;
   @override
-  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId) {
+  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId, {bool artifacts = false}) {
     asked = '$hostId/$rigId';
-    return Stream.value(media);
+    return Stream.value(artifacts ? const [] : media);
   }
 }
 
@@ -54,7 +54,7 @@ void main() {
         return [for (final (i, p) in paths.indexed) if (!missing.contains(p)) i].join('\n');
       });
     };
-    await tester.pumpWidget(MaterialApp(home: phone(store, const Scaffold(body: SingleChildScrollView(child: RigMediaSection(rigId: 'r-conveyor'))))));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const Scaffold(body: OutputTab(rigId: 'r-conveyor')))));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -63,7 +63,7 @@ void main() {
   final now = DateTime.now();
   RigMedia m(String kind, String ref, String? name) => RigMedia(kind, ref, name, now, 'r-conveyor/lead');
 
-  testWidgets('the media section lists what the rig made, newest first, from the cache', (tester) async {
+  testWidgets('the Output tab lists what the rig made, newest first, from the cache', (tester) async {
     await open(tester, [
       m('file', '/w/docs/retry-design.md', null),
       m('image', '/w/shots/after.png', null),
@@ -72,7 +72,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
 
     expect(cache.asked, 'h1/r-conveyor');
-    expect(find.text('after.png'), findsOneWidget);
+    expect(find.text('after.png'), findsWidgets);
     final y = [for (final t in ['retry-design.md', 'after.png']) tester.getTopLeft(find.text(t)).dy];
     expect(y, [...y]..sort());
 
@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.byTooltip('Back').last);
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.text('after.png'));
+    await tester.tap(find.text('after.png').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(MediaViewer), findsOneWidget);
 
@@ -106,9 +106,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(checks, 1, reason: 'one readable call for every image and video');
     expect(find.text('phantom.png'), findsNothing);
-    expect(find.text('after.png'), findsOneWidget);
-    expect(find.text('run.mp4'), findsOneWidget);
-    expect(find.text('Made by the team · 3'), findsOneWidget);
+    expect(find.text('after.png'), findsWidgets);
+    expect(find.text('run.mp4'), findsWidgets);
+    expect(find.byType(MediaTile), findsNWidgets(2), reason: 'two images are left');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -120,47 +120,33 @@ void main() {
     await open(tester, [m('image', '/w/shots/phantom.png', null), m('file', '/w/docs/retry-design.md', null)]);
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('retry-design.md'), 200, scrollable: list);
-    expect(find.text('phantom.png'), findsOneWidget);
-    expect(find.text('Made by the team · 2'), findsOneWidget);
+    expect(find.text('phantom.png'), findsWidgets);
+    expect(find.byType(MediaTile), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a rig with nothing cached shows no media section', (tester) async {
+  testWidgets('a rig with nothing cached says so in each section', (tester) async {
     await open(tester, []);
-    final list = find.byType(Scrollable).first;
-    await tester.drag(list, const Offset(0, -3000));
-    await tester.pump();
-    expect(find.text('Made by the team'), findsNothing);
+    expect(find.text('No files changed yet'), findsOneWidget);
+    expect(find.text('No images yet'), findsOneWidget);
+    expect(find.text('Artifacts'), findsOneWidget);
+    expect(find.text('No artifacts yet'), findsNothing, reason: 'Artifacts starts closed');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('more than five: exactly 5 and Show more, which shows the rest in the same list', (tester) async {
-    await open(tester, [for (var i = 0; i < 10; i++) m('file', '/w/f$i.md', null)]);
-    final list = find.byType(Scrollable).first;
-    Future<void> reveal(Finder f) async {
-      for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
-        await tester.drag(list, const Offset(0, -250));
-        await tester.pump();
-      }
-      await tester.ensureVisible(f);
-    }
-
-    await reveal(find.text('Show more', skipOffstage: false));
-    final files =
-        find.byWidgetPredicate((w) => w is Text && RegExp(r'^f\d\.md$').hasMatch(w.data ?? ''), skipOffstage: false);
-    expect(files, findsNWidgets(5));
-    expect(find.text('f9.md', skipOffstage: false), findsNothing);
-
-    // Its tile is built but below the fold in this harness: press it without a pointer.
-    tester.widget<ListTile>(find.widgetWithText(ListTile, 'Show more', skipOffstage: false)).onTap!();
+  testWidgets('a section closes and opens from its header; Artifacts starts closed', (tester) async {
+    await open(tester, [for (var i = 0; i < 3; i++) m('file', '/w/f$i.md', null)]);
+    expect(find.text('f2.md'), findsOneWidget);
+    await tester.tap(find.text('Files changed'));
     await tester.pump();
-    expect(files, findsNWidgets(10));
-    expect(find.text('f9.md', skipOffstage: false), findsOneWidget);
-    expect(find.text('Show more', skipOffstage: false), findsNothing);
+    expect(find.text('f2.md'), findsNothing);
+    await tester.tap(find.text('Files changed'));
+    await tester.pump();
+    expect(find.text('f2.md'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

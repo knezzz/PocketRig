@@ -4,8 +4,8 @@ import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../setting_row.dart';
 import '../theme.dart';
-import 'rig_actions.dart' show deleteRig, stopRig;
-import 'rig_messages_section.dart';
+import 'progress_tab.dart' show ProgressBody;
+import 'rig_actions.dart' show deleteRig, restartRig, stopRig;
 
 /// A team's Details tab: where it runs (computer, project, folder, worktree, how long), what it holds, and Stop (Delete once it has
 /// stopped). Rows are the app's one [SettingRow].
@@ -46,22 +46,51 @@ class TeamDetails extends StatelessWidget {
               SettingRow('Project', value: projectName),
               if (cwd != null) SettingRow('Folder', value: cwd, monoValue: true),
               if (cwd != null) SettingRow('Worktree', value: worktreeName(cwd) ?? 'main checkout'),
-              if (rig.uptime != null) SettingRow('Up for', value: rig.uptime),
+              _TeamFile(rig),
+          if (rig.uptime != null) SettingRow('Started', value: '${rig.uptime} ago'),
             ]),
             SettingGroup('Seats', [
               SettingRow('Agents',
                   sub: [if (claude > 0) '$claude Claude Code', if (codex > 0) '$codex Codex'].join(', '), value: '${agents.length}'),
             ]),
             SettingGroup('Team', [
+          if (!stopped)
+            SettingRow('Restart team',
+                sub: 'Stops every agent, then starts them again',
+                trailing: OutlinedButton(onPressed: () => restartRig(context, rig, seats), child: const Text('Restart…'))),
               SettingRow(stopped ? 'Delete team' : 'Stop team',
                   sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
             ]),
             const SizedBox(height: 20),
-            RigMessagesSection(rig: rig, active: active),
+            ProgressBody(rig: rig, active: active, embedded: true),
             ]),
           ),
         ),
       ],
     );
   }
+}
+
+/// The team file's name, once the daemon says which file launched the team; no row without one.
+class _TeamFile extends StatefulWidget {
+  const _TeamFile(this.rig);
+  final Rig rig;
+  @override
+  State<_TeamFile> createState() => _TeamFileState();
+}
+
+class _TeamFileState extends State<_TeamFile> {
+  String? _file;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_file != null) return;
+    AppScope.clientOf(context)?.rigSpecSource(widget.rig.id).then((p) {
+      if (mounted && p != null) setState(() => _file = p.split('/').last);
+    }, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => _file == null ? const SizedBox.shrink() : SettingRow('Team file', value: _file, monoValue: true);
 }

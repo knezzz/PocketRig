@@ -272,9 +272,10 @@ class StatusIcon extends StatelessWidget {
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = false,
         kind = StatusKind.agent;
-  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint, this.word})
+  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint, this.word, this.glyph})
       : status = null,
         icon = AppIconKind.agent,
         kind = StatusKind.agent;
@@ -285,6 +286,7 @@ class StatusIcon extends StatelessWidget {
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = true,
         kind = StatusKind.subagent;
 
@@ -294,6 +296,7 @@ class StatusIcon extends StatelessWidget {
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = true,
         kind = StatusKind.shell;
   final AppIconKind icon;
@@ -315,6 +318,9 @@ class StatusIcon extends StatelessWidget {
   /// border line and no rig badge (the tree already nests rig agents), so a 28dp row keeps its height.
   final bool compact;
 
+  /// The runtime logo's size when it is not the default (the team's Agents rows: 22).
+  final double? glyph;
+
   /// The row's background, for the gap ring behind the badge; the card surface by default.
   final Color? ground;
 
@@ -331,7 +337,7 @@ class StatusIcon extends StatelessWidget {
             message: word ?? RuntimeGlyph.label(runtime),
             triggerMode: word == null ? TooltipTriggerMode.manual : null,
             excludeFromSemantics: true,
-            child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: tint ?? k.muted),
+            child: RuntimeGlyph(runtime, size: glyph ?? (isDesktop ? 16 : (compact ? 18 : 20)), color: tint ?? k.muted),
           )
         else
           AppIcon(icon,

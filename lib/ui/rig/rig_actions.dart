@@ -134,6 +134,14 @@ Future<void> stopRig(BuildContext context, Rig rig, List<Seat> seats) async {
   await _rigWork(context, rig, 'Stopped ${rig.name}', (api) => api.down(rig.id, snapshot: snapshot));
 }
 
+/// Stops the team with a snapshot (the stop sheet asks first), then starts it again from that snapshot.
+Future<void> restartRig(BuildContext context, Rig rig, List<Seat> seats) async {
+  if (busyKeys.value.contains(rig.id)) return;
+  if (await confirmStopRig(context, rig, seats) == null || !context.mounted) return;
+  if (!await _rigWork(context, rig, 'Stopped ${rig.name}', (api) => api.down(rig.id, snapshot: true)) || !context.mounted) return;
+  await restoreRigOnce(context, rig);
+}
+
 Future<void> restoreRigOnce(BuildContext context, Rig rig) async {
   final host = AppScope.read(context).active;
   if (host == null) return;

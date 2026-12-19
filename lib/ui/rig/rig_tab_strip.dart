@@ -44,6 +44,8 @@ TabStrip<String> rigTabStrip(BuildContext context,
     semanticLabel: 'Team views',
     reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
     flush: true,
+    // Six tabs share a phone's 350: 8 each side fits them whole (the canvas), a window keeps the 14.
+    tabPadding: isDesktop ? 14 : 8,
     hairline: false,
   );
 }

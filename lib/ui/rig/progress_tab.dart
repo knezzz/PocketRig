@@ -48,11 +48,14 @@ Status sliceStatus(String status) => switch (status) {
 /// work touches this rig, with its acceptance checks and latest story.
 /// Read-only; OpenRig owns the files. The seats' handoffs are on the Work screen.
 class ProgressBody extends StatefulWidget {
-  const ProgressBody({super.key, required this.rig, this.active = true, this.wide = false});
+  const ProgressBody({super.key, required this.rig, this.active = true, this.wide = false, this.embedded = false});
   final Rig rig;
 
   /// The body's pane is 1000dp or more: the slices and checklists flex 560-720 beside a 360 column of the rig's messages.
   final bool wide;
+
+  /// Inside another scroll (a team's Details): the sections stacked, no list of its own.
+  final bool embedded;
 
   /// On screen: the rig's messages are read (over SSH) only then.
   final bool active;
@@ -144,6 +147,7 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
             style: sheetAction,
           ),
     ];
+    if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...left, const SizedBox(height: 8), ...right]);
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
@@ -169,45 +173,6 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
                 ...right,
                 const SizedBox(height: 24), // the card never touches the window's edge at the end of the scroll
               ],
-      ),
-    );
-  }
-}
-
-/// The rig's destructive action, explained, at the foot of the Agents tab: the text, then a full-width button. The confirm it
-/// opens names what happens and carries the filled red.
-class RigDangerZone extends StatelessWidget {
-  const RigDangerZone({super.key, required this.rig, required this.action});
-  final Rig rig;
-  final (String, IconData, VoidCallback) action;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final stopped = rig.status == 'stopped';
-    final red = k.kill;
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(border: Border.all(color: red.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(kRadius)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Danger zone', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: red)),
-          const SizedBox(height: 8),
-          Text(
-              stopped
-                  ? 'Deleting ${rig.name} removes it and its saved state for good. Restore it instead to bring its agents back.'
-                  : 'Stopping ${rig.name} ends its agents and their shells. You can save its state first and restore it later; questions waiting for you stay in Needs you.',
-              style: TextStyle(fontSize: kText, color: k.muted, height: 1.4)),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: action.$3,
-            icon: Icon(action.$2, size: 20),
-            label: Text(action.$1),
-            style: OutlinedButton.styleFrom(
-                foregroundColor: red, side: BorderSide(color: red)).merge(sheetAction),
-          ),
-        ]),
       ),
     );
   }

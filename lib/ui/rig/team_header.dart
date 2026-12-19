@@ -36,10 +36,18 @@ PageHeader teamHeader(BuildContext context,
       child: Text(parts.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: k.muted, fontSize: kSmall)),
     ),
     actions: [
-      IconButton(
+      // A bordered 44 box: its edge, not an ink inside it, sits on the gutter (a bare IconButton is moved out by the header).
+      SizedBox.square(
+        dimension: 44,
+        child: IconButton(
           tooltip: 'Team options',
           icon: const Icon(Icons.more_horiz),
+          style: IconButton.styleFrom(
+              fixedSize: const Size(44, 44),
+              backgroundColor: k.control,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: k.divider))),
           onPressed: () => showRigSheet(context, rig, seats, projectName: projectName, onRigPage: true, onDeleted: onDeleted)),
+      ),
     ],
     bottom: bottom,
     endsWithTabs: bottom != null,

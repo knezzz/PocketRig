@@ -1427,7 +1427,7 @@ class AgentRow extends StatelessWidget {
     final ground = tint ?? k.surface;
     final nameStyle = TextStyle(fontWeight: FontWeight.w600, color: stateInName ? status.color(k) : null);
     final task = withoutStatusWord(status, this.task);
-    final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: 14);
+    final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: stateInName ? 18 : 14);
     final saysState = mark != null || (stateInLogo && kind == StatusKind.agent && !noIcon);
     // With a mouse the right end is a 48 slot: the mark, and the ⋯ over it on hover.
     final slot = navMouse() && (mark != null || onMore != null || moreSlot);
@@ -1462,8 +1462,8 @@ class AgentRow extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: RowTile(
-                minHeight: 56,
-                padding: EdgeInsets.fromLTRB(12 + indent, 8, 12, 8),
+                minHeight: stateInName ? 64 : 56,
+                padding: EdgeInsets.fromLTRB((stateInName ? 16 : 12) + indent, 8, stateInName ? 16 : 12, 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1472,7 +1472,7 @@ class AgentRow extends StatelessWidget {
                 leading: noIcon
                     ? const SizedBox.square(dimension: 18)
                     : switch (kind) {
-                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo || stateInName ? status.color(k) : null, word: stateInLogo ? status.label : null),
+                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo || stateInName ? status.color(k) : null, word: stateInLogo ? status.label : null, glyph: stateInName ? 22 : null),
                         StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
                         StatusKind.shell => StatusIcon.shell(status, ground: ground, glyph: shellGlyph),
                       },

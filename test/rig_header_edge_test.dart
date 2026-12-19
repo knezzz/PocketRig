@@ -25,7 +25,7 @@ void main() {
       final card = tester.widgetList<Material>(find.byType(Material)).map((m) => tester.getRect(find.byWidget(m))).firstWhere((r) => r.top > 230 && r.width < w);
       expect(card.left, back, reason: 'the first card');
       expect(tester.getRect(find.textContaining('app · ').first).left, tester.getRect(find.text('conveyor').first).left, reason: 'the meta line under the title, after the arrow');
-      expect(tester.getRect(find.byIcon(Icons.more_horiz).first).right - 4, w - 20, reason: 'the ⋯ ink on the right margin');
+      expect(tester.getRect(find.byTooltip('Team options')).right, w - 20, reason: 'the ⋯ box on the right margin');
       expect(card.right, w - 20, reason: 'the first card, right edge');
     });
     testWidgets('the Work tab at $w: the switcher, filters, board tabs and cards start on the same edge as the header', (tester) async {

@@ -8,6 +8,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:alchemist/alchemist.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/rig/seat_queue.dart';
@@ -808,6 +809,20 @@ void main() {
       AppScope.resetClients();
       return const AppShell();
     }, root: true, width: 1280, height: 800, before: _asDesktop);
+    // The sidebar as the canvas draws it: a team with an agent that needs you, the main agent's word, running shells, the pointer on a row (its ⋯).
+    _board('10_sidebar_hover_mac', '10 · Sidebar, pointer on a row, Mac', () {
+      showShellRows = true;
+      _markMain();
+      fleet.reset();
+      AppScope.resetClients();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+      final g = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await g.addPointer(location: Offset.zero);
+      addTearDown(g.removePointer);
+      await g.moveTo(t.getCenter(find.text('impl').first));
+      await t.pump(const Duration(milliseconds: 200));
+    });
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

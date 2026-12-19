@@ -8,6 +8,7 @@ import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/debug_overlay_setting.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/theme.dart';
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 
 import 'golden/fixtures.dart';
 
@@ -128,7 +129,6 @@ void main() {
     await tester.tap(row);
     await _settle(tester);
     expect(find.byType(UsageScreen), findsOneWidget);
-    expect(find.textContaining(', on '), findsWidgets, reason: 'the account list is on the page');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

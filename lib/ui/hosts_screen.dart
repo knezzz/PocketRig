@@ -14,7 +14,7 @@ import 'kit.dart';
 import 'open_agents_on.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
-import 'usage_screen.dart' show UsageScreen;
+import 'desktop_shell.dart' show openUsage;
 import '../data/accounts.dart' show accountsNow;
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
@@ -136,7 +136,7 @@ class _UsageSection extends StatelessWidget {
                   title: 'Usage',
                   meta: '$name ${w.usedPercent}% of the 5-hour limit used',
                   arrow: true,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen())),
+                  onTap: () => openUsage(context),
                 ),
               ]),
             );

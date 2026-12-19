@@ -60,6 +60,15 @@ class DetailPane extends InheritedWidget {
 /// Where a list opens what was tapped: the detail pane when the desktop
 /// shows one (cleared down to whatever still has unsaved edits), else the
 /// list's own navigator.
+/// The shell's own way to the Usage page (the sidebar card lights on the Mac); null with no shell on screen.
+VoidCallback? _shellOpensUsage;
+
+/// The one way to the Usage page: through the shell when there is one, else a route on the detail navigator.
+void openUsage(BuildContext context) {
+  final shell = _shellOpensUsage;
+  shell != null ? shell() : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen()));
+}
+
 NavigatorState detailNavigator(BuildContext context) {
   final own = Navigator.of(context);
   final pane = context.getInheritedWidgetOfExactType<DetailPane>()?.nav.currentState;
@@ -186,6 +195,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _panelHistory = _history;
     _shown = _detail;
+    _shellOpensUsage = _openUsage;
     inboxRequests.addListener(_openInbox);
     subagentRequests.addListener(_openSubagent);
   }
@@ -193,6 +203,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     if (_shown == _detail) _shown = null;
+    if (identical(_shellOpensUsage, _openUsage)) _shellOpensUsage = null;
     if (_panelHistory == _history) _panelHistory = null;
     inboxRequests.removeListener(_openInbox);
     subagentRequests.removeListener(_openSubagent);

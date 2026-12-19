@@ -389,7 +389,7 @@ class _RecentScreenState extends State<RecentScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Row(children: [
-                  Text('Needs you · $waiting', style: metaText(context, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
+                  Text('Needs you · $waiting', style: metaText(context, size: 13, color: k.muted, weight: FontWeight.w600)),
                   const Spacer(),
                   TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
                 ]),

@@ -444,8 +444,8 @@ class Segmented<T> extends StatelessWidget {
       );
 }
 
-/// The one section heading (and field label in a card): sentence case, mono, muted.
-TextStyle sectionLabelStyle(BuildContext context, {double size = 11}) =>
+/// The one section heading (and field label in a card): sentence case, Inter, muted.
+TextStyle sectionLabelStyle(BuildContext context, {double size = 13}) =>
     metaText(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
 
 /// "Running · 2": the heading above a group. [leading] is a mark before it (the needs-you shape);

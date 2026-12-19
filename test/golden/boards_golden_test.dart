@@ -547,7 +547,10 @@ void main() {
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
       showLoose = true;
       return const RigsHome();
-    }, root: true, width: 1280, height: 900);
+    }, root: true, width: 1280, height: 900, before: () {
+      markConveyorMain = true;
+      fleet.reset();
+    });
     _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
       isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
@@ -596,7 +599,11 @@ void main() {
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1));
     // A 1280-wide window: the rig's actions are buttons in the header bar, not tiles.
     _board('2c_rig_wide', '2c · Rig, 1280 wide',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: _asDesktop);
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: () {
+      _asDesktop();
+      markConveyorMain = true;
+      fleet.reset();
+    });
     // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
     _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
         () => RigHost(rig: rigFromFixture('r-conveyor'), projectName: 'app'), root: true, width: 1280, height: 900, before: () {

@@ -449,7 +449,7 @@ class _RigsHomeState extends State<RigsHome> {
               const SizedBox(width: 8),
               Flexible(
                   child: Text(p.nothingHere ? 'nothing running · ${heading.sub}' : heading.sub,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kSmall, color: p.nothingHere ? goneColor(k) : k.muted))),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: p.nothingHere ? goneColor(k) : k.muted))),
             ])),
             if (t.needs > 0) Text('${t.needs}', style: metaText(context, color: k.wait, weight: FontWeight.w700)),
             // The x: on a hover with a mouse, always for a finger (after a confirm).

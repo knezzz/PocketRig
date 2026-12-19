@@ -307,7 +307,13 @@ class OpenRigClient {
 
   /// The last representative read per rig, with the seat count it was read at: it changes only when the team's seats do, so a
   /// seat poll reads it again only then (or when none was read yet), and a failed or slow read keeps the last known one.
-  final Map<String, (int, String?)> _main = {};
+  final Map<String, (int, String?, DateTime)> _main = {};
+
+  /// A cached representative older than this is read again, so a changed team lead shows without a change in seat count.
+  static const _mainMaxAge = Duration(minutes: 5);
+
+  /// The clock for [_mainMaxAge]; a test moves it.
+  DateTime Function() mainClock = DateTime.now;
 
   /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
   Future<List<Seat>> seats(String rigId) async {
@@ -318,10 +324,10 @@ class OpenRigClient {
     var main = known?.$2;
     if (known == null) {
       final got = await first!;
-      if (got.$1) _main[rigId] = (seats.length, main = got.$2);
-    } else if (known.$1 != seats.length) {
+      if (got.$1) _main[rigId] = (seats.length, main = got.$2, mainClock());
+    } else if (known.$1 != seats.length || mainClock().difference(known.$3) > _mainMaxAge) {
       final got = await representative(rigId);
-      if (got.$1) _main[rigId] = (seats.length, main = got.$2);
+      if (got.$1) _main[rigId] = (seats.length, main = got.$2, mainClock());
     }
     if (main != null) {
       for (final s in seats) {

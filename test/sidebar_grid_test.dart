@@ -80,7 +80,7 @@ void main() {
     final store = await installFakes();
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: AppShell())));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: const AppShell())));
     await tester.pumpAndSettle();
     await openDrawer(tester);
     final drawer = find.byType(Drawer);

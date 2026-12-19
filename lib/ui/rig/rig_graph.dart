@@ -536,7 +536,7 @@ class GraphSeatCard extends StatelessWidget {
               if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(Status.of(state), size: 10, semantics: false),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
+                child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
             ]),
             // The state, which agent runs it, then the age: the end of the line gives way first.

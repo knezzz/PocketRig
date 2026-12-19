@@ -104,7 +104,7 @@ class SeatGraph extends StatelessWidget {
               solid: solid || solidBands,
               band: k.faint,
               podLabel: TextStyle(
-                  fontFamily: fontMono, fontSize: 10, fontWeight: FontWeight.w500, color: k.muted),
+                  fontFamily: fontText, fontSize: 10, fontWeight: FontWeight.w600, color: k.muted),
             ),
           ),
           ),
@@ -192,7 +192,7 @@ class SeatNode extends StatelessWidget {
             child: FitSpans([
               [
                 TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText)),
-                if (extra != null) TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+                if (extra != null) TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontText, fontSize: 11, color: k.muted)),
               ],
               [TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText))],
             ], style: const TextStyle(height: 1.25)),
@@ -232,7 +232,7 @@ class SeatNode extends StatelessWidget {
               const SizedBox(width: 8),
               Text('${ctx.round()}%',
                   style: TextStyle(
-                      fontFamily: fontMono,
+                      fontFamily: fontText,
                       fontSize: 10,
                       color: contextColor(ctx, k),
                       fontWeight: contextWeight(ctx))),

@@ -325,7 +325,7 @@ class GraphWireRow extends StatelessWidget {
             builder: (context, box) => Wrap(spacing: 8, children: [
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth),
-                child: Text(to.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.ink)),
+                child: Text(to.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
               Text([if (wire.item != null) shortTaskId(wire.item!.id), kindWord(wire.kind)].join(' · '),
                   style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),

@@ -47,6 +47,19 @@ void main() {
     expect((await c.seats('r1')).first.isMain, isTrue, reason: 'no flicker when a read would fail');
   });
 
+  test('a cached representative is read again after 5 minutes, so a changed lead shows with the same seat count', () async {
+    rigReads = 0;
+    var now = DateTime(2026, 12, 19, 12);
+    final c = client(rig: 'lead@team')..mainClock = () => now;
+    await c.seats('r1');
+    now = now.add(const Duration(minutes: 4));
+    await c.seats('r1');
+    expect(rigReads, 1, reason: 'still fresh at 4 minutes');
+    now = now.add(const Duration(minutes: 2));
+    await c.seats('r1');
+    expect(rigReads, 2, reason: 'read again at 6 minutes');
+  });
+
   test('no representative (none or several roots), or a failed read: no main agent, and the seats still list', () async {
     expect((await client(rig: null).seats('r1')).any((s) => s.isMain), isFalse);
     expect((await client(rigFails: true).seats('r1')).map((s) => s.logicalId), ['lead', 'impl']);

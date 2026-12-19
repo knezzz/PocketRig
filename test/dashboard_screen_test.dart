@@ -6,10 +6,8 @@ import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/ui/dashboard_screen.dart';
 import 'package:pocket_rig/ui/project_tally.dart' show hostActiveCounts;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
-import 'package:pocket_rig/ui/rigs_home.dart' show RigsHome;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
 
-import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
@@ -72,21 +70,6 @@ void main() {
     expect(find.text('No agents'), findsOneWidget);
     expect(find.text('0 agents on 2 computers'), findsOneWidget, reason: 'no agents and no need you from the offline host');
     expect(find.text('homelab is offline: its agents are not listed'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('desktop: the sidebar\'s Dashboard row opens it in the content panel, and its + N more goes to the Rigs home', (tester) async {
-    final store = await installFakes();
-    await pumpDesktop(tester, store);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Dashboard'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(DashboardScreen), findsOneWidget);
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
-    tester.widget<DashboardScreen>(find.byType(DashboardScreen)).onRigsHome!();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(RigsHome), findsOneWidget, reason: 'the Rigs home opened');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

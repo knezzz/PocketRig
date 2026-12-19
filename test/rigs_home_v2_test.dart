@@ -151,11 +151,10 @@ void main() {
     }
     final card = find.byKey(const ValueKey('rigs-cards'));
     expect(find.descendant(of: card, matching: find.textContaining('is offline')), findsOneWidget);
-    // The sidebar does the same.
-    final side = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    final sideMac = find.descendant(of: side, matching: find.text('macbook'));
-    final sideLab = find.descendant(of: side, matching: find.text('homelab'));
-    expect(tester.getTopLeft(sideMac).dy, lessThan(tester.getTopLeft(sideLab).dy), reason: 'the sidebar lists the live computer first too');
+    // The sidebar says the same, once.
+    final side = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
+    expect(find.descendant(of: side, matching: find.text('homelab is offline')), findsOneWidget);
+    expect(find.descendant(of: side, matching: find.textContaining('macbook is offline')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });

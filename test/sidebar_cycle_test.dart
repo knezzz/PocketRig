@@ -14,7 +14,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first;
     double turns(String tip) => tester.widget<AnimatedRotation>(
         find.descendant(of: find.descendant(of: sidebar, matching: find.byTooltip(tip)), matching: find.byType(AnimatedRotation))).turns;
 
@@ -59,7 +59,7 @@ void main() {
     // ignore: invalid_use_of_protected_member
     feed.notifyListeners();
     await tester.pump(const Duration(milliseconds: 300));
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first;
     Finder tip(String t) => find.descendant(of: sidebar, matching: find.byTooltip(t));
     expect(tip('quiet showing active agents'), findsOneWidget, reason: 'an idle agent runs: the rig starts on active, not folded');
     expect(find.text('dozing'), findsOneWidget, reason: 'idle keeps its row');
@@ -83,7 +83,7 @@ void main() {
     // ignore: invalid_use_of_protected_member
     feed.notifyListeners();
     await tester.pump(const Duration(milliseconds: 300));
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first;
     Finder tip(String t) => find.descendant(of: sidebar, matching: find.byTooltip(t));
     Future<void> tap(String t) async {
       await tester.ensureVisible(tip(t));

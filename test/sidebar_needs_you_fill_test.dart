@@ -13,7 +13,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('lead').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder rowOf(String name) => find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(Material)).first;
     // The canvas: no tint on an agent row, whatever its state; its icon, name and status icon already say it.
     expect(tester.widget<Material>(rowOf('lead')).color, Colors.transparent, reason: 'lead waits on you: still no fill');

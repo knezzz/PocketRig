@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/project_tally.dart';
-import 'package:pocket_rig/ui/rigs_home.dart' show HostActiveCount;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -37,14 +36,6 @@ void main() {
     feed.notifyListeners();
     await tester.pump(const Duration(milliseconds: 300));
     expect(hostActiveCounts(homelab).active, before + 1, reason: 'the agent on a shell counts');
-    // Folded: the sidebar header and the Rigs home's show the same text through the same widget.
-    fleet.toggleHost(homelab.id);
-    await tester.pump(const Duration(milliseconds: 300));
-    final texts = find.descendant(of: find.byType(HostActiveCount), matching: find.byType(Text));
-    expect(texts, findsWidgets);
-    for (final e in texts.evaluate()) {
-      expect((e.widget as Text).data, '${before + 1}');
-    }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -37,7 +37,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     expect(find.descendant(of: sidebar, matching: find.text('84%')), findsNothing);
     expect(find.descendant(of: sidebar, matching: find.text('now')), findsNothing);
     final impl = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('impl')).first, matching: find.byType(InkWell)).first;

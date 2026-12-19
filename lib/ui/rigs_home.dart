@@ -45,31 +45,6 @@ String tildePath(String path) => path.replaceFirst(RegExp(r'^/(Users|home)/[^/]+
     ? (title: 'No folder', sub: 'not a known project', unknown: true)
     : (title: p.name, sub: tildePath(p.path), unknown: false);
 
-/// A folded host's number of active agents (needs you, working or on a shell, and structured questions) at the right of its
-/// header, in the accent when any needs you: the sidebar's host header and the Rigs home's, one count ([hostActiveCounts]).
-class HostActiveCount extends StatelessWidget {
-  const HostActiveCount(this.host, {super.key, this.padded = true});
-  final Host host;
-
-  /// 6 before it (the Rigs home); the sidebar's NavRow adds its own.
-  final bool padded;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final (:needs, :active) = hostActiveCounts(host);
-    return Padding(
-      padding: EdgeInsets.only(left: padded ? 6 : 0),
-      child: Semantics(
-        label: '$active active agents${needs > 0 ? ', $needs need you' : ''}',
-        excludeSemantics: true,
-        child: Text('$active',
-            style: metaText(context, color: needs > 0 ? k.wait : k.muted, weight: needs > 0 ? FontWeight.w700 : FontWeight.w500)),
-      ),
-    );
-  }
-}
-
 /// The moment the home measures recency against (the idle window, the loose agents' recency): the wall clock, or the one a
 /// test pins for [ago], so a slow run cannot tip a fixture's 9-minute-old agent over the 10-minute line.
 DateTime homeNow() => debugAgoClock ?? DateTime.now();

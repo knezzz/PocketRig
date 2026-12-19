@@ -92,7 +92,7 @@ void desktopShellTests() {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     expect(find.byType(RecentScreen), findsOneWidget, reason: 'the panel opens on Needs you');
-    expect(find.text('Add project folder'), findsWidgets);
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
     for (final gone in ['Active', 'Sessions']) {
       expect(find.text(gone), findsNothing, reason: 'desktop shows only projects');
     }
@@ -142,11 +142,9 @@ void desktopShellTests() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text(homelab.name), findsWidgets);
-    expect(find.text('This Mac'), findsWidgets);
     expect(find.text('app'), findsWidgets, reason: 'the remote computer lists its projects');
-    // The footer, pinned under the list: the whole row opens Hosts and settings.
-    final settings = find.byTooltip('Computers and settings');
+    // The footer, pinned under the list: the Settings row.
+    final settings = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Settings'));
     expect(settings, findsOneWidget);
     await tester.tap(settings);
     await tester.pump(const Duration(seconds: 1));
@@ -236,7 +234,7 @@ void desktopShellTests() {
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
     for (final (row, title) in [('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
-      await tester.tap(row == null ? find.byTooltip('Computers and settings') : find.descendant(of: sidebar, matching: find.text(row)).first);
+      await tester.tap(row == null ? find.descendant(of: sidebar, matching: find.text('Settings')) : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       final t = find.descendant(of: find.byType(PageHeader), matching: find.textContaining(title));

@@ -23,7 +23,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder iconIn(String name) => find.descendant(
         of: find.ancestor(of: find.descendant(of: sidebar, matching: find.text(name)).first, matching: find.byType(InkWell)).first,
         matching: find.byType(StatusIcon));
@@ -55,7 +55,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('lead').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     final lead = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('lead')).first, matching: find.byType(InkWell)).first;
     final icon = find.descendant(of: lead, matching: find.byType(StatusIcon));
     expect(tester.getSize(icon), const Size(18, 18));
@@ -68,9 +68,6 @@ void main() {
 
     // What an agent runs is no part of its row: no child row either.
     expect(find.text('Write the parser'), findsNothing);
-    // The account under the computer: its name starts at the computer name's x (the logo and bars sit in the icon's column).
-    final account = tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('sam')).first).dx;
-    expect(account, closeTo(tester.getTopLeft(find.descendant(of: sidebar, matching: find.text('homelab')).first).dx, 0.5));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -83,7 +80,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('impl').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     // conveyor's idle 'tests' seat runs: it is listed, idle or waiting on a shell alike.
     expect(find.descendant(of: sidebar, matching: find.text('tests')), findsOneWidget);
     final tests = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'tests');

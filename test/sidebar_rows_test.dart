@@ -62,9 +62,7 @@ void main() {
     // The icon, the age and the chevron are centred on the same line as the name.
     final rigRow = tester.getTopLeft(row('inx'));
     expect(tester.getCenter(find.descendant(of: row('inx'), matching: find.byIcon(Icons.chevron_right))).dy - rigRow.dy, closeTo(13, 0.6), reason: 'the chevron');
-    // The usage line is 18; the search field 32 inside a 42 block.
-    final usage = find.ancestor(of: find.text('5h').first, matching: find.byType(InkWell));
-    if (usage.evaluate().isNotEmpty) expect(tester.getSize(usage.first).height, 18);
+    // The search field is 32 inside a 42 block.
     final search = find.ancestor(of: find.text('Search'), matching: find.byType(InkWell)).first;
     expect(tester.getSize(search).height, 32);
     // The wt line: glyph then name, from the label column; no line in the main checkout (the fixtures' conveyor is in app's main).
@@ -125,26 +123,4 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an offline host\'s address is a second line in the same pattern: Inter 12, muted, from the name\'s column; the header is 40 with a mouse', (tester) async {
-    final store = await installFakes();
-    panelShows.value = null;
-    await pumpDesktop(tester, store);
-    final feed = fleet.feedFor(homelab);
-    feed.error = 'unreachable';
-    // ignore: invalid_use_of_protected_member
-    feed.notifyListeners();
-    await tester.pump(const Duration(milliseconds: 400));
-    final sidebar = find.byKey(const ValueKey('sidebar'));
-    final addr = find.descendant(of: sidebar, matching: find.textContaining('offline · ${homelab.address}'));
-    expect(addr, findsOneWidget);
-    final text = tester.widget<Text>(addr);
-    expect(text.style!.fontSize, 12);
-    final header = find.ancestor(of: addr, matching: find.byType(InkWell)).first;
-    expect(tester.getSize(header).height, 40);
-    final name = find.descendant(of: header, matching: find.text(homelab.name));
-    expect(tester.getTopLeft(addr).dx, tester.getTopLeft(name.first).dx, reason: 'from the name\'s column');
-    expect(tester.getCenter(name.first).dy - tester.getTopLeft(header).dy, closeTo(13, 0.6));
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
 }

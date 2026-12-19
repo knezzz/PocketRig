@@ -24,7 +24,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first;
     final box = tester.getRect(sidebar);
     expect(box.width, 280);
     double labelX(String t) => tester.getTopLeft(find.descendant(of: sidebar, matching: find.text(t)).first).dx - box.left;
@@ -32,7 +32,6 @@ void main() {
     expect(labelX('Home'), 41);
     expect(labelX('Needs you'), 41);
     expect(labelX('app'), 41);
-    expect(labelX('Add project folder'), 41);
     expect(labelX('conveyor'), 75, reason: 'a rig, one level in; its fold chevron (22) comes before its grid icon');
     expect(labelX('lead'), 104, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (22 + 8 more)');
     expect(labelX('scratch'), 84, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is (22 in, after the fold chevron), the label 9 on for the logo\'s wider gap');
@@ -64,9 +63,6 @@ void main() {
       expect([252, 234], contains(c.dx), reason: 'a ⋯ in the sidebar: the trailing column\'s centre, or left of an agent row\'s status icon');
     }
     expect(inSidebar, greaterThan(1), reason: 'the footer and an agent row have one');
-    // The first project (the pinned one) sits under the account's bars (15 tall, 5 gap, a 32 row): 7.5 + 5 + 16 between their centres (the 12 px usage line is a pixel taller).
-    expect(tester.getCenter(find.descendant(of: sidebar, matching: find.text('dotfiles')).first).dy -
-        tester.getCenter(find.descendant(of: sidebar, matching: find.text('5h')).first).dy, 29.5);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -85,7 +81,6 @@ void main() {
     expect(labelX('Home'), 47);
     expect(labelX('Needs you'), 47);
     expect(labelX('app'), 47);
-    expect(labelX('Add project folder'), 47);
     for (final e in find.descendant(of: drawer, matching: find.byIcon(Icons.chevron_right)).evaluate()) {
       final x = tester.getCenter(find.byWidget(e.widget)).dx - box.left;
       expect(x == box.width - 22 - 8 || x < 100, isTrue, reason: 'a project\'s glyph ends at the row\'s inset; a team\'s is before its icon: $x');
@@ -94,17 +89,4 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the host header has a visible ⋯ in the trailing column that opens the host list (Restore all stopped rigs…)', (tester) async {
-    final store = await installFakes();
-    await pumpDesktop(tester, store);
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first;
-    final more = find.descendant(of: sidebar, matching: find.byTooltip('Actions for ${homelab.name}'));
-    expect(more, findsOneWidget);
-    final box = tester.getRect(sidebar);
-    expect(tester.getCenter(more).dx - box.left, 252, reason: 'the 24 column\'s centre, as every trailing icon');
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(find.text('Restore all stopped teams…'), findsOneWidget);
-    expect(find.text('Edit computer'), findsOneWidget);
-  });
 }

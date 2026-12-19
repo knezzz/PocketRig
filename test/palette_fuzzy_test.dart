@@ -487,7 +487,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TilesScreen), findsOneWidget, reason: 'a tiled agent opens enlarged in its rig\'s tiles');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'in the content panel: the sidebar stays');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'in the content panel: the sidebar stays');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -510,7 +510,7 @@ void main() {
     final route = ModalRoute.of(tester.element(find.byWidgetPredicate((w) =>
         (w is ChatScreen && w.loose?.name == loose.name) || (w is LooseAgentScreen && w.agent.name == loose.name))));
     expect(route?.isCurrent, isTrue, reason: 'the agent\'s screen is on top');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'in the content panel: the sidebar stays');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'in the content panel: the sidebar stays');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -17,7 +17,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     await tester.tap(find.descendant(of: sidebar, matching: find.text('attacker')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -49,7 +49,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatPage), findsWidgets);
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there: a page in the content panel');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there: a page in the content panel');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

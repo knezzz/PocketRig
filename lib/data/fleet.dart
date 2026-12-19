@@ -757,14 +757,6 @@ class Fleet extends ChangeNotifier {
   /// One key per rig, so Projects, a project's Agents tab and the desktop sidebar fold it together.
   static String rigKey(Host host, RigWithSeats r) => 'r:${host.id}|${r.rig.id}';
 
-  /// Hosts whose sidebar section is folded to its header, remembered for the session like the projects' and rigs' folds.
-  final Set<String> _hostsFolded = {};
-  bool hostFolded(String hostId) => _hostsFolded.contains(hostId);
-  void toggleHost(String hostId) {
-    if (!_hostsFolded.remove(hostId)) _hostsFolded.add(hostId);
-    notifyListeners();
-  }
-
   /// One key per project folder in the sidebar.
   static String folderKey(Host host, String path) => 'p:${host.id}|$path';
 

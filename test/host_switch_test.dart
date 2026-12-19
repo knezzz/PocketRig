@@ -12,7 +12,6 @@ import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 
 import 'golden/fixtures.dart';
-import 'sidebar_fold_helper.dart';
 
 /// One rig per host, its seats in /Users/me/<project>; [working] seats are mid-turn.
 http.Client daemonFor(String project, {Future<void>? holdPs, bool working = false}) => MockClient((req) async {
@@ -47,32 +46,6 @@ http.Client daemonFor(String project, {Future<void>? holdPs, bool working = fals
     });
 
 void main() {
-  testWidgets('every host has its own section, with what it is running', (tester) async {
-    final store = await installFakes();
-    OpenRigClient.factory = (h) => OpenRigClient(h,
-        httpClient: h.id == homelab.id ? daemonFor('alpha', working: true) : daemonFor('beta'),
-        eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
-
-    await tester.binding.setSurfaceSize(const Size(390, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(AppScope(store: store, child: const MaterialApp(home: AppShell())));
-    await tester.pumpAndSettle();
-    await openDrawer(tester);
-    // Each host is a row of the tree, with its projects under it.
-    expect(find.text('homelab'), findsOneWidget);
-    expect(find.text('macbook'), findsOneWidget);
-    expect(find.text('alpha'), findsOneWidget);
-    expect(find.text('beta'), findsOneWidget);
-
-    // A rig lists its working agents unasked; its long-press list (a drawer has no chevron or right click) folds it.
-    expect(find.text('lead'), findsNWidgets(2), reason: 'beta\'s lead is idle but runs: it keeps its row');
-    await chooseView(tester, find.text('alpha-rig'), 'Fold');
-    expect(find.text('lead'), findsOneWidget, reason: 'alpha\'s folded; beta\'s stays');
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 11));
-  });
-
   testWidgets('opening a rig from another host makes that host active', (tester) async {
     final store = await installFakes();
     OpenRigClient.factory = (h) => OpenRigClient(h,

@@ -6,10 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/accounts.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
-import 'package:pocket_rig/main.dart';
+import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/ui/account_lines.dart';
-import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine, debugUsageClock;
 
@@ -42,35 +40,6 @@ Future<HostStore> _bothAnswer() async {
 }
 
 void main() {
-  testWidgets('the Mac sidebar: under each computer with several, above Settings with one', (tester) async {
-    _size(tester, const Size(1280, 1400));
-    isDesktop = true;
-    addTearDown(() => isDesktop = false);
-    final store = await _bothAnswer();
-    final sidebar = find.byKey(const ValueKey('sidebar'));
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    await _settle(tester);
-    final entries = find.descendant(of: sidebar, matching: find.byType(AccountEntry));
-    expect(entries, findsNWidgets(store.hosts.length), reason: 'one under each computer (this Mac is one too)');
-    double y(Finder f) => tester.getTopLeft(f).dy;
-    final names = [for (final h in store.hosts) y(find.descendant(of: sidebar, matching: find.text(h.name)))]..sort();
-    for (final (i, top) in names.indexed) {
-      expect(y(entries.at(i)), greaterThan(top), reason: 'under its heading');
-      if (i + 1 < names.length) expect(y(entries.at(i)), lessThan(names[i + 1]));
-    }
-    await _end(tester);
-
-    // One computer: a phone-sized store on a wide window has no 'This Mac' added.
-    isDesktop = false;
-    await store.remove(macbook.id);
-    await store.remove('local');
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    await _settle(tester);
-    expect(entries, findsOneWidget);
-    expect(y(entries), greaterThan(y(find.byTooltip('Computers and settings')) - 120), reason: 'at the foot of the sidebar');
-    await _end(tester);
-  });
-
   testWidgets('Settings, Usage: one block per account with its computers and reset times', (tester) async {
     _size(tester, const Size(390, 2400));
     final store = await _bothAnswer();

@@ -87,7 +87,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TerminalScreen), findsOneWidget, reason: 'the command ran after the palette closed');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'it opened in the content panel: the sidebar stays');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'it opened in the content panel: the sidebar stays');
 
     // Kill from the palette ends the session and closes the terminal that was showing it.
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => cmd.contains('kill-session') ? 'gone\n' : fakeShell(cmd));
@@ -100,7 +100,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.byType(TerminalScreen), findsNothing, reason: 'the killed agent\'s screen left the panel');
-    expect(find.text('Add project folder'), findsWidgets);
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

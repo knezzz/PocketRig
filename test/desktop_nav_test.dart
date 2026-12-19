@@ -42,7 +42,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
     expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -101,7 +101,7 @@ void main() {
     expect(find.byType(RigScreen), findsOneWidget);
     // The rig header's line under the title names the project and the host (in its colour).
     expect(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('app · ${homelab.name}')), findsOneWidget, reason: 'the project and the computer');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
     expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -114,7 +114,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     final scratch = find.descendant(of: sidebar, matching: find.text('scratch'));
     expect(scratch, findsOneWidget);
     await tester.tap(scratch);
@@ -132,7 +132,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     expect(find.descendant(of: sidebar, matching: find.text('codex-fix')), findsOneWidget, reason: 'idle is not gone');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -145,7 +145,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder side(String text) => find.descendant(of: sidebar, matching: find.text(text));
     // app runs conveyor (impl working; lead and review need you, tests idle) and adversarial-review (attacker working).
     expect(side('conveyor'), findsOneWidget);
@@ -210,7 +210,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     await tester.tap(find.descendant(of: sidebar, matching: find.text('conveyor')));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
@@ -226,7 +226,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder side(String text) => find.descendant(of: sidebar, matching: find.text(text));
     Finder tab(String t) => find.descendant(of: find.byType(TabStrip<String>), matching: find.textContaining(t));
 
@@ -236,7 +236,7 @@ void main() {
     expect(find.byType(TilesScreen), findsOneWidget, reason: 'a running team opens on its tiles');
     expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'conveyor');
     expect(find.byType(RigScreen), findsOneWidget, reason: 'the team\'s one screen, on its Tiles tab');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar stays beside the page');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar stays beside the page');
     await tester.pump(); // the panel reports what it shows after its frame
     FontWeight? weight(String text) => tester.widget<Text>(side(text)).style?.fontWeight;
     expect(weight('conveyor'), FontWeight.w600, reason: 'the sidebar marks the team on show');

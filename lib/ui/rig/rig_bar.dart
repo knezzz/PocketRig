@@ -52,6 +52,22 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
 /// options. [onRigPage]: this is the rig page (no Team details in its sheet). [view]: the team's own screen, showing that view, so
 /// the bar is [+ New] [Details] [⋯]; null over an agent's chat, which keeps Rig details. [onDeleted] lets the view leave when
 /// the rig goes.
+/// The ⋯ rows of the wide bar: New and Rig details are on the bar; Message all, Room and Reminders come first here. The agent's ⋯ takes
+/// these too where the bar sits over its header (one ⋯ for both).
+ActionRows rigBarWideRows(BuildContext context, Rig rig, List<Seat> seats, {required String projectName, VoidCallback? onDeleted}) {
+  final set = rigActionSet(context, rig, seats);
+  final rows = rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted);
+  return (
+    items: [
+      (Icons.campaign_outlined, 'Message all', null, set.onMessageAll),
+      (Icons.forum_outlined, 'Room', null, set.onRoom),
+      (Icons.notifications_none, 'Reminders', null, set.onReminders),
+      ...rows.items,
+    ],
+    danger: rows.danger,
+  );
+}
+
 List<Widget> rigBarActions(
   BuildContext context, {
   required Rig rig,
@@ -61,21 +77,12 @@ List<Widget> rigBarActions(
   bool onRigPage = false,
   bool iconOnly = false,
   VoidCallback? onDeleted,
+  bool withMore = true,
 }) {
   final set = rigActionSet(context, rig, seats);
   void more() {
     if (wide) {
-      // New and Rig details are on the bar; Message all, Room and Reminders are the first rows here.
-      final rows = rigActionRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted);
-      showActionRows(context, rig.name, (
-        items: [
-          (Icons.campaign_outlined, 'Message all', null, set.onMessageAll),
-          (Icons.forum_outlined, 'Room', null, set.onRoom),
-          (Icons.notifications_none, 'Reminders', null, set.onReminders),
-          ...rows.items,
-        ],
-        danger: rows.danger,
-      ));
+      showActionRows(context, rig.name, rigBarWideRows(context, rig, seats, projectName: projectName, onDeleted: onDeleted));
     } else {
       showRigSheet(context, rig, seats, projectName: projectName, onRigPage: onRigPage, onDeleted: onDeleted);
     }
@@ -87,7 +94,7 @@ List<Widget> rigBarActions(
       ...rigHeaderButtons(context, set, iconOnly: iconOnly),
       RigDetailsButton(rig: rig, projectName: projectName, selected: onRigPage, iconOnly: iconOnly),
     ],
-    IconButton(tooltip: 'Team options', icon: const Icon(Icons.more_horiz), onPressed: more),
+    if (withMore) IconButton(tooltip: 'Team options', icon: const Icon(Icons.more_horiz), onPressed: more),
   ];
 }
 
@@ -102,7 +109,7 @@ String rigTitle(BuildContext context, Rig rig) {
 /// The rig's header above an agent's chat on the Mac: the page's own header (the same PageHeader, so the same height, the same x
 /// and y for every button, the ⋯ at the right edge), without a Back (the agent's header under it has it).
 class RigBar extends StatelessWidget {
-  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.onDeleted});
+  const RigBar({super.key, required this.rig, required this.seats, required this.projectName, this.showBack = false, this.onDeleted, this.withMore = true});
   final Rig rig;
 
   /// The tiles (the team's own screen): the bar has New and the Details button. Null over an agent's chat.
@@ -111,6 +118,9 @@ class RigBar extends StatelessWidget {
 
   /// The tiles screen has no agent header under it: the Back is this one's.
   final bool showBack;
+
+  /// False over an agent's header, whose ⋯ carries the team's rows too.
+  final bool withMore;
 
   /// The rig was deleted from its ⋯: leave the view. Default: pop it.
   final VoidCallback? onDeleted;
@@ -131,6 +141,7 @@ class RigBar extends StatelessWidget {
             projectName: projectName,
             wide: true,
             iconOnly: box.maxWidth < rigBarIconOnlyBelow,
+            withMore: withMore,
             onDeleted: onDeleted ?? () => Navigator.of(context).maybePop()),
       ),
     );

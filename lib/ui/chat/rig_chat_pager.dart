@@ -12,7 +12,7 @@ import '../agent_panels.dart' show AgentInfoButton, PanelPreviewHost;
 import '../agent_view_switch.dart';
 import '../needs_you_banner.dart';
 import '../project_actions.dart' show projectNameOf;
-import '../rig/rig_bar.dart' show RigBar;
+import '../rig/rig_bar.dart' show RigBar, rigBarWideRows;
 import '../terminal_screen.dart';
 import '../rig_screen.dart' show rigRoute;
 import '../tiles_screen.dart' show TilesScreen, terminalInTile;
@@ -166,7 +166,7 @@ class _RigChatPagerState extends State<RigChatPager> {
         // The Mac: the rig's own fixed row above the agent's header.
         // Its Back is the screen's (as on the page and the tiles, so the icon and title do not move); the agent row has none.
         if (isDesktop && r != null)
-          RigBar(rig: r.rig, seats: r.seats, projectName: projectNameOf(r.primaryCwd ?? r.rig.name), showBack: true),
+          RigBar(rig: r.rig, seats: r.seats, projectName: projectNameOf(r.primaryCwd ?? r.rig.name), showBack: true, withMore: false),
         chatAgentHeader(
           context,
           seat: _pages.where((s) => s.logicalId == _selected).firstOrNull,
@@ -179,6 +179,7 @@ class _RigChatPagerState extends State<RigChatPager> {
           // The Mac: the panels toggle in the agent row, left of the Chat | Terminal switch.
           extraActions: [if (isDesktop) const AgentInfoButton()],
           showBack: !(isDesktop && r != null),
+          showBranch: !(isDesktop && r != null), // the team header above has it
           tabs: _tabs.length > 1 ? SeatSwitcher(seats: _tabs, selected: _selected, onTap: _tapTab) : null,
         ),
         QuestionsWaitingLine(seat: _pages.where((s) => s.logicalId == _selected).firstOrNull),
@@ -220,6 +221,9 @@ class _RigChatPagerState extends State<RigChatPager> {
                   active: seat.logicalId == _settled,
                   draft: _drafts.putIfAbsent(seat.logicalId, TextEditingController.new),
                   header: _header,
+                  teamRows: isDesktop && r != null
+                      ? (context) => rigBarWideRows(context, r.rig, r.seats, projectName: projectNameOf(r.primaryCwd ?? r.rig.name))
+                      : null,
                 );
               },
             ),

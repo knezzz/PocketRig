@@ -65,6 +65,18 @@ void main() {
       expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsNothing, reason: 'no phone row on the Mac');
       expect(find.descendant(of: header, matching: find.text('${pct.round()}%')), findsNothing, reason: '${screen.runtimeType}: no %');
       expect(find.descendant(of: header, matching: find.byType(FractionallySizedBox)), findsNothing, reason: 'no line under the header: the dock has the context bar');
+      if (screen is ChatScreen) {
+        // One ⋯ where the team's bar stacks over the agent's header: the agent's, with the team's rows in it; the branch once.
+        expect(find.byTooltip('Team options'), findsNothing);
+        expect(find.byTooltip('Menu'), findsOneWidget);
+        expect(find.text('feat/409-retry').evaluate().length, lessThanOrEqualTo(1), reason: 'the branch is in the team header only');
+        await tester.tap(find.byTooltip('Menu'));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Message all'), findsOneWidget, reason: 'the team rows are in the agent menu');
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump(const Duration(seconds: 1));
+      }
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

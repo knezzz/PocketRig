@@ -177,10 +177,8 @@ extension _ChatSheets on _ChatPageState {
       void gone() {
         if (mounted) Navigator.of(context).pop();
       }
-      await showActionRows(
-          context,
-          _seat.logicalId,
-          seatMenuRows(context, widget.rigName, _seat,
+      final team = widget.teamRows?.call(context);
+      final agent = seatMenuRows(context, widget.rigName, _seat,
               fromChat: true,
               onTerminal: session == null ? null : _toTerminal,
               onGone: gone,
@@ -201,7 +199,9 @@ extension _ChatSheets on _ChatPageState {
                   onRefresh: _pollSeat,
                 );
                 if (mounted) await _loadMode();
-              }));
+              });
+      await showActionRows(context, _seat.logicalId,
+          team == null ? agent : (items: [...agent.items, ...team.items], danger: [...agent.danger, ...team.danger]));
       return;
     }
     // An agent outside a rig: its own list, the one its screen has.

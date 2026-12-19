@@ -1,3 +1,4 @@
+import 'action_rows.dart' show ActionRows;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -159,6 +160,7 @@ class ChatPage extends StatefulWidget {
       this.active = true,
       this.draft,
       this.header,
+      this.teamRows,
       this.pickers = true,
       this.readOnly = false});
   final String rigName;
@@ -196,6 +198,9 @@ class ChatPage extends StatefulWidget {
 
   /// Where an [embedded] page tells the pager's header what it shows.
   final ValueNotifier<ChatHeaderInfo?>? header;
+
+  /// The team's ⋯ rows, added to this agent's menu where the team's bar sits over the header without a ⋯ of its own.
+  final ActionRows Function(BuildContext context)? teamRows;
   @override
   State<ChatPage> createState() => _ChatPageState();
 }

@@ -22,6 +22,7 @@ Widget chatAgentHeader(
   Widget? tabs,
   List<Widget> extraActions = const [],
   bool showBack = true,
+  bool showBranch = true,
 }) {
   final repo = git != null && git.isRepo ? git : null;
   return AgentHeader(
@@ -30,7 +31,7 @@ Widget chatAgentHeader(
     subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context)),
     menuTooltip: 'Menu',
     onMenu: onMenu,
-    branch: repo?.branch,
+    branch: showBranch ? repo?.branch : null,
     showing: AgentView.chat,
     views: agentViews(seat),
     onSwitch: onSwitch,

@@ -1,3 +1,7 @@
+import 'package:pocket_rig/data/core_ask.dart' show CoreQuestion;
+import 'package:pocket_rig/data/agent_questions.dart' show AgentAsk;
+import 'package:pocket_rig/ui/questions_tab.dart' show SeatAsks;
+import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock;
 // Golden tests for every board of the "RigPocket wireframes" canvas: the
 // real screens, rendered on a 390×844 phone against the fake host in
 // fixtures.dart, in light and dark.
@@ -860,6 +864,36 @@ void main() {
             details: AgentDetails(seat: seatFromFixture('r-conveyor', 'lead'), jobs: const []),
             rigName: 'conveyor',
             onJobs: () {}));
+    // The Details card with data: a model, its mode, the account, two answered questions (the Mac dock's tab and the phone's sheet).
+    Seat withData() => Seat.fromJson({
+          ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),
+          'model': 'claude-opus-5-5',
+          'permissionMode': 'acceptEdits',
+        });
+    Future<void> answered(WidgetTester tester) async {
+      final seat = withData();
+      final asks = SeatAsks.of(homelab, seat.sessionName!);
+      final q = CoreQuestion('q1', 'Which card for staging?', [(id: 'o1', label: 'The sandbox key', recommended: true), (id: 'o2', label: 'The real key', recommended: false)]);
+      final r = CoreQuestion('q2', 'Retry on 409 or skip?', [(id: 'o1', label: 'Retry', recommended: true), (id: 'o2', label: 'Skip', recommended: false)]);
+      AgentAsk ask(String id, CoreQuestion c, int hours) => AgentAsk(
+          id: id, state: 'done', summary: c.text, body: '', asker: 'lead@conveyor', askedOf: 'person@external',
+          askedAt: DateTime.now().subtract(Duration(hours: hours)), updatedAt: DateTime.now(), questions: [c], answers: {c.id: 'o1'});
+      asks
+        ..total = 2
+        ..closed = [ask('a1', q, 3), ask('a2', r, 20)]
+        ..closedTotal = 2
+        ..error = null;
+      // ignore: invalid_use_of_protected_member
+      asks.notifyListeners();
+      await tester.pump();
+    }
+
+    _board('3g_details_data_mac', '3g · Details with data, Mac',
+        () => Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: withData())])),
+        root: true, width: 1000, height: 900, before: _asDesktop, after: answered);
+    _board('3h_details_data_phone', '3h · Details with data, phone',
+        () => SeatDetailsScreen(details: AgentDetails(seat: withData(), jobs: const []), rigName: 'conveyor', onJobs: () {}),
+        after: answered);
     // The chat's question card: options edge to edge in the accent card, with Other.
     _board(
         '3d_question_card',

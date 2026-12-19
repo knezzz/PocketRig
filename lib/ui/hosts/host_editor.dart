@@ -540,7 +540,7 @@ class _HostEditorState extends State<HostEditor> {
   /// Kinds ticked in the form ([NotifyKind] ids).
   late final Set<String> _kinds = {..._seed?.notifyKinds ?? NotifyKind.defaults};
 
-  late bool _showKey = (_seed?.privateKeyPem ?? '').isEmpty;
+  bool _showKey = false; // the box opens with 'Edit key'; Paste and Generate fill it without it
   bool _editTopic = false;
 
   /// The header's one line: what the last check found.

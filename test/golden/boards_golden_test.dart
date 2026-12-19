@@ -1147,9 +1147,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
     _board('5_computers_off', '5 · Computers · one off', () {
-      macbook.enabled = false;
+      _store.all.firstWhere((h) => h.id == macbook.id).enabled = false;
       return const ComputersScreen();
-    }, root: true, after: (tester) async => macbook.enabled = true);
+    }, root: true);
     _board('5_computers_320', '5 · Computers · 320', () => const ComputersScreen(), root: true, width: 320);
     _board('5_host_editor_tall', '5 · Host editor · tall, Advanced open', () => HostEditor(host: homelab), height: 2600, after: (tester) async {
       for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {

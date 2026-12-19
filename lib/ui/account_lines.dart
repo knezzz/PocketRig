@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/accounts.dart';
 import '../main.dart';
-import '../models.dart' show Host;
 import 'detail_row.dart';
-import 'kit.dart' show Panel, RuntimeGlyph;
 import 'theme.dart';
-import 'usage_strip.dart' show HostUsageBar, HostUsageLine, usageColor, usageSays;
+import 'usage_strip.dart' show HostUsageBar, HostUsageLine, usageColor;
 
 /// Has the accounts read while [child] is on screen (not while another route covers it): see [AccountsNow.watch]. Every
 /// screen that shows account usage is wrapped in one.
@@ -43,8 +41,6 @@ class _AccountsWatchState extends State<AccountsWatch> {
   Widget build(BuildContext context) => widget.child;
 }
 
-String _providerName(String provider) => switch (provider) { 'claude' => 'Claude', 'codex' => 'Codex', final p => p };
-
 /// An email cut in the middle, so its domain stays readable.
 class AccountName extends StatelessWidget {
   const AccountName(this.name, {super.key, required this.style});
@@ -63,55 +59,6 @@ class AccountName extends StatelessWidget {
               ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.75), child: text(name.substring(at))),
             ]));
   }
-}
-
-/// One account on one computer: the provider's logo and the name it is known by (the provider alone when the computer
-/// can't say), then its 5-hour and weekly bars.
-class AccountEntry extends StatelessWidget {
-  const AccountEntry(this.reading, {super.key});
-  final AccountReading reading;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final provider = _providerName(reading.provider);
-    return Semantics(
-      container: true,
-      label: [reading.email ?? provider, '$provider usage', for (final w in reading.windows) usageSays(w, HostUsageBar.clock())].join(', '),
-      excludeSemantics: true,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          RuntimeGlyph(reading.provider == 'claude' ? 'claude-code' : reading.provider, size: 14),
-          // 14 and 5: in the sidebar the name starts where the computer's does.
-          const SizedBox(width: 5),
-          Expanded(child: AccountName(reading.email ?? provider, style: metaText(context, color: k.muted))),
-        ]),
-        if (reading.windows.isNotEmpty) HostUsageLine(readings: reading.windows),
-      ]),
-    );
-  }
-}
-
-/// The accounts of one computer, under its heading. Nothing for a computer with no reading.
-class AccountLines extends StatelessWidget {
-  const AccountLines(this.host, {super.key, this.padding = EdgeInsets.zero});
-  final Host host;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: accountsNow,
-        builder: (context, all, _) {
-          final mine = all[host.id] ?? const <AccountReading>[];
-          if (mine.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: padding,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, r) in mine.indexed) ...[if (i > 0) const SizedBox(height: 4), AccountEntry(r)],
-            ]),
-          );
-        },
-      );
 }
 
 /// A window per row (Settings, Details), with its reset time where there is room beside the bar ([resets]).
@@ -139,48 +86,6 @@ class AccountWindows extends StatelessWidget {
         ]),
     ]);
   }
-}
-
-/// Settings, Usage: one block per account with the computers that use it. A computer whose account is unknown, or whose
-/// numbers don't match the others', has a block of its own.
-class AccountsList extends StatelessWidget {
-  const AccountsList({super.key, required this.heading});
-
-  /// Drawn above the blocks, only when there are any.
-  final Widget Function(Widget child) heading;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: accountsNow,
-        builder: (context, all, _) {
-          final k = Tokens.of(context);
-          final blocks = <String, (AccountReading, List<String>)>{};
-          for (final h in AppScope.of(context).hosts) {
-            for (final r in all[h.id] ?? const <AccountReading>[]) {
-              final id = r.key == null
-                  ? '${h.id}|${r.provider}'
-                  : '${r.key}|${[for (final w in r.windows) '${w.usedPercent}@${w.resetsAt}'].join(',')}';
-              final b = blocks.putIfAbsent(id, () => (r, []));
-              b.$2.add(h.name);
-              // One online computer with it: not offline.
-              if (!r.offline && b.$1.offline) blocks[id] = (r, b.$2);
-            }
-          }
-          if (blocks.isEmpty) return const SizedBox.shrink();
-          return heading(Panel(
-            padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, (r, computers)) in blocks.values.indexed) ...[
-                if (i > 0) const SizedBox(height: 14),
-                AccountName(r.email ?? _providerName(r.provider), style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
-                Text('${_providerName(r.provider)}, on ${computers.join(' and ')}', style: TextStyle(fontSize: kSmall, color: k.muted)),
-                const SizedBox(height: 4),
-                AccountWindows(r, resets: true),
-              ],
-            ]),
-          ));
-        },
-      );
 }
 
 /// Details: the account an agent's computer (the active one) is signed in to for its AI, with its windows. Nothing when

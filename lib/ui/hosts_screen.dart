@@ -13,7 +13,6 @@ import 'kit.dart';
 import '../data/host_store.dart' show isDesktop;
 import 'open_agents_on.dart';
 import 'theme.dart';
-import 'account_lines.dart';
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
 import 'plugins_screen.dart';
@@ -79,7 +78,6 @@ class _HostsScreenState extends State<HostsScreen> {
               child: Text('Disabled computers are not polled and their teams are hidden from Teams.',
                   style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
             ),
-          const _UsageSection(),
           const SizedBox(height: 22),
           const _AppSection(),
         ],
@@ -114,16 +112,6 @@ class _HostsScreenState extends State<HostsScreen> {
         onPressed: () => wide ? setState(() => _selected = _adding) : HostEditor.open(context, null),
         style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
         child: const Text('+ Add computer', style: TextStyle(fontWeight: FontWeight.w600)),
-      );
-}
-
-/// Usage: each account with the computers that use it, shown once there are readings.
-class _UsageSection extends StatelessWidget {
-  const _UsageSection();
-
-  @override
-  Widget build(BuildContext context) => AccountsWatch(
-        child: AccountsList(heading: (child) => Padding(padding: const EdgeInsets.only(top: 18), child: Section('Usage', child: child))),
       );
 }
 

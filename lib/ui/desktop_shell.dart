@@ -29,6 +29,7 @@ import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'team_grid.dart';
+import 'usage_screen.dart' show UsageCard, UsageScreen;
 import 'project_tally.dart' show SeatTally, rigIconColor, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
@@ -142,6 +143,9 @@ class _AppShellState extends State<AppShell> {
   /// The Inbox, or the hosts settings, fill the content panel instead of a project.
   bool _inbox = true;
   bool _settings = false;
+
+  /// The Usage page fills the panel.
+  bool _usage = false;
 
   /// The Rigs home fills the panel.
   bool _home = false;
@@ -260,6 +264,7 @@ class _AppShellState extends State<AppShell> {
       _inbox = false;
       _home = false;
       _settings = false;
+      _usage = false;
     });
     _show(ProjectScreen(path: project), id: 'project:$project');
   }
@@ -273,6 +278,7 @@ class _AppShellState extends State<AppShell> {
       _inbox = false;
       _home = false;
       _settings = false;
+      _usage = false;
     });
     if (!isDesktop) {
       final home = rigHome(r, projectName, enlarge: enlarge);
@@ -299,12 +305,30 @@ class _AppShellState extends State<AppShell> {
     _show(const HostsScreen(), id: 'settings');
   }
 
+  void _openUsage() {
+    if (!isDesktop) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen()));
+      return;
+    }
+    setState(() {
+      _usage = true;
+      _settings = false;
+      _inbox = false;
+      _home = false;
+      _project = null;
+    });
+    panelShows.value = null;
+    uxRoutes.tab('Usage');
+    _show(const UsageScreen(), id: 'usage');
+  }
+
   /// The Rigs home: every host's projects, their rigs and the agents running outside a rig, as cards.
   void _openHome() {
     setState(() {
       _home = true;
       _inbox = false;
       _settings = false;
+      _usage = false;
       _project = null;
     });
     panelShows.value = null;
@@ -329,6 +353,7 @@ class _AppShellState extends State<AppShell> {
       _inbox = true;
       _home = false;
       _settings = false;
+      _usage = false;
       _project = null;
     });
     panelShows.value = null;
@@ -374,6 +399,8 @@ class _AppShellState extends State<AppShell> {
       inbox: _inbox && !aside,
       home: _home && !aside,
       settings: _settings && !aside,
+      usage: _usage && !aside,
+      onUsage: _openUsage,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
@@ -587,6 +614,8 @@ class _Sidebar extends StatelessWidget {
     required this.inbox,
     required this.home,
     required this.settings,
+    required this.usage,
+    required this.onUsage,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
@@ -602,6 +631,8 @@ class _Sidebar extends StatelessWidget {
   final bool inbox;
   final bool home;
   final bool settings;
+  final bool usage;
+  final VoidCallback onUsage;
   final VoidCallback onHome;
 
   /// Opens the command palette (the Mac); null where there is none.
@@ -703,7 +734,8 @@ class _Sidebar extends StatelessWidget {
             ),
           ]),
         )),
-        // Settings (computers, accounts, plugins) at the bottom.
+        // The Usage card, then Settings (computers, accounts, plugins) at the bottom.
+        Padding(padding: EdgeInsets.fromLTRB(navSideInset(), 0, navSideInset(), 8), child: UsageCard(selected: usage, onTap: onUsage)),
         Divider(height: 1, color: k.border),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

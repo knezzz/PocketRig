@@ -1,5 +1,6 @@
 import 'recent_screen.dart' show RecentScreen;
 import 'dashboard_screen.dart' show DashboardScreen;
+import 'usage_screen.dart' show UsageCard, UsageScreen;
 import 'home_body.dart';
 import 'team_grid.dart';
 import 'main_agent_card.dart';
@@ -246,6 +247,7 @@ class _RigsHomeState extends State<RigsHome> {
             ]),
           ),
         for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+        UsageCard(onTap: () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen()))),
         if (_nothingListed(hosts)) _empty(context),
       ],
     );

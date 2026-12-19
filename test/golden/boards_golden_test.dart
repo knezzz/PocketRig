@@ -59,6 +59,7 @@ import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -839,6 +840,23 @@ void main() {
       addTearDown(() => AppShell.debugStartOnTeams = false);
       return const AppShell();
     }, root: true, width: 1280, height: 1100, before: _asDesktop);
+    // Usage: an account card each (amber from 60, red from 80), which account each computer uses, the colour rule; on a phone and in the Mac window,
+    // where the sidebar's Usage card is lit.
+    _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
+    _board('12_usage_mac', '12 · Usage, Mac', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1280, height: 900, before: _asDesktop, after: (t) async {
+      for (var i = 0; i < 20 && find.text('Usage').evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+      // Light and dark are two windows in one tree: each opens its own.
+      for (var i = 0; i < find.text('Usage').evaluate().length; i++) {
+        await t.tap(find.text('Usage').at(i));
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
     // A Mac window whose Home is under 900 wide: the phone's column beside the sidebar, left-aligned, capped at 720.
     _board('11_home_mac_1000', '11 · Home, Mac 1000 wide', () {
       AppShell.debugStartOnTeams = true;

@@ -20,9 +20,7 @@ import 'kit.dart' show FitSpans;
 import 'action_rows.dart' show showActionRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'agent_panels.dart' show AgentInfoButton, AgentMediaCounts, DockTab, PanelPreviewHost, openDockTab, seatMedia;
-import '../data/chat_cache.dart' show RigMedia;
-import '../data/plugins.dart' show PluginScreen, pluginStore;
+import 'agent_panels.dart' show AgentInfoButton, DockTab, PanelPreviewHost, openDockTab;
 import 'common.dart' show toast;
 import 'file_drop.dart';
 import 'agent_header.dart' show AgentHeader;
@@ -347,8 +345,14 @@ class _Tile extends StatefulWidget {
   State<_Tile> createState() => _TileState();
 }
 
-/// The grid tile's bar: 28 high.
+/// The grid tile's bar: 36 high.
 const _barHeight = 36.0;
+
+/// A terminal's body, the same in both themes.
+const _terminalGround = Color(0xFF0E1116);
+
+/// A tile's border (and its bar's rule): the line colour; amber when the agent asks you; the ink when it has the keyboard.
+Color border(Seat s, Tokens k, bool focused) => Status.of(s.state) == Status.needsYou ? k.waitLine : (focused ? k.ink : k.border);
 
 class _TileState extends State<_Tile> {
   final _terminal = Terminal(maxLines: 5000);
@@ -358,12 +362,6 @@ class _TileState extends State<_Tile> {
   TerminalLink? _link;
   String? _error;
   Duration? _lastDown;
-  Stream<List<RigMedia>>? _media;
-
-  /// The image and file counts, and whether the bar has room for them (when not, the ⋯ lists them): what [_menu] reads.
-  ({int images, int files, int artifacts}) _counts = (images: 0, files: 0, artifacts: 0);
-  DockTab? _artifactsTab;
-  bool _countsShown = true;
 
   late final _scroll = TmuxScroller(
       session: widget.seat.sessionName,
@@ -383,12 +381,6 @@ class _TileState extends State<_Tile> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _connect();
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _media ??= seatMedia(context, widget.seat);
   }
 
   /// Enlarges the tile and opens the dock on [tab], as Info does.
@@ -445,7 +437,6 @@ class _TileState extends State<_Tile> {
             onTerminal: widget.onToggle, extraActions: [(reconnect.$1, reconnect.$2, _reconnect)]));
     showActionRows(context, seat.logicalId, (
       items: [
-        // The counts and the context bar are not in the tile's bar any more: Info enlarges the tile and opens the dock with them.
         if (!widget.big) (Icons.open_in_full, 'Enlarge', null, widget.onToggle),
         if (!widget.big)
           (
@@ -454,13 +445,6 @@ class _TileState extends State<_Tile> {
             null,
             () => _openTab(DockTab.info)
           ),
-        // Counts the bar had no room for.
-        if (!widget.big && !_countsShown && _counts.images > 0)
-          (Icons.photo_library_outlined, 'Images ${_counts.images}', null, () => _openTab(DockTab.images)),
-        if (!widget.big && !_countsShown && _counts.files > 0)
-          (Icons.edit_note, 'Files changed ${_counts.files}', null, () => _openTab(DockTab.files)),
-        if (!widget.big && !_countsShown && _counts.artifacts > 0 && _artifactsTab != null)
-          (Icons.web_asset_outlined, 'Artifacts ${_counts.artifacts}', null, () => _openTab(_artifactsTab!)),
         ...rows.items,
       ],
       danger: rows.danger,
@@ -509,14 +493,13 @@ class _TileState extends State<_Tile> {
     return PanelPreviewHost(seat: widget.big ? widget.seat : null, focus: _focus, child: Listener(
       onPointerDown: _down,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: Status.of(widget.seat.state).termBg(k)),
+        decoration: const BoxDecoration(color: _terminalGround),
         // The border is drawn over the content (a chat tile's ground would hide it otherwise: the terminal is transparent, the chat is
         // not), square corners: the rough terminal look.
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            border: Border.all(
-                color: Status.of(widget.seat.state).edge(k) ?? (widget.focused ? k.ink : k.border), width: widget.focused ? 2 : 1),
+            border: Border.all(color: border(widget.seat, k, widget.focused), width: widget.focused ? 2 : 1),
           ),
         child: ClipRect(
           child: Column(children: [
@@ -570,18 +553,10 @@ class _TileState extends State<_Tile> {
     final pct = seat.contextUsedPercent;
     final claude = seat.isClaude;
     final views = agentViews(seat);
-    final host = AppScope.read(context).active;
-    return ListenableBuilder(listenable: pluginStore, builder: (context, _) => StreamBuilder<List<RigMedia>>(stream: _media, builder: (context, snap) => LayoutBuilder(builder: (context, box) {
-    // A narrow tile (3 columns in a small window is about 175 px) drops parts, never the ⋯ (it is the way to Enlarge): the name keeps
-    // 50 px and ellipsizes first, then the image and file counts go (the ⋯ lists them), then the %, then the toggle (it is in the ⋯ as
-    // Open as chat / terminal). Widths: padding 14, mark and gap 24, name gap 8, ⋯ and its gap 32, toggle and its gap 58, % and its
-    // gap 36, the counts [AgentMediaCounts.widthOf].
-    // The artifacts count only where the host has the artifacts plugin's tab, which a tap opens.
-    final artifactsTab = _artifactsTab = host == null
-        ? null
-        : [for (final t in pluginStore.tabsFor(host, PluginScreen.agent)) if (t.plugin.id == 'artifacts') DockTab.plugin(t.key)].firstOrNull;
-    final counts = _counts = AgentMediaCounts.countsOf(snap.data ?? const []);
-    final countsWidth = AgentMediaCounts.widthOf(counts.images, counts.files, artifactsTab == null ? 0 : counts.artifacts);
+    return LayoutBuilder(builder: (context, box) {
+    // A narrow tile (3 columns in a small window is about 175 px) drops parts, never the ⋯: the name keeps 50 px and ellipsizes first, then
+    // Enlarge, then the toggle (it is in the ⋯ as Open as chat / terminal), then the %, then the model. Widths: padding 14, mark and gap
+    // 24, name gap 8, ⋯ and its gap 36, Enlarge 28, toggle and its gap 58, % and its gap 36, the model 70.
     var room = box.maxWidth - 14 - 24 - 8 - 36 - 50;
     final showEnlarge = room >= 28;
     if (showEnlarge) room -= 28;
@@ -589,12 +564,14 @@ class _TileState extends State<_Tile> {
     if (showToggle) room -= 58;
     final showPct = pct != null && room >= 36;
     if (showPct) room -= 36;
-    final showCounts = _countsShown = room >= countsWidth;
-    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 36 - (showEnlarge ? 28 : 0) - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showCounts ? countsWidth : 0))
+    final model = seatAgentLine(seat);
+    final showModel = model != null && room >= 70;
+    final nameRoom = (box.maxWidth - 14 - 24 - 8 - 36 - (showEnlarge ? 28 : 0) - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showModel ? 70 : 0))
         .clamp(0.0, double.infinity);
+    final line = border(widget.seat, k, false);
     return Container(
       height: _barHeight,
-      decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: k.border))),
+      decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: line))),
       child: Stack(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
@@ -613,30 +590,20 @@ class _TileState extends State<_Tile> {
             const SizedBox(width: 6),
             StatusShape(state, size: 14),
             const SizedBox(width: 8),
-            // The free space is the rig's (and the error's or the limit's words, at the right of it): one Expanded. A Spacer beside a
-            // Flexible split the space in two and left the rig's unused half as a gap before the right group.
+            // The free space is the error's or the limit's words, if any; the model sits at the right, by the %.
             Expanded(
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Flexible(
-                  child: FitSpans([
-                    [TextSpan(text: seatAgentLine(seat) == null ? widget.rigName : '${widget.rigName} · ${seatAgentLine(seat)}')],
-                    [TextSpan(text: widget.rigName)],
-                  ], style: metaText(context, color: k.muted)),
-                ),
+              child: Row(children: [
                 if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
                 if (usageLimitLine(seat) case final limit?)
                   Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))),
               ]),
             ),
-            // The images and files the agent touched, each opening its dock tab; nothing at zero.
-            if (showCounts)
-              AgentMediaCounts(
-                  images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: artifactsTab, onOpen: _openTab),
+            if (showModel) Text(model, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, size: 12, color: k.muted)),
             // Unknown: nothing (no 0%).
             if (showPct) ...[
               const SizedBox(width: 8),
-              Text('${pct.round()}%', style: metaText(context, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
+              Text('${pct.round()}%', style: metaText(context, size: 12, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
             ],
             if (showToggle) ...[
               const SizedBox(width: 8),
@@ -667,7 +634,7 @@ class _TileState extends State<_Tile> {
         ),
       ]),
     );
-    })));
+    });
   }
 
   Widget _terminalBody(BuildContext context) => Builder(builder: (context) {

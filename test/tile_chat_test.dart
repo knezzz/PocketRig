@@ -67,6 +67,34 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a tile\'s body is one dark colour in both themes, its border the line colour (amber only when the agent asks you)', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final dark in [false, true]) {
+      final k = dark ? Tokens.dark : Tokens.light;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark, width: 1400, height: 900)));
+      await tester.pump(const Duration(milliseconds: 300));
+      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && (w.decoration as BoxDecoration).color == const Color(0xFF0E1116));
+      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is #0E1116 ($dark)');
+      final borders = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border);
+      for (final e in borders.evaluate()) {
+        final c = ((e.widget as DecoratedBox).decoration as BoxDecoration).border!.top.color;
+        expect(c, anyOf(k.border, k.waitLine, k.ink), reason: 'line colour, amber for needs-you, ink for focus');
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('the Chat toggle shows the chat in that tile (the terminal stays connected under it), the choice sticks per agent, the small tile has no pickers', (tester) async {
     await open(tester);
     final terminals = find.byType(TerminalView).evaluate().length;
@@ -237,7 +265,7 @@ void main() {
       }))!;
       final bytes = (await tester.runAsync(() => image.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
       int at(double x, double y) => (bytes.getUint32((y.toInt() * image.width + x.toInt()) * 4) >> 8) & 0xFFFFFF; // RGB
-      final wait = k.waitDot.toARGB32() & 0xFFFFFF;
+      final wait = k.waitLine.toARGB32() & 0xFFFFFF;
       final mid = r.center;
       expect(at(r.left + 0.5, mid.dy), wait, reason: 'left edge');
       expect(at(r.right - 1.5, mid.dy), wait, reason: 'right edge');

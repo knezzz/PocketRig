@@ -92,7 +92,7 @@ void main() {
     ]);
     got = await c.watchChatMedia('h', 'r1/lead').first;
     expect([for (final m in got) if (m.kind == 'artifact') m.ref], [other, url], reason: 'the result finds its call from an earlier batch');
-    expect(AgentMediaCounts.countsOf(got).artifacts, 2);
+    expect(got.where((m) => m.kind == 'artifact').length, 2);
     // The claude-artifacts server's publish counts the same.
     const served = 'https://claude.ai/artifact/srv-1';
     await c.append('h', 'r1/lead', '/a', 20, 30, false, [
@@ -228,37 +228,6 @@ void main() {
       await tester.pump();
       expect(cache.asked, '${store.active!.id}/$key');
     }
-
-    testWidgets('a tile shows how many images and files, each opening its tab; nothing at zero', (tester) async {
-      cache = _Cache(const []); // the group's tearDown closes it
-      final now = DateTime.now();
-      final counts = AgentMediaCounts.countsOf([
-        RigMedia('file', '/w/c.dart', null, now, 'k'),
-        RigMedia('image', '/w/b.png', null, now, 'k'),
-        RigMedia('video', '/w/a.mp4', null, now, 'k'),
-        RigMedia('artifact', 'https://claude.ai/artifact/a', null, now, 'k'),
-      ]);
-      expect(counts, (images: 2, files: 1, artifacts: 1), reason: 'counted as the dock\'s Images and Files tabs count');
-      final opened = <DockTab>[];
-      // The tile owns the stream (one per tile); the counts are a plain view of it.
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(
-          images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: DockTab.plugin('artifacts/list'), onOpen: opened.add)))));
-      expect(find.bySemanticsLabel('2 images'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('2 images'));
-      await tester.tap(find.bySemanticsLabel('1 file changed'));
-      await tester.tap(find.bySemanticsLabel('1 artifact'));
-      expect(opened, [DockTab.images, DockTab.files, DockTab.plugin('artifacts/list')]);
-      // No artifacts plugin tab on the host: no artifacts count, nothing to open.
-      await tester.pumpWidget(MaterialApp(
-          theme: buildTheme(Tokens.dark, Brightness.dark),
-          home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, artifacts: 3, onOpen: opened.add)))));
-      expect(find.bySemanticsLabel('3 artifacts'), findsNothing);
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, onOpen: opened.add)))));
-      expect(find.byType(Icon), findsNothing, reason: 'no 0 counts');
-      expect(AgentMediaCounts.widthOf(0, 0), 0);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
 
     testWidgets('a dock item opens in the main area beside the open dock; closing it brings back the same child, still mounted',
         (tester) async {

@@ -117,7 +117,7 @@ class _OutputTabState extends State<OutputTab> {
               Widget media(RigMedia m, IconData icon, {bool last = false}) => _Row(
                     leading: Icon(icon, size: 18, color: k.muted),
                     title: Text(m.name ?? m.ref.split('/').last,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: m.kind == 'file' ? mono(context, color: k.ink) : TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: m.kind == 'file' ? mono(context, size: 14, color: k.ink) : TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
                     sub: '${_who(m)} · ${ago(m.touchedAt)}',
                     last: last,
                     onTap: () => _open(m),
@@ -146,7 +146,7 @@ class _OutputTabState extends State<OutputTab> {
                   for (final (i, (s, j)) in shells.indexed)
                     _Row(
                       leading: StatusShape(j.state == 'running' ? Status.working : Status.idle, size: 16),
-                      title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.ink)),
+                      title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 14, color: k.ink)),
                       sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(DateTime.now().subtract(j.elapsed))}',
                       last: i == shells.length - 1,
                     ),

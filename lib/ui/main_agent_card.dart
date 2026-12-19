@@ -20,7 +20,7 @@ class MainAgentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final status = seatStatusOf(seat, feed);
-    final ink = status == Status.idle || status == Status.stopped ? k.muted : status.color(k);
+    final ink = statusInk(status, k);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Semantics(

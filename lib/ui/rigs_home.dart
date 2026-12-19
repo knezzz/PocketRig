@@ -567,7 +567,7 @@ class _RigsHomeState extends State<RigsHome> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Row(children: [
                   // The team's grid icon and name take its state's colour (rigIconColor; with no host, its agents only, as the card's tally).
-                  TeamGrid(r, size: 22),
+                  TeamGrid(r, size: 22, feed: fleet.feedFor(host)),
                   const SizedBox(width: 10),
                   // The name is what is scanned: it never gives way to the chip. On a narrow card the chip drops under it (same
                   // left edge); the name ellipsizes only when wider than the whole row.

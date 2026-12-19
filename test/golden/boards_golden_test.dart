@@ -798,6 +798,13 @@ void main() {
       _asDesktop();
       _markMain();
     });
+    // Project shells by what they run: node and vim in blue (running), the one at its prompt grey.
+    _board('10_shells_mac', '10 · Shells by process, Mac sidebar', () {
+      showShellRows = true;
+      fleet.reset();
+      AppScope.resetClients();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop);
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

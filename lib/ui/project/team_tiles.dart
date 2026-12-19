@@ -122,7 +122,7 @@ class _Tile extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: nameRow),
                   child: Row(children: [
-                    TeamGrid(rig, size: isDesktop ? 18 : 20),
+                    TeamGrid(rig, size: isDesktop ? 18 : 20, feed: fleet.feedFor(host)),
                     const SizedBox(width: 8),
                     Expanded(child: RigName(name)),
                     if (busy)

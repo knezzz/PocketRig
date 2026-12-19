@@ -49,4 +49,8 @@ void main() {
   test('a project tile is its first letter, and the same name is always the same colour', () {
     expect(ProjectTile.colorOf('PocketRig'), ProjectTile.colorOf('PocketRig'));
   });
+
+  test('the scan reads the command per session from list-sessions (its active window, not the last window)', () {
+    expect(AgentJob.allSessionsScript, contains('list-sessions -F "@@cmd:#{session_name}:#{pane_current_command}"'));
+  });
 }

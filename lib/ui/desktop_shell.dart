@@ -1237,7 +1237,7 @@ class _RigGroup extends StatelessWidget {
         depth: depth,
         // The rig's top state over all its seats, folded ones too.
         // A seat that failed to launch makes the rig's mark red, folded or not.
-        leading: TeamGrid(r, size: 16),
+        leading: TeamGrid(r, size: 16, feed: fleet.feedFor(host)),
         labelColor: rigIconColor(k, r, host),
         label: name,
         // Under a worktree row the worktree is the row above, not a chip.
@@ -1440,11 +1440,7 @@ class _Row extends StatelessWidget {
   bool get _needs => agentStatus == Status.needsYou;
 
   /// An agent's or shell's name takes its status colour (grey while idle or stopped), as its icon does.
-  Color? _nameInk(Tokens k) => switch (agentStatus) {
-        null => null,
-        Status.idle || Status.stopped => k.muted,
-        final s => kind == StatusKind.shell ? k.shell : s.color(k),
-      };
+  Color? _nameInk(Tokens k) => agentStatus == null ? null : nameInkOf(agentStatus!, kind, k);
 
   /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
   Color _fill(Tokens k) {

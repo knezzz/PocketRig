@@ -1443,15 +1443,15 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                         Flexible(
                           // The name first; what follows it (worktree, the model) only whole, else not at all.
                           child: FitSpans([
                             [
-                              TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              TextSpan(text: name, style: TextStyle(fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k))),
                               if (extra != null) TextSpan(text: '  $extra', style: metaText(context, color: k.muted)),
                             ],
-                            [TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600))],
+                            [TextSpan(text: name, style: TextStyle(fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k)))],
                           ], style: TextStyle(fontSize: kText, color: k.ink)),
                         ),
                         if (mainMark case final m?) m,
@@ -1494,8 +1494,9 @@ typedef AgentPlace = ({String? project, String? team, String computer});
 /// An agent's name and where it runs: on one line when it all fits, else the place under the name (a phone). Short of room
 /// there, the project is cut first, then dropped, then the team the same way; the computer stays whole.
 class _NameAndPlace extends StatelessWidget {
-  const _NameAndPlace(this.name, this.place, {this.mark});
+  const _NameAndPlace(this.name, this.place, {this.mark, required this.ink});
   final String name;
+  final Color ink;
   final AgentPlace place;
 
   /// The main agent's star: just after the name, as in every other list.
@@ -1504,7 +1505,7 @@ class _NameAndPlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final strong = TextStyle(fontSize: kText, color: k.ink, fontWeight: FontWeight.w600);
+    final strong = TextStyle(fontSize: kText, color: ink, fontWeight: FontWeight.w600);
     final small = metaText(context, size: 10, color: k.muted);
     final (:project, :team, :computer) = place;
     // As wide as what is drawn: no gap after an ellipsis.

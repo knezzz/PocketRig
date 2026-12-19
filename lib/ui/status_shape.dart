@@ -258,6 +258,14 @@ enum StatusKind { agent, subagent, shell }
 
 /// A rig's or loose agent's icon (a hub vs a single robot), neutral, with its
 /// status circle as a badge at the top right (bottom right would read as one run with a row's tally), so the row colors once.
+/// The colour of an agent's or shell's name, one rule for every list (the sidebar's rows and the Teams page's): its status colour,
+/// grey while idle or stopped, a running shell blue.
+Color nameInkOf(Status status, StatusKind kind, Tokens k) =>
+    kind == StatusKind.shell && status != Status.idle && status != Status.stopped ? k.shell : statusInk(status, k);
+
+/// The one rule for a status's ink: idle and stopped grey, every other status its own colour.
+Color statusInk(Status status, Tokens k) => status == Status.idle || status == Status.stopped ? k.muted : status.color(k);
+
 class StatusIcon extends StatelessWidget {
   const StatusIcon.rig(this.status, {super.key, this.ground})
       : icon = AppIconKind.rig,
@@ -330,8 +338,8 @@ class StatusIcon extends StatelessWidget {
               size: kind == StatusKind.agent || icon == AppIconKind.rig ? (compact ? 18 : 22) : 17,
               color: switch (kind) {
                 // A subagent takes the state colour of what it is doing; idle and stopped stay grey.
-                StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status!.color(k),
-                StatusKind.shell => status == Status.idle || status == Status.stopped ? k.muted : k.shell,
+                StatusKind.subagent => statusInk(status!, k),
+                StatusKind.shell => nameInkOf(status!, StatusKind.shell, k),
                 StatusKind.agent => k.muted,
               }),
         // Only a rig has the badge: a subagent's state is at its row's right end, like an agent's; a shell has none.

@@ -1,4 +1,5 @@
 import '../team_grid.dart';
+import '../../data/fleet.dart' show fleet;
 import 'package:flutter/material.dart';
 
 import '../../models.dart';
@@ -132,7 +133,7 @@ class RigBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) => PageHeader(
-        titleIcon: TeamGrid(RigWithSeats(rig, seats), size: 22),
+        titleIcon: TeamGrid(RigWithSeats(rig, seats), size: 22, feed: AppScope.of(context).active == null ? null : fleet.feedFor(AppScope.of(context).active!)),
         title: rigTitle(context, rig),
         showBack: showBack,
         dense: true,

@@ -298,6 +298,9 @@ List<Map<String, Object?>> get _found => [if (showLoose) ...discovered, if (show
 /// the other boards keep their sample data.
 bool showLoose = false;
 
+/// Project shells in the scan: rp-dev runs node, rp-docs vim, rp-notes is at its prompt.
+bool showShellRows = false;
+
 /// conveyor's `tests` seat at its usage limit, as OpenRig 0.7.22 reports it (activity unknown, `usageLimit` with a reset in 2h).
 /// Off unless a test or the demo turns it on.
 bool showUsageLimit = false;
@@ -671,7 +674,14 @@ Future<String> fakeShell(String cmd) async {
       for (final i in seats) ...['@@pr-seat $i', if (cmd.contains('sess-lead') || i == '0') ...chatLog.skip(chatLog.length - 3)],
     ].join('\n');
   }
-  if (cmd.contains('loose.json')) return showLoose ? looseHookFile : '';
+  if (cmd.contains('loose.json')) {
+    final hooks = showLoose ? looseHookFile : '';
+    // Three project shells: one runs node, one vim, one sits at its prompt.
+    return showShellRows && cmd.contains('@@pocketrig-jobs')
+        ? '$hooks\n@@pocketrig-jobs\n@@cmd:rp-dev:node\n@@cmd:rp-docs:vim\n@@cmd:rp-notes:zsh\n'
+            '@@jobs\trp-dev:$app\n@@jobs\trp-docs:$app\n@@jobs\trp-notes:$app\n'
+        : hooks;
+  }
   if (cmd.contains('pocketrig-status')) return gitOutput;
   // A worktree with uncommitted work (the demo's Delete worktree dialog): an edited file and a new one.
   if (cmd.contains('.claude/worktrees/flaky-ci') && cmd.contains('git status --porcelain 2>/dev/null')) return ' M src/rig/router.ts\n?? notes.md\n';
@@ -793,6 +803,7 @@ Future<HostStore> installFakes() async {
   homeIdleOpen.clear();
   AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;
+  showShellRows = false;
   showUsageLimit = false;
   showWorktrees = false;
   showBarRigs = false;

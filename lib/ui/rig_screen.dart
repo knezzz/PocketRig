@@ -349,7 +349,7 @@ class _RigScreenState extends State<RigScreen> with Polling {
           ])
         : PageHeader(
       // The rig, in the colour of its worst state.
-      titleIcon: TeamGrid(withSeats, size: 22),
+      titleIcon: TeamGrid(withSeats, size: 22, feed: host == null ? null : fleet.feedFor(host)),
       title: rigTitle(context, _rig),
       actions: rigBarActions(context,
           rig: _rig,

@@ -843,7 +843,7 @@ class _KeptViewState extends State<_KeptView> {
   }
 }
 
-/// A project: its row (fold chevron, folder, bold name, the working · waiting tally), then its rigs (the ones that need you
+/// A project: its row (fold chevron, folder, bold name, an amber count when something needs you), then its rigs (the ones that need you
 /// first), then the agents and shells running in it outside a rig, level with the rigs: an agent outside a rig is the one
 /// that sits directly under the project. Subagents and shells nest under the agent that started them.
 class _ProjectGroup extends StatelessWidget {
@@ -904,7 +904,7 @@ class _ProjectGroup extends StatelessWidget {
           onUnpinned: () => shell?._unpinned(p.path));
     }
 
-    final working = t.counts[Status.working] ?? 0, waiting = t.counts[Status.needsYou] ?? 0;
+    final waiting = t.counts[Status.needsYou] ?? 0;
     final empty = p.nothingHere;
     final shell = context.findAncestorStateOfType<_AppShellState>();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -920,13 +920,8 @@ class _ProjectGroup extends StatelessWidget {
         onRemove: empty
             ? () => removeFolder(context, host, p.path, onRemoved: () => shell?._unpinned(p.path))
             : null,
-        tally: working + waiting == 0
-            ? null
-            : Text.rich(TextSpan(style: metaText(context, color: k.muted), children: [
-                TextSpan(text: '$working'),
-                const TextSpan(text: ' · '),
-                TextSpan(text: '$waiting', style: TextStyle(color: waiting > 0 ? k.wait : null)),
-              ])),
+        // Only what needs you, as an amber number (the canvas's project row is tile and name).
+        tally: waiting == 0 ? null : Text('$waiting', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
         view: hasKids ? view : null,
         // The chevron cycles collapsed, active only, all; the long-press list sets one directly.
         onFold: () => fleet.cycle(key, anyActive, start: RigView.all),

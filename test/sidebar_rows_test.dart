@@ -40,7 +40,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('mouse: heights 32 / 36 / 40 / 44, the first line centred on the name line (16, or 13 with a second line)', (tester) async {
+  testWidgets('mouse: heights 32 / 40, the first line centred on the name line (16, or 13 with a second line)', (tester) async {
     final store = await installFakes();
     panelShows.value = null;
     await pumpDesktop(tester, store);
@@ -53,11 +53,11 @@ void main() {
     expect(nameY('Teams'), closeTo(16, 0.6));
     expect(h('plain'), 32, reason: 'an agent in its rig\'s worktree, no bar: plain');
     expect(nameY('plain'), closeTo(16, 0.6));
-    expect(h('bar'), 36, reason: 'a context bar');
-    expect(nameY('bar'), closeTo(13, 0.6));
+    expect(h('bar'), 32, reason: 'a context value adds no bar: plain');
+    expect(nameY('bar'), closeTo(16, 0.6));
     expect(h('inx'), 40, reason: 'a rig in a worktree: the worktree line');
     expect(nameY('inx'), closeTo(13, 0.6));
-    expect(h('away'), 44, reason: 'a worktree line and a context bar');
+    expect(h('away'), 40, reason: 'a worktree line');
     expect(nameY('away'), closeTo(13, 0.6));
     // The icon, the age and the chevron are centred on the same line as the name.
     final rigRow = tester.getTopLeft(row('inx'));
@@ -120,7 +120,7 @@ void main() {
     }
     expect(nameY('Teams'), closeTo(24, 0.6));
     expect(nameY('plain'), closeTo(24, 0.6));
-    expect(nameY('bar'), closeTo(17, 0.6));
+    expect(nameY('bar'), closeTo(24, 0.6));
     expect(nameY('inx'), closeTo(17, 0.6));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

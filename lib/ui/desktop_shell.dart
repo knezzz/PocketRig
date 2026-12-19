@@ -13,8 +13,7 @@ import 'needs_you_banner.dart' show inboxRequests;
 import 'main_agent.dart' show MainMarkOfSeat;
 import '../main.dart';
 import '../models.dart';
-import 'common.dart' show ago, needsYouCount;
-import 'shells_screen.dart';
+import 'common.dart' show needsYouCount;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
 import 'host_actions.dart' show hostActionRows;
@@ -1110,16 +1109,6 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-/// What an agent runs, as one muted word at its row's right: '2 shells', '1 subagent' (both: '2 shells · 1 subagent'). The row never
-/// grows or shrinks for it, and the lines under an agent never come and go with a command. Null when nothing runs.
-String? _runs(int shells, int subagents) => [
-      if (shells > 0) '$shells ${shells == 1 ? 'shell' : 'shells'}',
-      if (subagents > 0) '$subagents ${subagents == 1 ? 'subagent' : 'subagents'}',
-    ].join(' · ').nullIfEmpty;
-
-extension on String {
-  String? get nullIfEmpty => isEmpty ? null : this;
-}
 
 /// An agent outside a rig: its row (its runtime's logo in the state colour, name, age), then the subagents it runs.
 List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigWithSeats> rigs, String? panel, int depth, String project) => [
@@ -1130,12 +1119,6 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         runtime: a.runtime,
         name: a.name,
         wtLine: worktreeName(a.cwd),
-        age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
-        runs: _runs(jobsOfLoose(host, a).length, fleet.feedFor(host).subagentsOf(a.toSeat()).length),
-        onRuns: () {
-          useHost(context, host);
-          detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project)));
-        },
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);
@@ -1256,14 +1239,6 @@ class _RigGroup extends StatelessWidget {
             mainMark: MainMarkOfSeat(s),
             // Its own worktree, only when it is not the rig's.
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
-            context: s.launchFailed ? null : s.contextUsedPercent,
-            age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-            runs: _runs(s.jobs.length, fleet.feedFor(host).subagentsOf(s).length),
-            onRuns: () {
-              useHost(context, host);
-              detailNavigator(context).push(MaterialPageRoute<void>(
-                  builder: (_) => ShellsScreen(host: host, seat: s, title: s.logicalId, project: projectName, rigName: r.rig.name)));
-            },
             selected: panel == seatPanelKey(s),
             onTap: () => onSeat(s),
             onMore: () {

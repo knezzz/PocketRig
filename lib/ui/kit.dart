@@ -1327,14 +1327,12 @@ class AgentRow extends StatelessWidget {
     this.selected = false,
     this.worktree,
     this.wtLine,
-    this.runs,
-    this.onRuns,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
   });
 
-  /// Non-null: the row as the sidebar tree draws it, [depth] levels in: one line (the name, a worktree chip, what it runs, its age),
-  /// the context bar under it, no task line. Null: the card row.
+  /// Non-null: the row as the sidebar tree draws it, [depth] levels in: one line (the kind icon, the name, 'main', a worktree chip,
+  /// the status icon), no task line, meter or age. Null: the card row.
   final int? depth;
 
   /// The sidebar's selected fill (the agent on show).
@@ -1343,10 +1341,6 @@ class AgentRow extends StatelessWidget {
   /// Tree row: the worktree chip after the name (only one that is not the rig's) and the line under it (its own worktree).
   final String? worktree;
   final String? wtLine;
-
-  /// Tree row: what the agent runs ('2 shells · 1 subagent') as icons and digits, and where a tap on it goes.
-  final String? runs;
-  final VoidCallback? onRuns;
 
   /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
   final String? statusWords;
@@ -1535,9 +1529,8 @@ class AgentRow extends StatelessWidget {
   Widget _tree(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
     final depth = this.depth!;
-    final ctx = this.context;
     final mouse = navMouse();
-    final twoLines = ctx != null || wtLine != null;
+    final twoLines = wtLine != null;
     final tapH = mouse ? 28.0 : 44.0;
     final trailW = mouse ? navTrailW() : 28.0;
     final needs = status == Status.needsYou;
@@ -1595,45 +1588,6 @@ class AgentRow extends StatelessWidget {
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),
-                      if (runs case final r?)
-                        // Digits with their icons, never words: the name keeps the room; the tooltip has the full text.
-                        Flexible(
-                          flex: 0,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Semantics(
-                              button: true,
-                              label: '$name runs ${r.replaceAll(' · ', ', ')}',
-                              onTap: onRuns,
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                onTap: onRuns,
-                                behavior: HitTestBehavior.opaque,
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: Tooltip(
-                                    message: r,
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      for (final (i, c) in runCounts(r).indexed) ...[
-                                        if (i > 0) const SizedBox(width: 4),
-                                        AppIcon(c.$1, size: 12, color: k.muted),
-                                        const SizedBox(width: 2),
-                                        Text('${c.$2}', style: metaText(context, color: k.muted)),
-                                      ],
-                                    ]),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (age case final a?)
-                        ExcludeSemantics(
-                          // A column of its own (right-aligned), so the age never runs into what sits beside it.
-                          child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: metaText(context, color: needs ? k.ink : k.muted)))),
-                        ),
                       // The one trailing column: the ⋯ with a mouse (on hover or when selected, its room kept); a finger long-presses the row.
                       SizedBox(
                         width: trailW,
@@ -1643,24 +1597,26 @@ class AgentRow extends StatelessWidget {
                           child: SizedBox(
                             width: trailW,
                             height: tapH,
-                            child: onMore != null && mouse
-                                ? Opacity(
-                                    opacity: hovered || selected ? 1 : 0,
-                                    child: IgnorePointer(
-                                      ignoring: !(hovered || selected),
-                                      child: Center(
-                                        child: IconButton(
-                                          tooltip: 'Actions for $name',
-                                          padding: EdgeInsets.zero,
-                                          constraints: BoxConstraints.tightFor(width: trailW, height: tapH),
-                                          style: IconButton.styleFrom(minimumSize: Size(trailW, tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                          onPressed: onMore,
-                                          icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
-                                        ),
-                                      ),
+                            // The status icon at the right end of an agent, the ⋯ over it with a mouse on hover or when selected.
+                            child: Stack(alignment: Alignment.center, children: [
+                              if (kind != StatusKind.shell)
+                                Opacity(opacity: hovered && onMore != null && mouse ? 0 : 1, alwaysIncludeSemantics: true, child: ExcludeSemantics(child: StatusShape(status, size: 14))),
+                              if (onMore != null && mouse)
+                                Opacity(
+                                  opacity: hovered || selected ? 1 : 0,
+                                  child: IgnorePointer(
+                                    ignoring: !(hovered || selected),
+                                    child: IconButton(
+                                      tooltip: 'Actions for $name',
+                                      padding: EdgeInsets.zero,
+                                      constraints: BoxConstraints.tightFor(width: trailW, height: tapH),
+                                      style: IconButton.styleFrom(minimumSize: Size(trailW, tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                      onPressed: onMore,
+                                      icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
                                     ),
-                                  )
-                                : null,
+                                  ),
+                                ),
+                            ]),
                           ),
                         ),
                       ),
@@ -1671,7 +1627,7 @@ class AgentRow extends StatelessWidget {
                     SizedBox(
                       height: navSecondLineH,
                       child: Padding(
-                        padding: EdgeInsets.only(left: navSlotW + 18, right: ctx == null ? trailW : 0),
+                        padding: EdgeInsets.only(left: navSlotW + 18, right: trailW),
                         child: Row(children: [
                           Expanded(
                             child: Row(children: [
@@ -1680,27 +1636,7 @@ class AgentRow extends StatelessWidget {
                               Flexible(child: Text(wtLine!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ]),
                           ),
-                          if (ctx != null) ExcludeSemantics(child: _ctxPercent(context, k, ctx, trailW)),
                         ]),
-                      ),
-                    ),
-                  // The context bar: full width from the name's column, 3dp. Alone it has its own 10dp line with its percent at the right;
-                  // under a worktree line it is a 4dp strip and the percent is on that line.
-                  if (ctx != null)
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        height: wtLine != null ? 4 : 10,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: navSlotW + 18, top: 1),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(child: ContextBar(ctx, height: 3, base: k.muted, label: false)),
-                            const SizedBox(width: 6),
-                            wtLine != null
-                                ? SizedBox(width: trailW)
-                                // The percent is centred on the bar's own height, under the row's ⋯.
-                                : SizedBox(width: trailW, height: 3, child: OverflowBox(minHeight: 0, maxHeight: 14, child: _ctxPercent(context, k, ctx, trailW))),
-                          ]),
-                        ),
                       ),
                     ),
                 ]),
@@ -1745,27 +1681,6 @@ class _NeedsEdge extends CustomPainter {
   @override
   bool shouldRepaint(_NeedsEdge old) => old.color != color;
 }
-
-/// The context's percent in a row's trailing column, coloured by how full it is.
-Widget _ctxPercent(BuildContext context, Tokens k, double c, double width) => SizedBox(
-      width: width,
-      child: Align(
-        alignment: navTrailAlign(),
-        heightFactor: 1,
-        child: Text('${c.round()}%',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: metaText(context, color: contextColor(c, k))
-                .copyWith(fontWeight: contextWeight(c), fontFeatures: const [FontFeature.tabularFigures()])),
-      ),
-    );
-
-/// The icons and digits for a runs text: '2 shells · 1 subagent' -> shell 2, subagent 1.
-List<(AppIconKind, int)> runCounts(String r) => [
-      for (final part in r.split(' · '))
-        (part.contains('shell') ? AppIconKind.shell : AppIconKind.subagent, int.parse(part.split(' ').first)),
-    ];
 
 typedef AgentPlace = ({String? project, String? team, String computer});
 

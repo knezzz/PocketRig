@@ -804,7 +804,7 @@ void main() {
       AppShell.debugStartOnTeams = true;
       addTearDown(() => AppShell.debugStartOnTeams = false);
       return const AppShell();
-    }, root: true, width: 1280, height: 800, before: _asDesktop);
+    }, root: true, width: 1280, height: 1100, before: _asDesktop);
     // Project shells by what they run: node and vim in blue (running), the one at its prompt grey.
     _board('10_shells_mac', '10 · Shells by process, Mac sidebar', () {
       showShellRows = true;

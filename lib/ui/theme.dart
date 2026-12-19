@@ -154,7 +154,7 @@ class Tokens extends ThemeExtension<Tokens> {
     onAccent: Color(0xFFFFFFFF),
     wait: Color(0xFF7A4300),
     waitFill: Color(0xFFFFF0D1),
-    waitLine: Color(0xFFE3A33C),
+    waitLine: Color(0xFFD9A441),
     waitDot: Color(0xFF7A4300),
     kill: Color(0xFFA8231C),
     onInk: Color(0xFFFFFFFF),
@@ -228,8 +228,11 @@ Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;
 /// animations stop, so an idle app draws no frames.
 final windowActive = ValueNotifier<bool>(true);
 
-/// All of the app's text, code or not.
+/// Reading text (the canvas's Inter) and code: paths, ids, commands, diffs and terminals stay in [fontMono]. Inter lacks some
+/// symbols the app writes (the usage blocks, arrows): those fall back to the mono font, then the glyph fonts.
+const fontText = 'Inter';
 const fontMono = 'JetBrains Mono';
+const fontTextFallback = [fontMono, 'PocketRig Glyphs'];
 
 /// Type sizes, Mac and phone: text and row names, supporting text, page titles.
 double get kText => isDesktop ? 12 : 14;
@@ -277,7 +280,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: fontMono,
+    fontFamily: fontText,
+    fontFamilyFallback: fontTextFallback,
     // An icon with no colour of its own takes the ink, not Material's black (or white) default.
     iconTheme: IconThemeData(color: k.ink),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -291,7 +295,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   // Spacing is never null: MaterialApp merges the M3 text geometry under this
   // theme, and a null would pick up its 0.5 tracking on body text.
   TextStyle s(double size, FontWeight w, {Color? color, double? height, double spacing = 0}) => TextStyle(
-      fontFamily: fontMono,
+      fontFamily: fontText,
+      fontFamilyFallback: fontTextFallback,
       fontSize: size,
       fontWeight: w,
       fontFeatures: _noLigatures,

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../common.dart' show ago;
 import '../kit.dart' show FitSpans, Tone, toneColor, labelFor;
-import 'queue_board.dart' show boardTint, rowStatus, stateWord;
+import 'queue_board.dart' show rowStatus, stateWord;
 import '../status_shape.dart';
 import '../theme.dart';
 import 'graph_model.dart';
@@ -316,9 +316,9 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
       WireKind.blocked => (color: Status.idle.color(k), // waiting: grey, like the board; a failed task has no wire
            width: 2.5, dashed: false, dotted: false),
       WireKind.blockedYou || WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
-      WireKind.next => (color: k.ink, width: 2.5, dashed: true, dotted: false),
-      WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1, dashed: false, dotted: false),
-      WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1, dashed: false, dotted: true),
+      WireKind.next => (color: k.ink, width: 2, dashed: true, dotted: false),
+      WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1.2, dashed: false, dotted: false),
+      WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1.5, dashed: false, dotted: true),
     };
 
 /// How strongly a wire is drawn: full, until a seat is pointed at; then that seat's wires stay full and the others fade.
@@ -507,11 +507,10 @@ class GraphSeatCard extends StatelessWidget {
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
     final mono = TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted);
-    // The seat's live status as on the work cards: a faded fill of its colour and a 35% outline; idle and stopped stay plain (stopped dimmed).
+    // A plain card; only a seat that asks you is tinted amber (stopped dimmed). Its state shows in the icon and the state word.
     final status = Status.of(state);
-    final tinted = status == Status.working || status == Status.shell || status == Status.failed;
-    final fill = asks ? k.waitFill : (tinted ? boardTint(k, status.color(k), over: k.fill) : k.fill);
-    final line0 = asks ? k.waitLine : (tinted ? Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill) : k.divider);
+    final fill = asks ? k.waitFill : k.fill;
+    final line0 = asks ? k.waitLine : k.divider;
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
     return Semantics(
       button: true,

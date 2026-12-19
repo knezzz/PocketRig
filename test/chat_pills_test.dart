@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentViewSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +80,8 @@ void main() {
     await tester.tap(find.text('Agent details'));
     await _settle(tester);
     expect(find.byType(SeatSheetBody), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsNothing, reason: 'the chat is already open');
+    expect(find.descendant(of: find.byType(SeatSheetBody), matching: find.text('Chat')), findsNothing, reason: 'the chat is already open: no Chat button in the sheet');
+    expect(find.byType(AgentViewSwitch), findsOneWidget, reason: 'Chat | Terminal is the one switch, in the header');
     expect(find.text('Terminal'), findsWidgets);
     await tester.tapAt(const Offset(10, 10)); // the scrim
     await _settle(tester);

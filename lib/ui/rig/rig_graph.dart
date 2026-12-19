@@ -2,6 +2,7 @@ import 'dart:math' show max;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../../models.dart';
 import '../common.dart' show ago;
@@ -197,6 +198,7 @@ class GraphCanvas extends StatelessWidget {
             child: CustomPaint(painter: GraphPainter(model, routed, focus, k, hideWires: hideWires, shown: shown)),
           ),
         ),
+        if (!hideWires) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: WireDots(model, routed, focus, k, shown: shown)))),
         for (final c in model.cards)
           Positioned.fromRect(
             rect: routed.cards[c.id]!,
@@ -445,6 +447,108 @@ class GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(GraphPainter old) => old.model != model || old.routed != routed || old.focus != focus || old.k != k || old.hideWires != hideWires || old.shown != shown;
+}
+
+/// Dots running along the live wires (work in flight, a seat asking you), two to a wire, sender to receiver, 100 px a second. They stand
+/// still at mid-wire under Reduce Motion or while the window is inactive; the ticker stops by itself when the tab is not shown.
+class WireDots extends StatefulWidget {
+  const WireDots(this.model, this.routed, this.focus, this.k, {super.key, this.shown = 1});
+  final GraphModel model;
+  final RoutedGraph routed;
+  final String? focus;
+  final Tokens k;
+  final double shown;
+
+  @override
+  State<WireDots> createState() => _WireDotsState();
+}
+
+class _WireDotsState extends State<WireDots> with SingleTickerProviderStateMixin {
+  static const speed = 100.0;
+  late final Ticker _ticker;
+  final _elapsed = ValueNotifier<double>(-1); // seconds; -1 while still
+  var _runs = <_DotRun>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((d) => _elapsed.value = d.inMicroseconds / 1e6);
+    windowActive.addListener(_sync);
+    _runs = _build();
+  }
+
+  List<_DotRun> _build() => [
+        for (final w in widget.model.wires)
+          if ((w.kind == WireKind.flight || w.kind == WireKind.needsYou) && widget.routed.wires[w.id] != null)
+            for (final m in widget.routed.wires[w.id]!.path().computeMetrics().take(1))
+              _DotRun(m, wireInk(widget.k, w.kind).color, w.reverse, widget.focus == null || w.from == widget.focus || w.to == widget.focus),
+      ];
+
+  void _sync() {
+    final moves = animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context);
+    if (moves && !_ticker.isActive) _ticker.start();
+    if (!moves && _ticker.isActive) _ticker.stop();
+    if (!moves) _elapsed.value = -1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(WireDots old) {
+    super.didUpdateWidget(old);
+    _runs = _build();
+  }
+
+  @override
+  void dispose() {
+    windowActive.removeListener(_sync);
+    _ticker.dispose();
+    _elapsed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _DotsPainter(_runs, _elapsed, widget.shown));
+}
+
+class _DotRun {
+  _DotRun(this.metric, this.color, this.reverse, this.full);
+  final PathMetric metric;
+  final Color color;
+  final bool reverse;
+  final bool full;
+}
+
+class _DotsPainter extends CustomPainter {
+  _DotsPainter(this.runs, this.elapsed, this.shown) : super(repaint: elapsed);
+  final List<_DotRun> runs;
+  final ValueNotifier<double> elapsed;
+  final double shown;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final moving = elapsed.value >= 0;
+    for (final r in runs) {
+      final len = r.metric.length;
+      if (len < 1) continue;
+      final alpha = r.full ? 1.0 : 0.3;
+      for (var i = 0; i < 2; i++) {
+        var t = moving ? (elapsed.value * _WireDotsState.speed / len + i / 2) % 1 : 0.5;
+        if (!moving && i == 1) break;
+        if (r.reverse) t = 1 - t;
+        final at = r.metric.getTangentForOffset(t * len)!.position;
+        canvas.drawCircle(at, 9 / shown, Paint()..color = r.color.withValues(alpha: 0.2 * alpha));
+        canvas.drawCircle(at, 5 / shown, Paint()..color = r.color.withValues(alpha: alpha));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotsPainter old) => old.runs != runs || old.shown != shown;
 }
 
 /// The task's chip on its wire: its short id in the Work colour of its state.

@@ -560,4 +560,32 @@ void main() {
     expect(await cardLine(tester, review, 172), 'Needs you  Sonnet 5.5', reason: 'the model whole, the age gone');
     expect(await cardLine(tester, review, 90), 'Needs you', reason: 'no room for the model: the state alone, no dangling piece');
   });
+
+  testWidgets('dots run along the live wires; they stand still under Reduce Motion and while the tab is hidden', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    animateStatusSpinners = true;
+    addTearDown(() => animateStatusSpinners = false);
+    final queue = [
+      QueueItem(id: 'qitem-1-aaaa', summary: 'Do it', state: 'in-progress', sourceSession: seats.first.sessionName, destinationSession: seats[1].sessionName, updated: DateTime.utc(2026, 12, 15, 9))
+    ];
+    Future<void> pump({bool reduce = false, bool shown = true}) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(extensions: const [Tokens.dark]),
+          home: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduce),
+              child: TickerMode(enabled: shown, child: Scaffold(body: SingleChildScrollView(child: RigGraph(seats: seats, topology: topo, queue: queue, onOpen: (_) {}))))))); 
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await pump();
+    expect(find.byType(WireDots), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, greaterThan(0), reason: 'the dots run');
+    await pump(reduce: true);
+    expect(tester.binding.transientCallbackCount, 0, reason: 'Reduce Motion: still');
+    await pump(shown: false);
+    expect(tester.binding.transientCallbackCount, 0, reason: 'hidden tab: no ticker');
+    await tester.pumpWidget(const SizedBox());
+  });
 }

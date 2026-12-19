@@ -2164,8 +2164,9 @@ class FitSpans extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final scaler = MediaQuery.textScalerOf(context);
+        final measured = DefaultTextStyle.of(context).style.merge(style); // the font the Text will draw in, so the measure is true
         for (final o in options.take(options.length - 1)) {
-          final p = TextPainter(text: TextSpan(style: style, children: o), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+          final p = TextPainter(text: TextSpan(style: measured, children: o), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
           final fits = p.width <= box.maxWidth;
           p.dispose();
           if (fits) return Text.rich(TextSpan(children: o), maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: style);

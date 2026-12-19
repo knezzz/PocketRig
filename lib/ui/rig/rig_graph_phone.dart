@@ -58,13 +58,13 @@ class GraphWireRow extends StatelessWidget {
   final GraphCardData to;
 
   static String kindWord(WireKind k) => switch (k) {
-        WireKind.flight => 'in flight',
-        WireKind.blocked => 'waiting',
-        WireKind.blockedYou => 'waiting for you',
-        WireKind.needsYou => 'needs you',
-        WireKind.next => 'next hop',
-        WireKind.spec => 'delegates to',
-        WireKind.observes => 'watches',
+        WireKind.flight => 'Handed over now',
+        WireKind.blocked => 'Waits for another agent',
+        WireKind.blockedYou => 'Waiting for you',
+        WireKind.needsYou => 'Waiting for you',
+        WireKind.next => 'Next step',
+        WireKind.spec => 'Gives work to',
+        WireKind.observes => 'Watches',
       };
 
   @override
@@ -84,8 +84,7 @@ class GraphWireRow extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: box.maxWidth),
                 child: Text(to.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
-              Text([if (wire.item != null) shortTaskId(wire.item!.id), kindWord(wire.kind)].join(' · '),
-                  style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+              Text([if (wire.item != null) taskTitle(wire.item!), kindWord(wire.kind)].join(' · '), style: metaText(context, size: 12)),
             ]),
           ),
         ),

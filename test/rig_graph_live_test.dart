@@ -118,16 +118,16 @@ void main() {
                     child: RigGraphLive(rig: rigFromFixture('r-conveyor'), seats: seats, topology: RigTopology.fromJson(conveyorTopology), queue: const [], onOpen: (_) {}))))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.textContaining('q-ab12'), findsNothing);
+    expect(find.textContaining('New thing'), findsNothing);
     final before = reads.length;
     made = true;
     events.add(ev('queue.created', {'sourceSession': lead.sessionName, 'destinationSession': impl.sessionName}));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('q-ab12'), findsNothing, reason: 'the read waits 250 ms for more events');
+    expect(find.textContaining('New thing'), findsNothing, reason: 'the read waits 250 ms for more events');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 50));
     expect(reads.length, before + 1);
-    expect(find.textContaining('q-ab12'), findsWidgets, reason: 'the new task is on the graph');
+    expect(find.textContaining('New thing'), findsWidgets, reason: 'the new task is on the graph');
     if (!phone) {
       // A chip opens the task's details: the card the Work tab opens.
       await tester.tap(find.byType(WireChip).first);
@@ -142,7 +142,7 @@ void main() {
     events.add(ev('queue.updated', {'fromState': 'in-progress', 'toState': 'done', 'actorSession': impl.sessionName}));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.textContaining('q-ab12'), findsWidgets);
+    expect(find.textContaining('New thing'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await events.close();
   });

@@ -104,6 +104,9 @@ void main() {
           case Status.needsYou:
             expect(box.color, k.waitFill);
             expect((box.border! as Border).top.color, k.waitLine);
+          case Status.working:
+            expect(box.color, k.fill);
+            expect((box.border! as Border).top.color, Status.working.color(k), reason: '${x.logicalId}: a working seat has a green border');
           default:
             expect(box.color, k.fill, reason: '${x.logicalId} is plain');
             expect((box.border! as Border).top.color, k.divider);
@@ -123,15 +126,30 @@ void main() {
             body: SingleChildScrollView(
                 child: RigGraph(seats: seats, topology: topo, queue: [item('qitem-1-aaaa', 'in-progress', lead, impl)], onOpen: (s) => opened = s)))));
     expect(find.text('lead'), findsOneWidget);
-    expect(find.text('q-aaaa'), findsWidgets);
-    expect(find.text('next hop'), findsOneWidget);
-    expect(find.textContaining('observes'), findsOneWidget);
+    expect(find.text('Do qitem-1-aaaa'), findsWidgets);
+    expect(find.text('Handed over now'), findsOneWidget);
     await tester.tap(find.text('impl'));
     await tester.pump();
     expect(opened, isNull, reason: 'the first tap selects');
     await tester.tap(find.text('impl'));
     await tester.pump();
     expect(opened?.logicalId, 'impl');
+  });
+
+  test('a chip shows the task title, the short id only without one', () {
+    final lead = Seat.fromJson(nodes['r-conveyor']!.first);
+    expect(taskTitle(item('qitem-1-aaaa', 'pending', lead, lead, summary: ' Fix it ')), 'Fix it');
+    expect(taskTitle(item('qitem-1-aaaa', 'pending', lead, lead, summary: '  ')), 'q-aaaa');
+  });
+
+  testWidgets('the legend names only the kinds on the graph, in plain words', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.dark, Brightness.dark),
+        home: const Scaffold(body: GraphWireLegend({WireKind.flight, WireKind.next}))));
+    expect(find.text('Handed over now'), findsOneWidget);
+    expect(find.text('Next step'), findsOneWidget);
+    expect(find.text('Watches'), findsNothing);
+    expect(find.text('Waiting for you'), findsNothing);
   });
 
   test('a can_observe edge is an observes wire (the daemon\'s kind name), the other spec kinds are spec wires', () {
@@ -266,14 +284,14 @@ void main() {
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
       expect(find.byType(WireChip), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 1));
-      expect(tester.getCenter(find.widgetWithText(WireChip, 'q-aaaa')), rest, reason: 'the old chip stays');
+      expect(tester.getCenter(find.widgetWithText(WireChip, 'Do qitem-1-aaaa')), rest, reason: 'the old chip stays');
     });
 
     testWidgets('it starts at the sender\'s end and rests on the wire after 600 ms', (tester) async {
       wide(tester);
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)]);
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
-      final chip = find.widgetWithText(WireChip, 'q-bbbb');
+      final chip = find.widgetWithText(WireChip, 'Do qitem-2-bbbb');
       final start = tester.getCenter(chip);
       expect(tester.hasRunningAnimations, isTrue);
       await tester.pump(const Duration(milliseconds: 300));
@@ -542,7 +560,7 @@ void main() {
   Future<String> cardLine(WidgetTester tester, Seat seat, double width) async {
     final c = GraphCardData(seat.logicalId, seat.logicalId, 0, seat, null);
     await tester.pumpWidget(MaterialApp(
-        theme: ThemeData(extensions: const [Tokens.dark]),
+        theme: buildTheme(Tokens.dark, Brightness.dark),
         home: Scaffold(body: Center(child: SizedBox(width: width, child: GraphSeatCard(c, selected: false, onTap: () {}))))));
     final line = find.descendant(of: find.byType(GraphSeatCard), matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith(RegExp('Working|Needs you|Idle'))));
     final p = tester.renderObject<RenderParagraph>(line);
@@ -554,10 +572,10 @@ void main() {
     final lead = Seat.fromJson(nodes['r-team']!.first);
     expect(lead.state, SeatState.working);
     expect(await cardLine(tester, lead, 172), 'Working  Opus 5.5 · 2m', reason: 'the narrowest card holds all of it');
-    expect(await cardLine(tester, lead, 150), 'Working  Opus 5.5', reason: 'the age does not fit whole: no dot, no age');
+    expect(await cardLine(tester, lead, 122), 'Working  Opus 5.5', reason: 'the age does not fit whole: no dot, no age');
     final review = Seat.fromJson({...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'review')});
     expect(review.state, SeatState.needsYou);
-    expect(await cardLine(tester, review, 172), 'Needs you  Sonnet 5.5', reason: 'the model whole, the age gone');
+    expect(await cardLine(tester, review, 142), 'Needs you  Sonnet 5.5', reason: 'the model whole, the age gone');
     expect(await cardLine(tester, review, 90), 'Needs you', reason: 'no room for the model: the state alone, no dangling piece');
   });
 

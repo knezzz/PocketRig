@@ -146,7 +146,7 @@ class _RigGraphState extends State<RigGraph> {
         );
       }),
       const SizedBox(height: 12),
-      const GraphWireLegend(),
+      GraphWireLegend({for (final w in model.wires) w.kind}),
     ])));
   }
 }
@@ -572,17 +572,19 @@ class WireChip extends StatelessWidget {
         height: 18,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(9), border: Border.all(color: color)),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-          shortTaskId(q.id) + (wire.more > 0 ? ' +${wire.more}' : ''),
-          style: TextStyle(fontFamily: fontMono, fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color),
-        )),
+        child: Text(
+          taskTitle(q) + (wire.more > 0 ? ' +${wire.more}' : ''),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color),
+        ),
       ),
     );
     if (onTap == null) return chip;
     return Semantics(
       button: true,
       onTap: onTap,
-      label: 'Open task ${shortTaskId(q.id)}, ${stateWord(q)}',
+      label: 'Open task ${taskTitle(q)}, ${stateWord(q)}',
       excludeSemantics: true,
       child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: chip)),
     );
@@ -610,17 +612,17 @@ class GraphSeatCard extends StatelessWidget {
     final word = state == SeatState.shell ? 'Shell' : labelFor(state);
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
-    final mono = TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted);
+    final small = metaText(context, size: 11);
     // A plain card; only a seat that asks you is tinted amber (stopped dimmed). Its state shows in the icon and the state word.
     final status = Status.of(state);
     final fill = asks ? k.waitFill : k.fill;
-    final line0 = asks ? k.waitLine : k.divider;
+    final line0 = asks ? k.waitLine : (status == Status.working ? Status.working.color(k) : k.divider);
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
     return Semantics(
       button: true,
       selected: selected,
       onTap: onTap,
-      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${shortTaskId(task.id)} ${stateWord(task)}'}',
+      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${taskTitle(task)}, ${stateWord(task)}'}',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -641,6 +643,8 @@ class GraphSeatCard extends StatelessWidget {
               Expanded(
                 child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
               ),
+              const SizedBox(width: 6),
+              StatusShape(status, size: 16, semantics: false),
             ]),
             // The state, which agent runs it, then the age: the end of the line gives way first.
             // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
@@ -654,25 +658,8 @@ class GraphSeatCard extends StatelessWidget {
                 if (model == null && age != null) [stateSpan, TextSpan(text: ' · $age')],
                 [stateSpan],
               ];
-            }(), style: mono)),
-            if (task == null)
-              line(Text('no work', style: mono))
-            else ...[
-              line(Row(children: [
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: shortTaskId(task.id), style: TextStyle(fontWeight: FontWeight.w600, color: k.ink)),
-                      TextSpan(text: ' ${stateWord(task)}', style: TextStyle(color: rowStatus(task, null).color(k))),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: mono,
-                  ),
-                ),
-              ])),
-              line(Text(task.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
-            ],
+            }(), style: small)),
+            line(Text(task == null ? 'no work' : task.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
             ...extra,
           ]),
           ),
@@ -701,9 +688,10 @@ class YouCard extends StatelessWidget {
   }
 }
 
-/// Names every kind of wire.
+/// Names the kinds of wire on the graph, in plain words (only those that are there).
 class GraphWireLegend extends StatelessWidget {
-  const GraphWireLegend({super.key});
+  const GraphWireLegend(this.kinds, {super.key});
+  final Set<WireKind> kinds;
 
   @override
   Widget build(BuildContext context) {
@@ -713,17 +701,17 @@ class GraphWireLegend extends StatelessWidget {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         CustomPaint(size: const Size(32, 8), painter: WireSample(ink.color, ink.width, ink.dashed, ink.dotted)),
         const SizedBox(width: 8),
-        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted))),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: metaText(context, size: 12))),
       ]);
     }
 
     return Wrap(spacing: 20, runSpacing: 8, children: [
-      item(WireKind.flight, 'in flight'),
-      item(WireKind.blocked, 'waiting'),
-      item(WireKind.needsYou, 'needs you'),
-      item(WireKind.spec, 'delegates to'),
-      item(WireKind.next, 'next hop'),
-      item(WireKind.observes, 'observes'),
+      if (kinds.contains(WireKind.flight)) item(WireKind.flight, 'Handed over now'),
+      if (kinds.contains(WireKind.needsYou) || kinds.contains(WireKind.blockedYou)) item(WireKind.needsYou, 'Waiting for you'),
+      if (kinds.contains(WireKind.blocked)) item(WireKind.blocked, 'Waits for another agent'),
+      if (kinds.contains(WireKind.spec)) item(WireKind.spec, 'Gives work to'),
+      if (kinds.contains(WireKind.next)) item(WireKind.next, 'Next step'),
+      if (kinds.contains(WireKind.observes)) item(WireKind.observes, 'Watches'),
     ]);
   }
 }

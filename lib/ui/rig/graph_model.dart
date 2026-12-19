@@ -93,6 +93,9 @@ List<String> flowOrder(List<String> pods, Iterable<(String, String)> delegates, 
 }
 
 /// "q-be5d": a task's chip, from its id's last four characters.
+/// A task's title for a chip (its summary), the short id when it has none.
+String taskTitle(QueueItem q) => q.summary.trim().isEmpty ? shortTaskId(q.id) : q.summary.trim();
+
 String shortTaskId(String id) => 'q-${id.length <= 4 ? id : id.substring(id.length - 4)}';
 
 class GraphModel {

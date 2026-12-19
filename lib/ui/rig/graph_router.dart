@@ -73,7 +73,7 @@ class RoutedGraph {
 /// Not handled: a pod's cards in one column only (a very tall pod is tall; a very wide rig is wide, for the page to pan).
 class RigGraphRouter {
   static const cardW = 172.0;
-  static const cardH = 92.0;
+  static const cardH = 76.0;
   static const podPad = 12.0;
   static const podHeader = 30.0;
   static const cardGap = 34.0; // room for a wire or two to cross between cards
@@ -83,7 +83,7 @@ class RigGraphRouter {
   /// What a gutter or margin holds per wire.
   static const track = 12.0;
 
-  static const chipW = 56.0;
+  static const chipW = 100.0;
   static const chipH = 20.0;
   static const gutterBase = chipW + 24; // a chip fits between two pods
   static const margin = 16.0; // above and under

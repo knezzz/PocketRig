@@ -22,7 +22,7 @@ void main() {
         home: Scaffold(
             body: SingleChildScrollView(
                 child: RigGraphPhone(seats: seats, topology: RigTopology.fromJson(conveyorTopology), queue: queue, onOpen: (s) => opened = s)))));
-    expect(find.textContaining('in flight'), findsWidgets, reason: 'the list shows the wire under the seat');
+    expect(find.textContaining('Handed over now'), findsWidgets, reason: 'the list shows the wire under the seat');
     expect(find.text('List'), findsNothing);
     expect(find.text('Graph'), findsNothing);
     expect(find.byType(InteractiveViewer), findsNothing);
@@ -51,6 +51,6 @@ void main() {
     expect(find.text('1 seat'), findsWidgets);
     expect(find.text('1 seats'), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('next hop'), findsOneWidget, reason: 'the kind is whole');
+    expect(find.textContaining('Next step'), findsOneWidget, reason: 'the kind is whole');
   });
 }

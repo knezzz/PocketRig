@@ -7,9 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'page_column.dart';
 import '../data/fleet.dart';
-import '../data/git_status.dart';
 import '../data/host_store.dart' show isDesktop;
-import '../data/rig_git.dart';
 import '../data/rig_spec_source.dart';
 import '../main.dart';
 import '../models.dart';
@@ -86,12 +84,6 @@ class RigScreenState extends State<RigScreen> with Polling {
   List<Seat> _seats = [];
   List<QueueItem> _queue = [];
   RigTopology? _topology;
-  /// The rig folder's git and PR: the one reading every view of this rig shares ([RigGit]).
-  RigGit? _feed;
-  GitStatus? get _git => _feed?.value;
-  String? get _gitError => _feed?.error;
-  bool get _gitLoading => _feed?.loading ?? false;
-  final List<RigEvent> _events = [];
   String? _error;
   /// Any action on this rig, from any trigger (its ⋯, a project row, the sidebar), or the spec editor.
   bool get _working => busyKeys.value.contains(_rig.id);
@@ -134,7 +126,6 @@ class RigScreenState extends State<RigScreen> with Polling {
       if (AppScope.read(context).active case final host?) _unfocus = fleet.feedFor(host).focus(_rig.id);
       _listen(replay: 20);
       _loadTopology();
-      _bindGit();
     });
   }
 
@@ -173,8 +164,6 @@ class RigScreenState extends State<RigScreen> with Polling {
     _unfocus?.call();
     _eventSub?.cancel();
     _reconnect?.cancel();
-    _feed?.removeListener(_onGit);
-    _feed?.unlisten();
     super.dispose();
   }
 
@@ -213,7 +202,6 @@ class RigScreenState extends State<RigScreen> with Polling {
         _error = null;
       });
       if (changedShape) _loadTopology();
-      _bindGit();
       _loadModes();
       final rest = await Future.wait([
         api.rig(_rig.id).catchError((_) => null),
@@ -254,23 +242,6 @@ class RigScreenState extends State<RigScreen> with Polling {
     } catch (_) {/* graph falls back to seats without edges */}
   }
 
-  /// Listens to the shared reading of the rig's folder once the seats say where the rig works.
-  void _bindGit() {
-    final host = AppScope.read(context).active;
-    final cwd = RigWithSeats(_rig, _seats).primaryCwd;
-    final next = host == null || cwd == null ? null : RigGit.of(host, cwd);
-    if (identical(next, _feed)) return;
-    _feed?.removeListener(_onGit);
-    _feed?.unlisten();
-    _feed = next
-      ?..addListener(_onGit)
-      ..listen();
-  }
-
-  void _onGit() {
-    if (mounted) setState(() {});
-  }
-
   void _listen({int? replay}) {
     final api = AppScope.clientOf(context);
     if (api == null) return;
@@ -279,10 +250,6 @@ class RigScreenState extends State<RigScreen> with Polling {
       (e) {
         if (!mounted) return;
         _lastEventId = '${e.seq}';
-        setState(() {
-          _events.insert(0, e);
-          if (_events.length > 20) _events.removeLast();
-        });
         if (e.type == 'node.added' || e.type == 'node.removed') _loadTopology();
       },
       onError: (_) => _retryListen(),
@@ -305,7 +272,7 @@ class RigScreenState extends State<RigScreen> with Polling {
   bool wants(RigEvent e) =>
       e.rigId == _rig.id || e.type == 'seat.activity_changed' && _seats.any((s) => s.sessionName == e.sessionName);
 
-  Future<void> _refreshAll() => Future.wait([load(), _loadTopology(), _feed?.refresh() ?? Future<void>.value()]);
+  Future<void> _refreshAll() => Future.wait([load(), _loadTopology()]);
 
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
@@ -389,7 +356,7 @@ class RigScreenState extends State<RigScreen> with Polling {
               ? TilesScreen(rig: _rig, seats: _seats, projectName: widget.projectName, enlarge: _enlarge)
               : const SizedBox.shrink(),
           RigTab.output => const EmptyNote('Output', 'What the agents changed, made and run will show here.'),
-          RigTab.details => TeamDetails(rig: _rig, seats: _seats, projectName: widget.projectName, onDeleted: () => _leaveRig(context, _rig.id)),
+          RigTab.details => TeamDetails(rig: _rig, seats: _seats, projectName: widget.projectName, active: t == _tab, onDeleted: () => _leaveRig(context, _rig.id)),
           _ => RigBody(
               part: switch (t) {
                 RigTab.agents => RigPart.seats,
@@ -399,10 +366,6 @@ class RigScreenState extends State<RigScreen> with Polling {
               rig: _rig,
               seats: _seats,
               queue: _queue,
-              events: _events,
-              git: _git,
-              gitError: _gitError,
-              gitLoading: _gitLoading,
               busy: _working,
               topology: _topology,
               modes: _modes,
@@ -410,7 +373,6 @@ class RigScreenState extends State<RigScreen> with Polling {
               wide: wide,
               onOpenSeat: (s) => s.isAgent ? _openSeat(s) : _openTerminal(s),
               onSeatMore: _seatSheet,
-              onGit: _git == null ? null : () => showGitSheet(context, _git!),
             ),
         };
     return Scaffold(

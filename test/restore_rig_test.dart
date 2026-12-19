@@ -18,7 +18,6 @@ void main() {
               rig: rig,
               seats: const [],
               queue: const [],
-              events: const [],
               busy: busy,
               onRefresh: () async {},
               onOpenSeat: (_) {},

@@ -8,7 +8,7 @@ import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/git_status.dart' show GitStatus, PullRequest;
 import 'package:pocket_rig/ui/chat/git_cards.dart' show GitBar;
-import 'package:pocket_rig/ui/rig/overview_tab.dart' show eventStatus, prStatus;
+import 'package:pocket_rig/ui/rig/overview_tab.dart' show prStatus;
 import 'package:pocket_rig/ui/rig/progress_tab.dart' show sliceStatus;
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -106,11 +106,6 @@ void main() {
       addTearDown(() => animateStatusSpinners = false);
       expect([sliceStatus('active'), prStatus(PullRequest(number: 1, title: 't', state: 'OPEN'))],
           everyElement(Status.ok));
-      // History and finished work: nothing there is running now.
-      for (final type in ['node.launched', 'node.startup_ready', 'rig.created', 'restore.completed', 'session.stopped', 'seat.failed']) {
-        expect(eventStatus(RigEvent(seq: 1, type: type, data: const {})), isNot(anyOf(Status.working, Status.shell)), reason: type);
-      }
-      expect(eventStatus(RigEvent(seq: 1, type: 'agent.activity', data: const {'activity': {'state': 'running'}})), Status.ok);
       expect(sliceStatus('done'), Status.stopped);
       // Passed checks in the chat's git line.
       await tester.pumpWidget(MaterialApp(

@@ -66,7 +66,7 @@ void main() {
     await settle(tester);
     expect(find.text('Vitals'), findsOneWidget);
     expect(find.text('Hidden here'), findsNothing, reason: 'an agent tab is not a rig tab');
-    expect(tester.getTopLeft(find.text('Vitals')).dx, greaterThan(tester.getTopLeft(find.text('Progress')).dx));
+    expect(tester.getTopLeft(find.text('Vitals')).dx, greaterThan(tester.getTopLeft(find.text('Work')).dx));
     expect(ran, isEmpty, reason: 'nothing runs until the tab is opened');
 
     await tester.tap(find.text('Vitals'));

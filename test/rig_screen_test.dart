@@ -65,7 +65,7 @@ void main() {
   }
 
   Future<void> tab(WidgetTester tester, String label) async {
-    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.text(label)));
+    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.textContaining(label)));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -98,13 +98,15 @@ void main() {
   });
 
   testWidgets('six tabs on a running team (Agents, Graph, Tiles, Output, Work, Details), four on a stopped one (no Graph, no Tiles): Agents lists every seat; Work is the board, Details the facts', (tester) async {
+    isDesktop = true; // the model is on the row on the Mac only
+    addTearDown(() => isDesktop = false);
     final handle = tester.ensureSemantics();
     await open(tester);
     expect(title, findsOneWidget, reason: 'the team\'s name in the header');
     expect(find.textContaining('auto every 15m', findRichText: true), findsNothing, reason: 'the header keeps one short line');
     final tabs = find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<'));
     for (final t in ['Agents', 'Graph', 'Tiles', 'Output', 'Work', 'Details']) {
-      expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
+      expect(find.descendant(of: tabs, matching: find.textContaining(t)), findsOneWidget, reason: t);
     }
     for (final gone in ['Code', 'Progress']) {
       expect(find.descendant(of: tabs, matching: find.text(gone)), findsNothing, reason: '$gone is not a tab of the canvas');
@@ -169,7 +171,7 @@ void main() {
     for (final t in ['Work', 'Details', 'Agents']) {
       await tab(tester, t);
       // Progress and Work (the board reads the queue itself) may add the same message for their own failed read.
-      expect(banner, t == 'Work' ? findsWidgets : findsOneWidget, reason: '$t tab');
+      expect(banner, t == 'Work' || t == 'Details' ? findsWidgets : findsOneWidget, reason: '$t tab');
       expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put on $t');
     }
     await close(tester);

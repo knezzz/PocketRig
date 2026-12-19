@@ -7,7 +7,7 @@ import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/artifact_viewer.dart';
 import 'package:pocket_rig/ui/chat/media_view.dart';
-import 'package:pocket_rig/ui/rig_screen.dart';
+import 'package:pocket_rig/ui/rig/overview_tab.dart' show RigMediaSection;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -54,7 +54,7 @@ void main() {
         return [for (final (i, p) in paths.indexed) if (!missing.contains(p)) i].join('\n');
       });
     };
-    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', tab: 3))));
+    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: SingleChildScrollView(child: RigMediaSection(rigId: 'r-conveyor'))))));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -63,7 +63,7 @@ void main() {
   final now = DateTime.now();
   RigMedia m(String kind, String ref, String? name) => RigMedia(kind, ref, name, now, 'r-conveyor/lead');
 
-  testWidgets('the Code tab lists what the rig made, newest first, from the cache', (tester) async {
+  testWidgets('the media section lists what the rig made, newest first, from the cache', (tester) async {
     await open(tester, [
       m('file', '/w/docs/retry-design.md', null),
       m('image', '/w/shots/after.png', null),

@@ -5,15 +5,19 @@ import '../../models.dart';
 import '../setting_row.dart';
 import '../theme.dart';
 import 'rig_actions.dart' show deleteRig, stopRig;
+import 'rig_messages_section.dart';
 
 /// A team's Details tab: where it runs (computer, project, folder, worktree, how long), what it holds, and Stop (Delete once it has
 /// stopped). Rows are the app's one [SettingRow].
 class TeamDetails extends StatelessWidget {
-  const TeamDetails({super.key, required this.rig, required this.seats, required this.projectName, required this.onDeleted});
+  const TeamDetails({super.key, required this.rig, required this.seats, required this.projectName, required this.onDeleted, this.active = true});
   final Rig rig;
   final String projectName;
   final List<Seat> seats;
   final VoidCallback onDeleted;
+
+  /// The tab is on show: the Messages read the transcripts only then.
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +51,8 @@ class TeamDetails extends StatelessWidget {
           SettingRow(stopped ? 'Delete team' : 'Stop team',
               sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
         ]),
+        const SizedBox(height: 20),
+        RigMessagesSection(rig: rig, active: active),
       ],
     );
   }

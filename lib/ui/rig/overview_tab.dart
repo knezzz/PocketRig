@@ -2,17 +2,13 @@ import 'rig_graph_live.dart' show RigGraphLive;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/chat_cache.dart';
 import '../../data/git_status.dart';
 import '../../main.dart';
 import '../../models.dart';
 import '../../ssh/ssh_exec.dart';
-import '../app_icon.dart';
 import '../artifact_viewer.dart';
-import '../chat/diff_view.dart' show DiffScreen;
-import '../chat/git_cards.dart' show ChangesCard;
 import '../chat/media_view.dart';
 import '../common.dart';
 import '../shells_screen.dart' show ShellsScreen;
@@ -48,17 +44,6 @@ abstract final class OverviewTab {
     return (running, needs, working, idle, shell);
   }
 
-  /// Summed input tokens, output tokens and cost estimate over [seats].
-  static (int, int, double) usage(List<Seat> seats) {
-    var tin = 0, tout = 0, cost = 0.0;
-    for (final s in seats) {
-      tin += s.inputTokens ?? 0;
-      tout += s.outputTokens ?? 0;
-      cost += s.costUsd ?? 0;
-    }
-    return (tin, tout, cost);
-  }
-
   /// "15m", "1h", "1h 30m".
   /// "Snapshot 3m ago · auto every 15m".
   static String snapshotLine(Rig rig) => [
@@ -81,8 +66,6 @@ enum RigPart {
   /// The open work queue.
   work,
 
-  /// The branch and its PR, the snapshot, what the rig made.
-  code,
 }
 
 /// One tab of the rig screen as a scroll: Agents ([RigPart.seats], with Work, Activity and Usage beside or under them),
@@ -95,18 +78,12 @@ class RigBody extends StatelessWidget {
     required this.rig,
     required this.seats,
     required this.queue,
-    required this.events,
-    this.git,
-    this.gitError,
-    this.gitLoading = false,
     this.busy = false,
     this.topology,
     this.modes = const {},
     required this.onRefresh,
     required this.onOpenSeat,
     required this.onSeatMore,
-    this.onGit,
-    this.onWork,
     this.footer,
     this.wide = false,
   });
@@ -115,10 +92,6 @@ class RigBody extends StatelessWidget {
   final Rig rig;
   final List<Seat> seats;
   final List<QueueItem> queue;
-  final List<RigEvent> events;
-  final GitStatus? git;
-  final String? gitError;
-  final bool gitLoading;
   final bool busy;
   final RigTopology? topology;
 
@@ -135,12 +108,6 @@ class RigBody extends StatelessWidget {
   /// A row's ⋯: the seat sheet.
   final void Function(Seat) onSeatMore;
 
-  /// Tapping the branch opens the folder status sheet.
-  final VoidCallback? onGit;
-
-  /// "Queue & handoffs"; defaults to pushing that page.
-  final VoidCallback? onWork;
-
   /// At the end of the Agents tab's scroll (the Danger zone).
   final Widget? footer;
 
@@ -150,47 +117,10 @@ class RigBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final names = {
-      for (final s in seats)
-        if (s.nodeId != null) s.nodeId!: s.logicalId
-    };
     final agents = seats.where((s) => s.isAgent).toList();
-    final (tokensIn, tokensOut, cost) = OverviewTab.usage(agents);
     final stopped = rig.status == 'stopped';
-    final open = queue.where((q) => isOpenQueueState(q.state)).toList();
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    final onWork = this.onWork ?? () => push(WorkScreen(rig: rig));
 
-    // Work: the open queue (a few on the Agents tab, all of it on the Work tab), with the link to queue and handoffs.
-    List<Widget> workSection({int? take}) => [
-          SectionLabel('Work · ${open.length} open', trailing: SectionLink('Queue & handoffs', onWork)),
-          if (open.isEmpty)
-            Panel(child: Text('Nothing queued.', style: TextStyle(color: k.muted, fontSize: kText)))
-          else
-            BorderedList(children: [for (final q in take == null ? open : open.take(take)) QueueRow(q)]),
-        ];
-    // Nothing to show until the rig has used tokens: no panel of zeros.
-    final usage = tokensIn + tokensOut == 0 ? <Widget>[] : [
-      const SectionLabel('Usage'),
-      Panel(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Row(children: [
-          Text('${compactCount(tokensIn + tokensOut)} tokens', style: metaText(context, size: kText, color: k.ink)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              [
-                'in ${compactCount(tokensIn)}',
-                'out ${compactCount(tokensOut)}',
-                if (cost > 0) '~\$${cost.toStringAsFixed(2)}',
-              ].join(' · '),
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: kText, color: k.muted),
-            ),
-          ),
-        ]),
-      ),
-    ];
     final agentsColumn = [
       if (stopped) ...[
         Panel(
@@ -221,43 +151,21 @@ class RigBody extends StatelessWidget {
         },
       ),
     ];
-    // Under the agents on a phone; a right column beside them on a wide page: Work, Activity and Usage.
-    final aside = [...workSection(take: 5), _gap, _Activity(events: events, names: names), if (usage.isNotEmpty) ...[_gap, ...usage]];
-
     Widget scroll(List<Widget> children) => RefreshIndicator(
           onRefresh: onRefresh,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: children),
         );
     return switch (part) {
-      RigPart.seats => LayoutBuilder(
-          builder: (context, box) => scroll(
-            wide
-                // The list flexes between 520 and 760 beside a 360 side column (Work, Activity, Usage); the Danger zone is under
-                // the list.
-                ? [
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 520, maxWidth: 760),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...agentsColumn, if (footer != null) footer!]),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      SizedBox(width: 360, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), ...aside])),
-                    ]),
-                  ]
-                : box.maxWidth >= 760
-                ? [
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: agentsColumn)),
-                      const SizedBox(width: 24),
-                      SizedBox(width: 300, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 4), ...aside])),
-                    ]),
-                    if (footer != null) footer!,
-                  ]
-                : [...agentsColumn, _gap, ...aside, if (footer != null) footer!],
+      // The team's agents in one card, 760 at most and at the left.
+      RigPart.seats => scroll([
+          Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: agentsColumn),
+            ),
           ),
-        ),
+        ]),
       // The graph centres itself in the height the tab's body gets (less the list's 12 px above and 28 under).
       RigPart.graph => LayoutBuilder(
           builder: (context, box) => scroll([
@@ -267,19 +175,9 @@ class RigBody extends StatelessWidget {
         ),
       // The queue as a board, and its handoffs (the Work screen, embedded), on the phone as on the Mac.
       RigPart.work => WorkScreen(key: ValueKey('work-${rig.id}'), rig: rig, embedded: true),
-      // A wide pane: the changed files at the left (with the branch and PR above them), the chosen file's diff beside them.
-      RigPart.code when wide => _CodePanes(rig: rig, git: git, error: gitError, loading: gitLoading, onTap: onGit, onRefresh: onRefresh),
-      RigPart.code => scroll([
-          Text(OverviewTab.snapshotLine(rig), style: TextStyle(fontSize: kSmall, color: k.muted)),
-          const SizedBox(height: 12),
-          const SectionLabel('Code'),
-          _CodeCard(git: git, error: gitError, loading: gitLoading, onTap: onGit),
-          RigMediaSection(rigId: rig.id),
-        ]),
     };
   }
 
-  static const _gap = SizedBox(height: 20);
 }
 
 /// The underlined link at the end of a section label ("Queue & handoffs").
@@ -289,76 +187,6 @@ class SectionLink extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => LinkButton(label, onPressed: onTap);
-}
-
-/// Recent activity: the last three events, the rest behind "Show all".
-class _Activity extends StatefulWidget {
-  const _Activity({required this.events, required this.names});
-  final List<RigEvent> events;
-  final Map<String, String> names;
-  @override
-  State<_Activity> createState() => _ActivityState();
-}
-
-class _ActivityState extends State<_Activity> {
-  bool _all = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final events = widget.events;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionLabel('Activity',
-          trailing: events.length > 3
-              ? SectionLink(_all ? 'Show less' : 'Show all ${events.length}', () => setState(() => _all = !_all))
-              : null),
-      if (events.isEmpty)
-        Panel(child: Text('No events yet.', style: TextStyle(color: k.muted, fontSize: kText)))
-      else
-        BorderedList(children: [
-          for (final e in _all ? events : events.take(3))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 36, child: Text(ago(e.at), style: metaText(context))),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 8),
-                  child: StatusShape(eventStatus(e), size: 8, semantics: false),
-                ),
-                Expanded(
-                  child: Builder(builder: (context) {
-                    final (who, what) = e.describeParts(widget.names);
-                    return Text.rich(
-                      TextSpan(children: [
-                        if (who != null) TextSpan(text: '$who ', style: const TextStyle(fontWeight: FontWeight.w600)),
-                        TextSpan(text: what),
-                      ]),
-                      style: TextStyle(fontSize: kText),
-                    );
-                  }),
-                ),
-              ]),
-            ),
-        ]),
-    ]);
-  }
-}
-
-/// An event in the status vocabulary: asks are needs-you, starts and running
-/// are ok, failures and stops failed, the rest idle.
-Status eventStatus(RigEvent e) {
-  final t = e.type;
-  final activity = e.data['activity'];
-  final state = activity is Map ? activity['state'] : null;
-  if (t == 'agent.activity') {
-    return switch (state) { 'running' => Status.ok, 'needs_input' => Status.needsYou, _ => Status.idle };
-  }
-  if (t.endsWith('failed')) return Status.failed;
-  if (t == 'session.stopped' || t == 'rig.stopped') return Status.stopped;
-  if (t == 'node.launched' || t == 'node.startup_ready' || t == 'rig.created' || t == 'restore.completed') {
-    return Status.ok;
-  }
-  return Status.idle;
 }
 
 /// A count over a label, in the state color; tapping goes where the rest is.
@@ -410,141 +238,6 @@ class CountTile extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// The Code card: the branch ("↑2 to push · 4 changed", +added −deleted;
-/// tap opens the folder status sheet) and its PR, if any (↗ opens it).
-/// The Code tab on a wide pane: 360 of branch, PR and changed files, and the chosen file's diff beside it (the first file is
-/// chosen on load). A tap chooses here; on the phone the same rows open the diff screen.
-class _CodePanes extends StatefulWidget {
-  const _CodePanes({required this.rig, required this.git, required this.error, required this.loading, required this.onTap, required this.onRefresh});
-  final Rig rig;
-  final GitStatus? git;
-  final String? error;
-  final bool loading;
-  final VoidCallback? onTap;
-  final Future<void> Function() onRefresh;
-  @override
-  State<_CodePanes> createState() => _CodePanesState();
-}
-
-class _CodePanesState extends State<_CodePanes> {
-  String? _sel;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final g = widget.git;
-    final rows = g?.changeRows ?? const [];
-    final current = rows.where((r) => r.$2 == _sel).firstOrNull ?? rows.firstOrNull;
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        width: 360,
-        child: RefreshIndicator(
-          onRefresh: widget.onRefresh,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 16, 28), children: [
-            Text(OverviewTab.snapshotLine(widget.rig), style: TextStyle(fontSize: kSmall, color: k.muted)),
-            const SizedBox(height: 12),
-            const SectionLabel('Code'),
-            _CodeCard(git: g, error: widget.error, loading: widget.loading, onTap: widget.onTap),
-            if (rows.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              SectionLabel('Changed files · ${rows.length}${g != null && g.changes.isNotEmpty ? ' +${g.added} −${g.deleted}' : ''}'),
-              ChangesCard(git: g!, showHeader: false, selected: current?.$2, onPick: (path) => setState(() => _sel = path)),
-            ],
-            RigMediaSection(rigId: widget.rig.id),
-          ]),
-        ),
-      ),
-      VerticalDivider(width: 1, color: k.border),
-      Expanded(
-        // The same 20 on the right as the other tabs.
-        child: Padding(
-          padding: const EdgeInsets.only(right: 20),
-          child: current == null || g?.root == null
-              ? Center(child: Text(rows.isEmpty ? 'No changes' : 'Nothing to show', style: TextStyle(color: k.muted)))
-              : DiffScreen(
-                  key: ValueKey(current.$2),
-                  embedded: true,
-                  root: g!.root!,
-                  path: current.$2,
-                  untracked: g.untracked.contains(current.$2)),
-        ),
-      ),
-    ]);
-  }
-}
-
-class _CodeCard extends StatelessWidget {
-  const _CodeCard({required this.git, required this.error, required this.loading, this.onTap});
-  final GitStatus? git;
-  final String? error;
-  final bool loading;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final g = git;
-    final muted = TextStyle(fontSize: kSmall, color: k.muted);
-    if (g == null || !g.isRepo) {
-      return Panel(
-        child: Text(
-          g != null
-              ? 'Not a git checkout'
-              : (loading ? 'Reading git status over SSH…' : (error ?? 'Git status unavailable')),
-          style: muted.copyWith(fontSize: kText),
-        ),
-      );
-    }
-    final pr = g.pr;
-    Widget row({required Widget lead, required Widget body, Widget? trailing, VoidCallback? onTap}) => RowTile(
-          minHeight: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          leading: SizedBox(width: 16, child: Center(child: lead)),
-          trailing: trailing,
-          onTap: onTap,
-          child: body,
-        );
-    return BorderedList(children: [
-      row(
-        onTap: onTap,
-        lead: AppIcon(AppIconKind.worktree, size: 16, color: k.muted),
-        body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(g.branch ?? 'detached HEAD', style: mono(context, size: kText, color: k.ink)),
-          Text(
-              [
-                if (g.upstream == null) 'not pushed' else if (g.ahead > 0) '↑${g.ahead} to push',
-                if (g.behind > 0) '↓${g.behind} behind',
-                '${g.changedFiles} changed',
-              ].join(' · '),
-              style: muted),
-        ]),
-        trailing: g.changes.isEmpty
-            ? null
-            : Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: '+${g.added}', style: TextStyle(color: k.added)),
-                  const TextSpan(text: ' '),
-                  TextSpan(text: '−${g.deleted}', style: TextStyle(color: k.removed)),
-                ]),
-                style: mono(context, size: kSmall)),
-      ),
-      if (pr != null)
-        row(
-          onTap: pr.url == null ? null : () => launchUrl(Uri.parse(pr.url!), mode: LaunchMode.externalApplication),
-          lead: StatusShape(prStatus(pr), size: 9),
-          body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('#${pr.number} ${pr.title}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
-            Text.rich(prLineSpan(k, pr), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-          ]),
-          trailing: Text('${prWord(prKind(pr)).toLowerCase()} ↗', style: metaText(context, color: prColor(k, prKind(pr)))),
-        ),
-    ]);
   }
 }
 

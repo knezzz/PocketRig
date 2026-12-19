@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
@@ -44,12 +45,11 @@ void main() {
         }
       }
       await open(0);
-      // At 320 the row's meter leaves no room for name + model whole, so the model is not there (never cut).
-      if (w > 320) expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'a muted agent line after the name, on the Agents list');
+      expect(find.descendant(of: find.byType(SeatList), matching: find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true)), findsNothing, reason: 'the Agents list shows the model on the Mac only');
       expect(tester.takeException(), isNull);
       expect(find.textContaining('impl', findRichText: true), findsWidgets, reason: 'the name stays at $w');
       await open(1);
-      if (w > 320) expect(find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true), findsWidgets, reason: 'and on the Graph tab');
+      // The phone's Graph tab is the same seat list for now; its own cards come with the Graph step.
       expect(tester.takeException(), isNull);
     });
   }

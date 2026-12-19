@@ -1,40 +1,4 @@
-import 'package:flutter/material.dart';
-
-import '../../api/openrig_client.dart';
-import '../../main.dart';
-import '../../models.dart';
-import '../check_row.dart';
-import '../common.dart';
-import '../kit.dart';
 import '../status_shape.dart';
-import '../theme.dart';
-import 'rig_messages_section.dart';
-import 'work_queue_screen.dart';
-
-/// What the rig is getting done: the slices whose work touches it (blocked,
-/// then active, then the rest, most recent first) and their missions'
-/// PROGRESS.md checklists.
-typedef RigProgress = ({List<SliceDetail> slices, List<ProgressFile> missions});
-
-/// Reads [rig]'s progress: one request per slice, so callers poll slowly.
-Future<RigProgress> loadRigProgress(OpenRigClient api, Rig rig) async {
-  final list = await api.slices();
-  final details = await Future.wait(list.map((s) => api.slice(s.name)));
-  final mine = details.where((d) => d.touches(rig)).toList()
-    ..sort((a, b) {
-      int rank(String s) => switch (s) { 'blocked' => 0, 'active' => 1, _ => 2 };
-      final r = rank(a.summary.status) - rank(b.summary.status);
-      if (r != 0) return r;
-      final at = a.summary.lastActivityAt, bt = b.summary.lastActivityAt;
-      return bt == null ? -1 : (at == null ? 1 : bt.compareTo(at));
-    });
-  final missionIds = {for (final d in mine) d.summary.missionId};
-  List<ProgressFile> files = [];
-  try {
-    files = (await api.progressFiles()).where((f) => missionIds.contains(f.missionId) && f.rows.isNotEmpty).toList();
-  } catch (_) {/* the slices still show */}
-  return (slices: mine, missions: files);
-}
 
 /// A slice's status as a shape: active is ok, blocked failed, done stopped.
 Status sliceStatus(String status) => switch (status) {

@@ -1,3 +1,4 @@
+import '../../data/host_store.dart' show isDesktop;
 import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
@@ -168,14 +169,12 @@ class SeatRow extends StatelessWidget {
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,
       needsYou: s.state == SeatState.needsYou && !starting && !failed,
-      extra: seatExtra(s),
+      extra: isDesktop ? seatExtra(s) : null, // the model, on the Mac only
+      stateInName: s.isAgent && !starting,
       task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
-      age: starting || failed ? null : ago(s.state == SeatState.needsYou ? s.waitingSince : s.lastActivityAt),
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
-      context: ctx == null || starting || failed ? null : ctx,
       dim: starting,
-      tint: starting ? k.surface : statusTint(k, status, k.surface),
       onTap: starting ? null : onTap,
       onMore: onMore,
       moreTooltip: '${s.logicalId} details',

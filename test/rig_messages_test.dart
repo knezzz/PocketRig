@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/rig_messages.dart';
 import 'package:pocket_rig/models.dart';
@@ -67,11 +68,7 @@ void main() {
     final store = await installFakes();
     if (shell != null) SshExec.debugConnect = (_) async => SshExec.fake(shell);
     await tester.pumpWidget(
-        MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app'))));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Progress'));
+        MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.details))));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -82,7 +79,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }
 
-  testWidgets('Progress lists the rig\'s messages; a tap shows the whole text', (tester) async {
+  testWidgets('Details lists the rig\'s messages; a tap shows the whole text', (tester) async {
     await openProgress(tester);
     final list = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(find.text('Messages · 3'), 200, scrollable: list);
@@ -135,7 +132,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('the transcripts are read only while Progress is shown', (tester) async {
+  testWidgets('the transcripts are read only while the Details tab is shown', (tester) async {
     var reads = 0;
     final store = await installFakes();
     SshExec.debugConnect = (_) async => SshExec.fake((cmd) async {
@@ -143,21 +140,16 @@ void main() {
           return fakeShell(cmd);
         });
     await tester.pumpWidget(
-        MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app'))));
+        MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.details))));
     for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(reads, 0, reason: 'opened on Agents');
-    await tester.tap(find.text('Progress'));
-    for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.scrollUntilVisible(find.text('Messages · 3'), 200, scrollable: find.byType(Scrollable).last);
     expect(reads, 1);
-    await tester.tap(find.text('Agents'));
+    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.text('Agents')));
     await tester.pump(); // the switch lands before the clock runs on
     await tester.pump(const Duration(minutes: 3));
-    expect(reads, 1, reason: 'no polling while Progress is hidden');
+    expect(reads, 1, reason: 'no polling while Details is hidden');
     await close(tester);
   });
 }

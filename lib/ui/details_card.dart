@@ -4,6 +4,7 @@ import '../data/fleet.dart' show fleet;
 import '../main.dart' show AppScope;
 import '../models.dart';
 import 'account_lines.dart' show AccountRow;
+import '../data/agent_questions.dart' show AgentAsk, AskAnswer;
 import 'common.dart' show ago;
 import 'detail_row.dart';
 import 'agent_panels.dart' show hasQuestions;
@@ -91,7 +92,7 @@ class QuestionsCard extends StatelessWidget {
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(a.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
-                    Text([a.line2(replied: asks.replies[a.id]), if (a.askedAt != null) ago(a.askedAt)].join(' · '),
+                    Text([_youChose(a, asks.replies[a.id]), if ((a.updatedAt ?? a.askedAt) != null) ago(a.updatedAt ?? a.askedAt)].join(' · '),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
                   ]),
                 ),
@@ -111,4 +112,15 @@ class QuestionsCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// The card's second line, as the canvas words it: 'You chose the sandbox key'. Who answered is only known from the detail read, which
+/// this card does not make, so an answered ask is taken as the person's own (the app is where they answer); a sentence's first letter
+/// goes lower case, an option written otherwise ('API key') stays.
+String _youChose(AgentAsk a, AskAnswer? replied) {
+  final line = a.line2(by: 'you', me: 'you', replied: replied);
+  const prefix = 'You chose ';
+  if (!line.startsWith(prefix)) return line;
+  final rest = line.substring(prefix.length);
+  return RegExp(r'^[A-Z][a-z]').hasMatch(rest) ? '$prefix${rest[0].toLowerCase()}${rest.substring(1)}' : line;
 }

@@ -41,10 +41,15 @@ class DetailRow extends StatelessWidget {
         child: Padding(
         padding: padding,
         child: stacked && value != null
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(label, style: metaText(context, color: k.muted)),
-                const SizedBox(height: 2),
-                value!,
+            ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(label, style: metaText(context, color: k.muted)),
+                    const SizedBox(height: 2),
+                    value!,
+                  ]),
+                ),
+                if (onTap != null) ...[const SizedBox(width: 8), const Chevron()],
               ])
             : Row(crossAxisAlignment: value == null ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           if (icon != null) ...[Icon(icon, size: 20, color: k.muted), const SizedBox(width: 12)],

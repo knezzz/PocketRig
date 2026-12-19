@@ -9,6 +9,9 @@ import 'theme.dart';
 @visibleForTesting
 DateTime? debugUsageClock;
 
+/// True under a pinned test clock: times then print in UTC, so a golden reads the same in every time zone.
+bool get usageClockPinned => debugUsageClock != null;
+
 /// How much is used, in [percent], as one colour for every usage number and bar (account windows, context, seat and sidebar rows):
 /// neutral grey (`muted`) under 60, warning amber (`waitDot`) from 60, red (`removed`) from 80. The colour says only how much is used.
 Color usedColor(num percent, Tokens k) => percent >= 80 ? k.removed : (percent >= 60 ? k.waitDot : k.muted);

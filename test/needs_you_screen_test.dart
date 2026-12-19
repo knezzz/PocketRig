@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/models.dart' show LooseAgent, Seat;
 import 'package:pocket_rig/ui/blast_radius.dart' show BlastRadius;
@@ -42,14 +43,15 @@ Future<void> _end(WidgetTester tester) async {
 
 void main() {
   for (final size in const [Size(390, 2400), Size(1280, 2400)]) {
-    testWidgets('${size.width.toInt()} wide: one column of open cards using the width, one filled button each, Open agent',
+    testWidgets('${size.width.toInt()} wide: one column of open cards using the width (at most 720), one filled button each, Open agent',
         (tester) async {
       await _pump(tester, size, () => const RecentScreen(visible: false));
       final cards = find.byType(RequestCard);
       expect(cards.evaluate().length, greaterThan(1));
       for (var i = 0; i < cards.evaluate().length; i++) {
         final r = tester.getRect(cards.at(i));
-        expect([r.left, r.right], [16, size.width - 16], reason: 'the card takes the width, 16 from the edges');
+        final pad = isDesktop ? 20.0 : 16.0;
+        expect([r.left, r.right], [pad, (size.width < 720 ? size.width : 720) - pad], reason: 'the card takes the column (at most 720, left-aligned), the margin from its edges');
         expect(find.descendant(of: cards.at(i), matching: find.byType(FilledButton)).evaluate().length, lessThanOrEqualTo(1));
       }
       expect(find.text('Allow once'), findsWidgets);

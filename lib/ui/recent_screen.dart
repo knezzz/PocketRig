@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'animated_cards.dart';
 import 'empty_note.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../data/chat_cache.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
@@ -23,6 +24,7 @@ import 'inbox/needs_you_card.dart';
 import 'inbox/person_reply.dart';
 import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
+import 'page_column.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'rig/queue_board.dart' show boardColors, boardMark, forYou, rowStatus;
@@ -331,17 +333,20 @@ class _RecentScreenState extends State<RecentScreen> {
                 ),
             ]);
           }
-          final list = RefreshIndicator(
+          final list = PageColumn(
+              maxWidth: 720,
+              alignment: Alignment.topLeft,
+              child: RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, 16, isDesktop ? 20 : 16, 24),
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
-                    // A computer that doesn't answer is named: nothing on it can be answered until it does.
-                    for (final f in feeds)
-                      if (f.error != null) _offline(k, f),
                     // Cards come and go with an animation (a new one grows in, one that is answered folds away).
                     if (entries.isNotEmpty) AnimatedCards(cards: [for (final (key, card) in entries) (key, card())]),
+                    // A computer that doesn't answer is named below what needs you: nothing on it can be answered until it does.
+                    for (final f in feeds)
+                      if (f.error != null) _offline(k, f),
                     if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
                       Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
                     // Problems the app toasted, still here after the toast went.
@@ -395,7 +400,7 @@ class _RecentScreenState extends State<RecentScreen> {
                     ],
                   ],
                 ),
-              );
+              ));
           final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
           if (widget.onEmpty != null && empty != _reportedEmpty) {
             _reportedEmpty = empty;
@@ -424,7 +429,7 @@ class _RecentScreenState extends State<RecentScreen> {
         child: Row(children: [
           const StatusShape(Status.unreachable, size: 10, semantics: false),
           const SizedBox(width: 8),
-          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, color: k.muted))),
+          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: Status.failed.color(k)))),
           TextButton(onPressed: () => f.refresh(), child: const Text('Retry')),
         ]),
       );

@@ -846,6 +846,20 @@ void main() {
     }, root: true, width: 1280, height: 1100, before: _asDesktop);
     // Usage: an account card each (amber from 60, red from 80), which account each computer uses, the colour rule; on a phone and in the Mac window,
     // where the sidebar's Usage card is lit.
+    // Needs you in the Mac window: the sidebar beside a column of at most 720, left-aligned; the foot of the page below the cards.
+    for (final w in [1280, 1100]) {
+      _board('4_inbox_mac_$w', '4 · Needs you, Mac $w', () {
+        AppShell.debugStartOnTeams = true;
+        addTearDown(() => AppShell.debugStartOnTeams = false);
+        return const AppShell();
+      }, root: true, width: w.toDouble(), height: 1000, before: _asDesktop, after: (t) async {
+        final row = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Needs you'));
+        for (var i = 0; i < row.evaluate().length; i++) {
+          await t.tap(row.at(i));
+        }
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
     _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
     // The phone Home, tall enough to show the Usage card at its foot.
     _board('11_home_phone_tall', '11 · Home, phone, with the Usage card', () {

@@ -9,7 +9,7 @@ import 'account_lines.dart' show AccountName, AccountsWatch;
 import 'kit.dart';
 import 'page_column.dart';
 import 'theme.dart';
-import 'usage_strip.dart' show HostUsageBar, usedColor;
+import 'usage_strip.dart' show HostUsageBar, usageClockPinned, usedColor;
 
 String _provider(String p) => switch (p) { 'claude' => 'Claude', 'codex' => 'Codex', final x => x };
 
@@ -36,12 +36,15 @@ List<AccountBlock> accountBlocks(Iterable<Host> hosts, Map<String, List<AccountR
 
 int _most(AccountReading r) => r.windows.fold(0, (m, w) => w.usedPercent > m ? w.usedPercent : m);
 
+/// The person's clock; under a pinned test clock UTC, so a golden reads the same in every time zone.
+DateTime _local(DateTime t) => usageClockPinned ? t.toUtc() : t.toLocal();
+
 String _two(int n) => n.toString().padLeft(2, '0');
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /// 'Resets in 2 h 10 min, at 14:40' within a day, else 'Resets Thursday, 09:00'.
 String resetsLine(UsageReading w, DateTime now) {
-  final at = w.resetsAt.toLocal(), left = w.resetsAt.difference(now);
+  final at = _local(w.resetsAt), left = w.resetsAt.difference(now);
   final clock = '${_two(at.hour)}:${_two(at.minute)}';
   if (left.inMinutes < 1) return 'Resets now';
   if (left.inHours >= 24) return 'Resets ${_days[at.weekday - 1]}, $clock';
@@ -95,7 +98,7 @@ class UsageScreen extends StatelessWidget {
           Row(children: [
             Icon(Icons.schedule, size: 16, color: k.muted),
             const SizedBox(width: 8),
-            Flexible(child: Text('Updated every few minutes. Last updated ${_two(updated.toLocal().hour)}:${_two(updated.toLocal().minute)}.', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            Flexible(child: Text('Updated every few minutes. Last updated ${_two(_local(updated).hour)}:${_two(_local(updated).minute)}.', style: TextStyle(fontSize: kSmall, color: k.muted))),
           ]),
         const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 4, children: [

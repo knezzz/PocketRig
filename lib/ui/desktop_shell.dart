@@ -15,7 +15,6 @@ import '../main.dart';
 import '../models.dart';
 import 'common.dart' show ago, needsYouCount;
 import 'shells_screen.dart';
-import 'progress_bar.dart' show ContextBar;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
 import 'host_actions.dart' show hostActionRows;
@@ -28,7 +27,7 @@ import 'chat_screen.dart' show opensAsChat, seatScreen;
 import 'open_agents_on.dart' show sidebarRigOpens;
 import 'rig/rig_host.dart' show RigMode;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, AgentRow, NavGuides, navIndent, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
@@ -45,10 +44,8 @@ import 'status_shape.dart';
 import 'subagent_open.dart';
 import 'reveal.dart';
 import 'theme.dart';
-import 'worktree_chip.dart';
 import '../data/accounts.dart' show accountsNow;
 import 'account_lines.dart';
-import 'usage_strip.dart' show contextColor, contextWeight;
 import 'rig_screen.dart' show RigScreen;
 import 'tiles_screen.dart';
 import 'questions_tab.dart' show asksSpoken, openAsksOf, seatStatusOf;
@@ -571,7 +568,7 @@ class _DrawerCloser extends NavigatorObserver {
 const _slotW = navSlotW, _agentGap = 18.0;
 
 /// Indent per level and the side inset of a row: roomier for a finger than for a mouse.
-double get _indent => _mouse() ? 12 : 14;
+double get _indent => navIndent();
 double get _sideInset => navSideInset();
 
 /// Rows are 48dp for a finger, 28 with a mouse. A desktop starts dense, before any pointer event.
@@ -1083,13 +1080,12 @@ class _ProjectGroup extends StatelessWidget {
       if (showShells.isNotEmpty && (showRigs.isNotEmpty || showLoose.isNotEmpty)) const SizedBox(height: 8),
       // Project shells (tmux rp-*): the same row, its process's icon, blue while something runs and grey at the prompt.
       for (final sh in showShells)
-        _Row(
-          level: _Level.agent,
+        AgentRow(
           depth: depth,
-          agentStatus: sh.running ? Status.working : Status.idle,
+          status: sh.running ? Status.working : Status.idle,
           shellGlyph: shellGlyph(sh.command),
           kind: StatusKind.shell,
-          label: host.shellLabel(sh.name),
+          name: host.shellLabel(sh.name),
           wtLine: worktreeName(sh.cwd),
           selected: false,
           onTap: () {
@@ -1115,24 +1111,12 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint, String word, AppIconKind glyph) => switch (kind) {
-      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint, word: word),
-      StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
-      StatusKind.shell => StatusIcon.shell(status, ground: ground, glyph: glyph),
-    };
-
 /// What an agent runs, as one muted word at its row's right: '2 shells', '1 subagent' (both: '2 shells · 1 subagent'). The row never
 /// grows or shrinks for it, and the lines under an agent never come and go with a command. Null when nothing runs.
 String? _runs(int shells, int subagents) => [
       if (shells > 0) '$shells ${shells == 1 ? 'shell' : 'shells'}',
       if (subagents > 0) '$subagents ${subagents == 1 ? 'subagent' : 'subagents'}',
     ].join(' · ').nullIfEmpty;
-
-/// The icons and digits for a [_runs] text: '2 shells · 1 subagent' -> shell 2, subagent 1.
-List<(AppIconKind, int)> runCounts(String r) => [
-      for (final part in r.split(' · '))
-        (part.contains('shell') ? AppIconKind.shell : AppIconKind.subagent, int.parse(part.split(' ').first)),
-    ];
 
 extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
@@ -1141,14 +1125,13 @@ extension on String {
 /// An agent outside a rig: its row (its runtime's logo in the state colour, name, age), then the subagents it runs.
 List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigWithSeats> rigs, String? panel, int depth, String project) => [
       // The rig's sibling: the rig row's depth, its icon where the rig's is. What it runs (subagents, shells) is one in.
-      _Row(
-        level: _Level.agent,
+      AgentRow(
         depth: depth,
-        agentStatus: Status.of(looseState(host, a)),
+        status: Status.of(looseState(host, a)),
         runtime: a.runtime,
-        label: a.name,
+        name: a.name,
         wtLine: worktreeName(a.cwd),
-        ago: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
+        age: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
         runs: _runs(jobsOfLoose(host, a).length, fleet.feedFor(host).subagentsOf(a.toSeat()).length),
         onRuns: () {
           useHost(context, host);
@@ -1264,19 +1247,18 @@ class _RigGroup extends StatelessWidget {
       if (view == RigView.active && shown.isEmpty && seats.isNotEmpty) _noActive(context, depth + 1, asAgent: true),
       for (final s in shown) ...[
           // A seat the daemon left out of its last reply (it may be gone) is dimmed, with no status.
-          Opacity(opacity: s.held ? 0.55 : 1, child: _Row(
-            level: _Level.agent,
+          Opacity(opacity: s.held ? 0.55 : 1, child: AgentRow(
             depth: depth + 1,
-            agentStatus: s.held ? Status.idle : seatStatusOf(s, feed),
+            status: s.held ? Status.idle : seatStatusOf(s, feed),
             statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
-            label: s.logicalId,
+            name: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            star: MainMarkOfSeat(s),
+            mainMark: MainMarkOfSeat(s),
             // Its own worktree, only when it is not the rig's.
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
-            ctx: s.launchFailed ? null : s.contextUsedPercent,
-            ago: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
+            context: s.launchFailed ? null : s.contextUsedPercent,
+            age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
             runs: _runs(s.jobs.length, fleet.feedFor(host).subagentsOf(s).length),
             onRuns: () {
               useHost(context, host);
@@ -1324,22 +1306,11 @@ class _Row extends StatelessWidget {
     this.depth = 0,
     this.leading,
     this.slot = _slotW,
-    this.agentStatus,
-    this.statusWords,
     this.rigStatus,
-    this.kind = StatusKind.agent,
-    this.runtime,
-    this.worktree,
-    this.star,
     this.wtLine,
     required this.label,
     this.labelColor,
-    this.shellGlyph = AppIconKind.shell,
     this.words = '',
-    this.ctx,
-    this.ago,
-    this.runs,
-    this.onRuns,
     this.count = 0,
     this.onCount,
     this.tally,
@@ -1361,32 +1332,8 @@ class _Row extends StatelessWidget {
   /// The icon slot's width: wider where a label has to start at an agent's name.
   final double slot;
 
-  /// An agent's row: its runtime's logo in this status's colour in place of [leading]. No rig badge: the tree nests rig agents.
-  final Status? agentStatus;
-
-  /// Spoken in place of [agentStatus]'s word when it says more ("Waiting for you, 2 questions").
-  final String? statusWords;
-
   /// A rig's one mark at the right end: needs you, else working, else none. Agent rows have none: their logo is the state's colour.
   final Status? rigStatus;
-
-  /// The icon's kind: an agent's logo, a subagent's fork, a shell's terminal. A subagent has the state dot; an agent's state is
-  /// its icon's colour.
-  final StatusKind kind;
-
-  /// The '+N more' shells row: the icon's room, no icon.
-
-  /// An agent's runtime: its logo is the icon, in the state's colour.
-  final String? runtime;
-
-  /// The worktree chip after the label: only a worktree that is not main.
-  final String? worktree;
-
-  /// After the name: the main agent's mark ('main').
-  final Widget? star;
-
-  /// A shell's icon, by what its pane runs ([shellGlyph]).
-  final AppIconKind shellGlyph;
 
   /// The second line: the worktree this row runs in (its glyph and name, muted), from the name's column. Null in the main checkout.
   final String? wtLine;
@@ -1404,16 +1351,6 @@ class _Row extends StatelessWidget {
   /// Said to a screen reader after the label, in place of a visual [tally].
   final String words;
 
-  /// The agent's context used, in percent: small tabular text at the right edge, when the seat reports one.
-  final double? ctx;
-
-  /// How long since the agent last worked ("2m"), small mono text before the context. Real work time (its last reply or
-  /// hook event), not the pane's.
-  final String? ago;
-
-  /// What the agent runs ('2 shells'), muted at the right, before the age; a tap on it opens the agent's shells.
-  final String? runs;
-  final VoidCallback? onRuns;
 
 
   /// Agents waiting on you, shown as a count.
@@ -1439,32 +1376,20 @@ class _Row extends StatelessWidget {
   /// False: [onMore] is reached by long press and right click only (project and rig rows).
   final bool moreButton;
 
-  bool get _needs => agentStatus == Status.needsYou;
-
-  /// An agent's or shell's name takes its status colour (grey while idle or stopped), as its icon does.
-  Color? _nameInk(Tokens k) => agentStatus == null ? null : nameInkOf(agentStatus!, kind, k);
-
-  /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
-  Color _fill(Tokens k) {
-    if (selected) return k.selected;
-    return agentStatus == Status.needsYou ? k.waitFill : Colors.transparent;
-  }
+  Color _fill(Tokens k) => selected ? k.selected : Colors.transparent;
 
   @override
   Widget build(BuildContext context) => HoverBuilder(builder: _build);
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
-    // An agent's state is spoken with the row; its mark at the right shows it.
-    final state = kind == StatusKind.agent ? statusWords ?? agentStatus?.label : null;
     final said = [
-      if (state != null && !words.toLowerCase().contains(state.toLowerCase())) state,
       if (words.isNotEmpty) words,
       if (count > 0) '$count need you',
     ].join(', ');
     final onTap = this.onTap;
-    final twoLines = ctx != null || wtLine != null;
-    final labelGap = agentStatus != null ? _agentGap : navIconGap;
+    final twoLines = wtLine != null;
+    const labelGap = navIconGap;
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
     final trailW = _mouse() || view != null || onRemove != null ? navTrailW() : 28.0;
@@ -1488,10 +1413,7 @@ class _Row extends StatelessWidget {
           onLongPress: onMore,
           onSecondaryTap: onMore,
           child: CustomPaint(
-            // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
-          painter: _Guides(kind == StatusKind.agent ? depth : depth - 1, k.border),
-            // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
-            foregroundPainter: selected && _needs ? _Edge(k.wait) : null,
+          painter: NavGuides(depth, k.border),
             child: Padding(
               // One line: 7 above and below with a mouse; with a second line (context bar, worktree) 4. A finger's row stays 48.
               padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, navRowTop(twoLines: twoLines), navFillInset,
@@ -1507,32 +1429,17 @@ class _Row extends StatelessWidget {
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(
                             width: slot,
-                            child: Center(
-                                child: agentStatus == null
-                                    ? leading
-                                    // The glyph is 17-18dp in a 16dp slot: it may overhang by a dp each side.
-                                    : SizedBox(
-                                        width: _slotW,
-                                        height: 18,
-                                        child: OverflowBox(
-                                            minWidth: 18,
-                                            maxWidth: 18,
-                                            minHeight: 18,
-                                            maxHeight: 18,
-                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k), agentStatus!.label, shellGlyph))))),
-                        // An agent's icon is wider than a folder's or rig's, so its name sits further out.
-                        SizedBox(width: labelGap),
+                            child: Center(child: leading)),
+                        const SizedBox(width: labelGap),
                       ]),
                       Expanded(
                         child: Row(children: [
                           Flexible(
                             child: Text(label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
-                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? (_nameInk(k) ?? labelColor) : (level == _Level.rig ? labelColor : null))),
+                                    .copyWith(color: gone ? goneColor(k) : (level == _Level.rig ? labelColor : null)),
                                 overflow: TextOverflow.ellipsis),
                           ),
-                          if (star case final s?) s,
-                          if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),
                       if (count > 0 && onCount != null)
@@ -1559,45 +1466,6 @@ class _Row extends StatelessWidget {
                         ),
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
-                      if (runs case final r?)
-                        // Digits with their icons, never words: the name keeps the room; the tooltip has the full text.
-                        Flexible(
-                          flex: 0,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Semantics(
-                              button: true,
-                              label: '$label runs ${r.replaceAll(' · ', ', ')}',
-                              onTap: onRuns,
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                onTap: onRuns,
-                                behavior: HitTestBehavior.opaque,
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: Tooltip(
-                                    message: r,
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      for (final (i, c) in runCounts(r).indexed) ...[
-                                        if (i > 0) const SizedBox(width: 4),
-                                        AppIcon(c.$1, size: 12, color: k.muted),
-                                        const SizedBox(width: 2),
-                                        Text('${c.$2}', style: metaText(context, color: k.muted)),
-                                      ],
-                                    ]),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (ago case final a?)
-                        ExcludeSemantics(
-                          // A column of its own (right-aligned), so the age never runs into what sits beside it.
-                          child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: metaText(context, color: _needs ? k.ink : k.muted)))),
-                        ),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
                       SizedBox(
@@ -1667,7 +1535,7 @@ class _Row extends StatelessWidget {
                     SizedBox(
                       height: navSecondLineH,
                       child: Padding(
-                        padding: EdgeInsets.only(left: slot + labelGap, right: ctx == null ? trailW : 0),
+                        padding: EdgeInsets.only(left: slot + labelGap, right: trailW),
                         child: Row(children: [
                           Expanded(
                             child: Row(children: [
@@ -1676,27 +1544,7 @@ class _Row extends StatelessWidget {
                               Flexible(child: Text(wtLine!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ]),
                           ),
-                          if (ctx != null) ExcludeSemantics(child: _ctxPercent(context, k, ctx!, trailW)),
                         ]),
-                      ),
-                    ),
-                  // The context bar: full width from the name's column, 3dp. Alone it has its own 10dp line with its percent at the right; under a
-                  // worktree line it is a 4dp strip (1 gap, the bar) and the percent is on that line.
-                  if (ctx case final c?)
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        height: wtLine != null ? 4 : 10,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: slot + labelGap, top: 1),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(child: ContextBar(c, height: 3, base: k.muted, label: false)),
-                            const SizedBox(width: 6),
-                            wtLine != null
-                                ? SizedBox(width: trailW)
-                                // The percent is centred on the bar's own height, under the row's ⋯.
-                                : SizedBox(width: trailW, height: 3, child: OverflowBox(minHeight: 0, maxHeight: 14, child: _ctxPercent(context, k, c, trailW))),
-                          ]),
-                        ),
                       ),
                     ),
                 ]),
@@ -1708,48 +1556,4 @@ class _Row extends StatelessWidget {
     );
     return Padding(padding: EdgeInsets.symmetric(horizontal: _sideInset), child: row);
   }
-}
-
-/// The context's percent in the row's trailing column, under its mark, coloured by how full it is.
-Widget _ctxPercent(BuildContext context, Tokens k, double c, double width) => SizedBox(
-      width: width,
-      child: Align(
-        alignment: navTrailAlign(),
-        heightFactor: 1,
-        child: Text('${c.round()}%',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: metaText(context, color: contextColor(c, k))
-                .copyWith(fontWeight: contextWeight(c), fontFeatures: const [FontFeature.tabularFigures()])),
-      ),
-    );
-
-/// The selected needs-you row's 2dp accent edge on the left.
-class _Edge extends CustomPainter {
-  _Edge(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawRect(Rect.fromLTWH(0, 0, 2, size.height), Paint()..color = color);
-
-  @override
-  bool shouldRepaint(_Edge old) => old.color != color;
-}
-
-/// A 1dp line down the middle of each ancestor's fold slot, the full height of the row.
-class _Guides extends CustomPainter {
-  _Guides(this.depth, this.color);
-  final int depth;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < depth; i++) {
-      canvas.drawRect(Rect.fromLTWH(navFillInset + i * _indent + _slotW / 2, 0, 1, size.height), Paint()..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Guides old) => old.depth != depth || old.color != color;
 }

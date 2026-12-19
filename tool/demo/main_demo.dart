@@ -383,7 +383,7 @@ void _open(String screen) {
     'panels' => (BuildContext c) => showPanelsSheet(c, seats.first, const []),
     'seat' => (BuildContext c) => showSeatSheet(c, 'conveyor', seats.first),
     'rig-menu' => (BuildContext c) => showRigActions(c, rigFromFixture('r-conveyor'), seats),
-    'stop-rig' => (BuildContext c) => confirmStopRig(c, rigFromFixture('r-conveyor'), seats),
+    'stop-rig' => (BuildContext c) => confirmStopRig(c, rigFromFixture('r-conveyor'), seats: seats),
     // The New worktree sheet with a name typed that collides: app has the worktree flaky-ci, so flaky/ci makes its folder.
     'new-worktree' => (BuildContext c) => newWorktree(c, homelab, app, null, 'flaky/ci'),
     // The dirty Delete dialog for app's flaky-ci worktree (the demo shell lists two changed files there).

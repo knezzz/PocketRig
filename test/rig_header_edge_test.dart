@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/team_grid.dart' show TeamGrid;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
@@ -24,7 +25,7 @@ void main() {
       expect(tester.getRect(find.byTooltip('Back')).width, greaterThanOrEqualTo(44), reason: 'the tap box is kept');
       final card = tester.widgetList<Material>(find.byType(Material)).map((m) => tester.getRect(find.byWidget(m))).firstWhere((r) => r.top > 230 && r.width < w);
       expect(card.left, back, reason: 'the first card');
-      expect(tester.getRect(find.textContaining('app · ').first).left, tester.getRect(find.text('conveyor').first).left, reason: 'the meta line under the title, after the arrow');
+      expect(tester.getRect(find.textContaining('app · ').first).left, tester.getRect(find.byType(TeamGrid)).left, reason: 'the meta line under the icon and title, after the arrow');
       expect(tester.getRect(find.byTooltip('Team options')).right, w - 20, reason: 'the ⋯ box on the right margin');
       expect(card.right, w - 20, reason: 'the first card, right edge');
     });

@@ -304,17 +304,13 @@ class PageHeader extends StatelessWidget {
                               hostOverline(host!, t.labelMedium, rest: overline)
                             else if (overline != null)
                               Text(overline!, style: t.labelMedium, overflow: TextOverflow.ellipsis),
-                            if (titleIcon != null)
+                            if (titleIcon != null || titleTrail != null)
                               Row(children: [
-                                titleIcon!,
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              ])
-                            else if (titleTrail != null)
-                              Row(children: [
-                                Flexible(child: Text(title, style: titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                const SizedBox(width: 8),
-                                titleTrail!,
+                                if (titleIcon != null) ...[titleIcon!, const SizedBox(width: 8)],
+                                // With a trailing mark the title is as wide as it is (the mark follows it); without, it takes the row.
+                                (titleTrail != null ? Flexible.new : Expanded.new)(
+                                    child: Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                if (titleTrail != null) ...[const SizedBox(width: 8), titleTrail!],
                               ])
                             else
                               Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis),

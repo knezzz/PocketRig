@@ -1,4 +1,3 @@
-import 'team_grid.dart';
 import 'dart:async';
 
 import 'rig/seat_actions.dart' show seatMenuRows;

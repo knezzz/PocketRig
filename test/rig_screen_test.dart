@@ -21,6 +21,7 @@ import 'package:pocket_rig/ui/rig/seat_sheet.dart';
 import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueBoard;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/stop_rig.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -394,5 +395,31 @@ void main() {
       expect(find.byType(ErrorBanner), findsOneWidget);
       await close(tester);
     });
+  });
+
+  testWidgets('Details: the Team file row shows the launch record\'s file name; without a record there is no row and the daemon is asked once', (tester) async {
+    for (final record in [true, false]) {
+      final store = await installFakes();
+      var reads = 0;
+      final inner = OpenRigClient.factory;
+      OpenRigClient.factory = (h) => OpenRigClient(h,
+          httpClient: MockClient((req) async {
+            if (req.url.path == '/api/bootstrap') {
+              reads++;
+              return http.Response(record ? '[{"rigId":"r-conveyor","sourceKind":"rig_spec","sourceRef":"/x/team.yaml","createdAt":"2026-12-19T09:00:00Z"}]' : '[]', 200);
+            }
+            return fakeDaemon(h).get(req.url);
+          }));
+      addTearDown(() => OpenRigClient.factory = inner);
+      AppScope.resetClients();
+      await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.details))));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Team file'), record ? findsOneWidget : findsNothing);
+      if (record) expect(find.text('team.yaml'), findsOneWidget);
+      expect(reads, 1, reason: 'read once');
+      await close(tester);
+    }
   });
 }

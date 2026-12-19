@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
+import '../team_grid.dart';
 import '../kit.dart' show PageHeader;
 import '../project_tally.dart' show SeatTally, rigStatus;
 import '../status_shape.dart';
@@ -28,6 +29,7 @@ PageHeader teamHeader(BuildContext context,
   ];
   return PageHeader(
     title: host?.rigLabel(rig.name) ?? rig.name,
+    titleIcon: TeamGrid(withSeats, size: 22),
     titleColor: status.color(k),
     titleTrail: StatusShape(status, size: 18),
     showBack: showBack,

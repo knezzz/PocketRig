@@ -129,17 +129,39 @@ Future<bool> snapshotRig(BuildContext context, Rig rig) =>
 /// Asks with the shared stop sheet (snapshot first, on by default), then stops it.
 Future<void> stopRig(BuildContext context, Rig rig, List<Seat> seats) async {
   if (busyKeys.value.contains(rig.id)) return;
-  final snapshot = await confirmStopRig(context, rig, seats);
+  final snapshot = await confirmStopRig(context, rig, seats: seats);
   if (snapshot == null || !context.mounted) return;
   await _rigWork(context, rig, 'Stopped ${rig.name}', (api) => api.down(rig.id, snapshot: snapshot));
 }
 
-/// Stops the team with a snapshot (the stop sheet asks first), then starts it again from that snapshot.
+/// Asks, then stops the team with a snapshot and starts it again from it. The messenger, host and client are taken before the first
+/// await, so the restore runs (or says why it did not) even when the person has left the page.
 Future<void> restartRig(BuildContext context, Rig rig, List<Seat> seats) async {
   if (busyKeys.value.contains(rig.id)) return;
-  if (await confirmStopRig(context, rig, seats) == null || !context.mounted) return;
-  if (!await _rigWork(context, rig, 'Stopped ${rig.name}', (api) => api.down(rig.id, snapshot: true)) || !context.mounted) return;
-  await restoreRigOnce(context, rig);
+  final messenger = ScaffoldMessenger.of(context);
+  final k = Tokens.of(context);
+  final host = AppScope.read(context).active;
+  final api = AppScope.clientOf(context);
+  if (host == null || api == null || await confirmStopRig(context, rig, seats: seats, restart: true) == null) return;
+  void say(String m, ToastKind kind) => toastOn(messenger, k, m, kind: kind);
+  String why(Object e) => e is OpenRigException ? e.message : e.toString();
+  await exclusive(rig.id, () async {
+    try {
+      await api.down(rig.id, snapshot: true);
+    } catch (e) {
+      say('Couldn\'t restart ${rig.name}: ${why(e)}', ToastKind.problem);
+      await fleet.feedFor(host).refresh();
+      return;
+    }
+    try {
+      final r = await AppScope.clientFor(host).up(rig.name);
+      if (!r.ok) throw OpenRigException(r.errors.isEmpty ? 'Restore ${r.status}' : r.errors.first);
+      say('Restarted ${rig.name}', ToastKind.done);
+    } catch (e) {
+      say('Stopped ${rig.name}, but it did not start again: ${why(e)}. Restore it from the team\'s ⋯ menu.', ToastKind.problem);
+    }
+    await fleet.feedFor(host).refresh();
+  });
 }
 
 Future<void> restoreRigOnce(BuildContext context, Rig rig) async {

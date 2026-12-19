@@ -11,7 +11,6 @@ import 'package:pocket_rig/ui/agent_header.dart' show AgentHeader;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen, tilesEnlarge;
 import 'package:pocket_rig/ui/host_color.dart' show contrastRatio;
 import 'package:pocket_rig/ui/status_shape.dart';
-import 'package:pocket_rig/ui/team_grid.dart';
 import 'package:pocket_rig/ui/tab_strip.dart' show TabStrip;
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 import 'package:pocket_rig/ui/theme.dart' show animateStatusSpinners;

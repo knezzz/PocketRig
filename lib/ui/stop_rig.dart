@@ -30,14 +30,16 @@ Future<bool> restoreRig(BuildContext context, Host host, Rig rig) async {
 /// Asks before stopping [rig], listing what each of its agents in [seats] is
 /// doing right now so nothing is cut off by surprise. Returns null when
 /// cancelled, otherwise whether to take a snapshot first (on by default).
-Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = const []]) async {
+Future<bool?> confirmStopRig(BuildContext context, Rig rig, {List<Seat> seats = const [], bool restart = false}) async {
   var snapshot = true;
   final agents = seats.where((s) => s.isAgent).toList()..sort((a, b) => _urgency(a.state).compareTo(_urgency(b.state)));
   final count = agents.isNotEmpty ? agents.length : rig.nodeCount;
   final go = await confirmSheet(context,
-      title: 'Stop ${rig.name}?',
-      body: 'All $count agent${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
-      action: 'Stop team',
+      title: restart ? 'Restart ${rig.name}?' : 'Stop ${rig.name}?',
+      body: restart
+          ? 'All $count agent${count == 1 ? '' : 's'} shut down, then start again from a snapshot taken now. Work in the queue stays.'
+          : 'All $count agent${count == 1 ? '' : 's'} shut down. Their sessions end; work in the queue stays.',
+      action: restart ? 'Restart team' : 'Stop team',
       extra: (ctx, setSheet) {
         final k = Tokens.of(ctx);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -73,6 +75,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
               ]),
             ),
           ],
+          if (!restart) ...[
           const SizedBox(height: 4),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -82,9 +85,10 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, [List<Seat> seats = 
             title: const Text('Take a snapshot first'),
             subtitle: const Text('So Restore brings it back as it is now'),
           ),
+          ],
         ]);
       });
-  return go ? snapshot : null;
+  return go ? snapshot : null; // a restart always snapshots (snapshot stays true)
 }
 
 int _urgency(SeatState s) => switch (s) {

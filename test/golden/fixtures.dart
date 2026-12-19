@@ -459,6 +459,11 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
       } else if (p.startsWith('/api/rigs/') && p.endsWith('/nodes')) {
         final id = Uri.decodeComponent(p.split('/')[3]);
         body = archivedNodes[id] ?? _nodesOf(id);
+      } else if (p == '/api/bootstrap') {
+        // conveyor's launch record: the file it was started from.
+        body = [
+          {'rigId': 'r-conveyor', 'sourceKind': 'rig_spec', 'sourceRef': '/Users/me/code/app/rigs/conveyor.yaml', 'createdAt': '2026-12-19T09:00:00Z'},
+        ];
       } else if (p == '/api/rigs/r-conveyor') {
         body = conveyorTopology;
       } else if (p == '/api/rigs/r-release') {

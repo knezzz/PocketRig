@@ -1079,6 +1079,8 @@ class _ProjectGroup extends StatelessWidget {
       for (final r in showRigs) rig(r),
       // Agents outside a rig, level with the rigs.
       for (final a in showLoose) ..._looseRows(context, host, a, p.rigs, panel, depth, p.name),
+      // The project's own shells close the list at the team indent, set off from the team's agents above them by a gap.
+      if (showShells.isNotEmpty && (showRigs.isNotEmpty || showLoose.isNotEmpty)) const SizedBox(height: 8),
       // Project shells (tmux rp-*): the same row, its process's icon, blue while something runs and grey at the prompt.
       for (final sh in showShells)
         _Row(

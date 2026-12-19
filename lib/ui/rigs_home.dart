@@ -499,7 +499,7 @@ class _RigsHomeState extends State<RigsHome> {
             for (final s in list)
               AgentRow(
                 name: s.logicalId,
-                mainMark: MainMarkOfSeat(s),
+                mainMark: MainMarkOfSeat(s, pill: true),
                 status: s.held ? Status.idle : seatStatusOf(s, feed),
                 runtime: s.runtime,
                 needsYou: !s.held && seatStatusOf(s, feed) == Status.needsYou,

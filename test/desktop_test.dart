@@ -228,14 +228,14 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('desktop: Rigs, Inbox and Hosts and settings have their title at one x and y and one size, with no back arrow', (tester) async {
+  testWidgets('desktop: Inbox and Hosts and settings (the Home has its own header) have their title at one x and y and one size, with no back arrow', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
-    for (final (row, title) in [('Home', 'Home'), ('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
+    for (final (row, title) in [('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
       await tester.tap(row == null ? find.byTooltip('Computers and settings') : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));

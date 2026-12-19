@@ -11,6 +11,7 @@ import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/home_body.dart';
+import 'package:pocket_rig/ui/inbox/needs_you_card.dart' show NeedsYouCard;
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/kit.dart' show AgentRow;
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -77,7 +78,7 @@ void main() {
 
     // No tabs: one list; the strip leads to the Inbox.
     expect(inHome(find.byType(TabBar)), findsNothing, reason: 'no All / Needs you / Working tabs');
-    expect(inHome(find.textContaining('agents need you')), findsOneWidget);
+    expect(inHome(find.textContaining('need you')), findsOneWidget);
 
     await tester.scrollUntilVisible(inHome(find.text('scratch')), 200, scrollable: inHome(find.byType(Scrollable)).first);
     expect(inHome(find.text('scratch')), findsOneWidget, reason: 'an agent outside a team, directly under the project');
@@ -212,6 +213,12 @@ void main() {
     expect(find.descendant(of: home, matching: find.byType(ProjectCard)), findsWidgets);
     expect(find.descendant(of: home, matching: find.text('Projects')), findsOneWidget);
     expect(find.descendant(of: home, matching: find.textContaining('working')), findsWidgets, reason: 'the summary and the cards\' lines');
+    expect(find.descendant(of: home, matching: find.text('Home')), findsOneWidget);
+    expect(find.descendant(of: home, matching: find.byTooltip('More')), findsOneWidget, reason: 'the header has More, not the computers picker and +');
+    expect(find.descendant(of: home, matching: find.widgetWithText(OutlinedButton, 'All computers ▾')), findsNothing);
+    expect(find.descendant(of: home, matching: find.text('See all')), findsOneWidget, reason: 'Working now links to the Dashboard');
+    expect(find.descendant(of: home, matching: find.byType(NeedsYouCard)), findsWidgets, reason: 'the asks are answerable on the Home');
+    expect(find.descendant(of: home, matching: find.textContaining('agents need you')), findsNothing, reason: 'one word for the count: N need you');
     expect(find.descendant(of: home, matching: find.byType(AgentRow)), findsNothing, reason: 'the agents are rows of Working now, not cards of rows');
     expect(find.text('Open ›'), findsNothing, reason: 'the Inbox column is gone from the Home');
     await tester.pumpWidget(const SizedBox());

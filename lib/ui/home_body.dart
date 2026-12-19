@@ -14,8 +14,9 @@ class WorkingRow {
 
 /// The Mac Home's "Working now": a card of the agents that are mid-turn, newest work first, at most [max] (then "+ N more").
 class WorkingNowCard extends StatelessWidget {
-  const WorkingNowCard({super.key, required this.rows, this.max = 8});
+  const WorkingNowCard({super.key, required this.rows, required this.onSeeAll, this.max = 8});
   final List<WorkingRow> rows;
+  final VoidCallback onSeeAll;
   final int max;
 
   @override
@@ -30,8 +31,11 @@ class WorkingNowCard extends StatelessWidget {
         decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            child: Text('Working now', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink)),
+            padding: const EdgeInsets.only(left: 20, right: 8),
+            child: Row(children: [
+              Expanded(child: Text('Working now', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink))),
+              TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: onSeeAll, child: const Text('See all')),
+            ]),
           ),
           for (final r in shown) _WorkRow(r),
           if (rows.length > max)

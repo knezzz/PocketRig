@@ -1,4 +1,6 @@
 import 'project_tile.dart';
+import 'recent_screen.dart' show RecentScreen;
+import 'dashboard_screen.dart' show DashboardScreen;
 import 'home_body.dart';
 import 'team_grid.dart';
 import 'main_agent.dart' show MainMarkOfSeat;
@@ -157,6 +159,9 @@ class _RigsHomeState extends State<RigsHome> {
   /// One host's id, or null for All hosts.
   String? _host;
 
+  /// The Mac Home's inline asks have nothing to show (reported by them): a needs-you count with no ask card to answer gets the strip.
+  bool _noAsks = false;
+
   void _pickHost(BuildContext context, List<Host> hosts) => showActionRows(context, 'Show teams of', (
         items: [
           (_host == null ? Icons.check : Icons.dns_outlined, 'All computers', null, () => setState(() => _host = null)),
@@ -184,9 +189,12 @@ class _RigsHomeState extends State<RigsHome> {
             if (fleet.feedFor(h).error != null) continue;
             needs += hostActiveCounts(h).needs; // agents, action items and structured questions: the badge's and the Inbox's number
           }
+          return LayoutBuilder(builder: (context, outer) {
+          final wide = outer.maxWidth >= homeBodyMinWidth;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // The same page header as every other page: the title, the host picker and the + on its line; nothing is pinned under it.
-            PageHeader(
+            // The phone's page header: the title, the host picker and the + on its line; nothing is pinned under it. The Mac's is the
+            // page's own (title, summary, More).
+            if (!wide) PageHeader(
               key: const ValueKey('rigs-bar'),
               title: 'Home',
               actions: [
@@ -211,8 +219,6 @@ class _RigsHomeState extends State<RigsHome> {
             ),
             Expanded(
               child: LayoutBuilder(builder: (context, box) {
-                // A wide window: the cards in a column and the Inbox in its own column beside them (the strip is then not needed).
-                final wide = box.maxWidth >= homeBodyMinWidth;
                 final list = RefreshIndicator(
                   key: const ValueKey('rigs-cards'),
                   onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
@@ -236,6 +242,7 @@ class _RigsHomeState extends State<RigsHome> {
               }),
             ),
           ]);
+          });
         },
       ),
     ));
@@ -258,8 +265,8 @@ class _RigsHomeState extends State<RigsHome> {
           for (final s in r.seats) {
             if (!s.isAgent || s.held || seatStatusOf(s, feed) != Status.working) continue;
             work.add((s.lastActivityAt, WorkingRow(
-              title: _said(h, s) ?? seatTask(s),
-              sub: '${s.logicalId} · ${h.rigLabel(r.rig.name)}',
+              title: _said(h, s) ?? s.logicalId,
+              sub: _said(h, s) == null ? h.rigLabel(r.rig.name) : '${s.logicalId} · ${h.rigLabel(r.rig.name)}',
               age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
               onTap: () => open(s, r.rig.name),
             )));
@@ -288,16 +295,54 @@ class _RigsHomeState extends State<RigsHome> {
     // The newest work first.
     work.sort((a, b) => (b.$1 ?? DateTime(0)).compareTo(a.$1 ?? DateTime(0)));
     final summary = [
-      if (needs > 0) '$needs ${needs == 1 ? 'thing needs' : 'things need'} you',
+      if (needs > 0) '$needs need you',
       if (work.isNotEmpty) '${work.length} ${work.length == 1 ? 'agent is' : 'agents are'} working',
     ].join(' · ');
+    final store = AppScope.of(context);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
       children: [
-        if (summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: Text(summary, style: TextStyle(fontSize: kText, color: k.muted))),
-        if (needs > 0) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
-        if (work.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 22), child: WorkingNowCard(rows: [for (final w in work) w.$2])),
+        // The page's header: the title, what is going on, and More (New team, New…, which computers).
+        Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Home', style: TextStyle(fontFamily: fontText, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: k.ink)),
+                if (summary.isNotEmpty) Text(summary, style: TextStyle(fontSize: kText, color: k.muted)),
+              ]),
+            ),
+            IconButton(
+              tooltip: 'More',
+              style: IconButton.styleFrom(minimumSize: const Size(44, 44), side: BorderSide(color: k.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              onPressed: () => showActionRows(context, 'Home', (
+                items: [
+                  (Icons.add, 'New team…', null, () => showNew(context, kind: NewKind.rig)),
+                  (Icons.add, 'New…', null, () => showNew(context)),
+                  if (store.hosts.length > 1) (Icons.dns_outlined, 'Show teams of…', _host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name, () => _pickHost(context, store.hosts)),
+                ],
+                danger: const [],
+              )),
+              icon: Icon(Icons.more_horiz, color: k.muted),
+            ),
+          ]),
+        ),
+        // The asks, answerable in place (the first two; 'N more need you ›' goes to the Needs you page). The strip is for a count with no
+        // ask to answer here.
+        Padding(
+          padding: EdgeInsets.only(bottom: needs > 0 && !_noAsks ? 12 : 0),
+          child: RecentScreen(embedded: true, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
+        ),
+        if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
+        if (work.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: WorkingNowCard(
+              rows: [for (final w in work) w.$2],
+              onSeeAll: () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const DashboardScreen())),
+            ),
+          ),
         if (projects.isNotEmpty) ProjectCards(cards: projects),
         if (_nothingListed(hosts)) _empty(context),
       ],
@@ -329,7 +374,7 @@ class _RigsHomeState extends State<RigsHome> {
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           button: true,
-          label: '$n ${n == 1 ? 'agent needs' : 'agents need'} you, Answer',
+          label: '$n need you, Answer',
           excludeSemantics: true,
           onTap: () => inboxRequests.value++,
           child: Material(
@@ -344,7 +389,7 @@ class _RigsHomeState extends State<RigsHome> {
                   Icon(Icons.inbox_outlined, size: 18, color: k.wait),
                   const SizedBox(width: 10),
                   Expanded(
-                      child: Text('$n ${n == 1 ? 'agent needs' : 'agents need'} you',
+                      child: Text('$n need you',
                           style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: k.ink))),
                   Text('Answer ›', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: k.wait)),
                 ]),

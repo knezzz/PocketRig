@@ -712,7 +712,7 @@ class _Sidebar extends StatelessWidget {
               ]),
             ),
             NavRow(
-              leading: const AppIcon(AppIconKind.rig, size: 16),
+              leading: const Icon(Icons.home_outlined, size: 16),
               label: 'Home',
               selected: home,
               onTap: onHome,

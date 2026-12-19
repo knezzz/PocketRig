@@ -38,13 +38,15 @@ import 'agent_panels_sheet.dart' show questionsOnOpen;
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+  const RecentScreen({super.key, this.visible = true, this.embedded = false, this.embeddedMax = 2, this.onEmpty});
 
   /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
   final ValueChanged<bool>? onEmpty;
 
-  /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
-  final bool column;
+  /// Only the ask cards (the first [embeddedMax], then 'N more need you ›'), answerable in place, for the Mac Home: no page, no
+  /// header, no task changes. [onEmpty] is then told whether there is no ask to show.
+  final bool embedded;
+  final int embeddedMax;
 
   /// On screen: only then are the agents' logs read over SSH.
   final bool visible;
@@ -211,8 +213,7 @@ class _RecentScreenState extends State<RecentScreen> {
     final store = AppScope.of(context);
     _syncFeeds(store.hosts);
     final k = Tokens.of(context);
-    return Scaffold(
-      body: ListenableBuilder(
+    final body = ListenableBuilder(
         listenable: _merged,
         builder: (context, _) {
           final now = DateTime.now();
@@ -314,6 +315,22 @@ class _RecentScreenState extends State<RecentScreen> {
               for (final i in _handoffs[f.host.id] ?? const <QueueItem>[]) (i, f)
           ]..sort((a, b) => (b.$1.updated ?? b.$1.created ?? DateTime(0)).compareTo(a.$1.updated ?? a.$1.created ?? DateTime(0))))
               .take(20);
+          if (widget.embedded) {
+            if (_reportedEmpty != entries.isEmpty) {
+              _reportedEmpty = entries.isEmpty;
+              WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(entries.isEmpty) : null);
+            }
+            if (entries.isEmpty) return const SizedBox.shrink();
+            final more = entries.length - widget.embeddedMax;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AnimatedCards(cards: [for (final (key, card) in entries.take(widget.embeddedMax)) (key, card())]),
+              if (more > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: () => inboxRequests.value++, child: Text('$more more ${more == 1 ? 'needs' : 'need'} you ›')),
+                ),
+            ]);
+          }
           final list = RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
@@ -385,17 +402,7 @@ class _RecentScreenState extends State<RecentScreen> {
             WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
           }
           return Column(children: [
-            if (widget.column)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: Row(children: [
-                  Text('Needs you · $waiting', style: metaText(context, size: 13, color: k.muted, weight: FontWeight.w600)),
-                  const Spacer(),
-                  TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
-                ]),
-              )
-            else
-              PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
+            PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
             Expanded(
               // The page names a computer that doesn't answer; the Teams home already does, so that alone brings no column.
               child: empty && feeds.every((f) => f.error == null)
@@ -404,8 +411,8 @@ class _RecentScreenState extends State<RecentScreen> {
             ),
           ]);
         },
-      ),
     );
+    return widget.embedded ? body : Scaffold(body: body);
   }
 
   Widget _offline(Tokens k, HostFeed f) => Padding(

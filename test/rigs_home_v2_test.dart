@@ -92,17 +92,17 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   });
 
-  testWidgets('on a phone the home has the "N agents need you · Answer ›" strip and no Inbox column', (tester) async {
+  testWidgets('on a phone the home has the "N need you · Answer ›" strip and no Inbox column', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.textContaining('agents need you'), findsOneWidget);
+    expect(find.textContaining('need you'), findsOneWidget);
     expect(find.textContaining('Needs you · '), findsNothing, reason: 'the column is for a wide window');
     final before = inboxRequests.value;
-    await tester.tap(find.textContaining('agents need you'));
+    await tester.tap(find.textContaining('need you'));
     await tester.pump();
     expect(inboxRequests.value, before + 1, reason: 'Answer › asks the shell for Needs you');
     await tester.pumpWidget(const SizedBox());
@@ -116,7 +116,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.textContaining('agents need you'), findsOneWidget);
+    expect(find.textContaining('need you'), findsOneWidget);
     homelabDown = true;
     await fleet.feedFor(homelab).refresh();
     await tester.pump(const Duration(seconds: 1));
@@ -134,7 +134,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     }
-    int shown() => int.parse(RegExp(r'^(\d+) agents need you').firstMatch(tester.widget<Text>(find.textContaining('agents need you')).data!)!.group(1)!);
+    int shown() => int.parse(RegExp(r'^(\d+) need you').firstMatch(tester.widget<Text>(find.textContaining('need you')).data!)!.group(1)!);
     final before = shown();
     fleet.feedFor(homelab).setCoreAsks(2);
     await tester.pump(const Duration(milliseconds: 300));
@@ -147,7 +147,7 @@ void main() {
   testWidgets('the Rigs home has a slim title bar with a + and nothing pinned under it: no tabs', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
-    await pumpDesktop(tester, store);
+    await pumpDesktop(tester, store, width: 1100);
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));
     }

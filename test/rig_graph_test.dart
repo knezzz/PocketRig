@@ -470,7 +470,7 @@ void main() {
     final working = find.textContaining('Working', findRichText: true);
     expect(working, findsWidgets);
     for (final w in working.evaluate().where((w) => w.widget is Text && (w.widget as Text).textSpan != null)) {
-      expect(((w.widget as Text).textSpan! as TextSpan).children!.first.style!.color, Status.working.textColor(k), reason: 'Working is the working green');
+      expect(((w.widget as Text).textSpan! as TextSpan).children!.first.style!.color, Status.working.color(k), reason: 'Working is the working green');
     }
   });
 
@@ -485,7 +485,7 @@ void main() {
       if (s is TextSpan && (s.text ?? '').contains('Shell')) spans.add(s);
       return true;
     });
-    expect(spans.single.style!.color, Status.shell.textColor(Tokens.dark));
+    expect(spans.single.style!.color, Status.shell.color(Tokens.dark));
     expect(find.textContaining('Working'), findsNothing);
   });
 

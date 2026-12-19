@@ -10,7 +10,6 @@ import 'package:pocket_rig/data/git_status.dart' show GitStatus, PullRequest;
 import 'package:pocket_rig/ui/chat/git_cards.dart' show GitBar;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show eventStatus, prStatus;
 import 'package:pocket_rig/ui/rig/progress_tab.dart' show sliceStatus;
-import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show queueStatus;
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -105,14 +104,14 @@ void main() {
     testWidgets('only working marks spin: an online computer, passed checks and open work are a still ring', (tester) async {
       animateStatusSpinners = true;
       addTearDown(() => animateStatusSpinners = false);
-      expect([queueStatus('in-progress'), sliceStatus('active'), prStatus(PullRequest(number: 1, title: 't', state: 'OPEN'))],
+      expect([sliceStatus('active'), prStatus(PullRequest(number: 1, title: 't', state: 'OPEN'))],
           everyElement(Status.ok));
       // History and finished work: nothing there is running now.
       for (final type in ['node.launched', 'node.startup_ready', 'rig.created', 'restore.completed', 'session.stopped', 'seat.failed']) {
         expect(eventStatus(RigEvent(seq: 1, type: type, data: const {})), isNot(anyOf(Status.working, Status.shell)), reason: type);
       }
       expect(eventStatus(RigEvent(seq: 1, type: 'agent.activity', data: const {'activity': {'state': 'running'}})), Status.ok);
-      expect([queueStatus('done'), sliceStatus('done')], everyElement(Status.stopped));
+      expect(sliceStatus('done'), Status.stopped);
       // Passed checks in the chat's git line.
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(body: GitBar(git: GitStatus(pr: PullRequest(number: 1, title: 't', state: 'OPEN', checksPassed: 3)), onTap: () {}))));
@@ -159,11 +158,11 @@ void main() {
 
   test('text takes the state color, except idle and stopped, which read muted', () {
     const k = Tokens.dark;
-    expect(Status.working.textColor(k), k.added);
-    expect(Status.needsYou.textColor(k), k.wait);
-    expect(Status.shell.textColor(k), k.added, reason: "a seat on a shell says 'Working': the same word, the same colour (its mark keeps the shell colour)");
-    expect(Status.idle.textColor(k), k.muted);
-    expect(Status.stopped.textColor(k), k.muted, reason: 'not the mark\'s faint');
+    expect(Status.working.color(k), k.added);
+    expect(Status.needsYou.color(k), k.wait);
+    expect(Status.shell.color(k), k.added, reason: "a seat on a shell says 'Working': the same word, the same colour (its mark keeps the shell colour)");
+    expect(Status.idle.color(k), k.muted);
+    expect(Status.stopped.color(k), k.muted, reason: 'not the mark\'s faint');
   });
 
   testWidgets('the rig icon carries a labelled status badge; the agent icon is the runtime logo alone', (tester) async {

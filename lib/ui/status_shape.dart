@@ -77,9 +77,6 @@ enum Status {
         final c? => Color.alphaBlend(c.withValues(alpha: 0.08), k.termBg),
         null => k.termBg,
       };
-
-  /// The color for text and counts.
-  Color textColor(Tokens k) => switch (this) { Status.needsYou || Status.degraded => k.wait, _ => color(k) };
 }
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.
@@ -197,7 +194,7 @@ class StatusWord extends StatelessWidget {
       maxLines: 1,
       style: TextStyle(
           fontSize: size ?? kSmall,
-          color: status.textColor(Tokens.of(context)),
+          color: status.color(Tokens.of(context)),
           fontWeight: status == Status.needsYou ? FontWeight.w600 : FontWeight.w400));
 }
 
@@ -365,7 +362,7 @@ class StatusCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final c = status.textColor(k);
+    final c = status.color(k);
     return Semantics(
       label: '$count ${status.label}',
       excludeSemantics: true,

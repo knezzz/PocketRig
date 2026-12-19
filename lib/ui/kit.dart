@@ -1029,7 +1029,7 @@ Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_
     };
 
 /// The colour a status word is written in.
-Color statusColorOf(Tokens k, String status) => statusOfWord(status).textColor(k);
+Color statusColorOf(Tokens k, String status) => statusOfWord(status).color(k);
 
 String labelFor(SeatState s) => Status.of(s).label;
 
@@ -1471,7 +1471,7 @@ class AgentRow extends StatelessWidget {
                     Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? Status.shell.textColor(k) : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? Status.shell.color(k) : k.muted))),
                 ]),
               ),
             ),

@@ -173,7 +173,7 @@ class _AgentChip extends StatelessWidget {
     final k = Tokens.of(context);
     final host = AppScope.read(context).active;
     final status = host == null ? Status.of(seat.state) : seatStatusOf(seat, fleet.feedFor(host));
-    final c = status.textColor(k);
+    final c = status.color(k);
     final height = isDesktop ? 28.0 : 32.0;
     // Over the plain surface on an amber tile too, so an idle chip stays grey and is not taken for one that needs you.
     final edge = Color.alphaBlend(c.withValues(alpha: 0.45), k.surface);

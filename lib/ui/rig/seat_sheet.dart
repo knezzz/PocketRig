@@ -464,7 +464,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     return [
       Section('Now', children: [
         DetailRow('Status',
-            Text(status, style: TextStyle(fontSize: kText, color: asks > 0 ? Status.needsYou.textColor(k) : waiting ? Status.working.textColor(k) : _statusColor(k, s)))),
+            Text(status, style: TextStyle(fontSize: kText, color: asks > 0 ? Status.needsYou.color(k) : waiting ? Status.working.color(k) : _statusColor(k, s)))),
         if (AppScope.read(context).active case final host? when hasQuestions(s))
           ListenableBuilder(
             listenable: Listenable.merge([SeatAsks.of(host, s.sessionName!), fleet.feedFor(host)]),
@@ -511,7 +511,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
     ];
   }
 
-  Color _statusColor(Tokens k, Seat s) => Status.of(s.state).textColor(k);
+  Color _statusColor(Tokens k, Seat s) => Status.of(s.state).color(k);
 
   List<Widget> _model(Tokens k, Seat s, AgentDetails? d, bool live) {
     final model = s.model ?? d?.model;

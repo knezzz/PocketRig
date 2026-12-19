@@ -90,16 +90,16 @@ void statusTests() {
   test('one table: a status word has one colour in a pill, a line of text and a mark', () {
     const k = Tokens.light;
     for (final w in ['active', 'in-progress', 'running', 'open', 'working']) {
-      expect(statusColorOf(k, w), Status.working.textColor(k), reason: w);
+      expect(statusColorOf(k, w), Status.working.color(k), reason: w);
     }
     for (final w in ['passing', 'approved']) {
-      expect(statusColorOf(k, w), Status.ok.textColor(k), reason: w);
+      expect(statusColorOf(k, w), Status.ok.color(k), reason: w);
     }
     for (final w in ['blocked', 'failed', 'denied']) {
-      expect(statusColorOf(k, w), Status.failed.textColor(k), reason: w);
+      expect(statusColorOf(k, w), Status.failed.color(k), reason: w);
     }
     expect(statusColorOf(k, 'needs you'), k.wait);
-    expect(statusColorOf(k, 'pending'), Status.idle.textColor(k), reason: 'pending was ink as a pill, muted as a seat; one now');
+    expect(statusColorOf(k, 'pending'), Status.idle.color(k), reason: 'pending was ink as a pill, muted as a seat; one now');
     expect(statusColorOf(k, 'canceled'), k.muted);
     // The pill's style follows the same word.
     expect(statusTone('degraded'), Tone.hot, reason: 'a warning: amber, like needs you');

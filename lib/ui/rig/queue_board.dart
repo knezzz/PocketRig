@@ -502,7 +502,7 @@ class QueueCard extends StatelessWidget {
     final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
     final colors = boardColors(k, q, line.tone);
-    final lineColor = colors.word ?? line.tone.textColor(k);
+    final lineColor = colors.word ?? line.tone.color(k);
     final done = !_open(q.state);
     return Semantics(
       button: true,

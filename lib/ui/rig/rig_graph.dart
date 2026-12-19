@@ -460,7 +460,7 @@ class WireChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
-    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, null).textColor(k);
+    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, null).color(k);
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
@@ -542,7 +542,7 @@ class GraphSeatCard extends StatelessWidget {
             // The state, which agent runs it, then the age: the end of the line gives way first.
             // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
             line(FitSpans(() {
-              final stateSpan = TextSpan(text: word, style: TextStyle(color: Status.of(state).textColor(k)));
+              final stateSpan = TextSpan(text: word, style: TextStyle(color: Status.of(state).color(k)));
               final model = seat == null ? null : seatAgentLine(seat);
               final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
               return [
@@ -560,7 +560,7 @@ class GraphSeatCard extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: shortTaskId(task.id), style: TextStyle(fontWeight: FontWeight.w600, color: k.ink)),
-                      TextSpan(text: ' ${stateWord(task)}', style: TextStyle(color: rowStatus(task, null).textColor(k))),
+                      TextSpan(text: ' ${stateWord(task)}', style: TextStyle(color: rowStatus(task, null).color(k))),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

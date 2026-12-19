@@ -151,7 +151,7 @@ void main() {
     for (final s in seats) {
       final chip = find.bySemanticsLabel('${s.logicalId}, ${Status.of(s.state).label}');
       expect(chip, findsOneWidget, reason: s.logicalId);
-      expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).textColor(Tokens.light));
+      expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).color(Tokens.light));
       expect(inTile(find.byTooltip(Status.of(s.state).label)), findsWidgets, reason: 'the word on hover');
     }
     // The sidebar's order: by name, whatever each is doing.
@@ -159,7 +159,7 @@ void main() {
     expect(xs, [...xs]..sort());
     // An idle chip's wash is grey over the surface, not over the amber of its tile.
     final wash = tester.widget<Material>(find.ancestor(of: inTile(find.text('tests')), matching: find.byType(Material)).first).color;
-    expect(wash, Color.alphaBlend(Status.idle.textColor(Tokens.light).withValues(alpha: 0.16), Tokens.light.surface));
+    expect(wash, Color.alphaBlend(Status.idle.color(Tokens.light).withValues(alpha: 0.16), Tokens.light.surface));
     expect(find.byType(SeatLeaf), findsNothing, reason: 'a team\'s agents are only its chips');
     await tester.tap(inTile(find.text('conveyor')));
     await tester.pump();

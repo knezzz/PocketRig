@@ -16,6 +16,8 @@ import 'artifact_viewer.dart';
 import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
+import 'account_lines.dart' show AccountRow;
+import 'detail_row.dart';
 import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
 import 'progress_bar.dart' show ContextBar;
@@ -395,25 +397,31 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
     final s = widget.seat;
     final pct = s.contextUsedPercent;
     final subs = subagentsIn(feed, s), shells = shellCountIn(feed, s);
-    final line = [
-      if (s.model != null) modelLabel(s.model!),
-      if (pct != null) '${pct.round()}% of context',
-      if (s.inputTokens != null) '${s.inputTokens} tokens in',
-    ].join(' · ');
+    final host = AppScope.read(context).active;
+    DetailRow fact(String label, Widget v) => DetailRow(label, v, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6));
     return ListView(children: [
-      // First: what it is doing and what waits for it.
-      SeatQueue(seat: s),
+      // The canvas's Details: where it runs, with what, and how full it is.
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ContextBar(pct, height: 6),
-          if (line.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(line, style: metaText(context, size: kSmall, color: k.muted)),
-          ],
-        ]),
+        child: Container(
+          decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (host != null) fact('Computer', Text(host.name, style: TextStyle(fontSize: kText))),
+            if (s.cwd != null) fact('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.ink))),
+            if (s.model != null) fact('Model', Text(modelLabel(s.model!), style: TextStyle(fontSize: kText))),
+            if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
+            if (pct != null)
+              fact('Context', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ContextBar(pct, height: 6),
+                const SizedBox(height: 4),
+                Text('${pct.round()}% of the conversation window used', style: metaText(context, size: kSmall, color: k.muted)),
+              ])),
+          ]),
+        ),
       ),
-      if (AppScope.read(context).active case final host? when hasQuestions(s))
+      // What it is doing and what waits for it.
+      SeatQueue(seat: s),
+      if (host != null && hasQuestions(s))
         ListenableBuilder(
           listenable: SeatAsks.of(host, s.sessionName!),
           builder: (context, _) {
@@ -488,7 +496,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                             builder: (context, _) => TabStrip<DockTab>(
                             values: tabs,
                             labels: [
-                              'Info',
+                              'Details',
                               if (asks) 'Questions ${max(seatAsks!.total ?? 0, open)}',
                               'Files ${files.length}',
                               'Images ${images.length}',

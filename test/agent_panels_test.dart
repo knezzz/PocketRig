@@ -443,7 +443,7 @@ void main() {
       expect(find.text('Progress'), findsOneWidget);
       expect(find.text('Rig only'), findsNothing, reason: 'a rig tab is not an agent tab');
       expect(commands, isEmpty, reason: 'nothing runs until its tab is opened');
-      final tabs = [for (final t in ['Info', 'Files 1', 'Images 2', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+      final tabs = [for (final t in ['Details', 'Files 1', 'Images 2', 'Progress']) tester.getTopLeft(find.text(t)).dx];
       expect(tabs, [...tabs]..sort(), reason: 'plugin tabs follow the built-in ones');
 
       await tester.tap(find.text('Progress'));
@@ -462,16 +462,19 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the dock is tabs: Info first, then Files and Images with their counts; it drags wider and hides',
+    testWidgets('the dock is tabs: Details first, then Files and Images with their counts; it drags wider and hides',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      for (final t in ['Info', 'Files 1', 'Images 2']) {
+      for (final t in ['Details', 'Files 1', 'Images 2']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
+      for (final l in ['Folder', 'Context']) {
+        expect(find.text(l), findsOneWidget, reason: 'the Details card has $l');
+      }
       expect(find.text('c.dart'), findsNothing, reason: 'only the open tab is built');
 
       await tester.tap(find.text('Files 1'));

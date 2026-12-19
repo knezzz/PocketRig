@@ -19,21 +19,21 @@ class DetailsCard extends StatelessWidget {
     final s = seat;
     final pct = s.contextUsedPercent;
     final host = AppScope.read(context).active;
-    DetailRow fact(String label, Widget v) =>
-        DetailRow(label, v, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), stacked: true);
+    DetailRow fact(String label, Widget v, {bool last = false}) =>
+        DetailRow(label, v, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), stacked: true, divider: !last);
     return Container(
       decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (host != null) fact('Computer', Text(host.name, style: TextStyle(fontSize: kText))),
         if (s.cwd != null) fact('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.ink))),
         if (s.model != null) fact('Model', Text([modelLabel(s.model!), if (s.effort != null) 'effort ${s.effort}'].join(' · '), style: TextStyle(fontSize: kText))),
-        if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), stacked: true),
+        if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), stacked: true),
         if (pct != null)
           fact('Context', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ContextBar(pct, height: 6),
             const SizedBox(height: 4),
             Text('${pct.round()}% of the conversation window used', style: metaText(context, size: kSmall, color: k.muted)),
-          ])),
+          ]), last: true),
       ]),
     );
   }

@@ -8,6 +8,10 @@ import 'theme.dart';
 /// The touch height of a button in a row (not full width, so [sheetAction]'s infinite minimum width does not fit).
 const _touchAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
 
+/// The mouse's row: 44 high like the canvas's ask card, not the 32 of a list's buttons.
+const _mouseAction = ButtonStyle(
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)), minimumSize: WidgetStatePropertyAll(Size(44, 44)), tapTargetSize: MaterialTapTargetSize.padded);
+
 /// The one way to answer a permission request, the same on every screen (Needs you, chat, details, banner): Deny · Always ·
 /// Allow once (filled), 32 tall with a mouse and 48 on touch, and a ⋯ for "Allow & switch to auto". On a phone-width card the
 /// three share the row, with the scope of Always under them; on a wide one they sit together at the left, Always names its
@@ -59,7 +63,7 @@ class AnswerBar extends StatelessWidget {
     final k = Tokens.of(context);
     final text = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final mouse = navMouse();
-    final size = mouse ? compactAction : _touchAction;
+    final size = mouse ? _mouseAction : _touchAction;
     Widget outlined(String label, VoidCallback? on, {double inset = 8}) => OutlinedButton(
           onPressed: busy ? null : on,
           style: OutlinedButton.styleFrom(

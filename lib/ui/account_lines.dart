@@ -6,7 +6,7 @@ import '../models.dart' show Host;
 import 'detail_row.dart';
 import 'kit.dart' show Panel, RuntimeGlyph;
 import 'theme.dart';
-import 'usage_strip.dart' show HostUsageBar, HostUsageLine, usageSays;
+import 'usage_strip.dart' show HostUsageBar, HostUsageLine, usageColor, usageSays;
 
 /// Has the accounts read while [child] is on screen (not while another route covers it): see [AccountsNow.watch]. Every
 /// screen that shows account usage is wrapped in one.
@@ -201,9 +201,15 @@ class AccountRow extends StatelessWidget {
             if (r == null) return const SizedBox.shrink();
             final value = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (r.email case final email?) AccountName(email, style: TextStyle(fontSize: kText)),
-              AccountWindows(r),
+              if (!stacked)
+                AccountWindows(r)
+              else
+                // The dock's card: words, one line each, coloured by the usage rule.
+                for (final w in r.windows)
+                  Text('${w.usedPercent}% of the ${w.window == 'weekly' ? 'weekly' : '5-hour'} limit used, resets in ${w.resetsIn(HostUsageBar.clock())}',
+                      style: metaText(context, size: kSmall, color: usageColor(w, HostUsageBar.clock(), Tokens.of(context)))),
             ]);
-            return padding == null ? DetailRow('Account', value) : DetailRow('Account', value, padding: padding!, stacked: stacked);
+            return padding == null ? DetailRow('Account', value) : DetailRow('Account', value, padding: padding!, stacked: stacked, divider: stacked);
           },
         ),
       );

@@ -9,7 +9,7 @@ import 'theme.dart';
 /// the loose agent's page all show their facts with this.
 class DetailRow extends StatelessWidget {
   const DetailRow(this.label, this.value,
-      {super.key, this.onTap, this.external = false, this.icon, this.padding = const EdgeInsets.fromLTRB(14, 6, 6, 6), this.stacked = false});
+      {super.key, this.onTap, this.external = false, this.icon, this.padding = const EdgeInsets.fromLTRB(14, 6, 6, 6), this.stacked = false, this.divider = false});
   final String label;
   final Widget? value;
 
@@ -21,6 +21,9 @@ class DetailRow extends StatelessWidget {
 
   /// The label above its value, for a narrow column (the dock's Details card).
   final bool stacked;
+
+  /// A 1 px line under the row (the Details card's rows).
+  final bool divider;
 
   /// The label column.
   static const labelWidth = 104.0;
@@ -63,6 +66,7 @@ class DetailRow extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+    final shown = divider ? DecoratedBox(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))), child: row) : row;
+    return onTap == null ? shown : InkWell(onTap: onTap, child: shown);
   }
 }

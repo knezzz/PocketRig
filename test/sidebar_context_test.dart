@@ -24,7 +24,7 @@ void main() {
     }
   });
 
-  testWidgets('sidebar agent rows carry no context percent, bar or age (icon, name, status icon only); a row is 32dp', (tester) async {
+  testWidgets('sidebar agent rows carry no context percent, bar or age (icon, name, status icon only); a row is 36dp', (tester) async {
     final store = await installFakes();
     store.sidebarWidth = 480;
     isDesktop = true;
@@ -42,6 +42,6 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('now')), findsNothing);
     final impl = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('impl')).first, matching: find.byType(InkWell)).first;
     expect(find.descendant(of: impl, matching: find.byType(ProgressBar)), findsNothing);
-    expect(tester.getSize(impl).height, 32);
+    expect(tester.getSize(impl).height, 36);
   });
 }

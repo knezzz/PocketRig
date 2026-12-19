@@ -33,9 +33,9 @@ void main() {
     expect(labelX('Needs you'), 41);
     expect(labelX('app'), 41);
     expect(labelX('Add project folder'), 41);
-    expect(labelX('conveyor'), 53, reason: 'a rig, one level in');
-    expect(labelX('lead'), 74, reason: 'an agent under a rig, two in');
-    expect(labelX('scratch'), 62, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s icon is (the label 9 on for the logo\'s wider gap), not level with the rig\'s seats');
+    expect(labelX('conveyor'), 75, reason: 'a rig, one level in; its fold chevron (22) comes before its grid icon');
+    expect(labelX('lead'), 104, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (22 + 8 more)');
+    expect(labelX('scratch'), 84, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is (22 in, after the fold chevron), the label 9 on for the logo\'s wider gap');
     expect(find.descendant(of: sidebar, matching: find.text('Write the parser')), findsNothing, reason: 'a subagent is a count on its agent\'s row, no row');
     // The search row is on the grid: its icon in the 16 slot, level with the Inbox row's icon, its label at 41.
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.byIcon(Icons.search))).dx,
@@ -47,16 +47,11 @@ void main() {
     for (final e in find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is SizedBox && w.width == 28 && w.child is Text)).evaluate()) {
       expect(tester.getRect(find.byWidget(e.widget)).right - box.left, edge, reason: 'an age ends at the number edge');
     }
-    final count = find.descendant(of: sidebar, matching: find.byWidgetPredicate((w) => w is Text && w.data == '2'));
-    expect(count, findsWidgets);
-    for (final e in count.evaluate()) {
-      // A team's count has its one mark (12 + 6 gap) between it and the chevron; the Inbox's has none.
-      expect([edge, edge - 18], contains(tester.getRect(find.byWidget(e.widget)).right - box.left), reason: 'the Inbox count too');
-    }
     final chevrons = find.descendant(of: sidebar, matching: find.byIcon(Icons.chevron_right));
     expect(chevrons, findsWidgets);
     for (final e in chevrons.evaluate()) {
-      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, 252);
+      final x = tester.getCenter(find.byWidget(e.widget)).dx - box.left;
+      expect(x == 252 || x < 100, isTrue, reason: 'a project\'s chevron is at the right column; a team\'s is before its icon: $x');
     }
     expect(tester.getCenter(find.byIcon(Icons.keyboard_double_arrow_left)).dx, 252, reason: 'the collapse icon is in the column');
     // The hover ⋯ (hidden until hovered) and the footer's ⋯ are in the same column.
@@ -66,7 +61,7 @@ void main() {
       final c = tester.getCenter(find.byWidget(e.widget));
       if (c.dx > box.width) continue;
       inSidebar++;
-      expect(c.dx, 252, reason: 'a ⋯ in the sidebar');
+      expect([252, 234], contains(c.dx), reason: 'a ⋯ in the sidebar: the trailing column\'s centre, or left of an agent row\'s status icon');
     }
     expect(inSidebar, greaterThan(1), reason: 'the footer and an agent row have one');
     // The first project (the pinned one) sits under the account's bars (15 tall, 5 gap, a 32 row): 7.5 + 5 + 16 between their centres (the 12 px usage line is a pixel taller).
@@ -91,14 +86,9 @@ void main() {
     expect(labelX('Needs you'), 47);
     expect(labelX('app'), 47);
     expect(labelX('Add project folder'), 47);
-    const trailing = 44.0;
-    final inboxCount = find.descendant(of: drawer, matching: find.byWidgetPredicate((w) => w is Text && w.data == '2'));
-    for (final e in inboxCount.evaluate()) {
-      expect([box.width - 22 - trailing, box.width - 22 - trailing - 18], contains(tester.getRect(find.byWidget(e.widget)).right - box.left),
-          reason: 'the count ends at the number edge, or a team\'s 18 left of it (its one mark)');
-    }
     for (final e in find.descendant(of: drawer, matching: find.byIcon(Icons.chevron_right)).evaluate()) {
-      expect(tester.getCenter(find.byWidget(e.widget)).dx - box.left, box.width - 22 - 8, reason: 'the glyph ends at the row\'s inset; its tap room is to its left');
+      final x = tester.getCenter(find.byWidget(e.widget)).dx - box.left;
+      expect(x == box.width - 22 - 8 || x < 100, isTrue, reason: 'a project\'s glyph ends at the row\'s inset; a team\'s is before its icon: $x');
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

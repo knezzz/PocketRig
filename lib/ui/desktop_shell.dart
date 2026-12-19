@@ -565,6 +565,9 @@ class _DrawerCloser extends NavigatorObserver {
 /// middle of the fold slot of each ancestor.
 const _slotW = navSlotW, _agentGap = 18.0;
 
+/// A team row's fold chevron before its grid icon: what the rows beside it are inset by to line up with the icon.
+const _teamIconInset = 22.0;
+
 /// Indent per level and the side inset of a row: roomier for a finger than for a mouse.
 double get _indent => navIndent();
 double get _sideInset => navSideInset();
@@ -1080,6 +1083,7 @@ class _ProjectGroup extends StatelessWidget {
       for (final sh in showShells)
         AgentRow(
           depth: depth,
+          leadInset: _teamIconInset,
           status: sh.running ? Status.working : Status.idle,
           shellGlyph: shellGlyph(sh.command),
           kind: StatusKind.shell,
@@ -1115,6 +1119,7 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
       // The rig's sibling: the rig row's depth, its icon where the rig's is. What it runs (subagents, shells) is one in.
       AgentRow(
         depth: depth,
+        leadInset: _teamIconInset, // the team's sibling: its icon where the team's grid icon is
         status: Status.of(looseState(host, a)),
         runtime: a.runtime,
         name: a.name,
@@ -1210,16 +1215,12 @@ class _RigGroup extends StatelessWidget {
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
         // The icon's colour in words (same order); a rig that needs you says so through its count.
-        words: t.needs > 0 ? '' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
-        count: t.needs,
-        // The count's asks may be no seat's (the daemon's, to you): the Inbox lists every one, with its question.
-        onCount: () {
-          useHost(context, host);
-          inboxRequests.value++;
-        },
+        words: t.needs > 0 ? '${t.needs} need you' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
         rigStatus: t.needs > 0 ? Status.needsYou : t.working > 0 ? Status.working : null,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
+        foldLeft: true,
+        slot: _slotW + _teamIconInset,
         selected: selected,
         onPath: onPath,
         onTap: onTiles,
@@ -1231,6 +1232,7 @@ class _RigGroup extends StatelessWidget {
           // A seat the daemon left out of its last reply (it may be gone) is dimmed, with no status.
           Opacity(opacity: s.held ? 0.55 : 1, child: AgentRow(
             depth: depth + 1,
+            leadInset: _teamIconInset + 8, // its icon a step right of the team's grid icon
             status: s.held ? Status.idle : seatStatusOf(s, feed),
             statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
@@ -1285,14 +1287,13 @@ class _Row extends StatelessWidget {
     required this.label,
     this.labelColor,
     this.words = '',
-    this.count = 0,
-    this.onCount,
     this.tally,
     required this.selected,
     this.onPath = false,
     required this.onTap,
     this.view,
     this.onFold,
+    this.foldLeft = false,
     this.onMore,
     this.moreButton = true,
     this.gone = false,
@@ -1327,16 +1328,14 @@ class _Row extends StatelessWidget {
 
 
 
-  /// Agents waiting on you, shown as a count.
-  final int count;
-
-  /// Tapping the count: where what it counts is listed (a rig's: the Inbox).
-  final VoidCallback? onCount;
   final Widget? tally;
 
   /// Null: nothing to fold. Otherwise which children show; the chevron at the right edge calls [onFold].
   final RigView? view;
   final VoidCallback? onFold;
+
+  /// The fold chevron before the icon (a team row), not in the trailing column.
+  final bool foldLeft;
 
   final bool selected;
 
@@ -1357,9 +1356,29 @@ class _Row extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
+    final foldBtn = view == null
+        ? null
+        : Semantics(
+                                  button: true,
+                                  label: viewLabel(label, view!),
+                                  onTap: onFold,
+                                  excludeSemantics: true,
+                                  child: Tooltip(
+                                    message: viewLabel(label, view!),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(kRadius),
+                                      onTap: onFold,
+                                      child: Align(
+                                        alignment: navTrailAlign(),
+                                        child: FoldChevron(view! != RigView.collapsed,
+                                            size: 16,
+                                            turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
+                                      ),
+                                    ),
+                                  ),
+                                );
     final said = [
       if (words.isNotEmpty) words,
-      if (count > 0) '$count need you',
     ].join(', ');
     final onTap = this.onTap;
     final twoLines = wtLine != null;
@@ -1403,7 +1422,10 @@ class _Row extends StatelessWidget {
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(
                             width: slot,
-                            child: Center(child: leading)),
+                            child: Center(
+                                child: foldLeft && foldBtn != null
+                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _teamIconInset, height: 28, child: foldBtn), if (leading != null) leading!])
+                                    : leading)),
                         const SizedBox(width: labelGap),
                       ]),
                       Expanded(
@@ -1416,28 +1438,6 @@ class _Row extends StatelessWidget {
                           ),
                         ]),
                       ),
-                      if (count > 0 && onCount != null)
-                        Semantics(
-                          button: true,
-                          onTap: onCount,
-                          label: 'Show the $count that need you',
-                          excludeSemantics: true,
-                          child: Tooltip(
-                            message: 'Show in the Inbox',
-                            child: GestureDetector(
-                              onTap: onCount,
-                              behavior: HitTestBehavior.opaque,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
-                              ),
-                            ),
-                          ),
-                        )
-                      else if (count > 0)
-                        ExcludeSemantics(
-                          child: Text('$count', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
-                        ),
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
@@ -1450,26 +1450,8 @@ class _Row extends StatelessWidget {
                             child: SizedBox(
                               width: trailW,
                               height: tapH,
-                              child: view != null
-                                  ? Semantics(
-                                      button: true,
-                                      label: viewLabel(label, view!),
-                                      onTap: onFold,
-                                      excludeSemantics: true,
-                                      child: Tooltip(
-                                        message: viewLabel(label, view!),
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(kRadius),
-                                          onTap: onFold,
-                                          child: Align(
-                                            alignment: navTrailAlign(),
-                                            child: FoldChevron(view! != RigView.collapsed,
-                                                size: 16,
-                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
-                                          ),
-                                        ),
-                                      ),
-                                    )
+                              child: view != null && !foldLeft
+                                  ? foldBtn
                                   : onRemove != null
                                       ? Opacity(
                                           opacity: hovered || selected || !_mouse() ? 1 : 0,

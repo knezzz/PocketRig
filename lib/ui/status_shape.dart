@@ -81,7 +81,10 @@ enum Status {
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.
 class StatusShape extends StatelessWidget {
-  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true, this.label});
+  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true, this.label, this.color});
+
+  /// The working spinner's colour when it is not the status's own (a running shell's blue).
+  final Color? color;
 
   /// What it says when it means more than its status word ("Waiting for you, 25 questions"); null for [Status.label].
   final String? label;
@@ -96,7 +99,7 @@ class StatusShape extends StatelessWidget {
     final k = Tokens.of(context);
     final shape = SizedBox.square(
         dimension: max(size, 10),
-        child: status == Status.working || status == Status.shell ? _Spinner(status.color(k)) : CustomPaint(painter: _ShapePainter(status, k)));
+        child: status == Status.working || status == Status.shell ? _Spinner(color ?? status.color(k)) : CustomPaint(painter: _ShapePainter(status, k)));
     if (!semantics) return ExcludeSemantics(child: shape);
     // Manual: a mouse still gets it on hover, and a finger's long press stays the row's.
     return Tooltip(

@@ -14,7 +14,7 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('sidebar: an agent row has its logo in the state colour and the status icon at the right, no rig badge (the tree nests it), a row keeps 32dp',
+  testWidgets('sidebar: an agent row has its logo in the state colour and the status icon at the right, no rig badge (the tree nests it), a row is 36dp',
       (tester) async {
     final handle = tester.ensureSemantics();
     final store = await installFakes();
@@ -38,7 +38,7 @@ void main() {
       final status = Status.values.firstWhere((x) => find.bySemanticsLabel(RegExp('^$name, .*${x.label}')).evaluate().isNotEmpty);
       expect(glyph.color, status.color(Tokens.light), reason: '$name: the logo is the state colour (${status.label})');
       // A row with a context bar under its name is taller by the bar's line; one without stays 32.
-      if (name == 'scratch') expect(tester.getSize(row).height, 32, reason: 'row height unchanged');
+      if (name == 'scratch') expect(tester.getSize(row).height, 36, reason: 'an agent row is 36 (2 gap between rows)');
     }
     handle.dispose();
     await tester.pumpWidget(const SizedBox());

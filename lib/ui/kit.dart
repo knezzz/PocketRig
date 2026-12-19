@@ -1324,6 +1324,7 @@ class AgentRow extends StatelessWidget {
     this.openLabel,
     this.mainMark,
     this.depth,
+    this.leadInset = 0,
     this.selected = false,
     this.worktree,
     this.wtLine,
@@ -1334,6 +1335,9 @@ class AgentRow extends StatelessWidget {
   /// Non-null: the row as the sidebar tree draws it, [depth] levels in: one line (the kind icon, the name, 'main', a worktree chip,
   /// the status icon), no task line, meter or age. Null: the card row.
   final int? depth;
+
+  /// Tree row: extra room before the icon, so it lines up with a team row's grid icon (which has its fold chevron before it).
+  final double leadInset;
 
   /// The sidebar's selected fill (the agent on show).
   final bool selected;
@@ -1533,7 +1537,6 @@ class AgentRow extends StatelessWidget {
     final twoLines = wtLine != null;
     final tapH = mouse ? 28.0 : 44.0;
     final trailW = mouse ? navTrailW() : 28.0;
-    final needs = status == Status.needsYou;
     final state = kind == StatusKind.agent ? statusWords ?? status.label : null;
     final onTap = this.onTap;
     final row = Semantics(
@@ -1541,7 +1544,7 @@ class AgentRow extends StatelessWidget {
       button: onTap != null,
       label: state == null ? null : '$name, $state',
       child: Material(
-        color: selected ? k.selected : (needs ? k.waitFill : Colors.transparent),
+        color: selected ? k.selected : Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide.none),
         child: InkWell(
           borderRadius: BorderRadius.circular(kRadius),
@@ -1551,11 +1554,9 @@ class AgentRow extends StatelessWidget {
           child: CustomPaint(
             // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
             painter: NavGuides(kind == StatusKind.agent ? depth : depth - 1, k.border),
-            // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
-            foregroundPainter: selected && needs ? _NeedsEdge(k.wait) : null,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(navFillInset + depth * navIndent(), navRowTop(twoLines: twoLines), navFillInset,
-                  !mouse ? 0 : (twoLines ? 4 : 7)),
+              padding: EdgeInsets.fromLTRB(navFillInset + depth * navIndent() + leadInset, navRowTop(twoLines: twoLines) + (mouse ? 2 : 0), navFillInset,
+                  !mouse ? 0 : (twoLines ? 6 : 9)),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: mouse ? 0 : 48 - navRowTop(twoLines: twoLines)),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1588,36 +1589,31 @@ class AgentRow extends StatelessWidget {
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),
-                      // The one trailing column: the ⋯ with a mouse (on hover or when selected, its room kept); a finger long-presses the row.
-                      SizedBox(
-                        width: trailW,
-                        child: OverflowBox(
-                          minHeight: 0,
-                          maxHeight: tapH,
-                          child: SizedBox(
-                            width: trailW,
-                            height: tapH,
-                            // The status icon at the right end of an agent, the ⋯ over it with a mouse on hover or when selected.
-                            child: Stack(alignment: Alignment.center, children: [
-                              if (kind != StatusKind.shell)
-                                Opacity(opacity: hovered && onMore != null && mouse ? 0 : 1, alwaysIncludeSemantics: true, child: ExcludeSemantics(child: StatusShape(status, size: 14))),
-                              if (onMore != null && mouse)
-                                Opacity(
-                                  opacity: hovered || selected ? 1 : 0,
-                                  child: IgnorePointer(
-                                    ignoring: !(hovered || selected),
-                                    child: IconButton(
-                                      tooltip: 'Actions for $name',
-                                      padding: EdgeInsets.zero,
-                                      constraints: BoxConstraints.tightFor(width: trailW, height: tapH),
-                                      style: IconButton.styleFrom(minimumSize: Size(trailW, tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                                      onPressed: onMore,
-                                      icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
-                                    ),
-                                  ),
-                                ),
-                            ]),
+                      // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
+                      // stays under the pointer; a finger long-presses the row.
+                      if (onMore != null && mouse)
+                        Opacity(
+                          opacity: hovered || selected ? 1 : 0,
+                          child: IgnorePointer(
+                            ignoring: !(hovered || selected),
+                            child: IconButton(
+                              tooltip: 'Actions for $name',
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints.tightFor(width: navTrailW(), height: tapH),
+                              style: IconButton.styleFrom(minimumSize: Size(navTrailW(), tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              onPressed: onMore,
+                              icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
+                            ),
                           ),
+                        ),
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: 14,
+                        child: ExcludeSemantics(
+                          // A shell's state is a spinner in its own blue while something runs, a dot at the prompt.
+                          child: kind == StatusKind.shell
+                              ? StatusShape(status, size: 14, color: k.shell)
+                              : StatusShape(status, size: 14),
                         ),
                       ),
                     ]),
@@ -1646,7 +1642,8 @@ class AgentRow extends StatelessWidget {
         ),
       ),
     );
-    return Padding(padding: EdgeInsets.symmetric(horizontal: navSideInset()), child: row);
+    // A 2dp gap between rows (1 above and below).
+    return Padding(padding: EdgeInsets.symmetric(horizontal: navSideInset(), vertical: mouse ? 1 : 0), child: row);
   }
 }
 
@@ -1668,18 +1665,6 @@ class NavGuides extends CustomPainter {
 
   @override
   bool shouldRepaint(NavGuides old) => old.depth != depth || old.color != color;
-}
-
-/// The selected needs-you row's 2dp accent edge on the left.
-class _NeedsEdge extends CustomPainter {
-  _NeedsEdge(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawRect(Rect.fromLTWH(0, 0, 2, size.height), Paint()..color = color);
-
-  @override
-  bool shouldRepaint(_NeedsEdge old) => old.color != color;
 }
 
 typedef AgentPlace = ({String? project, String? team, String computer});

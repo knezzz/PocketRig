@@ -1,5 +1,4 @@
 import 'dart:convert' show jsonEncode;
-import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/ui/launch_sheet.dart' show LaunchSheet;
 import 'package:pocket_rig/data/agent_jobs.dart' show AgentJob;
 import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
@@ -75,7 +74,7 @@ import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
-import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
+import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient, OpenRigException;
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
 import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
@@ -1276,7 +1275,7 @@ class _CheckRows extends StatelessWidget {
             const Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 CheckRow(CheckState.ok, 'Team file is valid', layout: CheckLayout.stacked),
-                CheckRow(CheckState.bad, 'Runtimes found', detail: 'failed · codex is not installed', layout: CheckLayout.stacked),
+                CheckRow(CheckState.bad, 'Runtimes installed', detail: 'failed · codex is not installed', layout: CheckLayout.stacked),
                 CheckRow(CheckState.off, 'Installs', detail: 'skipped', layout: CheckLayout.stacked),
               ]),
             ),

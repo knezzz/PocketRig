@@ -466,6 +466,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
         ]),
       ),
       if (plan == null && _planning) Text('Checking the team file on your computer…', style: t.bodySmall),
+      if (AppScope.clientOf(context) == null) Text('Choose a computer to check.', style: t.bodySmall),
       for (final (stage, status, detail) in plan?.stages ?? const <(String, String, String?)>[])
         _planCheck(stage, status, detail),
     ];
@@ -574,7 +575,7 @@ class _LaunchSheetState extends State<LaunchSheet> {
 String stageLabel(String stage) => switch (stage) {
       'resolve_spec' => 'Team file is valid',
       'resolve_packages' => 'Packages resolved',
-      'verify_runtimes' => 'Runtimes found',
+      'verify_runtimes' => 'Runtimes installed',
       'services_plan' => 'Services planned',
       'import_rig' => 'Team can be created',
       'execute_external_installs' => 'Installs',

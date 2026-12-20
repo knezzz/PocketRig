@@ -178,14 +178,6 @@ Widget? boardMark(BuildContext context, QueueItem q, Status tone) {
   return null;
 }
 
-/// The colour a task's state words take: amber for you, green in progress, red for what went wrong, else quiet.
-Color taskWordColor(Tokens k, Status tone) => switch (tone) {
-      Status.needsYou => k.wait,
-      Status.working => k.added,
-      Status.failed => k.removed,
-      _ => k.muted,
-    };
-
 /// One task as a row (Needs you's task changes, the Closed list): its status mark, the title, then the state words in their
 /// colour and the rest ([tail]: age, who, team) quiet. A tap opens the task. [words] replace the state word (Project status says
 /// what a blocked row waits on); [trailing] sits at the right end (its Answer).
@@ -219,7 +211,7 @@ class TaskRow extends StatelessWidget {
             style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3, color: _open(q.state) ? null : k.muted)),
         Text.rich(
           TextSpan(children: [
-            TextSpan(text: word, style: TextStyle(color: taskWordColor(k, tone), fontWeight: you ? FontWeight.w600 : null)),
+            TextSpan(text: word, style: TextStyle(color: statusInk(tone, k), fontWeight: you ? FontWeight.w600 : null)),
             if (tail.isNotEmpty) TextSpan(text: ' · ${tail.join(' · ')}'),
           ]),
           maxLines: 1,
@@ -753,7 +745,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           // The card's own mark and words: where the task is, in its status colour.
           Row(children: [
             if (boardMark(context, q, rowStatus(q, widget.yours)) case final mark?) ...[mark, const SizedBox(width: 8)],
-            Text(column.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: taskWordColor(k, rowStatus(q, widget.yours)))),
+            Text(column.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: statusInk(rowStatus(q, widget.yours), k))),
           ]),
           const SizedBox(height: 8),
         ],

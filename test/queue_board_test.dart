@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/status_shape.dart' show statusInk;
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient;
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
@@ -390,11 +391,11 @@ void main() {
 
   test('the state words are amber for you, green in progress, red when it went wrong, quiet otherwise', () {
     for (final k in [Tokens.light, Tokens.dark]) {
-      expect(taskWordColor(k, Status.needsYou), k.wait);
-      expect(taskWordColor(k, Status.working), k.added);
-      expect(taskWordColor(k, Status.failed), k.removed);
-      expect(taskWordColor(k, Status.idle), k.muted);
-      expect(taskWordColor(k, Status.stopped), k.muted);
+      expect(statusInk(Status.needsYou, k), k.wait);
+      expect(statusInk(Status.working, k), k.added);
+      expect(statusInk(Status.failed, k), k.removed);
+      expect(statusInk(Status.idle, k), k.muted);
+      expect(statusInk(Status.stopped, k), k.muted);
     }
   });
 

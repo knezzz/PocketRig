@@ -5,6 +5,7 @@ import '../../models.dart';
 import '../setting_row.dart';
 import '../theme.dart';
 import 'progress_tab.dart' show ProgressBody;
+import 'team_activity.dart';
 import 'rig_actions.dart' show deleteRig, restartRig, stopRig;
 
 /// A team's Details tab: where it runs (computer, project, folder, worktree, how long), what it holds, and Stop (Delete once it has
@@ -83,6 +84,8 @@ class _TeamDetailsState extends State<TeamDetails> {
             ]),
             const SizedBox(height: 20),
             ProgressBody(rig: rig, active: active, embedded: true),
+            const SizedBox(height: 20),
+            TeamActivity(rig: rig, seats: seats),
             ]),
           ),
         ),

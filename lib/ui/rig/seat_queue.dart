@@ -142,7 +142,7 @@ class _SeatQueueState extends State<SeatQueue> with Polling {
     Widget line(String text) => Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Text(text, style: note));
     final items = _items;
     final rows = items == null ? const <QueueItem>[] : seatRows(items, widget.seat, rig.name);
-    final now = debugAgoClock ?? DateTime.now();
+    final now = appNow();
     final byId = {for (final q in items ?? const <QueueItem>[]) q.id: q};
     final current = currentTask(rows), queued = queuedRows(rows);
     final shown = _all ? queued : queued.take(seatQueueRows).toList();

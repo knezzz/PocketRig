@@ -5,7 +5,7 @@ import '../../data/person_reply.dart';
 import '../../models.dart';
 import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../main.dart' show AppScope;
-import '../common.dart' show ToastKind, debugAgoClock, toastOn;
+import '../common.dart' show ToastKind, appNow, toastOn;
 import '../kit.dart' show navMouse;
 import '../rig/work_queue_screen.dart' show isOpenQueueState;
 import '../theme.dart';
@@ -122,7 +122,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     try {
       await act();
       if (!mounted) return;
-      final at = debugAgoClock ?? DateTime.now();
+      final at = appNow();
       setState(() {
         _busy = false;
         if (sent != null) _sent = (text: sent, at: at);
@@ -133,7 +133,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
       // Outside the send's own try: a toast that cannot show must never turn a sent reply into 'Not confirmed'.
       if (sent != null) {
         try {
-          toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm((debugAgoClock ?? DateTime.now()))} · $sent', kind: ToastKind.done);
+          toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm(appNow())} · $sent', kind: ToastKind.done);
         } catch (_) {}
       }
       widget.onSent?.call();

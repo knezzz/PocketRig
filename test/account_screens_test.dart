@@ -9,7 +9,8 @@ import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/ui/account_lines.dart';
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageCard, UsageScreen;
-import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine, debugUsageClock;
+import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 
 import 'golden/fixtures.dart';
 
@@ -120,7 +121,7 @@ void main() {
 
   test('the demo, on the real clock, still reads an account from the fake daemon', () async {
     await installFakes();
-    debugUsageClock = null;
+    debugClock = null;
     await accountsNow.fetch([homelab]);
     expect(accountsNow.value[homelab.id]!.single.email, 'sam@example.com');
   });

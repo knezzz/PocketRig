@@ -450,15 +450,15 @@ String agoPhrase(DateTime at, [DateTime? now]) {
 }
 
 /// What the app means by now for anything shown against a time it was told (ages, working or idle): tests pin it.
-DateTime appNow() => debugAgoClock ?? DateTime.now();
+DateTime appNow() => debugClock ?? DateTime.now();
 
-/// Tests pin what "now" is for [ago], so a rendered "just now" can't turn into "1m ago" while a board runs.
-DateTime? debugAgoClock;
+/// Tests pin what "now" is (ages, the usage pace, "just now"), so a board reads the same all run and on any day. Read it only through [appNow].
+DateTime? debugClock;
 
 /// "3m ago" style relative time.
 String ago(DateTime? at, [DateTime? now]) {
   if (at == null) return '';
-  final d = (now ?? debugAgoClock ?? DateTime.now()).difference(at);
+  final d = (now ?? appNow()).difference(at);
   if (d.inSeconds < 60) return 'now';
   if (d.inMinutes < 60) return '${d.inMinutes}m';
   if (d.inHours < 24) return '${d.inHours}h';

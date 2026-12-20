@@ -17,7 +17,7 @@ import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 
 import 'golden/fixtures.dart';
 
@@ -110,7 +110,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     store = await installFakes();
-    debugAgoClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
+    debugClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
     SeatAsks.reset();
     resetQuestionsScroll();
     resetRepliedNow();

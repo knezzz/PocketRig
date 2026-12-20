@@ -11,7 +11,7 @@ import '../data/core_ask.dart';
 import '../data/fleet.dart' show HostFeed, fleet;
 import '../main.dart';
 import '../models.dart';
-import 'common.dart' show ago, debugAgoClock;
+import 'common.dart' show ago, appNow;
 import 'agent_panels.dart' show hasQuestions;
 import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
@@ -62,7 +62,7 @@ String questionsSpoken(int asked, int open) => ['Questions', '${max(asked, open)
 
 /// "3 hours ago", for a screen reader ([ago] writes "3h").
 String agoSpoken(DateTime at, [DateTime? now]) {
-  final d = (now ?? debugAgoClock ?? DateTime.now()).difference(at);
+  final d = (now ?? appNow()).difference(at);
   String n(int v, String unit) => '$v $unit${v == 1 ? '' : 's'} ago';
   if (d.inMinutes < 1) return 'just now';
   if (d.inMinutes < 60) return n(d.inMinutes, 'minute');

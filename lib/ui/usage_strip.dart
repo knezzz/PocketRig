@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../data/usage_rings.dart';
 import '../models.dart' show Host;
+import 'common.dart' show appNow, debugClock;
 import 'progress_bar.dart' show ProgressBar;
 import 'theme.dart';
 
-/// A fixed clock for the strip (goldens): pace is drawn from the time.
-@visibleForTesting
-DateTime? debugUsageClock;
-
 /// True under a pinned test clock: times then print in UTC, so a golden reads the same in every time zone.
-bool get usageClockPinned => debugUsageClock != null;
+bool get usageClockPinned => debugClock != null;
 
 /// How much is used, in [percent], as one colour for every usage number and bar (account windows, context, seat and sidebar rows):
 /// neutral grey (`muted`) under 60, warning amber (`waitDot`) from 60, red (`removed`) from 80. The colour says only how much is used.
@@ -60,7 +57,7 @@ class HostUsageBar extends StatelessWidget {
   /// [host]'s [window] reading with its ring, or null with none: a fresh reading beats a stale one, then the
   /// highest wins (a stale 90% doesn't beat a fresh 40%).
   static (UsageRing, UsageReading)? _of(Host host, String window, [DateTime? now, String? provider]) {
-    final t = now ?? debugUsageClock ?? DateTime.now();
+    final t = now ?? appNow();
     final all = [
       for (final ring in UsageRing.from([
         for (final r in usageNow.value)
@@ -78,7 +75,7 @@ class HostUsageBar extends StatelessWidget {
   }
 
   /// The clock the bars read: fixed in tests and goldens.
-  static DateTime clock() => debugUsageClock ?? DateTime.now();
+  static DateTime clock() => appNow();
 
   /// "Claude 5-hour usage 31%" / "Claude 7-day usage 62%": what a bar says to a screen reader, for rows that read it themselves.
   static String? labelFor(Host host, String window, [DateTime? now]) {
@@ -101,7 +98,7 @@ class HostUsageBar extends StatelessWidget {
             return asRow ? SizedBox(height: topGap + rowHeight) : const SizedBox.shrink();
           }
           final w = found.$2;
-          final t = now ?? debugUsageClock ?? DateTime.now();
+          final t = now ?? appNow();
           final k = Tokens.of(context);
           final bar = ProgressBar(
             value: w.usedPercent / 100,

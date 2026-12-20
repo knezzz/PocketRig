@@ -31,7 +31,7 @@ import 'package:pocket_rig/terminal/transport.dart' show SeatTarget, debugOpenTe
 import 'package:pocket_rig/ui/desktop_shell.dart' show shownDetailPane;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, panelRouteName;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
-import 'package:pocket_rig/ui/usage_strip.dart' show debugUsageClock;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
@@ -264,7 +264,7 @@ Future<HostStore> demoSetup({String variant = ''}) async {
 /// refreshed every minute so it never goes stale while the demo runs. Demo only: no board and no shipped build sees it.
 void _demoUsage() {
   // The fixtures pin the usage clock to a day in the past (for the goldens): the demo's readings are relative to now, so read them at now.
-  debugUsageClock = null;
+  debugClock = null;
   HostUsage claude(String host, int five, int week) {
     final now = DateTime.now().toUtc();
     return HostUsage(host: host, provider: 'claude', windows: [

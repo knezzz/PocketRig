@@ -299,7 +299,7 @@ class _QueueBoardState extends State<QueueBoard> {
   void didUpdateWidget(QueueBoard old) {
     super.didUpdateWidget(old);
     if (identical(old.items, widget.items)) return;
-    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final now = widget.now ?? appNow();
     final moved = <String>{
       for (final q in widget.items)
         if (_was[q.id] case final was? when was != boardColumn(q, now, widget.yours)) q.id
@@ -314,7 +314,7 @@ class _QueueBoardState extends State<QueueBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final now = widget.now ?? appNow();
     final byId = {for (final q in widget.items) q.id: q};
     final cols = {for (final c in BoardColumn.values) c: <QueueItem>[]};
     _was.clear();
@@ -688,7 +688,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
     _read();
     final k = Tokens.of(context);
     final q = widget.q;
-    final now = widget.now ?? debugAgoClock ?? DateTime.now();
+    final now = widget.now ?? appNow();
     final column = boardColumn(q, now, widget.yours);
     final owner = seatName(q.destinationSession);
     final blocker = q.state == 'blocked' && q.blockedOn != null ? widget.byId[q.blockedOn] : null;

@@ -45,10 +45,6 @@ String tildePath(String path) => path.replaceFirst(RegExp(r'^/(Users|home)/[^/]+
     ? (title: 'No folder', sub: 'not a known project', unknown: true)
     : (title: p.name, sub: tildePath(p.path), unknown: false);
 
-/// The moment the home measures recency against (the idle window, the loose agents' recency): the wall clock, or the one a
-/// test pins for [ago], so a slow run cannot tip a fixture's 9-minute-old agent over the 10-minute line.
-DateTime homeNow() => debugAgoClock ?? DateTime.now();
-
 /// How urgent a seat is on the Rigs home: 0 needs you, 1 failed or working, 2 on a shell, 3 idle (or stopped).
 int seatTier(Seat s) => switch (s.state) {
       SeatState.needsYou => 0,

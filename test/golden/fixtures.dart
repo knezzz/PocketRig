@@ -23,9 +23,8 @@ import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat/mermaid_view.dart';
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock, toastProblems;
+import 'package:pocket_rig/ui/common.dart' show appNow, debugClock, toastProblems;
 import 'package:pocket_rig/ui/theme.dart';
-import 'package:pocket_rig/ui/usage_strip.dart';
 
 const app = '/Users/me/code/app';
 const site = '/Users/me/code/site';
@@ -534,7 +533,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
         body = attention;
       } else if (p == '/api/provider/status') {
         // Resets a little past the hour so "resets in" reads the same all test long.
-        final now = debugUsageClock ?? DateTime.now(); // the demo runs on the real clock
+        final now = appNow(); // the demo runs on the real clock
         String at(Duration d) => now.add(d).toIso8601String();
         body = {
           'usage': [
@@ -812,7 +811,7 @@ class FakeTerminal implements TerminalTransport {
 
 /// For boards: "ago" reads the moment the fixtures' times are offsets from, so a render can't flip from "just now"
 /// to "1m ago" with the wall clock. Tests that build times from DateTime.now() leave it alone.
-void pinAgoClock() => debugAgoClock = _now;
+void pinAgoClock() => debugClock = _now;
 
 /// Points every seam at the fake host. Call in setUp.
 Future<HostStore> installFakes() async {
@@ -835,8 +834,7 @@ Future<HostStore> installFakes() async {
   fleet.reset();
   usageNow.reset();
   accountsNow.reset();
-  debugUsageClock = DateTime.utc(2026, 11, 2, 12);
-  debugAgoClock = null;
+  debugClock = DateTime.utc(2026, 11, 2, 12); // boards pin the day they draw (pinAgoClock)
   AppScope.resetClients();
   FlutterSecureStorage.setMockInitialValues({});
   final store = HostStore();

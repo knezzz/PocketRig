@@ -34,7 +34,7 @@ import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
-import 'package:pocket_rig/ui/common.dart' show appNow, debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show appNow, debugClock;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
@@ -68,7 +68,6 @@ import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
-import 'package:pocket_rig/ui/usage_strip.dart' show debugUsageClock;
 import 'package:pocket_rig/data/usage_rings.dart' show UsageReading, usageWindowSeconds;
 import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
@@ -106,7 +105,7 @@ void _asDesktop() {
 /// builder (the screen reads the list as it is built), once per scenario: the second call adds nothing.
 void _withBoardTasks() {
   if (queueAdded.any((q) => q['qitemId'] == 'b1')) return;
-  final now = (debugAgoClock ?? DateTime.now()).toUtc(); // the boards' pinned clock, as the fixture's own rows use
+  final now = (debugClock ?? DateTime.now()).toUtc(); // the boards' pinned clock, as the fixture's own rows use
   String ago(Duration d) => now.subtract(d).toIso8601String();
   const m = Duration(minutes: 1), h = Duration(hours: 1);
   Map<String, Object?> t(String id, String summary, String state, String from, String to, Duration age, [Map<String, Object?> more = const {}]) =>
@@ -979,7 +978,7 @@ void main() {
     }, height: 1500);
     // Three accounts: red (88%), amber (71%) and grey (22%), so every level shows. Seeded after the first read, which would replace them.
     _board('12_usage_levels', '12 · Usage, three levels', () => const UsageScreen(), height: 1200, width: 1100, after: (t) async {
-      final now = debugUsageClock!;
+      final now = debugClock!;
       UsageReading w(String name, int pct, Duration left) =>
           UsageReading(window: name, windowSeconds: usageWindowSeconds[name]!, usedPercent: pct, resetsAt: now.add(left), asOf: now);
       AccountReading acct(String provider, String email, int five, int week) => AccountReading(
@@ -1435,4 +1434,4 @@ class _LaunchOpenerState extends State<_LaunchOpener> {
   Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
 }
 
-String _isoAgo(Duration d) => (debugAgoClock ?? DateTime.now()).toUtc().subtract(d).toIso8601String();
+String _isoAgo(Duration d) => (debugClock ?? DateTime.now()).toUtc().subtract(d).toIso8601String();

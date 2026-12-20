@@ -13,7 +13,6 @@ import '../kit.dart';
 import '../permission_card.dart';
 import '../status_shape.dart';
 import '../theme.dart';
-import '../rigs_home.dart' show homeNow;
 import '../subagent_open.dart' show canOpenSubagent, requestSubagent;
 import 'seat_graph.dart';
 
@@ -78,7 +77,7 @@ class SeatList extends StatelessWidget {
                 status: Status.shell,
                 kind: StatusKind.shell,
                 task: j.isMonitor ? 'monitor' : 'shell',
-                age: 'up ${ago(homeNow().subtract(j.elapsed))}',
+                age: 'up ${ago(appNow().subtract(j.elapsed))}',
                 indent: 28,
                 moreSlot: true,
                 onTap: () => open(j),

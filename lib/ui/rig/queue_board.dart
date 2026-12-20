@@ -504,7 +504,7 @@ class QueueCard extends StatelessWidget {
                       ),
                       if (urgent) ...[
                         const SizedBox(width: 8),
-                        BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : k.ink),
+                        BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: k.ink, solid: q.priority == 'critical'),
                       ],
                     ]),
                     const SizedBox(height: 2),
@@ -526,11 +526,13 @@ class QueueCard extends StatelessWidget {
   }
 }
 
-/// A small outlined chip: priority, mission, a column's name in the dialog.
+/// A small outlined chip: priority, mission, a column's name in the dialog. [solid] (Critical): filled with [color], its label in the
+/// ground, bold: the same shape as Urgent's outline, stronger, with no colour needed (red is for what failed).
 class BoardTag extends StatelessWidget {
-  const BoardTag(this.text, {super.key, this.color});
+  const BoardTag(this.text, {super.key, this.color, this.solid = false});
   final String text;
   final Color? color;
+  final bool solid;
 
   @override
   Widget build(BuildContext context) {
@@ -538,9 +540,9 @@ class BoardTag extends StatelessWidget {
     return Container(
       height: isDesktop ? 20 : 24,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(border: Border.all(color: color ?? k.border), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: solid ? color : null, border: Border.all(color: color ?? k.border), borderRadius: BorderRadius.circular(12)),
       // Hugs its text: centred up and down only, so a Wrap's width never stretches the chip.
-      child: Center(widthFactor: 1, child: Text(text, style: TextStyle(fontSize: kSmall, color: color ?? k.muted))),
+      child: Center(widthFactor: 1, child: Text(text, style: TextStyle(fontSize: kSmall, color: solid ? k.ground : color ?? k.muted, fontWeight: solid ? FontWeight.w700 : null))),
     );
   }
 }
@@ -753,7 +755,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           // The slice when there is one, else the mission.
           if (q.tag('slice') ?? q.tag('mission') case final m?) BoardTag(m),
           BoardTag(switch (q.priority) { 'urgent' => 'Urgent', 'critical' => 'Critical', _ => 'Routine' },
-              color: q.priority == 'critical' ? k.removed : null),
+              color: q.priority == 'urgent' || q.priority == 'critical' ? k.ink : null, solid: q.priority == 'critical'),
         ]),
         const SizedBox(height: 12),
         BorderedList(children: rows),

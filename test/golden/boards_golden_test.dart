@@ -1313,7 +1313,7 @@ void main() {
                         for (var i = 0; i < 10; i++)
                           WorkingRow(title: 'agent-$i', sub: 'conveyor · EDIT lib/ui/kit.dart', age: '${i + 1}m', onTap: () {})
                       ]))))));
-      _board('13_working_now_$name', '13 · Working now, collapsed, $name', card, width: w, height: w == 1280 ? 560 : 844, before: w == 1280 ? _asDesktop : null);
+      _board('13_working_now_$name', '13 · Working now, collapsed, $name', card, width: w, height: w == 1280 ? 700 : 844, before: w == 1280 ? _asDesktop : null);
       _board('13_working_now_open_$name', '13 · Working now, See all, $name', card, width: w, height: w == 1280 ? 760 : 844, before: w == 1280 ? _asDesktop : null,
           after: (t) async {
         for (var i = 0; i < find.text('See all').evaluate().length; i++) {

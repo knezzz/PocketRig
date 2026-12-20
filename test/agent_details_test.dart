@@ -55,7 +55,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Usage'), 100);
     await tester.scrollUntilVisible(find.textContaining('in 120k · out 8.4k · ~\$1.50'), 100);
     expect(find.textContaining('42% of the conversation'), findsOneWidget, reason: 'the Details card');
-    expect(find.textContaining('effort high'), findsOneWidget);
+    expect(find.textContaining('· high'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('#7 Fix CI'), 100);
     expect(find.text('Code'), findsOneWidget);
     expect(find.text('fix-ci'), findsOneWidget, reason: 'the worktree');

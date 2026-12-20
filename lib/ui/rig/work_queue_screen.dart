@@ -20,6 +20,7 @@ import '../chat_screen.dart' show ChatScreen;
 import '../desktop_shell.dart' show openSeatInShell;
 import '../terminal_screen.dart' show TerminalScreen;
 import 'add_to_queue_sheet.dart';
+import 'progress_tab.dart' show ProgressBody;
 import 'queue_actions.dart';
 import 'queue_board.dart';
 import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
@@ -302,8 +303,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final handoffs = _tab == 1;
     final shown = [...?_history?.where(_passes)]..sort((a, b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)));
     Widget switcher({required bool compact}) => Segmented<int>(
-      values: const [0, 1],
-      labels: const ['Board', 'Handoffs'],
+      values: const [0, 1, 2],
+      labels: const ['Board', 'Handoffs', 'Progress'],
       selected: _tab,
       onChanged: (t) {
         setState(() => _tab = t);
@@ -370,6 +371,16 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     }
 
     final body = LayoutBuilder(builder: (context, box) {
+      if (_tab == 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (box.maxWidth < boardColumnsFrom) switchRow(),
+          Expanded(
+            child: pageBody(ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                children: [ProgressBody(key: ValueKey('progress-${widget.rig.id}'), rig: widget.rig, mission: _mission)])),
+          ),
+        ]);
+      }
       if (!handoffs) return board(box.maxWidth >= boardColumnsFrom);
       if (box.maxWidth >= 1000) return _wide(context, box, shown);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switchRow(), const SizedBox(height: 12), Expanded(child: _narrowHandoffs(k, shown))]);

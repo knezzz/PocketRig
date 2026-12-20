@@ -4,8 +4,9 @@ import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../setting_row.dart';
 import '../theme.dart';
-import 'progress_tab.dart' show ProgressBody;
+import 'rig_messages_section.dart';
 import 'team_activity.dart';
+import 'work_queue_screen.dart' show WorkScreen;
 import 'rig_actions.dart' show deleteRig, restartRig, stopRig;
 
 /// A team's Details tab: where it runs (computer, project, folder, worktree, how long), what it holds, and Stop (Delete once it has
@@ -83,7 +84,13 @@ class _TeamDetailsState extends State<TeamDetails> {
                   sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
             ]),
             const SizedBox(height: 20),
-            ProgressBody(rig: rig, active: active, embedded: true),
+            RigMessagesSection(rig: rig, active: active),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkScreen(rig: rig, initialTab: 1))),
+              icon: const Icon(Icons.forum_outlined, size: 18),
+              label: const Text('Handoffs between agents'),
+              style: sheetAction,
+            ),
             const SizedBox(height: 20),
             TeamActivity(rig: rig, seats: seats),
             ]),

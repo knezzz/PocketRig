@@ -864,6 +864,13 @@ void main() {
         }
       });
     }
+    for (final (name, mac) in [('phone', false), ('mac', true)]) {
+      _board('2d_rig_work_progress_$name', '2d · Rig › Work › Progress ($name)', () {
+        isDesktop = mac;
+        addTearDown(() => isDesktop = false);
+        return WorkScreen(rig: rigFromFixture('r-conveyor'), initialTab: 2);
+      }, width: mac ? 1100 : 390, height: mac ? 1100 : 1500, before: mac ? _asDesktop : null);
+    }
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
     // An agent's Info: the current task and the queue (impl has one in progress and one waiting).
     for (final w in [390.0, 320.0]) {

@@ -44,7 +44,7 @@ import 'package:pocket_rig/ui/computers_screen.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel;
+import 'package:pocket_rig/ui/kit.dart' show BorderedList, FilterPill, KillBar, Panel, SectionLabel;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
@@ -820,10 +820,27 @@ void main() {
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
       await t.pumpAndSettle();
     });
+    // Work as a page of its own on the Mac (title with the team, the sentence, Add a task, the pills, the switch), and the phone's Handoffs
+    // view under the same chips row.
+    _board('2d_work_page_mac', '2d · Work page, Mac', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
+    _board('2d_work_handoffs', '2d · Work, Handoffs view', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'), initialTab: 1);
+    }, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
     _board('2d_rig_board_empty', '2d · Rig › Work, an empty column', () => WorkScreen(rig: rigFromFixture('r-conveyor')), after: (t) async {
       // Light and dark: each scenario's own tab.
-      for (var i = 0; i < find.text('Done 0').evaluate().length; i++) {
-        await t.tap(find.text('Done 0').at(i), warnIfMissed: false);
+      final done = find.widgetWithText(FilterPill, 'Done');
+      for (var i = 0; i < done.evaluate().length; i++) {
+        await t.tap(done.at(i), warnIfMissed: false);
       }
     });
     // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
@@ -1036,6 +1053,7 @@ void main() {
               ),
             ));
     _board('4_inbox', '4 · Inbox', () => const AppShell(), root: true, before: _withInboxLog);
+    _board('4_inbox_tall', '4 · Inbox, tall (the foot: offline note, Task changes)', () => const AppShell(), root: true, height: 1500, before: _withInboxLog);
     // The Dashboard: every active agent (needs you first), then each host's limits now. The phone's rows drop the rig.
     _board('9_dashboard', '9 · Dashboard', () => const DashboardScreen(), root: true);
     _board('9_dashboard_wide', '9 · Dashboard, 1280 wide', () => const DashboardScreen(), root: true, width: 1280, height: 720);

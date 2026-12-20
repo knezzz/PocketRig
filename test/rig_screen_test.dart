@@ -13,7 +13,7 @@ import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
 import 'package:pocket_rig/ui/rig/rig_graph_phone.dart' show RigGraphPhone;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/common.dart' show ErrorBanner;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, PageHeader;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, FilterPill, PageHeader;
 import 'package:pocket_rig/ui/permission_sheet.dart';
 import 'package:pocket_rig/ui/rig/rig_chat.dart';
 import 'package:pocket_rig/ui/rig/seat_graph.dart';
@@ -304,21 +304,19 @@ void main() {
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')))));
     await tester.pumpAndSettle();
-    for (final t in ['To do 2', 'In progress 1', 'Waiting 1', 'Done 0']) {
-      expect(find.text(t), findsOneWidget, reason: t);
+    for (final t in ['For you', 'In progress', 'Waiting', 'Done']) {
+      expect(find.widgetWithText(FilterPill, t), findsOneWidget, reason: t);
     }
     expect(find.text('Everyone'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
     await tester.tap(find.text('Handoffs'));
     await tester.pump();
     expect(find.byType(RigChatMessage), findsNWidgets(4));
-    expect(find.text('To do 2'), findsNothing, reason: 'Handoffs lists every item, no columns');
+    expect(find.widgetWithText(FilterPill, 'In progress'), findsNothing, reason: 'Handoffs lists every item, no columns');
     await tester.tap(find.text('Board'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<')), findsOneWidget, reason: 'one strip');
-    await tester.ensureVisible(find.text('Done 0'));
-    await tester.pumpAndSettle(); // the strip is at its end: the chevron over it is gone
-    await tester.tap(find.text('Done 0'));
+    await tester.tap(find.widgetWithText(FilterPill, 'Done'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing finished today'), findsOneWidget);
     expect(find.text('Tasks move here when they finish.'), findsOneWidget);

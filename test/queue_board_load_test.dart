@@ -64,9 +64,8 @@ void main() {
   void neutral() {
     expect(find.text('Couldn\'t check which questions are yours.'), findsOneWidget);
     expect(find.text('Waiting for an answer'), findsOneWidget, reason: 'a line that names no one');
-    expect(find.textContaining('Waiting for you'), findsNothing);
+    expect(find.descendant(of: find.byType(QueueCard), matching: find.textContaining('Waiting for you')), findsNothing);
     expect(find.textContaining('Waiting for human'), findsNothing);
-    expect(find.text('lead to a person'), findsOneWidget);
     expect(find.text('Answer'), findsNothing);
   }
 
@@ -85,7 +84,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Loading tasks…'), findsNothing);
-    expect(find.textContaining('Waiting for you'), findsOneWidget, reason: 'first shown already as yours');
+    expect(find.descendant(of: find.byType(QueueCard), matching: find.textContaining('Waiting for you')), findsOneWidget, reason: 'first shown already as yours');
     expect(find.text('Answer'), findsOneWidget);
     await close(tester);
   });
@@ -98,7 +97,7 @@ void main() {
       return null;
     });
     expect(reads, greaterThan(1), reason: 'the board asked the feed again for the ask it did not have');
-    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(find.descendant(of: find.byType(QueueCard), matching: find.textContaining('Waiting for you')), findsOneWidget);
     expect(find.textContaining('Waiting for human'), findsNothing);
     expect(find.text('Answer'), findsOneWidget);
     await close(tester);
@@ -118,7 +117,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
-    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(find.descendant(of: find.byType(QueueCard), matching: find.textContaining('Waiting for you')), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);
     await close(tester);
   });
@@ -135,7 +134,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Couldn\'t check which questions are yours.'), findsNothing);
-    expect(find.textContaining('Waiting for you'), findsOneWidget);
+    expect(find.descendant(of: find.byType(QueueCard), matching: find.textContaining('Waiting for you')), findsOneWidget);
     await close(tester);
   });
 
@@ -248,7 +247,7 @@ void main() {
     expect(reads, hasLength(2));
     expect(reads.every((q) => q['limit'] == '-1' && q['rig'] == 'conveyor'), isTrue, reason: 'no cap that can cut open rows');
     final old = items.singleWhere((q) => q.id == 'old');
-    expect(boardColumn(old, now), BoardColumn.todo);
+    expect(boardColumn(old, now), BoardColumn.inProgress);
     final today = items.where((q) => boardColumn(q, now) == BoardColumn.done).length;
     expect(today, 25, reason: 'the rows closed in the last 24 hours, not the 600');
     expect(items.length, 26, reason: 'each row once');

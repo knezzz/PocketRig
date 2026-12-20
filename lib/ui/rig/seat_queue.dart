@@ -127,7 +127,7 @@ class _SeatQueueState extends State<SeatQueue> with Polling {
         child: QueueCard(
           q: q,
           line: stateLine(q, byId, now, const {}),
-          column: boardColumn(q, now) ?? BoardColumn.todo,
+          column: boardColumn(q, now, const {}) ?? BoardColumn.inProgress,
           onTap: () => _open(q),
           onAnswer: () {},
         ),

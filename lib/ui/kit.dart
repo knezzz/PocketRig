@@ -1147,6 +1147,54 @@ class PillButton extends StatelessWidget {
   }
 }
 
+/// A round pill that filters or switches (Everyone ▾, All missions ▾, the Work board's count chips): 36 high with a 44 hit area,
+/// the chosen one has the accent border and the selected fill. [count] follows the label, in amber when [amber]; [chevron] marks a
+/// pill that opens a picker.
+class FilterPill extends StatelessWidget {
+  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.chevron = false});
+  final String label;
+  final VoidCallback onTap;
+  final bool selected, amber, chevron;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: count == null ? label : '$label, $count',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Material(
+          color: selected ? k.selected : Colors.transparent,
+          shape: StadiumBorder(side: BorderSide(color: selected ? k.accent : k.border)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: TextStyle(fontSize: kSmall, color: k.ink)),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text('$count', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: amber ? k.wait : k.ink)),
+                  ],
+                  if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more, size: 16, color: k.muted)],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A row of the boards' lists: min 60 px, leading, title + meta, trailing. It is also Home's row pattern:
 /// with [fold] a left chevron (folds and unfolds, nothing else) sits beside a body that opens the detail
 /// screen via [onTap] and ends in a › ([arrow]). The body's ripple fills the row up to the chevron; both are

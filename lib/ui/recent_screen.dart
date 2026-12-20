@@ -27,9 +27,8 @@ import 'kit.dart';
 import 'page_column.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
-import 'rig/queue_board.dart' show boardColors, boardMark, forYou, rowStatus;
+import 'rig/queue_board.dart' show TaskRow;
 import 'rig/rig_chat.dart';
-import 'rig/work_queue_screen.dart' show isOpenQueueState;
 import '../api/openrig_client.dart' show OpenRigClient;
 import 'status_shape.dart';
 import 'theme.dart';
@@ -388,9 +387,10 @@ class _RecentScreenState extends State<RecentScreen> {
                       _label(k, 'Task changes'),
                       BorderedList(children: [
                         for (final (i, f) in handoffs)
-                          _TaskChange(
+                          TaskRow(
                             i,
                             yours: {for (final id in _feedIds(f)) id},
+                            tail: _taskTail(i),
                             onTap: () {
                               useHost(context, f.host);
                               showHandoff(context, i);
@@ -500,53 +500,9 @@ class _RecentScreenState extends State<RecentScreen> {
 Future<String?> askReply(BuildContext context, String session) =>
     inputSheet(context, title: 'Reply to $session', action: 'Send', lines: 2);
 
-/// One task in "Task changes": the Work card's edge, shape and state word in its colour, then the age of its last change, the
-/// agent (whoever is not you) and the team. The age comes before agent and team so a narrow phone cuts only the team.
-class _TaskChange extends StatelessWidget {
-  const _TaskChange(this.q, {required this.yours, required this.onTap});
-  final QueueItem q;
-  final Set<String> yours;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final you = forYou(q, yours);
-    final tone = rowStatus(q, yours);
-    final colors = boardColors(k, q, tone);
-    final word = you ? 'for you' : q.state.replaceAll('-', ' ');
-    final person = OpenRigClient.isPerson(q.destinationSession);
-    final who = (person ? q.sourceSession : q.destinationSession)?.split('@');
-    final title = q.summary.isEmpty ? q.id : q.summary;
-    final row = RowTile(
-      minHeight: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      openLabel: '$title, $word',
-      onTap: onTap,
-      leading: SizedBox(width: 14, child: boardMark(context, q, tone)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3, color: isOpenQueueState(q.state) ? null : k.muted)),
-        Text.rich(
-          TextSpan(children: [
-            TextSpan(text: word, style: TextStyle(color: colors.word ?? k.muted, fontWeight: you ? FontWeight.w600 : null)),
-            TextSpan(text: [
-              '',
-              if (q.updated != null) ago(q.updated),
-              if (who != null) ...[who.first, if (who.length > 1) who.last],
-            ].join(' · ')),
-          ]),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: kSmall, color: k.muted),
-        ),
-      ]),
-    );
-    return Stack(children: [
-      Material(color: colors.fill ?? Colors.transparent, child: row),
-      if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
-    ]);
-  }
+/// A task change's quiet words: the age of its last change, the agent (whoever is not you) and the team. The age comes first so a
+/// narrow phone cuts only the team.
+List<String> _taskTail(QueueItem q) {
+  final who = (OpenRigClient.isPerson(q.destinationSession) ? q.sourceSession : q.destinationSession)?.split('@');
+  return [if (q.updated != null) ago(q.updated), if (who != null) ...[who.first, if (who.length > 1) who.last]];
 }

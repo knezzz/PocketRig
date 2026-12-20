@@ -137,7 +137,9 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('the Work page at 1280: a full-width header, a labelled + Add to queue, the board; a card\'s dialog reads its history', (tester) async {
+  testWidgets('the Work page at 1280: a full-width header, a labelled Add a task, the board; a card\'s dialog reads its history', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
     final store = await installFakes();
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -149,8 +151,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(tester.getSize(find.byType(PageHeader)).width, 1280);
-    expect(find.text('+ Add to queue'), findsOneWidget);
-    expect(find.byTooltip('Add to queue'), findsNothing, reason: 'a labelled button, not an icon');
+    expect(find.text('Add a task'), findsOneWidget);
+    expect(find.byTooltip('Add a task'), findsNothing, reason: 'a labelled button, not an icon');
+    expect(find.text('conveyor · Work'), findsOneWidget);
+    expect(find.text('Board'), findsOneWidget);
+    expect(find.text('Handoffs'), findsOneWidget);
     expect(find.text('Everyone'), findsOneWidget);
     expect(find.text('All missions'), findsOneWidget);
     expect(find.byType(QueueCard), findsNWidgets(4));
@@ -174,17 +179,17 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Work below 800 is one column at a time, the four as tabs; a tap opens the sheet', (tester) async {
+  testWidgets('Work below 800 is one column at a time, the four as count chips; a tap opens the sheet', (tester) async {
     await open(tester, const Size(760, 900));
     await tester.tap(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('Work')).first);
     await tester.pump(const Duration(milliseconds: 500));
     // Nothing waits for you: it opens on In progress.
-    expect(find.text('In progress 1'), findsOneWidget);
+    expect(find.text('In progress'), findsOneWidget, reason: 'the chip');
     expect(find.text('Slice 3 — retry 409s'), findsOneWidget);
-    expect(find.text('Router retry diff'), findsNothing, reason: 'To do is another tab');
-    await tester.tap(find.text('To do 2'));
+    expect(find.text('Integration suite on staging'), findsNothing, reason: 'Waiting on something else is another chip');
+    await tester.tap(find.text('Waiting'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Router retry diff'));
+    await tester.tap(find.text('Integration suite on staging'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

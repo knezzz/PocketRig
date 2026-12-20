@@ -8,19 +8,17 @@ import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart';
 import '../../models.dart';
-import '../action_rows.dart';
 import '../common.dart';
 import '../inbox/person_reply.dart' show PersonReplyBox, personReplyBoxFor;
 import '../kit.dart';
 import '../status_shape.dart';
-import '../tab_strip.dart';
 import '../theme.dart';
 
 /// The board's four columns (docs/queue-board-2026-12-13.md, decision 8).
 enum BoardColumn {
-  todo('To do', 'To do', 'Nothing waiting to start'),
+  forYou('Waiting for you', 'For you', 'Nothing waits for you'),
   inProgress('In progress', 'In progress', 'No one is working on a task'),
-  waiting('Waiting', 'Waiting', 'Nothing is blocked'),
+  waiting('Waiting on something else', 'Waiting', 'Nothing is blocked'),
   done('Done today', 'Done', 'Nothing finished today');
 
   const BoardColumn(this.label, this.short, this.empty);
@@ -57,11 +55,11 @@ String _to(QueueItem q, Set<String>? yours) => toYou(q, yours)
         : _who(q.destinationSession);
 
 /// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
-BoardColumn? boardColumn(QueueItem q, DateTime now) {
+BoardColumn? boardColumn(QueueItem q, DateTime now, [Set<String>? yours]) {
+  if (_open(q.state) && rowStatus(q, yours) == Status.needsYou) return BoardColumn.forYou;
   if (personAsk(q)) return BoardColumn.waiting;
   return switch (q.state) {
-    'pending' => BoardColumn.todo,
-    'in-progress' => BoardColumn.inProgress,
+    'pending' || 'in-progress' => BoardColumn.inProgress, // not picked up yet is still in progress, in grey
     'blocked' => BoardColumn.waiting,
     _ => q.updated != null && now.difference(q.updated!) <= const Duration(hours: 24) ? BoardColumn.done : null,
   };
@@ -180,42 +178,50 @@ Widget? boardMark(BuildContext context, QueueItem q, Status tone) {
   return null;
 }
 
-/// A status colour washed faintly over the surface: stronger on dark, where 14% of green reads as neutral. The work cards and the graph's
-/// seat boxes use it.
-Color boardTint(Tokens k, Color c, {Color? over}) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), over ?? k.surface);
+/// The colour a task's state words take: amber for you, green in progress, red for what went wrong, else quiet.
+Color taskWordColor(Tokens k, Status tone) => switch (tone) {
+      Status.needsYou => k.wait,
+      Status.working => k.added,
+      Status.failed => k.removed,
+      _ => k.muted,
+    };
 
-/// A card's 3 px left edge, the colour of its state words and its faded background: amber for you, green in progress, red (what went wrong); none (muted words, the plain surface) for waiting and closed. [tone] is [rowStatus].
-({Color? edge, Color? word, Color? fill}) boardColors(Tokens k, QueueItem q, Status tone) {
-  Color tint(Color c) => boardTint(k, c);
-  if (!_open(q.state) && q.state != 'failed') return (edge: null, word: null, fill: null);
-  return switch (tone) {
-    Status.needsYou => (edge: k.waitLine, word: k.wait, fill: k.waitFill),
-    Status.working => (edge: k.added, word: k.added, fill: tint(k.added)),
-    Status.failed => (edge: k.removed, word: k.removed, fill: tint(k.removed)),
-    _ => (edge: null, word: null, fill: null),
-  };
-}
-
-/// The line under a board: what each mark and edge colour means.
-class BoardLegend extends StatelessWidget {
-  const BoardLegend({super.key});
+/// One task as a row (Needs you's task changes, the Closed list): its status mark, the title, then the state words in their
+/// colour and the rest ([tail]: age, who, team) quiet. A tap opens the task.
+class TaskRow extends StatelessWidget {
+  const TaskRow(this.q, {super.key, required this.yours, required this.onTap, this.tail = const []});
+  final QueueItem q;
+  final Set<String>? yours;
+  final VoidCallback onTap;
+  final List<String> tail;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    Widget item(Widget mark, String word, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
-          mark,
-          const SizedBox(width: 5),
-          Text(word, style: TextStyle(fontSize: kSmall, color: color)),
-        ]);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: Wrap(spacing: 14, runSpacing: 4, children: [
-        item(const StatusShape(Status.needsYou, size: 12, semantics: false), 'for you', k.wait),
-        item(const StatusShape(Status.working, size: 12, semantics: false), 'in progress', k.added),
-        item(const StatusShape(Status.failed, size: 12, semantics: false), 'failed', k.removed),
-        item(const StatusShape(Status.idle, size: 12, semantics: false), 'waiting', k.muted),
-        item(Icon(Icons.check, size: 12, color: k.muted), 'done', k.muted),
+    final you = forYou(q, yours);
+    final tone = rowStatus(q, yours);
+    final word = you ? 'for you' : stateWord(q);
+    final title = q.summary.isEmpty ? q.id : q.summary;
+    return RowTile(
+      minHeight: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      openLabel: '$title, $word',
+      onTap: onTap,
+      leading: SizedBox(width: 14, child: boardMark(context, q, tone)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3, color: _open(q.state) ? null : k.muted)),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: word, style: TextStyle(color: taskWordColor(k, tone), fontWeight: you ? FontWeight.w600 : null)),
+            if (tail.isNotEmpty) TextSpan(text: ' · ${tail.join(' · ')}'),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: kSmall, color: k.muted),
+        ),
       ]),
     );
   }
@@ -250,7 +256,7 @@ class QueueBoard extends StatefulWidget {
     required this.onOpen,
     required this.onAnswer,
     required this.onOlder,
-    this.filters,
+    this.afterChips,
     this.now,
     this.yours = const {},
   });
@@ -262,8 +268,8 @@ class QueueBoard extends StatefulWidget {
   final void Function(QueueItem) onOpen, onAnswer;
   final VoidCallback onOlder;
 
-  /// The phone's row above the tabs (Everyone ▾, All missions ▾, Add); the Mac has it in the Work bar.
-  final Widget? filters;
+  /// The phone's own row under the count chips (the Board | Handoffs switch).
+  final Widget? afterChips;
 
   /// Pinned by tests.
   final DateTime? now;
@@ -279,13 +285,13 @@ class _QueueBoardState extends State<QueueBoard> {
   /// Cards that moved in the last refresh, lit on `selected` for a second.
   final _moved = <String>{};
   Timer? _unlight;
+
+  /// The phone's chosen column.
   BoardColumn? _tab;
-  PageController? _pages;
 
   @override
   void dispose() {
     _unlight?.cancel();
-    _pages?.dispose();
     super.dispose();
   }
 
@@ -296,7 +302,7 @@ class _QueueBoardState extends State<QueueBoard> {
     final now = widget.now ?? debugAgoClock ?? DateTime.now();
     final moved = <String>{
       for (final q in widget.items)
-        if (_was[q.id] case final was? when was != boardColumn(q, now)) q.id
+        if (_was[q.id] case final was? when was != boardColumn(q, now, widget.yours)) q.id
     };
     if (moved.isEmpty) return;
     _moved.addAll(moved);
@@ -313,7 +319,7 @@ class _QueueBoardState extends State<QueueBoard> {
     final cols = {for (final c in BoardColumn.values) c: <QueueItem>[]};
     _was.clear();
     for (final q in widget.items) {
-      final c = boardColumn(q, now);
+      final c = boardColumn(q, now, widget.yours);
       if (c == null) continue;
       _was[q.id] = c;
       cols[c]!.add(q);
@@ -326,7 +332,6 @@ class _QueueBoardState extends State<QueueBoard> {
     final closed = widget.items.where((q) => !_open(q.state)).length;
     final older = closed - (done.length > 20 ? 20 : done.length);
     if (done.length > 20) cols[BoardColumn.done] = done.sublist(0, 20);
-    bool you(QueueItem q) => forYou(q, widget.yours);
     final counts = {for (final c in BoardColumn.values) c: c == BoardColumn.done ? done.length : cols[c]!.length};
 
     Widget column(BoardColumn c, {required bool phone}) {
@@ -339,10 +344,10 @@ class _QueueBoardState extends State<QueueBoard> {
             )
           : null;
       final children = <Widget>[
-        if (cards.isEmpty) ..._emptyLines(context, c, counts, phone: phone),
+        if (cards.isEmpty) ..._emptyLines(context, c, phone: phone),
         for (final q in cards)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 10),
             child: _Moving(
               key: ValueKey(q.id),
               moved: _moved.contains(q.id),
@@ -358,85 +363,64 @@ class _QueueBoardState extends State<QueueBoard> {
             ),
           ),
         if (more != null) more,
-        // A swipe is a touch gesture: no such line on the Mac, whose narrow board still has the tabs.
-        if (phone && cards.isNotEmpty && !isDesktop) _swipeHint(context, c),
       ];
       if (phone) return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: children);
       return DecoratedBox(
-        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Semantics(
               header: true,
               child: Row(children: [
-                Expanded(child: Text(c.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                Expanded(
+                    child: Text(c.label,
+                        style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: c == BoardColumn.forYou ? k.wait : null))),
                 Text('${counts[c]}', style: TextStyle(fontSize: kText, color: k.muted)),
               ]),
             ),
           ),
-          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), children: children)),
+          Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), children: children)),
         ]),
       );
     }
 
-    final board = LayoutBuilder(builder: (context, box) {
+    return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= boardColumnsFrom) {
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final c in BoardColumn.values) ...[
-              if (c != BoardColumn.todo) const SizedBox(width: 12),
+              if (c != BoardColumn.values.first) const SizedBox(width: 14),
               Expanded(child: column(c, phone: false)),
             ],
           ]),
         );
       }
-      // The phone: one column, the four as tabs; it opens on Waiting when anything waits for you, else In progress.
-      final tab = _tab ??= cols[BoardColumn.waiting]!.any(you) ? BoardColumn.waiting : BoardColumn.inProgress;
-      final pages = _pages ??= PageController(initialPage: tab.index);
-      final k = Tokens.of(context);
+      // The phone: the four as count chips over one column; it opens on Waiting for you when anything waits, else In progress.
+      final tab = _tab ??= counts[BoardColumn.forYou]! > 0 ? BoardColumn.forYou : BoardColumn.inProgress;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (widget.filters != null) widget.filters!,
-        TabStrip<BoardColumn>(
-          flush: true,
-          inset: 20,
-          values: BoardColumn.values,
-          labels: [for (final c in BoardColumn.values) '${c.short} ${counts[c]}'],
-          leading: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Wrap(spacing: 6, runSpacing: 0, children: [
             for (final c in BoardColumn.values)
-              c == BoardColumn.waiting && cols[c]!.any(you) ? const StatusShape(Status.needsYou, size: 14, semantics: false) : null,
-          ],
-          selected: tab,
-          onChanged: (c) {
-            setState(() => _tab = c);
-            pages.animateToPage(c.index, duration: motionOf(context), curve: kEaseOut);
-          },
-          semanticLabel: 'Board columns',
+              FilterPill(c.short, count: counts[c], selected: c == tab, amber: c == BoardColumn.forYou && counts[c]! > 0, onTap: () => setState(() => _tab = c)),
+          ]),
         ),
-        Expanded(
-          child: ColoredBox(
-            color: k.ground,
-            child: PageView(
-              controller: pages,
-              onPageChanged: (i) => setState(() => _tab = BoardColumn.values[i]),
-              children: [for (final c in BoardColumn.values) column(c, phone: true)],
-            ),
-          ),
-        ),
+        if (widget.afterChips != null) Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 0), child: widget.afterChips),
+        Expanded(child: column(tab, phone: true)),
       ]);
     });
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: board), const BoardLegend()]);
   }
 
-  /// An empty column's line; on the phone a second line says where the work is.
-  List<Widget> _emptyLines(BuildContext context, BoardColumn c, Map<BoardColumn, int> counts, {required bool phone}) {
+  /// An empty column's line; on the phone a second line says where the work comes from.
+  List<Widget> _emptyLines(BuildContext context, BoardColumn c, {required bool phone}) {
     final k = Tokens.of(context);
     if (!phone) return [Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(c.empty, style: TextStyle(fontSize: kText, color: k.muted)))];
     final where = switch (c) {
-      BoardColumn.todo => 'Tasks show here when someone adds one.',
-      BoardColumn.inProgress => 'Tasks move here when an agent picks one up. ${counts[BoardColumn.todo]} ${_are(counts[BoardColumn.todo]!)} in To do.',
-      BoardColumn.waiting => 'Tasks move here when they wait on someone. ${counts[BoardColumn.inProgress]} ${_are(counts[BoardColumn.inProgress]!)} in progress.',
+      BoardColumn.forYou => 'Questions and approvals for you show here.',
+      BoardColumn.inProgress => 'Tasks move here when someone adds one or an agent picks one up.',
+      BoardColumn.waiting => 'Tasks move here when they wait on something else.',
       BoardColumn.done => 'Tasks move here when they finish.',
     };
     return [
@@ -444,23 +428,6 @@ class _QueueBoardState extends State<QueueBoard> {
       const SizedBox(height: 4),
       Text(where, style: TextStyle(fontSize: kText, color: k.muted)),
     ];
-  }
-
-  static String _are(int n) => n == 1 ? 'is' : 'are';
-
-  Widget _swipeHint(BuildContext context, BoardColumn c) {
-    const cs = BoardColumn.values;
-    final next = c.index + 1 < cs.length ? cs[c.index + 1].short : null;
-    final back = c.index > 0 ? cs[c.index - 1].short : null;
-    final text = next != null && back != null
-        ? 'Swipe for $next, or back for $back'
-        : next != null
-            ? 'Swipe for $next'
-            : 'Swipe back for $back';
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
-    );
   }
 }
 
@@ -483,7 +450,8 @@ class _Moving extends StatelessWidget {
   }
 }
 
-/// One card: the summary, who sent it to whom, its state line with the age (or Answer) at the right, and its chips.
+/// One card: its status mark, the title (with Urgent / Critical at the right), one line of state words and age, and Answer at the
+/// right when it waits for you. Only a card for you is tinted.
 class QueueCard extends StatelessWidget {
   const QueueCard(
       {super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false, this.yours = const {}});
@@ -498,12 +466,11 @@ class QueueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final you = forYou(q, yours); // 'On your answer' is amber too, but only an ask for you has Answer
+    final amber = line.tone == Status.needsYou;
     final mark = boardMark(context, q, line.tone);
-    final mission = missionChip(q);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
-    final colors = boardColors(k, q, line.tone);
-    final lineColor = colors.word ?? line.tone.color(k);
     final done = !_open(q.state);
+    final subStyle = TextStyle(fontSize: kSmall, color: amber ? k.wait : (line.tone == Status.failed ? k.removed : k.muted));
     return Semantics(
       button: true,
       label: [q.summary, column.label, line.text, if (line.age.isNotEmpty) line.age].join(', '),
@@ -511,57 +478,40 @@ class QueueCard extends StatelessWidget {
       onTap: onTap,
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
-        color: lit ? k.selected : (colors.fill ?? k.surface),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: line.tone == Status.needsYou ? k.waitLine : (colors.fill != null ? Color.alphaBlend(colors.edge!.withValues(alpha: 0.35), colors.fill!) : k.border))),
+        color: lit ? k.selected : (amber ? k.waitFill : k.surface),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: amber ? k.waitLine : k.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Stack(children: [
-           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Text(q.summary.isEmpty ? q.id : q.summary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.35, color: done ? k.muted : null)),
-                ),
-                if (mark != null) ...[const SizedBox(width: 8), Padding(padding: const EdgeInsets.only(top: 2), child: mark)],
-              ]),
-              const SizedBox(height: 4),
-              Text(fromTo(q, yours), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
-              const SizedBox(height: 4),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // One line of state: two at most on the Mac, one on the phone, cut with an ellipsis.
-                Expanded(
-                  child: Text(line.text,
-                      maxLines: isDesktop ? 2 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: kSmall, color: lineColor, fontWeight: you ? FontWeight.w500 : null)),
-                ),
-                if (you)
-                  InkWell(
-                    onTap: onAnswer,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Text('Answer', style: TextStyle(fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w500)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (mark != null) ...[Padding(padding: const EdgeInsets.only(top: 2), child: mark), const SizedBox(width: 10)],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Text(q.summary.isEmpty ? q.id : q.summary,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, height: 1.35, color: done ? k.muted : null)),
                     ),
-                  )
-                else if (line.age.isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(left: 12), child: Text(line.age, style: TextStyle(fontSize: kSmall, color: k.muted))),
-              ]),
-              if (urgent || mission != null) ...[
-                const SizedBox(height: 6),
-                Wrap(spacing: 4, runSpacing: 4, children: [
-                  if (urgent) BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : null),
-                  if (mission != null) Tooltip(message: mission.full, child: BoardTag(mission.short)),
+                    if (urgent) ...[
+                      const SizedBox(width: 8),
+                      BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : k.ink),
+                    ],
+                  ]),
+                  const SizedBox(height: 2),
+                  // One line of state words and age: two at most on the Mac, one on the phone, cut with an ellipsis.
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Flexible(child: Text(line.text, maxLines: isDesktop ? 2 : 1, overflow: TextOverflow.ellipsis, style: subStyle)),
+                    if (line.age.isNotEmpty) Text(' · ${line.age}', style: subStyle),
+                  ]),
                 ]),
-              ],
+              ),
+              if (you) TextButton(onPressed: onAnswer, style: compactAction, child: const Text('Answer', style: TextStyle(fontWeight: FontWeight.w500))),
             ]),
-           ),
-           if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
-          ]),
+          ),
         ),
       ),
     );
@@ -583,38 +533,6 @@ class BoardTag extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: color ?? k.border), borderRadius: BorderRadius.circular(12)),
       // Hugs its text: centred up and down only, so a Wrap's width never stretches the chip.
       child: Center(widthFactor: 1, child: Text(text, style: TextStyle(fontSize: kSmall, color: color ?? k.muted))),
-    );
-  }
-}
-
-/// The filter buttons: "Everyone ▾" / an agent, and "All missions ▾" / a mission or slice.
-class BoardFilter extends StatelessWidget {
-  const BoardFilter({super.key, required this.label, required this.title, required this.choices, required this.onPick});
-  final String label, title;
-
-  /// (shown, value); a null value is "everyone" or "all".
-  final List<(String, String?)> choices;
-  final ValueChanged<String?> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: OutlinedButton(
-        onPressed: () => showActionRows(context, title, (
-          items: [for (final (shown, value) in choices) (Icons.filter_list, shown, null, () => onPick(value))],
-          danger: const [],
-        )),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          backgroundColor: k.control,
-          foregroundColor: k.ink,
-          side: BorderSide(color: k.border),
-          textStyle: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w400),
-        ).merge(compactAction),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [Text(label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 16)]),
-      ),
     );
   }
 }
@@ -760,7 +678,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
     final k = Tokens.of(context);
     final q = widget.q;
     final now = widget.now ?? debugAgoClock ?? DateTime.now();
-    final column = boardColumn(q, now);
+    final column = boardColumn(q, now, widget.yours);
     final owner = _who(q.destinationSession);
     final blocker = q.state == 'blocked' && q.blockedOn != null ? widget.byId[q.blockedOn] : null;
     String hm(DateTime t) => '${t.toLocal().hour.toString().padLeft(2, '0')}:${t.toLocal().minute.toString().padLeft(2, '0')}';

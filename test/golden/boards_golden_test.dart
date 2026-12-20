@@ -1092,6 +1092,7 @@ void main() {
     Seat withData() => Seat.fromJson({
           ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),
           'model': 'claude-opus-5-5',
+          'effort': 'high',
           'permissionMode': 'acceptEdits',
         });
     Future<void> answered(WidgetTester tester) async {

@@ -177,7 +177,10 @@ class _JobsListState extends State<JobsList> {
         const SizedBox(height: 8),
       ],
       if (shells.isEmpty)
-        Text('No shells running. Everything it started has finished.', style: TextStyle(color: k.muted))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 12, 12), // the list's own 8 + 4 = the 12 of 'No subagents running'
+          child: Text('No shells running. Everything it started has finished.', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        )
       else
         BorderedList(header: const Text('Shells'), children: [
           for (final j in shells) _JobRow(j, stopping: _stopping.contains(j.pid), onStop: () => _stop(j)),

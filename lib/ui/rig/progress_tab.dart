@@ -274,10 +274,10 @@ String? _blockedBelow(List<(String, String, int)> rows, int i) {
   return n == 0 ? null : '$n blocked';
 }
 
-/// A checklist line's state: done is passed, blocked a problem, the rest still to do.
+/// A checklist line's state: done is passed, blocked waiting (grey), the rest still to do.
 CheckState _checkState(String status) => switch (status) {
       'done' => CheckState.ok,
-      'blocked' => CheckState.bad,
+      'blocked' => CheckState.off, // waiting, not failed: red is for failed
       _ => CheckState.todo,
     };
 

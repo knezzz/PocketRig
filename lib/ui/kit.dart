@@ -1072,10 +1072,10 @@ Tone toneOfStatus(Status s) => switch (s) {
 Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
       'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Status.working,
       'passing' || 'approved' || 'ready' => Status.ok,
-      'blocked' || 'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
+      'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
       'degraded' => Status.degraded,
       'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Status.needsYou,
-      'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
+      'blocked' || 'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
       // Done is over, not running: grey like its mark (green means working).
       _ => Status.stopped,
     };

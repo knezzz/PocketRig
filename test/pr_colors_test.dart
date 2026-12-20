@@ -95,7 +95,7 @@ void statusTests() {
     for (final w in ['passing', 'approved']) {
       expect(statusColorOf(k, w), Status.ok.color(k), reason: w);
     }
-    for (final w in ['blocked', 'failed', 'denied']) {
+    for (final w in ['failed', 'denied']) {
       expect(statusColorOf(k, w), Status.failed.color(k), reason: w);
     }
     expect(statusColorOf(k, 'needs you'), k.wait);
@@ -105,7 +105,7 @@ void statusTests() {
     expect(toneOfStatus(statusOfWord('degraded')), Tone.hot, reason: 'a warning: amber, like needs you');
     expect(Status.degraded.color(k), Status.needsYou.color(k));
     expect(statusColorOf(k, 'degraded'), k.wait);
-    expect(toneOfStatus(statusOfWord('blocked')), Tone.bad);
+    expect(toneOfStatus(statusOfWord('blocked')), Tone.outline, reason: 'blocked is waiting, not failed: red is for failed');
     expect(toneOfStatus(statusOfWord('pending')), Tone.outline);
   });
 

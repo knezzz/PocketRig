@@ -71,7 +71,7 @@ class _TeamActivityState extends State<TeamActivity> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 36, child: Text(ago(e.at), style: mono(context, size: 11))),
+                SizedBox(width: 36, child: Text(ago(e.at), style: metaText(context, size: 11).copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, right: 8),
                   child: StatusShape(eventStatus(e), size: 8, semantics: false),

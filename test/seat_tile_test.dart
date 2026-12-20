@@ -151,7 +151,7 @@ void main() {
         everyElement(Tone.good));
     expect([toneOfStatus(statusOfWord('passing')), toneOfStatus(statusOfWord('approved'))], everyElement(Tone.done));
     expect([toneOfStatus(statusOfWord('done')), toneOfStatus(statusOfWord('completed'))], everyElement(Tone.light), reason: 'done is over: grey like its mark');
-    expect([toneOfStatus(statusOfWord('blocked')), toneOfStatus(statusOfWord('failed')), toneOfStatus(statusOfWord('denied'))], everyElement(Tone.bad));
+    expect([toneOfStatus(statusOfWord('failed')), toneOfStatus(statusOfWord('denied'))], everyElement(Tone.bad));
     expect([toneOfStatus(statusOfWord('permission')), toneOfStatus(statusOfWord('question')), toneOfStatus(statusOfWord('needs you'))], everyElement(Tone.hot));
     expect([toneOfStatus(statusOfWord('pending')), toneOfStatus(statusOfWord('handed-off'))], everyElement(Tone.outline));
     expect(toneOfStatus(statusOfWord('canceled')), Tone.light);

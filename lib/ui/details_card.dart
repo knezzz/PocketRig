@@ -33,6 +33,7 @@ class DetailsCard extends StatelessWidget {
     final pct = s.contextUsedPercent;
     final host = AppScope.read(context).active;
     final pm = PermissionMode.fromWire(mode ?? s.permissionMode);
+    final model = s.observedModel ?? s.model; // what it last answered with is what runs, whatever is configured
     DetailRow fact(String label, Widget v, {bool last = false, VoidCallback? onTap}) =>
         DetailRow(label, v, onTap: onTap, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), stacked: true, divider: !last);
     return Container(
@@ -40,11 +41,14 @@ class DetailsCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (host != null) fact('Computer', Text(host.name, style: TextStyle(fontSize: kText))),
         if (s.cwd != null) fact('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.ink))),
-        if (s.model != null || pm != null)
+        if (model != null || pm != null)
           fact(
               'Model',
-              Text([if (s.model != null) modelLabel(s.model!), if (s.effort != null) 'effort ${s.effort}', if (pm != null) pm.hint.toLowerCase()].join(' · '),
-                  style: TextStyle(fontSize: kText)),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text([model == null ? 'default' : (s.isClaude ? modelLabel(model) : model), if (s.effort != null) 'effort ${s.effort}'].join(' · '),
+                    style: TextStyle(fontSize: kText)),
+                if (pm != null) Text(pm.hint, style: TextStyle(fontSize: kSmall, color: k.muted)),
+              ]),
               onTap: onMode),
         if (s.isAgent) AccountRow(s.runtime, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), stacked: true),
         if (pct != null)

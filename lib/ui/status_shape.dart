@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
 import 'app_icon.dart';
 
@@ -111,8 +113,28 @@ class StatusShape extends StatelessWidget {
   }
 }
 
-/// Three quarters of a ring, turning in 12 steps a second, 15 degrees each (one turn in 2 s; a 60 fps ticker kept the whole window drawing at every vsync, tens of
-/// percent of a core, for one small icon); still with reduce motion or in the background.
+/// The one clock every spinner turns by: a step every 1/12 s, so all the spinners on screen change in the same frame (N spinners
+/// are one frame 12 times a second, not N timers each asking for their own). It runs only while a spinner is turning.
+class _SpinClock {
+  static const steps = 24; // one turn; 12 of them a second
+  static final step = ValueNotifier<int>(0);
+  static Timer? _timer;
+  static int _users = 0;
+
+  static void join() {
+    if (_users++ == 0) _timer = Timer.periodic(const Duration(milliseconds: 1000 ~/ 12), (_) => step.value = (step.value + 1) % steps);
+  }
+
+  static void leave() {
+    if (--_users == 0) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+}
+
+/// Three quarters of a ring, turning in 12 steps a second, 15 degrees each (one turn in 2 s; a 60 fps ticker kept the whole window
+/// drawing at every vsync for one small icon); still with reduce motion, in the background, or where tickers are off (a hidden tab).
 class _Spinner extends StatefulWidget {
   const _Spinner(this.color);
   final Color color;
@@ -122,17 +144,19 @@ class _Spinner extends StatefulWidget {
 }
 
 class _SpinnerState extends State<_Spinner> {
-  static const steps = 24; // one turn; 12 of them a second
-  Timer? _timer;
-  int _step = 0;
+  bool _on = false;
+  ValueListenable<TickerModeData>? _tickers;
 
   void _sync() {
-    if (animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context)) {
-      _timer ??= Timer.periodic(const Duration(milliseconds: 1000 ~/ 12), (_) => setState(() => _step = (_step + 1) % steps));
+    final on = animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context) && (_tickers?.value.enabled ?? true);
+    if (on == _on) return;
+    _on = on;
+    on ? _SpinClock.join() : _SpinClock.leave();
+    // A tab turning its tickers off does it while the tree builds: the rebuild waits for the frame's end.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
     } else {
-      _timer?.cancel();
-      _timer = null;
-      if (_step != 0) setState(() => _step = 0);
+      setState(() {});
     }
   }
 
@@ -145,19 +169,27 @@ class _SpinnerState extends State<_Spinner> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final t = TickerMode.getValuesNotifier(context);
+    if (!identical(t, _tickers)) {
+      _tickers?.removeListener(_sync);
+      _tickers = t..addListener(_sync);
+    }
     _sync();
   }
 
   @override
   void dispose() {
     windowActive.removeListener(_sync);
-    _timer?.cancel();
+    _tickers?.removeListener(_sync);
+    if (_on) _SpinClock.leave();
     super.dispose();
   }
 
+  Widget _ring(int step) => Transform.rotate(angle: step * 2 * pi / _SpinClock.steps, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color)));
+
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-      child: Transform.rotate(angle: _step * 2 * pi / steps, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color))));
+      child: _on ? ValueListenableBuilder<int>(valueListenable: _SpinClock.step, builder: (c, step, w) => _ring(step)) : _ring(0));
 }
 
 class _ArcPainter extends CustomPainter {

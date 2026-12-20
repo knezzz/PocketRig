@@ -13,8 +13,10 @@ void main() {
     ];
     final t = ChatTranscript()..addAll(lines);
     final indexed = {for (final h in indexLogLines(lines).hits) if (h.kind == 'file') h.ref};
-    final chip = [for (final p in t.changedFiles.keys) if (!isImagePath(p) && !isVideoPath(p)) p];
+    final chip = [for (final e in chipFiles(t)) e.key];
     expect(chip, isNotEmpty);
+    expect(t.changedFiles.keys, contains('$app/docs/flow.png'), reason: 'the png was written');
+    expect(chip, isNot(contains('$app/docs/flow.png')), reason: 'and is not a changed file');
     expect(chip.toSet().difference(indexed), isEmpty);
     expect(indexed, isNot(contains('$app/docs/flow.png')));
   });

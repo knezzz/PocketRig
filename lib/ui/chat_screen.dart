@@ -485,10 +485,8 @@ class _ChatPageState extends State<ChatPage> {
             : ArtifactViewer(path: path)));
   }
 
-  /// Files this session changed, newest first, with their line counts. An image or video it wrote is in Output's Images, not
-  /// its Files changed, so it is not counted here: every file the chip names is in the Output it opens.
-  List<MapEntry<String, (int, int)?>> get _files =>
-      _transcript.changedFiles.entries.where((e) => !isImagePath(e.key) && !isVideoPath(e.key)).toList().reversed.toList();
+  /// Files this session changed, newest first, with their line counts (see [chipFiles]).
+  List<MapEntry<String, (int, int)?>> get _files => chipFiles(_transcript);
 
   /// Pull requests this session opened, plus the branch's own PR.
   /// PRs this session opened, looked up once each by URL: name, state and size.

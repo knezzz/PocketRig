@@ -80,6 +80,7 @@ import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, rese
 import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail, stateLine;
 import 'package:pocket_rig/ui/project_tile.dart' show ProjectTile;
 import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
+import 'package:pocket_rig/ui/home_body.dart' show WorkingNowCard, WorkingRow;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
 import 'package:pocket_rig/ui/theme.dart' show compactAction;
@@ -1298,6 +1299,29 @@ void main() {
         ),
       );
     }, width: 640, height: 220, before: _asDesktop);
+    // Working now with more than 8 agents: collapsed ('See all', '+ 2 more working'), then opened in place ('Show less').
+    for (final (name, w) in [('1280', 1280.0), ('390', 390.0)]) {
+      Widget card() => Scaffold(
+          body: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                      width: w == 1280 ? 720 : double.infinity,
+                      child: SingleChildScrollView(
+                          child: WorkingNowCard(rows: [
+                        for (var i = 0; i < 10; i++)
+                          WorkingRow(title: 'agent-$i', sub: 'conveyor · EDIT lib/ui/kit.dart', age: '${i + 1}m', onTap: () {})
+                      ]))))));
+      _board('13_working_now_$name', '13 · Working now, collapsed, $name', card, width: w, height: w == 1280 ? 560 : 844, before: w == 1280 ? _asDesktop : null);
+      _board('13_working_now_open_$name', '13 · Working now, See all, $name', card, width: w, height: w == 1280 ? 760 : 844, before: w == 1280 ? _asDesktop : null,
+          after: (t) async {
+        for (var i = 0; i < find.text('See all').evaluate().length; i++) {
+          await t.tap(find.text('See all').at(i));
+        }
+        await t.pump();
+      });
+    }
     _board('5_host_editor', '5 · Host editor', () => HostEditor(host: homelab));
     // A host with its own colour: the last swatch holds it, selected.
     _board('5_host_editor_custom', '5 · Host editor · custom colour', () => HostEditor(host: Host.fromJson({...homelab.toJson(), 'color': 0xFF1E88E5})));

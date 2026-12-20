@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../api/openrig_client.dart' show OpenRigClient;
 import '../../data/fleet.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart';
@@ -75,7 +76,7 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
   void _onFeed() {
     if (!mounted) return;
     setState(() => _yours = _yoursOf());
-    if (!_loaded) load(); // the project's teams were not known when the page opened
+    if (!_loaded && _project != null) load(); // the project's teams were not known when the page opened
     // Removed from the list (from its Teams and worktrees page): this page goes too, back one screen or, as the panel's root, home.
     if (_loaded && _project == null && _feed?.loaded == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -88,11 +89,26 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
     }
   }
 
+  /// Only the queue events of this project's teams: a team's list is two reads, and every event of every agent would reload them all.
+  @override
+  bool wants(RigEvent e) => e.type.startsWith('queue.') && (_project?.rigs.any((r) => r.rig.id == e.rigId) ?? false);
+
+  bool _loading = false;
+
   @override
   Future<void> load() async {
     final api = AppScope.clientOf(context);
     final project = _project;
-    if (api == null || project == null) return;
+    if (api == null || project == null || _loading) return;
+    _loading = true;
+    try {
+      await _read(api, project);
+    } finally {
+      _loading = false;
+    }
+  }
+
+  Future<void> _read(OpenRigClient api, Project project) async {
     final rigs = [for (final r in project.rigs) r.rig];
     final read = <String, List<QueueItem>>{};
     final failed = <String>{};

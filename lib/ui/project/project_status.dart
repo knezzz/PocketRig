@@ -1,6 +1,6 @@
 import '../../api/openrig_client.dart';
 import '../../models.dart';
-import '../rig/queue_board.dart' show chosenLabel, forYou, personAsk, seatName, span, stateLine;
+import '../rig/queue_board.dart' show BoardColumn, boardColumn, chosenLabel, personAsk, seatName, span, stateLine;
 
 /// The four groups of a project's status page, in the order they are drawn.
 enum StatusGroup {
@@ -22,25 +22,16 @@ class StatusRow {
 }
 
 
-/// Which group [q] is in at [now], or null when it is in none (an FYI to the person, a handed-off or canceled row, a row closed before
-/// today). [yours]: the asks in the person's Needs you feed; null while not known, so no ask is drawn as the person's.
-StatusGroup? groupOf(QueueItem q, DateTime now, Set<String>? yours) {
-  if (forYou(q, yours)) return StatusGroup.waiting;
-  if (personAsk(q) || OpenRigClient.isPerson(q.destinationSession)) return null;
-  switch (q.state) {
-    case 'pending':
-    case 'in-progress':
-      return StatusGroup.progress;
-    case 'blocked':
-      return StatusGroup.blocked;
-    case 'done':
-    case 'failed':
-      final at = q.updated?.toLocal();
-      final today = DateTime(now.year, now.month, now.day);
-      return at != null && !at.isBefore(today) ? StatusGroup.done : null;
-  }
-  return null;
-}
+/// Which group [q] is in at [now], or null when it is in none: the Work board's column ([boardColumn], one table) as the page's group
+/// (its Waiting column is Blocked here, a person's ask to someone else included). [yours]: the asks in the person's Needs you feed;
+/// null while not known, so no ask is drawn as the person's.
+StatusGroup? groupOf(QueueItem q, DateTime now, Set<String>? yours) => switch (boardColumn(q, now, yours)) {
+      BoardColumn.forYou => StatusGroup.waiting,
+      BoardColumn.inProgress => StatusGroup.progress,
+      BoardColumn.waiting => StatusGroup.blocked,
+      BoardColumn.done => StatusGroup.done,
+      null => null,
+    };
 
 /// What a blocked row waits on, in words (no reason is invented: the daemon has the gate or the row it waits on), then the row's own
 /// body line when it adds something.
@@ -74,7 +65,7 @@ String rowWords(StatusRow r, Map<String, QueueItem> byId, DateTime now, Set<Stri
     case StatusGroup.progress:
       return q.state == 'pending' ? stateLine(q, byId, now, yours).text : seatName(q.destinationSession);
     case StatusGroup.blocked:
-      return blockedWords(q, byId);
+      return personAsk(q) ? 'Waiting on ${seatName(q.destinationSession)}' : blockedWords(q, byId);
     case StatusGroup.done:
       if (q.state == 'failed') {
         final why = q.resolution?.split('\n').first.trim();

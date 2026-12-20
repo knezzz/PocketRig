@@ -345,7 +345,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final body = LayoutBuilder(builder: (context, box) {
       if (!handoffs) return board(box.maxWidth >= boardColumnsFrom);
       if (box.maxWidth >= 1000) return _wide(context, box, shown);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switchRow(), Expanded(child: _narrowHandoffs(k, shown))]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switchRow(), const SizedBox(height: 12), Expanded(child: _narrowHandoffs(k, shown))]);
     });
     return _bar(context, k, all, handoffs, switcher, addButton, body, name);
   }
@@ -393,7 +393,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         if (widget.embedded) ...[const SizedBox(width: 12), addButton()],
       ]);
       final line = Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: EdgeInsets.fromLTRB(20, widget.embedded ? 14 : 0, 20, 8),
         child: Text('One card per task. A card moves only when its status changes.', style: TextStyle(fontSize: kText, color: k.muted)),
       );
       if (widget.embedded) {

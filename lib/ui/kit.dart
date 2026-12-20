@@ -446,7 +446,10 @@ class Segmented<T> extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: on ? (form ? k.accent : k.control) : Colors.transparent,
+                  // The chosen one of a view switch is lifted: on light, a card-white segment with a hairline (the grey control fill barely
+                  // shows on the grey track).
+                  color: on ? (form ? k.accent : (k.isDark ? k.control : k.surface)) : Colors.transparent,
+                  border: on && !form ? Border.all(color: k.border) : null,
                   borderRadius: BorderRadius.circular(kRadius),
                 ),
                 // Shrinks rather than wraps when a narrow phone has many segments.
@@ -473,38 +476,12 @@ class FilterPills<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     return Semantics(
       label: semanticLabel,
       container: true,
       child: Wrap(spacing: 8, children: [
         for (var i = 0; i < values.length; i++)
-          Semantics(
-            button: true,
-            selected: values[i] == selected,
-            inMutuallyExclusiveGroup: true,
-            onTap: () => onChanged(values[i]),
-            excludeSemantics: true,
-            label: labels[i],
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(values[i]),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: values[i] == selected ? k.selected : Colors.transparent,
-                    border: Border.all(color: values[i] == selected ? k.accent : k.border),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(labels[i], maxLines: 1, style: TextStyle(fontSize: kSmall, color: k.ink)),
-                ),
-              ),
-            ),
-          ),
+          FilterPill(labels[i], selected: values[i] == selected, exclusive: true, onTap: () => onChanged(values[i])),
       ]),
     );
   }
@@ -1151,10 +1128,12 @@ class PillButton extends StatelessWidget {
 /// the chosen one has the accent border and the selected fill. [count] follows the label, in amber when [amber]; [chevron] marks a
 /// pill that opens a picker.
 class FilterPill extends StatelessWidget {
-  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.chevron = false});
+  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.chevron = false, this.exclusive = false});
   final String label;
   final VoidCallback onTap;
-  final bool selected, amber, chevron;
+
+  /// [exclusive]: one of a group where exactly one is chosen (the screen reader says so).
+  final bool selected, amber, chevron, exclusive;
   final int? count;
 
   @override
@@ -1163,6 +1142,7 @@ class FilterPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      inMutuallyExclusiveGroup: exclusive,
       label: count == null ? label : '$label, $count',
       excludeSemantics: true,
       onTap: onTap,

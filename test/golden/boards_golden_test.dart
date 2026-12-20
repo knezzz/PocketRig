@@ -829,6 +829,29 @@ void main() {
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
       await t.pumpAndSettle();
     });
+    // The same Work tab beside the sidebar: at 1280 the four columns share the width; at 1100 each would be under 240, so the board
+    // keeps 240 a column and scrolls sideways.
+    for (final w in [1280, 1100]) {
+      _board('2d_work_mac_$w', '2d · Work in the team page, Mac $w', () {
+        _withBoardTasks();
+        AppShell.debugStartOnTeams = true;
+        addTearDown(() => AppShell.debugStartOnTeams = false);
+        return const AppShell();
+      }, root: true, width: w.toDouble(), height: 800, before: _asDesktop, after: (t) async {
+        await t.runAsync(() => fleet.feedFor(homelab).refresh());
+        await t.pumpAndSettle();
+        final team = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('conveyor'));
+        for (var i = 0; i < team.evaluate().length; i++) {
+          await t.tap(team.at(i));
+        }
+        await t.pumpAndSettle();
+        final work = find.textContaining('Work ');
+        for (var i = 0; i < work.evaluate().length; i++) {
+          await t.tap(work.at(i), warnIfMissed: false);
+        }
+        await t.pumpAndSettle();
+      });
+    }
     _board('2d_work_handoffs', '2d · Work, Handoffs view', () {
       _withBoardTasks();
       return WorkScreen(rig: rigFromFixture('r-conveyor'), initialTab: 1);

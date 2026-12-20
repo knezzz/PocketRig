@@ -247,6 +247,9 @@ String fromTo(QueueItem q, [Set<String>? yours = const {}]) {
 /// window is about 970. Narrower, one column at a time, as tabs.
 const boardColumnsFrom = 800.0;
 
+/// The narrowest a board column is drawn; under it the four scroll sideways.
+const boardColumnMin = 240.0;
+
 /// The board: [items] in four columns (one at a time, as tabs, below [boardColumnsFrom]). [onOpen] opens a card; [onAnswer] a card's
 /// Answer; [onOlder] the closed rows past Done today's 20.
 class QueueBoard extends StatefulWidget {
@@ -387,14 +390,18 @@ class _QueueBoardState extends State<QueueBoard> {
 
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= boardColumnsFrom) {
+        // Four columns share the width; when each would be under [boardColumnMin] they keep that width and the board scrolls sideways.
+        final fits = (box.maxWidth - 40 - 3 * 14) / 4 >= boardColumnMin;
+        final cols = [
+          for (final c in BoardColumn.values) ...[
+            if (c != BoardColumn.values.first) const SizedBox(width: 14),
+            fits ? Expanded(child: column(c, phone: false)) : SizedBox(width: boardColumnMin, child: column(c, phone: false)),
+          ],
+        ];
+        final row = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final c in BoardColumn.values) ...[
-              if (c != BoardColumn.values.first) const SizedBox(width: 14),
-              Expanded(child: column(c, phone: false)),
-            ],
-          ]),
+          padding: EdgeInsets.fromLTRB(fits ? 20 : 0, 4, fits ? 20 : 0, 16),
+          child: fits ? row : SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 20), child: row),
         );
       }
       // The phone: the four as count chips over one column; it opens on Waiting for you when anything waits, else In progress.
@@ -733,8 +740,15 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
             IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 16), onPressed: () => Navigator.of(context).maybePop()),
         ]),
         const SizedBox(height: 12),
+        if (column != null) ...[
+          // The card's own mark and words: where the task is, in its status colour.
+          Row(children: [
+            if (boardMark(context, q, rowStatus(q, widget.yours)) case final mark?) ...[mark, const SizedBox(width: 8)],
+            Text(column.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: taskWordColor(k, rowStatus(q, widget.yours)))),
+          ]),
+          const SizedBox(height: 8),
+        ],
         Wrap(spacing: 6, runSpacing: 6, children: [
-          if (column != null) BoardTag(forYou(q, widget.yours) ? 'Waiting for you' : column.label),
           // The slice when there is one, else the mission.
           if (q.tag('slice') ?? q.tag('mission') case final m?) BoardTag(m),
           BoardTag(switch (q.priority) { 'urgent' => 'Urgent', 'critical' => 'Critical', _ => 'Routine' },
@@ -784,7 +798,7 @@ String historyWhat(QueueTransition t, QueueItem q, [Set<String>? yours = const {
   final note = t.note;
   final base = switch (t.state) {
     _ when note != null && note.startsWith('created') => 'Created for ${_to(q, yours)}',
-    'pending' => 'Back to To do',
+    'pending' => 'Waiting to be picked up',
     'in-progress' => 'Picked up',
     'blocked' => 'Waiting',
     'done' => 'Done',

@@ -401,7 +401,7 @@ class RigScreenState extends State<RigScreen> with Polling {
                     child: PageColumn(
                         alignment: Alignment.topLeft,
                         maxWidth: wide || tab == RigTab.tiles || tab == RigTab.work ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth),
-                        child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [for (final t in tabs) body(t, wide)]))),
+                        child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [for (final t in tabs) TickerMode(enabled: t == tab, child: body(t, wide))]))),
                   );
                 }),
         ),

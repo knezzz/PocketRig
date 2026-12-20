@@ -13,16 +13,24 @@ class WorkingRow {
 }
 
 /// The Mac Home's "Working now": a card of the agents that are mid-turn, newest work first, at most [max] (then "+ N more").
-class WorkingNowCard extends StatelessWidget {
-  const WorkingNowCard({super.key, required this.rows, required this.onSeeAll, this.max = 8});
+class WorkingNowCard extends StatefulWidget {
+  const WorkingNowCard({super.key, required this.rows, this.max = 8});
   final List<WorkingRow> rows;
-  final VoidCallback onSeeAll;
   final int max;
+
+  @override
+  State<WorkingNowCard> createState() => _WorkingNowCardState();
+}
+
+class _WorkingNowCardState extends State<WorkingNowCard> {
+  // 'See all' opens the card in place to every working agent; there is no page behind it.
+  bool _all = false;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final shown = rows.take(max).toList();
+    final rows = widget.rows, max = widget.max;
+    final shown = _all ? rows : rows.take(max).toList();
     return Semantics(
       container: true,
       label: 'Working now',
@@ -34,11 +42,11 @@ class WorkingNowCard extends StatelessWidget {
             padding: const EdgeInsets.only(left: 20, right: 8),
             child: Row(children: [
               Expanded(child: Text('Working now', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink))),
-              TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: onSeeAll, child: const Text('See all')),
+              if (rows.length > max) TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Show less' : 'See all')),
             ]),
           ),
           for (final r in shown) _WorkRow(r),
-          if (rows.length > max)
+          if (!_all && rows.length > max)
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

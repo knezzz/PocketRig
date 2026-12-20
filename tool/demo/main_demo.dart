@@ -29,7 +29,7 @@ import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/debug_overlay_setting.dart' show debugOverlay;
 import 'package:pocket_rig/terminal/transport.dart' show SeatTarget, debugOpenTerminal;
 import 'package:pocket_rig/ui/desktop_shell.dart' show shownDetailPane;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, panelRouteName;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, NavRow, panelRouteName;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
@@ -390,6 +390,7 @@ void _open(String screen) {
     (shownDetailPane() ?? navigatorKey.currentState)?.popUntil((r) => r.isFirst);
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
     _find((w) => w is NavigationBar, (w) => (w as NavigationBar).onDestinationSelected?.call(0)); // the phone bar's Home tab
+    _find((w) => w is NavRow && w.label == 'Home', (w) => (w as NavRow).onTap?.call()); // the Mac sidebar's Home row
     return;
   }
   // The Usage page with homelab's Claude account at 88% (red), or back at 71% (amber).

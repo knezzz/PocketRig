@@ -172,12 +172,30 @@ void main() {
     expect(find.descendant(of: home, matching: find.text('Home')), findsOneWidget);
     expect(find.descendant(of: home, matching: find.byTooltip('More')), findsOneWidget, reason: 'the header has More, not the computers picker and +');
     expect(find.descendant(of: home, matching: find.widgetWithText(OutlinedButton, 'All computers ▾')), findsNothing);
-    expect(find.descendant(of: home, matching: find.text('See all')), findsOneWidget, reason: 'Working now links to the Dashboard');
+    expect(find.descendant(of: home, matching: find.text('See all')), findsNothing, reason: 'every working agent fits, so there is nothing to open');
     expect(find.descendant(of: home, matching: find.byType(NeedsYouCard)), findsWidgets, reason: 'the asks are answerable on the Home');
     expect(find.descendant(of: home, matching: find.textContaining('agents need you')), findsNothing, reason: 'one word for the count: N need you');
     expect(find.descendant(of: home, matching: find.byType(AgentRow)), findsNothing, reason: 'the agents are rows of Working now, not cards of rows');
     expect(find.text('Open ›'), findsNothing, reason: 'the Inbox column is gone from the Home');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Working now: See all opens the card in place to every working agent, Show less folds it; no button when all fit', (tester) async {
+    Widget card(int n) => MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: SingleChildScrollView(child: WorkingNowCard(rows: [for (var i = 0; i < n; i++) WorkingRow(title: 'agent$i', sub: 'doing $i', onTap: () {})]))));
+    await tester.pumpWidget(card(10));
+    expect(find.text('agent9'), findsNothing);
+    expect(find.text('+ 2 more working'), findsOneWidget);
+    await tester.tap(find.text('See all'));
+    await tester.pump();
+    expect(find.text('agent9'), findsOneWidget);
+    expect(find.text('+ 2 more working'), findsNothing);
+    await tester.tap(find.text('Show less'));
+    await tester.pump();
+    expect(find.text('agent9'), findsNothing);
+    await tester.pumpWidget(card(3));
+    expect(find.text('See all'), findsNothing);
   });
 }

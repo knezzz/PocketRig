@@ -423,5 +423,23 @@ String askSig(Seat s) => '${s.needsInputReason}|${s.waitingSince}';
 bool askMoved(Seat now, String sig, DateTime since) =>
     now.needsInput && (askSig(now) != sig || DateTime.now().difference(since) >= answerSettle);
 
+/// The ask a card was just answered on: [hides] says so until the seat asks something new (or 30 s pass), so an answered
+/// card never sits there looking unanswered while the daemon's feed lags. Every card that answers keeps one.
+class AnsweredAsk {
+  (DateTime, String)? _a;
+
+  void mark(Seat s) => _a = (DateTime.now(), askSig(s));
+
+  bool hides(Seat s) {
+    final a = _a;
+    if (a == null) return false;
+    if (askMoved(s, a.$2, a.$1) || DateTime.now().difference(a.$1) > const Duration(seconds: 30)) {
+      _a = null;
+      return false;
+    }
+    return true;
+  }
+}
+
 /// Agents waiting on you across every host, for the tab label.
 final needsYouCount = ValueNotifier<int>(0);

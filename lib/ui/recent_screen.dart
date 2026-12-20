@@ -10,7 +10,7 @@ import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
+import '../data/needs_you.dart' show AnsweredAsk, askerRig, attentionTarget;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -79,7 +79,7 @@ class _RecentScreenState extends State<RecentScreen> {
   final Map<String, String> _pendingFor = {};
 
   /// Answered from here: hidden until the feed catches up.
-  final Map<String, (DateTime, String)> _answered = {};
+  final Map<String, AnsweredAsk> _answered = {};
 
   @override
   void initState() {
@@ -180,17 +180,6 @@ class _RecentScreenState extends State<RecentScreen> {
     });
   }
 
-  /// The card was answered and the seat still reports that ask: hidden until it asks something else.
-  bool _justAnswered(String key, Seat seat) {
-    final a = _answered[key];
-    if (a == null) return false;
-    if (askMoved(seat, a.$2, a.$1) || DateTime.now().difference(a.$1) > const Duration(seconds: 30)) {
-      _answered.remove(key);
-      return false;
-    }
-    return true;
-  }
-
   /// Open agent: its conversation (a runtime without one: its terminal).
   void _openSeat(Host host, String rigName, Seat seat, {bool quiet = false}) {
     useHost(context, host);
@@ -241,7 +230,7 @@ class _RecentScreenState extends State<RecentScreen> {
               }
               final s = item.seat ?? item.loose!.toSeat();
               final key = _key(f.host, s);
-              if (_justAnswered(key, s)) continue;
+              if (_answered[key]?.hides(s) ?? false) continue;
               _wantPending(f, s);
               entries.add((
                 key,
@@ -452,7 +441,7 @@ class _RecentScreenState extends State<RecentScreen> {
       age: s.waitingSince,
       pending: _pending[key],
       onOpen: () => _openSeat(f.host, r.rig.name, s),
-      onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
+      onAnswered: () => setState(() => (_answered[key] ??= AnsweredAsk()).mark(s)),
     );
   }
 
@@ -467,7 +456,7 @@ class _RecentScreenState extends State<RecentScreen> {
       age: a.since ?? a.heardAt,
       pending: _pending[key],
       onOpen: () => _openLoose(f, a),
-      onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
+      onAnswered: () => setState(() => (_answered[key] ??= AnsweredAsk()).mark(s)),
     );
   }
 

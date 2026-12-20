@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/fleet.dart';
-import '../../data/needs_you.dart' show askMoved, askSig;
+import '../../data/needs_you.dart' show AnsweredAsk, askSig;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../../chat/pane_preview.dart' show readPane;
@@ -259,7 +259,7 @@ class GraphPanelBody extends StatefulWidget {
 class _GraphPanelBodyState extends State<GraphPanelBody> {
   /// Open agents on's view, for this click; the switch in the panel changes it for this panel only.
   late AgentView _view = openAgentsOn.value;
-  (DateTime, String)? _answered; // the ask just answered: its card is gone until the seat asks something else (as in Needs you)
+  final _answered = AnsweredAsk(); // an answered ask's card is gone until the seat asks something else, as on Needs you
   bool _output = false; // on a phone a seat that needs you shows its output when asked
   PendingAsk? _pending;
   String? _pendingFor;
@@ -321,14 +321,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
   }
 
   /// The seat needs you and its card wasn't just answered.
-  bool _asks(Seat seat) {
-    if (seat.state != SeatState.needsYou) return false;
-    final done = _answered;
-    if (done == null) return true;
-    if (!askMoved(seat, done.$2, done.$1)) return false;
-    _answered = null;
-    return true;
-  }
+  bool _asks(Seat seat) => seat.state == SeatState.needsYou && !_answered.hides(seat);
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +395,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                       age: seat.waitingSince,
                       pending: _pending,
                       onOpen: () => widget.onOpen(seat),
-                      onAnswered: () => setState(() => _answered = (DateTime.now(), askSig(seat))),
+                      onAnswered: () => setState(() => _answered.mark(seat)),
                     ),
                   ),
                 if (needs)
@@ -429,7 +422,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                     age: seat.waitingSince,
                     pending: _pending,
                     onOpen: () => widget.onOpen(seat),
-                    onAnswered: () => setState(() => _answered = (DateTime.now(), askSig(seat))),
+                    onAnswered: () => setState(() => _answered.mark(seat)),
                   ),
                 ),
                 if (widget.sheet)

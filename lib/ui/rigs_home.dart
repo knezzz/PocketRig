@@ -379,6 +379,7 @@ class _RigsHomeState extends State<RigsHome> {
                 items: [
                   (Icons.add, 'New team…', null, () => showNew(context, kind: NewKind.rig)),
                   (Icons.add, 'New…', null, () => showNew(context)),
+                  (Icons.grid_view_outlined, 'All agents', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const DashboardScreen()))),
                   if (store.hosts.length > 1) (Icons.dns_outlined, 'Show teams of…', _host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name, () => _pickHost(context, store.hosts)),
                 ],
                 danger: const [],

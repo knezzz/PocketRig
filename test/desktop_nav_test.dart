@@ -9,7 +9,6 @@ import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/launch_sheet.dart';
-import 'package:pocket_rig/ui/project/project_status_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig/seat_sheet.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
@@ -51,7 +50,7 @@ void main() {
 
     expect(find.byType(ChatScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
-    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -111,7 +110,7 @@ void main() {
     // The rig header's line under the title names the project and the host (in its colour).
     expect(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('app · ${homelab.name}')), findsOneWidget, reason: 'the project and the computer');
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
-    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

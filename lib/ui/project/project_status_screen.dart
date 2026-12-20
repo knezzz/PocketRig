@@ -5,14 +5,13 @@ import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
-import '../desktop_shell.dart' show detailNavigator, leaveRemovedProject;
+import '../desktop_shell.dart' show detailNavigator, leaveRemovedProject, paneRootRoute;
 import '../kit.dart';
 import '../project_actions.dart' show projectNameOf;
 import '../project_screen.dart';
-import '../rig/queue_board.dart' show showQueueCard;
+import '../rig/queue_board.dart' show TaskRow, showQueueCard;
 import '../rig/work_queue_screen.dart' show isOpenQueueState, openSeatOf;
 import '../rig/queue_actions.dart' show markItemDone, reassignItem;
-import '../status_shape.dart';
 import '../thinking_dots.dart';
 import '../theme.dart';
 import 'project_status.dart';
@@ -151,7 +150,7 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
             ]));
   }
 
-  void _teams() => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: widget.path)));
+  void _teams() => detailNavigator(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: paneRootRoute), builder: (_) => ProjectScreen(path: widget.path)));
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +236,7 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
                           now: now,
                           onOpen: _open,
                           onAnswer: _answer,
+                          yours: _yours,
                         ),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -313,7 +313,9 @@ class _GroupCard extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onAnswer,
+    required this.yours,
   });
+  final Set<String>? yours;
   final StatusGroup group;
   final String count;
   final List<StatusRow> rows;
@@ -348,7 +350,12 @@ class _GroupCard extends StatelessWidget {
             ]),
           ),
           for (final r in visible)
-            _Row(row: r, words: rowWords(r, byId), age: statusAge(r.q, now), onOpen: () => onOpen(r), onAnswer: () => onAnswer(r)),
+            TaskRow(r.q,
+                yours: yours,
+                words: rowWords(r, byId),
+                tail: [if (r.q.updated != null) statusAge(r.q, now), r.team],
+                onTap: () => onOpen(r),
+                trailing: isDesktop && amber ? FilledButton(onPressed: () => onAnswer(r), style: compactAction, child: Text(r.q.humanQuestions.isEmpty ? 'Allow' : 'Answer')) : null),
           if (rest > 0)
             InkWell(
               onTap: onMore,
@@ -360,70 +367,6 @@ class _GroupCard extends StatelessWidget {
                 child: Text('Show $rest more', style: TextStyle(fontSize: kText, color: k.accent)),
               ),
             ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.row, required this.words, required this.age, required this.onOpen, required this.onAnswer});
-  final StatusRow row;
-  final String words, age;
-  final VoidCallback onOpen, onAnswer;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final g = row.group;
-    final amber = g == StatusGroup.waiting;
-    final failed = row.q.state == 'failed';
-    final icon = switch (g) {
-      StatusGroup.waiting => const StatusShape(Status.needsYou, size: 16),
-      StatusGroup.progress => const StatusShape(Status.working, size: 16),
-      StatusGroup.blocked => const StatusShape(Status.failed, size: 16),
-      StatusGroup.done => failed
-          ? const StatusShape(Status.failed, size: 16)
-          : Icon(Icons.check, size: 16, color: k.muted, semanticLabel: 'Done'),
-    };
-    final wordColor = amber ? k.wait : (g == StatusGroup.blocked || failed ? k.removed : k.muted);
-    final button = isDesktop && amber
-        ? FilledButton(
-            onPressed: onAnswer,
-            style: compactAction,
-            // A command ask has no questions: Allow; a question: Answer.
-            child: Text(row.q.humanQuestions.isEmpty ? 'Allow' : 'Answer'),
-          )
-        : null;
-    return InkWell(
-      onTap: onOpen,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 20 : 12, vertical: 8),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: amber ? k.waitLine : k.divider))),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          icon,
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(row.q.summary,
-                  maxLines: isDesktop ? 3 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: g == StatusGroup.done ? k.muted : k.ink)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(999)),
-                  child: Text(row.team, style: TextStyle(fontSize: kSmall - 1, color: k.ink)),
-                ),
-                Text(words, style: TextStyle(fontSize: kSmall, color: wordColor)),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Text(age, style: TextStyle(fontSize: kSmall, color: amber ? k.wait : k.muted)),
-          if (button != null) ...[const SizedBox(width: 12), button],
         ]),
       ),
     );

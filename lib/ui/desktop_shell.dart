@@ -77,8 +77,11 @@ NavigatorState detailNavigator(BuildContext context) {
   return _cleared(pane);
 }
 
+/// A page of the pane that what opens from it stays on top of, as the first route does (Teams and worktrees, under Status).
+const paneRootRoute = 'pane-root';
+
 NavigatorState _cleared(NavigatorState pane) =>
-    pane..popUntil((r) => r.isFirst || r.popDisposition == RoutePopDisposition.doNotPop);
+    pane..popUntil((r) => r.isFirst || r.settings.name == paneRootRoute || r.popDisposition == RoutePopDisposition.doNotPop);
 
 GlobalKey<NavigatorState>? _shown;
 

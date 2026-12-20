@@ -645,7 +645,7 @@ void main() {
           {'qitemId': 'a2', 'state': 'done', 'summary': 'Which card for staging?', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 3))},
         ];
         return const ProjectStatusScreen(path: app);
-      }, root: true, width: mac ? 1100 : 390, height: mac ? 1350 : 1400);
+      }, root: true, width: mac ? 1100 : 390, height: mac ? 1100 : 1300);
     }
     _board('15_computers_wide', '15 · Computers, 1280 wide (docked editor)', () => const ComputersScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {

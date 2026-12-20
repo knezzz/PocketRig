@@ -187,9 +187,12 @@ Color taskWordColor(Tokens k, Status tone) => switch (tone) {
     };
 
 /// One task as a row (Needs you's task changes, the Closed list): its status mark, the title, then the state words in their
-/// colour and the rest ([tail]: age, who, team) quiet. A tap opens the task.
+/// colour and the rest ([tail]: age, who, team) quiet. A tap opens the task. [words] replace the state word (Project status says
+/// what a blocked row waits on); [trailing] sits at the right end (its Answer).
 class TaskRow extends StatelessWidget {
-  const TaskRow(this.q, {super.key, required this.yours, required this.onTap, this.tail = const []});
+  const TaskRow(this.q, {super.key, required this.yours, required this.onTap, this.tail = const [], this.words, this.trailing});
+  final String? words;
+  final Widget? trailing;
   final QueueItem q;
   final Set<String>? yours;
   final VoidCallback onTap;
@@ -200,7 +203,7 @@ class TaskRow extends StatelessWidget {
     final k = Tokens.of(context);
     final you = forYou(q, yours);
     final tone = rowStatus(q, yours);
-    final word = you ? 'for you' : stateWord(q);
+    final word = words ?? (you ? 'for you' : stateWord(q));
     final title = q.summary.isEmpty ? q.id : q.summary;
     return RowTile(
       minHeight: 52,
@@ -208,6 +211,7 @@ class TaskRow extends StatelessWidget {
       openLabel: '$title, $word',
       onTap: onTap,
       leading: SizedBox(width: 14, child: boardMark(context, q, tone)),
+      trailing: trailing,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title,
             maxLines: 2,

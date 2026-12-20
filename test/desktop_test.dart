@@ -9,7 +9,6 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/kit.dart';
-import 'package:pocket_rig/ui/project/project_status_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
@@ -121,7 +120,7 @@ void desktopShellTests() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'Back returns to the project');
+    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'Back returns to the project');
   });
 
   testWidgets('desktop: saved hosts survive a load and a save, with this Mac first', (tester) async {
@@ -302,7 +301,7 @@ void desktopShellTests() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
   });
 
   testWidgets('wide spec editor: typed YAML redraws the form, broken YAML blocks Save', (tester) async {

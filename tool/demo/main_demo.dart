@@ -576,6 +576,7 @@ class _DemoMedia extends ChatCache {
       ..add([
         RigMedia('file', '$app/src/rig/router.ts', null, now, key),
         RigMedia('file', '$app/docs/retry-design.md', null, now, key),
+        RigMedia('file', '$app/reports/test-report.html', null, now, key),
         RigMedia('file', '$app/reports/plain-report.html', null, now, key),
         RigMedia('file', '$app/reports/styled-report.html', null, now, key),
         RigMedia('image', '$app/docs/retry-flow.png', null, now, key),

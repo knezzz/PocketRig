@@ -745,7 +745,9 @@ class _Sidebar extends StatelessWidget {
           ]),
         )),
         // The Usage card, then Settings (computers, accounts, plugins) at the bottom.
-        Padding(padding: EdgeInsets.fromLTRB(navSideInset(), 0, navSideInset(), 8), child: UsageCard(selected: usage, onTap: onUsage)),
+        // A rule under the scrolling list, so no half row shows behind the card.
+        Divider(height: 1, color: k.border),
+        Padding(padding: EdgeInsets.fromLTRB(navSideInset(), 8, navSideInset(), 8), child: UsageCard(selected: usage, onTap: onUsage)),
         Divider(height: 1, color: k.border),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

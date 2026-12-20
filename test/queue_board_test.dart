@@ -82,8 +82,8 @@ void main() {
     });
     test('blocked on your answer: the ask\'s summary', () {
       final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
-      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'On your answer: Ship 2.4 today or wait for the fix?');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'On your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'Waiting on your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'Waiting on your answer');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'waits on the person: amber');
       final onAsk = _q('a', 'blocked', more: {'blockedOn': 'b'});
       OpenRigClient.linkBlockers([onAsk, ask]); // done once where the queue is read

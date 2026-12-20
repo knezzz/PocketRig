@@ -138,11 +138,11 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
       final on = q.blockedOn;
       final age = span(q.updated, now);
       if (on == null) return (text: 'Waiting', tone: st, age: age);
-      if (OpenRigClient.isPerson(on)) return (text: 'On your answer', tone: st, age: age);
+      if (OpenRigClient.isPerson(on)) return (text: 'Waiting on your answer', tone: st, age: age);
       if (on.contains(':')) return (text: _gate(on), tone: st, age: age);
       final row = byId[on];
       if (row != null && OpenRigClient.isPerson(row.destinationSession)) {
-        return (text: 'On your answer: ${row.summary}', tone: st, age: age);
+        return (text: 'Waiting on your answer', tone: st, age: age); // the ask is its own card beside it: no repeated title
       }
       final wake = q.wakeAt != null && q.wakeAt!.isAfter(now) ? ', wakes in ${span(now, q.wakeAt!)}' : '';
       return (text: 'On ${row?.summary ?? on}$wake', tone: st, age: age);
@@ -248,7 +248,7 @@ String fromTo(QueueItem q, [Set<String>? yours = const {}]) {
 const boardColumnsFrom = 800.0;
 
 /// The narrowest a board column is drawn; under it the four scroll sideways.
-const boardColumnMin = 240.0;
+const boardColumnMin = 220.0;
 
 /// The board: [items] in four columns (one at a time, as tabs, below [boardColumnsFrom]). [onOpen] opens a card; [onAnswer] a card's
 /// Answer; [onOlder] the closed rows past Done today's 20.

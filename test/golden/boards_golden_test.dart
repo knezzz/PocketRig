@@ -829,8 +829,8 @@ void main() {
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
       await t.pumpAndSettle();
     });
-    // The same Work tab beside the sidebar: at 1280 the four columns share the width; at 1100 each would be under 240, so the board
-    // keeps 240 a column and scrolls sideways.
+    // The same Work tab beside the sidebar: at 1280 the four columns share the width; at 1100 each would be under 220, so the board
+    // keeps 220 a column and scrolls sideways.
     for (final w in [1280, 1100]) {
       _board('2d_work_mac_$w', '2d · Work in the team page, Mac $w', () {
         _withBoardTasks();

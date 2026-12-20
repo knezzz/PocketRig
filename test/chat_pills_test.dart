@@ -36,8 +36,8 @@ void main() {
 
     await tester.tap(find.text('3 files'));
     await _settle(tester);
-    expect(find.text('Files changed · 3'), findsOneWidget);
-    expect(find.text('router.ts'), findsWidgets);
+    expect(find.text('Files changed · 3'), findsNothing, reason: 'no sheet: the chip opens the agent\'s Output page');
+    expect(find.text('lead · Output'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

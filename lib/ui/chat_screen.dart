@@ -76,7 +76,7 @@ import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'rig_screen.dart' show editRigSpec;
 import 'terminal_screen.dart';
 import 'questions_tab.dart' show QuestionsWaitingLine;
-
+import 'rig/output_tab.dart' show openOutput;
 part 'chat/chat_log.dart';
 part 'chat/chat_media.dart';
 part 'chat/chat_send.dart';

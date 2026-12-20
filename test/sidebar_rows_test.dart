@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/team_view_button.dart';
 import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
@@ -61,7 +62,7 @@ void main() {
     expect(nameY('away'), closeTo(15, 0.6));
     // The icon, the age and the chevron are centred on the same line as the name.
     final rigRow = tester.getTopLeft(row('inx'));
-    expect(tester.getCenter(find.descendant(of: row('inx'), matching: find.byIcon(Icons.chevron_right))).dy - rigRow.dy, closeTo(13, 0.6), reason: 'the chevron');
+    expect(tester.getCenter(find.descendant(of: row('inx'), matching: find.byType(TeamViewButton))).dy - rigRow.dy, closeTo(13, 0.6), reason: 'the team\'s view button');
     // The search field is 32 inside a 42 block.
     final search = find.ancestor(of: find.text('Search'), matching: find.byType(InkWell)).first;
     expect(tester.getSize(search).height, 32);

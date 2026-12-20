@@ -21,6 +21,7 @@ import '../terminal/transport.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
+import 'team_view_button.dart';
 import 'pr_colors.dart';
 import 'launch_sheet.dart' show worktreeRigName;
 import 'loose_agent_screen.dart';
@@ -488,15 +489,14 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             // Folds like the Projects rows: its working seats show until the person unfolds or folds it.
             final seats = r.seats.where((s) => s.isAgent || s.state != SeatState.stopped).toList();
             final key = host == null ? null : Fleet.rigKey(host, r);
-            final shown = key == null ? const <Seat>[] : fleet.rigSeatsShown(key, seats);
-            final all = shown.length == seats.length;
+            final view = key == null ? RigView.all : fleet.rigView(key, seats);
+            // The main agent first, then by name, as the sidebar lists them.
+            final shown = key == null
+                ? const <Seat>[]
+                : stableOrder<Seat>(fleet.rigSeatsShown(key, seats), name: (s) => s.logicalId, main: (s) => s.isMain);
             final row = RowTile(
               minHeight: 56,
-              padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-              fold: key == null || seats.isEmpty
-                  ? null
-                  : (name: label, open: all, onTap: () => fleet.toggleRig(key, allShown: all)),
-              reserveFold: key == null || seats.isEmpty,
+              padding: const EdgeInsets.fromLTRB(14, 6, 0, 6),
               leading: StatusIcon.rig(rigStatus(r, host)),
               onTap: () => _push(rigHome(r, _name)),
               onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, label),
@@ -507,11 +507,16 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       height: 48,
                       child: Center(
                           child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
-                  : IconButton(
-                      tooltip: 'Team actions',
-                      icon: const Icon(Icons.more_horiz, size: 20),
-                      onPressed: () => _rigMenu(r, label),
-                    ),
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        tooltip: 'Team actions',
+                        icon: const Icon(Icons.more_horiz, size: 20),
+                        onPressed: () => _rigMenu(r, label),
+                      ),
+                      // What the team lists under its row: a button of its own, so a tap on the row still opens the team.
+                      if (key != null && seats.isNotEmpty)
+                        TeamViewButton(name: label, view: view, onTap: () => fleet.cycleRig(key, seats), hairline: true),
+                    ]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 RigName(label),
                 const SizedBox(height: 3),
@@ -522,8 +527,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               row,
               Padding(
-                // Seat rows line up with the rig row, as on Projects.
-                padding: const EdgeInsets.fromLTRB(tileFoldMax + 6, 0, 0, 6),
+                // Seat rows start at the rig row's own left edge.
+                padding: const EdgeInsets.fromLTRB(14, 0, 0, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final s in shown) SeatLeaf(host: host!, rigName: r.rig.name, seat: s, branch: seatPlaceChip(s, r.primaryCwd)),
                 ]),

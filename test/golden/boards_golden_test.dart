@@ -385,6 +385,17 @@ void main() {
       fleet.toggleRig('r:${homelab.id}|r-adv', allShown: false);
       await _openDrawer(t);
     });
+    // The same team row in the phone's menu, in its three views (the main agent is the only child when collapsed).
+    for (final v in RigView.values) {
+      _board('1_menu_team_${v.name}', '1 · Menu, team ${v.name}', () {
+        markConveyorMain = true;
+        addTearDown(() => markConveyorMain = false);
+        return const AppShell();
+      }, root: true, after: (t) async {
+        fleet.setView('r:${homelab.id}|r-conveyor', v);
+        await _openDrawer(t);
+      });
+    }
     _board('1a_project', '1a · Project · Overview', () => const ProjectScreen(path: app));
     _board('1a_project_agents', '1a · Project · Agents', () {
       showLoose = true;
@@ -392,6 +403,20 @@ void main() {
     }, after: (tester) async {
       await _tabs(tester, 'Agents');
     });
+    // A team's three views (collapsed: the main agent only; active: it and whoever works or needs you; all), on the phone.
+    for (final v in RigView.values) {
+      for (final w in [390.0, 320.0]) {
+        _board('1a_team_${v.name}${w == 390 ? '' : '_320'}', '1a · Team row, ${v.name}, $w wide', () {
+          showLoose = false;
+          markConveyorMain = true;
+          addTearDown(() => markConveyorMain = false);
+          fleet.setView('r:${homelab.id}|r-conveyor', v);
+          return const ProjectScreen(path: app);
+        }, width: w, after: (tester) async {
+          await _tabs(tester, 'Worktrees');
+        });
+      }
+    }
     _board('1a_project_worktrees', '1a · Project · Worktrees', () {
       showLoose = true;
       return const ProjectScreen(path: app);

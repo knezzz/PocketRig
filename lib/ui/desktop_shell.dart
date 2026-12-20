@@ -42,6 +42,7 @@ import 'reveal.dart';
 import 'theme.dart';
 import 'account_lines.dart';
 import 'rig_screen.dart' show RigScreen;
+import 'team_view_button.dart';
 import 'tiles_screen.dart';
 import 'questions_tab.dart' show asksSpoken, openAsksOf, statusOf;
 
@@ -609,8 +610,9 @@ class _DrawerCloser extends NavigatorObserver {
 /// middle of the fold slot of each ancestor.
 const _slotW = navSlotW, _agentGap = 18.0;
 
-/// A team row's fold chevron before its grid icon: what the rows beside it are inset by to line up with the icon.
-const _teamIconInset = 22.0;
+/// With a mouse, a team row's view button (36) is before its grid icon: what the rows beside it are inset by to line up with the
+/// icon. For a finger the button is at the row's right edge (44), so there is no inset.
+double get _teamIconInset => _mouse() ? 36.0 : 0.0;
 
 /// Indent per level and the side inset of a row: roomier for a finger than for a mouse.
 double get _indent => navIndent();
@@ -1225,13 +1227,6 @@ Widget _noActive(BuildContext context, int depth, {bool asAgent = false}) => _Ro
     selected: false,
     onTap: null);
 
-/// What a screen reader (and the tooltip) hears for a row's chevron: its name and which children show.
-String viewLabel(String name, RigView v) => switch (v) {
-      RigView.collapsed => '$name collapsed',
-      RigView.active => '$name showing active agents',
-      RigView.all => '$name showing all agents',
-    };
-
 /// One row of the tree, the same everywhere: [depth] levels in, the icon slot (no fold slot: [view] puts a chevron at the right edge, only on
 /// project and rig rows), the icon slot, the label, then what sits at the right edge. The guides of the
 /// ancestors are drawn behind it, so they run unbroken down the rows.
@@ -1315,7 +1310,10 @@ class _Row extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
-    final foldBtn = view == null
+    final teamBtn = view != null && foldLeft
+        ? TeamViewButton(name: label, view: view!, onTap: onFold ?? () {}, size: _mouse() ? 36 : 44, height: _mouse() ? 28 : null, hairline: !_mouse())
+        : null;
+    final foldBtn = view == null || foldLeft
         ? null
         : Semantics(
                                   button: true,
@@ -1383,8 +1381,8 @@ class _Row extends StatelessWidget {
                         SizedBox(
                             width: slot,
                             child: Center(
-                                child: foldLeft && foldBtn != null
-                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _teamIconInset, height: 28, child: foldBtn), if (leading != null) leading!])
+                                child: teamBtn != null && _mouse()
+                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _teamIconInset, height: 28, child: teamBtn), if (leading != null) leading!])
                                     : leading)),
                         const SizedBox(width: labelGap),
                       ]),
@@ -1410,7 +1408,9 @@ class _Row extends StatelessWidget {
                             child: SizedBox(
                               width: trailW,
                               height: tapH,
-                              child: view != null && !foldLeft
+                              child: teamBtn != null && !_mouse()
+                                  ? teamBtn
+                                  : view != null && !foldLeft
                                   ? foldBtn
                                   : onRemove != null
                                       ? Opacity(

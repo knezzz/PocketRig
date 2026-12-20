@@ -746,6 +746,23 @@ class Fleet extends ChangeNotifier {
   /// What a rig or folder row lists under it: nothing, only what is active, or everything. The person's pick per row.
   final Map<String, RigView> _view = {};
 
+  /// Called with every pick the person makes, so the app can keep them across restarts (see [loadViews]).
+  void Function(Map<String, String> views)? saveViews;
+
+  /// The picks kept from an earlier run: row key → view name. Unknown names are dropped.
+  void loadViews(Map<String, String> saved) {
+    for (final MapEntry(:key, :value) in saved.entries) {
+      final v = RigView.values.where((v) => v.name == value).firstOrNull;
+      if (v != null) _view[key] = v;
+    }
+    notifyListeners();
+  }
+
+  void _picked() {
+    saveViews?.call({for (final e in _view.entries) e.key: e.value.name});
+    notifyListeners();
+  }
+
   /// One key per rig, so Projects, a project's Agents tab and the desktop sidebar fold it together.
   static String rigKey(Host host, RigWithSeats r) => 'r:${host.id}|${r.rig.id}';
 
@@ -781,30 +798,34 @@ class Fleet extends ChangeNotifier {
       RigView.active => RigView.all,
       RigView.all => RigView.collapsed,
     };
-    notifyListeners();
+    _picked();
   }
 
   RigView rigView(String key, List<Seat> seats) => viewOf(key, seats.any(seatRunning));
 
   /// The seats a rig row lists under it.
-  List<Seat> rigSeatsShown(String key, List<Seat> seats) => switch (rigView(key, seats)) {
-        RigView.all => seats,
-        RigView.collapsed => const [],
-        RigView.active => seats.where(seatRunning).toList(),
-      };
+  /// The team's main agent is listed in all three views (the only child when collapsed), so it is always one tap away.
+  List<Seat> rigSeatsShown(String key, List<Seat> seats) {
+    final main = seats.where((s) => s.isMain);
+    return switch (rigView(key, seats)) {
+      RigView.all => seats,
+      RigView.collapsed => main.toList(),
+      RigView.active => seats.where((s) => s.isMain || seatRunning(s)).toList(),
+    };
+  }
 
   void cycleRig(String key, List<Seat> seats) => cycle(key, seats.any(seatRunning));
 
   /// Sets a row's view directly (the sidebar's long-press list).
   void setView(String key, RigView v) {
     _view[key] = v;
-    notifyListeners();
+    _picked();
   }
 
   /// Folds a rig row that lists every seat ([allShown]); otherwise unfolds it to every seat.
   void toggleRig(String key, {required bool allShown}) {
     _view[key] = allShown ? RigView.collapsed : RigView.all;
-    notifyListeners();
+    _picked();
   }
 
   AppLifecycleListener? _life;

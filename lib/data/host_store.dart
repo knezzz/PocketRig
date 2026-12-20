@@ -34,6 +34,10 @@ class HostStore extends ChangeNotifier {
   static const _key = 'pocketrig.hosts.v1';
   static const _activeKey = 'pocketrig.activeHost.v1';
   static const _sidebarKey = 'pocketrig.sidebarWidth.v1';
+  static const _viewsKey = 'pocketrig.rigViews.v1';
+
+  /// What the person chose each team row to list (collapsed, active, all), by row key: kept across launches.
+  Map<String, String> rigViews = {};
 
   /// The desktop sidebar's width the person dragged it to, kept across launches.
   double sidebarWidth = defaultSidebarWidth;
@@ -64,6 +68,11 @@ class HostStore extends ChangeNotifier {
     }
     _activeId = await _storage.read(key: _activeKey);
     sidebarWidth = double.tryParse(await _storage.read(key: _sidebarKey) ?? '') ?? defaultSidebarWidth;
+    try {
+      rigViews = (jsonDecode(await _storage.read(key: _viewsKey) ?? '{}') as Map).cast<String, String>();
+    } catch (_) {
+      rigViews = {}; // unreadable: every row starts at its default
+    }
     if (isDesktop && !all.any((h) => h.isLocal)) {
       // This Mac always heads the list; saved hosts stay (a save writes the whole list back).
       all.insert(0, Host.local(Platform.environment['USER'] ?? ''));
@@ -73,6 +82,12 @@ class HostStore extends ChangeNotifier {
     for (final h in all) {
       unawaited(resolvePins(h));
     }
+  }
+
+  /// Keeps the team rows' picks (written at each pick).
+  Future<void> setRigViews(Map<String, String> v) async {
+    rigViews = v;
+    await _storage.write(key: _viewsKey, value: jsonEncode(v));
   }
 
   /// Keeps the sidebar's width (written when a drag ends).

@@ -117,6 +117,8 @@ class _PocketRigAppState extends State<PocketRigApp> {
     // Here, not in main(): the demo build has its own main, and its first menu would open at the window's top left.
     trackMenuAnchor();
     fleet.remember = widget.store.rememberFolders;
+    fleet.saveViews = widget.store.setRigViews;
+    fleet.loadViews(widget.store.rigViews);
     if (Platform.isIOS || Platform.isAndroid) _push;
   }
 

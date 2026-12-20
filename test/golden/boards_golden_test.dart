@@ -41,6 +41,8 @@ import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:pocket_rig/ui/computers_screen.dart';
+import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
+import 'package:pocket_rig/ui/launch_sheet.dart' show showLaunchSheet;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
@@ -534,25 +536,8 @@ void main() {
       addTearDown(() => isDesktop = false);
       SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
       addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
+      return const _LaunchOpener(newSheet: true);
     }, root: true, width: 1280, height: 760, after: (t) async {
-      for (var i = 0; i < find.byTooltip('New…').evaluate().length; i++) {
-        await t.tap(find.byTooltip('New…').at(i));
-      }
-      await t.pump(const Duration(seconds: 1));
-      await t.pump(const Duration(seconds: 1));
-    });
-    _board('1d_new_mac_dark', '1d · New, Mac dialog, from the dark page', () {
-      isDesktop = true;
-      addTearDown(() => isDesktop = false);
-      SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
-      addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
-    }, root: true, width: 1280, height: 760, after: (t) async {
-      for (var i = 0; i < find.byTooltip('New…').evaluate().length; i++) {
-        // The dialog is one for the window: opened from the dark page, it takes the dark theme.
-        if (i == 1) await t.tap(find.byTooltip('New…').at(i));
-      }
       await t.pump(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
     });
@@ -598,6 +583,26 @@ void main() {
       return const RigsHome();
     }, root: true, width: 1280, height: 900, before: () {
       _markMain();
+    });
+    for (final (name, mac) in [('phone', false), ('mac', true)]) {
+      _board('1d_start_team_$name', '1d · Start team ($name)', () {
+        isDesktop = mac;
+        addTearDown(() => isDesktop = false);
+        return const _LaunchOpener();
+      }, root: true, width: mac ? 1280 : 390, height: mac ? 760 : 844, after: (t) async {
+        await t.pump(const Duration(seconds: 1));
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
+    _board('5_host_editor_mac_tall', '5 · Host editor, Mac docked width, tall', () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      return HostEditor(host: homelab);
+    }, width: 430, height: 2600, after: (tester) async {
+      for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+      }
+      await tester.pump();
     });
     _board('15_computers_wide', '15 · Computers, 1280 wide (docked editor)', () => const ComputersScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
@@ -1326,4 +1331,33 @@ class _ReplyStates extends StatelessWidget {
       ])),
     ));
   }
+}
+
+/// Opens the Start team sheet over a page, once, after its first frame.
+class _LaunchOpener extends StatefulWidget {
+  const _LaunchOpener({this.newSheet = false});
+  final bool newSheet;
+  @override
+  State<_LaunchOpener> createState() => _LaunchOpenerState();
+}
+
+class _LaunchOpenerState extends State<_LaunchOpener> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.newSheet) {
+        showNew(context);
+        return;
+      }
+      showLaunchSheet(context,
+          file: RigSpecFile(path: '$app/rigs/release/rig.yaml', projectPath: app),
+          spec: RigSpecSummary.parse(releaseSpec),
+          projectName: 'app');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
 }

@@ -1,4 +1,5 @@
 import 'dart:math' show max;
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../../models.dart';
 import '../common.dart' show ago;
-import '../kit.dart' show FitSpans, Tone, toneColor, labelFor;
+import '../kit.dart' show FitSpans, Tone, toneColor;
 import 'queue_board.dart' show rowStatus, stateWord;
 import '../status_shape.dart';
 import '../theme.dart';
@@ -607,14 +608,15 @@ class GraphSeatCard extends StatelessWidget {
     final k = Tokens.of(context);
     final seat = card.seat;
     final state = seat?.state ?? SeatState.stopped;
-    final asks = state == SeatState.needsYou;
+    // The same status as the seat's icon everywhere else: an open ask makes it Needs you even while its session is idle.
+    final status = seat == null ? Status.of(state) : statusOf(seat, activeFeedOf(context));
+    final asks = status == Status.needsYou;
     // A seat waiting on a shell is 'Shell' in shell blue (the app's own Working is for an agent that is). 
-    final word = state == SeatState.shell ? 'Shell' : labelFor(state);
+    final word = state == SeatState.shell ? 'Shell' : status.label;
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
     final small = metaText(context, size: 11);
     // A plain card; only a seat that asks you is tinted amber (stopped dimmed). Its state shows in the icon and the state word.
-    final status = Status.of(state);
     final fill = asks ? k.waitFill : k.fill;
     final line0 = asks ? k.waitLine : (status == Status.working ? Status.working.color(k) : k.divider);
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
@@ -638,7 +640,7 @@ class GraphSeatCard extends StatelessWidget {
             opacity: status == Status.stopped ? 0.6 : 1,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(Status.of(state), size: 10, semantics: false),
+              if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(status, size: 10, semantics: false),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
@@ -649,7 +651,7 @@ class GraphSeatCard extends StatelessWidget {
             // The state, which agent runs it, then the age: the end of the line gives way first.
             // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
             line(FitSpans(() {
-              final stateSpan = TextSpan(text: word, style: TextStyle(color: Status.of(state).color(k)));
+              final stateSpan = TextSpan(text: word, style: TextStyle(color: status.color(k)));
               final model = seat == null ? null : seatAgentLine(seat);
               final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
               return [

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import 'kit.dart' show RuntimeGlyph;
-import 'questions_tab.dart' show seatStatusOf;
+import 'questions_tab.dart' show statusOf;
 import 'status_shape.dart';
 import 'theme.dart';
 import '../data/fleet.dart' show HostFeed;
@@ -19,7 +19,7 @@ class MainAgentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final status = seatStatusOf(seat, feed);
+    final status = statusOf(seat, feed);
     final ink = statusInk(status, k);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

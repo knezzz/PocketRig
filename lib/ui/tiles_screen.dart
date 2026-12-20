@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../data/fleet.dart' show HostFeed;
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
@@ -375,11 +377,8 @@ const _phoneTileHeight = 200.0;
 /// The grid tile's bar: 36 high.
 const _barHeight = 36.0;
 
-/// A terminal's body, the same in both themes.
-const _terminalGround = Color(0xFF0E1116);
-
 /// A tile's border (and its bar's rule): the line colour; amber when the agent asks you; the ink when it has the keyboard.
-Color border(Seat s, Tokens k, bool focused) => Status.of(s.state) == Status.needsYou ? k.waitLine : (focused ? k.ink : k.border);
+Color border(Seat s, Tokens k, bool focused, HostFeed? feed) => statusOf(s, feed) == Status.needsYou ? k.waitLine : (focused ? k.ink : k.border);
 
 class _TileState extends State<_Tile> {
   final _terminal = Terminal(maxLines: 5000);
@@ -521,13 +520,13 @@ class _TileState extends State<_Tile> {
     return PanelPreviewHost(seat: widget.big ? widget.seat : null, focus: _focus, child: Listener(
       onPointerDown: _down,
       child: DecoratedBox(
-        decoration: const BoxDecoration(color: _terminalGround),
+        decoration: BoxDecoration(color: k.termBg),
         // The border is drawn over the content (a chat tile's ground would hide it otherwise: the terminal is transparent, the chat is
         // not), square corners: the rough terminal look.
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            border: Border.all(color: border(widget.seat, k, widget.focused), width: widget.focused ? 2 : 1),
+            border: Border.all(color: border(widget.seat, k, widget.focused, activeFeedOf(context)), width: widget.focused ? 2 : 1),
           ),
         child: ClipRect(
           child: Column(children: [
@@ -577,7 +576,7 @@ class _TileState extends State<_Tile> {
   Widget _bar(BuildContext context) {
     final k = Tokens.of(context);
     final seat = widget.seat;
-    final state = Status.of(seat.state);
+    final state = statusOf(seat, activeFeedOf(context));
     final pct = seat.contextUsedPercent;
     final claude = seat.isClaude;
     final views = agentViews(seat);
@@ -596,7 +595,7 @@ class _TileState extends State<_Tile> {
     final showModel = model != null && room >= 70;
     final nameRoom = (box.maxWidth - 14 - 24 - 8 - 36 - (showEnlarge ? 28 : 0) - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showModel ? 70 : 0))
         .clamp(0.0, double.infinity);
-    final line = border(widget.seat, k, false);
+    final line = border(widget.seat, k, false, activeFeedOf(context));
     return Container(
       height: _barHeight,
       decoration: BoxDecoration(color: k.ground, border: Border(bottom: BorderSide(color: line))),

@@ -32,7 +32,7 @@ import 'status_shape.dart';
 import 'action_rows.dart' show showActionRows;
 import 'theme.dart';
 import 'tiles_screen.dart' show rigHome;
-import 'questions_tab.dart' show seatStatusOf;
+import 'questions_tab.dart' show statusOf;
 
 /// A path as the host's person writes it: `/Users/me/code/app` and `/home/me/code/app` are `~/code/app`.
 /// shortcut: the home is read from the path's first two parts (macOS and Linux), not asked of the host; a root user's
@@ -331,7 +331,7 @@ class _RigsHomeState extends State<RigsHome> {
       for (final p in feed.projects) {
         for (final r in _runningRigs(p)) {
           for (final s in r.seats) {
-            if (!s.isAgent || s.held || seatStatusOf(s, feed) != Status.working) continue;
+            if (!s.isAgent || s.held || statusOf(s, feed) != Status.working) continue;
             work.add((s.lastActivityAt, WorkingRow(
               title: _said(h, s) ?? s.logicalId,
               sub: _said(h, s) == null ? h.rigLabel(r.rig.name) : '${s.logicalId} · ${h.rigLabel(r.rig.name)}',

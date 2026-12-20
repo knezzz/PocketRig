@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -2062,7 +2063,7 @@ class SeatTabs extends StatelessWidget {
                           height: 16,
                           alignment: Alignment.center,
                           decoration: on ? BoxDecoration(color: k.ground, shape: BoxShape.circle) : null,
-                          child: StatusShape(Status.of(s.state), size: 12, semantics: false),
+                          child: StatusShape(statusOf(s, activeFeedOf(context)), size: 12, semantics: false),
                         ),
                         const SizedBox(width: 4),
                         SteadyText(s.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.onInk : k.ink)),

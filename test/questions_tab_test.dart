@@ -479,14 +479,14 @@ void main() {
   testWidgets('an idle agent with an open ask: Needs you, and the waiting line under its header', (tester) async {
     await mount(tester, child: QuestionsWaitingLine(seat: seat));
     expect(seat.state, isNot(SeatState.needsYou), reason: 'its session is not at a prompt');
-    expect(seatStatusOf(seat, fleet.feedFor(homelab)), Status.needsYou);
+    expect(statusOf(seat, fleet.feedFor(homelab)), Status.needsYou);
     expect(find.text('1 question waiting for you'), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);
   });
 
   testWidgets('no open ask: no line, and the status is the session\'s own', (tester) async {
     await mount(tester, open: false, child: QuestionsWaitingLine(seat: seat));
-    expect(seatStatusOf(seat, fleet.feedFor(homelab)), Status.of(seat.state));
+    expect(statusOf(seat, fleet.feedFor(homelab)), Status.of(seat.state));
     expect(find.textContaining('waiting for you'), findsNothing);
   });
 

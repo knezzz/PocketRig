@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
@@ -439,7 +440,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
       ProjectShellTarget(:final path) => displayPath(path),
     };
     // On desktop the frame shows the seat's live state: orange when it needs you, green while it works.
-    final status = isSeat ? Status.of((_seat ?? target.seat).state) : null;
+    final status = isSeat ? statusOf(_seat ?? target.seat, activeFeedOf(context)) : null;
     final edge = status?.edge(k);
     return Scaffold(
       backgroundColor: k.termBg,

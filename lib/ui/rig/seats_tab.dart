@@ -1,4 +1,5 @@
 import '../../data/host_store.dart' show isDesktop;
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
@@ -153,7 +154,7 @@ class SeatRow extends StatelessWidget {
     final starting = s.notReady;
     // A seat that did not launch: red, with the daemon's reason, and Retry.
     final failed = s.launchFailed;
-    final status = starting && !failed ? Status.stopped : Status.of(s.state);
+    final status = starting && !failed ? Status.stopped : statusOf(s, activeFeedOf(context));
     return AgentRow(
       name: s.logicalId,
       mainMark: MainMarkOfSeat(s, pill: true),

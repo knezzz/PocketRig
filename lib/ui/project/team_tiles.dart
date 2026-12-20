@@ -15,7 +15,7 @@ import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
 import '../status_shape.dart';
 import '../theme.dart';
-import '../questions_tab.dart' show seatStatusOf;
+import '../questions_tab.dart' show statusOf;
 
 /// Running teams as tiles, one column, two where there is room: the ones that need you first, then the working ones.
 class TeamTiles extends StatelessWidget {
@@ -171,7 +171,7 @@ class _AgentChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final host = AppScope.read(context).active;
-    final status = host == null ? Status.of(seat.state) : seatStatusOf(seat, fleet.feedFor(host));
+    final status = host == null ? Status.of(seat.state) : statusOf(seat, fleet.feedFor(host));
     final c = status.color(k);
     final height = isDesktop ? 28.0 : 32.0;
     // Over the plain surface on an amber tile too, so an idle chip stays grey and is not taken for one that needs you.

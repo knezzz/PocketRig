@@ -590,7 +590,7 @@ class SeatHeader extends StatelessWidget {
     final host = AppScope.read(context).active;
     final feed = host == null ? null : fleet.feedFor(host);
     return Row(children: [
-      StatusShape(seatStatusOf(s, feed), size: 12, label: asksSpoken(s, feed)),
+      StatusShape(statusOf(s, feed), size: 12, label: asksSpoken(s, feed)),
       const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

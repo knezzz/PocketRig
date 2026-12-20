@@ -6,7 +6,7 @@ import '../data/host_store.dart' show isDesktop;
 import '../main.dart' show AppScope;
 import '../models.dart';
 import 'agent_view_switch.dart';
-import 'questions_tab.dart' show asksSpoken, seatStatusOf;
+import 'questions_tab.dart' show asksSpoken, statusOf;
 import 'status_shape.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
@@ -106,10 +106,10 @@ class AgentHeader extends StatelessWidget {
             if (context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active case final host?)
               ListenableBuilder(
                   listenable: fleet.feedFor(host),
-                  builder: (context, _) => StatusShape(seatStatusOf(s, fleet.feedFor(host)),
+                  builder: (context, _) => StatusShape(statusOf(s, fleet.feedFor(host)),
                       size: 14, label: asksSpoken(s, fleet.feedFor(host))))
             else
-              StatusShape(Status.of(s.state), size: 14),
+              StatusShape(statusOf(s, null), size: 14),
           ]);
     final hasBack = showBack && pageHasBack(context);
     return Material(

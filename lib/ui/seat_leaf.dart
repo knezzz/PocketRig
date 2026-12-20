@@ -1,4 +1,5 @@
 import 'main_agent.dart' show MainMarkOfSeat;
+import 'questions_tab.dart' show statusOf;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
@@ -27,7 +28,7 @@ class _Leaf extends StatelessWidget {
     required this.title,
     this.mark,
     required this.meta,
-    required this.state,
+    required this.status,
     required this.onTap,
     this.readOnly = false,
     this.contextUsed,
@@ -42,7 +43,7 @@ class _Leaf extends StatelessWidget {
   /// After the title: the main agent's star.
   final Widget? mark;
   final String meta;
-  final SeatState state;
+  final Status status;
   final VoidCallback onTap;
   final bool readOnly;
 
@@ -64,7 +65,6 @@ class _Leaf extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final ctx = contextUsed;
-    final status = Status.of(state);
     final row = RowTile(
       minHeight: 44,
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
@@ -203,7 +203,7 @@ class SeatLeaf extends StatelessWidget {
           SeatState.stopped => 'Stopped',
         };
     final meta = [
-      if (withoutStatusWord(Status.of(s.state), what) case final w?) w,
+      if (withoutStatusWord(statusOf(s, fleet.feedFor(host)), what) case final w?) w,
       if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt),
       if (subagentsOn(host, s) case final subs?) subs,
       if (s.shortModel != null) s.shortModel!,
@@ -213,7 +213,7 @@ class SeatLeaf extends StatelessWidget {
       title: s.logicalId,
       mark: MainMarkOfSeat(s),
       meta: meta,
-      state: s.state,
+      status: statusOf(s, fleet.feedFor(host)),
       readOnly: s.sessionName == null,
       contextUsed: s.contextUsedPercent,
       said: said,

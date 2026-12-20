@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../questions_tab.dart' show statusOf;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -323,7 +324,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
     final k = Tokens.of(context);
     final host = AppScope.read(context).active;
     final seat = _seat;
-    final status = Status.of(seat.state);
+    final status = statusOf(seat, host == null ? null : fleet.feedFor(host));
     final needs = seat.state == SeatState.needsYou && host != null;
     if (needs) _readPending(host, seat);
     final views = agentViews(seat);

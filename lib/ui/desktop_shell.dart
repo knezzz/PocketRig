@@ -43,7 +43,7 @@ import 'theme.dart';
 import 'account_lines.dart';
 import 'rig_screen.dart' show RigScreen;
 import 'tiles_screen.dart';
-import 'questions_tab.dart' show asksSpoken, openAsksOf, seatStatusOf;
+import 'questions_tab.dart' show asksSpoken, openAsksOf, statusOf;
 
 /// Narrower than this, the desktop window uses the phone layout.
 const desktopPanesMinWidth = 1000.0;
@@ -1177,7 +1177,7 @@ class _RigGroup extends StatelessWidget {
           Opacity(opacity: s.held ? 0.55 : 1, child: AgentRow(
             depth: depth + 1,
             leadInset: _teamIconInset + 8, // its icon a step right of the team's grid icon
-            status: s.held ? Status.idle : seatStatusOf(s, feed),
+            status: s.held ? Status.idle : statusOf(s, feed),
             statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
             name: s.logicalId,

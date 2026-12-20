@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart' show HostFeed;
-import 'questions_tab.dart' show seatStatusOf;
+import 'questions_tab.dart' show statusOf;
 
 import '../models.dart';
 import 'status_shape.dart';
@@ -22,7 +22,7 @@ class TeamGrid extends StatelessWidget {
     final k = Tokens.of(context);
     final seats = [for (final s in rig.seats) if (s.isAgent) s].take(9).toList();
     final stopped = rig.rig.status == 'stopped';
-    Status of(Seat s) => stopped ? Status.stopped : (s.launchFailed ? Status.failed : seatStatusOf(s, feed));
+    Status of(Seat s) => stopped ? Status.stopped : (s.launchFailed ? Status.failed : statusOf(s, feed));
     final statuses = [for (final s in seats) of(s)];
     final colors = [for (final s in statuses) statusInk(s, k)];
     final words = [for (final w in statuses.map((s) => s.label.toLowerCase()).toSet()) '${statuses.where((s) => s.label.toLowerCase() == w).length} $w'];

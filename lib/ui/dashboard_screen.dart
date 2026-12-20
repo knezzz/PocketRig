@@ -1,4 +1,5 @@
 import 'main_agent.dart' show MainMarkOfSeat;
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import '../data/home_order.dart' show stableOrder;
 import 'package:flutter/material.dart';
 
@@ -67,9 +68,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             row: AgentRow(
                   name: s.logicalId,
                   mainMark: MainMarkOfSeat(s),
-                  status: Status.of(s.state),
+                  status: statusOf(s, activeFeedOf(context)),
                   runtime: s.runtime,
-                  needsYou: s.state == SeatState.needsYou,
+                  needsYou: statusOf(s, activeFeedOf(context)) == Status.needsYou,
                   stateInLogo: true,
                   place: (project: r.primaryCwd == null ? null : projectNameOf(r.primaryCwd!), team: host.rigLabel(r.rig.name), computer: host.name),
                   task: seatTask(s),

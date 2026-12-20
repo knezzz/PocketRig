@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
 import '../main.dart';
@@ -52,7 +53,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, {List<Seat> seats = 
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
-                      StatusShape(Status.of(s.state), size: 10, semantics: false),
+                      StatusShape(statusOf(s, activeFeedOf(context)), size: 10, semantics: false),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text.rich(

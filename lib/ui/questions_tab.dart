@@ -40,9 +40,16 @@ bool permissionAsk(Host host, Seat seat, String requestId) {
   return a.total == null || a.open.any((o) => o.id == requestId && o.tags.contains('runner-permission'));
 }
 
-/// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
-Status seatStatusOf(Seat seat, HostFeed? feed) =>
+/// [seat]'s status, the one rule for every place a seat is drawn (icon, name, tile, graph card, tab): Needs you while it has an open
+/// ask, even when its session is idle. [feed] is its computer's; without it (not known) only the session's own state counts.
+Status statusOf(Seat seat, HostFeed? feed) =>
     seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
+
+/// The feed of the active computer, for a screen that draws seats of the computer it is open on.
+HostFeed? activeFeedOf(BuildContext context) {
+  final host = AppScope.read(context).active;
+  return host == null ? null : fleet.feedFor(host);
+}
 
 /// What [seat]'s status mark says while asks to you are open ("Waiting for you, 2 questions"); null otherwise.
 String? asksSpoken(Seat seat, HostFeed? feed) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../../data/host_store.dart' show isDesktop;
 import '../../models.dart';
 import '../kit.dart' show seatLabel;
@@ -63,7 +64,7 @@ class _Tab extends StatelessWidget {
             border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            StatusShape(Status.of(seat.state), size: 8, semantics: false),
+            StatusShape(statusOf(seat, activeFeedOf(context)), size: 8, semantics: false),
             const SizedBox(width: 7),
             SteadyText(seat.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.ink : k.muted)),
           ]),

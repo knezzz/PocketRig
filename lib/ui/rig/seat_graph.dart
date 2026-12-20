@@ -1,4 +1,5 @@
 import '../progress_bar.dart' show ContextBar;
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../usage_strip.dart' show contextColor, contextWeight;
 import 'dart:math';
 
@@ -166,7 +167,7 @@ class SeatNode extends StatelessWidget {
     final k = Tokens.of(context);
     final seat = this.seat;
     final state = seat?.state ?? SeatState.stopped;
-    final shape = Status.of(state);
+    final shape = seat == null ? Status.of(state) : statusOf(seat, activeFeedOf(context));
     final radius = BorderRadius.circular(kRadius);
     final starting = seat?.notReady ?? false;
     final ctx = starting ? null : seat?.contextUsedPercent;

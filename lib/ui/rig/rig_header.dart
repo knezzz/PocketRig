@@ -44,9 +44,6 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions, {bool 
 }
 
 /// 'Team details' over an agent's chat on the Mac: back to the team's screen (its live one when there is one, else a new one).
-/// Why a stopped team's Details button does nothing: it has no tiles to go back to.
-const stoppedWhy = 'Restore the team to see its terminals';
-
 class RigDetailsButton extends StatelessWidget {
   const RigDetailsButton({super.key, required this.rig, required this.projectName, this.selected = false, this.iconOnly = false, this.label = 'Team details', this.unavailable});
   final Rig rig;

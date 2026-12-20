@@ -916,7 +916,6 @@ class _ProjectGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final p = project;
     final t = SeatTally(host, p.rigs, p.loose, project: p);
     // The one order (stableOrder): pins, the main agent, then by name; a status shows on the row, never in its place.
@@ -972,7 +971,7 @@ class _ProjectGroup extends StatelessWidget {
             ? () => removeFolder(context, host, p.path, onRemoved: () => shell?._unpinned(p.path))
             : null,
         // Only what needs you, as an amber number (the canvas's project row is tile and name).
-        tally: waiting == 0 ? null : Text('$waiting', style: metaText(context, color: k.wait, weight: FontWeight.w600)),
+        tally: waiting == 0 ? null : NeedsBadge(waiting),
         view: hasKids ? view : null,
         // The chevron cycles collapsed, active only, all; the long-press list sets one directly.
         onFold: () => fleet.cycle(key, anyActive, start: RigView.all),

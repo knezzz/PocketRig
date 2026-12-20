@@ -594,7 +594,7 @@ Future<void> showQueueCard(
       context: context,
       builder: (_) => Dialog(
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Tokens.of(context).border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kDialogRadius), side: BorderSide(color: Tokens.of(context).border)),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 600, maxHeight: MediaQuery.sizeOf(context).height - 140),
           child: body(null),

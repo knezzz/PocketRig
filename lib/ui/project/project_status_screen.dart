@@ -281,9 +281,9 @@ class _CountCard extends StatelessWidget {
       child: Material(
         color: selected ? k.selected : k.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? k.accent : k.border, width: selected ? 2 : 1)),
+            borderRadius: BorderRadius.circular(kPanelRadius), side: BorderSide(color: selected ? k.accent : k.border, width: selected ? 2 : 1)),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kPanelRadius)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 64),
@@ -338,7 +338,7 @@ class _GroupCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: amber ? k.waitFill : k.surface,
           border: Border.all(color: amber ? k.waitLine : k.border),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kPanelRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -384,7 +384,7 @@ class _Banner extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      decoration: BoxDecoration(border: Border.all(color: k.removed), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(border: Border.all(color: k.removed), borderRadius: BorderRadius.circular(kPanelRadius)),
       child: Row(children: [
         Expanded(child: Text(text, style: TextStyle(fontSize: kText, color: k.ink))),
         TextButton(onPressed: onRetry, child: const Text('Try again')),
@@ -402,7 +402,7 @@ class _Empty extends StatelessWidget {
     final k = Tokens.of(context);
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
         const SizedBox(height: 4),

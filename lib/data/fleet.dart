@@ -264,8 +264,6 @@ class HostFeed extends ChangeNotifier {
     notifyListeners();
   }
 
-  int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
-
   /// The host's projects, needs-you first.
   List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, _host.dismissedFolders);
 
@@ -738,9 +736,6 @@ class Fleet extends ChangeNotifier {
 
   /// Hosts and worktree groups folded shut (they start open); kept while the app runs.
   final Set<String> _flipped = {};
-
-  /// Whether the node [key] is open (they start open).
-  bool isOpen(String key) => !_flipped.contains(key);
 
   void toggle(String key) {
     if (!_flipped.remove(key)) _flipped.add(key);

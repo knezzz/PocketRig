@@ -49,7 +49,7 @@ class _TeamDetailsState extends State<TeamDetails> {
     final codex = agents.length - claude;
     final stopped = rig.status == 'stopped';
     final redButton = OutlinedButton(
-        style: OutlinedButton.styleFrom(foregroundColor: k.removed),
+        style: OutlinedButton.styleFrom(foregroundColor: k.kill),
         onPressed: () => stopped ? deleteRig(context, rig, onDeleted: onDeleted) : stopRig(context, rig, seats),
         child: Text(stopped ? 'Delete…' : 'Stop…'));
     return ListView(

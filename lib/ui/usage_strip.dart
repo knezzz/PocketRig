@@ -80,12 +80,6 @@ class HostUsageBar extends StatelessWidget {
   /// The clock the bars read: fixed in tests and goldens.
   static DateTime clock() => debugUsageClock ?? DateTime.now();
 
-  /// [host]'s Claude readings, the 5-hour then the weekly one, for the windows it has (a sidebar's rows).
-  static List<UsageReading> claudeReadings(Host host, [DateTime? now]) => [
-        for (final w in const [fiveHour, weekly])
-          if (_of(host, w, now, 'claude') case final r?) r.$2,
-      ];
-
   /// "Claude 5-hour usage 31%" / "Claude 7-day usage 62%": what a bar says to a screen reader, for rows that read it themselves.
   static String? labelFor(Host host, String window, [DateTime? now]) {
     final r = _of(host, window, now);

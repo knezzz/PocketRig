@@ -36,7 +36,7 @@ class DetailsCard extends StatelessWidget {
     DetailRow fact(String label, Widget v, {bool last = false, VoidCallback? onTap}) =>
         DetailRow(label, v, onTap: onTap, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), stacked: true, divider: !last);
     return Container(
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (host != null) fact('Computer', Text(host.name, style: TextStyle(fontSize: kText))),
         if (s.cwd != null) fact('Folder', Text(displayPath(s.cwd!), style: mono(context, size: kSmall, color: k.ink))),
@@ -83,7 +83,7 @@ class QuestionsCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Container(
-            decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
             clipBehavior: Clip.antiAlias,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final a in asks.closed.take(2))

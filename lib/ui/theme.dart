@@ -220,6 +220,8 @@ bool animateStatusSpinners = true;
 double get kRadius => isDesktop ? 7 : 10;
 const kCardRadius = 10.0;
 const kDialogRadius = 14.0;
+/// A panel or card that stands on its own (a group card, the details card, a permission ask).
+const kPanelRadius = 14.0;
 
 /// The muted red of a seat at its usage limit ("at usage limit · resets 2h"): not the alarm red, not working green.
 Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;

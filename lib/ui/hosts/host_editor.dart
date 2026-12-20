@@ -854,7 +854,7 @@ class _HostEditorState extends State<HostEditor> {
                 const SizedBox(height: 24),
                 TextButton(
                   onPressed: _remove,
-                  style: TextButton.styleFrom(foregroundColor: k.removed, alignment: Alignment.centerLeft, padding: EdgeInsets.zero).merge(sheetAction),
+                  style: TextButton.styleFrom(foregroundColor: k.kill, alignment: Alignment.centerLeft, padding: EdgeInsets.zero).merge(sheetAction),
                   child: const Text('Remove from list…'),
                 ),
               ],
@@ -891,7 +891,7 @@ class _HostEditorState extends State<HostEditor> {
               style: TextStyle(fontSize: kText)),
           const SizedBox(height: 8),
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: k.removed, side: BorderSide(color: k.removed)),
+            style: OutlinedButton.styleFrom(foregroundColor: k.kill, side: BorderSide(color: k.kill)),
             onPressed: () => setState(() {
               _pinType = _changedKey!.$1;
               _pinFingerprint = _changedKey!.$2;

@@ -214,7 +214,7 @@ class _SectionState extends State<_Section> {
     return Material(
       color: k.surface,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
           button: true,

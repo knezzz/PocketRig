@@ -95,7 +95,7 @@ class RequestCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: done ? k.surface : k.waitFill,
           border: Border.all(color: done ? k.border : k.waitLine),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kPanelRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

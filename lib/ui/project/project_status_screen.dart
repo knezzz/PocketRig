@@ -240,7 +240,7 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
                         ),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('Each group keeps its order, oldest first, so rows do not jump. Tap a number to show only that group. Tap a row to open the task.',
+                      child: Text('Tap a number to show only that group. Tap a row to open the task.',
                           style: metaText(context, color: k.muted)),
                     ),
                   ],
@@ -352,7 +352,7 @@ class _GroupCard extends StatelessWidget {
           for (final r in visible)
             TaskRow(r.q,
                 yours: yours,
-                words: rowWords(r, byId),
+                words: rowWords(r, byId, now, yours),
                 tail: [if (r.q.updated != null) statusAge(r.q, now), r.team],
                 onTap: () => onOpen(r),
                 trailing: isDesktop && amber ? FilledButton(onPressed: () => onAnswer(r), style: compactAction, child: Text(r.q.humanQuestions.isEmpty ? 'Allow' : 'Answer')) : null),

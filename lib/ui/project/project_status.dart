@@ -1,6 +1,6 @@
 import '../../api/openrig_client.dart';
 import '../../models.dart';
-import '../rig/queue_board.dart' show chosenLabel, forYou, personAsk, span;
+import '../rig/queue_board.dart' show chosenLabel, forYou, personAsk, span, stateLine;
 
 /// The four groups of a project's status page, in the order they are drawn.
 enum StatusGroup {
@@ -67,13 +67,13 @@ String blockedWords(QueueItem q, Map<String, QueueItem> byId) {
 }
 
 /// The words after the team pill.
-String rowWords(StatusRow r, Map<String, QueueItem> byId) {
+String rowWords(StatusRow r, Map<String, QueueItem> byId, DateTime now, Set<String>? yours) {
   final q = r.q;
   switch (r.group) {
     case StatusGroup.waiting:
       return '${seatName(q.sourceSession)} asks you';
     case StatusGroup.progress:
-      return seatName(q.destinationSession);
+      return q.state == 'pending' ? stateLine(q, byId, now, yours).text : seatName(q.destinationSession);
     case StatusGroup.blocked:
       return blockedWords(q, byId);
     case StatusGroup.done:

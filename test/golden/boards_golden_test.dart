@@ -59,6 +59,7 @@ import 'package:pocket_rig/ui/dashboard_screen.dart' show DashboardScreen;
 import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
+import 'package:pocket_rig/ui/rig/team_details.dart' show TeamDetails;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show StartingCard;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
@@ -840,6 +841,28 @@ void main() {
     });
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
+    for (final (name, expand) in [('', false), ('_all', true)]) {
+      _board('2e_team_details_activity$name', '2e · Team Details with Activity${expand ? ', Show all' : ''}', () => Scaffold(body: TeamDetails(
+            rig: rigFromFixture('r-conveyor'),
+            seats: [for (final n in nodes['r-conveyor']!) seatFromFixture('r-conveyor', '${n['logicalId']}')],
+            projectName: 'app',
+            onDeleted: () {},
+          )), width: 700, height: 2300, after: (tester) async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        if (expand) {
+          for (final which in [0, 1]) {
+            final link = find.text('Show all 4');
+            if (link.evaluate().isEmpty) break;
+            await tester.ensureVisible(link.at(which == 0 ? 0 : link.evaluate().length - 1));
+            await tester.tap(link.at(which == 0 ? 0 : link.evaluate().length - 1), warnIfMissed: false);
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      });
+    }
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
     // An agent's Info: the current task and the queue (impl has one in progress and one waiting).
     for (final w in [390.0, 320.0]) {

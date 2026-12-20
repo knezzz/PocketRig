@@ -16,6 +16,7 @@ import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
 import 'package:pocket_rig/ui/open_agents_on.dart' show openAgentsOn;
 import 'package:pocket_rig/ui/theme.dart';
 
+import 'fake_dialog.dart' show bashDialogLook, isAnswerLook;
 import 'golden/fixtures.dart';
 
 void main() {
@@ -237,6 +238,26 @@ void main() {
     expect(find.textContaining('lead wants to run'), findsOneWidget);
     expect(find.text('Deny'), findsOneWidget);
     expect(find.text('Allow once'), findsOneWidget);
+    closeGraphPanel();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Allow once in the panel: the card is gone right after the keys go in, as on Needs you', (tester) async {
+    await pumpGraph(tester, rig: 'r-conveyor');
+    final shell = SshExec.debugConnect!;
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+          if (cmd.contains('send-keys')) return 'POCKETRIG_READY\nPOCKETRIG_SENT\n';
+          if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
+          return (await shell(h)).run(cmd);
+        });
+    await tester.tap(find.text('lead').first);
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.text('Allow once'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Allow once'), findsNothing, reason: 'the answered card is not left looking unanswered');
     closeGraphPanel();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));

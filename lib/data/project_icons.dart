@@ -28,6 +28,10 @@ const iconRunBudget = 4 * 1024 * 1024;
 /// One file's cap: nothing bigger is read.
 const iconFileCap = 1024 * 1024;
 
+/// The largest side, in pixels, of a picture that is decoded: a small file can hold a huge image (a decompression bomb), so a PNG
+/// whose header says more is skipped on the host and again here.
+const iconMaxSide = 1024;
+
 const _mark = '@@icon';
 
 /// The one read-only shell command that looks for each of [paths]' icon on a host and prints, per project, `@@icon<TAB>path`
@@ -37,6 +41,9 @@ const _mark = '@@icon';
 String projectIconScript(List<String> paths, {int budget = iconRunBudget}) => '''
 specs=${shQuote(_specs)}
 budget=$budget; used=0
+# A hung folder must not leave this running: it ends itself after 45 s (the app waits 60).
+(sleep 45; kill -TERM \$\$) </dev/null >/dev/null 2>&1 &
+wd=\$!
 dimof() { od -An -tu1 -N24 "\$1" | tr '\\n' ' ' | awk '\$1==137 && \$2==80 && \$3==78 && \$4==71 { print \$17*16777216+\$18*65536+\$19*256+\$20, \$21*16777216+\$22*65536+\$23*256+\$24; next } { print 0, 0 }'; }
 pickin() {
   printf '%s\\n' "\$specs" | while IFS='|' read -r dirs pats; do
@@ -57,6 +64,7 @@ pickin() {
           done
         done
       done | head -60 | awk '
+        \$1 > $iconMaxSide || \$2 > $iconMaxSide { next }
         { w[NR]=\$1; h[NR]=\$2; l[NR]=\$0 }
         END {
           for (i=1;i<=NR;i++) if (w[i]==h[i] && w[i]>0) {
@@ -85,6 +93,7 @@ for p in ${paths.map(shQuote).join(' ')}; do
   printf '$_mark\\t%s\\n' "\$q"
   base64 < "\$r/\$f" | tr -d '\\n'; echo
 done
+kill \$wd 2>/dev/null
 ''';
 
 /// What [projectIconScript] printed: each project's image bytes, or null for "no icon".
@@ -115,13 +124,25 @@ class ProjectIcon {
   final double l, t, side;
   final bool plate;
 
+  static const _decodeSide = 256;
+
+  /// A PNG's width and height from its header, or null when [b] isn't one.
+  static (int, int)? pngSize(Uint8List b) {
+    if (b.length < 24 || b[0] != 137 || b[1] != 80 || b[2] != 78 || b[3] != 71) return null;
+    final d = ByteData.sublistView(b);
+    return (d.getUint32(16), d.getUint32(20));
+  }
+
   /// Reads [b]: null when it isn't a picture the app can draw, or isn't square.
   static Future<ProjectIcon?> read(Uint8List? b) async {
     if (b == null) return null;
     ui.Codec? codec;
     ui.Image? img;
     try {
-      codec = await ui.instantiateImageCodec(b);
+      // A PNG says its size in its header: a huge one is never decoded. Any picture is decoded at 256 px at most, not full size.
+      final head = pngSize(b);
+      if (head != null && (head.$1 > iconMaxSide || head.$2 > iconMaxSide)) return null;
+      codec = await ui.instantiateImageCodec(b, targetWidth: _decodeSide);
       img = (await codec.getNextFrame()).image;
       final w = img.width, h = img.height;
       if (w != h) return null;

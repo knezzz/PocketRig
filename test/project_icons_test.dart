@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,14 @@ void main() {
     expect(got['b'], isNull);
   });
 
+  test('a picture whose header says more than 1024 px is skipped on the host, however small the file (a decompression bomb)', () {
+    const d = 'a/ios/Runner/Assets.xcassets/AppIcon.appiconset';
+    put('$d/bomb.png', png(8000, 8000));
+    expect(search(['a'])['a'], isNull, reason: 'the only candidate is too big: none, not a decode');
+    put('$d/ok.png', png(512, 512));
+    expect(search(['a'])['a'], png(512, 512), reason: 'the others still count');
+  });
+
   test('a file name with a newline cannot forge a candidate: an outside symlink is never read', () {
     File('${root.path}/SECRET').writeAsBytesSync(png(512, 512, pad: 50));
     Directory('${root.path}/a/web/icons').createSync(recursive: true);
@@ -118,6 +127,19 @@ void main() {
     expect(solid.side, greaterThan(0.7));
     expect(await ProjectIcon.read(onePx), isNotNull);
     expect(await ProjectIcon.read(Uint8List.fromList([1, 2, 3])), isNull);
+  });
+
+  testWidgets('the app never decodes a huge picture: its header is read first, and a big-but-allowed one is decoded at 256 px', (tester) async {
+    await tester.runAsync(() async {
+      expect(await ProjectIcon.read(png(8000, 8000)), isNull, reason: 'refused from the header, nothing decoded');
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawRect(const Rect.fromLTWH(0, 0, 1000, 1000), Paint()..color = const Color(0xFF225588));
+      final img = await rec.endRecording().toImage(1000, 1000);
+      final big = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      final icon = await ProjectIcon.read(big);
+      expect(icon, isNotNull);
+      expect(icon!.plate, isFalse);
+    });
   });
 
   group('ProjectTile', () {

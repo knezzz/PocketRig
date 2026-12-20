@@ -58,7 +58,7 @@ extension _ChatMedia on _ChatPageState {
           added: add + del == 0 ? null : add,
           removed: add + del == 0 ? null : del,
           spoken: files.length == 1 ? 'Changed file ${files.single.key.split('/').last}' : '${files.length} files changed',
-          onTap: files.length == 1 ? () => _openFile(files.single.key) : _loose ? _showFiles : () => openOutput(context, _seat, 'Files changed'),
+          onTap: files.length == 1 ? () => _openFile(files.single.key) : () => openOutput(context, _seat, 'Files changed'),
         ),
       if (prs.isNotEmpty)
         SessionPill(
@@ -72,7 +72,7 @@ extension _ChatMedia on _ChatPageState {
           icon: Icons.photo_library_outlined,
           label: media.length == 1 ? media.single.split('/').last : '${media.length} images & videos',
           spoken: media.length == 1 ? 'Media ${media.single.split('/').last}' : '${media.length} images and videos',
-          onTap: media.length == 1 ? () => _openMedia(media.single) : _loose ? _showMedia : () => openOutput(context, _seat, 'Images'),
+          onTap: media.length == 1 ? () => _openMedia(media.single) : () => openOutput(context, _seat, 'Images'),
         ),
       if (count > 0 && _subagents.isEmpty) subagentsPill,
     ]);

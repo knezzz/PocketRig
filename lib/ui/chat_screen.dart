@@ -517,13 +517,6 @@ class _ChatPageState extends State<ChatPage> {
 
   void _openUrl(Uri u) => launchUrl(u, mode: LaunchMode.externalApplication);
 
-  /// A path shown relative to the session's folder.
-  String _relative(String path) {
-    final cwd = _seat.cwd ?? _transcript.cwd;
-    return cwd != null && path.startsWith('$cwd/') ? path.substring(cwd.length + 1) : path;
-  }
-
-  /// A sheet with every file, artifact or pull request of one kind.
   /// Presses Esc in the agent's pane: Claude Code stops the turn it's on.
   Future<void> _interrupt() async {
     final host = AppScope.read(context).active;

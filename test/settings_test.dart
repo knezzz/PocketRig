@@ -76,6 +76,8 @@ void main() {
     expect(find.text('Off'), findsNothing, reason: 'an empty group is hidden');
     expect(find.text('+ Add'), findsOneWidget);
     expect(find.byTooltip('More for homelab'), findsOneWidget);
+    expect(tester.getSize(find.ancestor(of: find.text('+ Add'), matching: find.byType(TextButton)).first).height, greaterThanOrEqualTo(44), reason: '+ Add is a 44 high target');
+    expect(tester.getSize(find.byTooltip('More for homelab')).height, greaterThanOrEqualTo(44), reason: 'so is the ⋯');
     expect(find.byTooltip('More for macbook'), findsOneWidget);
     await tester.tap(find.byTooltip('More for homelab'));
     await _settle(tester);

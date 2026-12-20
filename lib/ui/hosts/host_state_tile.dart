@@ -219,7 +219,6 @@ class _HostStateTileState extends State<HostStateTile> {
             // 44 high to hit; the same host actions as everywhere (Rescan, Schedules, Restore stopped teams).
             IconButton(
               tooltip: 'More for ${h.name}',
-              visualDensity: VisualDensity.compact,
               onPressed: () => showHostActions(context, h),
               icon: const Icon(Icons.more_horiz, size: 20),
             ),

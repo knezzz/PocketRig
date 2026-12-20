@@ -22,7 +22,7 @@ import 'rig/rig_actions.dart';
 import 'rig/team_details.dart' show TeamDetails;
 import 'rig/team_header.dart' show teamHeader;
 import 'rig/rig_tab_strip.dart';
-import 'tiles_screen.dart' show TilesScreen, enlargeRequest, tilesEnlarge;
+import 'tiles_screen.dart' show TilesScreen, enlargeRequest, tilesEnlarge, tilesEnlargedRig;
 import 'open_agents_on.dart' show openAgentsOn;
 import 'agent_view_switch.dart' show AgentView;
 import 'rig/work_queue_screen.dart' show isOpenQueueState;
@@ -347,12 +347,20 @@ class RigScreenState extends State<RigScreen> with Polling {
           }
         }));
     // One header on every view of a team, Mac and phone; the tab row is under it.
-    final header = teamHeader(context,
-        rig: _rig, seats: _seats, projectName: widget.projectName, bottom: tabStrip, onDeleted: () => _leaveRig(context, _rig.id));
+    // With an agent enlarged on the Tiles its header sits under this one and has the ⋯ (with the team's rows): one ⋯ in the stack.
+    final header = ValueListenableBuilder<String?>(
+        valueListenable: tilesEnlargedRig,
+        builder: (context, enlargedRig, _) => teamHeader(context,
+            rig: _rig,
+            seats: _seats,
+            projectName: widget.projectName,
+            bottom: tabStrip,
+            withMore: !(_tab == RigTab.tiles && _plugin == null && enlargedRig == _rig.id),
+            onDeleted: () => _leaveRig(context, _rig.id)));
     Widget body(RigTab t, bool wide) => switch (t) {
           // The Tiles are built when first opened and then kept, so their terminals stay connected behind the other tabs.
           RigTab.tiles => _tilesBuilt
-              ? TilesScreen(rig: _rig, seats: _seats, projectName: widget.projectName, enlarge: _enlarge)
+              ? TilesScreen(rig: _rig, seats: _seats, projectName: widget.projectName, enlarge: _enlarge, onDeleted: () => _leaveRig(context, _rig.id))
               : const SizedBox.shrink(),
           RigTab.output => OutputTab(rigId: _rig.id, seats: _seats),
           RigTab.details => TeamDetails(rig: _rig, seats: _seats, projectName: widget.projectName, active: t == _tab, onDeleted: () => _leaveRig(context, _rig.id)),

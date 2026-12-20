@@ -17,7 +17,8 @@ import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
 import '../terminal/transport.dart';
 import 'kit.dart' show FitSpans;
-import 'action_rows.dart' show showActionRows;
+import 'action_rows.dart' show ActionRows, showActionRows;
+import 'rig/rig_bar.dart' show rigBarWideRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'agent_panels.dart' show AgentInfoButton, DockTab, PanelPreviewHost, openDockTab;
@@ -51,6 +52,9 @@ Widget rigHome(RigWithSeats r, String projectName, {String? enlarge, Key? key}) 
 /// null; a request still set after [tilesEnlarge] returns found no such tiles.
 final enlargeRequest = ValueNotifier<({String rigId, String seat})?>(null);
 
+/// The id of the team whose Tiles have an agent enlarged: its agent header sits under the team's, and carries the one ⋯ (with the team's rows).
+final tilesEnlargedRig = ValueNotifier<String?>(null);
+
 /// Enlarges [seat] in its rig's tiles when they are on top of the content panel; false when they aren't.
 bool tilesEnlarge(String rigId, String seat) {
   enlargeRequest.value = (rigId: rigId, seat: seat);
@@ -75,7 +79,8 @@ bool terminalInTile(BuildContext context, Seat seat) {
 /// Every running agent of a rig as a live terminal in one grid (desktop). Each tile reflows, resizing its agent's window
 /// to the tile; a double click enlarges one, and another shrinks it back. [enlarge] opens with that seat enlarged.
 class TilesScreen extends StatefulWidget {
-  const TilesScreen({super.key, required this.rig, required this.seats, required this.projectName, this.enlarge});
+  const TilesScreen({super.key, required this.rig, required this.seats, required this.projectName, this.enlarge, this.onDeleted});
+  final VoidCallback? onDeleted;
   final Rig rig;
   final String projectName;
   final List<Seat> seats;
@@ -154,6 +159,10 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     _flip.dispose();
     _vscroll.dispose();
     _poll?.cancel();
+    final rigId = widget.rig.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (tilesEnlargedRig.value == rigId) tilesEnlargedRig.value = null;
+    });
     super.dispose();
   }
 
@@ -224,7 +233,8 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
         [TextSpan(text: cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}')],
       ], style: metaText(context)),
       menuTooltip: 'Actions for ${s.logicalId}',
-      onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(),
+      onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(
+          team: rigBarWideRows(context, widget.rig, widget.seats, projectName: widget.projectName, onDeleted: widget.onDeleted)),
       // The tile's own view, switched in place: the chat and the terminal share the enlarged tile.
       showing: _viewOf(s),
       views: agentViews(s),
@@ -241,6 +251,10 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     final k = Tokens.of(context);
     // One agent: its tile is the enlarged view (the full header, the dock), not a grid of one.
     final enlarged = _seats.length == 1 ? 0 : _seats.indexWhere((s) => s.logicalId == _enlarged);
+    final shown = enlarged >= 0 ? widget.rig.id : null;
+    if (tilesEnlargedRig.value != shown && (shown != null || tilesEnlargedRig.value == widget.rig.id)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => tilesEnlargedRig.value = shown);
+    }
     // The sidebar marks the enlarged agent, else the rig.
     // Only while the tiles are the screen on show: behind the rig page (a host keeps them alive) they leave the sidebar alone.
     if (_shown) showsInPanel(context, enlarged >= 0 ? seatPanelKey(_seats[enlarged]) : 'rig:${widget.rig.id}');
@@ -440,7 +454,7 @@ class _TileState extends State<_Tile> {
   }
 
   /// The agent's ⋯ list, the one its header has: Open as chat / terminal (the tile enlarges), Agent details, Reconnect...
-  void _menu() {
+  void _menu({ActionRows? team}) {
     final seat = widget.seat;
     final reconnect = (Icons.refresh_outlined, 'Reconnect', null, _reconnect);
     final rows = seatMenuRows(context, widget.rigName, seat,
@@ -459,8 +473,9 @@ class _TileState extends State<_Tile> {
             () => _openTab(DockTab.info)
           ),
         ...rows.items,
+        ...?team?.items,
       ],
-      danger: rows.danger,
+      danger: [...rows.danger, ...?team?.danger],
     ));
   }
 

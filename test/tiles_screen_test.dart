@@ -171,11 +171,11 @@ void main() {
     expect(row, findsOneWidget, reason: 'the enlarged tile\'s agent row');
     expect(find.descendant(of: row, matching: find.text('lead')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the team row above has the Back');
-    // The team header keeps the tab row and the ⋯.
+    // The team header keeps the tab row; the ⋯ is the agent's alone (it carries the team's rows).
     expect(find.byType(TabStrip<String>), findsOneWidget);
-    final rig0 = tester.getRect(find.byTooltip('Team options'));
+    expect(find.byTooltip('Team options'), findsNothing);
     final agentMenu = tester.getRect(find.byTooltip('Actions for lead'));
-    expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the team ⋯ above');
+    expect(agentMenu.right, lessThanOrEqualTo(1400), reason: 'the agent ⋯ at the right edge');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('Chat'))).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
@@ -309,7 +309,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TerminalScreen), findsNothing, reason: 'no bare terminal screen');
     expect(find.byType(RigScreen), findsOneWidget, reason: 'the team\'s computer');
-    expect(find.byTooltip('Team options'), findsOneWidget, reason: 'with the team row');
+    expect(find.byTooltip('Team options'), findsNothing, reason: 'the agent row under the team row has the one ⋯');
     expect(find.byType(AgentHeader), findsOneWidget, reason: 'and impl\'s agent row: its tile is enlarged');
     expect(find.descendant(of: find.byType(AgentHeader), matching: find.text('impl')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -481,6 +481,23 @@ void main() {
     }
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
+
+  testWidgets('a team with an agent enlarged has one ⋯: the agent\'s, with the team\'s rows', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    debugOpenTerminal = (h, t) async => _Recording(<String>[]);
+    final rig = rigFromFixture('r-conveyor');
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rig, projectName: 'app', enlarge: 'lead'), root: true, width: 1400, height: 900)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Team options'), findsNothing, reason: 'the agent header under the team header has the ⋯');
+    await tester.tap(find.byTooltip('Actions for lead'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton, 'Message all'), findsOneWidget, reason: 'the team\'s rows are in the agent\'s list');
+  });
 }
 
 class _Recording extends FakeTerminal {
@@ -499,4 +516,5 @@ class _Depth extends NavigatorObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => count--;
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => count--;
+
 }

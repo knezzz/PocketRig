@@ -15,7 +15,7 @@ import 'rig_bar.dart' show showRigSheet;
 /// with the status icon after it, 'project · computer · N agents · N needs you' under it (the phone keeps project and computer),
 /// and one ⋯ at the right whose list has New, Message all, Room, Reminders and the team's options. [bottom] is the tab row.
 PageHeader teamHeader(BuildContext context,
-    {required Rig rig, required List<Seat> seats, required String projectName, Widget? bottom, VoidCallback? onDeleted, bool showBack = true}) {
+    {required Rig rig, required List<Seat> seats, required String projectName, Widget? bottom, VoidCallback? onDeleted, bool showBack = true, bool withMore = true}) {
   final k = Tokens.of(context);
   final host = AppScope.of(context).active;
   final withSeats = RigWithSeats(rig, seats);
@@ -39,6 +39,7 @@ PageHeader teamHeader(BuildContext context,
       child: Text(parts.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: k.muted, fontSize: kSmall)),
     ),
     actions: [
+      if (withMore)
       // A bordered 44 box: its edge, not an ink inside it, sits on the gutter (a bare IconButton is moved out by the header).
       SizedBox.square(
         dimension: 44,

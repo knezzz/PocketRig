@@ -34,6 +34,7 @@ import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/new_sheet.dart' show NewKind, showNew;
+import '../../test/fake_dialog.dart' show bashDialogLook, isAnswerLook;
 import 'package:pocket_rig/ui/agent_panels.dart' show DockTab;
 import 'package:pocket_rig/ui/computers_screen.dart' show ComputersScreen;
 import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
@@ -169,6 +170,9 @@ Future<String> _demoScan(String cmd) async {
       _ => '',
     };
   }
+  // Answering a permission card: the pane shows the lead's Bash dialog, and the keys go in (nothing is typed anywhere).
+  if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
+  if (cmd.contains('POCKETRIG_READY') && cmd.contains('send-keys')) return 'POCKETRIG_READY\nPOCKETRIG_SENT\n';
   // Schedules: the list the mockups show, and any change "works" (nothing is changed).
   if (cmd.contains('pr-json')) return _demoSchedules();
   if (cmd.contains('pocketrig-schedule-ok')) return 'pr-home /Users/me\npocketrig-schedule-ok\n';
@@ -224,6 +228,10 @@ Future<HostStore> demoSetup({String variant = ''}) async {
             }
             if (h.id == homelab.id && (req.url.path.startsWith('/api/apps/v1/') || req.url.path == '/api/gateway/participants')) {
               return _coreApp(req);
+            }
+            // A typed reply to a waiting agent (message delivery): accepted, as a real daemon does for a seat that is up.
+            if (req.method == 'POST' && req.url.path == '/api/transport/send') {
+              return http.Response(jsonEncode({'ok': true, 'outcome': 'delivered'}), 200, headers: {'content-type': 'application/json'});
             }
             // Everything else is the fixtures' daemon. A request can be sent once, so this one is copied for it.
             final copy = http.Request(req.method, req.url)

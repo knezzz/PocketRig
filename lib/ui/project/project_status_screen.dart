@@ -95,16 +95,27 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
 
   bool _loading = false;
 
+  /// A load asked for while one runs (a queue event mid-read): one more runs when this one ends, so the page does not wait for the poll.
+  bool _again = false;
+
   @override
   Future<void> load() async {
     final api = AppScope.clientOf(context);
     final project = _project;
-    if (api == null || project == null || _loading) return;
+    if (api == null || project == null) return;
+    if (_loading) {
+      _again = true;
+      return;
+    }
     _loading = true;
     try {
       await _read(api, project);
     } finally {
       _loading = false;
+    }
+    if (_again && mounted) {
+      _again = false;
+      await load();
     }
   }
 

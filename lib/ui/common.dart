@@ -92,9 +92,9 @@ mixin Polling<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    _unlisten(); // first: dropping the live connection notifies, and that would start a new poll timer
     _timer?.cancel();
     _soon?.cancel();
-    _unlisten();
     super.dispose();
   }
 }

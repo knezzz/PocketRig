@@ -64,6 +64,18 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('on a phone with a notch the Home title starts below the top inset (the clock and camera)', (tester) async {
+    final store = await installFakes();
+    AppShell.debugStartOnTeams = true;
+    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome()))); // phone() pads the top by 47
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(tester.getTopLeft(find.byKey(const ValueKey('rigs-bar'))).dy, greaterThanOrEqualTo(47));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('a host that goes offline: its last lists do not count in the "need you" strip', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;

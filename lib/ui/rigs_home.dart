@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../data/chat_cache.dart' show chatKey;
 import '../data/fleet.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../data/home_order.dart';
 import '../data/accounts.dart' show accountsNow;
 import 'account_lines.dart';
@@ -196,7 +197,8 @@ class _RigsHomeState extends State<RigsHome> {
     final offline = [for (final h in hosts) if (fleet.feedFor(h).error != null) h];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      // The top inset is added here: an explicit padding replaces the ListView's own, which is what cleared the notch and clock.
+      padding: EdgeInsets.fromLTRB(16, isDesktop ? 12 : 12 + MediaQuery.paddingOf(context).top, 16, 24),
       children: [
         _homeHeader(context, actions: [
           if (store.hosts.length > 1)

@@ -377,7 +377,13 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
           Expanded(
             child: pageBody(ListView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                children: [ProgressBody(key: ValueKey('progress-${widget.rig.id}'), rig: widget.rig, mission: _mission)])),
+                children: [
+                  Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: ProgressBody(key: ValueKey('progress-${widget.rig.id}'), rig: widget.rig, mission: _mission))),
+                ])),
           ),
         ]);
       }

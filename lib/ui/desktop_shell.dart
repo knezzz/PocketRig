@@ -121,12 +121,25 @@ String worktreePanelKey(String project, String name) => 'worktree:$project/$name
 
 String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.logicalId}';
 
-/// How the sidebar (and the palette) opens a rig's seat: an agent with a tile opens enlarged in its rig's tiles
-/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen.
-void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig) =>
-    TilesScreen.tiled(s) && !opensAsChat(s)
+/// How a rig's seat opens, from the sidebar, the palette, Home, the Work board: an agent with a tile opens enlarged in its rig's tiles
+/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen. [screen] is the page
+/// when it is not the tile (default [seatScreen]); given, it is always the page.
+void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig, {Widget Function()? screen}) =>
+    screen == null && TilesScreen.tiled(s) && !opensAsChat(s)
         ? openRig(enlarge: s.logicalId)
-        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rigName, s)));
+        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => screen?.call() ?? seatScreen(rigName, s)));
+
+/// [openSeat] for a seat of [host]'s rig named [rigName], from anywhere under the shell: the one way an agent opens.
+void openSeatInShell(BuildContext context, Host host, String rigName, Seat s, {Widget Function()? screen}) {
+  useHost(context, host);
+  final shell = context.findAncestorStateOfType<_AppShellState>();
+  final project = fleet.feedFor(host).projects.where((p) => p.rigs.any((r) => r.rig.name == rigName)).firstOrNull;
+  final r = project?.rigs.where((r) => r.rig.name == rigName).firstOrNull;
+  openSeat(context, rigName, s, ({enlarge}) {
+    if (shell != null && project != null && r != null) return shell._openRig(host, project.path, project.name, r, enlarge: enlarge);
+    detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => screen?.call() ?? seatScreen(rigName, s)));
+  }, screen: screen);
+}
 
 /// The detail pane while a wide desktop window shows one, cleared for a new
 /// screen; null otherwise. For openers outside any list (alerts, the banner).

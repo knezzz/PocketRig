@@ -7,10 +7,8 @@ import '../../data/home_order.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
-import '../chat_screen.dart' show seatScreen;
-import '../common.dart';
 import '../desktop_menu.dart' show anchorNextMenu;
-import '../desktop_shell.dart' show detailNavigator;
+import '../desktop_shell.dart' show openSeatInShell;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
 import '../status_shape.dart';
@@ -146,10 +144,7 @@ class _Tile extends StatelessWidget {
                 for (final s in seats)
                   _AgentChip(
                       seat: s,
-                      onTap: () {
-                        useHost(context, host);
-                        detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rig.rig.name, s)));
-                      }),
+                      onTap: () => openSeatInShell(context, host, rig.rig.name, s)),
               ]),
             ]),
           ),

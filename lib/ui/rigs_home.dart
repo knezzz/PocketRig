@@ -27,7 +27,6 @@ import 'page_column.dart';
 import 'project_actions.dart' show openShell, showProjectActions;
 import 'project/project_status_screen.dart' show ProjectStatusScreen;
 import 'project_tally.dart';
-import 'chat_screen.dart' show seatScreen;
 import 'status_shape.dart';
 import 'action_rows.dart' show showActionRows;
 import 'theme.dart';
@@ -321,10 +320,7 @@ class _RigsHomeState extends State<RigsHome> {
     for (final h in hosts) {
       final feed = fleet.feedFor(h);
       if (feed.error != null) continue;
-      void open(Seat s, String rig) {
-        useHost(context, h);
-        detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(rig, s)));
-      }
+      void open(Seat s, String rig) => openSeatInShell(context, h, rig, s);
       for (final p in feed.projects) {
         for (final r in _runningRigs(p)) {
           for (final s in r.seats) {
@@ -422,10 +418,7 @@ class _RigsHomeState extends State<RigsHome> {
                         seat: s,
                         team: h.rigLabel(r.rig.name),
                         feed: fleet.feedFor(h),
-                        onTap: () {
-                          useHost(context, h);
-                          detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(r.rig.name, s)));
-                        },
+                        onTap: () => openSeatInShell(context, h, r.rig.name, s),
                       ),
       ];
 

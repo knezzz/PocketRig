@@ -17,7 +17,7 @@ import '../../terminal/transport.dart' show SeatTarget;
 import '../agent_panels.dart' show hasQuestions;
 import '../agent_panels_sheet.dart' show questionsOnOpen;
 import '../chat_screen.dart' show ChatScreen;
-import '../desktop_shell.dart' show detailNavigator;
+import '../desktop_shell.dart' show openSeatInShell;
 import '../terminal_screen.dart' show TerminalScreen;
 import 'add_to_queue_sheet.dart';
 import 'queue_actions.dart';
@@ -28,15 +28,15 @@ import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
 bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
 
 
-/// "Open <seat>" for [session]: its seat in [rig], opened as tapping it elsewhere does (the chat for Claude, the terminal otherwise).
-/// Null when the rig has no such seat: no button. [questions]: open the agent on its Questions tab, at that ask.
+/// "Open <seat>" for [session]: its seat in [rig], opened the one way an agent opens ([openSeatInShell]: enlarged in the rig's tiles
+/// when it has a tile, else its chat or terminal). Null when the rig has no such seat: no button. [questions]: open the agent on its
+/// Questions tab, at that ask, as its chat (the tab's reply field takes the focus).
 ({String label, VoidCallback open})? openSeatOf(BuildContext context, Rig rig, String? session, {String? questions}) {
   final host = AppScope.read(context).active;
   if (host == null || session == null) return null;
   final live = fleet.feedFor(host).rigs.where((r) => r.rig.id == rig.id).firstOrNull;
   final seat = live?.seats.where((s) => s.sessionName == session && s.isAgent).firstOrNull;
   if (seat == null) return null;
-  final name = rig.name;
   return (
     label: 'Open ${seat.logicalId}',
     open: () {
@@ -45,11 +45,13 @@ bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked
         nav.popUntil((r) => r is! PopupRoute);
       }
       if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
-      final quiet = questions != null && hasQuestions(seat); // the tab's reply field takes the focus, not the agent page
-      detailNavigator(context).push(MaterialPageRoute<void>(
-          builder: (_) => seat.isClaude
-              ? ChatScreen(rigName: name, seat: seat, asChat: true, quiet: quiet)
-              : TerminalScreen(target: SeatTarget(name, seat), quiet: quiet)));
+      final quiet = questions != null && hasQuestions(seat);
+      openSeatInShell(context, host, rig.name, seat,
+          screen: questions == null
+              ? null
+              : () => seat.isClaude
+                  ? ChatScreen(rigName: rig.name, seat: seat, asChat: true, quiet: quiet)
+                  : TerminalScreen(target: SeatTarget(rig.name, seat), quiet: quiet));
     },
   );
 }

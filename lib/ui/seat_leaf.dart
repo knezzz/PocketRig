@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
 import '../models.dart';
-import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
@@ -220,10 +219,7 @@ class SeatLeaf extends StatelessWidget {
       rightBar: rightBar,
       branch: branch,
       age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-      onTap: () {
-        useHost(context, host);
-        detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(rigName, s)));
-      },
+      onTap: () => openSeatInShell(context, host, rigName, s),
     );
   }
 }

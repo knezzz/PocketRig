@@ -8,7 +8,7 @@ import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
 import 'common.dart';
-import 'desktop_shell.dart' show detailNavigator;
+import 'desktop_shell.dart' show detailNavigator, openSeatInShell;
 import 'host_color.dart';
 import 'kit.dart';
 import 'loose_agent_screen.dart';
@@ -18,7 +18,6 @@ import 'project_actions.dart' show projectNameOf;
 import 'project_tally.dart';
 import 'rig/seats_tab.dart' show seatTask;
 import 'rigs_home.dart' show seatRowLabel;
-import 'chat_screen.dart' show seatScreen;
 import 'theme.dart';
 import 'status_shape.dart';
 import 'usage_strip.dart' show HostUsageBar, usageColor;
@@ -77,10 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
                   context: s.contextUsedPercent,
                   openLabel: seatRowLabel(s),
-                  onTap: () {
-                    useHost(context, host);
-                    detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(r.rig.name, s)));
-                  },
+                  onTap: () => openSeatInShell(context, host, r.rig.name, s),
                 ),
           ));
         }

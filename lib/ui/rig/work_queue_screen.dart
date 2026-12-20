@@ -389,9 +389,12 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       }
       if (!handoffs) return board(box.maxWidth >= boardColumnsFrom);
       if (box.maxWidth >= 1000) return _wide(context, box, shown);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [switchRow(), const SizedBox(height: 12), Expanded(child: _narrowHandoffs(k, shown))]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (box.maxWidth < boardColumnsFrom) ...[switchRow(), const SizedBox(height: 12)],
+        Expanded(child: _narrowHandoffs(k, shown)),
+      ]);
     });
-    return _bar(context, k, all, handoffs, switcher, addButton, body, name);
+    return _bar(context, k, all, switcher, addButton, body, name);
   }
 
   Widget _narrowHandoffs(Tokens k, List<QueueItem> shown) => pageBody(RefreshIndicator(
@@ -425,10 +428,11 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
 
   /// Mac: the pills at the left, Board | Handoffs at the right (and Add, inside the team's tab). Narrower: the pills only; the
   /// switch sits under the count chips. The pills filter both views. Wide is the screen's own width, the board's too.
-  Widget _bar(BuildContext context, Tokens k, List<QueueItem> all, bool handoffs, Widget Function({required bool compact}) switcher,
+  Widget _bar(BuildContext context, Tokens k, List<QueueItem> all, Widget Function({required bool compact}) switcher,
       Widget Function() addButton, Widget body, String name) {
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= (handoffs ? 1000 : boardColumnsFrom);
+      // The same width rule on Board, Handoffs and Progress, so the switch sits in the same place on all three.
+      final wide = box.maxWidth >= boardColumnsFrom;
       final rows = [...all, ...?_history];
       final pills = rows.isEmpty ? const <Widget>[] : _filters(rows);
       final bar = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

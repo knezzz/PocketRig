@@ -11,7 +11,7 @@ import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail, RigChatMess
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
 import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
-import 'package:pocket_rig/ui/kit.dart' show PageHeader;
+import 'package:pocket_rig/ui/kit.dart' show PageHeader, Segmented;
 import 'package:pocket_rig/ui/rig_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -135,6 +135,32 @@ void main() {
     expect(detail, findsOneWidget);
     expect(tester.getRect(detail).left, greaterThan(tester.getRect(find.byType(RigChatMessage).first).right));
     await close(tester);
+  });
+
+  testWidgets('the Board | Handoffs | Progress switch sits in the same place on Board and Handoffs, at 900 and at 1280', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await fleet.feedFor(homelab).refresh();
+    final rig = fleet.feedFor(homelab).rigs.map((r) => r.rig).firstWhere((r) => r.name == 'conveyor');
+    for (final w in [900.0, 1280.0]) {
+      tester.view.physicalSize = Size(w, 900);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rig))));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      final onBoard = tester.getRect(find.byType(Segmented<int>));
+      await tester.tap(find.text('Handoffs'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(tester.getRect(find.byType(Segmented<int>)), onBoard, reason: 'the switch does not move or stretch between views at $w');
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('the Work page at 1280: a full-width header, a labelled Add a task, the board; a card\'s dialog reads its history', (tester) async {

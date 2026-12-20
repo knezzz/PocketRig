@@ -9,6 +9,7 @@ import '../api/client_cache.dart';
 import '../api/openrig_client.dart';
 import '../chat/session_log.dart';
 import '../chat/transcript.dart';
+import '../clock.dart';
 import '../models.dart';
 import 'agent_jobs.dart';
 import 'git_status.dart';
@@ -919,12 +920,12 @@ bool looseGone(Host? host, LooseAgent a) {
 /// The shells and monitors [a] (outside a rig) is waiting on, from [host]'s last process scan.
 List<AgentJob> jobsOfLoose(Host? host, LooseAgent a) {
   final jobs = host == null ? null : fleet.feedFor(host).jobs[a.tmuxSession];
-  return jobs == null ? const [] : AgentJob.waitingOn(jobs, working: a.isWorking(DateTime.now()));
+  return jobs == null ? const [] : AgentJob.waitingOn(jobs, working: a.isWorking(appNow()));
 }
 
 /// Subagents [a] (outside a rig) waits on: running while it's idle at its prompt.
 int subagentsWaitingOf(Host? host, LooseAgent a) =>
-    host == null || a.isWorking(DateTime.now()) ? 0 : fleet.feedFor(host).subagentsOf(a.toSeat()).length;
+    host == null || a.isWorking(appNow()) ? 0 : fleet.feedFor(host).subagentsOf(a.toSeat()).length;
 
 /// "2 subagents" for [seat] on [host], or null when none run (or no host).
 String? subagentsOn(Host? host, Seat seat) => host == null ? null : subagentsLabel(fleet.feedFor(host).subagentsOf(seat));

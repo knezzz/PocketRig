@@ -4,6 +4,7 @@ library;
 
 import 'package:yaml/yaml.dart';
 
+import 'clock.dart';
 import 'data/agent_jobs.dart';
 
 String? _s(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -530,7 +531,7 @@ enum SeatState { needsYou, failed, working, shell, idle, stopped }
 /// daemon stated none or it has passed; a seat that needs you says that instead (a permission prompt outranks it).
 String? usageLimitLine(Seat s, [DateTime? now]) {
   if (!s.atUsageLimit || s.state == SeatState.needsYou) return null;
-  final left = s.usageLimitResetsAt?.difference(now ?? DateTime.now());
+  final left = s.usageLimitResetsAt?.difference(now ?? appNow());
   if (left == null || left.inMinutes < 1) return 'at usage limit';
   final short = left.inDays >= 1 ? '${left.inDays}d' : left.inHours >= 1 ? '${left.inHours}h' : '${left.inMinutes}m';
   return 'at usage limit · resets $short';
@@ -1060,7 +1061,7 @@ class LooseAgent {
         // Without tmux there's nothing to press the key into.
         needsInput: isPermission && inTmux,
         needsInputReason: tool != null ? '$tool: ${detail ?? ''}' : message,
-        activity: isWorking(DateTime.now()) ? 'working' : null,
+        activity: isWorking(appNow()) ? 'working' : null,
         transcriptPath: transcriptPath,
         resumeToken: claudeSessionId,
       );

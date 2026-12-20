@@ -309,7 +309,7 @@ void main() {
         resetRepliedNow();
         // The feed reads the row and the team from the fake daemon, as the app does; the sheet draws again when it lands.
         extraAttention = [
-          {'id': 'queue:sheet1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'lead@conveyor', 'summary': 'x', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+          {'id': 'queue:sheet1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'lead@conveyor', 'summary': 'x', 'revision': 'r1', 'at': _isoAgo(Duration.zero)},
         ];
         fleet.sync(_store.hosts);
       }, after: (tester) async {
@@ -723,7 +723,7 @@ void main() {
     void chips() {
       _asDesktop();
       Map<String, Object?> q(String id, String state, String from, String to, String summary) =>
-          {'qitemId': id, 'state': state, 'priority': 'routine', 'summary': summary, 'sourceSession': '$from@conveyor', 'destinationSession': to, 'tsUpdated': DateTime.now().subtract(const Duration(minutes: 5)).toUtc().toIso8601String()};
+          {'qitemId': id, 'state': state, 'priority': 'routine', 'summary': summary, 'sourceSession': '$from@conveyor', 'destinationSession': to, 'tsUpdated': _isoAgo(const Duration(minutes: 5))};
       queueAdded.addAll([
         q('qitem-ke-a1', 'in-progress', 'lead', 'impl@conveyor', 'Slice opened'),
         q('qitem-ke-b2', 'pending', 'impl', 'review@conveyor', 'Review the diff'),
@@ -761,7 +761,7 @@ void main() {
         before: () {
           _asDesktop();
           extraAttention = [
-            {'id': 'queue:ask-impl', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'impl@conveyor', 'summary': 'Slice 3 is in. Ship it behind the flag, or wait for review?', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+            {'id': 'queue:ask-impl', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'impl@conveyor', 'summary': 'Slice 3 is in. Ship it behind the flag, or wait for review?', 'revision': 'r1', 'at': _isoAgo(Duration.zero)},
           ];
         },
         after: (t) => clickSeat(t, 'impl'));

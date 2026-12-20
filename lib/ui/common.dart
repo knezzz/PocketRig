@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/openrig_client.dart';
+import '../clock.dart';
 import '../data/ux_log.dart';
 import '../main.dart';
 import '../models.dart';
@@ -10,6 +11,7 @@ import 'status_shape.dart';
 import 'theme.dart';
 
 // Moved to data/ in 05cc9cf; still reachable here for screens that import it from common.dart.
+export '../clock.dart' show appNow, debugClock;
 export '../data/needs_you.dart' show needsYouCount;
 
 /// Makes [host] the active one, for screens that talk to the active host
@@ -449,11 +451,7 @@ String agoPhrase(DateTime at, [DateTime? now]) {
   return a == 'now' ? 'just now' : '$a ago';
 }
 
-/// What the app means by now for anything shown against a time it was told (ages, working or idle): tests pin it.
-DateTime appNow() => debugClock ?? DateTime.now();
 
-/// Tests pin what "now" is (ages, the usage pace, "just now"), so a board reads the same all run and on any day. Read it only through [appNow].
-DateTime? debugClock;
 
 /// "3m ago" style relative time.
 String ago(DateTime? at, [DateTime? now]) {

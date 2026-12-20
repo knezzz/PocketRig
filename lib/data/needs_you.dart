@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../chat/transcript.dart';
+import '../clock.dart';
 import '../models.dart';
 
 /// One thing waiting on the person: an agent seat needing input, a waiting loose agent, or a daemon action item
@@ -332,7 +333,7 @@ class NeedsYouAlerts extends ChangeNotifier {
   int get queued => _queue.length;
 
   void report(Host host, List<SeatAlert> waiting, {DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? appNow();
     final keys = {for (final a in waiting) a.key};
     final known = _known[host.id];
     final before = _queue.length;

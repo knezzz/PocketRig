@@ -918,7 +918,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           return Column(children: [
             PageHeader(
               // The folder, in the colour of what runs in it, as the sidebar shows it; under the title the rig page's muted line.
-              titleIcon: ProjectTile(_name, size: 24),
+              titleIcon: ProjectTile(_name, size: 24, host: AppScope.read(context).active, path: widget.path),
               title: _name,
               actions: [
                 IconButton(

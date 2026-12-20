@@ -295,6 +295,8 @@ class _RigsHomeState extends State<RigsHome> {
       ));
     }
     return PhoneProjectCard(
+      host: host,
+      path: p.path,
       name: heading.title,
       gone: p.nothingHere,
       rows: [for (var i = 0; i < rows.length; i++) i == rows.length - 1 ? rows[i].asLast() : rows[i]],
@@ -335,6 +337,8 @@ class _RigsHomeState extends State<RigsHome> {
         final t = SeatTally(h, p.rigs, p.loose, project: p);
         final teams = _runningRigs(p).length;
         projects.add(ProjectCard(
+          host: h,
+          path: p.path,
           name: projectHeading(p).title,
           gone: p.nothingHere,
           needsYou: t.needs > 0,

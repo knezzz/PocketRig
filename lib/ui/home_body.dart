@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models.dart' show Host;
 import 'project_tile.dart';
 import 'status_shape.dart';
 import 'theme.dart';
@@ -98,8 +99,10 @@ class _WorkRow extends StatelessWidget {
 
 /// A project on the Mac Home: its tile, name and one line ("2 teams · 1 working"); amber with the line when something needs you.
 class ProjectCard extends StatelessWidget {
-  const ProjectCard({super.key, required this.name, required this.line, required this.onTap, this.needsYou = false, this.gone = false});
+  const ProjectCard({super.key, required this.name, required this.line, required this.onTap, this.needsYou = false, this.gone = false, this.host, this.path});
   final String name, line;
+  final Host? host;
+  final String? path;
   final bool needsYou, gone;
   final VoidCallback onTap;
 
@@ -120,7 +123,7 @@ class ProjectCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(children: [
-              ProjectTile(name, size: 40, gone: gone),
+              ProjectTile(name, size: 40, gone: gone, host: host, path: path),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -204,8 +207,10 @@ class HomeRow extends StatelessWidget {
 
 /// The phone Home's project: a card with the project's tile and name, then its [rows] (teams, agents outside a team, shells).
 class PhoneProjectCard extends StatelessWidget {
-  const PhoneProjectCard({super.key, required this.name, required this.gone, required this.rows, required this.onTap, required this.onMore});
+  const PhoneProjectCard({super.key, required this.name, required this.gone, required this.rows, required this.onTap, required this.onMore, this.host, this.path});
   final String name;
+  final Host? host;
+  final String? path;
   final bool gone;
   final List<Widget> rows;
   final VoidCallback onTap, onMore;
@@ -231,7 +236,7 @@ class PhoneProjectCard extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 16, right: 4),
                 decoration: BoxDecoration(border: rows.isEmpty ? null : Border(bottom: BorderSide(color: k.border))),
                 child: Row(children: [
-                  ProjectTile(name, size: 28, gone: gone),
+                  ProjectTile(name, size: 28, gone: gone, host: host, path: path),
                   const SizedBox(width: 12),
                   Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
                   IconButton(tooltip: 'Actions for $name', onPressed: onMore, icon: Icon(Icons.more_horiz, size: 20, color: k.muted)),

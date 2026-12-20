@@ -975,7 +975,7 @@ class _ProjectGroup extends StatelessWidget {
       _Row(
         level: _Level.project,
         // As on the Rigs home: orange when an agent needs you, green when some work, grey otherwise.
-        leading: ProjectTile(p.name, size: 18, gone: empty),
+        leading: ProjectTile(p.name, size: 18, gone: empty, host: host, path: p.path),
         label: p.name,
         words: empty ? 'nothing running' : t.words(),
         // A folder with nothing in it stays, greyed, until the x (after a confirm) takes it out of the list.

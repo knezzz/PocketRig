@@ -1,0 +1,159 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/project_icons.dart';
+import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/project_tile.dart';
+import 'package:pocket_rig/ui/theme.dart';
+
+import 'golden/fixtures.dart';
+
+/// 1x1 transparent PNG (a valid, square picture).
+final onePx = base64.decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+/// A PNG header saying [w] x [h] (enough for the search to read the size; not a picture), padded to [pad] bytes.
+Uint8List png(int w, int h, {int pad = 100}) {
+  final b = BytesBuilder()
+    ..add([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+    ..add([w >> 24, w >> 16 & 255, w >> 8 & 255, w & 255, h >> 24, h >> 16 & 255, h >> 8 & 255, h & 255]);
+  b.add(List.filled(pad, 7));
+  return b.toBytes();
+}
+
+void main() {
+  late Directory root;
+  setUp(() => root = Directory(Directory.systemTemp.createTempSync('icons').resolveSymbolicLinksSync()));
+  tearDown(() => root.deleteSync(recursive: true));
+
+  void put(String rel, List<int> bytes) {
+    final f = File('${root.path}/$rel')..createSync(recursive: true);
+    f.writeAsBytesSync(bytes);
+  }
+
+  /// What the host's command finds for [folders], run here with a real shell.
+  Map<String, Uint8List?> search(List<String> folders, {int budget = iconRunBudget}) {
+    final r = Process.runSync('/bin/sh', ['-c', projectIconScript([for (final f in folders) '${root.path}/$f'], budget: budget)]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    return {for (final e in parseProjectIcons(r.stdout as String).entries) e.key.substring(root.path.length + 1): e.value};
+  }
+
+  test('the places are tried in order: iOS before Android before web', () {
+    put('a/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', png(192, 192));
+    put('a/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-60.png', png(60, 60));
+    put('a/web/icons/Icon-512.png', png(512, 512));
+    put('b/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', png(192, 192));
+    put('b/web/icons/Icon-512.png', png(512, 512));
+    put('c/web/icons/Icon-512.png', png(512, 512));
+    put('c/icon.png', png(300, 300));
+    final got = search(['a', 'b', 'c']);
+    expect(got['a'], png(60, 60), reason: 'iOS wins over the bigger web icon');
+    expect(got['b'], png(192, 192));
+    expect(got['c'], png(512, 512), reason: 'web before the root icon');
+  });
+
+  test('the smallest square at least 256 px, else the largest below; a 1024 is not pulled when a 512 is there', () {
+    const d = 'a/ios/Runner/Assets.xcassets/AppIcon.appiconset';
+    put('$d/i20.png', png(20, 20));
+    put('$d/i512.png', png(512, 512));
+    put('$d/i1024.png', png(1024, 1024));
+    put('$d/i256.png', png(256, 256));
+    put('b/macos/Runner/Assets.xcassets/AppIcon.appiconset/i16.png', png(16, 16));
+    put('b/macos/Runner/Assets.xcassets/AppIcon.appiconset/i128.png', png(128, 128));
+    put('b/macos/Runner/Assets.xcassets/AppIcon.appiconset/wide.png', png(300, 200));
+    final got = search(['a', 'b']);
+    expect(got['a'], png(256, 256));
+    expect(got['b'], png(128, 128), reason: 'under 256 the largest square; the wide one is not square');
+  });
+
+  test('no icon: none; a folder that is not there: nothing; a file over 1 MB is not read', () {
+    put('a/README.md', [65]);
+    put('b/icon.png', png(512, 512, pad: iconFileCap));
+    final got = search(['a', 'b', 'gone']);
+    expect(got.containsKey('a') && got['a'] == null, isTrue);
+    expect(got['b'], isNull);
+    expect(got.containsKey('gone'), isFalse);
+  });
+
+  test('it stays inside the folder: a symlinked folder or file is skipped, even when it points at a real icon', () {
+    final out = Directory('${root.path}/outside')..createSync();
+    File('${out.path}/Icon.png').writeAsBytesSync(png(512, 512));
+    Directory('${root.path}/a').createSync();
+    Link('${root.path}/a/web').createSync(out.path);
+    Directory('${root.path}/b').createSync();
+    Link('${root.path}/b/icon.png').createSync('${out.path}/Icon.png');
+    final got = search(['a', 'b']);
+    expect(got['a'], isNull);
+    expect(got['b'], isNull);
+  });
+
+  test('a byte budget per run: what does not fit is left for the next run', () {
+    put('a/icon.png', png(512, 512, pad: 500));
+    put('b/icon.png', png(512, 512, pad: 500));
+    final got = search(['a', 'b'], budget: 700);
+    expect(got.length, 1);
+  });
+
+  group('ProjectTile', () {
+    Widget tile({bool gone = false, bool withPath = true}) => MaterialApp(
+          theme: ThemeData(extensions: const [Tokens.light]),
+          home: Center(child: ProjectTile('app', size: 40, gone: gone, host: withPath ? homelab : null, path: withPath ? '/code/app' : null)),
+        );
+
+    setUp(() => projectIcons.clear());
+
+    testWidgets('the letter first, the icon when it arrives, the letter again for a project with none', (tester) async {
+      var asked = 0;
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+            asked++;
+            return '@@icon\t/code/app\n${base64.encode(onePx)}\n';
+          });
+      addTearDown(() => SshExec.debugConnect = null);
+      await tester.pumpWidget(tile());
+      expect(find.text('A'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(asked, 1);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('A'), findsNothing);
+      // A second tile for the same project does not ask again.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(tile());
+      expect(find.byType(Image), findsOneWidget);
+      expect(asked, 1);
+
+      projectIcons.clear();
+      SshExec.debugConnect = (h) async => SshExec.fake((cmd) async => '@@none\t/code/app\n');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(tile());
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(find.text('A'), findsOneWidget);
+    });
+
+    testWidgets('an unreachable host keeps the letter; a tile without a host never asks', (tester) async {
+      var asked = 0;
+      SshExec.debugConnect = (h) async {
+        asked++;
+        throw const SocketException('down');
+      };
+      addTearDown(() => SshExec.debugConnect = null);
+      await tester.pumpWidget(tile());
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      expect(find.text('A'), findsOneWidget);
+      projectIcons.clear();
+      asked = 0;
+      await tester.pumpWidget(tile(withPath: false));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      expect(asked, 0);
+      expect(find.text('A'), findsOneWidget);
+    });
+  });
+}

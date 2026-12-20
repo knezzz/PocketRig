@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:convert' show jsonEncode;
 import 'package:pocket_rig/ui/launch_sheet.dart' show LaunchSheet;
 import 'package:pocket_rig/data/agent_jobs.dart' show AgentJob;
@@ -78,6 +79,7 @@ import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient, OpenRigE
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
 import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail, stateLine;
+import 'package:pocket_rig/data/project_icons.dart' show projectIcons;
 import 'package:pocket_rig/ui/project_tile.dart' show ProjectTile;
 import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
 import 'package:pocket_rig/ui/home_body.dart' show WorkingNowCard, WorkingRow;
@@ -1299,6 +1301,33 @@ void main() {
         ),
       );
     }, width: 640, height: 220, before: _asDesktop);
+    // A project's own icon in the tile: the same rounded square as the letter, at the three sizes; greyed when nothing runs.
+    _board('13_project_icons', '13 · Project icons: found, greyed, and the letter fallback', () {
+      projectIcons.clear();
+      projectIcons.put(homelab, '/code/pocketrig', File('macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png').readAsBytesSync());
+      projectIcons.put(homelab, '/code/zebra', null); // looked up: none
+      Widget row(String label, {required bool icon, bool gone = false}) => Row(children: [
+            SizedBox(width: 120, child: Text(label)),
+            for (final size in [18.0, 28.0, 40.0]) ...[
+              ProjectTile(icon ? 'pocketrig' : 'zebra', size: size, gone: gone, host: homelab, path: icon ? '/code/pocketrig' : '/code/zebra'),
+              const SizedBox(width: 16),
+            ],
+          ]);
+      return Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            row('icon', icon: true),
+            const SizedBox(height: 12),
+            row('icon, nothing running', icon: true, gone: true),
+            const SizedBox(height: 12),
+            row('no icon: letter', icon: false),
+            const SizedBox(height: 12),
+            row('letter, nothing running', icon: false, gone: true),
+          ]),
+        ),
+      );
+    }, width: 420, height: 230, before: _asDesktop);
     // Working now with more than 8 agents: collapsed ('See all', '+ 2 more working'), then opened in place ('Show less').
     for (final (name, w) in [('1280', 1280.0), ('390', 390.0)]) {
       Widget card() => Scaffold(

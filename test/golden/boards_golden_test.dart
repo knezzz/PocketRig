@@ -78,7 +78,9 @@ import 'package:pocket_rig/ui/terminal_screen.dart';
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient, OpenRigException;
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
-import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail, stateLine;
+import 'package:pocket_rig/ui/project_tile.dart' show ProjectTile;
+import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
 import 'package:pocket_rig/ui/theme.dart' show compactAction;
@@ -1268,6 +1270,30 @@ void main() {
       }
       await tester.pump();
     });
+    // Priority tags and the identity palette: Critical solid, Urgent outlined; one tile per palette colour (the name picks it).
+    _board('13_tags_and_tiles', '13 · Critical and Urgent cards, project tiles', () {
+      QueueCard card(String id, String priority) {
+        final q = QueueItem(id: id, summary: 'Integration suite on staging', state: 'in-progress', priority: priority, destinationSession: 'impl@conveyor');
+        return QueueCard(q: q, line: stateLine(q, const {}, DateTime(2026, 12, 20, 12), const {}), column: BoardColumn.inProgress, onTap: () {}, onAnswer: () {});
+      }
+      String named(int i) {
+        for (var n = 0; n < 4000; n++) {
+          final name = 'p${String.fromCharCode(97 + n % 26)}$n';
+          if (name.codeUnits.fold(0, (a, c) => a + c) % hostPalette.length == i) return name;
+        }
+        return 'x';
+      }
+      return Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Expanded(child: card('c1', 'critical')), const SizedBox(width: 12), Expanded(child: card('u1', 'urgent'))]),
+            const SizedBox(height: 16),
+            Wrap(spacing: 10, runSpacing: 10, children: [for (var i = 0; i < hostPalette.length; i++) ProjectTile(named(i), size: 32)]),
+          ]),
+        ),
+      );
+    }, width: 640, height: 220, before: _asDesktop);
     _board('5_host_editor', '5 · Host editor', () => HostEditor(host: homelab));
     // A host with its own colour: the last swatch holds it, selected.
     _board('5_host_editor_custom', '5 · Host editor · custom colour', () => HostEditor(host: Host.fromJson({...homelab.toJson(), 'color': 0xFF1E88E5})));

@@ -45,6 +45,7 @@ import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:pocket_rig/ui/computers_screen.dart';
+import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
 import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -631,6 +632,21 @@ void main() {
       }
       await tester.pump();
     });
+    for (final (name, mac) in [('phone', false), ('mac', true)]) {
+      _board('3k_project_status_$name', '3k · Project status ($name)', () {
+        isDesktop = mac;
+        addTearDown(() => isDesktop = false);
+        queueByRig['adversarial-review'] = [
+          {'qitemId': 'q9', 'state': 'pending', 'summary': 'Add the staging API key to the rig env', 'sourceSession': 'impl@adversarial-review', 'destinationSession': 'human@host', 'tsUpdated': _isoAgo(const Duration(minutes: 41))},
+          {'qitemId': 'p1', 'state': 'blocked', 'blockedOn': 'fold:release', 'summary': 'Cut the 2.4 release', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(minutes: 7))},
+          {'qitemId': 'p2', 'state': 'done', 'summary': 'Retry payment calls on 409', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 1))},
+          {'qitemId': 'p3', 'state': 'done', 'summary': 'Draft the changelog', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 2))},
+          {'qitemId': 'a1', 'state': 'in-progress', 'summary': 'Review the retry diff', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(minutes: 20))},
+          {'qitemId': 'a2', 'state': 'done', 'summary': 'Which card for staging?', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 3))},
+        ];
+        return const ProjectStatusScreen(path: app);
+      }, root: true, width: mac ? 1100 : 390, height: mac ? 1350 : 1400);
+    }
     _board('15_computers_wide', '15 · Computers, 1280 wide (docked editor)', () => const ComputersScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
       isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
@@ -1395,3 +1411,5 @@ class _LaunchOpenerState extends State<_LaunchOpener> {
   @override
   Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
 }
+
+String _isoAgo(Duration d) => (debugAgoClock ?? DateTime.now()).toUtc().subtract(d).toIso8601String();

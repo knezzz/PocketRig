@@ -29,6 +29,32 @@ bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked
 
 String _who(String? session) => session?.split('@').first ?? 'someone';
 
+/// "Open <seat>" for [session]: its seat in [rig], opened as tapping it elsewhere does (the chat for Claude, the terminal otherwise).
+/// Null when the rig has no such seat: no button. [questions]: open the agent on its Questions tab, at that ask.
+({String label, VoidCallback open})? openSeatOf(BuildContext context, Rig rig, String? session, {String? questions}) {
+  final host = AppScope.read(context).active;
+  if (host == null || session == null) return null;
+  final live = fleet.feedFor(host).rigs.where((r) => r.rig.id == rig.id).firstOrNull;
+  final seat = live?.seats.where((s) => s.sessionName == session && s.isAgent).firstOrNull;
+  if (seat == null) return null;
+  final name = rig.name;
+  return (
+    label: 'Open ${seat.logicalId}',
+    open: () {
+      // Over the board's dialog (root navigator) or sheet (this one): close it first, so the agent opens in the page, not under it.
+      for (final nav in {Navigator.of(context, rootNavigator: true), Navigator.of(context)}) {
+        nav.popUntil((r) => r is! PopupRoute);
+      }
+      if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
+      final quiet = questions != null && hasQuestions(seat); // the tab's reply field takes the focus, not the agent page
+      detailNavigator(context).push(MaterialPageRoute<void>(
+          builder: (_) => seat.isClaude
+              ? ChatScreen(rigName: name, seat: seat, asChat: true, quiet: quiet)
+              : TerminalScreen(target: SeatTarget(name, seat), quiet: quiet)));
+    },
+  );
+}
+
 /// The rig's work: Board (the queue as four columns, docs/queue-board-2026-12-13.md) and Handoffs (the same items read as the
 /// seats' conversation, newest at the bottom, every item). A card opens as a dialog on the Mac, a sheet on the phone.
 class WorkScreen extends StatefulWidget {
@@ -418,32 +444,9 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     });
   }
 
-  /// "Open <seat>" for [session]: its seat in this rig, opened as tapping it elsewhere does (the chat for Claude, the
-  /// terminal otherwise). Null when the rig has no such seat: no button.
-  /// [questions]: open the agent on its Questions tab, at that ask.
-  ({String label, VoidCallback open})? _openSeatFor(String? session, {String? questions}) {
-    final host = AppScope.read(context).active;
-    if (host == null || session == null) return null;
-    final rig = fleet.feedFor(host).rigs.where((r) => r.rig.id == widget.rig.id).firstOrNull;
-    final seat = rig?.seats.where((s) => s.sessionName == session && s.isAgent).firstOrNull;
-    if (seat == null) return null;
-    final name = widget.rig.name;
-    return (
-      label: 'Open ${seat.logicalId}',
-      open: () {
-        // Over the board's dialog (root navigator) or sheet (this one): close it first, so the agent opens in the page, not under it.
-        for (final nav in {Navigator.of(context, rootNavigator: true), Navigator.of(context)}) {
-          nav.popUntil((r) => r is! PopupRoute);
-        }
-        if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
-        final quiet = questions != null && hasQuestions(seat); // the tab's reply field takes the focus, not the agent page
-        detailNavigator(context).push(MaterialPageRoute<void>(
-            builder: (_) => seat.isClaude
-                ? ChatScreen(rigName: name, seat: seat, asChat: true, quiet: quiet)
-                : TerminalScreen(target: SeatTarget(name, seat), quiet: quiet)));
-      },
-    );
-  }
+  /// "Open <seat>" for [session] in this rig (see [openSeatOf]).
+  ({String label, VoidCallback open})? _openSeatFor(String? session, {String? questions}) =>
+      openSeatOf(context, widget.rig, session, questions: questions);
 
   /// The wide Handoffs page: the messages at the left, the chosen one's card (at most 640) beside them; the first is chosen on
   /// load.

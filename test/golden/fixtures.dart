@@ -441,6 +441,9 @@ final progressFiles = <Map<String, Object?>>[
 final queueOverrides = <String, Map<String, Object?>>{};
 final queueAdded = <Map<String, Object?>>[];
 
+/// Rows of other rigs (rig name → rows), as /api/queue/list?rig=… lists them. Cleared by installFakes.
+final queueByRig = <String, List<Map<String, Object?>>>{};
+
 /// A test sets this to make /api/queue/list empty (no handoffs); it resets it itself.
 var emptyQueueList = false;
 
@@ -500,9 +503,12 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
           body = {...item, ...queueOverrides[id]!};
         }
       } else if (p == '/api/queue/list') {
-        body = !emptyQueueList && const {'conveyor', null}.contains(req.url.queryParameters['rig'])
-            ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
-            : [];
+        final rigName = req.url.queryParameters['rig'];
+        body = emptyQueueList
+            ? []
+            : const {'conveyor', null}.contains(rigName)
+                ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
+                : queueByRig[rigName] ?? [];
       } else if (req.method == 'GET' && RegExp(r'^/api/queue/[^/]+$').hasMatch(p)) {
         final id = Uri.decodeComponent(p.split('/')[3]);
         final item = [...queue, ...queueAdded].where((q) => q['qitemId'] == id).firstOrNull;
@@ -812,6 +818,7 @@ void pinAgoClock() => debugAgoClock = _now;
 Future<HostStore> installFakes() async {
   queueOverrides.clear();
   queueAdded.clear();
+  queueByRig.clear();
   AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;
   showShellRows = false;

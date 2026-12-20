@@ -18,6 +18,7 @@ import 'action_rows.dart' show showActionRows;
 import 'hosts_screen.dart' show HostsScreen;
 import 'common.dart' show useHost;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
+import 'project/project_status_screen.dart' show ProjectStatusScreen;
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
@@ -129,7 +130,8 @@ void openSeat(BuildContext context, String rigName, Seat s, void Function({Strin
 NavigatorState? shownDetailPane() => switch (_shown?.currentState) { final n? => _cleared(n), null => null };
 
 /// The page of a project that left the list was the panel's root: the shell goes back to the Rigs home, as for a sidebar row.
-void leaveRemovedProject(BuildContext context, String path) => context.findAncestorStateOfType<_AppShellState>()?._unpinned(path);
+/// True when the shell had the project open and went home.
+bool leaveRemovedProject(BuildContext context, String path) => context.findAncestorStateOfType<_AppShellState>()?._unpinned(path) ?? false;
 
 /// The one shell, on desktop and phone: the sidebar tree (permanent when wide, else a drawer) beside the content
 /// panel, which opens on the Inbox, or on Settings until a host exists.
@@ -276,7 +278,7 @@ class _AppShellState extends State<AppShell> {
       _settings = false;
       _usage = false;
     });
-    _show(ProjectScreen(path: project), id: 'project:$project');
+    _show(ProjectStatusScreen(path: project), id: 'project:$project');
   }
 
   /// A running rig: its tiles fill the content panel, whatever was showing, another rig's tiles included. [enlarge]
@@ -382,8 +384,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// A folder was unpinned from its list: if it is the open project, back to the Rigs home.
-  void _unpinned(String path) {
-    if (mounted && _project == path) _openHome();
+  bool _unpinned(String path) {
+    if (!mounted || _project != path) return false;
+    _openHome();
+    return true;
   }
 
   @override

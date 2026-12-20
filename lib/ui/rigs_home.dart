@@ -25,7 +25,7 @@ import 'new_sheet.dart' show NewKind, showNew;
 import 'needs_you_banner.dart' show inboxRequests;
 import 'page_column.dart';
 import 'project_actions.dart' show openShell, showProjectActions;
-import 'project_screen.dart' show ProjectScreen;
+import 'project/project_status_screen.dart' show ProjectStatusScreen;
 import 'project_tally.dart';
 import 'chat_screen.dart' show seatScreen;
 import 'status_shape.dart';
@@ -307,7 +307,7 @@ class _RigsHomeState extends State<RigsHome> {
       rows: [for (var i = 0; i < rows.length; i++) i == rows.length - 1 ? rows[i].asLast() : rows[i]],
       onTap: () {
         useHost(context, host);
-        detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: p.path)));
+        detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectStatusScreen(path: p.path)));
       },
       onMore: () {
         useHost(context, host);
@@ -355,7 +355,7 @@ class _RigsHomeState extends State<RigsHome> {
                   : ['$teams ${teams == 1 ? 'team' : 'teams'}', if (t.working > 0) '${t.working} working'].join(' · '),
           onTap: () {
             useHost(context, h);
-            detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(path: p.path)));
+            detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ProjectStatusScreen(path: p.path)));
           },
         ));
       }

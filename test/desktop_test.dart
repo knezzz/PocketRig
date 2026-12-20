@@ -9,6 +9,7 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/kit.dart';
+import 'package:pocket_rig/ui/project/project_status_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/recent_screen.dart';
 import 'package:pocket_rig/ui/rigs_home.dart';
@@ -106,6 +107,10 @@ void desktopShellTests() {
     expect(find.text('Needs you'), findsWidgets, reason: 'Needs you heads the sidebar');
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Teams and worktrees ›'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
 
     final inList = find.descendant(of: find.byType(ProjectScreen), matching: find.text('lead · conveyor'));
@@ -116,7 +121,7 @@ void desktopShellTests() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'Back returns to the project');
+    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'Back returns to the project');
   });
 
   testWidgets('desktop: saved hosts survive a load and a save, with this Mac first', (tester) async {
@@ -188,6 +193,10 @@ void desktopShellTests() {
     await tester.tap(find.text('dotfiles'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Teams and worktrees ›'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
 
     await tester.longPress(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('dotfiles')));
@@ -213,6 +222,10 @@ void desktopShellTests() {
       await tester.pump(const Duration(seconds: 1));
     }
     await tester.tap(find.text('dotfiles'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
@@ -277,6 +290,9 @@ void desktopShellTests() {
     }
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Teams and worktrees ›'));
+    await tester.pump(const Duration(seconds: 1));
     // One scroll: the agent outside a rig is in its worktree card, no tab to switch to.
     final row = find.descendant(of: find.byType(ProjectScreen), matching: find.text('scratch'));
     for (var i = 0; i < 5 && row.evaluate().isEmpty; i++) {
@@ -286,7 +302,7 @@ void desktopShellTests() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
   });
 
   testWidgets('wide spec editor: typed YAML redraws the form, broken YAML blocks Save', (tester) async {

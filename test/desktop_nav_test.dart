@@ -9,6 +9,7 @@ import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/launch_sheet.dart';
+import 'package:pocket_rig/ui/project/project_status_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
 import 'package:pocket_rig/ui/rig/seat_sheet.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
@@ -19,6 +20,14 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 import 'sidebar_fold_helper.dart';
 
+/// The project's status page opens first; its teams and worktrees page is one tap on.
+Future<void> openTeams(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.text('Teams and worktrees ›'));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   testWidgets('desktop: a screen opened from a sheet lands in the content panel, the sidebar stays', (tester) async {
     final store = await installFakes();
@@ -28,6 +37,7 @@ void main() {
     }
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
+    await openTeams(tester);
     final inProject = tester.element(find.byType(ProjectScreen));
 
     // The seat sheet's own Chat button, as any screen offering it without its own opener gets it.
@@ -41,7 +51,7 @@ void main() {
 
     expect(find.byType(ChatScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
-    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -80,6 +90,7 @@ void main() {
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
 
+    await openTeams(tester);
     unawaited(showLaunchSheet(tester.element(find.byType(ProjectScreen)),
         file: RigSpecFile(path: '/p/rig.yaml', projectPath: '/p'),
         spec: RigSpecSummary.parse('version: "0.2"\nname: conveyor\npods:\n  - id: core\n    members:\n      - id: lead\n        runtime: claude-code\n'),
@@ -100,7 +111,7 @@ void main() {
     // The rig header's line under the title names the project and the host (in its colour).
     expect(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('app · ${homelab.name}')), findsOneWidget, reason: 'the project and the computer');
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
-    expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
+    expect(find.byType(ProjectStatusScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -182,6 +193,7 @@ void main() {
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
+    await openTeams(tester);
     expect(find.byType(ProjectScreen), findsOneWidget, reason: 'a project fills the content panel');
     expect(tester.widget<Text>(side('attacker')).style?.fontWeight, FontWeight.w400);
     expect(find.byType(TilesScreen), findsNothing);

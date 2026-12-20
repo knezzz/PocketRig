@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'host_color.dart' show hostPalette;
 import 'kit.dart' show goneColor;
 import 'theme.dart';
 
@@ -11,9 +12,7 @@ class ProjectTile extends StatelessWidget {
   final double size;
   final bool gone;
 
-  static const _palette = [Color(0xFF4A63B8), Color(0xFF167A6F), Color(0xFF4A3F7A), Color(0xFF9A4A2E), Color(0xFF2E6F8E), Color(0xFF7A4A7A)];
-
-  static Color colorOf(String name) => _palette[name.codeUnits.fold(0, (a, c) => a + c) % _palette.length];
+  static Color colorOf(String name) => hostPalette[name.codeUnits.fold(0, (a, c) => a + c) % hostPalette.length];
 
   @override
   Widget build(BuildContext context) {

@@ -33,7 +33,12 @@ import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, panelRouteN
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
-import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
+import 'package:pocket_rig/ui/new_sheet.dart' show NewKind, showNew;
+import 'package:pocket_rig/ui/agent_panels.dart' show DockTab;
+import 'package:pocket_rig/ui/computers_screen.dart' show ComputersScreen;
+import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:pocket_rig/data/chat_cache.dart' show ChatCache, RigMedia, chatCache, chatKey;
@@ -262,6 +267,8 @@ Future<HostStore> demoSetup({String variant = ''}) async {
 
 /// A usage reading for the two demo hosts (the Rigs home's host header shows it: bars on a Mac, '5h 71% · week 34%' on a phone),
 /// refreshed every minute so it never goes stale while the demo runs. Demo only: no board and no shipped build sees it.
+int _demoFiveHour = 71; // 'usage-red' sets it to 88: an account at 80+ on the Usage page
+
 void _demoUsage() {
   // The fixtures pin the usage clock to a day in the past (for the goldens): the demo's readings are relative to now, so read them at now.
   debugClock = null;
@@ -275,7 +282,7 @@ void _demoUsage() {
 
   void set() => usageNow.set([
         // homelab: 5h over pace (red), week under (green); macbook: both on pace (grey).
-        (homelab, [claude('local', 71, 34)]),
+        (homelab, [claude('local', _demoFiveHour, _demoFiveHour > 80 ? 48 : 34)]),
         (macbook, [claude('local', 61, 43)]),
       ]);
   set();
@@ -350,6 +357,17 @@ void _open(String screen) {
     inboxRequests.value++;
     return;
   }
+  // Home: close whatever is open, so the shell's own first page shows (phone Home on a phone-sized window).
+  if (screen == 'home') {
+    (shownDetailPane() ?? navigatorKey.currentState)?.popUntil((r) => r.isFirst);
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    return;
+  }
+  // The Usage page with homelab's Claude account at 88% (red), or back at 71% (amber).
+  if (screen == 'usage-red' || (screen == 'usage' && _demoFiveHour != 71)) {
+    _demoFiveHour = screen == 'usage-red' ? 88 : 71;
+    _demoUsage();
+  }
   // The New sheet in each state, so a capture needs no clicking: new, and the typed path checked (a git folder, no such
   // folder, a file, a folder that is not git).
   final typed = switch (screen) {
@@ -359,6 +377,12 @@ void _open(String screen) {
     'new-path-nogit' => '/srv/x',
     _ => null,
   };
+  // The Start team sheet: the New sheet on its team kind, whose button is 'Start team'.
+  if (screen == 'start-team') {
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    if (navigatorKey.currentContext case final c?) showNew(c, kind: NewKind.rig);
+    return;
+  }
   if (screen == 'new' || typed != null) {
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
     if (navigatorKey.currentContext case final c?) showNew(c, typed: typed);
@@ -382,6 +406,8 @@ void _open(String screen) {
   final sheet = switch (screen) {
     'panels' => (BuildContext c) => showPanelsSheet(c, seats.first, const []),
     'seat' => (BuildContext c) => showSeatSheet(c, 'conveyor', seats.first),
+    // conveyor's lead asks you: the Questions tab with its question card.
+    'questions' => (BuildContext c) => showPanelsSheet(c, seats.first, const [], initial: DockTab.questions),
     'rig-menu' => (BuildContext c) => showRigActions(c, rigFromFixture('r-conveyor'), seats),
     'stop-rig' => (BuildContext c) => confirmStopRig(c, rigFromFixture('r-conveyor'), seats: seats),
     // The New worktree sheet with a name typed that collides: app has the worktree flaky-ci, so flaky/ci makes its folder.
@@ -413,6 +439,11 @@ void _open(String screen) {
     'rig' => rigPage('r-conveyor'),
     'rig-graph' => rigPage('r-conveyor', initialTab: 1),
     'rig-work' => rigPage('r-conveyor', tab: 1),
+    'tiles' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.tiles),
+    'output' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.output),
+    'project-status' => const ProjectStatusScreen(path: app),
+    'usage' || 'usage-red' => const UsageScreen(),
+    'computers' || 'computers-menu' => const ComputersScreen(),
     'rig-code' => rigPage('r-conveyor', tab: 3),
     'rig-progress' => rigPage('r-conveyor', tab: 2),
     'rig-stopped' => rigPage('r-research'),
@@ -456,6 +487,19 @@ void _open(String screen) {
   nav?.popUntil((r) => r.isFirst);
   // Named like the shell's own pushes, so a page opened in the content panel shows no back arrow, as from the sidebar.
   nav?.push(MaterialPageRoute<void>(settings: const RouteSettings(name: panelRouteName), builder: (_) => page));
+  // The Computers ⋯ menu open: press the first More button on the page once it is built.
+  if (screen == 'computers-menu') {
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      void visit(Element e) {
+        if (e.widget case IconButton(icon: Icon(icon: Icons.more_horiz), :final onPressed?)) {
+          onPressed();
+          return;
+        }
+        e.visitChildren(visit);
+      }
+      navigatorKey.currentContext?.visitChildElements(visit);
+    });
+  }
 }
 
 /// One line per family, then a box-drawn table whose right edge shows a glyph drawn at the wrong width.

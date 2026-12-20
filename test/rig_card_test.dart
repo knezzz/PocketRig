@@ -23,7 +23,7 @@ import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/app_icon.dart';
-import 'golden/fixtures.dart';
+import 'package:pocket_rig/ui/team_view_button.dart';import 'golden/fixtures.dart';
 
 Future<void> _open(WidgetTester tester, {String path = app, bool loose = false}) async {
   final store = await installFakes();
@@ -358,8 +358,8 @@ void main() {
     await _open(tester);
     await _tab(tester, 'Worktrees');
     final head = find.byTooltip('Worktree actions').first;
-    final rig = find.byTooltip('Team actions').first;
-    expect(tester.getRect(head).right, tester.getRect(rig).right);
+    final rig = find.byType(TeamViewButton).first;
+    expect(tester.getRect(head).right, closeTo(tester.getRect(rig).right, 2.5), reason: 'its ⋯ ends where the team rows\' view button does');
     final rule = find.descendant(
         of: find.ancestor(of: head, matching: find.byType(InkWell)).first, matching: find.byType(Divider));
     expect(tester.getRect(rule.first).right, closeTo(tester.getRect(head).left - 8, 2.5),

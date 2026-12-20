@@ -63,7 +63,7 @@ void main() {
     final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first;
     Finder tip(String t) => find.descendant(of: sidebar, matching: find.byTooltip(t));
     expect(tip('quiet showing working and watched agents'), findsOneWidget, reason: 'an idle agent runs: the rig starts on active, not folded');
-    expect(find.text('dozing'), findsOneWidget, reason: 'idle keeps its row');
+    expect(find.text('dozing'), findsNothing, reason: 'working and watched: an idle agent is only in all');
     expect(find.text('off'), findsNothing, reason: 'a stopped one is not in the active view');
     // Stop the idle one too: nothing runs, the view says so.
     feed.rigs = [RigWithSeats(feed.rigs.single.rig, [seat('dozing', stopped: true), seat('off', stopped: true)])];

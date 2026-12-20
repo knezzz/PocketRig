@@ -1072,6 +1072,18 @@ void main() {
       await g.moveTo(t.getCenter(find.text('impl').first));
       await t.pump(const Duration(milliseconds: 200));
     });
+    // The Mac sidebar's team row in its three views: the 36 px button left of the team icon.
+    for (final v in RigView.values) {
+      _board('10_sidebar_team_${v.name}_mac', '10 · Sidebar, team ${v.name}, Mac', () {
+        _markMain();
+        fleet.reset();
+        AppScope.resetClients();
+        return const AppShell();
+      }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+        fleet.setView('r:${homelab.id}|r-conveyor', v);
+        await t.pump(const Duration(milliseconds: 400));
+      });
+    }
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,

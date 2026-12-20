@@ -507,16 +507,11 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       height: 48,
                       child: Center(
                           child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                        tooltip: 'Team actions',
-                        icon: const Icon(Icons.more_horiz, size: 20),
-                        onPressed: () => _rigMenu(r, label),
-                      ),
-                      // What the team lists under its row: a button of its own, so a tap on the row still opens the team.
-                      if (key != null && seats.isNotEmpty)
-                        TeamViewButton(name: label, view: view, onTap: () => fleet.cycleRig(key, seats), hairline: true),
-                    ]),
+                  // What the team lists under its row: a button of its own, so a tap on the row still opens the team. The team's
+                  // actions are in its page's ⋯ and on a long press.
+                  : key != null && seats.isNotEmpty
+                      ? TeamViewButton(name: label, view: view, onTap: () => fleet.cycleRig(key, seats), hairline: true)
+                      : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 RigName(label),
                 const SizedBox(height: 3),

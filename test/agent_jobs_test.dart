@@ -156,8 +156,8 @@ void main() {
     final f = Fleet();
     final agent = Seat(rigId: 'r', logicalId: 'qa', runtime: 'claude-code')..jobs = idle;
     final quiet = Seat(rigId: 'r', logicalId: 'idle', runtime: 'claude-code');
-    expect(f.rigSeatsShown('r', [agent, quiet]), [agent, quiet], reason: 'on a shell and idle both run: both listed');
+    expect(f.rigSeatsShown('r', [agent, quiet]), [agent], reason: 'working and watched: the one on a shell is listed, the idle one is only in all');
     final working = Seat(rigId: 'r', logicalId: 'w', runtime: 'claude-code', activity: 'working');
-    expect(f.rigSeatsShown('r', [agent, quiet, working]), [agent, quiet, working]);
+    expect(f.rigSeatsShown('r', [agent, quiet, working]), [agent, working]);
   });
 }

@@ -17,8 +17,16 @@ void main() {
     f.setView('k', RigView.collapsed);
     expect(f.rigSeatsShown('k', all), [main]);
     f.setView('k', RigView.active);
-    expect(f.rigSeatsShown('k', all), contains(main));
-    expect(f.rigSeatsShown('k', all).every((s) => s.isMain || Fleet.seatRunning(s)), isTrue);
+    final idle = Seat(rigId: 'r', logicalId: 'idler', runtime: 'claude-code', activity: 'idle');
+    final working = Seat(rigId: 'r', logicalId: 'worker', runtime: 'claude-code', activity: 'working');
+    final both = [...all, idle, working];
+    expect(f.rigSeatsShown('k', both), contains(main));
+    expect(f.rigSeatsShown('k', both), contains(working));
+    expect(f.rigSeatsShown('k', both), isNot(contains(idle)), reason: 'working and watched: an idle agent is only in all');
+    expect(f.rigSeatsShown('k', both).every((s) => s.isMain || Fleet.stateActive(s.state) || s.waitingSubagents > 0), isTrue);
+    f.setView('k', RigView.all);
+    expect(f.rigSeatsShown('k', both), contains(idle));
+    f.setView('k', RigView.active);
     f.setView('k', RigView.all);
     expect(f.rigSeatsShown('k', all), all);
     // A team with no main agent: collapsed lists nothing, as before.

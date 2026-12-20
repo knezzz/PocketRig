@@ -46,8 +46,7 @@ class WorktreeHead extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
-            // 44 at the right: the team rows' ⋯ has their 44 px view button after it, and this ⋯ lines up with it.
-            padding: const EdgeInsets.fromLTRB(14, 4, 44, 4),
+            padding: const EdgeInsets.fromLTRB(14, 4, 0, 4), // its ⋯ ends where the team rows' view button does
             // Stretched, so the hairline fills up to the ⋯ in the rig rows' right column.
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               GroupHeader(

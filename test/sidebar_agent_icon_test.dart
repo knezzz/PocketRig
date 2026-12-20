@@ -81,8 +81,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
-    // conveyor's idle 'tests' seat runs: it is listed, idle or waiting on a shell alike.
-    expect(find.descendant(of: sidebar, matching: find.text('tests')), findsOneWidget);
+    // conveyor's idle 'tests' seat is only in the all view; once it waits on a shell it is listed.
+    expect(find.descendant(of: sidebar, matching: find.text('tests')), findsNothing);
     final tests = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'tests');
     tests.jobs = AgentJob.parse('J\t1\tS\t05:00\t0\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \'sleep 99\' < /dev/null && pwd -P >| /tmp/x\n');
     expect(tests.state, SeatState.shell);

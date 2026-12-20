@@ -59,7 +59,7 @@ class TeamViewButton extends StatelessWidget {
                     Container(
                       width: 16,
                       height: 2,
-                      decoration: BoxDecoration(color: i < n ? k.ink : k.muted.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(1)),
+                      decoration: BoxDecoration(color: i < n ? k.ink : k.muted.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(1)),
                     ),
                   ],
                 ]),

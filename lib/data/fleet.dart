@@ -810,7 +810,8 @@ class Fleet extends ChangeNotifier {
     return switch (rigView(key, seats)) {
       RigView.all => seats,
       RigView.collapsed => main.toList(),
-      RigView.active => seats.where((s) => s.isMain || seatRunning(s)).toList(),
+      // Working, needing you, failed, or waiting on a shell or subagent: an idle agent is only in 'all'.
+      RigView.active => seats.where((s) => s.isMain || (s.isAgent && seatActive(s))).toList(),
     };
   }
 

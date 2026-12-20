@@ -323,9 +323,10 @@ class SshExec {
 
   /// [onOutput] gets all of stdout so far, each time more arrives.
   ///
+  /// [logOutput] false keeps the output out of the SSH log (a big binary result).
   /// [onStarted] is called once the command has been handed to the host (the exec channel is open): an error after that may
   /// have happened with the command already running, one before it certainly did not.
-  Future<String> run(String command, {void Function(String soFar)? onOutput, void Function()? onStarted}) async {
+  Future<String> run(String command, {void Function(String soFar)? onOutput, void Function()? onStarted, bool logOutput = true}) async {
     if (_fake != null) {
       if (!_fakeNeverOpens) onStarted?.call();
       final out = await _fake(command);
@@ -334,7 +335,7 @@ class SshExec {
     }
     return SshLog.instance.track(_host!, command, () async {
       return _watched(() => _run(command, onOutput, onStarted));
-    }, show: (s) => s);
+    }, show: (s) => logOutput ? s : '(${s.length} characters, not logged)');
   }
 
   /// Runs [f] on this connection. A silently dead link makes a call hang rather

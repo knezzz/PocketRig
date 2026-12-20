@@ -11,8 +11,8 @@ import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
 
-/// 1x1 transparent PNG (a valid, square picture).
-final onePx = base64.decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+/// The app's own 32 px icon (a real, square picture).
+final onePx = File('macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_32.png').readAsBytesSync();
 
 /// A PNG header saying [w] x [h] (enough for the search to read the size; not a picture), padded to [pad] bytes.
 Uint8List png(int w, int h, {int pad = 100}) {
@@ -89,11 +89,35 @@ void main() {
     expect(got['b'], isNull);
   });
 
+  test('a file name with a newline cannot forge a candidate: an outside symlink is never read', () {
+    File('${root.path}/SECRET').writeAsBytesSync(png(512, 512, pad: 50));
+    Directory('${root.path}/a/web/icons').createSync(recursive: true);
+    Link('${root.path}/a/s.png').createSync('${root.path}/SECRET');
+    // The reviewer's plant: the second line of this name reads as "a 256 px, 5 byte file at web/icons/s.png".
+    File('${root.path}/a/web/icons/z.png\n256 256 5 s.png').writeAsBytesSync(png(16, 16));
+    expect(search(['a'])['a'], isNull, reason: 'the forged line, the symlink and the odd name all give nothing');
+    // A good icon beside them still wins, and never the secret.
+    put('a/web/icons/Icon-512.png', png(300, 300));
+    expect(search(['a'])['a'], png(300, 300));
+    // A folder whose name carries a newline is skipped the same way.
+    put('b/assets/x\ny/icon.png', png(512, 512));
+    expect(search(['b'])['b'], isNull);
+  });
+
   test('a byte budget per run: what does not fit is left for the next run', () {
     put('a/icon.png', png(512, 512, pad: 500));
     put('b/icon.png', png(512, 512, pad: 500));
     final got = search(['a', 'b'], budget: 700);
     expect(got.length, 1);
+  });
+
+  test('what a picture is: solid art is cropped to its square with no plate; a see-through glyph keeps its margin on a plate; not square is nothing', () async {
+    final solid = await ProjectIcon.read(File('macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png').readAsBytesSync());
+    expect(solid!.plate, isFalse);
+    expect(solid.side, lessThan(1), reason: 'the macOS icon\'s own margin is cropped away');
+    expect(solid.side, greaterThan(0.7));
+    expect(await ProjectIcon.read(onePx), isNotNull);
+    expect(await ProjectIcon.read(Uint8List.fromList([1, 2, 3])), isNull);
   });
 
   group('ProjectTile', () {

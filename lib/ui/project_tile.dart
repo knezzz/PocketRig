@@ -1,5 +1,3 @@
-import 'dart:typed_data' show Uint8List;
-
 import 'package:flutter/material.dart';
 
 import '../data/project_icons.dart';
@@ -28,18 +26,25 @@ class ProjectTile extends StatelessWidget {
     return ListenableBuilder(
       listenable: projectIcons,
       builder: (context, _) {
-        final bytes = projectIcons.of(h, p);
-        return bytes == null ? _letter(context) : _icon(context, bytes);
+        final icon = projectIcons.of(h, p);
+        return icon == null ? _letter(context) : _icon(context, icon);
       },
     );
   }
 
-  Widget _icon(BuildContext context, Uint8List bytes) {
+  Widget _icon(BuildContext context, ProjectIcon icon) {
     final k = Tokens.of(context);
-    final px = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
-    Widget img = Image.memory(bytes,
-        width: size, height: size, fit: BoxFit.contain, cacheWidth: px, filterQuality: FilterQuality.medium, gaplessPlayback: true,
-        errorBuilder: (c, e, st) => _letter(context));
+    final scale = 1 / icon.side;
+    final px = (size * scale * MediaQuery.devicePixelRatioOf(context)).ceil();
+    // Just the picture, filling the tile: the image is drawn [scale] times as big and moved so its picture is centred.
+    Widget img = Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.translationValues(-((icon.l + icon.side / 2) - 0.5) * size * scale, -((icon.t + icon.side / 2) - 0.5) * size * scale, 0)
+        ..scaleByDouble(scale, scale, 1, 1),
+      child: Image.memory(icon.bytes,
+          width: size, height: size, fit: BoxFit.contain, cacheWidth: px, filterQuality: FilterQuality.medium, gaplessPlayback: true,
+          errorBuilder: (c, e, st) => _letter(context)),
+    );
     // Greyed like the letter tile: no colour, faded.
     if (gone) {
       img = Opacity(
@@ -55,8 +60,8 @@ class ProjectTile extends StatelessWidget {
         width: size,
         height: size,
         clipBehavior: Clip.antiAlias,
-        // A transparent icon sits on the neutral fill, so it reads on both themes.
-        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(size / 4)),
+        // The tile's own rounded square. A see-through picture sits on a neutral fill (exactly the tile); a solid one has none.
+        decoration: BoxDecoration(color: icon.plate ? k.fill : null, borderRadius: BorderRadius.circular(size / 4)),
         child: img,
       ),
     );

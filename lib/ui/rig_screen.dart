@@ -389,10 +389,10 @@ class RigScreenState extends State<RigScreen> with Polling {
                   return SafeArea(
                     top: false,
                     bottom: false, // the bar under it takes the inset
-                    // The graph uses the window's width (up to 1600), the Tiles all of it, the other tabs the usual column.
+                    // The graph uses the window's width (up to 1600), the Tiles and the Work board all of it, the other tabs the usual column.
                     child: PageColumn(
                         alignment: Alignment.topLeft,
-                        maxWidth: wide || tab == RigTab.tiles ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth),
+                        maxWidth: wide || tab == RigTab.tiles || tab == RigTab.work ? double.infinity : (tab == RigTab.graph ? 1600 : pageColumnWidth),
                         child: FadeOnChange(value: tab, child: IndexedStack(index: tabs.indexOf(tab), children: [for (final t in tabs) body(t, wide)]))),
                   );
                 }),

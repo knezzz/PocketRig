@@ -43,10 +43,10 @@ void main() {
     }
   });
 
-  test("merged is not 'done' on a pull request, and statusTone no longer knows it", () {
-    expect(statusTone('merged'), Tone.light);
-    expect(statusTone('done'), Tone.light, reason: 'done is over: grey like its mark');
-    expect(statusTone('passing'), Tone.done);
+  test("merged is not 'done' on a pull request, and the status table no longer knows it", () {
+    expect(toneOfStatus(statusOfWord('merged')), Tone.light);
+    expect(toneOfStatus(statusOfWord('done')), Tone.light, reason: 'done is over: grey like its mark');
+    expect(toneOfStatus(statusOfWord('passing')), Tone.done);
   });
 
   testWidgets("the state word of a PR line is in its colour, the rest is not", (tester) async {
@@ -102,11 +102,11 @@ void statusTests() {
     expect(statusColorOf(k, 'pending'), Status.idle.color(k), reason: 'pending was ink as a pill, muted as a seat; one now');
     expect(statusColorOf(k, 'canceled'), k.muted);
     // The pill's style follows the same word.
-    expect(statusTone('degraded'), Tone.hot, reason: 'a warning: amber, like needs you');
+    expect(toneOfStatus(statusOfWord('degraded')), Tone.hot, reason: 'a warning: amber, like needs you');
     expect(Status.degraded.color(k), Status.needsYou.color(k));
     expect(statusColorOf(k, 'degraded'), k.wait);
-    expect(statusTone('blocked'), Tone.bad);
-    expect(statusTone('pending'), Tone.outline);
+    expect(toneOfStatus(statusOfWord('blocked')), Tone.bad);
+    expect(toneOfStatus(statusOfWord('pending')), Tone.outline);
   });
 
   test("GitHub's check colours: success green, failure red, pending amber, light and dark", () {

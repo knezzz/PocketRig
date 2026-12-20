@@ -178,8 +178,6 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
   }
 }
 
-Tone sliceTone(String status) => statusTone(status);
-
 class _SliceCard extends StatelessWidget {
   const _SliceCard({required this.slice, required this.open, required this.onToggle});
   final SliceDetail slice;
@@ -203,7 +201,7 @@ class _SliceCard extends StatelessWidget {
                 style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 8),
-          Pill(s.status, tone: sliceTone(s.status)),
+          Pill(s.status, tone: toneOfStatus(statusOfWord(s.status))),
         ]),
         const SizedBox(height: 4),
         Text(

@@ -52,7 +52,7 @@ class HostsScreen extends StatelessWidget {
               ),
             ]),
           ),
-        const _UsageSection(),
+        const _UsageRow(),
         const _AppSection(),
         const SizedBox(height: 22),
         const _DeveloperSection(),
@@ -63,8 +63,8 @@ class HostsScreen extends StatelessWidget {
 }
 
 /// Usage: one row, the most used 5-hour window of any account; it opens the Usage page.
-class _UsageSection extends StatelessWidget {
-  const _UsageSection();
+class _UsageRow extends StatelessWidget {
+  const _UsageRow();
 
   @override
   Widget build(BuildContext context) => AccountsWatch(

@@ -1055,11 +1055,8 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
       Tone.light || Tone.dashed => k.muted,
     };
 
-/// One color per status word, everywhere a status is shown as a pill:
-/// queue items, slices, rigs, pull requests, inbox kinds.
-Tone statusTone(String status) => toneOfStatus(statusOfWord(status));
-
-/// The pill style of a [Status].
+/// The pill style of a [Status]: one colour per status word everywhere it is a pill (queue items, slices, rigs, pull requests,
+/// inbox kinds), through [statusOfWord].
 Tone toneOfStatus(Status s) => switch (s) {
       Status.working => Tone.good,
       Status.ok => Tone.done,
@@ -1070,7 +1067,7 @@ Tone toneOfStatus(Status s) => switch (s) {
     };
 
 /// The one table of status words: each word is one [Status], and a [Status] has one colour ([Status.textColor], [Status.color]),
-/// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [statusTone] only picks the pill's style.
+/// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [toneOfStatus] only picks the pill's style.
 Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
       'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Status.working,
       'passing' || 'approved' || 'ready' => Status.ok,

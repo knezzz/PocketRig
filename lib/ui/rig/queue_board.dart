@@ -490,35 +490,40 @@ class QueueCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (mark != null) ...[Padding(padding: const EdgeInsets.only(top: 2), child: mark), const SizedBox(width: 10)],
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Text(q.summary.isEmpty ? q.id : q.summary,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, height: 1.35, color: done ? k.muted : null)),
-                    ),
-                    if (urgent) ...[
-                      const SizedBox(width: 8),
-                      BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : k.ink),
-                    ],
+          child: LayoutBuilder(builder: (context, box) {
+            // Under 260 the title would not fit beside Answer: Answer goes on its own line at the bottom right.
+            final stacked = you && box.maxWidth < 260;
+            final answer = TextButton(onPressed: onAnswer, style: compactAction, child: const Text('Answer', style: TextStyle(fontWeight: FontWeight.w500)));
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (mark != null) ...[Padding(padding: const EdgeInsets.only(top: 2), child: mark), const SizedBox(width: 10)],
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      // A title wraps, never an ellipsis.
+                      Expanded(
+                        child: Text(q.summary.isEmpty ? q.id : q.summary,
+                            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, height: 1.35, color: done ? k.muted : null)),
+                      ),
+                      if (urgent) ...[
+                        const SizedBox(width: 8),
+                        BoardTag(q.priority == 'critical' ? 'Critical' : 'Urgent', color: q.priority == 'critical' ? k.removed : k.ink),
+                      ],
+                    ]),
+                    const SizedBox(height: 2),
+                    // One line of state words and age: two at most on the Mac, one on the phone, cut with an ellipsis.
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Flexible(child: Text(line.text, maxLines: isDesktop ? 2 : 1, overflow: TextOverflow.ellipsis, style: subStyle)),
+                      if (line.age.isNotEmpty) Text(' · ${line.age}', style: subStyle),
+                    ]),
+                    if (stacked) Align(alignment: Alignment.centerRight, child: answer),
                   ]),
-                  const SizedBox(height: 2),
-                  // One line of state words and age: two at most on the Mac, one on the phone, cut with an ellipsis.
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Flexible(child: Text(line.text, maxLines: isDesktop ? 2 : 1, overflow: TextOverflow.ellipsis, style: subStyle)),
-                    if (line.age.isNotEmpty) Text(' · ${line.age}', style: subStyle),
-                  ]),
-                ]),
-              ),
-              if (you) TextButton(onPressed: onAnswer, style: compactAction, child: const Text('Answer', style: TextStyle(fontWeight: FontWeight.w500))),
-            ]),
-          ),
+                ),
+                if (you && !stacked) answer,
+              ]),
+            );
+          }),
         ),
       ),
     );

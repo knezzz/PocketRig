@@ -147,14 +147,14 @@ void main() {
   });
 
   test('status words map to one color each', () {
-    expect([statusTone('active'), statusTone('in-progress'), statusTone('running'), statusTone('OPEN')],
+    expect([toneOfStatus(statusOfWord('active')), toneOfStatus(statusOfWord('in-progress')), toneOfStatus(statusOfWord('running')), toneOfStatus(statusOfWord('OPEN'))],
         everyElement(Tone.good));
-    expect([statusTone('passing'), statusTone('approved')], everyElement(Tone.done));
-    expect([statusTone('done'), statusTone('completed')], everyElement(Tone.light), reason: 'done is over: grey like its mark');
-    expect([statusTone('blocked'), statusTone('failed'), statusTone('denied')], everyElement(Tone.bad));
-    expect([statusTone('permission'), statusTone('question'), statusTone('needs you')], everyElement(Tone.hot));
-    expect([statusTone('pending'), statusTone('handed-off')], everyElement(Tone.outline));
-    expect(statusTone('canceled'), Tone.light);
+    expect([toneOfStatus(statusOfWord('passing')), toneOfStatus(statusOfWord('approved'))], everyElement(Tone.done));
+    expect([toneOfStatus(statusOfWord('done')), toneOfStatus(statusOfWord('completed'))], everyElement(Tone.light), reason: 'done is over: grey like its mark');
+    expect([toneOfStatus(statusOfWord('blocked')), toneOfStatus(statusOfWord('failed')), toneOfStatus(statusOfWord('denied'))], everyElement(Tone.bad));
+    expect([toneOfStatus(statusOfWord('permission')), toneOfStatus(statusOfWord('question')), toneOfStatus(statusOfWord('needs you'))], everyElement(Tone.hot));
+    expect([toneOfStatus(statusOfWord('pending')), toneOfStatus(statusOfWord('handed-off'))], everyElement(Tone.outline));
+    expect(toneOfStatus(statusOfWord('canceled')), Tone.light);
   });
 
   test('OpenRig reason codes: permission_prompt is a permission, the others are questions', () {

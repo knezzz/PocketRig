@@ -15,7 +15,7 @@ PrKind prKind(PullRequest pr) => switch (pr.state.toUpperCase()) {
 String prWord(PrKind kind) => switch (kind) { PrKind.open => 'Open', PrKind.draft => 'Draft', PrKind.merged => 'Merged', PrKind.closed => 'Closed' };
 
 /// GitHub's own colours (Primer: fg.success, neutral, done, danger), for the state as text. Only pull request state uses them;
-/// every other status keeps the app's own ([statusTone]).
+/// every other status keeps the app's own ([toneOfStatus]).
 Color prColor(Tokens k, PrKind kind) => k.isDark
     ? switch (kind) { PrKind.open => const Color(0xFF3FB950), PrKind.draft => const Color(0xFF8B949E), PrKind.merged => const Color(0xFFA371F7), PrKind.closed => const Color(0xFFF85149) }
     : switch (kind) { PrKind.open => const Color(0xFF1A7F37), PrKind.draft => const Color(0xFF6E7781), PrKind.merged => const Color(0xFF8250DF), PrKind.closed => const Color(0xFFCF222E) };

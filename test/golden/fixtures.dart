@@ -180,6 +180,9 @@ Map<String, Object?> get conveyorTopology => {
       ],
     };
 
+/// Claude's 5-hour reading the fake daemon reports (the demo's usage-red raises it).
+int providerFiveHour = 71;
+
 List<Map<String, Object?>> get queue => [
       {'qitemId': 'q1', 'state': 'in-progress', 'priority': 'routine', 'summary': 'Slice 3 — retry 409s', 'destinationSession': 'impl@conveyor', 'tsUpdated': _iso(const Duration(minutes: 41))},
       {'qitemId': 'q2', 'state': 'blocked', 'priority': 'urgent', 'summary': 'Integration suite on staging', 'destinationSession': 'lead@conveyor', 'tsUpdated': _iso(const Duration(minutes: 2))},
@@ -543,7 +546,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
               'source': {'kind': 'claude_statusline_samples', 'host': 'local'},
               'latestFromSource': true,
               'windows': [
-                {'durationMins': 300, 'usedPercent': 71, 'resetsAt': at(const Duration(hours: 2, seconds: 30)), 'observedAt': at(Duration.zero)},
+                {'durationMins': 300, 'usedPercent': providerFiveHour, 'resetsAt': at(const Duration(hours: 2, seconds: 30)), 'observedAt': at(Duration.zero)},
                 {'durationMins': 10080, 'usedPercent': 34, 'resetsAt': at(const Duration(days: 4, hours: 3, seconds: 30)), 'observedAt': at(Duration.zero)},
               ],
             },
@@ -553,7 +556,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
               'host': 'local',
               'provider': 'claude',
               'windows': [
-                {'window': 'five_hour', 'usedPercent': 71, 'resetsAt': now.add(const Duration(hours: 2, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
+                {'window': 'five_hour', 'usedPercent': providerFiveHour, 'resetsAt': now.add(const Duration(hours: 2, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
                 {'window': 'weekly', 'usedPercent': 34, 'resetsAt': now.add(const Duration(days: 4, hours: 3, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
               ],
             },

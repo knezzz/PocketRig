@@ -285,6 +285,7 @@ void _demoUsage() {
         (homelab, [claude('local', _demoFiveHour, _demoFiveHour > 80 ? 48 : 34)]),
         (macbook, [claude('local', 61, 43)]),
       ]);
+  providerFiveHour = _demoFiveHour; // the Usage page reads the fake daemon's provider status, not usageNow
   set();
   Timer.periodic(const Duration(minutes: 1), (_) => set());
 }
@@ -292,7 +293,34 @@ void _demoUsage() {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await demoSetup(variant: _variant);
-  if (_variant.isEmpty) _demoUsage();
+  if (_variant.isEmpty) {
+    _demoUsage();
+    // An answered question from conveyor's lead, two days old (not in Done today), so its Questions tab is not empty.
+    final then = DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String();
+    queueAdded.add({
+      'qitemId': 'demo-answered',
+      'state': 'done',
+      'priority': 'routine',
+      'humanIntent': 'ask',
+      'summary': 'Ship the retry fix behind a flag?',
+      'body': '',
+      'sourceSession': 'lead@conveyor',
+      'destinationSession': 'me@external',
+      'tsCreated': then,
+      'tsUpdated': then,
+      'humanQuestions': [
+        {
+          'id': 'q',
+          'question': 'Ship the retry fix behind a flag?',
+          'options': [
+            {'id': 'flag', 'label': 'Yes, behind a flag'},
+            {'id': 'on', 'label': 'No, ship it on'},
+          ],
+        }
+      ],
+      'humanAnswers': {'q': 'flag'},
+    });
+  }
   if (demoThemeMode case final mode?) appearance.value = mode;
   // No deep links and so no push registration (no notification permission dialog), and no debug-panel bug button.
   debugOverlay.value = false;
@@ -361,6 +389,7 @@ void _open(String screen) {
   if (screen == 'home') {
     (shownDetailPane() ?? navigatorKey.currentState)?.popUntil((r) => r.isFirst);
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    _find((w) => w is NavigationBar, (w) => (w as NavigationBar).onDestinationSelected?.call(0)); // the phone bar's Home tab
     return;
   }
   // The Usage page with homelab's Claude account at 88% (red), or back at 71% (amber).
@@ -487,19 +516,27 @@ void _open(String screen) {
   nav?.popUntil((r) => r.isFirst);
   // Named like the shell's own pushes, so a page opened in the content panel shows no back arrow, as from the sidebar.
   nav?.push(MaterialPageRoute<void>(settings: const RouteSettings(name: panelRouteName), builder: (_) => page));
-  // The Computers ⋯ menu open: press the first More button on the page once it is built.
+  // The Computers ⋯ menu open: homelab's (it has a stopped team, so Restore all stopped teams… is in it), once the page is built.
   if (screen == 'computers-menu') {
-    Future<void>.delayed(const Duration(seconds: 1), () {
-      void visit(Element e) {
-        if (e.widget case IconButton(icon: Icon(icon: Icons.more_horiz), :final onPressed?)) {
-          onPressed();
-          return;
-        }
-        e.visitChildren(visit);
-      }
-      navigatorKey.currentContext?.visitChildElements(visit);
-    });
+    Future<void>.delayed(const Duration(seconds: 1),
+        () => _find((w) => w is IconButton && w.tooltip == 'More for homelab', (w) => (w as IconButton).onPressed?.call()));
   }
+}
+
+/// Calls [then] on the first widget under the app that [test] accepts (a demo stands in for a tap).
+void _find(bool Function(Widget) test, void Function(Widget) then) {
+  var done = false;
+  void visit(Element e) {
+    if (done) return;
+    if (test(e.widget)) {
+      done = true;
+      then(e.widget);
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  navigatorKey.currentContext?.visitChildElements(visit);
 }
 
 /// One line per family, then a box-drawn table whose right edge shows a glyph drawn at the wrong width.

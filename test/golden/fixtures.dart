@@ -49,7 +49,8 @@ DateTime _now = DateTime.now().toUtc();
 void pinFixtureClock() {
   // GOLDEN_CLOCK_SHIFT_DAYS moves the pinned day, to prove no board reads the real clock.
   final d = DateTime.now().add(Duration(days: int.parse(Platform.environment['GOLDEN_CLOCK_SHIFT_DAYS'] ?? '0')));
-  _now = DateTime(d.year, d.month, d.day, 11, 40).toUtc();
+  // 11:40 UTC, not local: the Usage boards print the pinned clock in UTC, so the same instant must read the same in every time zone.
+  _now = DateTime.utc(d.year, d.month, d.day, 11, 40);
 }
 String _iso(Duration ago) => _now.subtract(ago).toIso8601String();
 String _sqlite(Duration ago) => _now.subtract(ago).toIso8601String().replaceFirst('T', ' ').substring(0, 19);

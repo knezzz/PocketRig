@@ -64,7 +64,8 @@ enum Status {
   /// The mark's colour in [k].
   Color color(Tokens k) => switch (this) {
         Status.needsYou || Status.degraded => k.waitDot, // degraded is a warning: the needs-you amber, in its own ring shape
-        Status.working || Status.shell || Status.ok => k.added, // a seat on a shell says 'Working': one status, one colour
+        Status.working || Status.ok => k.added,
+        Status.shell => k.shell, // says 'Working' like an agent that works, in its own blue: what runs is a shell
         Status.failed => k.removed,
         Status.idle || Status.stopped || Status.unreachable => k.muted,
       };
@@ -264,7 +265,7 @@ enum StatusKind { agent, subagent, shell }
 /// The colour of an agent's or shell's name, one rule for every list (the sidebar's rows and the Teams page's): its status colour,
 /// grey while idle or stopped, a running shell blue.
 Color nameInkOf(Status status, StatusKind kind, Tokens k) =>
-    kind == StatusKind.shell && status != Status.idle && status != Status.stopped ? k.shell : statusInk(status, k);
+    kind == StatusKind.shell && status == Status.working ? Status.shell.color(k) : statusInk(status, k);
 
 /// The one rule for a status's ink: idle and stopped grey, every other status its own colour.
 Color statusInk(Status status, Tokens k) => status == Status.idle || status == Status.stopped ? k.muted : status.color(k);

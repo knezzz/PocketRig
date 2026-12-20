@@ -305,7 +305,7 @@ Color statusTint(Tokens k, Status st, Color base) =>
 Color seatLineColor(Tokens k, SeatState state) {
   final c = switch (state) {
     SeatState.needsYou => k.wait,
-    SeatState.shell => k.shell,
+    SeatState.shell => Status.shell.color(k),
     _ => k.muted,
   };
   return k.isDark || c == k.muted ? c : Color.lerp(c, k.ink, 0.25)!;

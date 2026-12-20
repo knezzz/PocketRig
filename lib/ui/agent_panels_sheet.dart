@@ -99,7 +99,7 @@ class _PanelsStripState extends State<PanelsStrip> {
             if (files > 0) pill(files, 'file', 'files', () => openOutput(context, widget.seat, 'Files changed')),
             if (images > 0) pill(images, 'image', 'images & videos', () => openOutput(context, widget.seat, 'Images'), icon: Icons.photo_library_outlined),
             if (subs > 0) pill(subs, 'subagent', 'subagents', open, running: Status.working, color: k.added),
-            if (shells > 0) pill(shells, 'shell', 'shells', open, running: Status.shell, color: k.shell),
+            if (shells > 0) pill(shells, 'shell', 'shells', open, running: Status.shell, color: Status.shell.color(k)),
           ])),
         );
   }

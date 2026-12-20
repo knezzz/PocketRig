@@ -152,18 +152,17 @@ class ProjectCards extends StatelessWidget {
 /// A row of the phone Home's project card: 48 high, its mark (team grid, agent logo, shell icon), the name in its status colour and
 /// one status icon at the right.
 class HomeRow extends StatelessWidget {
-  const HomeRow({super.key, required this.leading, required this.name, required this.color, required this.status, required this.onTap, this.statusColor, this.last = false});
+  const HomeRow({super.key, required this.leading, required this.name, required this.color, required this.status, required this.onTap, this.last = false});
   final Widget leading;
   final String name;
   final Color color;
   final Status status;
 
   /// Overrides the status icon's colour (a running shell is blue).
-  final Color? statusColor;
   final bool last;
   final VoidCallback onTap;
 
-  HomeRow asLast() => HomeRow(leading: leading, name: name, color: color, status: status, statusColor: statusColor, last: true, onTap: onTap);
+  HomeRow asLast() => HomeRow(leading: leading, name: name, color: color, status: status, last: true, onTap: onTap);
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +185,7 @@ class HomeRow extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: color))),
               const SizedBox(width: 10),
-              StatusShape(status, size: 18, color: statusColor),
+              StatusShape(status, size: 18),
             ]),
           ),
         ),

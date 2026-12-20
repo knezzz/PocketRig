@@ -168,9 +168,9 @@ class _OutputTabState extends State<OutputTab> {
                 _Section('Shells', shells.length, focus: widget.section == 'Shells', [
                   for (final (i, (s, j)) in shells.indexed)
                     _Row(
-                      leading: j.state == 'running' ? StatusShape(Status.working, size: 16, color: k.shell) : const StatusShape(Status.idle, size: 16),
+                      leading: j.state == 'running' ? StatusShape(Status.shell, size: 16) : const StatusShape(Status.idle, size: 16),
                       title: Text(j.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 14, color: k.ink)),
-                      subColor: j.state == 'running' ? k.shell : null,
+                      subColor: j.state == 'running' ? Status.shell.color(k) : null,
                       sub: '${j.state == 'running' ? 'Running' : 'Idle'} · started by ${s.logicalId.split('.').last} · ${agoPhrase(appNow().subtract(j.elapsed))}',
                       last: i == shells.length - 1,
                     ),

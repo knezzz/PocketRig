@@ -261,12 +261,11 @@ class _RigsHomeState extends State<RigsHome> {
     final loose = stableOrder<LooseAgent>(_looseShown(host, p), name: (a) => a.name);
     final rows = <HomeRow>[];
     for (final r in rigs) {
-      final t = SeatTally(host, [r], const []);
-      final status = t.needs > 0 ? Status.needsYou : t.failed > 0 ? Status.failed : t.working > 0 || t.shell > 0 ? Status.working : Status.idle;
+      final status = rigStatus(r, host);
       rows.add(HomeRow(
         leading: TeamGrid(r, size: 20, feed: fleet.feedFor(host)),
         name: host.rigLabel(r.rig.name),
-        color: rigIconColor(k, r, null),
+        color: statusInk(status, k),
         status: status,
         onTap: () {
           useHost(context, host);
@@ -288,13 +287,12 @@ class _RigsHomeState extends State<RigsHome> {
       ));
     }
     for (final sh in p.shells) {
-      final status = sh.running ? Status.working : Status.idle;
+      final status = sh.running ? Status.shell : Status.idle;
       rows.add(HomeRow(
-        leading: AppIcon(shellGlyph(sh.command), size: 20, color: sh.running ? k.shell : k.muted),
+        leading: AppIcon(shellGlyph(sh.command), size: 20, color: statusInk(status, k)),
         name: host.shellLabel(sh.name),
-        color: sh.running ? k.shell : k.muted,
+        color: statusInk(status, k),
         status: status,
-        statusColor: sh.running ? k.shell : null,
         onTap: () {
           useHost(context, host);
           openShell(context, sh);

@@ -65,7 +65,7 @@ Future<bool?> confirmStopRig(BuildContext context, Rig rig, {List<Seat> seats = 
                                     color: s.state == SeatState.needsYou
                                         ? k.wait
                                         : s.state == SeatState.shell
-                                            ? k.shell
+                                            ? Status.shell.color(k)
                                             : k.muted)),
                           ]),
                           style: TextStyle(fontSize: kText),

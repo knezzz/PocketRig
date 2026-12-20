@@ -1712,9 +1712,7 @@ class AgentRow extends StatelessWidget {
                         width: 14,
                         child: ExcludeSemantics(
                           // A shell's state is a spinner in its own blue while something runs, a dot at the prompt.
-                          child: kind == StatusKind.shell
-                              ? StatusShape(status, size: 14, color: k.shell)
-                              : StatusShape(status, size: 14),
+                          child: StatusShape(kind == StatusKind.shell && status == Status.working ? Status.shell : status, size: 14),
                         ),
                       ),
                     ]),

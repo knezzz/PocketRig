@@ -30,7 +30,7 @@ import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'team_grid.dart';
 import 'usage_screen.dart' show UsageCard, UsageScreen;
-import 'project_tally.dart' show SeatTally, rigIconColor, looseState;
+import 'project_tally.dart' show SeatTally, rigStatus, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -1154,13 +1154,16 @@ class _RigGroup extends StatelessWidget {
         // The rig's top state over all its seats, folded ones too.
         // A seat that failed to launch makes the rig's mark red, folded or not.
         leading: TeamGrid(r, size: 16, feed: fleet.feedFor(host)),
-        labelColor: rigIconColor(k, r, host),
+        labelColor: statusInk(rigStatus(r, host), k),
         label: name,
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
         // The icon's colour in words (same order); a rig that needs you says so through its count.
-        words: t.needs > 0 ? '${t.needs} need you' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
-        rigStatus: t.needs > 0 ? Status.needsYou : t.working > 0 ? Status.working : null,
+        words: t.needs > 0 ? '${t.needs} need you' : rigStatus(r, host).label,
+        rigStatus: switch (rigStatus(r, host)) {
+          final s && (Status.needsYou || Status.failed || Status.working || Status.shell) => s,
+          _ => null,
+        },
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
         foldLeft: true,

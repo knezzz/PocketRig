@@ -79,24 +79,17 @@ class SeatTally {
       ].join(' · ');
 }
 
-/// A rig's one shape: stopped, needs you (a waiting seat or an action item from it), failed, working, only on shells, or idle.
+/// A rig's one shape, the same on every team row (name colour: [statusInk] of it): stopped; failed (a seat did not launch, even over needs
+/// you); needs you (a waiting seat or an action item from it); working; only on shells; or idle.
 Status rigStatus(RigWithSeats r, Host? host) {
   if (r.rig.status == 'stopped') return Status.stopped;
+  if (r.seats.any((s) => s.launchFailed)) return Status.failed;
   final t = SeatTally(host, [r], const []);
   if (t.needs > 0) return Status.needsYou;
   if (t.failed > 0) return Status.failed;
   if (t.working > 0) return Status.working;
   if (t.shell > 0) return Status.shell;
   return Status.idle;
-}
-
-/// The rig icon's colour, one rule on the sidebar, the Rigs home card and the rig page: a seat that failed to launch is red; else its
-/// state's (needs you accent, working green, only on shells cyan); idle and stopped read muted (stopped's faint grey is under 3:1). With no [host] the daemon's action items
-/// are not counted (the Rigs home card, whose tally is its agents only).
-Color rigIconColor(Tokens k, RigWithSeats r, Host? host) {
-  if (r.rig.status != 'stopped' && r.seats.any((s) => s.launchFailed)) return k.removed; // even over needs you
-  final status = rigStatus(r, host);
-  return status == Status.needsYou || status == Status.working || status == Status.shell ? status.color(k) : k.muted;
 }
 
 /// What a screen reader hears for a running rig's [RigCountLine].

@@ -155,7 +155,7 @@ void main() {
     const k = Tokens.dark;
     expect(Status.working.color(k), k.added);
     expect(Status.needsYou.color(k), k.wait);
-    expect(Status.shell.color(k), k.added, reason: "a seat on a shell says 'Working': the same word, the same colour (its mark keeps the shell colour)");
+    expect(Status.shell.color(k), k.shell, reason: "a seat on a shell says 'Working' in the shell blue, from the status table");
     expect(Status.idle.color(k), k.muted);
     expect(Status.stopped.color(k), k.muted, reason: 'not the mark\'s faint');
   });
@@ -220,13 +220,13 @@ void main() {
     }
   });
 
-  testWidgets('a shell or monitor says Working, so it is the Working green (mark, spinner and the waiting line): one status, one colour', (tester) async {
+  testWidgets('a shell or monitor says Working in the shell blue (mark, spinner and the waiting line): the status table has it', (tester) async {
     for (final k in [Tokens.light, Tokens.dark]) {
-      expect(Status.shell.color(k), Status.working.color(k));
+      expect(Status.shell.color(k), k.shell);
     }
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
         home: const Material(child: AgentRow(name: 'lead', status: Status.shell, task: 'monitor: deploy'))));
-    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.added);
+    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.shell);
   });
 }

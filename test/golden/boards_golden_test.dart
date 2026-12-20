@@ -1,3 +1,6 @@
+import 'dart:convert' show jsonEncode;
+import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/ui/launch_sheet.dart' show LaunchSheet;
 import 'package:pocket_rig/data/agent_jobs.dart' show AgentJob;
 import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
 import 'package:pocket_rig/data/core_ask.dart' show CoreQuestion;
@@ -40,13 +43,14 @@ import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
+import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
 import 'package:pocket_rig/ui/computers_screen.dart';
 import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
-import 'package:pocket_rig/ui/launch_sheet.dart' show showLaunchSheet;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, FilterPill, KillBar, Panel, SectionLabel;
+import 'package:pocket_rig/ui/kit.dart' show BorderedList, FilterPill, KillBar, Panel, SectionLabel, showDialogOrSheet;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
@@ -584,15 +588,39 @@ void main() {
     }, root: true, width: 1280, height: 900, before: () {
       _markMain();
     });
-    for (final (name, mac) in [('phone', false), ('mac', true)]) {
-      _board('1d_start_team_$name', '1d · Start team ($name)', () {
-        isDesktop = mac;
-        addTearDown(() => isDesktop = false);
-        return const _LaunchOpener();
-      }, root: true, width: mac ? 1280 : 390, height: mac ? 760 : 844, after: (t) async {
-        await t.pump(const Duration(seconds: 1));
-        await t.pump(const Duration(seconds: 1));
-      });
+    for (final plan in ['ready', 'problem']) {
+      for (final (name, mac) in [('phone', false), ('mac', true)]) {
+        _board('1d_start_team_${plan}_$name', '1d · Start team, launch check $plan ($name)', () {
+          isDesktop = mac;
+          addTearDown(() => isDesktop = false);
+          OpenRigClient.factory = (h) => OpenRigClient(h,
+              eventSource: ({rigId, replay, lastEventId}) => const Stream.empty(),
+              httpClient: MockClient((req) async => http.Response(
+                  jsonEncode(req.url.path == '/api/up'
+                      ? (plan == 'ready'
+                          ? {
+                              'status': 'planned',
+                              'stages': [
+                                {'stage': 'resolve_spec', 'status': 'ok'},
+                                {'stage': 'verify_runtimes', 'status': 'ok', 'detail': 'claude, codex'},
+                              ],
+                            }
+                          : {
+                              'status': 'failed',
+                              'errors': ['codex is not installed on homelab'],
+                              'stages': [
+                                {'stage': 'resolve_spec', 'status': 'ok'},
+                                {'stage': 'verify_runtimes', 'status': 'failed', 'detail': 'codex not found'},
+                              ],
+                            })
+                      : const []),
+                  200)));
+          return const _LaunchOpener();
+        }, root: true, width: mac ? 1280 : 390, height: mac ? 760 : 844, after: (t) async {
+          await t.pump(const Duration(seconds: 1));
+          await t.pump(const Duration(seconds: 1));
+        });
+      }
     }
     _board('5_host_editor_mac_tall', '5 · Host editor, Mac docked width, tall', () {
       isDesktop = true;
@@ -1351,10 +1379,17 @@ class _LaunchOpenerState extends State<_LaunchOpener> {
         showNew(context);
         return;
       }
-      showLaunchSheet(context,
-          file: RigSpecFile(path: '$app/rigs/release/rig.yaml', projectPath: app),
-          spec: RigSpecSummary.parse(releaseSpec),
-          projectName: 'app');
+      // The board's AppScope sits below its MaterialApp, so a Mac dialog (on the root navigator) is outside it: the app has it above.
+      final store = AppScope.of(context);
+      showDialogOrSheet<void>(context,
+          child: Builder(
+              builder: (_) => AppScope(
+                  store: store,
+                  child: LaunchSheet(
+                      file: RigSpecFile(path: '$app/rigs/release/rig.yaml', projectPath: app),
+                      spec: RigSpecSummary.parse(releaseSpec),
+                      projectName: 'app'))),
+          dialogTop: 20);
     });
   }
 

@@ -6,11 +6,10 @@ import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
-import 'queue_board.dart' show rowStatus, stateWord;
+import 'queue_board.dart' show rowStatus, seatName, stateWord;
 import '../theme.dart';
 import 'work_queue_screen.dart' show isOpenQueueState;
 
-String _who(String? session) => session?.split('@').first ?? 'someone';
 
 /// A handoff as a chat message: "dev-ios → dev-qa · 2h", the summary, and
 /// the item's state. The Work screen's Handoffs tab lists them.
@@ -25,7 +24,7 @@ class RigChatMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    String name(String? session) => withRigs ? (session ?? 'someone') : _who(session);
+    String name(String? session) => withRigs ? (session ?? 'someone') : seatName(session);
     // An unknown sender is not named: just where it went.
     final from = item.sourceSession == null ? null : name(item.sourceSession);
     final age = item.created ?? item.updated;
@@ -167,7 +166,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
         children: [
           Row(children: [
             Expanded(
-              child: Text('${_who(i.sourceSession)} → ${_who(i.destinationSession)}', style: Theme.of(context).textTheme.titleMedium),
+              child: Text('${seatName(i.sourceSession)} → ${seatName(i.destinationSession)}', style: Theme.of(context).textTheme.titleMedium),
             ),
             if (widget.openSeat case final o?)
               OutlinedButton(onPressed: o.open, style: compactAction, child: Text(o.label)),
@@ -194,7 +193,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${_who(t.actor)} ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      TextSpan(text: '${seatName(t.actor)} ', style: const TextStyle(fontWeight: FontWeight.w600)),
                       TextSpan(text: '→ ${t.state}'),
                       if (t.note != null) TextSpan(text: '\n${t.note}', style: TextStyle(color: k.muted)),
                     ]),

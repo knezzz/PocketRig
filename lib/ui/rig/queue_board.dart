@@ -32,7 +32,8 @@ enum BoardColumn {
 }
 
 bool _open(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
-String _who(String? session) => session?.split('@').first ?? 'someone';
+/// The seat name of a session address ("lead@rig" → "lead"), "someone" when there is none: the one such function.
+String seatName(String? session) => session?.split('@').first ?? 'someone';
 
 /// An open row to a person's address that is an ask, not an FYI update: in Waiting, whoever it asks.
 bool personAsk(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent != 'update';
@@ -52,7 +53,7 @@ String _to(QueueItem q, Set<String>? yours) => toYou(q, yours)
     ? 'you'
     : yours == null && personAsk(q)
         ? 'a person'
-        : _who(q.destinationSession);
+        : seatName(q.destinationSession);
 
 /// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
 BoardColumn? boardColumn(QueueItem q, DateTime now, [Set<String>? yours]) {
@@ -127,13 +128,13 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
   if (forYou(q, yours)) return (text: 'Waiting for you, ${span(q.created, now)}', tone: st, age: '');
   if (personAsk(q)) {
     // Not known whose: a line that names no one, so it never has to change to "you".
-    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${_who(q.destinationSession)}', tone: st, age: span(q.created, now));
+    return (text: yours == null ? 'Waiting for an answer' : 'Waiting for ${seatName(q.destinationSession)}', tone: st, age: span(q.created, now));
   }
   switch (q.state) {
     case 'pending':
       return (text: 'Not picked up', tone: st, age: span(q.created, now));
     case 'in-progress':
-      return (text: '${_who(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: st, age: '');
+      return (text: '${seatName(q.destinationSession)}, for ${span(q.claimedAt ?? q.updated, now)}', tone: st, age: '');
     case 'blocked':
       final on = q.blockedOn;
       final age = span(q.updated, now);
@@ -156,7 +157,7 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
   if (q.state == 'canceled' || reason == 'canceled') return (text: 'Canceled', tone: st, age: age);
   if (q.state == 'denied' || reason == 'denied') return (text: 'Denied', tone: st, age: age);
   if (q.state == 'handed-off' || reason == 'handed_off_to') {
-    return (text: q.handedOffTo != null ? 'Handed to ${_who(q.handedOffTo)}' : 'Handed off', tone: st, age: age);
+    return (text: q.handedOffTo != null ? 'Handed to ${seatName(q.handedOffTo)}' : 'Handed off', tone: st, age: age);
   }
   if (q.humanAnswers.isNotEmpty) {
     final label = chosenLabel(q);
@@ -236,7 +237,7 @@ class TaskRow extends StatelessWidget {
 String fromTo(QueueItem q, [Set<String>? yours = const {}]) {
   final to = _to(q, yours);
   if (q.sourceSession == null || q.sourceSession == q.destinationSession) return to;
-  return '${_who(q.sourceSession)} to $to';
+  return '${seatName(q.sourceSession)} to $to';
 }
 
 /// From this width the board is four columns side by side (about 190 each with the gaps): the Mac's pane at its default
@@ -689,7 +690,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
     final q = widget.q;
     final now = widget.now ?? debugAgoClock ?? DateTime.now();
     final column = boardColumn(q, now, widget.yours);
-    final owner = _who(q.destinationSession);
+    final owner = seatName(q.destinationSession);
     final blocker = q.state == 'blocked' && q.blockedOn != null ? widget.byId[q.blockedOn] : null;
     String hm(DateTime t) => '${t.toLocal().hour.toString().padLeft(2, '0')}:${t.toLocal().minute.toString().padLeft(2, '0')}';
     Widget row(String label, String value, {Widget? trailing}) => Padding(
@@ -715,14 +716,14 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
               : q.claimedAt != null && _open(q.state)
                   ? '$owner, since ${hm(q.claimedAt!)}'
                   : owner),
-      row('From', '${_who(q.sourceSession)}${q.created != null ? ', ${span(q.created, now)} ago' : ''}'),
+      row('From', '${seatName(q.sourceSession)}${q.created != null ? ', ${span(q.created, now)} ago' : ''}'),
       if (q.state == 'blocked' && q.blockedOn != null)
         blocker != null
             ? row('Waiting on', '${blocker.summary} (${fromTo(blocker).split(' to ').last}, ${blocker.state.replaceAll('-', ' ')})',
                 trailing: TextButton(onPressed: () => widget.onShow(blocker), style: compactAction, child: const Text('Show')))
             : row('Waiting on', OpenRigClient.isPerson(q.blockedOn) ? 'your answer' : q.blockedOn!.contains(':') ? '${_gate(q.blockedOn!).substring(3)} (${q.blockedOn})' : q.blockedOn!),
       if (_open(q.state) && q.wakeAt != null && q.wakeAt!.isAfter(now))
-        row('Wakes', '${_who(q.wakeOwner)} in ${span(now, q.wakeAt!)}, at ${hm(q.wakeAt!)}'),
+        row('Wakes', '${seatName(q.wakeOwner)} in ${span(now, q.wakeAt!)}, at ${hm(q.wakeAt!)}'),
       if (forYou(q, widget.yours))
         row('Asked you', firstAsk != null ? '${firstAsk['question'] ?? q.summary}' : q.summary,
             trailing: TextButton(onPressed: reply is PersonReplyBox ? _toReply : widget.onAnswer, style: compactAction, child: const Text('Answer'))),
@@ -783,7 +784,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         if (_history == null && _error == null) const LinearProgressIndicator(),
         if (_history case final h? when h.isNotEmpty)
           BorderedList(children: [
-            for (final t in h.reversed) row(historyWhat(t, q, widget.yours), '${_who(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
+            for (final t in h.reversed) row(historyWhat(t, q, widget.yours), '${seatName(t.actor)}, ${t.at == null ? '' : '${span(t.at, now)} ago'}'),
           ]),
           ],
         ),

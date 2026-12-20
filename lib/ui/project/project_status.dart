@@ -1,6 +1,6 @@
 import '../../api/openrig_client.dart';
 import '../../models.dart';
-import '../rig/queue_board.dart' show chosenLabel, forYou, personAsk, span, stateLine;
+import '../rig/queue_board.dart' show chosenLabel, forYou, personAsk, seatName, span, stateLine;
 
 /// The four groups of a project's status page, in the order they are drawn.
 enum StatusGroup {
@@ -21,7 +21,6 @@ class StatusRow {
   final StatusGroup group;
 }
 
-String seatName(String? session) => session?.split('@').first ?? 'someone';
 
 /// Which group [q] is in at [now], or null when it is in none (an FYI to the person, a handed-off or canceled row, a row closed before
 /// today). [yours]: the asks in the person's Needs you feed; null while not known, so no ask is drawn as the person's.

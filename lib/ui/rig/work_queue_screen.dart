@@ -27,7 +27,6 @@ import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
 /// States an item can still move out of.
 bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
 
-String _who(String? session) => session?.split('@').first ?? 'someone';
 
 /// "Open <seat>" for [session]: its seat in [rig], opened as tapping it elsewhere does (the chat for Claude, the terminal otherwise).
 /// Null when the rig has no such seat: no button. [questions]: open the agent on its Questions tab, at that ask.
@@ -209,7 +208,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   }
 
   bool _passes(QueueItem q) =>
-      (_agent == null || _who(q.sourceSession) == _agent || _who(q.destinationSession) == _agent) &&
+      (_agent == null || seatName(q.sourceSession) == _agent || seatName(q.destinationSession) == _agent) &&
       (_mission == null || q.tags.contains('mission:$_mission') || q.tags.contains('slice:$_mission'));
 
   /// Everyone ▾ and All missions ▾, from the rows' own agents and tags.
@@ -217,7 +216,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final agents = {
       for (final q in all)
         for (final s in [q.sourceSession, q.destinationSession])
-          if (s != null && !OpenRigClient.isPerson(s)) _who(s)
+          if (s != null && !OpenRigClient.isPerson(s)) seatName(s)
     }.toList()
       ..sort();
     final missions = {

@@ -591,7 +591,8 @@ class _TileState extends State<_Tile> {
     final showPct = pct != null && room >= 36;
     if (showPct) room -= 36;
     final model = seatAgentLine(seat);
-    final showModel = model != null && room >= 70;
+    // A seat at its usage limit gives the room to its words ('at usage limit · resets 1h') instead of the model's name.
+    final showModel = model != null && room >= 70 && usageLimitLine(seat) == null;
     final nameRoom = (box.maxWidth - 14 - 24 - 8 - 36 - (showEnlarge ? 28 : 0) - (showToggle ? 58 : 0) - (showPct ? 36 : 0) - (showModel ? 70 : 0))
         .clamp(0.0, double.infinity);
     final line = border(widget.seat, k, false, activeFeedOf(context));

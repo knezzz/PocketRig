@@ -60,6 +60,20 @@ void main() {
     expect(rigReads, 2, reason: 'read again at 6 minutes');
   });
 
+  test('a failed re-read after 5 minutes keeps the last main and waits again, not on every poll', () async {
+    rigReads = 0;
+    var now = DateTime(2026, 12, 19, 12);
+    final c = client(rig: 'lead@team', failNow: () => rigReads >= 2)..mainClock = () => now;
+    await c.seats('r1');
+    now = now.add(const Duration(minutes: 6));
+    final seats = await c.seats('r1');
+    expect(rigReads, 2, reason: 'asked at 6 minutes, and failed');
+    expect(seats.where((s) => s.isMain).map((s) => s.logicalId), ['lead'], reason: 'the last main stays');
+    now = now.add(const Duration(minutes: 1));
+    await c.seats('r1');
+    expect(rigReads, 2, reason: 'not asked again a minute later');
+  });
+
   test('no representative (none or several roots), or a failed read: no main agent, and the seats still list', () async {
     expect((await client(rig: null).seats('r1')).any((s) => s.isMain), isFalse);
     expect((await client(rigFails: true).seats('r1')).map((s) => s.logicalId), ['lead', 'impl']);

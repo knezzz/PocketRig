@@ -47,7 +47,7 @@ Status statusOf(Seat seat, HostFeed? feed) =>
 
 /// The feed of the active computer, for a screen that draws seats of the computer it is open on.
 HostFeed? activeFeedOf(BuildContext context) {
-  final host = AppScope.read(context).active;
+  final host = context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active;
   return host == null ? null : fleet.feedFor(host);
 }
 

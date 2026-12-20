@@ -52,7 +52,7 @@ void main() {
     const k = Tokens.light;
     expect(Status.needsYou.edge(k), k.waitDot);
     expect(Status.working.edge(k), k.added);
-    expect(Status.shell.edge(k), k.added, reason: 'a shell says Working: the Working green');
+    expect(Status.shell.edge(k), k.shell, reason: 'a shell says Working, in the shell blue');
     for (final s in [Status.idle, Status.stopped]) {
       expect(s.edge(k), isNull, reason: s.label);
     }

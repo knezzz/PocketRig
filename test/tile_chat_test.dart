@@ -83,8 +83,8 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark, width: 1400, height: 900)));
       await tester.pump(const Duration(milliseconds: 300));
-      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && (w.decoration as BoxDecoration).color == const Color(0xFF0E1116));
-      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is #0E1116 ($dark)');
+      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && (w.decoration as BoxDecoration).color == k.termBg);
+      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is the terminal ground ($dark)');
       final borders = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border);
       for (final e in borders.evaluate()) {
         final c = ((e.widget as DecoratedBox).decoration as BoxDecoration).border!.top.color;

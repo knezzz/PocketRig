@@ -80,11 +80,11 @@ void statusTests() {
     }
   });
 
-  test('Done is grey like its mark, not working green; a shell seat is the working green', () {
+  test('Done is grey like its mark, not working green; a shell seat is the shell blue', () {
     const k = Tokens.light;
     expect(statusColorOf(k, 'done'), k.muted);
     expect(statusColorOf(k, 'completed'), k.muted);
-    expect(Status.shell.color(k), Status.working.color(k));
+    expect(Status.shell.color(k), k.shell);
   });
 
   test('one table: a status word has one colour in a pill, a line of text and a mark', () {

@@ -149,7 +149,7 @@ class _AccountCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 decoration: BoxDecoration(color: k.surface, border: Border.all(color: line), borderRadius: BorderRadius.circular(999)),
-                child: Text(_word(most), style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: most >= 60 ? usedColor(most, k) : k.added)),
+                child: Text(_word(most), style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: usedColor(most, k))),
               ),
           ]),
           const SizedBox(height: 14),

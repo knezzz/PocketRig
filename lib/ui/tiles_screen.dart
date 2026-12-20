@@ -1,6 +1,4 @@
 import 'dart:async';
-import '../data/fleet.dart' show HostFeed;
-import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
@@ -36,6 +34,7 @@ import 'usage_strip.dart' show contextColor, contextWeight;
 import 'main_agent.dart' show MainMarkOfSeat;
 import 'status_shape.dart';
 import 'terminal_screen.dart' show shiftEnterNewline;
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'theme.dart';
 
 /// Opens the tiles in the content panel (the whole window on a narrow desktop).

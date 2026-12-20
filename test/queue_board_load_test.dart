@@ -172,7 +172,6 @@ void main() {
     await feed.refresh();
     expect(feed.stale, isTrue);
     expect(feed.error, isNull, reason: 'one failed read is not the host being offline');
-    expect(feed.rigsSettled, isFalse, reason: 'a kept list is not settled: Team removed is never said from it');
     expect(feed.attentionFailed, isFalse, reason: 'the asks were read, so they apply');
     feed.rigsAt = DateTime.now().subtract(HostFeed.staleFor + const Duration(seconds: 1));
     await feed.refresh();

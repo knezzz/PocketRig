@@ -72,8 +72,7 @@ int looseTier(Host host, LooseAgent a) => switch (looseState(host, a)) {
       _ => 3,
     };
 
-/// An agent's row is shown on its card whatever it is doing (idle too: no clock takes it off, so a row never leaves on its own);
-/// only a stopped agent folds into '+N idle', which the person opens.
+
 bool seatVisible(Seat s) => s.isAgent && s.state != SeatState.stopped;
 
 /// From this content width the Home is the page of the canvas (Needs you, Working now, Projects); narrower, the phone's cards.

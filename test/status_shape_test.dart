@@ -8,8 +8,6 @@ import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/git_status.dart' show GitStatus, PullRequest;
 import 'package:pocket_rig/ui/chat/git_cards.dart' show GitBar;
-import 'package:pocket_rig/ui/rig/overview_tab.dart' show prStatus;
-import 'package:pocket_rig/ui/rig/progress_tab.dart' show sliceStatus;
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -104,9 +102,6 @@ void main() {
     testWidgets('only working marks spin: an online computer, passed checks and open work are a still ring', (tester) async {
       animateStatusSpinners = true;
       addTearDown(() => animateStatusSpinners = false);
-      expect([sliceStatus('active'), prStatus(PullRequest(number: 1, title: 't', state: 'OPEN'))],
-          everyElement(Status.ok));
-      expect(sliceStatus('done'), Status.stopped);
       // Passed checks in the chat's git line.
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(body: GitBar(git: GitStatus(pr: PullRequest(number: 1, title: 't', state: 'OPEN', checksPassed: 3)), onTap: () {}))));

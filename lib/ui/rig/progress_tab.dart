@@ -6,7 +6,6 @@ import '../../models.dart';
 import '../check_row.dart';
 import '../common.dart';
 import '../kit.dart';
-import '../status_shape.dart';
 import '../theme.dart';
 import 'rig_messages_section.dart';
 import 'work_queue_screen.dart';
@@ -35,14 +34,6 @@ Future<RigProgress> loadRigProgress(OpenRigClient api, Rig rig) async {
   } catch (_) {/* the slices still show */}
   return (slices: mine, missions: files);
 }
-
-/// A slice's status as a shape: active is ok, blocked failed, done stopped.
-Status sliceStatus(String status) => switch (status) {
-      'active' => Status.ok,
-      'blocked' => Status.failed,
-      'done' || 'completed' => Status.stopped,
-      _ => Status.idle,
-    };
 
 /// Progress: each mission's PROGRESS.md checklist, then every slice whose
 /// work touches this rig, with its acceptance checks and latest story.

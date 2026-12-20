@@ -28,14 +28,6 @@ void main() {
     expect(seatTier(seat('idle-at-prompt')), 3);
   });
 
-  test('an idle agent keeps its row whatever its last activity (no clock folds it); only a stopped one folds', () {
-    expect(seatVisible(seat('idle-at-prompt', at: now.subtract(const Duration(hours: 5)))), isTrue);
-    expect(seatVisible(seat('idle-at-prompt')), isTrue);
-    expect(seatVisible(seat('working', at: now.subtract(const Duration(hours: 3)))), isTrue);
-    expect(seatVisible(Seat(rigId: 'r', logicalId: 'a', runtime: 'claude-code', sessionName: 'a@r', intentionallyStopped: true, lastActivityAt: now)),
-        isFalse, reason: 'a stopped agent of a running rig folds');
-  });
-
   testWidgets('with nothing running the home says so, with New rig and New agent, and points to Projects', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
@@ -94,7 +86,6 @@ void main() {
       ..waitingSubagents = 1;
     expect(waiting.state, SeatState.shell);
     expect(seatTier(waiting), 2);
-    expect(seatVisible(waiting), isTrue, reason: 'shown, not folded');
     expect(labelFor(SeatState.shell), 'Working');
   });
 

@@ -252,10 +252,6 @@ class HostFeed extends ChangeNotifier {
   /// The archived rigs (with seats for the ones an ask names), or null when they could not be read.
   List<RigWithSeats>? archivedRigs;
 
-  /// The rig lists are a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
-  /// then the last one read), not empty, and the archived rigs were read too. Only then does a rig in neither list mean the rig is
-  /// deleted.
-  bool get rigsSettled => loaded && error == null && !stale && rigs.isNotEmpty && archivedRigs != null;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and

@@ -11,7 +11,6 @@ import '../kit.dart';
 import '../pr_colors.dart';
 import '../link_button.dart';
 import '../theme.dart';
-import '../status_shape.dart';
 import 'seats_tab.dart';
 import 'work_queue_screen.dart';
 
@@ -234,13 +233,6 @@ class CountTile extends StatelessWidget {
     );
   }
 }
-
-/// A PR as a status shape: failing checks failed, open ok, merged or closed stopped.
-Status prStatus(PullRequest pr) => pr.checks == 'failing'
-    ? Status.failed
-    : pr.state == 'OPEN'
-        ? Status.ok
-        : Status.stopped;
 
 /// "● PR #42": the small PR pill in the chat's git bar.
 class PrChip extends StatelessWidget {

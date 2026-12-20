@@ -834,7 +834,7 @@ Future<HostStore> installFakes() async {
   fleet.reset();
   usageNow.reset();
   accountsNow.reset();
-  debugClock = DateTime.utc(2026, 11, 2, 12); // boards pin the day they draw (pinAgoClock)
+  debugClock = null; // boards pin the day they draw (pinAgoClock); other tests read the real clock
   AppScope.resetClients();
   FlutterSecureStorage.setMockInitialValues({});
   final store = HostStore();

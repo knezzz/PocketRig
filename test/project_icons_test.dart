@@ -132,6 +132,12 @@ void main() {
   testWidgets('the app never decodes a huge picture: its header is read first, and a big-but-allowed one is decoded at 256 px', (tester) async {
     await tester.runAsync(() async {
       expect(await ProjectIcon.read(png(8000, 8000)), isNull, reason: 'refused from the header, nothing decoded');
+      // The start of an 8000 x 8000 JPEG (header and tables only): the size comes from the header, nothing is decoded.
+      final jpeg = base64.decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCB9AH0ADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDZog==');
+      final d = await ui.ImageDescriptor.encoded(await ui.ImmutableBuffer.fromUint8List(jpeg));
+      expect(d.width, 8000, reason: 'the platform reads the size from the header, so the refusal is for the size, not a failed decode');
+      d.dispose();
+      expect(await ProjectIcon.read(jpeg), isNull);
       final rec = ui.PictureRecorder();
       Canvas(rec).drawRect(const Rect.fromLTWH(0, 0, 1000, 1000), Paint()..color = const Color(0xFF225588));
       final img = await rec.endRecording().toImage(1000, 1000);

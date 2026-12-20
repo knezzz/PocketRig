@@ -29,7 +29,7 @@ const iconRunBudget = 4 * 1024 * 1024;
 const iconFileCap = 1024 * 1024;
 
 /// The largest side, in pixels, of a picture that is decoded: a small file can hold a huge image (a decompression bomb), so a PNG
-/// whose header says more is skipped on the host and again here.
+/// whose header says more is skipped on the host, and any picture's size is read from its header here before it is decoded.
 const iconMaxSide = 1024;
 
 const _mark = '@@icon';
@@ -126,22 +126,23 @@ class ProjectIcon {
 
   static const _decodeSide = 256;
 
-  /// A PNG's width and height from its header, or null when [b] isn't one.
-  static (int, int)? pngSize(Uint8List b) {
-    if (b.length < 24 || b[0] != 137 || b[1] != 80 || b[2] != 78 || b[3] != 71) return null;
-    final d = ByteData.sublistView(b);
-    return (d.getUint32(16), d.getUint32(20));
-  }
-
   /// Reads [b]: null when it isn't a picture the app can draw, or isn't square.
   static Future<ProjectIcon?> read(Uint8List? b) async {
     if (b == null) return null;
     ui.Codec? codec;
     ui.Image? img;
     try {
-      // A PNG says its size in its header: a huge one is never decoded. Any picture is decoded at 256 px at most, not full size.
-      final head = pngSize(b);
-      if (head != null && (head.$1 > iconMaxSide || head.$2 > iconMaxSide)) return null;
+      // The platform reads the size from the header (any format) without decoding: a huge picture is never decoded, and the
+      // rest is decoded at 256 px at most, not full size.
+      final buf = await ui.ImmutableBuffer.fromUint8List(b);
+      try {
+        final d = await ui.ImageDescriptor.encoded(buf);
+        final big = d.width > iconMaxSide || d.height > iconMaxSide;
+        d.dispose();
+        if (big) return null;
+      } finally {
+        buf.dispose();
+      }
       codec = await ui.instantiateImageCodec(b, targetWidth: _decodeSide);
       img = (await codec.getNextFrame()).image;
       final w = img.width, h = img.height;

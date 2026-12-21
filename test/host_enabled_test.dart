@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/needs_you.dart' show needsYouCount;
@@ -15,7 +14,6 @@ import 'package:pocket_rig/ui/deep_links.dart' show DeepLinks;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
-import 'package:pocket_rig/ui/computers_screen.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -116,43 +114,6 @@ void main() {
     expect(ran.where((c) => c.contains('watcher.json') && c.contains('permission')), isNotEmpty,
         reason: 'turning on writes the real kinds back');
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('Settings lists hosts in Enabled and Disabled groups, hides an empty one, and has no switch on the rows',
-      (tester) async {
-    final store = await installFakes();
-    addTearDown(() {
-      homelab.enabled = true;
-      macbook.enabled = true;
-    });
-    Future<void> show() async {
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: ComputersScreen(key: UniqueKey()))));
-      await tester.pump(const Duration(seconds: 1));
-    }
-
-    Finder row(String host) => find.descendant(of: find.byType(HostStateTile), matching: find.text(host));
-    await show();
-    expect(find.text('On'), findsOneWidget);
-    expect(find.text('Off'), findsNothing, reason: 'an empty group is hidden');
-    expect(row('homelab'), findsOneWidget);
-    expect(row('macbook'), findsOneWidget);
-    expect(find.descendant(of: find.byType(HostStateTile), matching: find.byType(Switch)), findsNothing);
-    final marks = tester.widgetList<StatusShape>(find.descendant(of: find.byType(HostStateTile), matching: find.byType(StatusShape)));
-    expect(marks.map((m) => m.status), contains(Status.ok), reason: 'an online computer is the still ring');
-    expect(marks.map((m) => m.status), isNot(contains(Status.working)), reason: 'and never spins');
-
-    await store.setEnabled(macbook, false);
-    await show();
-    expect(find.text('Off'), findsOneWidget);
-    expect(tester.getTopLeft(row('homelab')).dy, lessThan(tester.getTopLeft(row('macbook')).dy), reason: 'the off computer is last');
-    expect(find.text('+ Add'), findsOneWidget);
-
-    await store.setEnabled(homelab, false);
-    await show();
-    expect(find.text('On'), findsNothing, reason: 'no computer on: the group is hidden');
-    expect(find.text('+ Add'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

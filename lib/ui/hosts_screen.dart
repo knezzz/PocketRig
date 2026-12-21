@@ -14,12 +14,10 @@ import 'kit.dart';
 import 'open_agents_on.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
-import 'desktop_shell.dart' show detailNavigator, openUsage;
-import 'computers_screen.dart';
+import 'desktop_shell.dart' show openUsage;
 import '../data/accounts.dart' show accountsNow;
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
-import 'plugins_screen.dart';
 export 'hosts/host_editor.dart' show HostEditor;
 export 'hosts/host_state_tile.dart' show HostReach, HostStateTile, hostLastSeen;
 
@@ -31,7 +29,6 @@ class HostsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final on = store.all.where((h) => h.enabled).length;
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
@@ -43,13 +40,9 @@ class HostsScreen extends StatelessWidget {
         else
           Padding(
             padding: const EdgeInsets.only(bottom: 22),
+            // The computers are in the sidebar, each with its own page; this adds one.
             child: Section('Computers', children: [
-              RowTile(
-                title: 'Computers',
-                meta: [if (on > 0) '$on on', if (store.all.length > on) '${store.all.length - on} off'].join(', '),
-                arrow: true,
-                onTap: () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const ComputersScreen())),
-              ),
+              RowTile(title: 'Add computer', arrow: true, onTap: () => HostEditor.open(context, null)),
             ]),
           ),
         const _UsageRow(),
@@ -98,18 +91,16 @@ class _UsageRow extends StatelessWidget {
 
 /// One plain settings row: label, value, an optional control.
 class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.label, this.value, this.hint, this.trailing, this.onTap});
+  const _SettingRow({required this.label, this.value, this.hint, this.trailing});
   final String label;
   final String? hint;
   final String? value;
   final Widget? trailing;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     return RowTile(
-      onTap: onTap,
       arrow: trailing == null,
       trailing: trailing,
       child: Row(children: [
@@ -149,8 +140,6 @@ class _AppSection extends StatelessWidget {
         );
     return Section('App', children: [
       if (chatCache != null) _ChatCacheRow(chatCache!),
-      _SettingRow(
-          label: 'Plugins', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PluginsScreen()))),
       seg<ThemeMode>('Appearance', appearance, const [ThemeMode.system, ThemeMode.light, ThemeMode.dark], appearanceLabel, setAppearance),
       seg<AgentView>('Open agents on', openAgentsOn, AgentView.values, openAgentsOnLabel, setOpenAgentsOn, hint: 'Terminal or Chat'),
     ]);

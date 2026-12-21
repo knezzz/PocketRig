@@ -247,8 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schedules'));
     await tester.pumpAndSettle();
-    expect(find.text('macOS · CET (UTC+1)'), findsOneWidget);
-    expect(find.text('Schedules · 4'), findsOneWidget);
+    expect(find.text('Schedules · 4'), findsOneWidget, reason: 'the Schedules tab of the computer\'s page');
     await tester.pump(const Duration(seconds: 5));
   });
 }

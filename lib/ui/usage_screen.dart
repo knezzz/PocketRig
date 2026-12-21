@@ -56,14 +56,16 @@ const _about = 'How much of each plan your agents have used. The limits come fro
 
 /// The Usage page: a card per account, which account each computer uses, when it was read, and what the colours mean.
 class UsageScreen extends StatelessWidget {
-  const UsageScreen({super.key});
+  /// [embedded]: a tab of a computer's page, which has the header.
+  const UsageScreen({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) => AccountsWatch(
         child: Scaffold(
           body: Column(children: [
             // A phone: arrow and title on one row, the sentence under it at the page margin (see _body).
-            PageHeader(title: 'Usage', subtitle: isDesktop ? const Text(_about) : null),
+            if (!embedded) PageHeader(title: 'Usage', subtitle: isDesktop ? const Text(_about) : null),
             Expanded(child: ValueListenableBuilder(valueListenable: accountsNow, builder: (context, all, _) => _body(context, all))),
           ]),
         ),

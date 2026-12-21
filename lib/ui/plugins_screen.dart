@@ -16,7 +16,10 @@ import 'thinking_dots.dart';
 /// Settings › Plugins, one host at a time: what is installed (on or off, and what it needs), what the app can still install,
 /// and each plugin's own details. A folder dropped on the host shows up on refresh.
 class PluginsScreen extends StatefulWidget {
-  const PluginsScreen({super.key});
+  /// [forHost]: this computer's plugins only (no computer switcher); [embedded]: a tab of its page, with a slim action row for a header.
+  const PluginsScreen({super.key, this.forHost, this.embedded = false});
+  final Host? forHost;
+  final bool embedded;
 
   @override
   State<PluginsScreen> createState() => _PluginsScreenState();
@@ -200,7 +203,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
         ]),
       );
     }
-    final wanted = _hostId ?? store.active?.id;
+    final wanted = widget.forHost?.id ?? _hostId ?? store.active?.id;
     host = hosts.firstWhere((h) => h.id == wanted, orElse: () => hosts.first);
     pluginStore.ensure(host);
     return Scaffold(
@@ -211,7 +214,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
             final wide = box.maxWidth >= _wideFrom;
             final busy = _busyHosts.value.contains(host.id) || pluginStore.isLoading(host);
             _lookForSecrets(host, pluginStore.pluginsOf(host));
-            final switcher = hosts.length < 2
+            final switcher = hosts.length < 2 || widget.forHost != null
                 ? null
                 : FilterPills<String>(
                     values: [for (final h in hosts) h.id],
@@ -231,6 +234,16 @@ class _PluginsScreenState extends State<PluginsScreen> {
             );
             final install = _busyHosts.value.contains(host.id) ? null : _installFromGit;
             return Column(children: [
+              if (widget.embedded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    OutlinedButton(onPressed: install, child: const Text('Install from git URL…')),
+                    const SizedBox(width: 8),
+                    refresh,
+                  ]),
+                )
+              else
               PageHeader(
                 title: 'Plugins',
                 beside: wide && switcher != null ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: switcher) : null,

@@ -50,7 +50,8 @@ import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
 import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
-import 'package:pocket_rig/ui/computers_screen.dart';
+import 'package:pocket_rig/data/host_stats.dart';
+import 'package:pocket_rig/ui/computer_page.dart';
 import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
 import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
@@ -681,7 +682,6 @@ void main() {
         return const ProjectStatusScreen(path: app);
       }, root: true, width: mac ? 1100 : 390, height: mac ? 1100 : 1300);
     }
-    _board('15_computers_wide', '15 · Computers, 1280 wide (docked editor)', () => const ComputersScreen(), root: true, width: 1280, height: 720);
     _board('15_project_wide', '15 · Project, 1280 wide', () {
       isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
       addTearDown(() => isDesktop = false);
@@ -1331,18 +1331,35 @@ void main() {
       ]);
     }, root: true);
     _board('5_settings', '5 · Settings', () => const HostsScreen(), root: true);
-    _board('5_computers', '5 · Computers', () => const ComputersScreen(), root: true);
-    _board('5_computers_menu', '5 · Computers · ⋯ open', () => const ComputersScreen(), root: true, after: (tester) async {
-      for (final e in find.byTooltip('More for homelab').evaluate().toList()) {
-        await tester.tap(find.byWidget(e.widget), warnIfMissed: false);
+    // The Computer page's Overview: a day of readings every 5 minutes (a rising CPU, a gap of 40 minutes), then the live numbers; the
+    // sampler is a fake that does not answer, so nothing reads a real host.
+    ComputerPage overview(Host h, {bool stale = false}) {
+      final now = appNow().toUtc();
+      final newest = stale ? now.subtract(const Duration(hours: 3)) : now;
+      hostStats.clear(h);
+      for (var i = 288; i >= 0; i--) {
+        if (i < 40 && i > 32) continue; // the app was closed
+        final t = newest.subtract(Duration(minutes: 5 * i));
+        final phase = (288 - i) / 288;
+        hostStats.putForTest(
+            h,
+            HostSample(
+                at: t,
+                memUsed: ((8 + 4 * phase) * (1 << 30)).round(),
+                memTotal: 16 * (1 << 30),
+                diskUsed: 310 * (1 << 30),
+                diskTotal: 460 * (1 << 30),
+                cpu: 12 + 30 * (0.5 + 0.5 * (i % 24 / 24)),
+                load: 1.2 + 2 * phase,
+                cores: 8));
       }
-      await tester.pump(const Duration(seconds: 1));
-    });
-    _board('5_computers_off', '5 · Computers · one off', () {
-      _store.all.firstWhere((h) => h.id == macbook.id).enabled = false;
-      return const ComputersScreen();
-    }, root: true);
-    _board('5_computers_320', '5 · Computers · 320', () => const ComputersScreen(), root: true, width: 320);
+      return ComputerPage(host: h, sampler: HostSampler(hostStats, () => const [], read: (_) async => throw StateError('no host in a board')));
+    }
+    _board('5_computer', '5 · Computer › Overview', () => overview(homelab), root: true);
+    _board('5_computer_320', '5 · Computer › Overview · 320', () => overview(homelab), root: true, width: 320);
+    _board('5_computer_wide', '5 · Computer › Overview · 1280', () => overview(homelab), root: true, width: 1280, height: 720);
+    _board('5_computer_offline', '5 · Computer › Overview · not answering', () => overview(homelab, stale: true), root: true);
+    _board('5_computer_settings', '5 · Computer › Settings', () => ComputerPage(host: homelab, tab: ComputerTab.settings), root: true);
     _board('5_host_editor_tall', '5 · Host editor · tall, Advanced open', () => HostEditor(host: homelab), height: 2600, after: (tester) async {
       for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {
         await tester.tap(find.byWidget(e.widget));

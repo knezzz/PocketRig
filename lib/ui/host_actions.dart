@@ -6,7 +6,7 @@ import '../models.dart';
 import 'action_rows.dart';
 import 'desktop_shell.dart' show detailNavigator;
 import 'restore_all.dart';
-import 'schedules.dart';
+import 'computer_page.dart' show ComputerPage, ComputerTab;
 
 /// The one ⋯ list for a host, whichever row asks. Rescan is the only manual rescan of what's running there.
 ActionRows hostActionRows(Host host, [BuildContext? context]) => (
@@ -17,7 +17,7 @@ ActionRows hostActionRows(Host host, [BuildContext? context]) => (
             Icons.schedule,
             'Schedules',
             null,
-            () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ComputerSchedulesScreen(host: host)))
+            () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ComputerPage(host: host, tab: ComputerTab.schedules)))
           ),
         (
           Icons.refresh_outlined,

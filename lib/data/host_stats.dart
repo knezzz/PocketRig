@@ -94,6 +94,13 @@ class HostStatsStore {
   final _all = <String, List<HostSample>>{};
   final changed = ValueNotifier<int>(0);
 
+  /// Boards and tests put readings in directly.
+  @visibleForTesting
+  void putForTest(Host h, HostSample s) => (_all[h.id] ??= []).add(s);
+
+  @visibleForTesting
+  void clear(Host h) => _all[h.id] = [];
+
   List<HostSample> samples(Host h) => _all[h.id] ?? const [];
   HostSample? latest(Host h) => samples(h).lastOrNull;
 

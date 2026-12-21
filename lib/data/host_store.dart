@@ -36,9 +36,13 @@ class HostStore extends ChangeNotifier {
   static const _sidebarKey = 'pocketrig.sidebarWidth.v1';
   static const _viewsKey = 'pocketrig.rigViews.v1';
   static const _mainKey = 'pocketrig.mainPicks.v1';
+  static const _foldsKey = 'pocketrig.hostFolds.v1';
 
   /// What the person chose each team row to list (collapsed, active, all), by row key: kept across launches.
   Map<String, String> rigViews = {};
+
+  /// The computers whose rows the sidebar keeps folded (their projects hidden).
+  Set<String> hostFolds = {};
 
   /// The desktop sidebar's width the person dragged it to, kept across launches.
   double sidebarWidth = defaultSidebarWidth;
@@ -81,6 +85,11 @@ class HostStore extends ChangeNotifier {
     } catch (_) {
       mainPicks.clear(); // unreadable: every team has its default
     }
+    try {
+      hostFolds = ((jsonDecode(await _storage.read(key: _foldsKey) ?? '[]') as List).cast<String>()).toSet();
+    } catch (_) {
+      hostFolds = {};
+    }
     if (isDesktop && !all.any((h) => h.isLocal)) {
       // This Mac always heads the list; saved hosts stay (a save writes the whole list back).
       all.insert(0, Host.local(Platform.environment['USER'] ?? ''));
@@ -90,6 +99,13 @@ class HostStore extends ChangeNotifier {
     for (final h in all) {
       unawaited(resolvePins(h));
     }
+  }
+
+  /// Folds or opens a computer's sidebar row, and keeps it.
+  Future<void> setHostFold(String id, bool folded) async {
+    folded ? hostFolds.add(id) : hostFolds.remove(id);
+    notifyListeners();
+    await _storage.write(key: _foldsKey, value: jsonEncode(hostFolds.toList()));
   }
 
   /// Keeps the team rows' picks (written at each pick).

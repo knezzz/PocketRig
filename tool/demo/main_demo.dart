@@ -22,7 +22,6 @@ import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/schedules.dart' show Schedule;
-import 'package:pocket_rig/ui/schedules.dart' show ComputerSchedulesScreen;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -37,7 +36,7 @@ import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 import 'package:pocket_rig/ui/new_sheet.dart' show NewKind, showNew;
 import '../../test/fake_dialog.dart' show bashDialogLook, isAnswerLook;
 import 'package:pocket_rig/ui/agent_panels.dart' show DockTab;
-import 'package:pocket_rig/ui/computers_screen.dart' show ComputersScreen;
+import 'package:pocket_rig/ui/computer_page.dart' show ComputerPage, ComputerTab;
 import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
@@ -485,7 +484,8 @@ void _open(String screen) {
     'output' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.output),
     'project-status' => const ProjectStatusScreen(path: app),
     'usage' || 'usage-red' => const UsageScreen(),
-    'computers' || 'computers-menu' => const ComputersScreen(),
+    'computers' || 'computers-menu' || 'computer' => ComputerPage(host: homelab),
+    'computer-settings' => ComputerPage(host: homelab, tab: ComputerTab.settings),
     'rig-code' => rigPage('r-conveyor', tab: 3),
     'rig-progress' => rigPage('r-conveyor', tab: 2),
     'rig-stopped' => rigPage('r-research'),
@@ -506,7 +506,7 @@ void _open(String screen) {
     // app has a project shell in the demo scan: its page on the Shells tab.
     'project-shells' => const ProjectScreen(path: app, tab: 4),
     'project-schedules' => const ProjectScreen(path: app, tab: 5),
-    'schedules' => ComputerSchedulesScreen(host: homelab),
+    'schedules' => ComputerPage(host: homelab, tab: ComputerTab.schedules),
     // The Worktrees tab (ending in the dashed New worktree row), and a worktree's page (its Changes, and the ⋯ with Delete worktree…).
     'project-worktrees' => const ProjectScreen(path: app, tab: 2),
     'worktree' => WorktreeScreen.load(host: homelab, project: Project(path: app), name: 'flaky-ci'),

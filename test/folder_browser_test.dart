@@ -156,7 +156,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     final side = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
-    expect(find.descendant(of: side, matching: find.text('homelab is offline')), findsOneWidget);
+    expect(find.descendant(of: side, matching: find.text('homelab')), findsOneWidget);
     expect(find.descendant(of: side, matching: find.text("Can't load projects")), findsOneWidget);
     expect(find.descendant(of: side, matching: find.widgetWithText(TextButton, 'Retry')), findsOneWidget);
     await tester.tap(find.byTooltip('Projects actions'));

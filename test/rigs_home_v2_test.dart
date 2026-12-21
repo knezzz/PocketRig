@@ -156,8 +156,8 @@ void main() {
     expect(find.descendant(of: card, matching: find.textContaining('is offline')), findsOneWidget);
     // The sidebar says the same, once.
     final side = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
-    expect(find.descendant(of: side, matching: find.text('homelab is offline')), findsOneWidget);
-    expect(find.descendant(of: side, matching: find.textContaining('macbook is offline')), findsNothing);
+    expect(find.descendant(of: side, matching: find.text('homelab')), findsOneWidget);
+    expect(find.descendant(of: side, matching: find.text("Can't load projects")), findsOneWidget, reason: 'only the computer that does not answer has the reason row');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });

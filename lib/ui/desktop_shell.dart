@@ -15,6 +15,7 @@ import '../models.dart';
 import 'common.dart' show needsYouCount;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
+import 'computer_page.dart' show ComputerPage;
 import 'hosts_screen.dart' show HostsScreen;
 import 'common.dart' show useHost;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
@@ -102,8 +103,8 @@ void dropPanelRoutes(String rigId) {
 /// `seat:<rig id>/<seat>` (a loose agent's rig id is empty). Null for anything else.
 final panelShows = ValueNotifier<String?>(null);
 
-/// [panelShows] for a computer's Schedules page: no sidebar row stands for it, so none is lit.
-const schedulesPanel = 'schedules:';
+/// [panelShows] for a computer's page: its own row in the sidebar is lit, and none of the top rows.
+const computerPanel = 'computer:';
 
 /// Called from a screen's build: while it's the top screen of the content panel, the sidebar highlights [key].
 /// Depends on the route, so a screen uncovered by a pop reports itself again.
@@ -321,6 +322,19 @@ class _AppShellState extends State<AppShell> {
     _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : null);
   }
 
+  /// A computer's page (Overview, Settings, Usage, Schedules, Plugins) in the content panel.
+  void _openComputer(Host host) {
+    useHost(context, host);
+    setState(() {
+      _project = null;
+      _inbox = false;
+      _home = false;
+      _settings = false;
+      _usage = false;
+    });
+    _show(ComputerPage(host: host), id: '$computerPanel${host.id}');
+  }
+
   void _openSettings() {
     setState(() {
       _settings = true;
@@ -422,7 +436,7 @@ class _AppShellState extends State<AppShell> {
     final sidebar = ValueListenableBuilder<String?>(
         valueListenable: panelShows,
         builder: (context, shows, _) {
-          final aside = shows?.startsWith(schedulesPanel) ?? false;
+          final aside = shows?.startsWith(computerPanel) ?? false;
           return _Sidebar(
       hosts: store.hosts,
       active: store.active?.id,
@@ -439,6 +453,7 @@ class _AppShellState extends State<AppShell> {
       onPick: _pick,
       onRig: _openRig,
       onAdd: _addFolder,
+      onComputer: _openComputer,
       onCollapse: wide ? _toggleCollapsed : null,
     );
         });
@@ -655,6 +670,7 @@ class _Sidebar extends StatelessWidget {
     required this.onPick,
     required this.onRig,
     required this.onAdd,
+    required this.onComputer,
     this.onCollapse,
   });
   final List<Host> hosts;
@@ -674,6 +690,7 @@ class _Sidebar extends StatelessWidget {
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
   final void Function(Host) onAdd;
+  final void Function(Host) onComputer;
 
   /// The header's fold button (desktop); null where the sidebar is a drawer.
   final VoidCallback? onCollapse;
@@ -761,8 +778,8 @@ class _Sidebar extends StatelessWidget {
             ),
             // Projects of every computer in one list (the canvas), then the offline computers as quiet rows.
             ListenableBuilder(
-              listenable: Listenable.merge([for (final h in hosts) fleet.feedFor(h), sidebarHost, panelShows, fleet]),
-              builder: (context, _) => _Projects(hosts: hosts, active: active, onPick: onPick, onRig: onRig, onAdd: onAdd),
+              listenable: Listenable.merge([for (final h in hosts) fleet.feedFor(h), panelShows, fleet, AppScope.of(context)]),
+              builder: (context, _) => _Projects(hosts: hosts, active: active, onPick: onPick, onRig: onRig, onAdd: onAdd, onComputer: onComputer),
             ),
           ]),
         )),
@@ -781,51 +798,32 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// Which computer's projects the sidebar lists; null is all of them.
-final sidebarHost = ValueNotifier<String?>(null);
-
-/// The Projects label (with 'All computers' and the ⋯ menu), the projects of every shown computer in one list, and an offline
-/// computer as one quiet row with Retry.
+/// The Computers label (with the ⋯ menu), then each computer as a row: its fold arrow (a 44 px target; folding hides its projects and is
+/// kept), its name (opens the computer's page), and under it its projects, or for an offline one the reason with Retry.
 class _Projects extends StatelessWidget {
-  const _Projects({required this.hosts, required this.active, required this.onPick, required this.onRig, required this.onAdd});
+  const _Projects({required this.hosts, required this.active, required this.onPick, required this.onRig, required this.onAdd, required this.onComputer});
   final List<Host> hosts;
   final String? active;
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
   final void Function(Host) onAdd;
+  final void Function(Host) onComputer;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final picked = hosts.where((h) => h.id == sidebarHost.value).toList();
-    final shown = liveHostsFirst(picked.isEmpty ? hosts : picked);
+    final store = AppScope.of(context);
+    final shown = liveHostsFirst(hosts);
     final live = [for (final h in shown) if (fleet.feedFor(h).error == null) h];
-    final offline = [for (final h in shown) if (fleet.feedFor(h).error != null) h];
     final nothing = [for (final h in live) ...fleet.feedFor(h).projects].isEmpty;
-    final addable = [for (final h in liveHostsFirst(hosts)) if (fleet.feedFor(h).error == null) h];
+    final addable = live;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 8, navSideInset() + navFillInset, 0),
         // A Material of its own: the buttons' ripples paint above the sidebar's fill.
         child: Material(type: MaterialType.transparency, child: Row(children: [
-          Text('Projects', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted)),
-          if (hosts.length > 1)
-            Expanded(child: Align(alignment: Alignment.centerRight, child: PopupMenuButton<String?>(
-              tooltip: 'Show projects of: ${picked.isEmpty ? 'All computers' : picked.single.name}',
-              onSelected: (id) => sidebarHost.value = id,
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem<String?>(value: null, checked: picked.isEmpty, child: const Text('All computers')),
-                for (final h in hosts) CheckedPopupMenuItem<String?>(value: h.id, checked: picked.isNotEmpty && picked.single.id == h.id, child: Text(h.name)),
-              ],
-              // An icon button inside (its ripple is round): the label and a chevron.
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              style: IconButton.styleFrom(minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              icon: Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(child: Text(picked.isEmpty ? 'All computers' : picked.single.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.accent))),
-                Icon(Icons.expand_more, size: 14, color: k.accent),
-              ]),
-            ))),
-          if (hosts.length <= 1) const Spacer(),
+          Text('Computers', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted)),
+          const Spacer(),
           PopupMenuButton<Host>(
             tooltip: 'Projects actions',
             enabled: addable.isNotEmpty,
@@ -839,17 +837,33 @@ class _Projects extends StatelessWidget {
           ),
         ])),
       ),
-      for (final h in live)
-        for (final p in fleet.feedFor(h).projects)
-          _ProjectGroup(
-            host: h,
-            project: p,
-            gapAbove: 6,
-            panel: h.id == active ? panelShows.value : null,
-            onPick: () => onPick(h, p.path),
-            onRig: (r, {enlarge}) => onRig(h, p.path, p.name, r, enlarge: enlarge),
-          ),
-      for (final h in offline) _OfflineRow(h),
+      for (final h in shown) ...[
+        _Row(
+          level: _Level.host,
+          leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(h, k), borderRadius: BorderRadius.circular(2))),
+          label: h.name,
+          labelColor: fleet.feedFor(h).error != null ? Status.failed.color(k) : null,
+          selected: panelShowsComputer(h),
+          onTap: () => onComputer(h),
+          view: store.hostFolds.contains(h.id) ? RigView.collapsed : RigView.all,
+          onFold: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id)),
+          foldWords: (open) => open ? 'Fold ${h.name}' : 'Open ${h.name}',
+          moreButton: false,
+        ),
+        if (!store.hostFolds.contains(h.id))
+          if (fleet.feedFor(h).error != null)
+            _OfflineRow(h)
+          else
+            for (final p in fleet.feedFor(h).projects)
+              _ProjectGroup(
+                host: h,
+                project: p,
+                gapAbove: 6,
+                panel: h.id == active ? panelShows.value : null,
+                onPick: () => onPick(h, p.path),
+                onRig: (r, {enlarge}) => onRig(h, p.path, p.name, r, enlarge: enlarge),
+              ),
+      ],
       // An empty list with the menu hidden would be a dead end.
       if (nothing && addable.isNotEmpty)
         NavRow(leading: Icon(Icons.add, size: 16, color: k.ink), label: 'Add project folder', dashed: true, onTap: () => onAdd(addable.first)),
@@ -857,7 +871,10 @@ class _Projects extends StatelessWidget {
   }
 }
 
-/// A computer that can't be reached: its colour square, the name in the failed red, the reason, Retry.
+/// Whether the content panel shows this computer's page.
+bool panelShowsComputer(Host h) => panelShows.value == '$computerPanel${h.id}';
+
+/// What an unreachable computer's row says under its name (in the failed red): the reason, Retry.
 class _OfflineRow extends StatelessWidget {
   const _OfflineRow(this.host);
   final Host host;
@@ -868,15 +885,11 @@ class _OfflineRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 4, navSideInset(), 0),
       child: Row(children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(host, k), borderRadius: BorderRadius.circular(2))),
-        const SizedBox(width: navIconGap),
+        const SizedBox(width: navSlotW),
         Expanded(
           child: Tooltip(
             message: '${host.address}:${host.daemonPort}',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${host.name} is offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: Status.failed.color(k))),
-              Text("Can't load projects", style: TextStyle(fontSize: kSmall, color: k.muted)),
-            ]),
+            child: Text("Can't load projects", maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
           ),
         ),
         TextButton(
@@ -1247,6 +1260,7 @@ class _Row extends StatelessWidget {
     required this.onTap,
     this.view,
     this.onFold,
+    this.foldWords,
     this.foldLeft = false,
     this.onMore,
     this.moreButton = true,
@@ -1288,6 +1302,9 @@ class _Row extends StatelessWidget {
   final RigView? view;
   final VoidCallback? onFold;
 
+  /// What the chevron says (and the screen reader) when it is not about agents' views: a computer's row, open or folded.
+  final String Function(bool open)? foldWords;
+
   /// The fold chevron before the icon (a team row), not in the trailing column.
   final bool foldLeft;
 
@@ -1317,11 +1334,11 @@ class _Row extends StatelessWidget {
         ? null
         : Semantics(
                                   button: true,
-                                  label: viewLabel(label, view!),
+                                  label: foldWords?.call(view != RigView.collapsed) ?? viewLabel(label, view!),
                                   onTap: onFold,
                                   excludeSemantics: true,
                                   child: Tooltip(
-                                    message: viewLabel(label, view!),
+                                    message: foldWords?.call(view != RigView.collapsed) ?? viewLabel(label, view!),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(kRadius),
                                       onTap: onFold,

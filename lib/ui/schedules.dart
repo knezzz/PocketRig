@@ -8,11 +8,8 @@ import '../models.dart';
 import 'action_rows.dart';
 import 'common.dart';
 import 'desktop_menu.dart' show menuBreak;
-import 'desktop_shell.dart' show panelShows, schedulesPanel, showsInPanel;
 import 'folder_browser.dart' show chooseFolder;
 import 'kit.dart';
-import 'page_column.dart';
-import 'rig/rig_subline.dart' show HeaderSubLine, headerSubLineStyle;
 import 'theme.dart';
 
 /// A computer's schedules, or one project's of them ([folder]): read from the
@@ -522,61 +519,4 @@ class _Guarded extends StatelessWidget {
                       'Move the project, or update PocketRig and save this again.',
               style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
         );
-}
-
-/// A computer's Schedules page, from the "Schedules" item in its menu.
-class ComputerSchedulesScreen extends StatefulWidget {
-  const ComputerSchedulesScreen({super.key, required this.host});
-  final Host host;
-
-  @override
-  State<ComputerSchedulesScreen> createState() => _ComputerSchedulesScreenState();
-}
-
-class _ComputerSchedulesScreenState extends State<ComputerSchedulesScreen> {
-  HostSchedules? _data;
-
-  String get _panelKey => '$schedulesPanel${widget.host.id}';
-
-  @override
-  void dispose() {
-    final key = _panelKey;
-    // Back to what was under it: the sidebar's own selection shows again.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (panelShows.value == key) panelShows.value = null;
-    });
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final host = widget.host;
-    // No sidebar row stands for this page, so none stays lit.
-    showsInPanel(context, _panelKey);
-    return Scaffold(
-      body: Column(children: [
-        PageHeader(
-          titleIcon: const Icon(Icons.computer_outlined, size: 22),
-          title: host.name,
-          bottom: HeaderSubLine(children: [
-            Text(['macOS', if (_data case final d?) zoneText(d.zone, d.offset)].join(' · '), style: headerSubLineStyle(context)),
-          ]),
-        ),
-        Expanded(
-          child: pageBody(
-              alignment: Alignment.topLeft,
-              SafeArea(
-                top: false,
-                child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
-                  SchedulesSection(
-                      host: host,
-                      onLoaded: (d) {
-                        if (mounted) setState(() => _data = d);
-                      }),
-                ]),
-              )),
-        ),
-      ]),
-    );
-  }
 }

@@ -7,7 +7,8 @@ import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/debug_overlay_setting.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
-import 'package:pocket_rig/ui/computers_screen.dart';import 'package:pocket_rig/ui/theme.dart';
+import 'package:pocket_rig/ui/computer_page.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 
 import 'golden/fixtures.dart';
@@ -24,7 +25,7 @@ void main() {
   setUp(() => animateStatusSpinners = false);
   tearDown(() => hostLastSeen.clear());
 
-  testWidgets('Computers, wide: the list and the selected host\'s editor sit side by side; the editor\'s switch turns a host off', (tester) async {
+  testWidgets('a computer\'s page: its Settings tab holds the editor, whose switch turns the host off', (tester) async {
     final store = await installFakes();
     HostEditor.checkOnOpen = false;
     addTearDown(() => HostEditor.checkOnOpen = true);
@@ -32,16 +33,9 @@ void main() {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: phone(store, const ComputersScreen(), root: true)));
+    await tester.pumpWidget(MaterialApp(home: phone(store, ComputerPage(host: macbook, tab: ComputerTab.settings), root: true)));
     await _settle(tester);
-    expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, homelab.id, reason: 'the first computer\'s editor is beside the list');
-    final host = tester.getRect(find.byKey(ValueKey(homelab.id)));    expect(host.left, 20, reason: 'the host rows start on the gutter');
-    expect(tester.getTopLeft(find.text('Computers')).dx, 20, reason: 'the title on the 20 gutter');
-    expect(host.height, greaterThanOrEqualTo(60), reason: 'a host row is a RowTile tall');
-    await tester.tap(find.descendant(of: find.byKey(ValueKey(macbook.id)), matching: find.text(macbook.name)));
-    await _settle(tester);
-    expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, macbook.id, reason: 'selected, not pushed');
-    expect(find.byType(HostEditor), findsOneWidget);
+    expect(tester.widget<HostEditor>(find.byType(HostEditor)).host?.id, macbook.id);
     await tester.tap(find.descendant(of: find.byType(HostEditor), matching: find.byType(Switch)).first);
     await _settle(tester);
     expect(store.hosts.any((h) => h.id == macbook.id), isFalse, reason: 'off: hidden from the app, its teams with it');
@@ -49,54 +43,23 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Computers: + Add in a narrow pane (a wide window with the sidebar open) pushes the editor', (tester) async {
+  testWidgets('a computer\'s Settings tab: one honest state line and Retry for the one that does not answer', (tester) async {
     final store = await installFakes();
-    HostEditor.checkOnOpen = false;
-    addTearDown(() => HostEditor.checkOnOpen = true);
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    // The window is wide, the pane (what the sidebar leaves) is 800.
-    await tester.pumpWidget(MaterialApp(
-        home: phone(store, const Row(children: [SizedBox(width: 480), Expanded(child: ComputersScreen())]), root: true)));
+    await tester.pumpWidget(MaterialApp(home: phone(store, ComputerPage(host: macbook, tab: ComputerTab.settings), root: true)));
     await _settle(tester);
-    expect(find.byType(HostEditor), findsNothing, reason: 'the narrow layout has no pane editor');
-    await tester.tap(find.text('+ Add'));
-    await _settle(tester);
-    expect(find.byType(HostEditor), findsOneWidget, reason: 'pushed, as on a phone');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('Computers: On group, each host one honest state line, a ⋯ on every row', (tester) async {
-    final store = await installFakes();
-    await tester.pumpWidget(MaterialApp(home: phone(store, const ComputersScreen(), root: true)));
-    await _settle(tester);
-    expect(find.text('On'), findsOneWidget);
-    expect(find.text('Off'), findsNothing, reason: 'an empty group is hidden');
-    expect(find.text('+ Add'), findsOneWidget);
-    expect(find.byTooltip('More for homelab'), findsOneWidget);
-    expect(tester.getSize(find.ancestor(of: find.text('+ Add'), matching: find.byType(TextButton)).first).height, greaterThanOrEqualTo(44), reason: '+ Add is a 44 high target');
-    expect(tester.getSize(find.byTooltip('More for homelab')).height, greaterThanOrEqualTo(44), reason: 'so is the ⋯');
-    expect(find.byTooltip('More for macbook'), findsOneWidget);
-    await tester.tap(find.byTooltip('More for homelab'));
-    await _settle(tester);
-    expect(find.text('Rescan'), findsOneWidget);
-    expect(find.text('Schedules'), findsOneWidget);
-    // homelab answers: online, its running rigs, the version. macbook doesn't: offline, in red, with Retry.
-    expect(find.textContaining(RegExp(r'^online · \d+ teams? · OpenRig 0\.7\.6$')), findsOneWidget);
     final offline = tester.widget<Text>(find.text('offline'));
     expect(offline.style?.color, Tokens.light.removed);
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('Settings: one Computers row, App holds appearance and the debug overlay', (tester) async {
+  testWidgets('Settings: one Add computer row (the computers live in the sidebar), App holds appearance and the debug overlay', (tester) async {
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), root: true)));
     await _settle(tester);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('2 on'), findsOneWidget, reason: 'one row to the Computers page');
-    expect(find.text('+ Add computer'), findsNothing);
+    expect(find.text('Add computer'), findsOneWidget);
+    expect(find.text('2 on'), findsNothing, reason: 'the computers list moved to the sidebar');
+    expect(find.text('Plugins'), findsNothing, reason: 'Plugins is a tab of each computer\'s page');
     expect(find.byType(HostStateTile), findsNothing);
 
     await tester.scrollUntilVisible(find.text('Debug overlay'), 200, scrollable: _page);

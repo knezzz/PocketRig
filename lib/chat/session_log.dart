@@ -130,7 +130,7 @@ class SessionLogTail {
     try {
       final worker = await Isolate.spawn(
         _tailWorker,
-        (port.sendPort, host, path, _offset, _resuming, historyBytes),
+        (port.sendPort, host, path, _offset, _resuming, historyBytes, host.isLocal ? null : sshGatePort),
         onExit: port.sendPort,
       );
       if (_port == port) {
@@ -255,8 +255,9 @@ class SessionLogTail {
 /// restarted, end)` (end: the log's size then, if measured), `true` once it's streaming, then the bytes; a String on failure.
 /// Exiting tells the tail to reconnect. Hosts reach here already pinned, since
 /// the chat found the log over SSH first, and a pin here wouldn't be saved.
-Future<void> _tailWorker((SendPort, Host, String, int, bool, int) args) async {
-  final (out, host, path, from, resuming, historyBytes) = args;
+Future<void> _tailWorker((SendPort, Host, String, int, bool, int, SendPort?) args) async {
+  final (out, host, path, from, resuming, historyBytes, gate) = args;
+  useSshGate(gate);
   var offset = from;
   if (host.isLocal) return _tailLocal(out, path, offset, resuming, historyBytes);
   try {

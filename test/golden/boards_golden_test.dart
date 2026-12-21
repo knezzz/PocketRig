@@ -91,7 +91,7 @@ import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
 import 'package:pocket_rig/ui/home_body.dart' show WorkingNowCard, WorkingRow;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
-import 'package:pocket_rig/ui/theme.dart' show compactAction;
+import 'package:pocket_rig/ui/theme.dart' show compactAction, kDialogWidth;
 
 import 'fixtures.dart';
 
@@ -914,17 +914,19 @@ void main() {
           )), width: w, height: 1100, before: _asDesktop);
     }
     // A Mac dialog with a list (560 wide).
-    _board('14_dialog_560', '14 · Dialog 560 (list)', () => const Scaffold(body: SizedBox.expand()), width: 1280, height: 700, before: _asDesktop,
-        after: (tester) async {
-      for (final context in find.byType(Scaffold).evaluate().toList()) {
-        unawaited(showDialogOrSheet<String?>(context, dialogTop: 20, child: const OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
-          (null, 'Use the team\'s default', 'lead'),
-          ('lead@t', 'lead', null),
-          ('dev@t', 'dev', null),
-        ])));
-      }
-      await tester.pump(const Duration(milliseconds: 500));
-    });
+    _board('14_dialog_560', '14 · Dialog 560 (list)', () => const Scaffold(
+        body: Center(
+            child: SizedBox(
+                width: kDialogWidth,
+                child: Material(
+                    child: Padding(
+                        padding: EdgeInsets.only(top: 20),
+                        child: OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
+                          (null, 'Use the team\'s default', 'lead'),
+                          ('lead@t', 'lead', null),
+                          ('dev@t', 'dev', null),
+                        ])))))),
+        width: 1280, height: 500, before: _asDesktop);
     for (final (name, expand) in [('', false), ('_all', true)]) {
       _board('2e_team_details_activity$name', '2e · Team Details with Activity${expand ? ', Show all' : ''}', () => Scaffold(body: TeamDetails(
             rig: rigFromFixture('r-conveyor'),

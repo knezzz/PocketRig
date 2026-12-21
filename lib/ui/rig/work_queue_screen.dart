@@ -376,7 +376,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
           if (box.maxWidth < boardColumnsFrom) switchRow(),
           Expanded(
             child: pageBody(ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                padding: pagePadding(),
                 children: [
                   Align(
                       alignment: Alignment.topLeft,
@@ -480,7 +480,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
             onRefresh: load,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: pagePadding(), children: [
               if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
               if (shown.isEmpty)
                 Padding(

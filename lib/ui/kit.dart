@@ -11,7 +11,7 @@ import '../data/host_store.dart' show isDesktop;
 import '../data/needs_you.dart' show needsYouCount;
 import 'host_color.dart';
 import 'status_shape.dart';
-import 'page_column.dart' show pageColumnWidth;
+import 'page_column.dart' show pageColumnWidth, pageMargin;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
 import 'worktree_chip.dart';
@@ -246,7 +246,7 @@ class PageHeader extends StatelessWidget {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
       // sit on the body's edges; narrower, the same 20.
       final wide = inColumn && !isDesktop && box.maxWidth > pageColumnWidth;
-      final side = wide ? 0.0 : 20.0;
+      final side = wide ? 0.0 : (isDesktop ? pageMargin : 20.0); // the Mac's page margin, as the body's
       return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide, box.maxWidth);
     });
   }

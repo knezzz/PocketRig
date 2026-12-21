@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../data/host_store.dart' show isDesktop;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/agent_jobs.dart';
@@ -90,7 +92,12 @@ class _OutputTabState extends State<OutputTab> {
     }
   }
 
+  /// The Mac's split view is showing (a file opens beside the list, not over it), and the file chosen there.
+  bool _split = false;
+  RigMedia? _sel;
+
   void _open(RigMedia m) {
+    if (_split && m.kind != 'artifact') return setState(() => _sel = m);
     switch (m.kind) {
       case 'image' || 'video':
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MediaViewer(paths: [m.ref])));
@@ -146,7 +153,7 @@ class _OutputTabState extends State<OutputTab> {
                     last: last,
                     onTap: () => _open(m),
                   );
-              return Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: capWidth(760)), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+              final list = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
                 _Section('Files changed', files.length, focus: widget.section == 'Files changed', [
                   for (final (i, m) in files.indexed) media(m, Icons.description_outlined, last: i == files.length - 1),
                 ], empty: 'No files changed yet'),
@@ -176,7 +183,24 @@ class _OutputTabState extends State<OutputTab> {
                       last: i == shells.length - 1,
                     ),
                 ], empty: 'No shells running'),
-              ])));
+              ]);
+              // A wide Mac window: the list at the left (360), the chosen file's preview taking the rest.
+              return LayoutBuilder(builder: (context, box) {
+                _split = isDesktop && box.maxWidth >= 900;
+                if (!_split) return Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: capWidth(760)), child: list));
+                final sel = _sel;
+                return Row(children: [
+                  SizedBox(width: 360, child: list),
+                  VerticalDivider(width: 1, color: k.divider),
+                  Expanded(
+                    child: sel == null
+                        ? Center(child: Text('Choose a file to preview it here', style: TextStyle(color: k.muted)))
+                        : sel.kind == 'image' || sel.kind == 'video'
+                            ? MediaViewer(key: ValueKey(sel.ref), paths: [sel.ref])
+                            : ArtifactViewer(key: ValueKey(sel.ref), path: sel.ref),
+                  ),
+                ]);
+              });
             },
           );
         },

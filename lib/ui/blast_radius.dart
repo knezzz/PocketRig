@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/blast_radius.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../data/needs_you.dart' show PermissionAsk;
 import '../models.dart' show Host;
 import 'theme.dart';
@@ -93,7 +94,9 @@ class _BlastRadiusState extends State<BlastRadius> {
                 for (final l in lines) ...[
                   if (lines.length > 1) Text(l.title, style: small),
                   Text(l.summary, style: TextStyle(fontSize: kText)),
-                  Builder(builder: (context) {
+                  LayoutBuilder(builder: (context, box) {
+                    // A wide Mac pane lists the entries in two columns: twice as many rows fit in the same height.
+                    final cols = isDesktop && box.maxWidth >= 900 ? 2 : 1;
                     final moreH = smallH + 12; // the "+ N more" line with its 6 px above and below
                     final head = textH + (lines.length > 1 ? smallH : 0);
                     final left = per - head - 4 - moreH - 4;
@@ -101,11 +104,17 @@ class _BlastRadiusState extends State<BlastRadius> {
                     if (per - head < moreH + 4) return const SizedBox.shrink();
                     var fit = left.isFinite ? (left / rowH).floor() : blastRows;
                     fit = fit < 2 ? 0 : (fit > blastRows ? blastRows : fit);
+                    fit *= cols;
                     if (fit > l.entries.length) fit = l.entries.length;
                     final rest = l.entries.skip(fit).toList();
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (fit > 0) const SizedBox(height: 4),
-                      for (final e in l.entries.take(fit)) _EntryRow(e),
+                      if (cols == 1)
+                        for (final e in l.entries.take(fit)) _EntryRow(e)
+                      else
+                        Wrap(spacing: 16, children: [
+                          for (final e in l.entries.take(fit)) SizedBox(width: (box.maxWidth - 16) / 2, child: _EntryRow(e)),
+                        ]),
                       if (rest.length + l.more > 0) _More(rest, l),
                       const SizedBox(height: 4),
                     ]);

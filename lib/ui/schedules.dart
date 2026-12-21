@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../data/host_store.dart' show isDesktop;
+import 'page_column.dart' show pageGap;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../data/fleet.dart';
@@ -112,7 +115,17 @@ class _SchedulesSectionState extends State<SchedulesSection> {
       else if (data != null && shown.isEmpty)
         Text('No schedules yet.', style: TextStyle(color: k.muted))
       else if (shown.isNotEmpty)
-        BorderedList(children: [for (final e in shown) _row(context, data!, e)]),
+        if (isDesktop)
+          // A Mac window: each schedule a card in a grid (at least 360 wide), row by row.
+          LayoutBuilder(builder: (context, box) {
+            final n = ((box.maxWidth + pageGap) ~/ (360 + pageGap)).clamp(1, 4);
+            final cell = (box.maxWidth - pageGap * (n - 1)) / n;
+            return Wrap(spacing: pageGap, runSpacing: pageGap, children: [
+              for (final e in shown) SizedBox(width: cell, child: BorderedList(children: [_row(context, data!, e)])),
+            ]);
+          })
+        else
+          BorderedList(children: [for (final e in shown) _row(context, data!, e)]),
     ]);
   }
 

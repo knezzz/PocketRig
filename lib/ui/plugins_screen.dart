@@ -286,41 +286,35 @@ class _PluginsScreenState extends State<PluginsScreen> {
     final installed = {for (final p in plugins) p.id};
     final open = [for (final c in _catalog ?? const <CatalogPlugin>[]) if (!installed.contains(c.id)) c];
     final busy = _busyHosts.value.contains(host.id);
-    Widget label(String text) => Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: SectionLabel(text));
-    Widget note(String text) => Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: Text(text, style: muted));
+    final side = _asCards ? pageMargin : 20.0; // the Mac's page margin
+    Widget label(String text) => Padding(padding: EdgeInsets.fromLTRB(side, 12, side, 0), child: SectionLabel(text));
+    Widget note(String text) => Padding(padding: EdgeInsets.fromLTRB(side, 4, side, 8), child: Text(text, style: muted));
     return ListView(key: ValueKey(host.id), padding: const EdgeInsets.only(bottom: 24), children: [
       if (error != null)
         ErrorBanner('Could not read plugins on ${host.name}: $error',
-            margin: const EdgeInsets.fromLTRB(20, 12, 20, 0), action: 'Retry', onAction: _refresh),
+            margin: EdgeInsets.fromLTRB(side, 12, side, 0), action: 'Retry', onAction: _refresh),
       label(known ? 'On ${host.name} · ${plugins.length}' : 'On ${host.name}'),
       if (known && plugins.isEmpty) note('No plugins yet.'),
-      if (plugins.isNotEmpty) Divider(color: k.divider),
-      for (final p in plugins) ...[_row(context, p, wide, selected: p.id == selected), Divider(color: k.divider)],
+      if (plugins.isNotEmpty && !_asCards) Divider(color: k.divider),
+      if (_asCards)
+        _cardGrid(context, [for (final p in plugins) _row(context, p, wide, selected: p.id == selected)])
+      else
+        for (final p in plugins) ...[_row(context, p, wide, selected: p.id == selected), Divider(color: k.divider)],
       // Only once the host has been read: before that, everything would look installable.
       if (known && _catalog != null) ...[
         label('Available in the app'),
         if (open.isEmpty)
           note(_catalog!.isEmpty ? 'No built-in plugins in this build.' : 'Every built-in plugin is on ${host.name}.')
         else ...[
-          Divider(color: k.divider),
-          for (final c in open) ...[
-            RowTile(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              trailing: PillButton('Install',
-                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed')),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(c.plugin.title, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3)),
-                const SizedBox(height: 2),
-                Text([pluginWhere(c.plugin), if (c.plugin.description.isNotEmpty) c.plugin.description].join(' · '),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-            Divider(color: k.divider),
-          ],
+          if (!_asCards) Divider(color: k.divider),
+          if (_asCards)
+            _cardGrid(context, [for (final c in open) _availableRow(context, c, busy)])
+          else
+            for (final c in open) ...[_availableRow(context, c, busy), Divider(color: k.divider)],
         ],
       ],
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        padding: EdgeInsets.fromLTRB(side, 16, side, 0),
         child: Text.rich(
           TextSpan(children: [
             TextSpan(
@@ -333,6 +327,41 @@ class _PluginsScreenState extends State<PluginsScreen> {
         ),
       ),
     ]);
+  }
+
+  Widget _availableRow(BuildContext context, CatalogPlugin c, bool busy) => RowTile(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              trailing: PillButton('Install',
+                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed')),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(c.plugin.title, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3)),
+                const SizedBox(height: 2),
+                Text([pluginWhere(c.plugin), if (c.plugin.description.isNotEmpty) c.plugin.description].join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+              ]),
+            );
+
+  /// On a Mac window the Computer tab lists plugins as cards in a grid (at least 320 wide each) instead of rows in a list.
+  bool get _asCards => widget.embedded && isDesktop;
+
+  Widget _cardGrid(BuildContext context, List<Widget> items) {
+    final k = Tokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(pageMargin, 12, pageMargin, 4),
+      child: LayoutBuilder(builder: (context, box) {
+        final cols = (box.maxWidth + pageGap) ~/ (320 + pageGap);
+        final n = cols < 1 ? 1 : cols;
+        final cell = (box.maxWidth - pageGap * (n - 1)) / n;
+        return Wrap(spacing: pageGap, runSpacing: pageGap, children: [
+          for (final w in items)
+            SizedBox(
+                width: cell,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+                    child: w)),
+        ]);
+      }),
+    );
   }
 
   /// An installed plugin: the row opens it, the switch only switches. Its one status label sits by the switch on a window,

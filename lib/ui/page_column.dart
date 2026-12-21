@@ -85,12 +85,98 @@ class PageGrid extends StatelessWidget {
     if (!isDesktop) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) c]);
     return LayoutBuilder(builder: (context, box) {
       final cols = pageColumns(box.maxWidth);
-      final cell = (box.maxWidth - gap * (cols - 1)) / cols;
-      return Wrap(spacing: gap, runSpacing: gap, children: [
-        for (final c in children) SizedBox(width: c is FullRow ? box.maxWidth : cell, child: c),
-      ]);
+      return _Masonry(columns: cols, gap: gap, fullRows: [for (final c in children) c is FullRow], children: children);
     });
   }
+}
+
+class _Masonry extends MultiChildRenderObjectWidget {
+  const _Masonry({required this.columns, required this.gap, required this.fullRows, required super.children});
+  final int columns;
+  final double gap;
+  final List<bool> fullRows;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMasonry(columns, gap, fullRows);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMasonry ro) => ro
+    ..columns = columns
+    ..gap = gap
+    ..fullRows = fullRows;
+}
+
+class _MasonryData extends ContainerBoxParentData<RenderBox> {}
+
+/// Each card goes in the shortest column so far (the columns end near the same height); a [FullRow] goes under all of them.
+class _RenderMasonry extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _MasonryData>, RenderBoxContainerDefaultsMixin<RenderBox, _MasonryData> {
+  _RenderMasonry(this._columns, this._gap, this._fullRows);
+  int _columns;
+  double _gap;
+  List<bool> _fullRows;
+
+  set columns(int v) {
+    if (_columns == v) return;
+    _columns = v;
+    markNeedsLayout();
+  }
+
+  set gap(double v) {
+    if (_gap == v) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  set fullRows(List<bool> v) => _fullRows = v; // follows the children, which mark layout themselves
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _MasonryData) child.parentData = _MasonryData();
+  }
+
+  @override
+  void performLayout() {
+    final w = constraints.maxWidth, cell = (w - _gap * (_columns - 1)) / _columns;
+    final heights = List<double>.filled(_columns, 0);
+    double top = 0; // below the last full row
+    var i = 0;
+    for (var c = firstChild; c != null; c = childAfter(c), i++) {
+      final data = c.parentData! as _MasonryData;
+      if (i < _fullRows.length && _fullRows[i]) {
+        final y = heights.reduce((a, b) => a > b ? a : b);
+        c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+        data.offset = Offset(0, (y > top ? y : top) + (y > 0 || top > 0 ? _gap : 0));
+        top = data.offset.dy + c.size.height;
+        for (var k = 0; k < _columns; k++) {
+          heights[k] = top;
+        }
+        continue;
+      }
+      var col = 0;
+      for (var k = 1; k < _columns; k++) {
+        if (heights[k] < heights[col]) col = k;
+      }
+      c.layout(BoxConstraints.tightFor(width: cell), parentUsesSize: true);
+      data.offset = Offset(col * (cell + _gap), heights[col] + (heights[col] > 0 ? _gap : 0));
+      heights[col] = data.offset.dy + c.size.height;
+    }
+    size = constraints.constrain(Size(w, heights.reduce((a, b) => a > b ? a : b)));
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => 0;
+  @override
+  double computeMaxIntrinsicHeight(double width) => 0;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => Size(constraints.maxWidth, 0);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
 }
 
 /// A Mac page's scroll padding: 32 at the sides, 24 above. The phone keeps its 20 and its own top.

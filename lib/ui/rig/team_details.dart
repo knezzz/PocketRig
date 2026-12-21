@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../main.dart' show AppScope;
 import '../../models.dart';
-import '../page_column.dart' show FullRow, PageGrid, pagePadding;
+import '../../data/host_store.dart' show isDesktop;
+import '../page_column.dart' show FullRow, PageGrid, pageGap, pagePadding;
 import '../setting_row.dart';
 import '../theme.dart';
 import 'rig_messages_section.dart';
@@ -59,6 +60,8 @@ class _TeamDetailsState extends State<TeamDetails> {
       padding: pagePadding(bottom: 24),
       children: [
         PageGrid(children: [
+            FullRow(child: _TwoColumns(
+              left: [
             SettingGroup('About', [
               if (host != null) SettingRow('Computer', value: host.name),
               if (host != null && host.rigLabel(rig.name) != rig.name) SettingRow('Name in OpenRig', sub: 'The team is shown under another name in this app.', value: rig.name),
@@ -68,6 +71,8 @@ class _TeamDetailsState extends State<TeamDetails> {
               if (_file != null) SettingRow('Team file', value: _file, monoValue: true),
           if (rig.uptime != null) SettingRow('Started', value: '${rig.uptime} ago'),
             ]),
+              ],
+              right: [
             SettingGroup('Seats', [
               SettingRow('Agents',
                   sub: [if (claude > 0) '$claude Claude Code', if (codex > 0) '$codex Codex'].join(', '), value: '${agents.length}'),
@@ -80,6 +85,8 @@ class _TeamDetailsState extends State<TeamDetails> {
               SettingRow(stopped ? 'Delete team' : 'Stop team',
                   sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
             ]),
+              ],
+            )),
             FullRow(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             RigMessagesSection(rig: rig, active: active),
             OutlinedButton.icon(
@@ -93,5 +100,25 @@ class _TeamDetailsState extends State<TeamDetails> {
         ]),
       ],
     );
+  }
+}
+
+/// About on the left, Seats and Team stacked on the right, so both columns end near the same height; one column when narrow.
+class _TwoColumns extends StatelessWidget {
+  const _TwoColumns({required this.left, required this.right});
+  final List<Widget> left, right;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget col(List<Widget> c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c);
+    if (!isDesktop) return col([...left, ...right]);
+    return LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 900
+            ? col([...left, ...right])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: col(left)),
+                const SizedBox(width: pageGap),
+                Expanded(child: col(right)),
+              ]));
   }
 }

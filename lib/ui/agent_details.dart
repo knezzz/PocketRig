@@ -92,7 +92,6 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
     final k = Tokens.of(context);
     final d = widget.details;
     final s = d.seat;
-    final model = s.model ?? d.model;
     final pct = s.contextUsedPercent;
     final ctx = d.contextTokens;
     final tokensIn = s.inputTokens, tokensOut = s.outputTokens ?? d.outputTokens;
@@ -134,8 +133,7 @@ class _AgentDetailsSectionsState extends State<AgentDetailsSections> {
       section('Model & context', [
         row(
             'Model',
-            text([if (model != null) modelLabel(model) else 'default', if (s.effort != null) '${s.effort} effort']
-                .join(' · '))),
+            text(seatModelLabel(s, effort: true, orDefault: true, fallback: d.model)!)),
         if (_mode != null) row('Permissions', text(PermissionMode.fromWire(_mode)?.label ?? _mode!)),
         row(
           'Context',

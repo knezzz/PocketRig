@@ -893,14 +893,21 @@ String? _observedModel(Object? o) {
   return m is String && m.trim().isNotEmpty ? m.trim() : null;
 }
 
-/// Which agent runs a seat, as one short muted line: the model ('Opus 5.5', 'gpt-5'; it names the runtime), the one it last answered
-/// with, else the configured one; the runtime word ('Claude', 'Codex') only when no model is known. Null for a seat with no runtime.
-String? seatAgentLine(Seat s) {
+/// The one label for which model runs a seat: the model it last answered with, else the configured one ('Opus 5.5' for Claude,
+/// the raw id for others), then ' · high' with [effort]. Null when no model is known, or 'default' with [orDefault].
+String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, String? fallback}) {
+  final m = s.observedModel ?? s.model ?? fallback;
+  final model = m == null || m.isEmpty ? (orDefault ? 'default' : null) : (s.isClaude ? modelLabel(m) : m);
+  if (model == null) return null;
+  return [model, if (effort && s.effort != null) s.effort!].join(' · ');
+}
+
+/// Which agent runs a seat, as one short muted line: [seatModelLabel] (it names the runtime), else the runtime word ('Claude',
+/// 'Codex'). Null for a seat with no runtime.
+String? seatAgentLine(Seat s, {bool effort = false}) {
   final r = s.runtime;
   if (r == null) return null;
-  final name = switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
-  final m = s.observedModel ?? s.model;
-  return m == null || m.isEmpty ? name : (s.isClaude ? modelLabel(m) : m);
+  return seatModelLabel(s, effort: effort) ?? switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
 }
 
 /// The non-null [parts] joined with ' · ', or null when there are none.

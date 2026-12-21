@@ -1,4 +1,3 @@
-import '../../data/host_store.dart' show isDesktop;
 import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
@@ -161,7 +160,7 @@ class SeatRow extends StatelessWidget {
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,
       needsYou: s.state == SeatState.needsYou && !starting && !failed,
-      extra: isDesktop ? seatExtra(s) : null, // the model, on the Mac only
+      extra: seatExtra(s),
       stateInName: s.isAgent && !starting,
       task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
@@ -228,7 +227,7 @@ const graphCardMax = 280.0;
 
 /// "opus-4-5 · Accept edits · effort high": model, permission mode, effort. Context used is the row's bar.
 String seatSettings(Seat seat, String? mode) => [
-      seat.shortModel ?? 'default model',
+      seatModelLabel(seat) ?? 'default model',
       if (mode != null) PermissionMode.fromWire(mode)?.label ?? mode,
       if (seat.effort != null) 'effort ${seat.effort}',
     ].join(' · ');

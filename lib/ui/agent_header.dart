@@ -73,12 +73,20 @@ class AgentHeader extends StatelessWidget {
     final mark = s == null ? null : StatusIcon.agent(runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
     final limit = s == null ? null : usageLimitLine(s);
-    final sub = limit == null
+    final model = s == null || !s.isAgent ? null : seatModelLabel(s, effort: true);
+    final line = model == null
         ? subtitle
+        : Row(children: [
+            Text(model, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 1),
+            const SizedBox(width: 8),
+            Expanded(child: subtitle),
+          ]);
+    final sub = limit == null
+        ? line
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [subtitle, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))]);
+            children: [line, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))]);
     final worktree = worktreeName(s?.cwd);
     final chip = branch == null
         ? null

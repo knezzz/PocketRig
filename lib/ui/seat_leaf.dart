@@ -205,7 +205,7 @@ class SeatLeaf extends StatelessWidget {
       if (withoutStatusWord(statusOf(s, fleet.feedFor(host)), what) case final w?) w,
       if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt),
       if (subagentsOn(host, s) case final subs?) subs,
-      if (s.shortModel != null) s.shortModel!,
+      if (seatModelLabel(s) case final m?) m,
     ].join(' · ');
     return _Leaf(
       runtime: s.runtime,

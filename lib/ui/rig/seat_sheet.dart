@@ -523,6 +523,7 @@ class _SeatSheetBodyState extends State<SeatSheetBody> {
         if (p.$2.toString() != git?.pr?.url) p
     ];
     final rows = <Widget>[
+      if (s.isAgent) DetailRow('Model', Text(seatModelLabel(s, effort: true, orDefault: true)!, style: TextStyle(fontSize: kText))),
       DetailRow(
           'Worktree',
           Text(s.cwd == null ? '—' : (worktreeName(s.cwd) ?? 'main checkout'),

@@ -16,7 +16,6 @@ import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
 import '../terminal/transport.dart';
-import 'kit.dart' show FitSpans;
 import 'action_rows.dart' show ActionRows, showActionRows;
 import 'rig/rig_bar.dart' show rigBarWideRows;
 import 'rig/seat_actions.dart' show seatMenuRows;
@@ -229,10 +228,8 @@ class _TilesScreenState extends State<TilesScreen> with SingleTickerProviderStat
     return AgentHeader(
       seat: s,
       title: s.logicalId,
-      subtitle: FitSpans([
-        [TextSpan(text: dotJoin([cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}', seatAgentLine(s)]))],
-        [TextSpan(text: cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}')],
-      ], style: metaText(context)),
+      subtitle: Text(cwd == null ? widget.rig.name : '${widget.projectName} › ${widget.rig.name}',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context)),
       menuTooltip: 'Actions for ${s.logicalId}',
       onMenu: () => _tileKeys[s.logicalId]?.currentState?._menu(
           team: rigBarWideRows(context, widget.rig, widget.seats, projectName: widget.projectName, onDeleted: widget.onDeleted)),

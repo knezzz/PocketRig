@@ -45,7 +45,7 @@ class DetailsCard extends StatelessWidget {
           fact(
               'Model',
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text([model == null ? 'default' : (s.isClaude ? modelLabel(model) : model), if (s.effort != null) s.effort!].join(' · '),
+                Text(seatModelLabel(s, effort: true, orDefault: true)!,
                     style: TextStyle(fontSize: kText)),
                 if (pm != null) Text(pm.hint, style: TextStyle(fontSize: kSmall, color: k.muted)),
               ]),

@@ -112,7 +112,7 @@ void main() {
       'model': 'claude-opus-4-5-20250929',
       'effort': 'high',
     });
-    expect(seatSettings(s, 'acceptEdits'), 'opus-4-5 · Accept edits · effort high');
+    expect(seatSettings(s, 'acceptEdits'), 'Opus 4.5 · Accept edits · effort high');
     expect(seatSettings(Seat.fromJson({'rigId': 'r', 'logicalId': 'x', 'runtime': 'codex'}), 'floor'),
         'default model · Ask');
   });

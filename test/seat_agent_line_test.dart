@@ -45,7 +45,7 @@ void main() {
         }
       }
       await open(0);
-      expect(find.descendant(of: find.byType(SeatList), matching: find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true)), findsNothing, reason: 'the Agents list shows the model on the Mac only');
+      expect(find.descendant(of: find.byType(SeatList), matching: find.textContaining(RegExp(r'Opus 5\.5|Sonnet 5\.5|gpt-5'), findRichText: true)), findsWidgets, reason: 'the Agents list shows the model, phone and Mac');
       expect(tester.takeException(), isNull);
       expect(find.textContaining('impl', findRichText: true), findsWidgets, reason: 'the name stays at $w');
       await open(1);

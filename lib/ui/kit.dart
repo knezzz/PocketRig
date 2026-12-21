@@ -1432,6 +1432,7 @@ class AgentRow extends StatelessWidget {
     this.leadInset = 0,
     this.selected = false,
     this.worktree,
+    this.model,
     this.wtLine,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
@@ -1449,6 +1450,9 @@ class AgentRow extends StatelessWidget {
 
   /// Tree row: the worktree chip after the name (only one that is not the rig's) and the line under it (its own worktree).
   final String? worktree;
+
+  /// Tree row: which model runs it, muted after the name (at most 64 wide: the name keeps the rest).
+  final String? model;
   final String? wtLine;
 
   /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
@@ -1684,7 +1688,8 @@ class AgentRow extends StatelessWidget {
                               })),
                       const SizedBox(width: 18),
                       Expanded(
-                        child: Row(children: [
+                        // The model only where the name keeps its room (the chip and the 'main' mark come first).
+                        child: LayoutBuilder(builder: (context, box) => Row(children: [
                           Flexible(
                             child: Text(name,
                                 style: TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: nameInkOf(status, kind, k)),
@@ -1692,7 +1697,14 @@ class AgentRow extends StatelessWidget {
                           ),
                           if (mainMark case final m?) m,
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
-                        ]),
+                          if (model != null && box.maxWidth >= 150) ...[
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 64),
+                              child: Text(model!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                          ],
+                        ])),
                       ),
                       // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
                       // stays under the pointer; a finger long-presses the row.

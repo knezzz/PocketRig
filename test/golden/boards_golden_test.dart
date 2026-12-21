@@ -1,3 +1,6 @@
+import 'dart:async' show unawaited;
+import 'package:pocket_rig/ui/action_rows.dart' show showActionRows;
+import 'package:pocket_rig/ui/rig/seat_actions.dart' show seatMenuRows;
 import 'dart:io' show File;
 import 'dart:ui' as ui;
 import 'dart:convert' show jsonEncode;
@@ -1384,6 +1387,29 @@ void main() {
           ],
         ))
     , width: 390, height: 330);
+    _board('14_main_pick_320', '14 · Choose a main agent, 320 wide', () => const Scaffold(
+        body: OptionSheet<String?>(
+          title: 'Choose a main agent',
+          wrap: true,
+          current: 'dev@t',
+          options: [
+            (null, 'Use the team\'s default', 'lead'),
+            ('lead@t', 'lead', null),
+            ('dev@t', 'dev', null),
+            ('qa@t', 'qa', null),
+          ],
+        )), width: 320, height: 330);
+    // The agent's ⋯ with 'Set as main agent' (the seat knows its computer, as a read one does).
+    for (final w in [390.0, 320.0]) {
+      _board('14_main_pick_menu${w == 390 ? '' : '_320'}', '14 · Agent menu · Set as main agent, ${w.toInt()} wide', () => const Scaffold(body: SizedBox.expand()), width: w, after: (tester) async {
+      final seat = seatFromFixture('r-conveyor', 'impl')..hostId = homelab.id; // a read seat knows its computer
+      for (final context in find.byType(Scaffold).evaluate().toList()) { // the light half and the dark half
+        unawaited(showActionRows(context, seat.logicalId, seatMenuRows(context, 'conveyor', seat)));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Set as main agent'), findsWidgets);
+    });
+    }
     // A project's own icon in the tile: the same rounded square as the letter, at the three sizes; greyed when nothing runs.
     _board('13_project_icons', '13 · Project icons: solid, see-through, greyed, and the letter fallback', () {
       projectIcons.clear();

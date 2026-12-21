@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:borealis/borealis.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:loggy/loggy.dart';
 
 import 'api/client_cache.dart';
@@ -49,7 +50,12 @@ Future<void> main() async {
   await uxLog.start();
   // Home-screen widgets read what this writes; they never call the daemon.
   UsageRingsRefresher(store).start();
-  AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
+  if (Platform.isMacOS) {
+    // The Mac's lifecycle stays 'resumed' behind another app; the window's key status (MainFlutterWindow) is what changes.
+    const MethodChannel('dev.pocketrig/window').setMethodCallHandler((c) async => c.method == 'active' ? windowActive.value = c.arguments == true : null);
+  } else {
+    AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
+  }
   runApp(PocketRigApp(store: store));
 }
 

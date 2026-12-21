@@ -4,13 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
 import '../data/host_stats.dart';
-import '../data/usage_rings.dart' show usageNow;
+import '../data/accounts.dart' show accountsNow;
+import '../main.dart' show AppScope;
 import '../models.dart';
 import 'desktop_shell.dart' show computerPanel, panelShows, showsInPanel;
 import 'hosts/host_editor.dart';
 import 'host_color.dart' show hostColor;
 import 'hosts/host_state_tile.dart' show HostStateTile;
-import 'usage_strip.dart' show HostUsageBar, HostUsageBars, usedColor;
+import 'account_lines.dart' show AccountWindows, AccountsWatch;
+import 'usage_strip.dart' show usedColor;
 import '../clock.dart';
 import 'common.dart' show agoPhrase;
 import 'kit.dart';
@@ -21,7 +23,7 @@ import 'progress_bar.dart';
 import 'sparkline.dart';
 import 'tab_strip.dart';
 import 'theme.dart';
-import 'usage_screen.dart';
+import 'usage_screen.dart' show UsageScreen, accountBlocks, providerName;
 
 enum ComputerTab { overview, settings, usage, schedules, plugins }
 
@@ -268,7 +270,8 @@ class _Metric extends StatelessWidget {
   }
 }
 
-/// The plan usage of this computer's accounts, the 5-hour and week bars the sidebar's Usage card draws.
+/// Plan usage: the accounts this computer's agents use (every account when none is known for it), each with its 5-hour and week bars,
+/// from the same readings the sidebar's Usage card and the Usage page show.
 class _PlanCard extends StatelessWidget {
   const _PlanCard({required this.host});
   final Host host;
@@ -276,12 +279,23 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
+    final hosts = AppScope.of(context).hosts;
     return _Card(title: 'Plan usage', children: [
-      ValueListenableBuilder(
-        valueListenable: usageNow,
-        builder: (context, _, __) => HostUsageBar.labelsFor(host).isEmpty
-            ? Text('No reading yet', style: metaText(context, color: k.muted))
-            : HostUsageBars(host: host),
+      AccountsWatch(
+        child: ValueListenableBuilder(
+          valueListenable: accountsNow,
+          builder: (context, all, _) {
+            var blocks = accountBlocks([host], all);
+            if (blocks.isEmpty) blocks = accountBlocks(hosts, all);
+            if (blocks.isEmpty) return Text('No reading yet', style: metaText(context, color: k.muted));
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final b in blocks) ...[
+                Text(providerName(b.reading.provider), style: metaText(context, color: k.muted)),
+                AccountWindows(b.reading),
+              ],
+            ]);
+          },
+        ),
       ),
     ]);
   }

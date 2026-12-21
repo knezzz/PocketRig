@@ -11,7 +11,7 @@ import 'page_column.dart';
 import 'theme.dart';
 import 'usage_strip.dart' show HostUsageBar, usageClockPinned, usedColor;
 
-String _provider(String p) => switch (p) { 'claude' => 'Claude', 'codex' => 'Codex', final x => x };
+String providerName(String p) => switch (p) { 'claude' => 'Claude', 'codex' => 'Codex', final x => x };
 
 /// How much is used, in a word: the card's pill.
 String _word(int pct) => pct >= 80 ? 'Almost out' : (pct >= 60 ? 'Running low' : 'Plenty left');
@@ -124,7 +124,7 @@ class _AccountCard extends StatelessWidget {
     final r = block.reading, now = HostUsageBar.clock();
     final most = _most(r);
     final (fill, line) = most >= 80 ? (k.removedFill, k.removed.withValues(alpha: .5)) : most >= 60 ? (k.waitFill, k.waitLine) : (k.surface, k.border);
-    final name = _provider(r.provider);
+    final name = providerName(r.provider);
     return Semantics(
       container: true,
       label: '$name, ${r.email ?? ''}, ${r.windows.isEmpty ? 'no reading' : _word(most)}',
@@ -217,7 +217,7 @@ class _Computers extends StatelessWidget {
   String _says(List<AccountReading> rs) {
     final byEmail = <String?, List<String>>{};
     for (final r in rs) {
-      byEmail.putIfAbsent(r.email, () => []).add(_provider(r.provider));
+      byEmail.putIfAbsent(r.email, () => []).add(providerName(r.provider));
     }
     return [for (final e in byEmail.entries) '${_join(e.value)}${e.key == null ? '' : ', ${e.key}'}'].join('; ');
   }
@@ -277,7 +277,7 @@ class UsageCard extends StatelessWidget {
               button: true,
               onTap: onTap,
               excludeSemantics: true,
-              label: 'Usage: ${_provider(r.provider)} ${w.usedPercent}% of the $window limit used',
+              label: 'Usage: ${providerName(r.provider)} ${w.usedPercent}% of the $window limit used',
               child: Material(
                 color: selected ? k.selected : k.surface,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: k.border)),
@@ -305,7 +305,7 @@ class UsageCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text('${_provider(r.provider)} $window limit · resets in ${w.resetsIn(now)}', style: TextStyle(fontSize: kSmall, color: k.muted)),
+                      Text('${providerName(r.provider)} $window limit · resets in ${w.resetsIn(now)}', style: TextStyle(fontSize: kSmall, color: k.muted)),
                     ]),
                   ),
                 ),

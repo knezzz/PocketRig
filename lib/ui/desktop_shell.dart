@@ -848,6 +848,8 @@ class _Projects extends StatelessWidget {
           view: store.hostFolds.contains(h.id) ? RigView.collapsed : RigView.all,
           onFold: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id)),
           foldWords: (open) => open ? 'Fold ${h.name}' : 'Open ${h.name}',
+          foldLeft: _mouse(),
+          slot: _slotW + _teamIconInset,
           moreButton: false,
         ),
         if (!store.hostFolds.contains(h.id))
@@ -1336,8 +1338,27 @@ class _Row extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
+    // A computer's row folds or opens (a chevron); a team's row has the three-bar view button. Both sit before the icon with a mouse.
     final teamBtn = view != null && foldLeft
-        ? TeamViewButton(name: label, view: view!, onTap: onFold ?? () {}, size: _mouse() ? 36 : 44, height: _mouse() ? 28 : null, hairline: !_mouse())
+        ? (foldWords != null
+            ? Semantics(
+                button: true,
+                label: foldWords!(view != RigView.collapsed),
+                onTap: onFold,
+                excludeSemantics: true,
+                child: Tooltip(
+                  message: foldWords!(view != RigView.collapsed),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(kRadius),
+                    onTap: onFold,
+                    child: SizedBox(
+                        width: _mouse() ? 36 : 44,
+                        height: _mouse() ? 28 : 44,
+                        child: Center(child: FoldChevron(view != RigView.collapsed, size: 16))),
+                  ),
+                ),
+              )
+            : TeamViewButton(name: label, view: view!, onTap: onFold ?? () {}, size: _mouse() ? 36 : 44, height: _mouse() ? 28 : null, hairline: !_mouse()))
         : null;
     final foldBtn = view == null || foldLeft
         ? null

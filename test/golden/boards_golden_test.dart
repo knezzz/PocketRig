@@ -1334,6 +1334,15 @@ void main() {
     // The Computer page's Overview: a day of readings every 5 minutes (a rising CPU, a gap of 40 minutes), then the live numbers; the
     // sampler is a fake that does not answer, so nothing reads a real host.
     ComputerPage overview(Host h, {bool stale = false}) {
+      final at = appNow();
+      UsageReading w(String name, int pct, Duration left) =>
+          UsageReading(window: name, windowSeconds: usageWindowSeconds[name]!, usedPercent: pct, resetsAt: at.add(left), asOf: at);
+      // After this build: the value notifies the sidebar-style listeners, which cannot be marked dirty mid-build.
+      Future.microtask(() => accountsNow.value = {
+        h.id: [
+          AccountReading(provider: 'claude', email: 'sam@example.com', key: 'claude|sam@example.com', windows: [w('five_hour', 71, const Duration(hours: 2)), w('weekly', 34, const Duration(days: 3))])
+        ],
+      });
       final now = appNow().toUtc();
       final newest = stale ? now.subtract(const Duration(hours: 3)) : now;
       hostStats.clear(h);

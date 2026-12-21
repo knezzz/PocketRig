@@ -82,7 +82,7 @@ class UsageScreen extends StatelessWidget {
     return PageColumn(
       maxWidth: capWidth(1200),
       alignment: Alignment.topLeft,
-      child: ListView(padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, embedded ? 12 : (isDesktop ? 4 : 8), isDesktop ? 20 : 16, 24), children: [
+      child: ListView(padding: isDesktop ? pagePadding(bottom: 24).copyWith(top: embedded ? 24 : 4) : EdgeInsets.fromLTRB(16, embedded ? 12 : 8, 16, 24), children: [
         if (!isDesktop) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_about, style: TextStyle(fontSize: kSmall, color: k.muted))),
         LayoutBuilder(builder: (context, box) {
           final cards = [for (final b in blocks) _AccountCard(b)];

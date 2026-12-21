@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../main.dart' show AppScope;
 import '../../models.dart';
-import '../../data/host_store.dart' show isDesktop;
-import '../page_column.dart' show FullRow, PageGrid;
+import '../page_column.dart' show FullRow, PageGrid, pagePadding;
 import '../setting_row.dart';
 import '../theme.dart';
 import 'rig_messages_section.dart';
@@ -57,7 +56,7 @@ class _TeamDetailsState extends State<TeamDetails> {
         onPressed: () => stopped ? deleteRig(context, rig, onDeleted: onDeleted) : stopRig(context, rig, seats),
         child: Text(stopped ? 'Delete…' : 'Stop…'));
     return ListView(
-      padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 20, isDesktop ? 24 : 12, isDesktop ? 32 : 20, 24),
+      padding: pagePadding(bottom: 24),
       children: [
         PageGrid(children: [
             SettingGroup('About', [

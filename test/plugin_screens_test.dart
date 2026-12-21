@@ -129,7 +129,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Vitals'), 200, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('Vitals')); // found is not on screen: the list builds past its edge
     await tester.pump();
-    expect(find.text('Health'), findsOneWidget, reason: 'the plugin under its tab');
+    expect(find.text('Health'), findsAtLeastNWidgets(1), reason: 'the plugin under its tab (the editor has its own Health section too: it all builds now)');
     await tester.tap(find.text('Vitals'));
     await settle(tester);
     expect(find.text('all systems go'), findsOneWidget);

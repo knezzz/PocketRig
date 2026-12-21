@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../data/host_store.dart' show isDesktop;
+import 'kit.dart' show SectionLabel;
 
 /// The widest a page body gets on a big window; headers and tab strips stay full width.
 const pageColumnWidth = 880.0;
@@ -87,6 +88,40 @@ class PageGrid extends StatelessWidget {
       final cell = (box.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(spacing: gap, runSpacing: gap, children: [
         for (final c in children) SizedBox(width: c is FullRow ? box.maxWidth : cell, child: c),
+      ]);
+    });
+  }
+}
+
+/// A Mac page's scroll padding: 32 at the sides, 24 above. The phone keeps its 20 and its own top.
+EdgeInsets pagePadding({double top = 12, double bottom = 28}) =>
+    isDesktop ? EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, bottom) : EdgeInsets.fromLTRB(20, top, 20, bottom);
+
+/// A page made of sections, each a [SectionLabel] and what follows it: on a wide Mac window the sections sit in two columns
+/// (row by row: the first left, the second right, ...); otherwise they are one column, as given.
+class SectionGrid extends StatelessWidget {
+  const SectionGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget column(List<Widget> c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: c);
+    if (!isDesktop) return column(children);
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < 900) return column(children);
+      final groups = <List<Widget>>[[]];
+      for (final c in children) {
+        if (c is SectionLabel && groups.last.isNotEmpty) groups.add([]);
+        groups.last.add(c);
+      }
+      final left = <Widget>[], right = <Widget>[];
+      for (final (i, g) in groups.indexed) {
+        (i.isEven ? left : right).addAll(g);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: column(left)),
+        const SizedBox(width: pageGap),
+        Expanded(child: column(right)),
       ]);
     });
   }

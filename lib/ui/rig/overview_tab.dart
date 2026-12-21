@@ -10,7 +10,7 @@ import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
 import '../pr_colors.dart';
 import '../link_button.dart';
-import '../page_column.dart' show capWidth;
+import '../page_column.dart' show capWidth, pagePadding;
 import '../theme.dart';
 import 'seats_tab.dart';
 import 'work_queue_screen.dart';
@@ -147,7 +147,7 @@ class RigBody extends StatelessWidget {
     ];
     Widget scroll(List<Widget> children) => RefreshIndicator(
           onRefresh: onRefresh,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: children),
+          child: ListView(padding: pagePadding(), children: children),
         );
     return switch (part) {
       // The team's agents in one card, 760 at most and at the left.

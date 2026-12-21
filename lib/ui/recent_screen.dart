@@ -327,7 +327,7 @@ class _RecentScreenState extends State<RecentScreen> {
               child: RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
-                  padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, 16, isDesktop ? 20 : 16, 24),
+                  padding: isDesktop ? pagePadding() : const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
                     // Cards come and go with an animation (a new one grows in, one that is answered folds away).

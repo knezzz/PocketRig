@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
+import '../data/host_store.dart' show isDesktop;
+import 'page_column.dart' show pagePadding;
 import '../data/host_stats.dart';
 import '../data/accounts.dart' show accountsNow;
 import '../main.dart' show AppScope;
@@ -95,7 +98,7 @@ class _ComputerPageState extends State<ComputerPage> {
             ComputerTab.overview => ComputerOverview(host: host, feed: feed, sampler: widget.sampler),
             ComputerTab.settings => HostEditor(key: ValueKey(host.id), host: host),
             ComputerTab.usage => const UsageScreen(embedded: true),
-            ComputerTab.schedules => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [SchedulesSection(host: host)]),
+            ComputerTab.schedules => ListView(padding: pagePadding(), children: [SchedulesSection(host: host)]),
             ComputerTab.plugins => PluginsScreen(forHost: host, embedded: true),
           },
         ),
@@ -188,7 +191,7 @@ class _ComputerOverviewState extends State<ComputerOverview> {
               (s) => s.load == null || s.cores == null ? null : 100 * s.load! / s.cores!),
           _PlanCard(host: widget.host),
         ];
-        return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+        return ListView(padding: pagePadding(), children: [
           LayoutBuilder(builder: (context, box) {
             // 320 has no room for five tiles in a row at 12 px: two rows.
             final tiles = [
@@ -225,7 +228,8 @@ class _ComputerOverviewState extends State<ComputerOverview> {
           ]),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, box) {
-            final cols = box.maxWidth >= 640 ? 3 : 2;
+            // On the Mac the cards fill the width: as many as fit at 300 wide at least (two or more).
+            final cols = isDesktop ? max(2, ((box.maxWidth + 12) ~/ 312)) : (box.maxWidth >= 640 ? 3 : 2);
             final w = (box.maxWidth - 12 * (cols - 1) - 0.5) / cols;
             // A row of cards is as tall as its tallest.
             return Column(children: [

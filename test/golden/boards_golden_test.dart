@@ -904,6 +904,27 @@ void main() {
     });
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
+    // Team Details on a Mac window: cards flow in 2 columns at 1280 and 3 at 1600; Messages and Activity take the whole row.
+    for (final w in [1280.0, 1600.0]) {
+      _board('2e_team_details_mac_${w.toInt()}', '2e · Team Details, ${w.toInt()} wide', () => Scaffold(body: TeamDetails(
+            rig: rigFromFixture('r-conveyor'),
+            seats: [for (final n in nodes['r-conveyor']!) seatFromFixture('r-conveyor', '${n['logicalId']}')],
+            projectName: 'app',
+            onDeleted: () {},
+          )), width: w, height: 1100, before: _asDesktop);
+    }
+    // A Mac dialog with a list (560 wide).
+    _board('14_dialog_560', '14 · Dialog 560 (list)', () => const Scaffold(body: SizedBox.expand()), width: 1280, height: 700, before: _asDesktop,
+        after: (tester) async {
+      for (final context in find.byType(Scaffold).evaluate().toList()) {
+        unawaited(showDialogOrSheet<String?>(context, dialogTop: 20, child: const OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
+          (null, 'Use the team\'s default', 'lead'),
+          ('lead@t', 'lead', null),
+          ('dev@t', 'dev', null),
+        ])));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+    });
     for (final (name, expand) in [('', false), ('_all', true)]) {
       _board('2e_team_details_activity$name', '2e · Team Details with Activity${expand ? ', Show all' : ''}', () => Scaffold(body: TeamDetails(
             rig: rigFromFixture('r-conveyor'),

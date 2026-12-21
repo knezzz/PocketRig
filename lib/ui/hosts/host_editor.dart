@@ -26,6 +26,7 @@ import '../plugin_tab.dart' show HostPluginTabs;
 import '../switch_row.dart';
 import '../ssh_log_screen.dart';
 import '../status_shape.dart';
+import '../page_column.dart' show SectionGrid, pagePadding;
 import '../theme.dart';
 import '../registry_hosts_screen.dart';
 import 'host_state_tile.dart' show hostLastSeen, setHostEnabled;
@@ -617,8 +618,9 @@ class _HostEditorState extends State<HostEditor> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: pagePadding(top: 16, bottom: 32),
             children: [
+              SectionGrid(children: [
               // ── Enabled ── (This Mac stays on, and a host not saved yet is on.)
               if (widget.host != null && !(isDesktop && widget.host!.isLocal)) ...[
                 BorderedList(children: [
@@ -858,6 +860,7 @@ class _HostEditorState extends State<HostEditor> {
                   child: const Text('Remove from list…'),
                 ),
               ],
+            ]),
             ],
           ),
         ),

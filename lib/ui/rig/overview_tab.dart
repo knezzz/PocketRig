@@ -318,10 +318,12 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
             borderRadius: BorderRadius.circular(2),
             child: SizedBox(
               height: 4,
-              child: AnimatedBuilder(
-                animation: _stripes,
-                builder: (context, _) => CustomPaint(
-                  painter: _StripedBar(agents.isEmpty ? 0 : up / agents.length, k.ink, k.border, still ? 0 : _stripes.value),
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _stripes,
+                  builder: (context, _) => CustomPaint(
+                    painter: _StripedBar(agents.isEmpty ? 0 : up / agents.length, k.ink, k.border, still ? 0 : _stripes.value),
+                  ),
                 ),
               ),
             ),

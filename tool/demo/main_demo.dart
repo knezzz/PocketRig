@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show debugRepaintRainbowEnabled;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -300,6 +301,8 @@ void _demoUsage() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // flutter run --debug --dart-define=REPAINT_RAINBOW=true: every layer that repaints flashes (only a spinner's own should).
+  debugRepaintRainbowEnabled = const bool.fromEnvironment('REPAINT_RAINBOW');
   final store = await demoSetup(variant: _variant);
   if (_variant.isEmpty) {
     _demoUsage();

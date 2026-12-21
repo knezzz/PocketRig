@@ -72,14 +72,14 @@ void main() {
       expect(tester.renderObject(find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint))),
           paints..arc(sweepAngle: 1.5 * math.pi), reason: 'a still three-quarter ring');
       expect(await tickers(still: false), 0, reason: 'no ticker: a timer steps the ring');
-      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
-      final before = turn();
+      final ring = find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint)).first;
+      final before = debugSpinStep();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(turn(), isNot(before), reason: 'it turns');
-      expect(turn(), Matrix4.rotationZ(math.pi / 12), reason: '15 degrees a step: one turn in 2 s');
+      expect(debugSpinStep(), (before + 1) % 24, reason: '15 degrees a step (the clock moved on): one turn in 2 s');
+      expect(ring, paints..rotate(angle: 2 * math.pi * debugSpinStep() / 24), reason: 'it is drawn turned');
       windowActive.value = false;
       await tester.pump();
-      expect(turn(), Matrix4.identity(), reason: 'in the background it is still');
+      expect(ring, isNot(paints..rotate()), reason: 'in the background it is still');
       await tester.pump(const Duration(seconds: 1));
       expect(tester.binding.hasScheduledFrame, isFalse, reason: 'in the background nothing runs');
     });
@@ -89,12 +89,11 @@ void main() {
       addTearDown(() => animateStatusSpinners = false);
       await tester.pumpWidget(const MaterialApp(home: Center(child: StatusShape(Status.working, size: 12))));
       await tester.pump();
-      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
-      var changes = 0, last = turn();
+      var changes = 0, last = debugSpinStep();
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        if (turn() != last) changes++;
-        last = turn();
+        if (debugSpinStep() != last) changes++;
+        last = debugSpinStep();
       }
       expect(changes, inInclusiveRange(8, 16), reason: 'new ring positions in 60 vsyncs (about a second); a ticker moves it at every one');
     });

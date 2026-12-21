@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
@@ -185,20 +185,34 @@ class _SpinnerState extends State<_Spinner> {
     super.dispose();
   }
 
-  Widget _ring(int step) => Transform.rotate(angle: step * 2 * pi / _SpinClock.steps, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color)));
-
+  // The clock drives the painter's repaint only: no widget listens to it, so a step builds nothing and marks nothing above the
+  // spinner's own layer dirty.
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-      child: _on ? ValueListenableBuilder<int>(valueListenable: _SpinClock.step, builder: (c, step, w) => _ring(step)) : _ring(0));
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color, _on ? _SpinClock.step : null)));
 }
 
+/// The spinner's step now (for tests).
+@visibleForTesting
+int debugSpinStep() => _SpinClock.step.value;
+
 class _ArcPainter extends CustomPainter {
-  _ArcPainter(this.color);
+  _ArcPainter(this.color, this.clock) : super(repaint: clock);
   final Color color;
+
+  /// The shared step clock while the spinner turns; null: still.
+  final ValueListenable<int>? clock;
 
   @override
   void paint(Canvas canvas, Size size) {
     final line = max(1.5, size.width * 0.16);
+    final step = clock?.value ?? 0;
+    if (step != 0) {
+      canvas
+        ..translate(size.width / 2, size.height / 2)
+        ..rotate(step * 2 * pi / _SpinClock.steps)
+        ..translate(-size.width / 2, -size.height / 2);
+    }
     canvas.drawArc((Offset.zero & size).deflate(line / 2), -pi / 2, 1.5 * pi, false,
         Paint()
           ..style = PaintingStyle.stroke
@@ -208,7 +222,7 @@ class _ArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ArcPainter old) => old.color != color;
+  bool shouldRepaint(_ArcPainter old) => old.color != color || !identical(old.clock, clock);
 }
 
 /// [line] without the state's word, which the row's icon already says: 'Idle · queue empty' reads 'queue empty'.

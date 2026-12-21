@@ -19,7 +19,6 @@ import 'computer_page.dart' show ComputerPage;
 import 'hosts_screen.dart' show HostsScreen;
 import 'common.dart' show useHost;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
-import 'project/project_status_screen.dart' show ProjectStatusScreen;
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
 import '../data/projects.dart' show groupByWorktree;
@@ -296,7 +295,7 @@ class _AppShellState extends State<AppShell> {
       _settings = false;
       _usage = false;
     });
-    _show(ProjectStatusScreen(path: project), id: 'project:$project');
+    _show(ProjectScreen(path: project), id: 'project:$project');
   }
 
   /// A running rig: its tiles fill the content panel, whatever was showing, another rig's tiles included. [enlarge]

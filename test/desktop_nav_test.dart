@@ -19,10 +19,9 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 import 'sidebar_fold_helper.dart';
 
-/// The project's status page opens first; its teams and worktrees page is one tap on.
+/// A project click opens its page (teams, worktrees, work) at once.
 Future<void> openTeams(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
-  await tester.tap(find.text('Teams and worktrees ›'));
   await tester.pump(const Duration(seconds: 1));
   await tester.pump(const Duration(seconds: 1));
 }

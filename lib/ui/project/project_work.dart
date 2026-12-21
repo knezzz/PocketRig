@@ -6,10 +6,7 @@ import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
-import '../desktop_shell.dart' show detailNavigator, leaveRemovedProject, paneRootRoute;
 import '../kit.dart';
-import '../project_actions.dart' show projectNameOf;
-import '../project_screen.dart';
 import '../rig/queue_board.dart' show TaskRow, showQueueCard;
 import '../rig/work_queue_screen.dart' show isOpenQueueState, openSeatOf;
 import '../rig/queue_actions.dart' show markItemDone, reassignItem;
@@ -17,17 +14,17 @@ import '../thinking_dots.dart';
 import '../theme.dart';
 import 'project_status.dart';
 
-/// A project's status: the work rows of all its teams, grouped by what the person has to do (Waiting for you, In progress, Blocked,
-/// Done today). The count cards and the team chips filter; a row opens its task. The project's teams and worktrees are one tap away.
-class ProjectStatusScreen extends StatefulWidget {
-  const ProjectStatusScreen({super.key, required this.path});
+/// The Work view of a project page: the work rows of all its teams, grouped by what the person has to do (Waiting for you, In progress,
+/// Blocked, Done today). The count cards and the team chips filter; a row opens its task. A section of ProjectScreen, not a screen.
+class ProjectWork extends StatefulWidget {
+  const ProjectWork({super.key, required this.path});
   final String path;
 
   @override
-  State<ProjectStatusScreen> createState() => _ProjectStatusScreenState();
+  State<ProjectWork> createState() => _ProjectWorkState();
 }
 
-class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling {
+class _ProjectWorkState extends State<ProjectWork> with Polling {
   /// Team name → its rows, as last read; a team that could not be read keeps what it had and is in [_failed].
   final Map<String, List<QueueItem>> _byTeam = {};
   final Set<String> _failed = {};
@@ -77,16 +74,6 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
     if (!mounted) return;
     setState(() => _yours = _yoursOf());
     if (!_loaded && _project != null) load(); // the project's teams were not known when the page opened
-    // Removed from the list (from its Teams and worktrees page): this page goes too, back one screen or, as the panel's root, home.
-    if (_loaded && _project == null && _feed?.loaded == true) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final nav = Navigator.of(context);
-        final route = ModalRoute.of(context);
-        nav.popUntil((r) => r == route);
-        if (!leaveRemovedProject(context, widget.path) && nav.canPop()) nav.pop();
-      });
-    }
   }
 
   /// Only the queue events of this project's teams: a team's list is two reads, and every event of every agent would reload them all.
@@ -177,8 +164,6 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
             ]));
   }
 
-  void _teams() => detailNavigator(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: paneRootRoute), builder: (_) => ProjectScreen(path: widget.path)));
-
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
@@ -195,12 +180,6 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
     final partial = _failed.isNotEmpty && (_team == null || _failed.contains(_team));
     String count(StatusGroup g) => '${all.where((r) => r.group == g).length}${partial ? '+' : ''}';
 
-    final teamsLink = TextButton(
-      onPressed: _teams,
-      style: TextButton.styleFrom(foregroundColor: k.accent, minimumSize: const Size(44, 44), alignment: Alignment.centerLeft)
-          .merge(compactAction),
-      child: const Text('Teams and worktrees ›', style: TextStyle(fontWeight: FontWeight.w600)),
-    );
     final cards = [
       for (final g in StatusGroup.values)
         _CountCard(
@@ -211,70 +190,54 @@ class _ProjectStatusScreenState extends State<ProjectStatusScreen> with Polling 
           onTap: () => setState(() => _group = _group == g ? null : g),
         )
     ];
-    return Scaffold(
-      body: Column(children: [
-        PageHeader(
-          title: '${project == null ? projectNameOf(widget.path) : projectNameOf(project.path)} status',
-          subtitle: isDesktop && teams.isNotEmpty
-              ? Text('Work and tickets from all ${teams.length} ${teams.length == 1 ? 'team' : 'teams'}', style: TextStyle(color: k.muted, fontSize: kSmall))
-              : null,
-          actions: [if (isDesktop) teamsLink],
-        ),
-        Expanded(
-          child: !_loaded
-              ? const Center(child: ThinkingDots())
-              : ListView(padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 12, 16, isDesktop ? 20 : 12, 28), children: [
-                  if (!isDesktop) Align(alignment: Alignment.centerLeft, child: teamsLink),
-                  if (_failed.isNotEmpty)
-                    _Banner('Could not reach ${AppScope.read(context).active?.name ?? 'the computer'}. Showing what we last had.', onRetry: load),
-                  if (all.isEmpty && _team == null && _group == null && _failed.isEmpty) ...[
-                    const _Empty('Nothing here yet', 'Work and tickets from your teams show up here.'),
-                  ] else ...[
-                    isDesktop
-                        ? Row(children: [for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: cards[i])]])
-                        : LayoutBuilder(
-                            builder: (context, box) => Wrap(spacing: 12, runSpacing: 12, children: [
-                              for (final c in cards) SizedBox(width: (box.maxWidth - 12) / 2, child: c)
-                            ]),
-                          ),
-                    const SizedBox(height: 16),
-                    if (teams.length > 1) ...[
-                      _chips(teams),
-                      const SizedBox(height: 12),
-                    ],
-                    if (shown.isEmpty)
-                      _NoRows(
-                        text: 'Nothing in ${_group?.label ?? 'status'}${_team == null ? '' : ' for $_team'}.',
-                        onAll: () => setState(() {
-                          _group = null;
-                          _team = null;
-                        }),
-                      ),
-                    for (final g in StatusGroup.values)
-                      if (shown.where((r) => r.group == g).toList() case final rows when rows.isNotEmpty)
-                        _GroupCard(
-                          group: g,
-                          count: count(g),
-                          rows: rows,
-                          limit: g == StatusGroup.done ? _doneShown : _openShown,
-                          expanded: _expanded.contains(g),
-                          onMore: () => setState(() => _expanded.add(g)),
-                          byId: byId,
-                          now: now,
-                          onOpen: _open,
-                          onAnswer: _answer,
-                          yours: _yours,
-                        ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('Tap a number to show only that group. Tap a row to open the task.',
-                          style: metaText(context, color: k.muted)),
-                    ),
-                  ],
+    if (!_loaded) return const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: ThinkingDots()));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_failed.isNotEmpty)
+        _Banner('Could not reach ${AppScope.read(context).active?.name ?? 'the computer'}. Showing what we last had.', onRetry: load),
+      if (all.isEmpty && _team == null && _group == null && _failed.isEmpty) ...[
+        const _Empty('Nothing here yet', 'Work and tickets from your teams show up here.'),
+      ] else ...[
+        isDesktop
+            ? Row(children: [for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: cards[i])]])
+            : LayoutBuilder(
+                builder: (context, box) => Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (final c in cards) SizedBox(width: (box.maxWidth - 12) / 2, child: c)
                 ]),
+              ),
+        const SizedBox(height: 16),
+        if (teams.length > 1) ...[
+          _chips(teams),
+          const SizedBox(height: 12),
+        ],
+        if (shown.isEmpty)
+          _NoRows(
+            text: 'Nothing in ${_group?.label ?? 'status'}${_team == null ? '' : ' for $_team'}.',
+            onAll: () => setState(() {
+              _group = null;
+              _team = null;
+            }),
+          ),
+        for (final g in StatusGroup.values)
+          if (shown.where((r) => r.group == g).toList() case final rows when rows.isNotEmpty)
+            _GroupCard(
+              group: g,
+              count: count(g),
+              rows: rows,
+              limit: g == StatusGroup.done ? _doneShown : _openShown,
+              expanded: _expanded.contains(g),
+              onMore: () => setState(() => _expanded.add(g)),
+              byId: byId,
+              now: now,
+              onOpen: _open,
+              onAnswer: _answer,
+              yours: _yours,
+            ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Tap a number to show only that group. Tap a row to open the task.', style: metaText(context, color: k.muted)),
         ),
-      ]),
-    );
+      ],
+    ]);
   }
 
   Widget _chips(List<String> teams) {

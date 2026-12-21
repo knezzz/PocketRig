@@ -8,7 +8,7 @@ import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/project/project_status_screen.dart';
+import 'package:pocket_rig/ui/project/project_work.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -35,7 +35,7 @@ void main() {
     fleet.sync(store.hosts);
     await tester.pumpWidget(AppScope(
       store: store,
-      child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: const ProjectStatusScreen(path: app)),
+      child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: const Scaffold(body: SingleChildScrollView(child: ProjectWork(path: app)))),
     ));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 200));

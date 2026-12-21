@@ -107,7 +107,6 @@ void desktopShellTests() {
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
@@ -193,7 +192,6 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
@@ -224,7 +222,6 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
@@ -290,7 +287,6 @@ void desktopShellTests() {
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pump(const Duration(seconds: 1));
     // One scroll: the agent outside a rig is in its worktree card, no tab to switch to.
     final row = find.descendant(of: find.byType(ProjectScreen), matching: find.text('scratch'));

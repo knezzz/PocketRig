@@ -45,6 +45,7 @@ import 'rig_screen.dart' show rigRoute;
 import 'tiles_screen.dart' show rigHome;
 import 'spec_screen.dart';
 import 'terminal_screen.dart';
+import 'project/project_work.dart' show ProjectWork;
 import 'project/specs.dart';
 import 'project/team_tiles.dart';
 import 'project/worktree_delete.dart';
@@ -75,7 +76,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   bool _showStopped = false;
 
   /// The views are numbered: Overview 0 … Shells 4, Schedules 5, then the host's plugin tabs from here.
-  static const _schedulesTab = 5, _firstPluginTab = 6;
+  static const _schedulesTab = 5, _workTab = 6, _firstPluginTab = 7;
 
   /// From `git worktree list`, main checkout first; null until loaded.
   /// What git listed, read with the page.
@@ -598,9 +599,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           // Shells ended while open, or a plugin turned off while open: back to Overview.
           final shown = _tab == 4 && shells.isEmpty || _tab >= _firstPluginTab + plugins.length ? 0 : _tab;
           final plugin = shown >= _firstPluginTab ? plugins[shown - _firstPluginTab] : null;
-          final values = [0, 1, 2, 3, if (host != null) _schedulesTab, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
+          final values = [0, 1, 2, 3, _workTab, if (host != null) _schedulesTab, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
           final labels = [
-            'Overview', 'Agents', 'Worktrees', 'Team files',
+            'Overview', 'Agents', 'Worktrees', 'Team files', 'Work',
             if (host != null) 'Schedules',
             if (shells.isNotEmpty) 'Shells ${shells.length}',
             for (final p in plugins) p.title,
@@ -925,6 +926,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       specs,
                       shellsTab,
                       [if (host != null) SchedulesSection(key: ValueKey('${host.id}|${widget.path}'), host: host, folder: _absPath ?? widget.path)],
+                      [ProjectWork(key: ValueKey('work|${widget.path}'), path: widget.path)],
                     ][shown]),
               ),
               )),

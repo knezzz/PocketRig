@@ -52,7 +52,6 @@ import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:pocket_rig/data/host_stats.dart';
 import 'package:pocket_rig/ui/computer_page.dart';
-import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
 import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
@@ -679,7 +678,7 @@ void main() {
           {'qitemId': 'a1', 'state': 'in-progress', 'summary': 'Review the retry diff', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(minutes: 20))},
           {'qitemId': 'a2', 'state': 'done', 'summary': 'Which card for staging?', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 3))},
         ];
-        return const ProjectStatusScreen(path: app);
+        return const ProjectScreen(path: app, tab: 6);
       }, root: true, width: mac ? 1100 : 390, height: mac ? 1100 : 1300);
     }
     _board('15_project_wide', '15 · Project, 1280 wide', () {

@@ -37,7 +37,6 @@ import 'package:pocket_rig/ui/new_sheet.dart' show NewKind, showNew;
 import '../../test/fake_dialog.dart' show bashDialogLook, isAnswerLook;
 import 'package:pocket_rig/ui/agent_panels.dart' show DockTab;
 import 'package:pocket_rig/ui/computer_page.dart' show ComputerPage, ComputerTab;
-import 'package:pocket_rig/ui/project/project_status_screen.dart' show ProjectStatusScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
@@ -482,7 +481,7 @@ void _open(String screen) {
     'rig-work' => rigPage('r-conveyor', tab: 1),
     'tiles' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.tiles),
     'output' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.output),
-    'project-status' => const ProjectStatusScreen(path: app),
+    'project-status' => const ProjectScreen(path: app, tab: 6),
     'usage' || 'usage-red' => const UsageScreen(),
     'computers' || 'computers-menu' || 'computer' => ComputerPage(host: homelab),
     'computer-settings' => ComputerPage(host: homelab, tab: ComputerTab.settings),

@@ -67,7 +67,7 @@ class _EnterConfirmsState extends State<EnterConfirms> {
         );
 }
 
-/// Asks before something that can't be undone: the Mac's 520 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
+/// Asks before something that can't be undone: the Mac's 480 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
 /// no [action] it just tells, with a close button). True only when [action] is tapped (or Enter, after [EnterConfirms.enterDelay]);
 /// Escape, the barrier and a swipe are Cancel. [extra] sits under the body (a checkbox) and can rebuild itself through its setter.
 Future<bool> confirmSheet(
@@ -82,6 +82,7 @@ Future<bool> confirmSheet(
     await showDialogOrSheet<bool>(
       context,
       dialogTop: 20,
+      narrow: true,
       child: StatefulBuilder(
         builder: (ctx, setSheet) => EnterConfirms(
           onEnter: () => Navigator.pop(ctx, action != null),
@@ -117,7 +118,7 @@ Future<bool> confirmSheet(
     false;
 
 /// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a
-/// Dialog [kDialogWidth] wide, at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
+/// Dialog [kDialogWidth] wide ([kDialogNarrow] for a plain [narrow] question), at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
 /// and keeps clear of the notch. [fullHeight] makes the sheet as tall as it can be (a browser); the Mac's dialog keeps [maxHeight].
 Future<T?> showDialogOrSheet<T>(
   BuildContext context, {
@@ -125,6 +126,7 @@ Future<T?> showDialogOrSheet<T>(
   double? maxHeight,
   double dialogTop = 0,
   bool fullHeight = false,
+  bool narrow = false,
 }) {
   if (isDesktop) {
     return showDialog<T>(
@@ -132,7 +134,7 @@ Future<T?> showDialogOrSheet<T>(
       builder: (_) => Dialog(
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: kDialogWidth, maxHeight: maxHeight ?? double.infinity),
+          constraints: BoxConstraints(maxWidth: narrow ? kDialogNarrow : kDialogWidth, maxHeight: maxHeight ?? double.infinity),
           child: dialogTop == 0 ? child : Padding(padding: EdgeInsets.only(top: dialogTop), child: child),
         ),
       ),

@@ -60,7 +60,22 @@ Rect? _next;
 /// Puts the next menu under [box], for a caller that knows better than the focus or the pointer where it belongs.
 void anchorNextMenu(Rect box) => _next = box;
 
-const _menuWidth = 260.0;
+/// Mac menu rows: 40 high, 16 side padding, a 20 icon and 12 gap, a 14 label; the menu is as wide as its longest label needs
+/// (240 to 420, a label past that wraps to a second line), so no label is cut.
+const _rowHeight = 40.0, _rowPad = 16.0, _iconGap = 12.0, _minRow = 240.0, _maxRow = 420.0, _menuPad = 4.0;
+const _labelStyle = TextStyle(fontFamily: fontText, fontSize: 14, fontWeight: FontWeight.w400);
+
+/// The width of a row for [rows]: the longest label plus icon, gap and padding, between 240 and 420.
+double _rowWidth(ActionRows rows) {
+  var w = 0.0;
+  for (final label in [for (final r in rows.items) if (!isMenuBreak(r)) r.$2, for (final d in rows.danger) d.$1]) {
+    final tp = TextPainter(text: TextSpan(text: label, style: _labelStyle), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    if (tp.width > w) w = tp.width;
+  }
+  return (_rowPad * 2 + 20 + _iconGap + w + 2).clamp(_minRow, _maxRow);
+}
+
+double _menuWidthFor(ActionRows rows) => _rowWidth(rows) + 2 * _menuPad;
 
 /// The hovered or arrow-focused row: the ink laid over the menu's own ground, so it reads in both themes (the plain fill
 /// token is almost the dark menu's ground).
@@ -74,13 +89,13 @@ Rect? _focused() {
 
 /// Under the button (or the focused widget, for a key), its right edge on the menu's when it is in the right half of the
 /// window, else the left edges together; at the pointer for a right click or a press held long enough to be a long press.
-Offset _startFor(BuildContext context) {
+Offset _startFor(BuildContext context, double menuWidth) {
   var b = _next ?? (_keyed ? _focused() : null);
   _next = null;
   if (b == null && DateTime.now().difference(_downAt) <= const Duration(milliseconds: 450)) b = _button;
   if (b == null) return _pointer;
   final right = b.center.dx > MediaQuery.sizeOf(context).width / 2;
-  return Offset(right ? b.right - _menuWidth : b.left, b.bottom + 4);
+  return Offset(right ? b.right - menuWidth : b.left, b.bottom + 4);
 }
 
 /// The Mac's ⋯ and right-click menu: a compact popup at the pointer (or at [at]), 28dp rows, an icon, no subtitles, a
@@ -89,7 +104,7 @@ Offset _startFor(BuildContext context) {
 Future<void> showDesktopMenu(BuildContext context, ActionRows rows, {Offset? at, Listenable? closeWhen}) {
   trackMenuAnchor();
   final done = Completer<void>();
-  final start = at ?? _startFor(context);
+  final start = at ?? _startFor(context, _menuWidthFor(rows));
   late OverlayEntry entry;
   entry = OverlayEntry(
       builder: (_) => _MenuHost(
@@ -172,21 +187,20 @@ class _MenuHostState extends State<_MenuHost> {
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.onClosed());
   }
 
-  Widget _item(Tokens k, ActionRow r, {bool danger = false}) {
+  Widget _item(Tokens k, ActionRow r, double rowW, {bool danger = false}) {
     final (icon, label, why, run) = r;
     final node = run == null ? null : _nodes[_next++];
     final fg = danger ? k.kill : k.ink;
     final item = MenuItemButton(
       focusNode: node,
       onPressed: run,
-      leadingIcon: Icon(icon, size: 16),
-      style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(_menuWidth - 8, 28)),
-        maximumSize: const WidgetStatePropertyAll(Size(420, 28)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+            style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(rowW, _rowHeight)),
+        maximumSize: WidgetStatePropertyAll(Size(rowW, double.infinity)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: _rowPad, vertical: 8)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w400)),
+        textStyle: const WidgetStatePropertyAll(_labelStyle),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(3))),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),
         iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? k.muted : fg),
@@ -194,7 +208,11 @@ class _MenuHostState extends State<_MenuHost> {
             (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? menuHighlight(k) : Colors.transparent),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: _iconGap),
+        Flexible(child: Text(label, maxLines: 2)),
+      ]),
     );
     // The popup has no subtitle line: a row's subtitle is its tooltip.
     return why == null ? item : Tooltip(message: why, waitDuration: const Duration(milliseconds: 600), child: item);
@@ -205,7 +223,8 @@ class _MenuHostState extends State<_MenuHost> {
     final k = Tokens.of(context);
     _next = 0;
     final items = [for (final r in widget.rows.items) r];
-    Widget sep() => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Divider(height: 1, thickness: 1, color: k.divider));
+    final rowW = _rowWidth(widget.rows);
+    Widget sep() => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, thickness: 1, color: k.divider));
     final children = <Widget>[];
     var gap = false;
     for (final r in items) {
@@ -215,12 +234,12 @@ class _MenuHostState extends State<_MenuHost> {
       }
       if (gap) children.add(sep());
       gap = false;
-      children.add(_item(k, r));
+      children.add(_item(k, r, rowW));
     }
     if (widget.rows.danger.isNotEmpty) {
       if (children.isNotEmpty) children.add(sep());
       for (final (label, icon, run) in widget.rows.danger) {
-        children.add(_item(k, (icon, label, null, run), danger: true));
+        children.add(_item(k, (icon, label, null, run), rowW, danger: true));
       }
     }
     return Focus(
@@ -236,8 +255,8 @@ class _MenuHostState extends State<_MenuHost> {
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(8),
         shadowColor: const WidgetStatePropertyAll(Colors.black54),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-        minimumSize: const WidgetStatePropertyAll(Size(_menuWidth, 0)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(_menuPad)),
+        minimumSize: WidgetStatePropertyAll(Size(rowW + 2 * _menuPad, 0)),
         side: WidgetStatePropertyAll(BorderSide(color: k.border)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius))),
       ),

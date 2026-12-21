@@ -6,8 +6,10 @@ import '../data/host_store.dart' show isDesktop;
 /// The app's one motion curve: a strong ease-out. It starts fast, so a change answers at once, and settles gently.
 const kEaseOut = Cubic(0.23, 1, 0.32, 1);
 
-/// The one width of a dialog on the Mac (the palette, New, the folder browser, the colour picker); their corners are square.
-const kDialogWidth = 520.0;
+/// The width of a dialog on the Mac that has fields or a list (the palette, New, the folder browser, the colour picker); their
+/// corners are square. A plain confirmation is [kDialogNarrow].
+const kDialogWidth = 560.0;
+const kDialogNarrow = 480.0;
 
 /// The app's motion lengths: 200ms in, 150ms out (what leaves goes faster than what arrives), 120ms for a state flip (a tab's
 /// underline, a segment's fill). All on [kEaseOut]. [motionOf] is zero when the system asks for no animation.

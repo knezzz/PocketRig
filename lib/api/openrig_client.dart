@@ -330,10 +330,11 @@ class OpenRigClient {
       // A failed read keeps the last main and starts the wait again, so a struggling daemon is asked once in a while, not on every poll.
       _main[rigId] = (seats.length, main = got.$1 ? got.$2 : known.$2, mainClock());
     }
-    if (main != null) {
-      for (final s in seats) {
-        s.isMain = s.sessionName == main;
-      }
+    final team = {for (final s in seats) if (s.sessionName != null) s.sessionName!};
+    for (final s in seats) {
+      s.hostId = host.id;
+      s.teamSessions = team;
+      if (main != null) s.isRepresentative = s.sessionName == main;
     }
     return seats;
   }

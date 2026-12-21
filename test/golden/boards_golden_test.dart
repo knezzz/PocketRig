@@ -21,6 +21,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/option_sheet.dart' show OptionSheet;
 import 'package:pocket_rig/ui/rig/seat_queue.dart';
 import 'package:pocket_rig/models.dart' show Rig, Seat;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart' show RigGraphLive;
@@ -1369,6 +1370,20 @@ void main() {
         ),
       );
     }, width: 640, height: 220, before: _asDesktop);
+    // The choice of main agent for a team (the card's Change): the current pick checked, then the team's default first.
+    _board('14_main_pick', '14 · Choose a main agent', () => const Scaffold(
+        body: OptionSheet<String?>(
+          title: 'Choose a main agent',
+          wrap: true,
+          current: 'dev@t',
+          options: [
+            (null, 'Use the team\'s default', 'lead'),
+            ('lead@t', 'lead', null),
+            ('dev@t', 'dev', null),
+            ('qa@t', 'qa', null),
+          ],
+        ))
+    , width: 390, height: 330);
     // A project's own icon in the tile: the same rounded square as the letter, at the three sizes; greyed when nothing runs.
     _board('13_project_icons', '13 · Project icons: solid, see-through, greyed, and the letter fallback', () {
       projectIcons.clear();

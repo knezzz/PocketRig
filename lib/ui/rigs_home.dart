@@ -2,6 +2,7 @@ import 'recent_screen.dart' show RecentScreen;
 import 'usage_screen.dart' show UsageCard;
 import 'home_body.dart';
 import 'team_grid.dart';
+import 'main_agent.dart' show changeMainAgent;
 import 'main_agent_card.dart';
 import 'dart:async';
 
@@ -418,6 +419,7 @@ class _RigsHomeState extends State<RigsHome> {
                         team: h.rigLabel(r.rig.name),
                         feed: fleet.feedFor(h),
                         onTap: () => openSeatInShell(context, h, r.rig.name, s),
+                        onChange: () => changeMainAgent(context, h.id, s.rigId, r.seats),
                       ),
       ];
 

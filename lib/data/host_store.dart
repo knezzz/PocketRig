@@ -35,6 +35,7 @@ class HostStore extends ChangeNotifier {
   static const _activeKey = 'pocketrig.activeHost.v1';
   static const _sidebarKey = 'pocketrig.sidebarWidth.v1';
   static const _viewsKey = 'pocketrig.rigViews.v1';
+  static const _mainKey = 'pocketrig.mainPicks.v1';
 
   /// What the person chose each team row to list (collapsed, active, all), by row key: kept across launches.
   Map<String, String> rigViews = {};
@@ -73,6 +74,13 @@ class HostStore extends ChangeNotifier {
     } catch (_) {
       rigViews = {}; // unreadable: every row starts at its default
     }
+    try {
+      mainPicks
+        ..clear()
+        ..addAll((jsonDecode(await _storage.read(key: _mainKey) ?? '{}') as Map).cast<String, String>());
+    } catch (_) {
+      mainPicks.clear(); // unreadable: every team has its default
+    }
     if (isDesktop && !all.any((h) => h.isLocal)) {
       // This Mac always heads the list; saved hosts stay (a save writes the whole list back).
       all.insert(0, Host.local(Platform.environment['USER'] ?? ''));
@@ -88,6 +96,15 @@ class HostStore extends ChangeNotifier {
   Future<void> setRigViews(Map<String, String> v) async {
     rigViews = v;
     await _storage.write(key: _viewsKey, value: jsonEncode(v));
+  }
+
+  /// Makes [sessionName] the main agent of the team [rigId] on [hostId], or with null gives the team its default (the daemon's
+  /// representative) back. Kept across launches, on this device.
+  Future<void> setMainPick(String hostId, String rigId, String? sessionName) async {
+    final key = mainPickKey(hostId, rigId);
+    sessionName == null ? mainPicks.remove(key) : mainPicks[key] = sessionName;
+    notifyListeners();
+    await _storage.write(key: _mainKey, value: jsonEncode(mainPicks));
   }
 
   /// Keeps the sidebar's width (written when a drag ends).

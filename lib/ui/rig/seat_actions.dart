@@ -9,6 +9,7 @@ import '../action_rows.dart';
 import '../agent_details.dart';
 import '../chat_screen.dart' show ChatScreen;
 import '../common.dart';
+import '../main_agent.dart' show setMainAgent;
 import '../desktop_menu.dart' show menuBreak;
 import '../desktop_shell.dart' show detailNavigator;
 import '../kit.dart';
@@ -170,6 +171,10 @@ ActionRows seatMenuRows(BuildContext context, String rigName, Seat s,
           await refresh();
         }
       ),
+    if (s.isAgent && s.sessionName != null && s.rigId.isNotEmpty && s.hostId.isNotEmpty && s.isMain && s.hasMainPick)
+      (Icons.star_outline, 'Use the team\'s default main agent', null, () => setMainAgent(context, s.hostId, s.rigId, null)),
+    if (s.isAgent && s.sessionName != null && s.rigId.isNotEmpty && s.hostId.isNotEmpty && !s.isMain)
+      (Icons.star_outline, 'Set as main agent', null, () => setMainAgent(context, s.hostId, s.rigId, s)),
     if (s.nodeId != null && s.rigId.isNotEmpty)
       (Icons.edit_outlined, 'Edit in team file', null, () => editSeatInSpec(context, s, rigName)),
     // The phone has no rig row above the agent: its rig's ⋯ sheet is one row away. A rig seat only; the Mac leaves it out.

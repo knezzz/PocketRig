@@ -255,6 +255,11 @@ String modelLabel(String model) {
   return [name, if (version.isNotEmpty) version, if (big) '1M'].join(' ');
 }
 
+/// The person's main agent per team: `hostId|rigId` -> the agent's session name. Kept across launches by the HostStore (which
+/// loads and writes it); [Seat.isMain] reads it.
+final Map<String, String> mainPicks = {};
+String mainPickKey(String hostId, String rigId) => '$hostId|$rigId';
+
 /// A row from GET /api/rigs/:rigId/nodes (the daemon calls seats "nodes").
 class Seat {
   Seat({
@@ -308,9 +313,23 @@ class Seat {
   final bool atUsageLimit;
   final DateTime? usageLimitResetsAt;
 
-  /// This team's main agent: the daemon's `representative` of the team (its one delegation root, GET /api/rigs/:id), set when the
-  /// seats are read; false when the team has none.
-  bool isMain = false;
+  /// The daemon's `representative` of the team (its one delegation root, GET /api/rigs/:id), set when the seats are read; false when
+  /// the team has none. The default main agent.
+  bool isRepresentative = false;
+
+  /// The computer this seat was read from and every session of its team, set when the seats are read: they say whether the
+  /// person's pick ([mainPicks]) is still in the team.
+  String hostId = '';
+  Set<String> teamSessions = const {};
+
+  /// This team's main agent, the one function every list reads: the person's pick for the team when that agent is still in it,
+  /// else the daemon's representative. Setting it sets the representative (the read does).
+  bool get isMain => hasMainPick ? sessionName == mainPicks[mainPickKey(hostId, rigId)] : isRepresentative;
+  set isMain(bool v) => isRepresentative = v;
+
+  /// The person picked this team's main agent, and it is still in the team (a pick whose agent went falls back to the
+  /// representative, and nothing shows it).
+  bool get hasMainPick => teamSessions.contains(mainPicks[mainPickKey(hostId, rigId)]);
 
   /// Still starting: the daemon has the seat but its agent is not up yet.
   bool get notReady => startupStatus == 'pending';

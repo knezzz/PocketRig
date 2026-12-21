@@ -11,6 +11,8 @@ import 'data/chat_cache.dart';
 import 'data/media_cache.dart';
 import 'data/drafts.dart';
 import 'data/fleet.dart' show fleet;
+import 'data/host_stats.dart';
+import 'package:path_provider/path_provider.dart' show getApplicationSupportDirectory;
 import 'data/outbox.dart';
 import 'data/push.dart';
 import 'data/host_store.dart';
@@ -51,6 +53,11 @@ Future<void> main() async {
   // Home-screen widgets read what this writes; they never call the daemon.
   UsageRingsRefresher(store).start();
   watchWindowActive();
+  // Memory, disk, CPU and load of every computer, every 5 minutes (on a phone only while the app is in front): the Computer page's trends.
+  try {
+    hostStats.dir = await getApplicationSupportDirectory();
+  } catch (_) {} // no support folder: the history lives while the app runs
+  HostSampler(hostStats, () => store.all, inFront: () => isDesktop || windowActive.value).start();
   runApp(PocketRigApp(store: store));
 }
 

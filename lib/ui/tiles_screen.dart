@@ -519,7 +519,7 @@ class _TileState extends State<_Tile> {
     return PanelPreviewHost(seat: widget.big ? widget.seat : null, focus: _focus, child: Listener(
       onPointerDown: _down,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: k.termBg),
+        decoration: BoxDecoration(color: statusOf(widget.seat, activeFeedOf(context)).termBg(k)),
         // The border is drawn over the content (a chat tile's ground would hide it otherwise: the terminal is transparent, the chat is
         // not), square corners: the rough terminal look.
         child: DecoratedBox(

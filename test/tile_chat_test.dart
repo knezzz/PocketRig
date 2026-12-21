@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:desktop_drop/desktop_drop.dart' show DropTarget;
 import 'dart:ui' as ui;
 
@@ -83,8 +84,8 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark, width: 1400, height: 900)));
       await tester.pump(const Duration(milliseconds: 300));
-      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && (w.decoration as BoxDecoration).color == k.termBg);
-      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is the terminal ground ($dark)');
+      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && [for (final st in Status.values) st.termBg(k)].contains((w.decoration as BoxDecoration).color));
+      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is the terminal ground, washed with its status ($dark)');
       final borders = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border);
       for (final e in borders.evaluate()) {
         final c = ((e.widget as DecoratedBox).decoration as BoxDecoration).border!.top.color;

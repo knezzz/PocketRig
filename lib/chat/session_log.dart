@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -206,7 +207,9 @@ class SessionLogTail {
     _partial.clear();
     _failures++;
     _status.add('reconnecting…');
-    final wait = Duration(seconds: _failures > 5 ? 30 : 1 << _failures);
+    final secs = _failures > 5 ? 30 : 1 << _failures;
+    // Jitter: the chats of one team all lost their link together and would all come back together.
+    final wait = Duration(milliseconds: secs * 1000 + Random().nextInt(secs * 500));
     Future.delayed(wait, () {
       if (!_closed) start();
     });

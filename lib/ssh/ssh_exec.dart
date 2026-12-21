@@ -24,7 +24,75 @@ import 'ssh_log.dart';
 /// is saved (the editor's connection test).
 Future<SSHClient> sshConnect(Host host, {bool pin = true, void Function(String type, String fingerprint)? onHostKey}) =>
     SshLog.instance.track(host, 'connect ${host.sshUser}@${host.address}:${host.sshPort}',
-        () => _sshConnect(host, pin: pin, onHostKey: onHostKey));
+        () => sshGated(host, () => _sshConnect(host, pin: pin, onHostKey: onHostKey)));
+
+/// sshd drops a burst of new connections (MaxStartups) and then penalises the source address, which refuses more: so many
+/// handshakes at once feed their own refusal. [sshGated] runs [connect] with at most [maxHandshakes] of them in flight per
+/// computer, started [handshakeGap] apart, and after a refusal ('Connection closed before authentication') fails fast for a
+/// cool-down (30 s, doubling to 2 min) instead of retrying into the penalty. One success clears it. Per isolate: a worker
+/// isolate has its own gate.
+const maxHandshakes = 3;
+const handshakeGap = Duration(milliseconds: 150);
+const authTimeout = Duration(seconds: 10);
+DateTime Function() sshClock = DateTime.now;
+
+class _Gate {
+  int running = 0;
+  final waiting = <Completer<void>>[];
+  DateTime? coolUntil;
+  Duration cool = Duration.zero;
+  DateTime lastStart = DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+final _gates = <String, _Gate>{};
+
+/// True for the error sshd's refusal shows as.
+bool sshRefused(Object e) => e is SSHAuthAbortError || e.toString().contains('closed before authentication');
+
+void _failFastIfCooling(Host host, _Gate g) {
+  final until = g.coolUntil;
+  if (until == null || !sshClock().isBefore(until)) return;
+  final t = until.toLocal();
+  throw OpenRigException('sshd on ${host.name} is refusing new connections (too many at once). Trying again at '
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}.');
+}
+
+Future<T> sshGated<T>(Host host, Future<T> Function() connect) async {
+  final g = _gates.putIfAbsent(host.id, _Gate.new);
+  _failFastIfCooling(host, g);
+  if (g.running >= maxHandshakes) {
+    final w = Completer<void>();
+    g.waiting.add(w);
+    await w.future;
+  } else {
+    g.running++;
+  }
+  try {
+    _failFastIfCooling(host, g); // it may have started cooling while this waited for a slot
+    final wait = handshakeGap - sshClock().difference(g.lastStart);
+    g.lastStart = sshClock().add(wait.isNegative ? Duration.zero : wait);
+    if (!wait.isNegative && wait > Duration.zero) await Future<void>.delayed(wait);
+    final r = await connect();
+    g.coolUntil = null;
+    g.cool = Duration.zero;
+    return r;
+  } catch (e) {
+    if (sshRefused(e)) {
+      g.cool = g.cool == Duration.zero ? const Duration(seconds: 30) : Duration(seconds: (g.cool.inSeconds * 2).clamp(30, 120));
+      g.coolUntil = sshClock().add(g.cool);
+    }
+    rethrow;
+  } finally {
+    if (g.waiting.isNotEmpty) {
+      g.waiting.removeAt(0).complete(); // hands its slot on
+    } else {
+      g.running--;
+    }
+  }
+}
+
+@visibleForTesting
+void resetSshGates() => _gates.clear();
 
 Future<SSHClient> _sshConnect(Host host,
     {bool pin = true, void Function(String type, String fingerprint)? onHostKey}) async {
@@ -46,7 +114,7 @@ Future<SSHClient> _sshConnect(Host host,
     },
   );
   try {
-    await client.authenticated;
+    await client.authenticated.timeout(authTimeout); // a half-open connection would sit until the server drops it
   } catch (e) {
     client.close();
     if (seen != null && checkHostKey(host.hostKeyFingerprint, seen!) == HostKeyCheck.changed) {

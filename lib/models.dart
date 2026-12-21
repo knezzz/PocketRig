@@ -895,10 +895,12 @@ String? _observedModel(Object? o) {
 
 /// The one label for which model runs a seat: the model it last answered with, else the configured one ('Opus 5.5' for Claude,
 /// the raw id for others), then ' · high' with [effort]. Null when no model is known, or 'default' with [orDefault].
-String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, String? fallback}) {
+String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, String? fallback, bool short = false}) {
   final m = s.observedModel ?? s.model ?? fallback;
   final model = m == null || m.isEmpty ? (orDefault ? 'default' : null) : (s.isClaude ? modelLabel(m) : m);
   if (model == null) return null;
+  // [short]: the family word only ('Opus 5.5' -> 'Opus'); another runtime's id is already short.
+  if (short) return s.isClaude ? model.split(' ').first : model;
   return [model, if (effort && s.effort != null) s.effort!].join(' · ');
 }
 

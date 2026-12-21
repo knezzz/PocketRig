@@ -1433,6 +1433,7 @@ class AgentRow extends StatelessWidget {
     this.selected = false,
     this.worktree,
     this.model,
+    this.modelFull,
     this.wtLine,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
@@ -1453,6 +1454,9 @@ class AgentRow extends StatelessWidget {
 
   /// Tree row: which model runs it, muted after the name (only whole; the hover ⋯ then overlays the row's right end instead of taking room).
   final String? model;
+
+  /// Tree row: the model's full label with effort, the tooltip of [model].
+  final String? modelFull;
   final String? wtLine;
 
   /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
@@ -1524,14 +1528,15 @@ class AgentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HoverBuilder(builder: depth == null ? _row : _tree);
 
-  /// A tree row's model, only whole: the name, the 'main' mark (about 32 with its gap) and a worktree chip (about 80) first, then the model.
+  /// A tree row's model, only whole: the name (it gives way, to an ellipsis at 30, before the model does), the 'main' mark (about 32 with its gap) and a worktree chip (about 80) first, then the model.
   bool _modelFits(BuildContext context, double room) {
     double w(String t, TextStyle s) =>
         (TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout()).width;
     final k = Tokens.of(context);
     final base = DefaultTextStyle.of(context).style;
+    final scale = MediaQuery.textScalerOf(context);
     final nameW = w(name, base.merge(TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)));
-    return room >= nameW + (mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
+    return room >= min(nameW, 30.0) + scale.scale((mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0)) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
   }
 
   Widget _row(BuildContext context, bool hovered) {
@@ -1658,6 +1663,21 @@ class AgentRow extends StatelessWidget {
     final trailW = mouse ? navTrailW() : 28.0;
     final state = kind == StatusKind.agent ? statusWords ?? status.label : null;
     final onTap = this.onTap;
+    // The hover ⋯: its own slot left of the status icon, or (with a model shown) over the end of the name's room, inside the row.
+    final Widget moreBtn = Opacity(
+                          opacity: hovered || selected ? 1 : 0,
+                          child: IgnorePointer(
+                            ignoring: !(hovered || selected),
+                            child: IconButton(
+                              tooltip: 'Actions for $name',
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints.tightFor(width: navTrailW(), height: tapH),
+                              style: IconButton.styleFrom(minimumSize: Size(navTrailW(), tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              onPressed: onMore,
+                              icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
+                            ),
+                          ),
+    );
     final row = Semantics(
       selected: selected,
       button: onTap != null,
@@ -1699,7 +1719,8 @@ class AgentRow extends StatelessWidget {
                       const SizedBox(width: 18),
                       Expanded(
                         // The model only where the name keeps its room (the chip and the 'main' mark come first).
-                        child: LayoutBuilder(builder: (context, box) => Row(children: [
+                        child: Stack(alignment: Alignment.centerRight, children: [
+                          LayoutBuilder(builder: (context, box) => Row(children: [
                           Flexible(
                             child: Text(name,
                                 style: TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: nameInkOf(status, kind, k)),
@@ -1711,31 +1732,17 @@ class AgentRow extends StatelessWidget {
                             const SizedBox(width: 4),
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 84),
-                              child: Text(model!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              child: Tooltip(message: modelFull ?? model!, child: Text(model!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ),
                           ],
                         ])),
+                          if (onMore != null && mouse && model != null) moreBtn,
+                        ]),
                       ),
                       // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
                       // stays under the pointer; a finger long-presses the row.
                       if (onMore != null && mouse)
-                        _TrailSlot(
-                          overlay: model != null,
-                          width: navTrailW(),
-                          child: Opacity(
-                          opacity: hovered || selected ? 1 : 0,
-                          child: IgnorePointer(
-                            ignoring: !(hovered || selected),
-                            child: IconButton(
-                              tooltip: 'Actions for $name',
-                              padding: EdgeInsets.zero,
-                              constraints: BoxConstraints.tightFor(width: navTrailW(), height: tapH),
-                              style: IconButton.styleFrom(minimumSize: Size(navTrailW(), tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                              onPressed: onMore,
-                              icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
-                            ),
-                          ),
-                        )),
+                      if (onMore != null && mouse && model == null) moreBtn,
                       const SizedBox(width: 4),
                       SizedBox(
                         width: 14,
@@ -1773,19 +1780,6 @@ class AgentRow extends StatelessWidget {
     // A 2dp gap between rows (1 above and below).
     return Padding(padding: EdgeInsets.symmetric(horizontal: navSideInset(), vertical: mouse ? 1 : 0), child: row);
   }
-}
-
-/// The tree row's hover ⋯: its own room, or (with [overlay]) none, drawn over the end of the name's room instead.
-class _TrailSlot extends StatelessWidget {
-  const _TrailSlot({required this.overlay, required this.width, required this.child});
-  final bool overlay;
-  final double width;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => overlay
-      ? SizedBox(width: 0, child: OverflowBox(minWidth: 0, maxWidth: width, alignment: Alignment.centerRight, child: child))
-      : child;
 }
 
 /// Indent per tree level: roomier for a finger than for a mouse.

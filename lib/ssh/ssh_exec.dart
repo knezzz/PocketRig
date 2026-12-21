@@ -46,6 +46,32 @@ class _Gate {
 }
 
 final _gates = <String, _Gate>{};
+int _leaseCount = 0;
+
+/// How long a caller waits for a handshake slot, and how long a worker may hold one (connect 8 s + authentication 10 s + room):
+/// a worker killed mid-connect never reports, so its slot comes back by itself.
+const maxQueueWait = Duration(seconds: 30);
+const maxLease = Duration(seconds: 25);
+
+/// A slot granted to a worker isolate.
+class _Lease {
+  _Lease(this.hostId);
+  final String hostId;
+  bool granted = false;
+  bool done = false;
+  Timer? limit;
+}
+
+final _leases = <String, _Lease>{};
+
+void _endLease(String id, {required bool refused, required bool ok}) {
+  final l = _leases[id];
+  if (l == null || l.done) return;
+  l.done = true;
+  l.limit?.cancel();
+  if (l.granted) _release(l.hostId, refused: refused, ok: ok, counted: refused || ok);
+  _leases.remove(id);
+}
 
 /// True for the error sshd's refusal shows as.
 bool sshRefused(Object e) => e is SSHAuthAbortError || e.toString().contains('closed before authentication');
@@ -54,17 +80,20 @@ Future<T> sshGated<T>(Host host, Future<T> Function() connect) async {
   final remote = _remoteGate;
   if (remote != null) {
     // A worker isolate: the one gate lives in the main isolate; ask it for a slot, and tell it how the connect went.
+    final lease = '${Isolate.current.hashCode}-${_leaseCount++}';
+    // If this isolate is killed (a chat closed mid-connect) the gate hears it and takes the slot back.
+    Isolate.current.addOnExitListener(remote, response: ['exited', lease]);
     final reply = ReceivePort();
-    remote.send(['acquire', reply.sendPort, host.id, host.name]);
+    remote.send(['acquire', reply.sendPort, host.id, host.name, lease]);
     final denied = await reply.first;
     reply.close();
     if (denied is String) throw OpenRigException(denied);
     try {
       final r = await connect();
-      remote.send(['release', host.id, false, true]);
+      remote.send(['release', lease, false, true]);
       return r;
     } catch (e) {
-      remote.send(['release', host.id, sshRefused(e), false]);
+      remote.send(['release', lease, sshRefused(e), false]);
       rethrow;
     }
   }
@@ -85,7 +114,11 @@ Future<void> _acquire(String id, String name) async {
   if (g.running >= maxHandshakes) {
     final w = Completer<void>();
     g.waiting.add(w);
-    await w.future; // the slot is handed over, still counted in running
+    // The slot is handed over, still counted in running. Nobody waits for ever: a queue stuck behind slow handshakes says so.
+    await w.future.timeout(maxQueueWait, onTimeout: () {
+      g.waiting.remove(w);
+      throw OpenRigException('Too many connections to $name are waiting. Try again in a moment.');
+    });
   } else {
     g.running++;
   }
@@ -129,13 +162,28 @@ SendPort _startServer() {
   final port = ReceivePort();
   port.listen((m) {
     final msg = m as List;
-    if (msg[0] == 'acquire') {
-      final reply = msg[1] as SendPort;
-      _acquire(msg[2] as String, msg[3] as String).then((_) => reply.send(null), onError: (Object e) {
-        reply.send(e is OpenRigException ? e.message : '$e');
-      });
-    } else {
-      _release(msg[1] as String, refused: msg[2] as bool, ok: msg[3] as bool);
+    switch (msg[0]) {
+      case 'acquire':
+        final reply = msg[1] as SendPort, hostId = msg[2] as String;
+        final lease = _leases[msg[4] as String] = _Lease(hostId);
+        _acquire(hostId, msg[3] as String).then((_) {
+          if (lease.done) {
+            _leases.remove(msg[4] as String);
+            return _release(hostId, refused: false, ok: false, counted: false); // its worker died in the queue
+          }
+          lease.granted = true;
+          lease.limit = Timer(maxLease, () => _endLease(msg[4] as String, refused: false, ok: false));
+          reply.send(null);
+        }, onError: (Object e) {
+          _leases.remove(msg[4] as String);
+          reply.send(e is OpenRigException ? e.message : '$e');
+        });
+      case 'release':
+        _endLease(msg[1] as String, refused: msg[2] as bool, ok: msg[3] as bool);
+      case 'exited':
+        final l = _leases[msg[1] as String];
+        if (l != null && !l.granted) l.done = true; // still queued: the grant gives its slot straight back
+        _endLease(msg[1] as String, refused: false, ok: false);
     }
   });
   return port.sendPort;

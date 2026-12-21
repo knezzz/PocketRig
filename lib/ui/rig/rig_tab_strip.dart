@@ -29,6 +29,7 @@ TabStrip<String> rigTabStrip(BuildContext context,
     {required Rig rig, required int open, int agents = 0, required String selected, required ValueChanged<String> onChanged}) {
   final host = AppScope.of(context).active;
   final tabs = rigTabs(rig);
+  final narrow = !isDesktop && MediaQuery.sizeOf(context).width < 360;
   // The host's plugin tabs for a rig follow the built-in ones.
   final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.rig);
   return TabStrip<String>(
@@ -45,7 +46,8 @@ TabStrip<String> rigTabStrip(BuildContext context,
     reorder: pluginReorder(context, host, PluginScreen.rig, plugins),
     flush: true,
     // Six tabs share a phone's 350: 8 each side fits them whole (the canvas), a window keeps the 14.
-    tabPadding: isDesktop ? 14 : 8,
+    tabPadding: isDesktop ? 14 : (narrow ? 3 : 8),
+    labelSize: narrow ? 13 : null,
     hairline: false,
   );
 }

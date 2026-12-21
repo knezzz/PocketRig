@@ -41,21 +41,31 @@ class _PhoneGraphState extends State<PhoneGraph> {
     super.dispose();
   }
 
-  /// The graph in the viewport: all of it when that stays readable; below [readable] it opens at [readable] from the first pod and
-  /// pans (the Fit button shows all of it).
-  Matrix4 _fit(Size canvas, Size port, {bool all = false}) {
-    final whole = (port.width / canvas.width).clamp(0.1, 1.0).toDouble();
+  /// The graph in the viewport. [all]: the whole of it (the Fit button, an overview). Otherwise at [readable] zoom, [focus] (the seat
+  /// that needs you, else the main agent) in the middle, kept inside the canvas.
+  Matrix4 _fit(Size canvas, Size port, {bool all = false, Rect? focus}) {
+    final whole = (port.width / canvas.width).clamp(0.05, 1.0).toDouble();
     final byHeight = canvas.height * whole <= port.height ? whole : port.height / canvas.height;
-    final fitted = all ? byHeight : (byHeight < readable ? readable : byHeight);
-    final dx = canvas.width * fitted <= port.width ? (port.width - canvas.width * fitted) / 2 : 8.0;
-    final dy = canvas.height * fitted <= port.height ? (port.height - canvas.height * fitted) / 2 : 8.0;
+    final scale = all ? byHeight : readable;
+    double place(double size, double view, double mid) {
+      if (size * scale <= view) return (view - size * scale) / 2;
+      return (view / 2 - mid * scale).clamp(view - size * scale - 8, 8).toDouble();
+    }
+    final c = focus?.center ?? Offset.zero;
     return Matrix4.identity()
-      ..translateByDouble(dx, dy, 0, 1)
-      ..scaleByDouble(fitted, fitted, 1, 1);
+      ..translateByDouble(place(canvas.width, port.width, c.dx), place(canvas.height, port.height, c.dy), 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
-  /// The smallest scale the graph opens at: names of 12 px are about 7.8 px there, as small as the Mac's docked graph goes.
-  static const readable = 0.65;
+  /// Seat names are 12 px on the canvas: 13 px and over on screen.
+  static const readable = 1.1;
+
+  /// The card to open on: the first seat that needs you, else the main agent, else the first.
+  Rect? _focusOf(GraphModel model, RoutedGraph routed) {
+    GraphCardData? pick(bool Function(GraphCardData) f) => model.cards.where(f).firstOrNull;
+    final c = pick((c) => c.seat?.state == SeatState.needsYou) ?? pick((c) => c.seat?.isMain ?? false) ?? model.cards.firstOrNull;
+    return c == null ? null : routed.cards[c.id];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +96,7 @@ class _PhoneGraphState extends State<PhoneGraph> {
         final port = Size(box.maxWidth, room);
         if (_fittedFor != routed.size) {
           _fittedFor = routed.size;
-          _view.value = _fit(routed.size, port);
+          _view.value = _fit(routed.size, port, focus: _focusOf(model, routed));
         }
         return SizedBox(
           height: room,
@@ -94,7 +104,7 @@ class _PhoneGraphState extends State<PhoneGraph> {
             child: Stack(children: [
               Positioned.fill(
                 child: ColoredBox(
-                  color: k.surface,
+                  color: k.fill,
                   child: InteractiveViewer(
                     transformationController: _view,
                     constrained: false,

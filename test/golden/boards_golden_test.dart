@@ -831,8 +831,13 @@ void main() {
           () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, after: tapSeatOnPhone);
     }
     // The phone's Graph tab: the real graph (fitted, no model names), and the List switch's seat cards.
+    // The harness window is wider than the phone, so the page's own size says 320 (the tab strip's narrow labels read it).
     _board('2c_rig_graph_phone320', '2c · Rig › Graph on a phone, 320 wide',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 320, after: readGraph);
+        () => Builder(
+            builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: const Size(320, 844)),
+                child: RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1))),
+        root: true, width: 320, after: readGraph);
     // A seat tapped in the phone's graph: the panel as a bottom sheet (the harness's window is wider than a phone, so the page says 390).
     _board('2c_rig_graph_sheet', '2c · Rig › Graph, a seat tapped, phone sheet', () => Builder(
         builder: (context) => MediaQuery(

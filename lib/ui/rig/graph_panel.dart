@@ -351,7 +351,8 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(seat.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
+            Text(seat.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: widget.sheet ? 20 : kText, fontWeight: FontWeight.w600, color: widget.sheet ? status.color(k) : k.ink)),
+            if (widget.sheet && seatAgentLine(seat) != null) Text(seatAgentLine(seat)!, style: TextStyle(fontSize: kSmall, color: k.muted)),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(status.label, style: TextStyle(fontSize: kSmall, color: status.color(k))),
               Text(' · ', style: TextStyle(fontSize: kSmall, color: k.muted)),

@@ -21,8 +21,12 @@ class TabStrip<T> extends StatefulWidget {
     this.leading,
     this.spoken,
     this.tabPadding = 14,
+    this.labelSize,
     this.inset = 0,
   });
+
+  /// The labels' size: a 320 phone's six tabs take 13.
+  final double? labelSize;
 
   /// Space before the first tab and after the last, inside the scroll, so a full-width strip's line still runs edge to edge.
   final double inset;
@@ -272,7 +276,7 @@ class _TabStripState<T> extends State<TabStrip<T>> {
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (lead != null) ...[lead, const SizedBox(width: 6)],
-              SteadyText(label, bold: on, style: TextStyle(fontSize: kText, color: on ? k.ink : k.muted)),
+              SteadyText(label, bold: on, style: TextStyle(fontSize: widget.labelSize ?? kText, color: on ? k.ink : k.muted)),
             ]),
           ),
         ),

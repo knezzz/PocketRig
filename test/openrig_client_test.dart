@@ -23,6 +23,24 @@ void main() {
     expect(await c.version(), '0.7.6');
   });
 
+  test('Studio opens at its loopback address on its own computer, elsewhere only through a Serve address', () {
+    final ready = {
+      'studio': {
+        'state': 'ready',
+        'url': 'http://127.0.0.1:25568',
+        'served': {'origins': ['https://mac.tail1.ts.net'], 'publicOrigins': []},
+      },
+    };
+    expect(OpenRigClient.studioUrlFrom(ready, thisComputer: true), 'http://127.0.0.1:25568');
+    expect(OpenRigClient.studioUrlFrom(ready, thisComputer: false), 'https://mac.tail1.ts.net');
+    final unserved = {
+      'studio': {'state': 'ready', 'url': 'http://127.0.0.1:25568', 'served': {'origins': [], 'publicOrigins': []}},
+    };
+    expect(OpenRigClient.studioUrlFrom(unserved, thisComputer: false), isNull);
+    expect(OpenRigClient.studioUrlFrom({'studio': {'state': 'starting', 'url': 'http://127.0.0.1:1'}}, thisComputer: true), isNull);
+    expect(OpenRigClient.studioUrlFrom({'semver': '0.7.32'}, thisComputer: true), isNull); // before 0.8.0
+  });
+
   test('permission mode comes from seat status, effective first', () async {
     late Uri asked;
     final c = client((r) {

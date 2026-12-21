@@ -15,6 +15,7 @@ import '../host_color.dart';
 import '../kit.dart';
 import '../status_shape.dart';
 import '../theme.dart';
+import '../open_link.dart' show openLink;
 import 'host_editor.dart' show HostEditor;
 
 /// When each host's daemon last answered, in this run of the app: what an
@@ -64,6 +65,7 @@ class _HostStateTileState extends State<HostStateTile> {
   HostReach _reach = HostReach.checking;
   int? _rigs;
   String? _version;
+  String? _studio;
   bool _fixing = false;
 
   @override
@@ -79,9 +81,11 @@ class _HostStateTileState extends State<HostStateTile> {
       final ok = await client.healthy();
       int? rigs;
       String? version;
+      String? studio;
       if (ok) {
         hostLastSeen[h.id] = DateTime.now();
         version = await client.version();
+        studio = await client.studioUrl(thisComputer: isDesktop && h.isLocal);
         try {
           rigs = (await client.rigs()).where((r) => r.status != 'stopped').length;
         } catch (_) {}
@@ -91,6 +95,7 @@ class _HostStateTileState extends State<HostStateTile> {
         _reach = !ok ? HostReach.offline : (DaemonRoute.of(h).viaSsh ? HostReach.viaSsh : HostReach.direct);
         _rigs = rigs;
         _version = version;
+        _studio = studio;
       });
     } finally {
       client.close();
@@ -231,12 +236,16 @@ class _HostStateTileState extends State<HostStateTile> {
       ),
       ),
     ).withFix(
-      show: _reach == HostReach.viaSsh && !off,
+      show: !off && (_reach == HostReach.viaSsh || (_studio != null && _reach != HostReach.offline)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(40, 0, 16, 12),
         child: Wrap(spacing: 8, runSpacing: 4, children: [
-          _small(_fixing ? 'Restarting…' : 'How to fix', _fixing ? null : _howToFix),
-          _small('Retry direct', _fixing ? null : () => _retry(direct: true)),
+          if (_reach == HostReach.viaSsh) ...[
+            _small(_fixing ? 'Restarting…' : 'How to fix', _fixing ? null : _howToFix),
+            _small('Retry direct', _fixing ? null : () => _retry(direct: true)),
+          ],
+          // OpenRig 0.8's web app, in the browser.
+          if (_studio != null && _reach != HostReach.offline) _small('Open Studio', () => openLink(context, Uri.parse(_studio!))),
         ]),
       ),
     );

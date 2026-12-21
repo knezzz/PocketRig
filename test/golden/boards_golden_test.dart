@@ -913,18 +913,22 @@ void main() {
           )), width: w, height: 1100, before: _asDesktop);
     }
     // A Mac dialog with a list (560 wide).
-    _board('14_dialog_560', '14 · Dialog 560 (list)', () => const Scaffold(
-        body: Center(
-            child: SizedBox(
-                width: kDialogWidth,
-                child: Material(
-                    child: Padding(
-                        padding: EdgeInsets.only(top: 20),
-                        child: OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
-                          (null, 'Use the team\'s default', 'lead'),
-                          ('lead@t', 'lead', null),
-                          ('dev@t', 'dev', null),
-                        ])))))),
+    // The real dialog's surface (Dialog, as showDialogOrSheet builds it) on its scrim, centred in each theme's half.
+    _board('14_dialog_560', '14 · Dialog 560 (list)', () => Scaffold(
+        body: ColoredBox(
+            color: Colors.black54,
+            child: Center(
+                child: Dialog(
+                    clipBehavior: Clip.antiAlias,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: kDialogWidth),
+                        child: const Padding(
+                            padding: EdgeInsets.only(top: 20),
+                            child: OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
+                              (null, 'Use the team\'s default', 'lead'),
+                              ('lead@t', 'lead', null),
+                              ('dev@t', 'dev', null),
+                            ]))))))),
         width: 1280, height: 500, before: _asDesktop);
     for (final (name, expand) in [('', false), ('_all', true)]) {
       _board('2e_team_details_activity$name', '2e · Team Details with Activity${expand ? ', Show all' : ''}', () => Scaffold(body: TeamDetails(

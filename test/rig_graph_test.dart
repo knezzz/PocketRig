@@ -209,9 +209,11 @@ void main() {
     });
     await at(700, true);
     expect(find.byType(RigGraph), findsOneWidget);
-    expect(find.byType(RigGraphPhone), findsNothing);
+    expect(find.byType(PhoneGraph), findsNothing);
     await at(390, false);
-    expect(find.byType(RigGraphPhone), findsOneWidget);
+    expect(find.byType(PhoneGraph), findsOneWidget);
+    expect(find.byType(GraphCanvas), findsOneWidget, reason: 'the same graph widget as the Mac');
+    expect(find.byType(RigGraph), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

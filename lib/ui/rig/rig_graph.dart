@@ -169,8 +169,12 @@ class GraphCanvas extends StatelessWidget {
     this.onTapAt,
     this.onLongPress,
     this.onTask,
+    this.showModel = true,
   });
   final void Function(QueueItem)? onTask;
+
+  /// False on a phone: the card keeps its name, state, task and icon, so names never wrap.
+  final bool showModel;
   final GraphModel model;
   final RoutedGraph routed;
   final String? focus;
@@ -212,6 +216,7 @@ class GraphCanvas extends StatelessWidget {
                     child: Builder(builder: (cardContext) => GraphSeatCard(
                       c,
                       selected: selected == c.id,
+                      showModel: showModel,
                       onTap: () {
                         onTap(c);
                         final box = cardContext.findRenderObject();
@@ -594,8 +599,9 @@ class WireChip extends StatelessWidget {
 
 /// A seat: its logo and name, its state and how long, and the task it is on (or "no work") with its summary.
 class GraphSeatCard extends StatelessWidget {
-  const GraphSeatCard(this.card, {super.key, required this.selected, required this.onTap, this.onLongPress, this.extra = const []});
+  const GraphSeatCard(this.card, {super.key, required this.selected, required this.onTap, this.onLongPress, this.extra = const [], this.showModel = true});
   final GraphCardData card;
+  final bool showModel;
 
   /// Rows under the task: a phone's list shows the card's wires there.
   final List<Widget> extra;
@@ -652,7 +658,7 @@ class GraphSeatCard extends StatelessWidget {
             // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
             line(FitSpans(() {
               final stateSpan = TextSpan(text: word, style: TextStyle(color: status.color(k)));
-              final model = seat == null ? null : seatAgentLine(seat);
+              final model = seat == null || !showModel ? null : seatAgentLine(seat);
               final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
               return [
                 if (model != null && age != null) [stateSpan, TextSpan(text: '  $model · $age')],

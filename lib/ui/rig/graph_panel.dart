@@ -360,7 +360,8 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
             ]),
           ]),
         ),
-        IconButton(tooltip: 'Close', onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
+        // A sheet has its drag handle and a tap outside; the floating panel needs the X.
+        if (!widget.sheet) IconButton(tooltip: 'Close', onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
       ]),
     );
     // The app's small segmented switch (as Details | Tiles in a team's header), on the card's left edge.

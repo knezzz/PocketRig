@@ -10,7 +10,8 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
-import 'package:pocket_rig/ui/rig/rig_graph_phone.dart' show RigGraphPhone;
+import 'package:pocket_rig/ui/rig/graph_panel.dart' show GraphPanelBody, closeGraphPanel;
+import 'package:pocket_rig/ui/rig/rig_graph_phone.dart' show PhoneGraph, RigGraphPhone;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/common.dart' show ErrorBanner;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, FilterPill, PageHeader;
@@ -219,8 +220,20 @@ void main() {
   testWidgets('the Graph tab: a node tap opens the seat like its row, a long press the agent list',
       (tester) async {
     await open(tester, initialTab: 1);
+    expect(find.byType(PhoneGraph), findsOneWidget);
+    expect(find.byType(RigGraphPhone), findsNothing, reason: 'the graph first, the cards behind the List switch');
+    // A seat in the graph opens the graph panel.
+    await tester.tap(find.byType(GraphSeatCard).first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(GraphPanelBody), findsOneWidget, reason: 'a bottom sheet under 700 wide, the floating panel here (800 in this test)');
+    closeGraphPanel();
+    await tester.pumpAndSettle();
+    // The List: lead runs Claude Code: its row opens the chat, and so does its card in the list. No peek sheet in between.
+    await tester.tap(find.text('List'));
+    await tester.pump();
     expect(find.byType(RigGraphPhone), findsOneWidget);
-    // lead runs Claude Code: its row opens the chat, and so does its card in the list. No peek sheet in between.
     await tester.tap(find.byType(GraphSeatCard).first);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -230,6 +243,8 @@ void main() {
     await close(tester);
 
     await open(tester, initialTab: 1);
+    await tester.tap(find.text('List'));
+    await tester.pump();
     await tester.longPress(find.byType(GraphSeatCard).first);
     await tester.pumpAndSettle();
     expect(find.text('Agent details'), findsOneWidget, reason: 'the agent list');
@@ -243,9 +258,9 @@ void main() {
   testWidgets('Graph is a tab of its own on a running rig and not on a stopped one; Agents has no List | Map toggle', (tester) async {
     await open(tester);
     expect(find.text('Map'), findsNothing, reason: 'the graph is a tab now');
-    expect(find.byType(RigGraphPhone), findsNothing);
+    expect(find.byType(PhoneGraph), findsNothing);
     await tab(tester, 'Graph');
-    expect(find.byType(RigGraphPhone), findsOneWidget);
+    expect(find.byType(PhoneGraph), findsOneWidget);
     await close(tester);
 
     final store = await installFakes();

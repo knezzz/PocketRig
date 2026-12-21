@@ -830,6 +830,31 @@ void main() {
       _board('12_graph_panel_phone${w == 390 ? '' : '320'}', '12 · Graph panel on a phone, $w wide',
           () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, after: tapSeatOnPhone);
     }
+    // The phone's Graph tab: the real graph (fitted, no model names), and the List switch's seat cards.
+    _board('2c_rig_graph_phone320', '2c · Rig › Graph on a phone, 320 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 320, after: readGraph);
+    // A seat tapped in the phone's graph: the panel as a bottom sheet (the harness's window is wider than a phone, so the page says 390).
+    _board('2c_rig_graph_sheet', '2c · Rig › Graph, a seat tapped, phone sheet', () => Builder(
+        builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: const Size(390, 844)),
+            child: RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1))),
+        root: true, after: (tester) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.byType(GraphSeatCard).evaluate().length; i += find.byType(GraphSeatCard).evaluate().length ~/ 2) {
+        await tester.tap(find.byType(GraphSeatCard).at(i), warnIfMissed: false);
+      }
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    });
+    _board('2c_rig_graph_list', '2c · Rig › Graph, List view, phone', () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1),
+        root: true, after: (tester) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.text('List').evaluate().length; i++) {
+        await tester.tap(find.text('List').at(i));
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+    });
     // A rig still starting: the dashed STARTING… card, then its agents, one up and the rest dimmed "not ready".
     _board('2c_rig_starting', '2c · Rig starting', () {
       Seat seat(String id, String? startup) => Seat.fromJson({

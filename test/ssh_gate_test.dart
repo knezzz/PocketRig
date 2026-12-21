@@ -24,6 +24,18 @@ Future<void> _worker((SendPort, SendPort, Host, bool) a) async {
   }
 }
 
+/// A worker whose connect never ends (a slow handshake), to be killed.
+Future<void> _hangingWorker((SendPort, SendPort, Host) a) async {
+  final (out, gate, host) = a;
+  useSshGate(gate);
+  final alive = ReceivePort(); // an open socket keeps a real worker's isolate alive; this does the same
+  await sshGated(host, () async {
+    out.send('start');
+    await Completer<void>().future;
+    alive.close();
+  });
+}
+
 void main() {
   final host = Host(id: 'h', name: 'Mini', address: '100.1.1.1', sshUser: 'u');
   setUp(resetSshGates);
@@ -105,5 +117,26 @@ void main() {
     inbox.close();
     expect(events.where((e) => e == 'start').length, 1, reason: 'the second worker never connected');
     expect(events.any((e) => e.contains('refusing new connections')), isTrue, reason: '$events');
+  });
+
+  test('workers killed while holding a slot (a chat closed mid-connect) give it back: a main-isolate connect still goes through', () async {
+    final host = Host(id: 'k', name: 'Mini', address: '100.1.1.1', sshUser: 'u');
+    final inbox = ReceivePort();
+    var started = 0;
+    final three = Completer<void>();
+    inbox.listen((m) {
+      if (m == 'start' && ++started == 3) three.complete();
+    });
+    final workers = [for (var i = 0; i < 3; i++) await Isolate.spawn(_hangingWorker, (inbox.sendPort, sshGatePort, host))];
+    await three.future.timeout(const Duration(seconds: 10));
+    // A fourth and fifth are queued behind them, then everything is killed.
+    final queued = [for (var i = 0; i < 2; i++) await Isolate.spawn(_hangingWorker, (inbox.sendPort, sshGatePort, host))];
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    for (final w in [...workers, ...queued]) {
+      w.kill(priority: Isolate.immediate);
+    }
+    expect(await sshGated(host, () async => 5).timeout(const Duration(seconds: 5)), 5);
+    expect(started, 3, reason: 'the queued ones never connected');
+    inbox.close();
   });
 }

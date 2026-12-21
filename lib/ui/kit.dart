@@ -632,6 +632,14 @@ class KillBar extends StatelessWidget {
             foregroundColor: fg,
             padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
         );
+    Widget outlined((String, IconData, VoidCallback?) a) => OutlinedButton.icon(
+          onPressed: a.$3,
+          icon: Icon(a.$2, size: 20),
+          label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: OutlinedButton.styleFrom(foregroundColor: k.kill, padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
+        );
+    // Two red actions side by side clip their words on a phone: stacked, full width.
+    final stacked = p == null && actions.length > 1 && MediaQuery.sizeOf(context).width < 600;
     return DecoratedBox(
       decoration: BoxDecoration(color: k.ground, border: Border(top: BorderSide(color: k.divider))),
       child: SafeArea(
@@ -642,29 +650,23 @@ class KillBar extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 360.0 * (actions.length + (p == null ? 0 : 1))),
+              constraints: BoxConstraints(maxWidth: 360.0 * (stacked ? 1 : actions.length + (p == null ? 0 : 1))),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (p != null && p.$3 == null && primaryNote != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(primaryNote!, style: TextStyle(fontSize: kSmall, color: k.muted)),
                   ),
-                Row(children: [
-                  if (p != null)
-                    Expanded(flex: 3, child: button(p, bg: k.accent, fg: k.onAccent)),
-                  for (final (i, a) in actions.indexed) ...[
-                    if (i > 0 || p != null) const SizedBox(width: 8),
-                    Expanded(
-                        flex: p == null ? 1 : 2,
-                        child: OutlinedButton.icon(
-                          onPressed: a.$3,
-                          icon: Icon(a.$2, size: 20),
-                          label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          style: OutlinedButton.styleFrom(
-                              foregroundColor: k.kill, padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
-                        )),
-                  ],
-                ]),
+                if (stacked)
+                  for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(height: 8), outlined(a)]
+                else
+                  Row(children: [
+                    if (p != null) Expanded(flex: 3, child: button(p, bg: k.accent, fg: k.onAccent)),
+                    for (final (i, a) in actions.indexed) ...[
+                      if (i > 0 || p != null) const SizedBox(width: 8),
+                      Expanded(flex: p == null ? 1 : 2, child: outlined(a)),
+                    ],
+                  ]),
               ]),
             ),
           ),

@@ -29,12 +29,13 @@ Widget chatAgentHeader(
   return AgentHeader(
     seat: seat,
     title: title,
-    // Whole or not at all: 'app › conveyor · feat · live', then the last part dropped, down to the team alone (ellipsis only there).
+    // Whole or not at all: 'app › conveyor · feat · live', then the last part dropped, down to the team alone, then nothing.
     subtitle: FitSpans(() {
       final parts = subtitle.split(' · ');
       return [
         for (var i = parts.length; i >= 1; i--) [TextSpan(text: parts.take(i).join(' · '))],
         [TextSpan(text: parts.first.split(' › ').last)],
+        [const TextSpan(text: '')], // a cut word reads as a bug: nothing, not an ellipsis
       ];
     }(), style: mono(context)),
     menuTooltip: 'Menu',

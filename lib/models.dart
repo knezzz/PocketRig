@@ -906,10 +906,10 @@ String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, Str
 
 /// Which agent runs a seat, as one short muted line: [seatModelLabel] (it names the runtime), else the runtime word ('Claude',
 /// 'Codex'). Null for a seat with no runtime.
-String? seatAgentLine(Seat s, {bool effort = false}) {
+String? seatAgentLine(Seat s, {bool effort = false, bool short = false}) {
   final r = s.runtime;
   if (r == null) return null;
-  return seatModelLabel(s, effort: effort) ?? switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
+  return seatModelLabel(s, effort: effort, short: short) ?? switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
 }
 
 /// The non-null [parts] joined with ' · ', or null when there are none.

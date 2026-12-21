@@ -1222,8 +1222,8 @@ class _RigGroup extends StatelessWidget {
             runtime: s.runtime,
             name: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            model: s.isAgent ? seatModelLabel(s, short: true) : null,
-            modelFull: s.isAgent ? seatModelLabel(s, effort: true) : null,
+            model: s.isAgent ? seatAgentLine(s, short: true) : null,
+            modelFull: s.isAgent ? seatAgentLine(s, effort: true) : null,
             mainMark: MainMarkOfSeat(s),
             // Its own worktree, only when it is not the rig's.
             wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,

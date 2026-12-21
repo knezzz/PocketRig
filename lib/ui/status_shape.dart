@@ -75,11 +75,16 @@ enum Status {
   /// A terminal frame's edge: only the states worth noticing (needs you, working, on a shell) color it; the rest stay neutral.
   Color? edge(Tokens k) => this == Status.needsYou || this == Status.working || this == Status.shell ? color(k) : null;
 
-  /// A terminal's background: [Tokens.termBg] faintly washed with the [edge] color, when there is one.
-  Color termBg(Tokens k) => switch (edge(k)) {
-        final c? => Color.alphaBlend(c.withValues(alpha: 0.08), k.termBg),
-        null => k.termBg,
+  /// The one wash of a status: its [edge] colour (none for the quiet states) faintly over [over] (a terminal's or a card's ground),
+  /// [alpha] by default stronger on dark, where 14% of green reads as neutral. Tiles and work items both use it.
+  /// A card may name a colour the table's edge lacks ([color]: red for a failed task; a failed terminal stays neutral).
+  Color wash(Tokens k, Color over, {double? alpha, Color? color}) => switch (color ?? edge(k)) {
+        final c? => Color.alphaBlend(c.withValues(alpha: alpha ?? (k.isDark ? 0.18 : 0.14)), over),
+        null => over,
       };
+
+  /// A terminal's background: [Tokens.termBg] with a faint [wash] (8%: its text sits on it all day).
+  Color termBg(Tokens k) => wash(k, k.termBg, alpha: 0.08);
 }
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.

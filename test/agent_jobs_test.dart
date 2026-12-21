@@ -153,6 +153,11 @@ void main() {
     const k = Tokens.dark;
     expect(Status.shell.edge(k), k.shell, reason: 'a shell says Working, in the shell blue');
     expect(Status.shell.termBg(k), isNot(k.termBg));
+    // The one wash: work items and tiles; the quiet states stay on their ground.
+    expect(Status.working.wash(k, k.surface), isNot(k.surface));
+    expect(Status.failed.wash(k, k.surface), k.surface, reason: 'a failed terminal stays neutral');
+    expect(Status.failed.wash(k, k.surface, color: k.removed), isNot(k.surface), reason: 'a failed task card is red');
+    expect(Status.idle.wash(k, k.surface), k.surface);
     final f = Fleet();
     final agent = Seat(rigId: 'r', logicalId: 'qa', runtime: 'claude-code')..jobs = idle;
     final quiet = Seat(rigId: 'r', logicalId: 'idle', runtime: 'claude-code');

@@ -198,7 +198,7 @@ class TaskRow extends StatelessWidget {
     final tone = rowStatus(q, yours);
     final word = words ?? (you ? 'for you' : stateWord(q));
     final title = q.summary.isEmpty ? q.id : q.summary;
-    return RowTile(
+    final row = RowTile(
       minHeight: 52,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       openLabel: '$title, $word',
@@ -221,6 +221,8 @@ class TaskRow extends StatelessWidget {
         ),
       ]),
     );
+    // Needs you keeps its look; in progress and failed are washed like the board's cards.
+    return _open(q.state) || q.state == 'failed' ? Material(color: you ? Colors.transparent : tone.wash(k, Colors.transparent, color: tone == Status.failed ? k.removed : null), child: row) : row;
   }
 }
 
@@ -455,7 +457,7 @@ class _Moving extends StatelessWidget {
 }
 
 /// One card: its status mark, the title (with Urgent / Critical at the right), one line of state words and age, and Answer at the
-/// right when it waits for you. Only a card for you is tinted.
+/// right when it waits for you. A card is washed with its status (amber for you, green in progress, red failed; waiting stays plain).
 class QueueCard extends StatelessWidget {
   const QueueCard(
       {super.key, required this.q, required this.line, required this.column, required this.onTap, required this.onAnswer, this.lit = false, this.yours = const {}});
@@ -474,7 +476,9 @@ class QueueCard extends StatelessWidget {
     final mark = boardMark(context, q, line.tone);
     final urgent = q.priority == 'urgent' || q.priority == 'critical';
     final done = !_open(q.state);
-    final subStyle = TextStyle(fontSize: kSmall, color: amber ? k.wait : (line.tone == Status.failed ? k.removed : k.muted));
+    final open = !done || q.state == 'failed';
+    final edge = line.tone == Status.failed ? k.removed : line.tone.edge(k);
+    final subStyle = TextStyle(fontSize: kSmall, color: amber ? k.wait : (open ? statusInk(line.tone, k) : k.muted));
     return Semantics(
       button: true,
       label: [q.summary, column.label, line.text, if (line.age.isNotEmpty) line.age].join(', '),
@@ -482,8 +486,8 @@ class QueueCard extends StatelessWidget {
       onTap: onTap,
       customSemanticsActions: you ? {const CustomSemanticsAction(label: 'Answer'): onAnswer} : null,
       child: Material(
-        color: lit ? k.selected : (amber ? k.waitFill : k.surface),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: amber ? k.waitLine : k.border)),
+        color: lit ? k.selected : (amber ? k.waitFill : (open ? line.tone.wash(k, k.surface, color: edge) : k.surface)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: amber ? k.waitLine : (open ? edge ?? k.border : k.border))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

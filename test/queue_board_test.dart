@@ -242,16 +242,21 @@ void main() {
       expect(find.text('Task d20'), findsNothing);
     });
 
-    testWidgets('only a card for you is tinted, with the amber outline; any other card is the plain surface with the grey one', (tester) async {
+    testWidgets('every open card is washed with its status: amber for you, green in progress, red failed; waiting stays plain', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
       await pump(tester, [
         _q('a', 'in-progress', more: {'summary': 'Working card', 'claimedAt': _ago(const Duration(minutes: 1))}),
         _q('b', 'blocked', to: _person, more: {'summary': 'Amber card', 'blockedOn': _person}),
+        _q('c', 'blocked', more: {'summary': 'Waiting card'}),
       ]);
       Material card(String text) => tester.widget<Material>(find.ancestor(of: find.text(text), matching: find.byType(Material)).first);
-      expect(card('Working card').color, Tokens.dark.surface);
-      expect((card('Working card').shape as RoundedRectangleBorder).side.color, Tokens.dark.border);
+      const k = Tokens.dark;
+      expect(card('Working card').color, Status.working.wash(k, k.surface));
+      expect(card('Working card').color, isNot(k.surface));
+      expect((card('Working card').shape as RoundedRectangleBorder).side.color, k.added);
+      expect(card('Waiting card').color, k.surface);
+      expect((card('Waiting card').shape as RoundedRectangleBorder).side.color, k.border);
       expect(card('Amber card').color, Tokens.dark.waitFill);
       expect((card('Amber card').shape as RoundedRectangleBorder).side.color, Tokens.dark.waitLine);
     });

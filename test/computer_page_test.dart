@@ -30,9 +30,9 @@ void main() {
     expect(find.text('31%'), findsOneWidget, reason: 'CPU');
     expect(find.text('Now'), findsOneWidget);
     for (final r in ['Hour', 'Day', 'Week']) {
-      expect(find.text(r), findsOneWidget);
+      expect(find.text(r), r == 'Week' ? findsWidgets : findsOneWidget); // Week is also a Plan usage row when a plan is read
     }
-    await tester.tap(find.text('Week'));
+    await tester.tap(find.text('Week').first); // the switch comes before the cards
     await tester.pump();
 
     // The last reading is three hours old: the numbers stay, greyed, with the time.

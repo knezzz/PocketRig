@@ -23,7 +23,6 @@ import 'desktop_shell.dart';
 import 'kit.dart';
 import 'team_view_button.dart';
 import 'pr_colors.dart';
-import 'launch_sheet.dart' show worktreeRigName;
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart';
 import 'new_session_sheet.dart';
@@ -208,59 +207,16 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   /// One group per spec, see [groupSpecs].
   List<List<SpecEntry>> get _specGroups => groupSpecs(_specs ?? const []);
 
-  /// Starts another copy of a running rig in a different worktree, under its
-  /// own name, from that worktree's copy of the spec when it has one.
-  Future<void> _startInWorktree(RigWithSeats r) async {
-    final copies = _specGroups.where((c) => c.first.summary.name == r.rig.name).firstOrNull;
-    if (copies == null) {
-      toast(context, 'No team file for ${r.rig.name} in this folder.', kind: ToastKind.info);
-      return;
-    }
-    final all = _worktrees ?? const <Worktree>[];
-    final current = all.where((w) => _runsIn(w, r.primaryCwd)).firstOrNull;
-    final others = [
-      for (final w in all)
-        if (!identical(w, current)) w
-    ];
-    if (others.isEmpty) {
-      // Nowhere to start it yet: the same sheet as everywhere makes one.
-      _newWorktree();
-      return;
-    }
-    String label(Worktree w) => identical(w, all.first) ? 'Main checkout' : w.name;
-    final w = await showModalBottomSheet<Worktree>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            SectionLabel('Start ${r.rig.name} in'),
-            BorderedList(children: [
-              for (final w in others)
-                RowTile(
-                  title: label(w),
-                  meta: w.branch ?? 'detached HEAD',
-                  metaMono: true,
-                  trailing: const Chevron(),
-                  onTap: () => Navigator.pop(ctx, w),
-                ),
-            ]),
-          ]),
-        ),
-      ),
-    );
-    if (w == null || !mounted) return;
-    final spec = copies.where((c) => c.file.worktree == w.name).firstOrNull ?? copies.first;
-    _push(SpecScreen(
-      file: spec.file,
-      text: spec.text,
+  /// Starts another copy of a running rig in a different worktree (see [startRigElsewhere]).
+  Future<void> _startInWorktree(RigWithSeats r) => startRigElsewhere(context,
+      rig: r.rig,
+      cwd: r.primaryCwd,
       projectName: _name,
-      previewNow: true,
-      cwd: w.path,
-      rigName: worktreeRigName(r.rig.name, identical(w, all.first) ? 'main' : w.name),
-      worktrees: all,
-    ));
-  }
+      projectPath: widget.path,
+      specGroups: _specGroups,
+      worktrees: _worktrees ?? const [],
+      push: _push,
+      newWorktree: _newWorktree);
 
   /// Starts a rig in worktree [w], see [startRigInWorktree].
   Future<void> _startRigIn(Worktree w, {required bool main}) => startRigInWorktree(context,
@@ -354,13 +310,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   /// `.claude/worktrees` counts), else in the main checkout when it is in the folder and is not a worktree by its path.
   bool _runsIn(Worktree w, String? cwd) {
     final all = _worktrees;
-    if (cwd == null || all == null) return false;
-    Worktree? inner;
-    for (final x in all.skip(1)) {
-      if (isUnder(cwd, x.path) && (inner == null || x.path.length > inner.path.length)) inner = x;
-    }
-    if (inner != null) return identical(inner, w);
-    return identical(w, all.firstOrNull) && isUnder(cwd, widget.path) && worktreeName(cwd) == null;
+    return all != null && worktreeRunsIn(all, widget.path, w, cwd);
   }
 
   /// [r] when it belongs where [there] says: the folder most of its seats run in. A rig is in one place with all its seats

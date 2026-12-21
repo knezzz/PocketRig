@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/action_rows.dart' show ActionRows;
+import 'package:pocket_rig/ui/rig/rig_actions.dart' show rigActionRows;
 import 'package:pocket_rig/ui/team_view_button.dart';
 import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/fleet.dart';
@@ -71,5 +73,16 @@ void main() {
     await tester.pump();
     expect(view, RigView.collapsed, reason: 'wraps');
     expect([for (final v in RigView.values) TeamViewButton.filled(v)], [1, 2, 3]);
+  });
+
+  testWidgets('a team\'s ⋯ list (the team page header, the palette, the sidebar) has Start in another worktree, not only the project page', (tester) async {
+    await installFakes();
+    final all = seats();
+    late ActionRows rows;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      rows = rigActionRows(context, rigFromFixture('r-conveyor'), all, projectName: 'app');
+      return const SizedBox();
+    })));
+    expect([for (final r in rows.items) r.$2], contains('Start in another worktree…'));
   });
 }

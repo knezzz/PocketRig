@@ -11,7 +11,8 @@ import '../common.dart';
 import '../desktop_menu.dart' show menuBreak;
 import '../desktop_shell.dart';
 import '../kit.dart';
-import '../project_actions.dart' show projectNameOf;
+import '../project/specs.dart' show startRigElsewhereFromRig;
+import '../project_actions.dart' show newWorktree, projectNameOf;
 import '../rig_screen.dart' show editRigSpec;
 import '../stop_rig.dart';
 import '../terminal_screen.dart';
@@ -93,7 +94,21 @@ ActionRows rigActionRows(
         () => detailNavigator(context)
             .push(MaterialPageRoute(builder: (_) => TerminalScreen(target: ProjectShellTarget(cwd))))
       ),
-    if (onWorktree != null) (Icons.call_split_outlined, 'Start in another worktree…', null, onWorktree),
+    // Where the caller has the project's worktrees it passes its own; any other ⋯ list reads them and starts it the same way.
+    if (cwd != null)
+      (
+        Icons.call_split_outlined,
+        'Start in another worktree…',
+        null,
+        onWorktree ??
+            () {
+              final host = AppScope.read(context).active;
+              if (host == null) return;
+              startRigElsewhereFromRig(context, host, rig, cwd, projectName ?? projectNameOf(cwd),
+                  push: (w) => detailNavigator(context).push(MaterialPageRoute(builder: (_) => w)),
+                  newWorktree: (path) => newWorktree(context, host, path));
+            }
+      ),
   ], danger: [
     if (stopped)
       ('Delete team…', Icons.delete_outline, () => deleteRig(context, rig, onDeleted: onDeleted))

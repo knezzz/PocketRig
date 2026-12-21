@@ -77,7 +77,9 @@ class AgentHeader extends StatelessWidget {
     final line = model == null
         ? subtitle
         : Row(children: [
-            Text(model, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 1),
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: Text(model, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 8),
             Expanded(child: subtitle),
           ]);

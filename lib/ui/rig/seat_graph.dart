@@ -247,7 +247,7 @@ class SeatNode extends StatelessWidget {
       child: Semantics(
       button: true,
       label: '$label, ${agent ? '${RuntimeGlyph.label(seat!.runtime)}, ' : ''}'
-          '${seat?.model != null ? '${seat!.model}, ' : ''}${status ?? (seat == null ? labelFor(state) : seatLabel(seat))}'
+          '${seat != null && seatModelLabel(seat) != null ? '${seatModelLabel(seat)}, ' : ''}${status ?? (seat == null ? labelFor(state) : seatLabel(seat))}'
           '${ctx != null ? ', context ${ctx.round()} percent used' : ''}',
       onTap: onTap,
       onLongPress: onLongPress,

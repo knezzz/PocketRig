@@ -112,7 +112,6 @@ class _PhoneGraphState extends State<PhoneGraph> {
                     maxScale: 3,
                     boundaryMargin: const EdgeInsets.all(200),
                     child: GraphCanvas(
-                      showModel: false,
                       shown: 1,
                       fresh: fresh,
                       model: model,

@@ -1451,7 +1451,7 @@ class AgentRow extends StatelessWidget {
   /// Tree row: the worktree chip after the name (only one that is not the rig's) and the line under it (its own worktree).
   final String? worktree;
 
-  /// Tree row: which model runs it, muted after the name (at most 64 wide: the name keeps the rest).
+  /// Tree row: which model runs it, muted after the name (only whole; the hover ⋯ then overlays the row's right end instead of taking room).
   final String? model;
   final String? wtLine;
 
@@ -1523,6 +1523,16 @@ class AgentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HoverBuilder(builder: depth == null ? _row : _tree);
+
+  /// A tree row's model, only whole: the name, the 'main' mark (about 32 with its gap) and a worktree chip (about 80) first, then the model.
+  bool _modelFits(BuildContext context, double room) {
+    double w(String t, TextStyle s) =>
+        (TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout()).width;
+    final k = Tokens.of(context);
+    final base = DefaultTextStyle.of(context).style;
+    final nameW = w(name, base.merge(TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)));
+    return room >= nameW + (mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
+  }
 
   Widget _row(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
@@ -1697,10 +1707,10 @@ class AgentRow extends StatelessWidget {
                           ),
                           if (mainMark case final m?) m,
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
-                          if (model != null && box.maxWidth >= 150) ...[
-                            const SizedBox(width: 6),
+                          if (model != null && _modelFits(context, box.maxWidth)) ...[
+                            const SizedBox(width: 4),
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 64),
+                              constraints: const BoxConstraints(maxWidth: 84),
                               child: Text(model!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
                             ),
                           ],
@@ -1709,7 +1719,10 @@ class AgentRow extends StatelessWidget {
                       // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
                       // stays under the pointer; a finger long-presses the row.
                       if (onMore != null && mouse)
-                        Opacity(
+                        _TrailSlot(
+                          overlay: model != null,
+                          width: navTrailW(),
+                          child: Opacity(
                           opacity: hovered || selected ? 1 : 0,
                           child: IgnorePointer(
                             ignoring: !(hovered || selected),
@@ -1722,7 +1735,7 @@ class AgentRow extends StatelessWidget {
                               icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
                             ),
                           ),
-                        ),
+                        )),
                       const SizedBox(width: 4),
                       SizedBox(
                         width: 14,
@@ -1760,6 +1773,19 @@ class AgentRow extends StatelessWidget {
     // A 2dp gap between rows (1 above and below).
     return Padding(padding: EdgeInsets.symmetric(horizontal: navSideInset(), vertical: mouse ? 1 : 0), child: row);
   }
+}
+
+/// The tree row's hover ⋯: its own room, or (with [overlay]) none, drawn over the end of the name's room instead.
+class _TrailSlot extends StatelessWidget {
+  const _TrailSlot({required this.overlay, required this.width, required this.child});
+  final bool overlay;
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => overlay
+      ? SizedBox(width: 0, child: OverflowBox(minWidth: 0, maxWidth: width, alignment: Alignment.centerRight, child: child))
+      : child;
 }
 
 /// Indent per tree level: roomier for a finger than for a mouse.

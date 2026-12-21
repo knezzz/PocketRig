@@ -661,9 +661,12 @@ class GraphSeatCard extends StatelessWidget {
             line(FitSpans(() {
               final stateSpan = TextSpan(text: word, style: TextStyle(color: status.color(k)));
               final model = seat == null || !showModel ? null : seatAgentLine(seat);
+              final withEffort = seat == null || !showModel ? null : seatAgentLine(seat, effort: true);
               final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
               return [
+                if (withEffort != model && age != null) [stateSpan, TextSpan(text: '  $withEffort · $age')],
                 if (model != null && age != null) [stateSpan, TextSpan(text: '  $model · $age')],
+                if (withEffort != model) [stateSpan, TextSpan(text: '  $withEffort')],
                 if (model != null) [stateSpan, TextSpan(text: '  $model')],
                 if (model == null && age != null) [stateSpan, TextSpan(text: ' · $age')],
                 [stateSpan],

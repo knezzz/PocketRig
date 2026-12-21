@@ -72,6 +72,7 @@ Map<String, Object?> _node(
   Duration? active,
   String? model,
   String? observed,
+  String? effort,
 }) =>
     {
       'nodeId': 'n-$rigName-$id',
@@ -83,6 +84,7 @@ Map<String, Object?> _node(
       'canonicalSessionName': '$id@$rigName',
       'runtime': runtime,
       if (model != null) 'model': model,
+      if (effort != null) 'effort': effort,
       if (observed != null)
         'modelObservation': {'status': 'observed', 'model': observed, 'source': 'claude-assistant-response', 'observedAt': _iso(const Duration(minutes: 2)), 'generation': 1, 'reason': null},
       'cwd': cwd,
@@ -114,7 +116,7 @@ final rigs = [
 final nodes = <String, List<Map<String, Object?>>>{
   'r-conveyor': [
     _node('r-conveyor', 'conveyor', 'lead', 'orchestration', 'claude-code', app,
-        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2), observed: 'claude-opus-5-5'),
+        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2), observed: 'claude-opus-5-5', effort: 'high'),
     _node('r-conveyor', 'conveyor', 'impl', 'build', 'codex', app,
         activity: 'working', ctx: 84, work: 1, active: const Duration(seconds: 20), model: 'gpt-5'),
     _node('r-conveyor', 'conveyor', 'review', 'build', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 9), observed: 'claude-sonnet-5-5'),
@@ -122,7 +124,7 @@ final nodes = <String, List<Map<String, Object?>>>{
   ],
   // The shape of a real six-seat team (product, design, dev, quality); not in /api/ps. The graph tests and boards open it directly.
   'r-team': [
-    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48, observed: 'claude-opus-5-5'),
+    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48, observed: 'claude-opus-5-5', effort: 'high'),
     _node('r-team', 'team', 'pm', 'product', 'claude-code', app, ctx: 20),
     _node('r-team', 'team', 'designer', 'design', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 1), observed: 'claude-sonnet-5-5'),
     _node('r-team', 'team', 'dev1', 'dev', 'claude-code', app, activity: 'working', ctx: 70, observed: 'claude-sonnet-5-5'),

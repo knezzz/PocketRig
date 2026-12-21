@@ -14,10 +14,10 @@ void main() {
   testWidgets('every spinner turns by one clock (same angle in the same frame); one under a tab with tickers off stands still', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [Tokens.light]),
-      home: Column(children: [
-        const StatusShape(Status.working, key: ValueKey('a'), size: 20),
-        const StatusShape(Status.working, key: ValueKey('b'), size: 20),
-        TickerMode(enabled: false, child: const StatusShape(Status.working, key: ValueKey('hidden'), size: 20)),
+      home: const Column(children: [
+        StatusShape(Status.working, key: ValueKey('a'), size: 20),
+        StatusShape(Status.working, key: ValueKey('b'), size: 20),
+        TickerMode(enabled: false, child: StatusShape(Status.working, key: ValueKey('hidden'), size: 20)),
       ]),
     ));
     await tester.pump(const Duration(milliseconds: 500));

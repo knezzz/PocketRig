@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -49,46 +50,106 @@ final _gates = <String, _Gate>{};
 /// True for the error sshd's refusal shows as.
 bool sshRefused(Object e) => e is SSHAuthAbortError || e.toString().contains('closed before authentication');
 
-void _failFastIfCooling(Host host, _Gate g) {
-  final until = g.coolUntil;
-  if (until == null || !sshClock().isBefore(until)) return;
-  final t = until.toLocal();
-  throw OpenRigException('sshd on ${host.name} is refusing new connections (too many at once). Trying again at '
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}.');
+Future<T> sshGated<T>(Host host, Future<T> Function() connect) async {
+  final remote = _remoteGate;
+  if (remote != null) {
+    // A worker isolate: the one gate lives in the main isolate; ask it for a slot, and tell it how the connect went.
+    final reply = ReceivePort();
+    remote.send(['acquire', reply.sendPort, host.id, host.name]);
+    final denied = await reply.first;
+    reply.close();
+    if (denied is String) throw OpenRigException(denied);
+    try {
+      final r = await connect();
+      remote.send(['release', host.id, false, true]);
+      return r;
+    } catch (e) {
+      remote.send(['release', host.id, sshRefused(e), false]);
+      rethrow;
+    }
+  }
+  await _acquire(host.id, host.name);
+  try {
+    final r = await connect();
+    _release(host.id, refused: false, ok: true);
+    return r;
+  } catch (e) {
+    _release(host.id, refused: sshRefused(e), ok: false);
+    rethrow;
+  }
 }
 
-Future<T> sshGated<T>(Host host, Future<T> Function() connect) async {
-  final g = _gates.putIfAbsent(host.id, _Gate.new);
-  _failFastIfCooling(host, g);
+Future<void> _acquire(String id, String name) async {
+  final g = _gates.putIfAbsent(id, _Gate.new);
+  _failFastIfCooling(name, g);
   if (g.running >= maxHandshakes) {
     final w = Completer<void>();
     g.waiting.add(w);
-    await w.future;
+    await w.future; // the slot is handed over, still counted in running
   } else {
     g.running++;
   }
   try {
-    _failFastIfCooling(host, g); // it may have started cooling while this waited for a slot
+    _failFastIfCooling(name, g); // it may have started cooling while this waited for a slot
     final wait = handshakeGap - sshClock().difference(g.lastStart);
     g.lastStart = sshClock().add(wait.isNegative ? Duration.zero : wait);
     if (!wait.isNegative && wait > Duration.zero) await Future<void>.delayed(wait);
-    final r = await connect();
-    g.coolUntil = null;
-    g.cool = Duration.zero;
-    return r;
-  } catch (e) {
-    if (sshRefused(e)) {
+  } catch (_) {
+    _release(id, refused: false, ok: false, counted: false);
+    rethrow;
+  }
+}
+
+void _release(String id, {required bool refused, required bool ok, bool counted = true}) {
+  final g = _gates[id];
+  if (g == null) return;
+  if (counted) {
+    if (ok) {
+      g.coolUntil = null;
+      g.cool = Duration.zero;
+    } else if (refused) {
       g.cool = g.cool == Duration.zero ? const Duration(seconds: 30) : Duration(seconds: (g.cool.inSeconds * 2).clamp(30, 120));
       g.coolUntil = sshClock().add(g.cool);
     }
-    rethrow;
-  } finally {
-    if (g.waiting.isNotEmpty) {
-      g.waiting.removeAt(0).complete(); // hands its slot on
-    } else {
-      g.running--;
-    }
   }
+  if (g.waiting.isNotEmpty) {
+    g.waiting.removeAt(0).complete(); // hands its slot on
+  } else {
+    g.running--;
+  }
+}
+
+/// The gate's door for worker isolates (the chat tails, ChatSync): a port in the main isolate that grants slots; a worker calls
+/// [useSshGate] with it first, and its [sshConnect]s then ask it. Lazy; one per app.
+SendPort get sshGatePort => _server ??= _startServer();
+SendPort? _server;
+SendPort? _remoteGate;
+
+SendPort _startServer() {
+  final port = ReceivePort();
+  port.listen((m) {
+    final msg = m as List;
+    if (msg[0] == 'acquire') {
+      final reply = msg[1] as SendPort;
+      _acquire(msg[2] as String, msg[3] as String).then((_) => reply.send(null), onError: (Object e) {
+        reply.send(e is OpenRigException ? e.message : '$e');
+      });
+    } else {
+      _release(msg[1] as String, refused: msg[2] as bool, ok: msg[3] as bool);
+    }
+  });
+  return port.sendPort;
+}
+
+/// In a worker isolate: gate its SSH connects through the main isolate's gate.
+void useSshGate(SendPort? gate) => _remoteGate = gate;
+
+void _failFastIfCooling(String name, _Gate g) {
+  final until = g.coolUntil;
+  if (until == null || !sshClock().isBefore(until)) return;
+  final t = until.toLocal();
+  throw OpenRigException('sshd on $name is refusing new connections (too many at once). Trying again at '
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}.');
 }
 
 @visibleForTesting

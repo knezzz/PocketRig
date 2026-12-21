@@ -144,7 +144,7 @@ class SyncWorker {
         c.completeError(result is String ? StateError(result) : result);
       }
     });
-    _isolate = await Isolate.spawn(_syncWorker, (from.sendPort, host));
+    _isolate = await Isolate.spawn(_syncWorker, (from.sendPort, host, host.isLocal ? null : sshGatePort));
     _to = await ready.future;
   }
 
@@ -161,8 +161,9 @@ class SyncWorker {
   }
 }
 
-Future<void> _syncWorker((SendPort, Host) args) async {
-  final (out, host) = args;
+Future<void> _syncWorker((SendPort, Host, SendPort?) args) async {
+  final (out, host, gate) = args;
+  useSshGate(gate);
   final inbox = ReceivePort();
   out.send(inbox.sendPort);
   dynamic client;

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -11,7 +10,7 @@ import 'package:loggy/loggy.dart';
 import '../chat/session_log.dart';
 import '../models.dart';
 import '../ssh/host_keys.dart';
-import '../ssh/ssh_exec.dart';
+import '../ssh/host_worker.dart';
 import 'chat_cache.dart';
 import 'projects.dart';
 
@@ -93,103 +92,10 @@ List<SyncChunk> parseSyncOutput(Uint8List out) {
   return chunks;
 }
 
-/// Runs [script] on [host]'s shell and returns stdout, over SSH on a
-/// long-lived isolate: decrypting a 1 MB seed on the UI isolate drops frames.
-class SyncWorker {
-  SyncWorker(this.host) : hostKey = workerKey(host);
-  final Host host;
-  final String hostKey;
-
-  Isolate? _isolate;
-  SendPort? _to;
-  ReceivePort? _from;
-  Future<void>? _starting;
-  final _pending = <int, Completer<Uint8List>>{};
-  int _id = 0;
-  Timer? _idle;
-
-  /// Changes with the host's connection settings and its pinned key: the worker connects with a copy.
-  static String workerKey(Host h) => '${SshPool.keyOf(h)}|${h.hostKeyFingerprint}';
-
-  static const idleAfter = Duration(minutes: 2);
-
-  Future<Uint8List> run(String script) async {
-    _idle?.cancel();
-    try {
-      await (_starting ??= _start());
-    } catch (_) {
-      close(); // drop the failed start so the next run spawns again
-      rethrow;
-    }
-    final id = _id++, done = _pending[id] = Completer<Uint8List>();
-    _to!.send((id, script));
-    _idle = Timer(idleAfter, close);
-    return done.future.timeout(const Duration(seconds: 90), onTimeout: () {
-      close();
-      throw TimeoutException('sync on ${host.name}');
-    });
-  }
-
-  Future<void> _start() async {
-    final from = _from = ReceivePort();
-    final ready = Completer<SendPort>();
-    from.listen((m) {
-      if (m is SendPort) return ready.complete(m);
-      final (id, result) = m as (int, Object);
-      final c = _pending.remove(id);
-      if (c == null) return;
-      if (result is TransferableTypedData) {
-        c.complete(result.materialize().asUint8List());
-      } else {
-        c.completeError(result is String ? StateError(result) : result);
-      }
-    });
-    _isolate = await Isolate.spawn(_syncWorker, (from.sendPort, host, host.isLocal ? null : sshGatePort));
-    _to = await ready.future;
-  }
-
-  void close() {
-    _idle?.cancel();
-    _to?.send(null);
-    _isolate?.kill();
-    _from?.close();
-    _isolate = _to = _from = _starting = null;
-    for (final c in _pending.values) {
-      c.completeError(StateError('sync worker closed'));
-    }
-    _pending.clear();
-  }
-}
-
-Future<void> _syncWorker((SendPort, Host, SendPort?) args) async {
-  final (out, host, gate) = args;
-  useSshGate(gate);
-  final inbox = ReceivePort();
-  out.send(inbox.sendPort);
-  dynamic client;
-  await for (final m in inbox) {
-    if (m == null) {
-      client?.close();
-      inbox.close();
-      break;
-    }
-    final (id, script) = m as (int, String);
-    try {
-      final Uint8List bytes;
-      if (host.isLocal) {
-        final r = await Process.run('/bin/sh', ['-c', script], stdoutEncoding: null);
-        bytes = Uint8List.fromList(r.stdout as List<int>);
-      } else {
-        client ??= await sshConnect(host, pin: false);
-        bytes = await client.run(script, stderr: false) as Uint8List;
-      }
-      out.send((id, TransferableTypedData.fromList([bytes])));
-    } catch (e) {
-      client?.close();
-      client = null;
-      out.send((id, e is HostKeyChangedException ? e : '$e'));
-    }
-  }
+/// [script] in a shell on this machine.
+Future<Uint8List> _runLocal(String script) async {
+  final r = await Process.run('/bin/sh', ['-c', script], stdoutEncoding: null);
+  return Uint8List.fromList(r.stdout as List<int>);
 }
 
 /// Keeps every live Claude chat on one host in [ChatCache] while the app is
@@ -218,7 +124,6 @@ class ChatSync {
   final ChatCache? _cache;
   final Future<Uint8List> Function(String script)? _exec;
 
-  SyncWorker? _worker;
   Timer? _timer, _soon;
   AppLifecycleListener? _lifecycle;
   bool _busy = false, _stopped = false, _background = false;
@@ -257,8 +162,6 @@ class ChatSync {
     _timer = _soon = null;
     _lifecycle?.dispose();
     _lifecycle = null;
-    _worker?.close();
-    _worker = null;
   }
 
   /// The host reported a change: sync soon, once for a burst.
@@ -304,11 +207,7 @@ class ChatSync {
     // stop() may have run during the cursor reads: don't spawn a worker after it.
     if (targets.isEmpty || _stopped) return;
     final script = syncScript(targets);
-    if (_worker != null && _worker!.hostKey != SyncWorker.workerKey(h)) {
-      _worker!.close(); // the host was edited: connect with its new settings
-      _worker = null;
-    }
-    final out = await (_exec ?? (_worker ??= SyncWorker(h)).run)(script);
+    final out = await (_exec ?? (h.isLocal ? _runLocal : HostWorker.of(h).run))(script);
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;
       final t = targets[c.index];

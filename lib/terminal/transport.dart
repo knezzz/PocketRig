@@ -50,7 +50,7 @@ class SshTerminal implements TerminalTransport {
     int rows = 24,
   }) async {
     if (host.isLocal) return LocalTerminal.start(command: command, label: label.replaceFirst('ssh · ', ''), cols: cols, rows: rows);
-    final client = await sshConnect(host);
+    final client = await sshPool.lease(host); // a channel on the computer's shared connection, not a connection of its own
     final SSHSession session;
     try {
       session = await SshLog.instance.track(
@@ -60,7 +60,7 @@ class SshTerminal implements TerminalTransport {
         show: (_) => '<interactive>',
       );
     } catch (_) {
-      client.close();
+      sshPool.release(client);
       rethrow;
     }
     if (command != null) {
@@ -84,7 +84,7 @@ class SshTerminal implements TerminalTransport {
   @override
   Future<void> close() async {
     _session.close();
-    _client.close();
+    sshPool.release(_client);
   }
 }
 

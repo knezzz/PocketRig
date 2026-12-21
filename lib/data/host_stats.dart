@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
+import 'projects.dart' show shQuote;
 
 /// One reading of a computer: memory, the main disk, CPU and load. Bytes are bytes; [cpu] is a percent; [at] is UTC.
 class HostSample {
@@ -37,16 +38,19 @@ class HostSample {
 }
 
 /// The one read-only command a sample runs, the same text for every computer: a fixed string with no names in it. It prints the
-/// system's own counters between `==` lines (macOS: vm_stat, sysctl, df, top; Linux: /proc and df), and the app does the sums.
-const hostStatsCommand = r'''if [ "$(uname -s)" = Darwin ]; then echo darwin; vm_stat; echo ==; sysctl -n hw.memsize hw.ncpu vm.loadavg; echo ==; df -k /System/Volumes/Data; echo ==; top -l 1 -n 0 -s 0 | grep 'CPU usage'; else echo linux; cat /proc/meminfo; echo ==; cat /proc/loadavg; nproc; echo ==; df -kP /; echo ==; head -1 /proc/stat; sleep 1; head -1 /proc/stat; fi''';
+/// system's own counters between `@@@@` lines (not `==`: zsh reads a word starting with `=` as a command lookup) (macOS: vm_stat, sysctl, df, top; Linux: /proc and df), and the app does the sums.
+const hostStatsCommand = r'''if [ "$(uname -s)" = Darwin ]; then echo darwin; vm_stat; echo @@@@; sysctl -n hw.memsize hw.ncpu vm.loadavg; echo @@@@; df -k /System/Volumes/Data; echo @@@@; top -l 1 -n 0 -s 0 | grep 'CPU usage'; else echo linux; cat /proc/meminfo; echo @@@@; cat /proc/loadavg; nproc; echo @@@@; df -kP /; echo @@@@; head -1 /proc/stat; sleep 1; head -1 /proc/stat; fi''';
 
 /// What [hostStatsCommand] printed, as a sample at [at]; null when it is not what the command prints (so a broken host adds nothing).
 HostSample? parseHostStats(String out, DateTime at) {
   try {
-    final parts = out.split(RegExp(r'^==\s*$', multiLine: true));
-    final head = parts.first.trimLeft();
-    final mac = head.startsWith('darwin');
-    if (parts.length < 4 || !(mac || head.startsWith('linux'))) return null;
+    final parts = out.split(RegExp(r'^@@@@\s*$', multiLine: true));
+    // The OS line can come after a shell's banner.
+    final os = RegExp(r'^(darwin|linux)\s*$', multiLine: true).firstMatch(parts.first);
+    if (parts.length < 4 || os == null) return null;
+    final mac = os.group(1) == 'darwin';
+    final head = parts.first.substring(os.end);
+    parts[0] = head;
     int disk(String df, int field) => int.parse(df.trim().split('\n').last.trim().split(RegExp(r'\s+'))[field]) * 1024;
     if (mac) {
       final page = int.parse(RegExp(r'page size of (\d+) bytes').firstMatch(head)!.group(1)!);
@@ -124,7 +128,13 @@ class HostStatsStore {
     if (list.length > cap) list.removeRange(0, list.length - cap);
     changed.value++;
     try {
-      await _file(h)?.writeAsString(jsonEncode([for (final e in list) e.toJson()]));
+      final f = _file(h);
+      if (f != null) {
+        // A tmp file renamed over it, so a crash mid-write never leaves half a history.
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsString(jsonEncode([for (final e in list) e.toJson()]));
+        await tmp.rename(f.path);
+      }
     } catch (_) {} // a full disk loses the history on disk, never the app
   }
 }
@@ -167,7 +177,7 @@ class HostSampler {
 
   /// 15 s at most: top takes about 4 s, and a slow host must not hold a pooled channel.
   Future<String> _read(Host h) =>
-      (read != null ? read!(h) : SshExec.use(h, (ssh) => ssh.run(hostStatsCommand, logOutput: false))).timeout(const Duration(seconds: 15));
+      (read != null ? read!(h) : SshExec.use(h, (ssh) => ssh.run('/bin/sh -c ${shQuote(hostStatsCommand)}', logOutput: false))).timeout(const Duration(seconds: 15));
 
   /// One round over the computers that are on.
   Future<void> round() async {

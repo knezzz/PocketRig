@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_stats.dart';
 import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/data/projects.dart' show shQuote;
 
-const _mac = '''darwin
+const _mac = '''login banner
+darwin
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
 Pages free:                               10000.
 Pages active:                            200000.
@@ -13,14 +15,14 @@ Pages inactive:                          100000.
 Pages speculative:                         5000.
 Pages wired down:                         50000.
 Pages occupied by compressor:             30000.
-==
+@@@@
 17179869184
 8
 { 2.50 2.10 1.90 }
-==
+@@@@
 Filesystem    1024-blocks      Used Available Capacity iused ifree %iused  Mounted on
 /dev/disk3s1   488245288 300000000 150000000    67% 1000 2000    1%   /System/Volumes/Data
-==
+@@@@
 CPU usage: 5.20% user, 8.10% sys, 86.70% idle
 ''';
 
@@ -28,13 +30,13 @@ const _linux = '''linux
 MemTotal:        8000000 kB
 MemFree:          500000 kB
 MemAvailable:    2000000 kB
-==
+@@@@
 0.50 0.40 0.30 1/200 1234
 4
-==
+@@@@
 Filesystem     1024-blocks     Used Available Capacity Mounted on
 /dev/sda1         100000000 40000000  60000000      40% /
-==
+@@@@
 cpu  100 0 100 800 0 0 0 0 0 0
 cpu  200 0 200 1000 0 0 0 0 0 0
 ''';
@@ -74,6 +76,18 @@ void main() {
     final sampler = HostSampler(HostStatsStore(), () => [h], read: (_) => Completer<String>().future);
     expect(sampler.live(h).timeout(const Duration(seconds: 20)), completion(isNull));
   }, timeout: const Timeout(Duration(seconds: 30)));
+
+  test('the real command, run as the remote shell runs it (zsh -c "/bin/sh -c …"), parses on this computer', () async {
+    final r = await Process.run('/bin/zsh', ['-c', '/bin/sh -c ${shQuote(hostStatsCommand)}']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final s = parseHostStats(r.stdout as String, at);
+    expect(s, isNotNull, reason: 'output: ${r.stdout}');
+    expect(s!.memTotal, greaterThan(1 << 30));
+    expect(s.memUsed, inInclusiveRange(1, s.memTotal));
+    expect(s.diskTotal, greaterThan(s.diskUsed));
+    expect(s.cores, greaterThan(0));
+    if (s.cpu != null) expect(s.cpu, inInclusiveRange(0, 100));
+  }, skip: Platform.isMacOS || Platform.isLinux ? false : 'macOS and Linux only', timeout: const Timeout(Duration(seconds: 30)));
 
   test('output that is not what the command prints is no sample', () {
     expect(parseHostStats('', at), isNull);

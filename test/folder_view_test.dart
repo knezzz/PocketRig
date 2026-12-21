@@ -76,7 +76,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
     expect(find.text('all-idle'), findsOneWidget, reason: 'the third is all');
     // No fold slot: the name sits 47dp in (touch: 16 inset, 6 fill inset, 16 icon, 9 gap); the chevron is at the row's right.
-    expect(tester.getTopLeft(find.text('bars').first).dx - tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx, 47);
+    expect(tester.getTopLeft(find.text('bars').first).dx - tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx, 47 + 22);
     final chev = tester.getCenter(find.byTooltip('bars showing all agents')).dx;
     expect(chev, greaterThan(tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx + 200));
   });

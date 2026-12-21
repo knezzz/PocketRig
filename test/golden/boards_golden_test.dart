@@ -1356,7 +1356,8 @@ void main() {
       return ComputerPage(host: h, sampler: HostSampler(hostStats, () => const [], read: (_) async => throw StateError('no host in a board')));
     }
     _board('5_computer', '5 · Computer › Overview', () => overview(homelab), root: true);
-    _board('5_computer_320', '5 · Computer › Overview · 320', () => overview(homelab), root: true, width: 320);
+    _board('5_computer_320', '5 · Computer › Overview · 320',
+        () => Builder(builder: (context) => MediaQuery(data: MediaQuery.of(context).copyWith(size: const Size(320, 844)), child: overview(homelab))), root: true, width: 320);
     _board('5_computer_wide', '5 · Computer › Overview · 1280', () => overview(homelab), root: true, width: 1280, height: 720);
     _board('5_computer_offline', '5 · Computer › Overview · not answering', () => overview(homelab, stale: true), root: true);
     _board('5_computer_settings', '5 · Computer › Settings', () => ComputerPage(host: homelab, tab: ComputerTab.settings), root: true);

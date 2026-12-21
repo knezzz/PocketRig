@@ -98,7 +98,7 @@ void main() {
     await tap('idleproj collapsed');
     expect(tester.widget<AnimatedRotation>(find.descendant(of: tip('idleproj showing active agents'), matching: find.byType(AnimatedRotation))).turns, 0.125);
     expect(find.descendant(of: sidebar, matching: find.text('No active agents')), findsOneWidget);
-    expect(tester.getTopLeft(find.text('No active agents')).dx - tester.getRect(sidebar).left, 53, reason: 'under a project: where its rigs\' names start');
+    expect(tester.getTopLeft(find.text('No active agents')).dx - tester.getRect(sidebar).left, 53 + 22, reason: 'under a project: where its rigs\' names start');
     await tap('idleproj showing active agents');
     expect(tip('idleproj showing all agents'), findsOneWidget);
     expect(find.descendant(of: sidebar, matching: find.text('No active agents')), findsNothing);

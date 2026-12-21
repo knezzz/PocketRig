@@ -48,7 +48,10 @@ enum HostReach { checking, direct, viaSsh, offline }
 /// A host in Settings: its state shape, name, and one honest line, with the
 /// fix right there when it's degraded or offline. Tap to edit (the on/off switch is in the editor).
 class HostStateTile extends StatefulWidget {
-  const HostStateTile({super.key, required this.host, this.active = false, this.onSelect, this.selected = false});
+  const HostStateTile({super.key, required this.host, this.active = false, this.onSelect, this.selected = false, this.compact = false});
+
+  /// A page header's line: the state shape and the one honest line, with Retry and the fix, no name or ⋯ (the page has them).
+  final bool compact;
   final Host host;
   final bool active;
 
@@ -155,6 +158,31 @@ class _HostStateTileState extends State<HostStateTile> {
     }
   }
 
+  Widget _compact(Tokens k, Host h, String line, bool off) {
+    final status = switch (_reach) {
+      HostReach.checking => Status.idle,
+      HostReach.direct => Status.ok,
+      HostReach.viaSsh => Status.degraded,
+      HostReach.offline => Status.unreachable,
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        StatusShape(off ? Status.idle : status, semantics: false),
+        const SizedBox(width: 8),
+        Flexible(child: Text(line, style: metaText(context, color: _reach == HostReach.offline && !off ? k.removed : k.muted))),
+        if (_reach == HostReach.offline && !off) ...[const SizedBox(width: 8), _small('Retry', () => _retry(direct: true))],
+      ]),
+      if (_reach == HostReach.viaSsh && !off)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Wrap(spacing: 8, runSpacing: 4, children: [
+            _small(_fixing ? 'Restarting…' : 'How to fix', _fixing ? null : _howToFix),
+            _small('Retry direct', _fixing ? null : () => _retry(direct: true)),
+          ]),
+        ),
+    ]);
+  }
+
   Widget _small(String label, VoidCallback? onPressed) => OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
@@ -175,6 +203,7 @@ class _HostStateTileState extends State<HostStateTile> {
     };
     final line = _line;
     final off = !h.enabled;
+    if (widget.compact) return _compact(k, h, line, off);
     void edit() => widget.onSelect != null ? widget.onSelect!() : HostEditor.open(context, h);
     // Off is shown by the grey shape, the muted name and the line, never by fading the row: a faded switch reads as disabled.
     return Semantics(

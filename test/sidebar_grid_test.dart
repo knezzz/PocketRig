@@ -31,10 +31,10 @@ void main() {
     // Origin 16 (10 + 6): an icon in the 16 slot, then the 9 gap: the label at 41; +12 a level; a logo's 18 gap puts an agent at 50 + 12/level.
     expect(labelX('Home'), 41);
     expect(labelX('Needs you'), 41);
-    expect(labelX('app'), 41);
-    expect(labelX('conveyor'), 89, reason: 'a rig, one level in; its view button (36) comes before its grid icon');
-    expect(labelX('lead'), 118, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (36 + 8 more)');
-    expect(labelX('scratch'), 98, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is (36 in, after the view button), the label 9 on for the logo\'s wider gap');
+    expect(labelX('app'), 41 + 22); // a computer's projects sit 22 in
+    expect(labelX('conveyor'), 89 + 22, reason: 'a rig, one level in; its view button (36) comes before its grid icon');
+    expect(labelX('lead'), 118 + 22, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (36 + 8 more)');
+    expect(labelX('scratch'), 98 + 22, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is (36 in, after the view button), the label 9 on for the logo\'s wider gap');
     expect(find.descendant(of: sidebar, matching: find.text('Write the parser')), findsNothing, reason: 'a subagent is a count on its agent\'s row, no row');
     // The search row is on the grid: its icon in the 16 slot, level with the Inbox row's icon, its label at 41.
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.byIcon(Icons.search))).dx,
@@ -80,7 +80,7 @@ void main() {
     // Origin 22 (16 + 6): 16 slot + 9 gap = 47; 14 a level.
     expect(labelX('Home'), 47);
     expect(labelX('Needs you'), 47);
-    expect(labelX('app'), 47);
+    expect(labelX('app'), 47 + 22);
     for (final e in find.descendant(of: drawer, matching: find.byIcon(Icons.chevron_right)).evaluate()) {
       final x = tester.getCenter(find.byWidget(e.widget)).dx - box.left;
       expect(x == box.width - 22 - 8 || x < 100, isTrue, reason: 'a project\'s glyph ends at the row\'s inset; a team\'s is before its icon: $x');

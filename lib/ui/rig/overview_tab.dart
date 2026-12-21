@@ -185,8 +185,11 @@ class SectionLink extends StatelessWidget {
 /// A count over a label, in the state color; tapping goes where the rest is.
 class CountTile extends StatelessWidget {
   const CountTile(this.label, this.value,
-      {super.key, this.highlight = false, this.color, this.filled = false, this.onTap});
+      {super.key, this.highlight = false, this.color, this.filled = false, this.onTap, this.labelSize = 11});
   final String label;
+
+  /// The label's size: 12 where the tiles have the room.
+  final double labelSize;
   final String value;
   final bool highlight;
 
@@ -224,7 +227,7 @@ class CountTile extends StatelessWidget {
                     child: Text(value, style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700, color: number))),
                 FittedBox(
                     child: Text(label,
-                        maxLines: 1, style: TextStyle(fontSize: 11, color: filled && color != null ? color : fg))),
+                        maxLines: 1, style: TextStyle(fontSize: labelSize, color: filled && color != null ? color : fg))),
               ]),
             ),
           ),

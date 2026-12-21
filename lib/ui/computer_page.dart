@@ -4,16 +4,20 @@ import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
 import '../data/host_stats.dart';
+import '../data/usage_rings.dart' show usageNow;
 import '../models.dart';
 import 'desktop_shell.dart' show computerPanel, panelShows, showsInPanel;
 import 'hosts/host_editor.dart';
+import 'host_color.dart' show hostColor;
 import 'hosts/host_state_tile.dart' show HostStateTile;
+import 'usage_strip.dart' show HostUsageBar, HostUsageBars, usedColor;
 import '../clock.dart';
 import 'common.dart' show agoPhrase;
 import 'kit.dart';
 import 'plugins_screen.dart';
 import 'rig/overview_tab.dart' show CountTile;
 import 'schedules.dart';
+import 'progress_bar.dart';
 import 'sparkline.dart';
 import 'tab_strip.dart';
 import 'theme.dart';
@@ -62,13 +66,15 @@ class _ComputerPageState extends State<ComputerPage> {
   Widget build(BuildContext context) {
     final host = widget.host;
     final feed = fleet.feedFor(host);
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     showsInPanel(context, _panelKey); // the sidebar row of this computer lights
     return Scaffold(
       body: Column(children: [
         PageHeader(
-          titleIcon: const Icon(Icons.computer_outlined, size: 22),
+          // The computer's own colour tile, the one the sidebar shows.
+          titleIcon: Container(width: 22, height: 22, decoration: BoxDecoration(color: hostColor(host, Tokens.of(context)), borderRadius: BorderRadius.circular(5))),
           title: host.name,
-          bottom: Text(host.address, style: metaText(context, color: Tokens.of(context).muted)),
+          bottom: HostStateTile(key: ValueKey('state-${host.id}'), host: host, compact: true),
         ),
         TabStrip<ComputerTab>(
           values: ComputerTab.values,
@@ -77,16 +83,15 @@ class _ComputerPageState extends State<ComputerPage> {
           onChanged: (t) => setState(() => _tab = t),
           semanticLabel: 'Computer views',
           flush: true,
-          inset: 20,
-          tabPadding: 8,
+          inset: narrow ? 12 : 20,
+          // Five tabs share a 320 phone: 13 px and tight, like the rig page's.
+          tabPadding: narrow ? 3 : 8,
+          labelSize: narrow ? 13 : null,
         ),
         Expanded(
           child: switch (_tab) {
             ComputerTab.overview => ComputerOverview(host: host, feed: feed, sampler: widget.sampler),
-            ComputerTab.settings => Column(children: [
-              HostStateTile(key: ValueKey('state-${host.id}'), host: host),
-              Expanded(child: HostEditor(key: ValueKey(host.id), host: host)),
-            ]),
+            ComputerTab.settings => HostEditor(key: ValueKey(host.id), host: host),
             ComputerTab.usage => const UsageScreen(embedded: true),
             ComputerTab.schedules => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [SchedulesSection(host: host)]),
             ComputerTab.plugins => PluginsScreen(forHost: host, embedded: true),
@@ -134,7 +139,7 @@ class _ComputerOverviewState extends State<ComputerOverview> {
   }
 
   Future<void> _refresh() async {
-    if (!mounted || !windowActive.value || !TickerMode.of(context)) return; // only while this page shows and the app is in front
+    if (!mounted || !windowActive.value || !TickerMode.valuesOf(context).enabled) return; // only while this page shows and the app is in front
     final s = await _sampler.live(widget.host);
     if (mounted) setState(() => _live = s ?? _live);
   }
@@ -155,26 +160,50 @@ class _ComputerOverviewState extends State<ComputerOverview> {
         final working = seats.where((s) => s.state == SeatState.working).length;
         final needs = seats.where((s) => s.state == SeatState.needsYou).length;
         String gb(int b) => b >= 1 << 40 ? '${(b / (1 << 40)).toStringAsFixed(1)} TB' : '${(b / (1 << 30)).toStringAsFixed(b >= 10 * (1 << 30) ? 0 : 1)} GB';
-        Widget metric(String title, String? big, String? small, double? Function(HostSample) v, {double max = 100}) => _Metric(
-              title: title,
-              big: big,
-              small: small,
-              greyed: !fresh,
-              chart: Sparkline(samples: samples, value: v, span: _span, now: now, color: fresh ? k.accent : k.faint, max: max),
-            );
         final l = last;
+        // One metric: the number and the bar in the usage colours (grey under 60, amber from 60, red from 80), the line grey with a dot of the level.
+        Widget metric(String title, String? big, String? small, double? pct, double? Function(HostSample) v) {
+          final level = pct == null || !fresh ? k.muted : usedColor(pct, k);
+          return _Metric(
+            title: title,
+            big: big,
+            small: small,
+            color: level,
+            percent: pct,
+            chart: Sparkline(samples: samples, value: v, span: _span, now: now, color: fresh ? k.muted : k.faint, dot: fresh ? level : k.faint),
+          );
+        }
+
+        double? pctOf(num? used, num? total) => used == null || total == null || total == 0 ? null : 100 * used / total;
+        final loadPct = l?.load == null || l?.cores == null ? null : 100 * l!.load! / l.cores!;
+        final cards = <Widget>[
+          metric('Memory', l == null ? null : '${(100 * l.memUsed / l.memTotal).round()}%', l == null ? null : '${gb(l.memUsed)} of ${gb(l.memTotal)}', pctOf(l?.memUsed, l?.memTotal),
+              (s) => 100 * s.memUsed / s.memTotal),
+          metric('Storage', l == null ? null : '${(100 * l.diskUsed / l.diskTotal).round()}%', l == null ? null : '${gb(l.diskUsed)} of ${gb(l.diskTotal)}',
+              pctOf(l?.diskUsed, l?.diskTotal), (s) => 100 * s.diskUsed / s.diskTotal),
+          metric('CPU', l?.cpu == null ? null : '${l!.cpu!.round()}%', l?.cores == null ? null : '${l!.cores} cores', l?.cpu, (s) => s.cpu),
+          metric('Load', l?.load == null ? null : l!.load!.toStringAsFixed(2), l?.cores == null ? null : 'per ${l!.cores} cores', loadPct,
+              (s) => s.load == null || s.cores == null ? null : 100 * s.load! / s.cores!),
+          _PlanCard(host: widget.host),
+        ];
         return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
-          Row(children: [
-            CountTile('Agents', '${seats.length}'),
-            const SizedBox(width: 8),
-            CountTile('Working', '$working', color: working > 0 ? k.added : null),
-            const SizedBox(width: 8),
-            CountTile('Need you', '$needs', color: needs > 0 ? k.wait : null, highlight: needs > 0),
-            const SizedBox(width: 8),
-            CountTile('Teams', '${widget.feed.rigs.length}'),
-            const SizedBox(width: 8),
-            CountTile('Shells', '${widget.feed.shells.length}'),
-          ]),
+          LayoutBuilder(builder: (context, box) {
+            // 320 has no room for five tiles in a row at 12 px: two rows.
+            final tiles = [
+              CountTile('Agents', '${seats.length}', labelSize: 12),
+              CountTile('Working', '$working', color: working > 0 ? k.added : null, labelSize: 12),
+              CountTile('Need you', '$needs', color: needs > 0 ? k.wait : null, highlight: needs > 0, labelSize: 12),
+              CountTile('Teams', '${widget.feed.rigs.length}', labelSize: 12),
+              CountTile('Shells', '${widget.feed.shells.length}', labelSize: 12),
+            ];
+            Widget row(List<Widget> r, int fill) => Row(children: [
+                  for (final (i, t) in r.indexed) ...[if (i > 0) const SizedBox(width: 8), t],
+                  for (var i = 0; i < fill; i++) ...[const SizedBox(width: 8), const Expanded(child: SizedBox())],
+                ]);
+            return box.maxWidth < 360
+                ? Column(children: [row(tiles.sublist(0, 3), 0), const SizedBox(height: 8), row(tiles.sublist(3), 1)])
+                : row(tiles, 0);
+          }),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(
@@ -194,17 +223,22 @@ class _ComputerOverviewState extends State<ComputerOverview> {
           ]),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, box) {
-            final cols = box.maxWidth >= 640 ? 4 : 2;
+            final cols = box.maxWidth >= 640 ? 3 : 2;
             final w = (box.maxWidth - 12 * (cols - 1) - 0.5) / cols;
-            return Wrap(spacing: 12, runSpacing: 12, children: [
-            metric('Memory', l == null ? null : '${(100 * l.memUsed / l.memTotal).round()}%', l == null ? null : '${gb(l.memUsed)} of ${gb(l.memTotal)}',
-                (s) => 100 * s.memUsed / s.memTotal),
-            metric('Storage', l == null ? null : '${(100 * l.diskUsed / l.diskTotal).round()}%', l == null ? null : '${gb(l.diskTotal - l.diskUsed)} free of ${gb(l.diskTotal)}',
-                (s) => 100 * s.diskUsed / s.diskTotal),
-            metric('CPU', l?.cpu == null ? null : '${l!.cpu!.round()}%', l?.cores == null ? null : '${l!.cores} cores', (s) => s.cpu),
-            metric('Load', l?.load == null ? null : l!.load!.toStringAsFixed(2), l?.cores == null ? null : 'per ${l!.cores} cores', (s) => s.load,
-                max: (l?.cores ?? 4).toDouble()),
-            ].map((m) => SizedBox(width: w, child: m)).toList());
+            // A row of cards is as tall as its tallest.
+            return Column(children: [
+              for (var i = 0; i < cards.length; i += cols) ...[
+                if (i > 0) const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (var j = i; j < i + cols; j++) ...[
+                      if (j > i) const SizedBox(width: 12),
+                      SizedBox(width: w, child: j < cards.length ? cards[j] : const SizedBox()),
+                    ],
+                  ]),
+                ),
+              ],
+            ]);
           }),
         ]);
       },
@@ -213,28 +247,64 @@ class _ComputerOverviewState extends State<ComputerOverview> {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.title, required this.big, required this.small, required this.greyed, required this.chart});
+  const _Metric({required this.title, required this.big, required this.small, required this.color, required this.percent, required this.chart});
   final String title;
   final String? big, small;
-  final bool greyed;
+  final Color color;
+  final double? percent;
   final Widget chart;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
+    return _Card(title: title, children: [
+      Text(big ?? '—', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: color)),
+      if (small != null) Text(small!, style: metaText(context, color: k.muted)),
+      const SizedBox(height: 8),
+      ProgressBar(value: ((percent ?? 0) / 100).clamp(0, 1).toDouble(), color: color, track: k.border, height: 3, boxHeight: 5),
+      const Spacer(),
+      SizedBox(height: 44, width: double.infinity, child: chart),
+    ]);
+  }
+}
+
+/// The plan usage of this computer's accounts, the 5-hour and week bars the sidebar's Usage card draws.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({required this.host});
+  final Host host;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return _Card(title: 'Plan usage', children: [
+      ValueListenableBuilder(
+        valueListenable: usageNow,
+        builder: (context, _, __) => HostUsageBar.labelsFor(host).isEmpty
+            ? Text('No reading yet', style: metaText(context, color: k.muted))
+            : HostUsageBars(host: host),
+      ),
+    ]);
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
     return DecoratedBox(
-        decoration: BoxDecoration(color: k.surface, borderRadius: BorderRadius.circular(kCardRadius), border: Border.all(color: k.border)),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: metaText(context, color: k.muted)),
-            const SizedBox(height: 4),
-            Text(big ?? '—', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: greyed ? k.muted : k.ink)),
-            if (small != null) Text(small!, style: metaText(context, color: k.muted)),
-            const SizedBox(height: 10),
-            SizedBox(height: 44, width: double.infinity, child: chart),
-          ]),
-        ),
+      decoration: BoxDecoration(color: k.surface, borderRadius: BorderRadius.circular(kCardRadius), border: Border.all(color: k.border)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: metaText(context, color: k.muted)),
+          const SizedBox(height: 4),
+          ...children,
+        ]),
+      ),
     );
   }
 }

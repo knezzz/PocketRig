@@ -854,15 +854,24 @@ class _Projects extends StatelessWidget {
           if (fleet.feedFor(h).error != null)
             _OfflineRow(h)
           else
-            for (final p in fleet.feedFor(h).projects)
-              _ProjectGroup(
-                host: h,
-                project: p,
-                gapAbove: 6,
-                panel: h.id == active ? panelShows.value : null,
-                onPick: () => onPick(h, p.path),
-                onRig: (r, {enlarge}) => onRig(h, p.path, p.name, r, enlarge: enlarge),
+            // The projects sit under their computer: 22 px in, behind a hairline.
+            Padding(
+              padding: const EdgeInsets.only(left: 22),
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(left: BorderSide(color: k.divider))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final p in fleet.feedFor(h).projects)
+                    _ProjectGroup(
+                      host: h,
+                      project: p,
+                      gapAbove: 6,
+                      panel: h.id == active ? panelShows.value : null,
+                      onPick: () => onPick(h, p.path),
+                      onRig: (r, {enlarge}) => onRig(h, p.path, p.name, r, enlarge: enlarge),
+                    ),
+                ]),
               ),
+            ),
       ],
       // An empty list with the menu hidden would be a dead end.
       if (nothing && addable.isNotEmpty)

@@ -11,6 +11,7 @@ import '../rig/queue_board.dart' show TaskRow, showQueueCard;
 import '../rig/work_queue_screen.dart' show isOpenQueueState, openSeatOf;
 import '../rig/queue_actions.dart' show markItemDone, reassignItem;
 import '../thinking_dots.dart';
+import '../page_column.dart' show FullRow, PageGrid;
 import '../theme.dart';
 import 'project_status.dart';
 
@@ -217,23 +218,28 @@ class _ProjectWorkState extends State<ProjectWork> with Polling {
               _team = null;
             }),
           ),
-        for (final g in StatusGroup.values)
-          if (shown.where((r) => r.group == g).toList() case final rows when rows.isNotEmpty)
-            _GroupCard(
-              group: g,
-              count: count(g),
-              rows: rows,
-              limit: g == StatusGroup.done ? _doneShown : _openShown,
-              expanded: _expanded.contains(g),
-              onMore: () => setState(() => _expanded.add(g)),
-              byId: byId,
-              now: now,
-              onOpen: _open,
-              onAnswer: _answer,
-              yours: _yours,
-            ),
+        // The groups flow in the Mac's card grid; the one that waits for you spans the row.
+        PageGrid(children: [
+          for (final g in StatusGroup.values)
+            if (shown.where((r) => r.group == g).toList() case final rows when rows.isNotEmpty)
+              (g == StatusGroup.waiting ? (Widget w) => FullRow(child: w) : (Widget w) => w)(
+                _GroupCard(
+                  group: g,
+                  count: count(g),
+                  rows: rows,
+                  limit: g == StatusGroup.done ? _doneShown : _openShown,
+                  expanded: _expanded.contains(g),
+                  onMore: () => setState(() => _expanded.add(g)),
+                  byId: byId,
+                  now: now,
+                  onOpen: _open,
+                  onAnswer: _answer,
+                  yours: _yours,
+                ),
+              ),
+        ]),
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: 16),
           child: Text('Tap a number to show only that group. Tap a row to open the task.', style: metaText(context, color: k.muted)),
         ),
       ],
@@ -323,7 +329,7 @@ class _GroupCard extends StatelessWidget {
     final visible = expanded ? rows : rows.take(limit).toList();
     final rest = rows.length - visible.length;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.only(bottom: isDesktop ? 0 : 16), // the Mac grid has its own gap
       child: Container(
         decoration: BoxDecoration(
           color: amber ? k.waitFill : k.surface,

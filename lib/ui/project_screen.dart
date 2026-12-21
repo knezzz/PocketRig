@@ -5,6 +5,7 @@ import 'action_rows.dart' show showActionRows;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/host_store.dart' show isDesktop;
 import 'page_column.dart';
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
@@ -75,7 +76,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   late int _tab = widget.tab;
   bool _showStopped = false;
 
-  /// The views are numbered: Overview 0 … Shells 4, Schedules 5, then the host's plugin tabs from here.
+  /// The views are numbered: Overview 0 … Shells 4, Schedules 5, Work 6, then the host's plugin tabs from here.
   static const _schedulesTab = 5, _workTab = 6, _firstPluginTab = 7;
 
   /// From `git worktree list`, main checkout first; null until loaded.
@@ -879,7 +880,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 ),
               ],
               // Under the title row, across the whole width: path · host · N worktrees; then the tabs, as on the rig page. The
-              // built-in views are 0-5 (Shells only while there are some); the host's plugin tabs follow, from 6.
+              // built-in views are 0-6 (Shells only while there are some); the host's plugin tabs follow, from 7.
               bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 HeaderSubLine(children: [
                   Text(displayPath(widget.path), style: headerSubLineStyle(context)),
@@ -918,7 +919,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ]);
                 },
                 child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                    padding: isDesktop ? const EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, 28) : const EdgeInsets.fromLTRB(20, 12, 20, 28),
                     children: [
                       overview,
                       agents,

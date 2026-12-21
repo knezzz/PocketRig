@@ -208,7 +208,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1)); // the page slides in
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Teams and worktrees ›'));
     await tester.pumpAndSettle();
     expect(find.byType(ProjectScreen), findsOneWidget);
     await tester.tap(find.text('Shells 2'));

@@ -53,3 +53,41 @@ class PageColumn extends StatelessWidget {
 /// A page's body: the whole pane to the gutter on the Mac, a [PageColumn] on the phone (and in a narrow test window).
 Widget pageBody(Widget child, {Alignment alignment = Alignment.topCenter}) =>
     isDesktop ? child : PageColumn(alignment: alignment, child: child);
+
+/// The Mac's page rule: the page fills the window (32 px margins, no max width); its cards flow row by row in 1, 2 or 3 columns
+/// (under 900, 900 to 1399, 1400 and up) with a 16 px gap, never narrower than 360. A [FullRow] card takes the whole row. On a
+/// phone it is a plain column.
+const pageGap = 16.0;
+
+/// The Mac page's side margin (32), 24 above; the phone keeps its own.
+const pageMargin = 32.0;
+
+/// A page's old width cap: none on the Mac (it fills the window), as it was on the phone.
+double capWidth(double phone) => isDesktop ? double.infinity : phone;
+int pageColumns(double w) => w < 900 ? 1 : (w < 1400 ? 2 : 3);
+
+/// A card of a [PageGrid] that spans the full row (a list of wide rows, a long command, a reply field).
+class FullRow extends StatelessWidget {
+  const FullRow({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+class PageGrid extends StatelessWidget {
+  const PageGrid({super.key, required this.children, this.gap = pageGap});
+  final List<Widget> children;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktop) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in children) c]);
+    return LayoutBuilder(builder: (context, box) {
+      final cols = pageColumns(box.maxWidth);
+      final cell = (box.maxWidth - gap * (cols - 1)) / cols;
+      return Wrap(spacing: gap, runSpacing: gap, children: [
+        for (final c in children) SizedBox(width: c is FullRow ? box.maxWidth : cell, child: c),
+      ]);
+    });
+  }
+}

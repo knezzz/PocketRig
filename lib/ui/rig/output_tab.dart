@@ -13,6 +13,7 @@ import '../artifact_viewer.dart';
 import '../chat/media_view.dart';
 import '../common.dart';
 import '../status_shape.dart';
+import '../page_column.dart' show capWidth;
 import '../theme.dart';
 
 /// The team's Output tab: what its agents changed (files), made (images, artifacts) and run (shells), each in a card that opens and
@@ -145,7 +146,7 @@ class _OutputTabState extends State<OutputTab> {
                     last: last,
                     onTap: () => _open(m),
                   );
-              return Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+              return Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: capWidth(760)), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
                 _Section('Files changed', files.length, focus: widget.section == 'Files changed', [
                   for (final (i, m) in files.indexed) media(m, Icons.description_outlined, last: i == files.length - 1),
                 ], empty: 'No files changed yet'),

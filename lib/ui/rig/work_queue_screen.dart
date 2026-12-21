@@ -381,7 +381,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                   Align(
                       alignment: Alignment.topLeft,
                       child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 720),
+                          constraints: BoxConstraints(maxWidth: capWidth(720)),
                           child: ProgressBody(key: ValueKey('progress-${widget.rig.id}'), rig: widget.rig, mission: _mission))),
                 ])),
           ),
@@ -507,7 +507,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
             : Align(
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: BoxConstraints(maxWidth: capWidth(640)),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: DecoratedBox(

@@ -10,6 +10,7 @@ import '../shells_screen.dart' show ShellsScreen;
 import '../kit.dart';
 import '../pr_colors.dart';
 import '../link_button.dart';
+import '../page_column.dart' show capWidth;
 import '../theme.dart';
 import 'seats_tab.dart';
 import 'work_queue_screen.dart';
@@ -154,7 +155,7 @@ class RigBody extends StatelessWidget {
           Align(
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: BoxConstraints(maxWidth: capWidth(760)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: agentsColumn),
             ),
           ),

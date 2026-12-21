@@ -322,7 +322,7 @@ class _RecentScreenState extends State<RecentScreen> {
             ]);
           }
           final list = PageColumn(
-              maxWidth: 720,
+              maxWidth: capWidth(720),
               alignment: Alignment.topLeft,
               child: RefreshIndicator(
                 onRefresh: _refresh,

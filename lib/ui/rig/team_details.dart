@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../main.dart' show AppScope;
 import '../../models.dart';
+import '../../data/host_store.dart' show isDesktop;
+import '../page_column.dart' show FullRow, PageGrid;
 import '../setting_row.dart';
 import '../theme.dart';
 import 'rig_messages_section.dart';
@@ -55,13 +57,9 @@ class _TeamDetailsState extends State<TeamDetails> {
         onPressed: () => stopped ? deleteRig(context, rig, onDeleted: onDeleted) : stopRig(context, rig, seats),
         child: Text(stopped ? 'Delete…' : 'Stop…'));
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 20, isDesktop ? 24 : 12, isDesktop ? 32 : 20, 24),
       children: [
-        Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PageGrid(children: [
             SettingGroup('About', [
               if (host != null) SettingRow('Computer', value: host.name),
               if (host != null && host.rigLabel(rig.name) != rig.name) SettingRow('Name in OpenRig', sub: 'The team is shown under another name in this app.', value: rig.name),
@@ -83,7 +81,7 @@ class _TeamDetailsState extends State<TeamDetails> {
               SettingRow(stopped ? 'Delete team' : 'Stop team',
                   sub: stopped ? 'Removes it from the computer.' : 'Agents stop. The chats stay.', trailing: redButton),
             ]),
-            const SizedBox(height: 20),
+            FullRow(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             RigMessagesSection(rig: rig, active: active),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkScreen(rig: rig, initialTab: 1))),
@@ -91,11 +89,9 @@ class _TeamDetailsState extends State<TeamDetails> {
               label: const Text('Handoffs between agents'),
               style: sheetAction,
             ),
-            const SizedBox(height: 20),
-            TeamActivity(rig: rig, seats: seats),
-            ]),
-          ),
-        ),
+            ])),
+            FullRow(child: TeamActivity(rig: rig, seats: seats)),
+        ]),
       ],
     );
   }

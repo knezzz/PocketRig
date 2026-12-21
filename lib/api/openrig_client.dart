@@ -183,6 +183,27 @@ class OpenRigClient {
     }
   }
 
+  /// Where a browser on this device opens OpenRig Studio (0.8.0+), from GET /healthz, or null when Studio isn't ready or
+  /// can't be reached from here. Studio listens on the host's loopback only, so [thisComputer] opens that address; any
+  /// other device only through a Tailscale Serve address the owner put in front of it.
+  Future<String?> studioUrl({required bool thisComputer}) async {
+    try {
+      final res = await _http.get(_u('/healthz')).timeout(_timeout);
+      return studioUrlFrom(jsonDecode(res.body), thisComputer: thisComputer);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static String? studioUrlFrom(Object? healthz, {required bool thisComputer}) {
+    final s = healthz is Map ? healthz['studio'] : null;
+    if (s is! Map || s['state'] != 'ready') return null;
+    if (thisComputer && s['url'] is String) return s['url'] as String;
+    final served = s['served'] is Map ? (s['served'] as Map)['origins'] : null;
+    return served is List ? served.whereType<String>().firstOrNull : null;
+  }
+
   // ---- Core app job: /api/apps/v1 (OpenRig 0.7.22+, "answer a structured question") ----
 
   /// GET /api/apps/v1/capabilities. True only for the v1 contract that takes option and typed answers. A 401 means the

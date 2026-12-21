@@ -44,7 +44,7 @@ The `ios/` and `android/` folders are committed, so no `flutter create` is neede
 
 The Xcode projects (`ios/`, `macos/`) are signed with the author's team. Set your own `DEVELOPMENT_TEAM` in Xcode (Runner target, Signing & Capabilities), and change the bundle ids if you ship your own build.
 
-**OpenRig version:** the daemon API used here was checked against **OpenRig 0.7.32** (`@openrig/cli`; release notes up to 0.7.32, daemon routes read in the 0.7.32 package). The API is internal and changes between releases, so if `rig --version` on your host is newer and something breaks, the fix belongs in `lib/api/openrig_client.dart`.
+**OpenRig version:** the daemon API used here was checked against **OpenRig 0.8.1** (`@openrig/cli`; release notes up to 0.8.1, daemon routes read in the 0.8.1 package). The API is internal and changes between releases, so if `rig --version` on your host is newer and something breaks, the fix belongs in `lib/api/openrig_client.dart`.
 
 **Keeping up with OpenRig:** `rig up rigs/whats-new.yaml` starts a one-seat rig that reads [openrig.dev/whats-new](https://openrig.dev/whats-new) every week (a `periodic-reminder` watchdog it registers itself), checks new releases against the API above, fixes what changed on a `whats-new/<version>` branch and asks before it opens a pull request. Its instructions are in `rigs/roles/whats-new-scout.md`.
 
@@ -143,7 +143,7 @@ Codex seats are terminal-only for now.
 
 Everything goes through `lib/api/openrig_client.dart`:
 
-- `GET /healthz` (also gives the daemon version, `semver`)
+- `GET /healthz` (also gives the daemon version, `semver`, and from 0.8.0 where Studio answers, `studio`)
 - `GET /api/seat/status/:seatRef` (the seat's effective permission mode)
 - `GET /api/ps`
 - `GET /api/rigs/:rigId/nodes`

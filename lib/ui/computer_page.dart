@@ -10,9 +10,9 @@ import '../models.dart';
 import 'desktop_shell.dart' show computerPanel, panelShows, showsInPanel;
 import 'hosts/host_editor.dart';
 import 'host_color.dart' show hostColor;
-import 'hosts/host_state_tile.dart' show HostStateTile;
-import 'account_lines.dart' show AccountWindows, AccountsWatch;
-import 'usage_strip.dart' show usedColor;
+import 'hosts/host_state_tile.dart' show HostStateTile, runningTeams;
+import 'account_lines.dart' show AccountsWatch;
+import 'usage_strip.dart' show HostUsageBar, usageColor, usedColor;
 import '../clock.dart';
 import 'common.dart' show agoPhrase;
 import 'kit.dart';
@@ -195,7 +195,7 @@ class _ComputerOverviewState extends State<ComputerOverview> {
               CountTile('Agents', '${seats.length}', labelSize: 12),
               CountTile('Working', '$working', color: working > 0 ? k.added : null, labelSize: 12),
               CountTile('Need you', '$needs', color: needs > 0 ? k.wait : null, highlight: needs > 0, labelSize: 12),
-              CountTile('Teams', '${widget.feed.rigs.length}', labelSize: 12),
+              CountTile('Teams', '${runningTeams(widget.feed)}', labelSize: 12),
               CountTile('Shells', '${widget.feed.shells.length}', labelSize: 12),
             ];
             Widget row(List<Widget> r, int fill) => Row(children: [
@@ -288,10 +288,21 @@ class _PlanCard extends StatelessWidget {
             var blocks = accountBlocks([host], all);
             if (blocks.isEmpty) blocks = accountBlocks(hosts, all);
             if (blocks.isEmpty) return Text('No reading yet', style: metaText(context, color: k.muted));
+            final now = HostUsageBar.clock();
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final b in blocks) ...[
                 Text(providerName(b.reading.provider), style: metaText(context, color: k.muted)),
-                AccountWindows(b.reading),
+                // One label column, so both bars start at the same x.
+                for (final w in b.reading.windows)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(children: [
+                      SizedBox(width: 48, child: Text(w.window == 'weekly' ? 'Week' : '5-hour', style: metaText(context, color: k.muted))),
+                      Expanded(child: ProgressBar(value: w.usedPercent / 100, color: usageColor(w, now, k), track: k.border, tick: w.pace(now), tickColor: k.ink, height: 3, boxHeight: 9)),
+                      const SizedBox(width: 6),
+                      Text('${w.usedPercent}%', style: metaText(context, color: usageColor(w, now, k)).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
               ],
             ]);
           },

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../api/daemon_route.dart';
 import '../../api/openrig_client.dart';
-import '../../data/fleet.dart' show fleet;
+import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../data/host_setup.dart';
 import '../../data/push.dart';
 import '../../ssh/ssh_exec.dart';
@@ -144,10 +144,13 @@ class _HostStateTileState extends State<HostStateTile> {
         return 'checking…';
       case HostReach.direct:
         final live = AppScope.clientFor(h).live.connected.value;
+        // The Teams tile counts from the same feed, so the two agree.
+        final feed = fleet.feedFor(h);
+        final teams = feed.rigs.isEmpty ? _rigs : runningTeams(feed);
         return [
           'online',
           if (live) 'live',
-          if (_rigs != null) '$_rigs team${_rigs == 1 ? '' : 's'}',
+          if (teams != null) '$teams team${teams == 1 ? '' : 's'}',
           if (_version != null) 'OpenRig $_version',
         ].join(' · ');
       case HostReach.viaSsh:
@@ -274,3 +277,6 @@ extension on Widget {
   Widget withFix({required bool show, required Widget child}) =>
       show ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [this, child]) : this;
 }
+
+/// The teams a computer is running (not stopped): the header line and the Teams tile read this one count.
+int runningTeams(HostFeed f) => f.rigs.where((r) => r.rig.status != 'stopped').length;

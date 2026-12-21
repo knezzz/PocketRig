@@ -280,7 +280,16 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
   late final _stripes = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
 
   @override
+  void initState() {
+    super.initState();
+    windowActive.addListener(_rebuild); // another app in front: the stripes stand still
+  }
+
+  void _rebuild() => setState(() {});
+
+  @override
   void dispose() {
+    windowActive.removeListener(_rebuild);
     _stripes.dispose();
     super.dispose();
   }
@@ -290,7 +299,7 @@ class _StartingCardState extends State<StartingCard> with SingleTickerProviderSt
     final k = Tokens.of(context);
     final agents = widget.agents;
     final up = agents.where((s) => !s.notReady).length;
-    final still = MediaQuery.disableAnimationsOf(context) || !animateStatusSpinners;
+    final still = MediaQuery.disableAnimationsOf(context) || !animateStatusSpinners || !windowActive.value;
     if (still && _stripes.isAnimating) _stripes.stop();
     if (!still && !_stripes.isAnimating) _stripes.repeat();
     return CustomPaint(

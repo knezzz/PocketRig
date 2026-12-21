@@ -50,13 +50,19 @@ Future<void> main() async {
   await uxLog.start();
   // Home-screen widgets read what this writes; they never call the daemon.
   UsageRingsRefresher(store).start();
+  watchWindowActive();
+  runApp(PocketRigApp(store: store));
+}
+
+/// Feeds [windowActive], which stops every always-on animation: the phone's app lifecycle, on the Mac the window's key status
+/// (its lifecycle stays 'resumed' behind another app; MainFlutterWindow reports the key status on this channel). The app and the
+/// design demo both call this.
+void watchWindowActive() {
   if (Platform.isMacOS) {
-    // The Mac's lifecycle stays 'resumed' behind another app; the window's key status (MainFlutterWindow) is what changes.
     const MethodChannel('dev.pocketrig/window').setMethodCallHandler((c) async => c.method == 'active' ? windowActive.value = c.arguments == true : null);
   } else {
     AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
   }
-  runApp(PocketRigApp(store: store));
 }
 
 /// Gives every screen the host store and a client for the active host.

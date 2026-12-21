@@ -335,6 +335,7 @@ Future<void> main() async {
   if (demoThemeMode case final mode?) appearance.value = mode;
   // No deep links and so no push registration (no notification permission dialog), and no debug-panel bug button.
   debugOverlay.value = false;
+  watchWindowActive(); // as the app does: spinners and dots stand still while another app is in front
   runApp(PocketRigApp(store: store, deepLinks: false));
   if (_screen.isNotEmpty) Future<void>.delayed(const Duration(seconds: 3), () => _open(_screen));
   // scripts/demo-screen.sh writes a screen name here; the running demo opens it (no rebuild, no clicking).

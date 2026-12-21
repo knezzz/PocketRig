@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../data/projects.dart' show shQuote;
 import '../models.dart';
 import 'host_keys.dart';
@@ -59,8 +61,7 @@ class HostWorker {
     final id = _id++, done = _runs[id] = Completer<Uint8List>();
     _to!.send(['run', id, script]);
     return done.future.timeout(const Duration(seconds: 90), onTimeout: () {
-      _runs.remove(id);
-      close();
+      _runs.remove(id); // this run only: the worker keeps its tails
       throw TimeoutException('sync on ${host.name}');
     }).whenComplete(() {
       _runs.remove(id);
@@ -143,62 +144,137 @@ class HostWorker {
   }
 }
 
-/// The worker isolate: one SSH connection, shared by every job.
+/// Opens the worker's SSH connections; tests swap in fakes (the worker's loop runs in the test's isolate there).
+@visibleForTesting
+Future<dynamic> Function(Host host)? debugClientFor;
+
+/// Channels one connection carries at once: sshd's MaxSessions is 10 by default, and a tail's `wc` or a sync rides a channel
+/// beside the long ones.
+const maxChannels = 8;
+
+/// How long the worker waits for a sync's output before giving up on that run alone.
+const runLimit = Duration(seconds: 80);
+
+class _Conn {
+  _Conn(this.client);
+  final dynamic client;
+  int channels = 0;
+  bool get dead => client.isClosed as bool;
+}
+
+/// The worker's connections: a job takes a channel on one with room, and a new connection opens past [maxChannels] (like
+/// [SshPool.maxLeases]); a connection that died is dropped, and only then.
+class _Conns {
+  _Conns(this.host);
+  final Host host;
+  final list = <_Conn>[];
+  Future<void>? _opening;
+
+  Future<_Conn> take() async {
+    while (true) {
+      list.removeWhere((c) => c.dead);
+      final room = list.where((c) => c.channels < maxChannels).firstOrNull;
+      if (room != null) {
+        room.channels++;
+        return room;
+      }
+      // One new connection at a time: jobs arriving together wait for it and then share its room.
+      await (_opening ??= _open().whenComplete(() => _opening = null));
+    }
+  }
+
+  Future<void> _open() async {
+    final c = await (debugClientFor?.call(host) ?? sshConnect(host, pin: false));
+    list.add(_Conn(c));
+  }
+
+  void give(_Conn c) {
+    if (c.channels > 0) c.channels--;
+  }
+
+  /// A call on [c] failed: drop it only if the link is really gone (closed, or not answering a ping), so one run's failure
+  /// does not end every tail on it.
+  Future<void> failed(_Conn c) async {
+    var alive = !c.dead;
+    if (alive) {
+      try {
+        await (c.client.ping() as Future<dynamic>).timeout(const Duration(seconds: 3));
+      } catch (_) {
+        alive = false;
+      }
+    }
+    if (!alive) {
+      list.remove(c);
+      c.client.close();
+    }
+  }
+
+  void closeAll() {
+    for (final c in list) {
+      c.client.close();
+    }
+    list.clear();
+  }
+}
+
+/// The worker isolate: the connections, shared by every job.
 Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
   final (out, host, gate) = args;
   useSshGate(gate);
   final inbox = ReceivePort();
   out.send(inbox.sendPort);
-  Future<dynamic>? connecting;
-  dynamic client;
-  // One connect at a time: twenty jobs arriving together share it.
-  Future<dynamic> connected() {
-    if (client != null && !(client.isClosed as bool)) return Future.value(client);
-    return connecting ??= sshConnect(host, pin: false).then((c) => client = c).whenComplete(() => connecting = null);
-  }
-
-  void dropClient() {
-    client?.close();
-    client = null;
-  }
-
+  final conns = _Conns(host);
   final sessions = <int, dynamic>{};
+  final stopped = <int>{};
   await for (final m in inbox) {
     if (m == null) {
-      dropClient();
+      conns.closeAll();
       inbox.close();
       break;
     }
     final msg = m as List;
     switch (msg[0]) {
       case 'run':
-        unawaited(_runJob(out, host, connected, dropClient, msg[1] as int, msg[2] as String));
+        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String));
       case 'tail':
-        unawaited(_tailJob(msg[2] as SendPort, connected, sessions, msg[1] as int, msg[3] as String, msg[4] as int, msg[5] as bool, msg[6] as int));
+        unawaited(_tailJob(msg[2] as SendPort, conns, sessions, stopped, msg[1] as int, msg[3] as String, msg[4] as int, msg[5] as bool, msg[6] as int));
       case 'stop':
-        sessions.remove(msg[1])?.close();
+        final id = msg[1] as int;
+        final session = sessions.remove(id);
+        if (session != null) {
+          session.close();
+        } else {
+          stopped.add(id); // still connecting: its job closes the channel as soon as it has one
+        }
     }
   }
 }
 
-Future<void> _runJob(SendPort out, Host host, Future<dynamic> Function() connected, void Function() dropClient, int id, String script) async {
+Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
+  _Conn? c;
   try {
-    final bytes = (await (await connected()).run(script, stderr: false)) as Uint8List;
+    c = await conns.take();
+    final bytes = (await (c.client.run(script, stderr: false) as Future<dynamic>).timeout(runLimit)) as Uint8List;
     out.send((id, TransferableTypedData.fromList([bytes])));
   } catch (e) {
-    dropClient();
     out.send((id, e is HostKeyChangedException ? e : '$e'));
+    if (c != null) unawaited(conns.failed(c));
+  } finally {
+    if (c != null) conns.give(c);
   }
 }
 
 /// The SSH side of [SessionLogTail] for one log: sends where the read starts as `(offset, restarted, end)` (end: the log's size
 /// then, if measured), `true` once it's streaming, then the bytes; a String on failure; `null` when it ended. Hosts reach here
 /// already pinned, since the chat found the log over SSH first, and a pin here wouldn't be saved.
-Future<void> _tailJob(SendPort job, Future<dynamic> Function() connected, Map<int, dynamic> sessions, int id, String path, int from,
+Future<void> _tailJob(SendPort job, _Conns conns, Map<int, dynamic> sessions, Set<int> stopped, int id, String path, int from,
     bool resuming, int historyBytes) async {
   var offset = from;
+  _Conn? c;
   try {
-    final client = await connected();
+    c = await conns.take();
+    if (stopped.contains(id)) return;
+    final client = c.client;
     if (offset < 0 || resuming) {
       final got = (await client.run('wc -c < ${shQuote(path)}', stderr: false)) as Uint8List;
       final measured = int.tryParse(utf8.decode(got, allowMalformed: true).trim());
@@ -210,17 +286,25 @@ Future<void> _tailJob(SendPort job, Future<dynamic> Function() connected, Map<in
       }
       job.send((offset, restarted, measured));
     }
+    if (stopped.contains(id)) return;
     // tail -F never reads stdin and has no tty to hang up, so a dropped channel left it running
     // forever on a quiet log. sshd closes stdin when the channel goes: kill tail then.
     final session = await client.execute('exec 3<&0; tail -c +${offset + 1} -F -- ${shQuote(path)} & t=\$!; '
         '{ cat <&3 >/dev/null; kill \$t; } >/dev/null 2>&1 & wait \$t');
+    if (stopped.contains(id)) {
+      session.close(); // stopped while the channel was opening
+      return;
+    }
     sessions[id] = session;
     job.send(true);
     await session.stdout.forEach(job.send);
   } catch (e) {
     job.send('$e');
+    if (c != null) unawaited(conns.failed(c));
   } finally {
     sessions.remove(id);
+    stopped.remove(id);
+    if (c != null) conns.give(c);
     job.send(null);
   }
 }

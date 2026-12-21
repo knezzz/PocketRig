@@ -46,4 +46,128 @@ void main() {
       expect(m.whereType<String>(), isNotEmpty, reason: 'and got the reason');
     }
   });
+
+  group('on fake connections', () {
+    final made = <_FakeClient>[];
+    late HostWorker w;
+    setUp(() {
+      made.clear();
+      HostWorker.spawn = (w, from) async {
+        unawaited(hostWorkerMain((from, w.host, null)));
+        return null;
+      };
+      debugClientFor = (h) async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return _FakeClient()..also(made.add);
+      };
+    });
+    tearDown(() {
+      debugClientFor = null;
+      w.close();
+      resetSshGates();
+    });
+    Host mk(String id) => Host(id: id, name: 'Mini', address: '100.1.1.1', sshUser: 'u', privateKeyPem: 'x');
+
+    Future<(int, ReceivePort, List<Object?>)> tailOf(Host h, int i) async {
+      final port = ReceivePort();
+      final msgs = <Object?>[];
+      port.listen(msgs.add);
+      final id = await HostWorker.of(h).tail(port.sendPort, '/log/$i', -1, false, 1000);
+      return (id, port, msgs);
+    }
+
+    test('twenty tails spread over at least 3 connections, never more than 8 channels on one', () async {
+      final h = mk('f1');
+      w = HostWorker.of(h);
+      final all = await Future.wait([for (var i = 0; i < 20; i++) tailOf(h, i)]);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(made.length, greaterThanOrEqualTo(3));
+      expect(made.every((c) => c.peak <= maxChannels), isTrue, reason: made.map((c) => c.peak).toString());
+      for (final (_, _, msgs) in all) {
+        expect(msgs, contains(true), reason: 'every tail is streaming');
+      }
+    });
+
+    test('a failed sync run leaves the other tails alive and the connection open', () async {
+      final h = mk('f2');
+      w = HostWorker.of(h);
+      final t = [for (var i = 0; i < 3; i++) await tailOf(h, i)];
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await expectLater(HostWorker.of(h).run('FAIL'), throwsA(anything));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(made.single.closed, isFalse, reason: 'the link answers: it stays');
+      for (final (_, _, msgs) in t) {
+        expect(msgs.contains(null), isFalse, reason: 'no tail was ended by another job failing');
+      }
+      expect((await HostWorker.of(h).run('echo ok')).isNotEmpty, isTrue);
+    });
+
+    test('a tail stopped while it connects or measures leaves no channel open', () async {
+      final h = mk('f3');
+      w = HostWorker.of(h);
+      final (id, _, msgs) = await tailOf(h, 0);
+      HostWorker.of(h).stop(id); // before the connection even exists
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(made.single.open, 0);
+      expect(msgs, isNot(contains(true)));
+      final (id2, _, _) = await tailOf(h, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      made.single.slowRun = true; // its wc takes a while: stop lands in the middle
+      final (id3, _, msgs3) = await tailOf(h, 2);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      HostWorker.of(h).stop(id3);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(msgs3, isNot(contains(true)), reason: 'it never started streaming');
+      HostWorker.of(h).stop(id2);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(made.single.open, 0, reason: 'every channel was closed');
+    });
+  });
+}
+
+extension _Also<T> on T {
+  void also(void Function(T) f) => f(this);
+}
+
+class _FakeSession {
+  _FakeSession(this._c);
+  final _FakeClient _c;
+  final _out = StreamController<Uint8List>();
+  Stream<Uint8List> get stdout => _out.stream;
+  bool _closed = false;
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _c.open--;
+    _out.close();
+  }
+}
+
+class _FakeClient {
+  int open = 0, peak = 0;
+  bool closed = false, slowRun = false;
+  bool get isClosed => closed;
+  void _use() {
+    open++;
+    if (open > peak) peak = open;
+  }
+
+  Future<Uint8List> run(String script, {bool stderr = true}) async {
+    _use();
+    try {
+      await Future<void>.delayed(slowRun ? const Duration(milliseconds: 150) : const Duration(milliseconds: 5));
+      if (script == 'FAIL') throw StateError('the command failed');
+      return Uint8List.fromList(script.startsWith('wc') ? '100\n'.codeUnits : 'ok'.codeUnits);
+    } finally {
+      open--;
+    }
+  }
+
+  Future<_FakeSession> execute(String cmd) async {
+    _use();
+    return _FakeSession(this);
+  }
+
+  Future<void> ping() async {}
+  void close() => closed = true;
 }

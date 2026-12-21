@@ -622,9 +622,11 @@ class GraphSeatCard extends StatelessWidget {
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
     final small = metaText(context, size: 11);
-    // A plain card; only a seat that asks you is tinted amber (stopped dimmed). Its state shows in the icon and the state word.
-    final fill = asks ? k.waitFill : k.fill;
-    final line0 = asks ? k.waitLine : (status == Status.working ? Status.working.color(k) : k.divider);
+    // The seat's live status as on the work cards (one Status.wash): a faded fill of its colour and a 35% outline for working, shell and
+    // failed; a seat that asks you is amber; idle stays plain; stopped is dimmed.
+    final tinted = status == Status.working || status == Status.shell || status == Status.failed;
+    final fill = asks ? k.waitFill : (tinted ? status.wash(k, k.fill, color: status.color(k)) : k.fill);
+    final line0 = asks ? k.waitLine : (tinted ? Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill) : k.divider);
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
     return Semantics(
       button: true,

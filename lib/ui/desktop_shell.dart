@@ -1219,6 +1219,8 @@ class _RigGroup extends StatelessWidget {
             depth: depth + 1,
             leadInset: _teamIconInset + 8, // its icon a step right of the team's grid icon
             status: s.held ? Status.idle : statusOf(s, feed),
+            // An agent that needs you paints its whole row amber, as before.
+            tint: !s.held && statusOf(s, feed) == Status.needsYou ? Tokens.of(context).waitFill : null,
             statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
             name: s.logicalId,

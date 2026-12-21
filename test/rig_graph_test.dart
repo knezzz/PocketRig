@@ -85,7 +85,7 @@ void main() {
     expect(GraphModel.build([for (final s in seats) if (s.state != SeatState.needsYou) s], topo, const []).pods.contains(youId), isFalse);
   });
 
-  testWidgets('a seat box is plain; one that asks you is amber', (tester) async {
+  testWidgets('a seat box wears its status (working, shell, failed tinted); one that asks you is amber; idle is plain', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -104,9 +104,18 @@ void main() {
           case Status.needsYou:
             expect(box.color, k.waitFill);
             expect((box.border! as Border).top.color, k.waitLine);
-          case Status.working:
-            expect(box.color, k.fill);
-            expect((box.border! as Border).top.color, Status.working.color(k), reason: '${x.logicalId}: a working seat has a green border');
+          case Status.working || Status.shell || Status.failed:
+            final fill = status.wash(k, k.fill, color: status.color(k));
+            expect(box.color, fill, reason: '${x.logicalId}: a faded fill of its status colour');
+            expect(box.color, isNot(k.fill));
+            double ratio(Color a, Color b) {
+              final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+              return x > y ? x / y : y / x;
+            }
+            for (final text in [status.color(k), k.ink, k.muted]) {
+              expect(ratio(text, box.color!), greaterThanOrEqualTo(4.5), reason: '${x.logicalId}: text $text on its tint');
+            }
+            expect((box.border! as Border).top.color, Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill));
           default:
             expect(box.color, k.fill, reason: '${x.logicalId} is plain');
             expect((box.border! as Border).top.color, k.divider);

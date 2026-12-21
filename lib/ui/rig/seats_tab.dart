@@ -166,6 +166,7 @@ class SeatRow extends StatelessWidget {
       task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
+      tint: starting || status == Status.idle ? k.surface : status.wash(k, k.surface, color: status.color(k)),
       dim: starting,
       onTap: starting ? null : onTap,
       onMore: onMore,

@@ -33,6 +33,8 @@ void main() {
     expect(reminderWhen(DateTime(2026, 12, 23, 8), now), 'tomorrow 08:00');
     expect(reminderWhen(DateTime(2026, 12, 25, 8), now), 'Dec 25 08:00');
     expect(reminderWhen(DateTime(2026, 12, 22, 7), now), 'due now');
+    expect(reminderNext(DateTime(2026, 12, 23, 8), now), 'tomorrow 08:00');
+    expect(reminderNext(DateTime(2026, 12, 22, 14, 30), now), 'next 14:30');
   });
 
   testWidgets('no reminders: the section is not there at all', (tester) async {

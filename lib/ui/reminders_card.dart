@@ -20,7 +20,7 @@ String reminderEvery(int seconds) {
 
 /// [at] in local time: "14:30" today, "tomorrow 08:00", else "Dec 24 08:00"; "due now" once it has passed.
 String reminderWhen(DateTime at, [DateTime? now]) {
-  final n = now ?? appNow(), t = at.toLocal();
+  final n = (now ?? appNow()).toLocal(), t = at.toLocal();
   if (!t.isAfter(n)) return 'due now';
   String two(int v) => v.toString().padLeft(2, '0');
   final clock = '${two(t.hour)}:${two(t.minute)}';
@@ -29,6 +29,12 @@ String reminderWhen(DateTime at, [DateTime? now]) {
   if (t.year == tomorrow.year && t.month == tomorrow.month && t.day == tomorrow.day) return 'tomorrow $clock';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${months[t.month - 1]} ${t.day} $clock';
+}
+
+/// "next 14:30", "next Dec 25 08:00", but "tomorrow 08:00" (no "next" before it).
+String reminderNext(DateTime at, [DateTime? now]) {
+  final w = reminderWhen(at, now);
+  return w.startsWith('tomorrow') || w == 'due now' ? w : 'next $w';
 }
 
 /// Who set it: the Studio by its name, an agent by its seat name.
@@ -72,7 +78,7 @@ class RemindersCard extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('$seat${team.isEmpty ? '' : ' · $team'}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text('${reminderEvery(j.intervalSeconds)} · next ${next == null ? 'unknown' : reminderWhen(next)} · set by ${reminderSetBy(j.registeredBy)}',
+                Text('${reminderEvery(j.intervalSeconds)} · ${next == null ? 'next unknown' : reminderNext(next)} · set by ${reminderSetBy(j.registeredBy)}',
                     style: metaText(context, color: k.muted)),
                 const SizedBox(height: 12),
                 SelectableText(message, style: TextStyle(fontSize: kText)),
@@ -83,12 +89,16 @@ class RemindersCard extends StatelessWidget {
             Text('$seat${team.isEmpty ? '' : ' · $team'}${hosts.length > 1 ? ' · ${h.name}' : ''}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500)),
             Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
-            // Whole parts per line: what is said of when, then who set it, wrapping under it when they do not fit (never cut).
-            Wrap(spacing: 14, children: [
-              Text('${reminderEvery(j.intervalSeconds)} · next ${next == null ? 'unknown' : reminderWhen(next)}',
-                  style: metaText(context, color: k.muted)),
-              Text('set by ${reminderSetBy(j.registeredBy)}', style: metaText(context, color: k.muted)),
-            ]),
+            // Whole parts per line: all on one line with ' · ' when they fit, else when it is said of when, then who set it below.
+            LayoutBuilder(builder: (context, box) {
+              final style = metaText(context, color: k.muted);
+              final when = '${reminderEvery(j.intervalSeconds)} · ${next == null ? 'next unknown' : reminderNext(next)}';
+              final by = 'set by ${reminderSetBy(j.registeredBy)}';
+              final joined = TextPainter(text: TextSpan(text: '$when · $by', style: style), textDirection: TextDirection.ltr, maxLines: 1)
+                ..layout(maxWidth: double.infinity);
+              if (joined.width <= box.maxWidth) return Text('$when · $by', style: style);
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(when, style: style), Text(by, style: style)]);
+            }),
           ]),
         ));
       }

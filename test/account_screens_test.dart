@@ -119,6 +119,16 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('at 800 wide an account card is at least 360 wide, not a third of the window', (tester) async {
+    _size(tester, const Size(800, 1000));
+    final store = await _bothAnswer();
+    await tester.pumpWidget(MaterialApp(home: phone(store, const UsageScreen(embedded: true), width: 800, height: 1000)));
+    await _settle(tester);
+    final card = find.ancestor(of: find.byType(AccountName).first, matching: find.byType(SizedBox)).evaluate().map((e) => (e.widget as SizedBox).width).whereType<double>().where((w) => w > 100 && w < 800);
+    expect(card, contains(360.0), reason: 'the card is 360 wide, not a third of the window');
+    await _end(tester);
+  });
+
   test('the demo, on the real clock, still reads an account from the fake daemon', () async {
     await installFakes();
     debugClock = null;

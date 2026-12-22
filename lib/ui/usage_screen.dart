@@ -90,7 +90,8 @@ class UsageScreen extends StatelessWidget {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c)]);
           }
           // Three across; a fourth starts a new row.
-          final w = (box.maxWidth - 32) / 3;
+          // At least 360 wide: one account in a third of a narrow window was a squeezed column with the rest empty.
+          final w = ((box.maxWidth - 32) / 3).clamp(360.0, box.maxWidth).toDouble();
           return Wrap(spacing: 16, runSpacing: 16, children: [for (final c in cards) SizedBox(width: w, child: c)]);
         }),
         const SizedBox(height: 22),

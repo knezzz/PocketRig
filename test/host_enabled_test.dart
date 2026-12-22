@@ -151,8 +151,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100)); // the frame the link waits for, then the fake daemon's answers
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     }
-    expect(find.byType(LooseAgentScreen), findsNothing);
-    expect(find.byType(ChatScreen).evaluate().isNotEmpty || find.byType(TerminalScreen).evaluate().isNotEmpty, isTrue, reason: 'the seat\'s own screen');
+    final chat = tester.widget<ChatScreen>(find.byType(ChatScreen).first);
+    expect(chat.loose, isNull, reason: 'a seat, not a loose copy (that opens as ChatScreen(rigName: no team, loose: ...))');
+    expect(chat.rigName, 'conveyor');
+    expect(chat.seat.sessionName, 'lead@conveyor');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

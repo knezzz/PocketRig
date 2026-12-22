@@ -45,6 +45,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the computer page has the host actions menu (⋯) in its header', (tester) async {
+    final store = await installFakes();
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: ComputerPage(host: homelab, sampler: HostSampler(hostStats, () => const [], read: (_) async => throw StateError('down'))))));
+    await tester.pump();
+    await tester.tap(find.byTooltip('More for ${homelab.name}'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Rescan'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the sidebar lists each computer: the arrow folds its projects (kept in the store), the name opens its page', (tester) async {
     final store = await installFakes();
     OpenRigClient.factory = (h) => OpenRigClient(h, httpClient: daemonFor('alpha'), eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());

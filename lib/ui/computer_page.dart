@@ -11,6 +11,7 @@ import '../data/accounts.dart' show accountsNow;
 import '../main.dart' show AppScope;
 import '../models.dart';
 import 'desktop_shell.dart' show computerPanel, panelShows, showsInPanel;
+import 'host_actions.dart' show showHostActions;
 import 'hosts/host_editor.dart';
 import 'host_color.dart' show hostColor;
 import 'hosts/host_state_tile.dart' show HostStateTile, runningTeams;
@@ -80,6 +81,8 @@ class _ComputerPageState extends State<ComputerPage> {
           titleIcon: Container(width: 22, height: 22, decoration: BoxDecoration(color: hostColor(host, Tokens.of(context)), borderRadius: BorderRadius.circular(5))),
           title: host.name,
           bottom: HostStateTile(key: ValueKey('state-${host.id}'), host: host, compact: true),
+          // Rescan, Restore stopped teams: the same host actions as the computers list's ⋯.
+          actions: [IconButton(tooltip: 'More for ${host.name}', onPressed: () => showHostActions(context, host), icon: const Icon(Icons.more_horiz, size: 20))],
         ),
         TabStrip<ComputerTab>(
           values: ComputerTab.values,

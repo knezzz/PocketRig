@@ -162,7 +162,7 @@ void main() {
       addTearDown(() => isDesktop = false);
       await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: const Size(800, 800));
       expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
-      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: Size(boardColumnsFrom, 800));
+      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: const Size(boardColumnsFrom, 800));
       expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
       expect(find.text('Done today'), findsOneWidget);
       expect(tester.getRect(find.text('Done today')).right, lessThanOrEqualTo(boardColumnsFrom), reason: 'the last column is on screen');

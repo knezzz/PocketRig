@@ -157,6 +157,17 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('an 800 wide pane never scrolls the columns sideways: the four are tabs below boardColumnsFrom, side by side from it', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: const Size(800, 800));
+      expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
+      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: Size(boardColumnsFrom, 800));
+      expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
+      expect(find.text('Done today'), findsOneWidget);
+      expect(tester.getRect(find.text('Done today')).right, lessThanOrEqualTo(boardColumnsFrom), reason: 'the last column is on screen');
+    });
+
     testWidgets('an ask to another person: in Waiting as "Waiting for <person>", no amber, no Answer', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);

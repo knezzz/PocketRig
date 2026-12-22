@@ -251,12 +251,12 @@ String fromTo(QueueItem q, [Set<String>? yours = const {}]) {
   return '${seatName(q.sourceSession)} to $to';
 }
 
-/// From this width the board is four columns side by side (about 190 each with the gaps): the Mac's pane at its default
-/// window is about 970. Narrower, one column at a time, as tabs.
-const boardColumnsFrom = 800.0;
-
-/// The narrowest a board column is drawn; under it the four scroll sideways.
+/// The narrowest a board column is drawn.
 const boardColumnMin = 220.0;
+
+/// From this width the board is four columns side by side, each at least [boardColumnMin] (the page's 20 px sides and three
+/// 14 px gaps added). Narrower, one column at a time, as tabs: a board that scrolls sideways hid its last column ('Done today') unseen.
+const boardColumnsFrom = 4 * boardColumnMin + 2 * 20 + 3 * 14;
 
 /// The board: [items] in four columns (one at a time, as tabs, below [boardColumnsFrom]). [onOpen] opens a card; [onAnswer] a card's
 /// Answer; [onOlder] the closed rows past Done today's 20.
@@ -398,18 +398,15 @@ class _QueueBoardState extends State<QueueBoard> {
 
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= boardColumnsFrom) {
-        // Four columns share the width; when each would be under [boardColumnMin] they keep that width and the board scrolls sideways.
-        final fits = (box.maxWidth - 40 - 3 * 14) / 4 >= boardColumnMin;
         final cols = [
           for (final c in BoardColumn.values) ...[
             if (c != BoardColumn.values.first) const SizedBox(width: 14),
-            fits ? Expanded(child: column(c, phone: false)) : SizedBox(width: boardColumnMin, child: column(c, phone: false)),
+            Expanded(child: column(c, phone: false)),
           ],
         ];
-        final row = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols);
         return Padding(
-          padding: EdgeInsets.fromLTRB(fits ? 20 : 0, 4, fits ? 20 : 0, 16),
-          child: fits ? row : SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 20), child: row),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cols),
         );
       }
       // The phone: the four as count chips over one column; it opens on Waiting for you when anything waits, else In progress.

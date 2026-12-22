@@ -22,7 +22,6 @@ import 'plugin_tab.dart';
 import 'questions_tab.dart';
 import 'status_shape.dart';
 import 'tab_strip.dart';
-import 'reveal.dart';
 import 'theme.dart';
 
 /// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made, then the tabs of the
@@ -418,7 +417,10 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             ),
           );
           // The left edge drags the dock wider or narrower; the width is saved when the drag ends.
-          return Reveal(open: open, axis: Axis.horizontal, alignment: Alignment.centerRight, child: Stack(clipBehavior: Clip.none, children: [
+          // No width animation: every frame of it laid the whole chat or terminal beside the dock out again (an 18% janky toggle, builds to
+          // 193 ms in QA's profile); it now changes once.
+          if (!open) return const SizedBox.shrink();
+          return Stack(clipBehavior: Clip.none, children: [
             dock,
             Positioned(
               left: -3,
@@ -435,7 +437,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 ),
               ),
             ),
-          ]));
+          ]);
         },
       ),
     );

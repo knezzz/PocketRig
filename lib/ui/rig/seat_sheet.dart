@@ -599,17 +599,16 @@ class SeatHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700)),
-          Text(
-            [
+          // Whole parts or fewer: the last parts go first (never 'main ch…'); the team's name stays.
+          FitSpans(() {
+            final parts = [
               rigName,
               if (s.podLabel != null) s.podLabel!,
               if (s.runtime != null) RuntimeGlyph.label(s.runtime).toLowerCase(),
               if (worktreeName(s.cwd) case final w?) 'worktree $w' else if (s.cwd != null) 'main checkout',
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted),
-          ),
+            ];
+            return [for (var i = parts.length; i >= 1; i--) [TextSpan(text: parts.take(i).join(' · '))]];
+          }(), style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
         ]),
       ),
       ...trailing,

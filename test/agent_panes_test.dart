@@ -87,4 +87,13 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  test('the panels sheet opens on the first tab with something in it', () {
+    int start(bool asked, int subs, int shells) => panelsSheetStart(q: true, askedForQuestions: asked, subagents: subs, shells: shells);
+    expect(start(false, 0, 0), 0, reason: 'nothing running: Questions, not an empty Subagents');
+    expect(start(false, 2, 0), 1);
+    expect(start(false, 0, 1), 2);
+    expect(start(true, 2, 1), 0, reason: 'asked for Questions');
+    expect(panelsSheetStart(q: false, askedForQuestions: false, subagents: 0, shells: 1), 1);
+  });
 }

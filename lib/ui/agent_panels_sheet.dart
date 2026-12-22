@@ -105,6 +105,14 @@ class _PanelsStripState extends State<PanelsStrip> {
   }
 }
 
+/// The sheet's first tab (0 is Questions when [q]): Questions when asked for, else the first tab with something in it, not an empty Subagents.
+@visibleForTesting
+int panelsSheetStart({required bool q, required bool askedForQuestions, required int subagents, required int shells}) {
+  final first = q ? 1 : 0;
+  if (q && (askedForQuestions || (subagents == 0 && shells == 0))) return 0;
+  return subagents > 0 ? first : shells > 0 ? first + 1 : first;
+}
+
 /// The panels as a bottom sheet with a tab each: Questions (an agent in a team), Files, Images, Subagents, Shells, then the
 /// host's plugin tabs. [initial]: the tab it opens on (Info has none here: Files).
 Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all, {DockTab initial = DockTab.info}) {
@@ -113,7 +121,7 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
   final host = AppScope.read(context).active;
   final q = host != null && hasQuestions(seat);
   final first = q ? 1 : 0;
-  var tab = initial == DockTab.questions && q ? 0 : first;
+  var tab = panelsSheetStart(q: q, askedForQuestions: initial == DockTab.questions, subagents: subagentsIn(feed, seat).length, shells: shellCountIn(feed, seat));
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

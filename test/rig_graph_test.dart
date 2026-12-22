@@ -188,7 +188,7 @@ void main() {
       item('qitem-5-eeee', 'pending', tests, 'human@host'),
     ]);
     final g = RigGraphRouter.route(m.pods.length, m.routerCards, m.routerWires);
-    final boxes = {for (final w in m.wires) if (w.item != null) w.id: Rect.fromCenter(center: g.wires[w.id]!.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH)};
+    final boxes = {for (final w in m.wires) if (w.item != null) w.id: Rect.fromCenter(center: g.wires[w.id]!.chipAt, width: g.wires[w.id]!.tall ? RigGraphRouter.chipBoxW : RigGraphRouter.chipW, height: g.wires[w.id]!.tall ? RigGraphRouter.chipBoxH : RigGraphRouter.chipH)};
     for (final e in boxes.entries) {
       for (final o in g.wires.values) {
         // the wires drawn without a seat pointed at; the others show for one seat only, under the chip

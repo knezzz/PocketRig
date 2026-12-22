@@ -241,7 +241,7 @@ class GraphCanvas extends StatelessWidget {
                 wire: routed.wires[w.id]!,
                 reverse: w.reverse,
                 ride: fresh.contains(chipKey(w)),
-                child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus, onTap: onTask == null ? null : () => onTask!(w.item!)),
+                child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus, oneLine: !routed.wires[w.id]!.tall, onTap: onTask == null ? null : () => onTask!(w.item!)),
               ),
       ]),
     );
@@ -320,7 +320,7 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
           final t = Curves.easeInOut.transform(_c.value);
           final at = !_c.isAnimating ? widget.wire.chipAt : _m.getTangentForOffset((widget.reverse ? _m.length : 0) + ((_stop) - (widget.reverse ? _m.length : 0)) * t)!.position;
           // Room for a label of two lines (the chip is centred on the wire, so one line sits where it did).
-          return Positioned(left: at.dx - RigGraphRouter.chipW / 2 - 8, top: at.dy - 16, width: RigGraphRouter.chipW + 16, height: 32, child: Center(child: child));
+          return Positioned(left: at.dx - RigGraphRouter.chipBoxW / 2, top: at.dy - RigGraphRouter.chipBoxH / 2, width: RigGraphRouter.chipBoxW, height: RigGraphRouter.chipBoxH, child: Center(child: child));
         },
       );
 }
@@ -566,8 +566,11 @@ class _DotsPainter extends CustomPainter {
 
 /// The task's chip on its wire: its short id in the Work colour of its state.
 class WireChip extends StatelessWidget {
-  const WireChip(this.wire, {super.key, this.dim = false, this.onTap});
+  const WireChip(this.wire, {super.key, this.dim = false, this.oneLine = false, this.onTap});
   final GraphWire wire;
+
+  /// The router had no room for a second line here.
+  final bool oneLine;
   final bool dim;
 
   /// Opens the task.
@@ -591,7 +594,7 @@ class WireChip extends StatelessWidget {
           final style = DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: 10, height: 1.15, color: wire.kind == WireKind.next ? k.ink : color));
           final more = wire.more > 0 ? ' +${wire.more}' : '';
           // Two lines only at the normal text size: the router reserves room for them, and a larger scale would clip the second.
-          final lines = MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 1 : 2;
+          final lines = oneLine || MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 1 : 2;
           final words = taskTitle(q).split(' ');
           for (var n = words.length; n > 0; n--) {
             final text = words.take(n).join(' ') + (n < words.length ? '…' : '') + more;

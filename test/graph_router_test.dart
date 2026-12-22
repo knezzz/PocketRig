@@ -11,6 +11,17 @@ bool through(Offset a, Offset b, Rect r) {
 }
 
 void main() {
+  test('two parallel wires out of one card get chips whose drawn boxes (two lines high) do not overlap', () {
+    final cards = [const RouterCard('a', 0), const RouterCard('b', 1), const RouterCard('c', 1)];
+    final wires = [const RouterWire('w1', 'a', 'b'), const RouterWire('w2', 'a', 'c')];
+    final out = RigGraphRouter.route(2, cards, wires);
+    Rect box(String id) => out.wires[id]!.tall
+        ? Rect.fromCenter(center: out.wires[id]!.chipAt, width: RigGraphRouter.chipBoxW, height: RigGraphRouter.chipBoxH)
+        : Rect.fromCenter(center: out.wires[id]!.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
+    expect(box('w1').overlaps(box('w2')), isFalse, reason: 'the chips are placed by the box they are drawn in (two lines where the router had room, else one)');
+    expect(out.wires['w1']!.tall && out.wires['w2']!.tall, isTrue, reason: 'two parallel wires with room get two-line chips');
+  });
+
   test('wires between pods in a row never go through a card, whichever way they run', () {
     final rnd = Random(7);
     for (var round = 0; round < 60; round++) {

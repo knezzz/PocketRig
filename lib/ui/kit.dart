@@ -1534,8 +1534,13 @@ class AgentRow extends StatelessWidget {
 
   /// A tree row's model, only whole: the name (it gives way, to an ellipsis at 30, before the model does), the 'main' mark (about 32 with its gap) and a worktree chip (about 80) first, then the model.
   bool _modelFits(BuildContext context, double room) {
-    double w(String t, TextStyle s) =>
-        (TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout()).width;
+    double w(String t, TextStyle s) {
+      final p = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+      final width = p.width;
+      p.dispose();
+      return width;
+    }
+
     final k = Tokens.of(context);
     final base = DefaultTextStyle.of(context).style;
     final scale = MediaQuery.textScalerOf(context);
@@ -1630,7 +1635,7 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                         // The name takes the room first, then its star; what follows (the model) only whole, else not at all.
                         Flexible(
                           child: Text(name,

@@ -105,8 +105,8 @@ class AgentHeader extends StatelessWidget {
                 child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
-    // A narrow phone (360 or less) lets a long title wrap to two lines, so it is not cut to three letters; the header grows only then.
-    final heading = Text(title, style: t.titleMedium, maxLines: MediaQuery.sizeOf(context).width <= 360 ? 2 : 1, overflow: TextOverflow.ellipsis);
+    // A long title wraps to two lines (stacked under the controls when it does not fit beside them, below).
+    final heading = Text(title, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis);
     final name = s == null || !s.isAgent
         ? heading
         : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -135,17 +135,14 @@ class AgentHeader extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
-              // A narrow phone (360 or less) with a title that does not fit beside the controls: the title and subtitle go full width
-              // under them (the title may take two lines); the header grows only then.
-              final narrow = MediaQuery.sizeOf(context).width <= 360;
-              final titleWidth = (TextPainter(
-                      text: TextSpan(text: title, style: t.titleMedium),
-                      textDirection: TextDirection.ltr,
-                      textScaler: MediaQuery.textScalerOf(context),
-                      maxLines: 1)
-                    ..layout())
-                  .width;
-              final stacked = narrow && titleWidth > MediaQuery.textScalerOf(context).scale(90);
+              // A phone title that does not fit beside the controls (back, logo, switch, menu, status) goes full width under them, up to two
+              // lines, so it is never cut mid-word; the header grows only then. The room beside the controls is about 250 px less than the row.
+              final titlePainter = TextPainter(
+                  text: TextSpan(text: title, style: t.titleMedium), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)
+                ..layout();
+              final titleWidth = titlePainter.width;
+              titlePainter.dispose();
+              final stacked = !wide && titleWidth > box.maxWidth - 250 - 48 * extraActions.length;
               final titleBlock = Semantics(
                 header: true,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [name, sub]),

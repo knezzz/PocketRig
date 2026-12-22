@@ -155,7 +155,7 @@ class SeatRow extends StatelessWidget {
     final status = starting && !failed ? Status.stopped : statusOf(s, activeFeedOf(context));
     return AgentRow(
       name: s.logicalId,
-      mainMark: MainMarkOfSeat(s),
+      mainMark: s.isMain ? MainMarkOfSeat(s) : null,
       status: status,
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,

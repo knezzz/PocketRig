@@ -42,7 +42,8 @@ bool personAsk(QueueItem q) => _open(q.state) && OpenRigClient.isPerson(q.destin
 /// An ask this person can answer: its id is in their Needs you feed ([yours], as the Questions tab's openAsksOf reads it).
 /// Amber, with Answer. Any other ask to a person reads "Waiting for <person>". [yours] null: not known (the feed's read of
 /// the asks failed), so no ask is drawn as anyone's.
-bool forYou(QueueItem q, Set<String>? yours) => personAsk(q) && (yours?.contains(q.id) ?? false);
+bool forYou(QueueItem q, Set<String>? yours) =>
+    (personAsk(q) || _open(q.state) && (q.waitsOnPerson || OpenRigClient.isPerson(q.blockedOn))) && (yours?.contains(q.id) ?? false);
 
 /// "You" in a card's words: an open row in [yours], or a closed row to a person's address.
 /// shortcut: a closed row to another person still reads "you" (no feed holds closed asks); name them once the rows say who.
@@ -122,8 +123,7 @@ Status rowStatus(QueueItem q, Set<String>? yours) {
     case 'in-progress':
       return Status.working;
     case 'blocked':
-      final on = q.blockedOn;
-      return q.waitsOnPerson || OpenRigClient.isPerson(on) ? Status.needsYou : Status.idle;
+      return Status.idle; // amber is only for an ask in your own feed (forYou), above
   }
   if (q.state == 'handed-off' || q.closureReason == 'handed_off_to') return Status.idle;
   return Status.stopped;
@@ -419,9 +419,9 @@ class _QueueBoardState extends State<QueueBoard> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Wrap(spacing: 6, runSpacing: 0, children: [
+          child: Wrap(spacing: 3, runSpacing: 0, children: [
             for (final c in BoardColumn.values)
-              FilterPill(c.short, count: counts[c], selected: c == tab, amber: c == BoardColumn.blocked && cols[c]!.any((q) => forYou(q, widget.yours)), onTap: () => setState(() => _tab = c)),
+              FilterPill(c.short, count: counts[c], selected: c == tab, amberCount: c == BoardColumn.blocked ? cols[c]!.where((q) => forYou(q, widget.yours)).length : 0, onTap: () => setState(() => _tab = c)),
           ]),
         ),
         Expanded(child: column(tab, phone: true)),

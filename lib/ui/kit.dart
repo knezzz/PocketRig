@@ -1130,13 +1130,16 @@ class PillButton extends StatelessWidget {
 /// the chosen one has the accent border and the selected fill. [count] follows the label, in amber when [amber]; [chevron] marks a
 /// pill that opens a picker.
 class FilterPill extends StatelessWidget {
-  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.chevron = false, this.exclusive = false});
+  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.amberCount = 0, this.chevron = false, this.exclusive = false});
   final String label;
   final VoidCallback onTap;
 
   /// [exclusive]: one of a group where exactly one is chosen (the screen reader says so).
   final bool selected, amber, chevron, exclusive;
   final int? count;
+
+  /// How many of [count] wait on you: a small amber number after it, the count itself staying neutral.
+  final int amberCount;
 
   @override
   Widget build(BuildContext context) {
@@ -1145,7 +1148,7 @@ class FilterPill extends StatelessWidget {
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: exclusive,
-      label: count == null ? label : '$label, $count',
+      label: count == null ? label : '$label, $count${amberCount > 0 ? ', $amberCount for you' : ''}',
       excludeSemantics: true,
       onTap: onTap,
       child: Padding(
@@ -1165,6 +1168,7 @@ class FilterPill extends StatelessWidget {
                   if (count != null) ...[
                     const SizedBox(width: 6),
                     Text('$count', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: amber ? k.wait : k.ink)),
+                    if (amberCount > 0) ...[const SizedBox(width: 4), Text('$amberCount', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))],
                   ],
                   if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more, size: 16, color: k.muted)],
                 ]),

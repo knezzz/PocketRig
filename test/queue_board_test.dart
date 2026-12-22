@@ -83,13 +83,14 @@ void main() {
     });
     test('blocked on your answer: the ask\'s summary', () {
       final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
-      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'Waiting on your answer');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'Waiting on your answer');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'waits on the person: amber');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask], const {}).text, 'Waiting on your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).text, 'Waiting on your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).tone, Status.idle, reason: 'amber only for a row in your own feed');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'in your feed (parked on you): amber');
       final onAsk = _q('a', 'blocked', more: {'blockedOn': 'b'});
       OpenRigClient.linkBlockers([onAsk, ask]); // done once where the queue is read
-      expect(line(onAsk, [ask]).tone, Status.needsYou);
-      expect(rowStatus(onAsk, null), Status.needsYou, reason: 'the graph and the chat read the same value, with no row lookup');
+      expect(line(onAsk, [ask], const {}).tone, Status.idle, reason: 'the ask beside it is the amber card; this one is not in your feed');
+      expect(rowStatus(onAsk, null), Status.idle);
     });
     test('blocked on a gate: the gate in words', () {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'external:ci-green'})).text, 'On an outside event');
@@ -188,10 +189,8 @@ void main() {
       ]);
       final onMe = find.widgetWithText(QueueCard, 'Ship 2.4 today?'), waiting = find.widgetWithText(QueueCard, 'Release 2.4');
       RoundedRectangleBorder shapeOf(Finder f) => tester.widget<Material>(find.descendant(of: f, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
-      expect(shapeOf(onMe).side.color, Tokens.dark.waitLine);
-      expect(tester.widget<Material>(find.descendant(of: onMe, matching: find.byType(Material)).first).color, Tokens.dark.waitFill);
-      expect(find.descendant(of: onMe, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou)), findsOneWidget);
-      expect(find.descendant(of: onMe, matching: find.text('Answer')), findsNothing, reason: 'amber, but not an ask for you here');
+      expect(shapeOf(onMe).side.color, Tokens.dark.border, reason: 'parked on a person who is not in your feed: neutral, so every amber card has Answer');
+      expect(find.descendant(of: onMe, matching: find.text('Answer')), findsNothing);
       expect(shapeOf(waiting).side.color, Tokens.dark.border);
       expect(find.descendant(of: waiting, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.idle)), findsOneWidget);
     });
@@ -414,7 +413,8 @@ void main() {
     expect(stateWord(_q('a', 'in-progress')), 'in progress');
     expect(stateWord(_q('a', 'failed')), 'failed');
     expect(toneOfStatus(rowStatus(_q('a', 'blocked'), null)), Tone.outline);
-    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), null)), Tone.hot);
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), null)), Tone.outline, reason: 'amber needs the feed');
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), {'a'})), Tone.hot);
     expect(toneOfStatus(rowStatus(_q('a', 'failed'), null)), Tone.bad);
   });
 
@@ -425,11 +425,12 @@ void main() {
     expect(rowStatus(_q('a', 'blocked'), const {}), Status.idle, reason: 'blocked with no reason: waiting');
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'external:ci'}), const {}), Status.idle);
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'b'}), const {}), Status.idle, reason: 'on another item');
-    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.needsYou);
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.idle, reason: 'not in your feed');
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), {'a'}), Status.needsYou);
     final onAsk = _q('a', 'blocked', more: {'blockedOn': 'p'});
     expect(rowStatus(onAsk, const {}), Status.idle, reason: 'before the read links it');
     OpenRigClient.linkBlockers([onAsk, person]);
-    expect(rowStatus(onAsk, const {}), Status.needsYou, reason: 'on an ask to the person: known where the queue is read, so board, graph and chat agree');
+    expect(rowStatus(onAsk, const {}), Status.idle, reason: 'the ask itself is the amber card');
     expect(rowStatus(_q('x', 'pending', to: 'human@host'), {'x'}), Status.needsYou, reason: "the person's own ask (in the Needs you feed) is amber");
     expect(rowStatus(_q('x', 'pending', to: 'human@host'), null), Status.idle, reason: 'whose it is is not known yet');
     expect(rowStatus(_q('a', 'in-progress'), const {}), Status.working);

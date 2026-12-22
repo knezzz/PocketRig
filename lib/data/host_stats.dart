@@ -177,7 +177,7 @@ class HostSampler {
 
   /// 15 s at most: top takes about 4 s, and a slow host must not hold a pooled channel.
   Future<String> _read(Host h) =>
-      (read != null ? read!(h) : SshExec.use(h, (ssh) => ssh.run('/bin/sh -c ${shQuote(hostStatsCommand)}', logOutput: false))).timeout(const Duration(seconds: 15));
+      (read != null ? read!(h) : SshExec.use(h, (ssh) => ssh.run('/bin/sh -c ${shQuote(hostStatsCommand)}', logOutput: false, timeout: const Duration(seconds: 15)))).timeout(const Duration(seconds: 15));
 
   /// One round over the computers that are on.
   Future<void> round() async {

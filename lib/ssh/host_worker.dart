@@ -152,8 +152,8 @@ Future<dynamic> Function(Host host)? debugClientFor;
 /// beside the long ones.
 const maxChannels = 8;
 
-/// How long the worker waits for a sync's output before giving up on that run alone.
-const runLimit = Duration(seconds: 80);
+/// How long the worker waits for a sync's output before giving up on that run alone (it closes that run's channel then).
+Duration runLimit = const Duration(seconds: 80);
 
 class _Conn {
   _Conn(this.client);
@@ -252,14 +252,21 @@ Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
 
 Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
   _Conn? c;
+  dynamic session;
   try {
     c = await conns.take();
-    final bytes = (await (c.client.run(script, stderr: false) as Future<dynamic>).timeout(runLimit)) as Uint8List;
-    out.send((id, TransferableTypedData.fromList([bytes])));
+    session = await c.client.execute(script);
+    unawaited((session.stderr as Stream<dynamic>).drain<void>());
+    final all = BytesBuilder(copy: false);
+    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(runLimit);
+    out.send((id, TransferableTypedData.fromList([all.takeBytes()])));
   } catch (e) {
     out.send((id, e is HostKeyChangedException ? e : '$e'));
     if (c != null) unawaited(conns.failed(c));
   } finally {
+    // The slot comes back only once the channel is shut: a run that outlived its limit would otherwise leave its channel open
+    // on sshd (MaxSessions 10) while the worker counted it free, and the next jobs would fail to open theirs.
+    session?.close();
     if (c != null) conns.give(c);
   }
 }

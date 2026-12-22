@@ -17,17 +17,58 @@ class FakeClient implements SSHClient {
   Future<void> ping() =>
       hung ? Completer<void>().future : (slowPing == null ? Future.value() : Future.delayed(slowPing!));
   final hungRun = Completer<Uint8List>();
+
+  /// Channels open on the fake sshd: past 10 it refuses, as sshd's MaxSessions does.
+  int open = 0, peak = 0;
+  final sessions = <_FakeSession>[];
+  @override
+  Future<SSHSession> execute(String command, {SSHPtyConfig? pty, SSHX11Config? x11, Map<String, String>? environment}) async {
+    if (open >= 10) throw StateError('SSHChannelOpenError: open failed');
+    open++;
+    if (open > peak) peak = open;
+    final s = _FakeSession(this);
+    sessions.add(s);
+    // The command ends when [hungRun] completes (a closed client completes it too, as dartssh2 does).
+    hungRun.future.then((b) {
+      if (!s.closed) s.out.add(b);
+      s.close();
+    });
+    return s;
+  }
   @override
   Future<SftpClient> sftp() => Completer<SftpClient>().future; // never answers
-  @override
-  Future<Uint8List> run(String command,
-          {bool runInPty = false, bool stdout = true, bool stderr = true, SSHPtyConfig? pty, Map<String, String>? environment}) =>
-      hungRun.future;
   @override
   Future<void> close() async {
     closed = true;
     if (!hungRun.isCompleted) hungRun.complete(Uint8List(0)); // as dartssh2 does
   }
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FakeSession implements SSHSession {
+  _FakeSession(this.client);
+  final FakeClient client;
+  final out = StreamController<Uint8List>();
+  final err = StreamController<Uint8List>();
+  final _done = Completer<void>();
+  bool closed = false;
+  @override
+  Stream<Uint8List> get stdout => out.stream;
+  @override
+  Stream<Uint8List> get stderr => err.stream;
+  @override
+  Future<void> get done => _done.future;
+  @override
+  void close() {
+    if (closed) return;
+    closed = true;
+    client.open--;
+    out.close();
+    err.close();
+    _done.complete();
+  }
+
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -42,6 +83,43 @@ void main() {
         return c;
       }, maxLeases: max);
   setUp(() => made = []);
+
+  test('a call that times out closes its channel: fourteen in a row never reach sshd\'s ten', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    for (var i = 0; i < 14; i++) {
+      await expectLater(ssh.run('sleep 1000', timeout: const Duration(milliseconds: 30)), throwsA(isA<TimeoutException>()));
+    }
+    expect(c.open, 0, reason: 'each timed-out call closed its channel');
+    expect(c.peak, 1);
+  });
+
+  test('sixteen calls at once on one connection take at most eight channels; the rest wait, none is refused', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    final calls = [for (var i = 0; i < 16; i++) ssh.run('echo $i').then((_) => 'ok', onError: (Object e) => '$e')];
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.open, channelsPerConnection, reason: 'the others wait for a slot');
+    c.hungRun.complete(Uint8List(0)); // the commands end
+    expect(await Future.wait(calls), everyElement('ok'));
+    expect(c.peak, channelsPerConnection);
+    expect(c.open, 0);
+  });
+
+  test('a call whose caller gave up keeps its slot until the channel ends, so later calls wait instead of failing', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    // Eight calls dropped by their callers' own timeout (no close): their channels are still open.
+    for (var i = 0; i < channelsPerConnection; i++) {
+      unawaited(ssh.run('sleep 1000').timeout(const Duration(milliseconds: 20), onTimeout: () => ''));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    final ninth = ssh.run('echo hi').then((_) => 'ok', onError: (Object e) => '$e');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.open, channelsPerConnection, reason: 'the ninth waits; sshd never sees more than the cap');
+    c.hungRun.complete(Uint8List(0));
+    expect(await ninth, 'ok');
+  });
 
   test('a second lease reuses the connection', () async {
     final p = pool();

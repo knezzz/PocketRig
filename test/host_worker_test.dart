@@ -102,6 +102,21 @@ void main() {
       expect((await HostWorker.of(h).run('echo ok')).isNotEmpty, isTrue);
     });
 
+    test('runs that outlive the limit have their channels closed, and the next runs open theirs', () async {
+      final old = runLimit;
+      runLimit = const Duration(milliseconds: 150);
+      addTearDown(() => runLimit = old);
+      final h = mk('f4');
+      w = HostWorker.of(h);
+      // Twelve hung commands (more than sshd's 10 channels): at the limit each is closed, not just forgotten.
+      final hung = [for (var i = 0; i < 12; i++) HostWorker.of(h).run('HANG').then((_) => 'ok', onError: (Object e) => 'timeout')];
+      expect(await Future.wait(hung), everyElement('timeout'));
+      expect(made.fold<int>(0, (n, c) => n + c.open), 0, reason: 'every channel was closed at the limit');
+      final quick = await Future.wait([for (var i = 0; i < 10; i++) HostWorker.of(h).run('echo hi').then((_) => 'ok', onError: (Object e) => '$e')]);
+      expect(quick, everyElement('ok'), reason: 'no SSHChannelOpenError');
+      expect(made.every((c) => c.peak <= 10), isTrue);
+    });
+
     test('a tail stopped while it connects or measures leaves no channel open', () async {
       final h = mk('f3');
       w = HostWorker.of(h);
@@ -134,6 +149,7 @@ class _FakeSession {
   final _FakeClient _c;
   final _out = StreamController<Uint8List>();
   Stream<Uint8List> get stdout => _out.stream;
+  Stream<Uint8List> get stderr => const Stream.empty();
   bool _closed = false;
   void close() {
     if (_closed) return;
@@ -164,8 +180,22 @@ class _FakeClient {
   }
 
   Future<_FakeSession> execute(String cmd) async {
+    if (open >= 10) throw StateError('SSHChannelOpenError: open failed'); // sshd's MaxSessions
     _use();
-    return _FakeSession(this);
+    final s = _FakeSession(this);
+    // A sync run answers (or fails, or hangs); a tail streams until it is closed.
+    if (!cmd.startsWith('exec 3<&0') && cmd != 'HANG') {
+      Future<void>.delayed(const Duration(milliseconds: 5), () {
+        if (s._closed) return;
+        if (cmd == 'FAIL') {
+          s._out.addError(StateError('the command failed'));
+        } else {
+          s._out.add(Uint8List.fromList('ok'.codeUnits));
+        }
+        s.close();
+      });
+    }
+    return s;
   }
 
   Future<void> ping() async {}

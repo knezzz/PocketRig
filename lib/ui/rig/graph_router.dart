@@ -296,8 +296,9 @@ class RigGraphRouter {
       for (final p in w.points) {
         see(p.dy);
       }
-      see(w.chipAt.dy - chipBoxH / 2);
-      see(w.chipAt.dy + chipBoxH / 2);
+      final half = (w.tall ? chipBoxH : chipH) / 2;
+      see(w.chipAt.dy - half);
+      see(w.chipAt.dy + half);
     }
     final dy = minY.isFinite ? trim - minY : 0.0;
     Offset down(Offset o) => o.translate(0, dy);

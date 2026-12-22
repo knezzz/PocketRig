@@ -31,22 +31,22 @@ const _person = 'human-sam@kernel';
 
 void main() {
   group('the column from the daemon\'s state', () {
-    test('pending and in progress are In progress (pending in grey), blocked is Waiting on something else', () {
-      expect(boardColumn(_q('a', 'pending'), _now), BoardColumn.inProgress);
+    test('pending is To do, in progress is In progress, blocked is Blocked', () {
+      expect(boardColumn(_q('a', 'pending'), _now), BoardColumn.todo);
       expect(boardColumn(_q('a', 'in-progress'), _now), BoardColumn.inProgress);
-      expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.waiting);
+      expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.blocked);
     });
-    test('an open ask to a person is Waiting on something else, whatever its state; it is Waiting for you only when your Needs you feed has it', () {
+    test('an open ask to a person is Blocked, whatever its state; it is for you (amber, with Answer, on top) only when your Needs you feed has it', () {
       const yours = {'a'};
       for (final s in ['pending', 'in-progress', 'blocked']) {
-        expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.waiting, reason: s);
-        expect(boardColumn(_q('a', s, to: _person), _now, yours), BoardColumn.forYou, reason: s);
+        expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.blocked, reason: s);
+        expect(boardColumn(_q('a', s, to: _person), _now, yours), BoardColumn.blocked, reason: s);
         expect(forYou(_q('a', s, to: _person), yours), isTrue, reason: '$s, humanIntent null counts as an ask');
         expect(forYou(_q('a', s, to: _person), const {}), isFalse, reason: '$s, not in your feed: another person\'s');
       }
       final fyi = _q('a', 'pending', to: _person, more: {'humanIntent': 'update'});
       expect(forYou(fyi, yours), isFalse);
-      expect(boardColumn(fyi, _now), BoardColumn.inProgress);
+      expect(boardColumn(fyi, _now), BoardColumn.todo);
       expect(forYou(_q('a', 'pending', to: 'human@host', more: {'humanIntent': 'action'}), yours), isTrue);
       expect(forYou(_q('a', 'done', to: _person), yours), isFalse, reason: 'closed: not waiting');
       expect(forYou(_q('a', 'pending', to: 'impl@shop'), yours), isFalse, reason: 'a seat, not a person');
@@ -207,14 +207,15 @@ void main() {
       ], onAnswer: (q) => answered.add(q.id));
       final ask = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
       final blk = find.widgetWithText(QueueCard, 'Release 2.4');
-      expect(tester.getTopLeft(ask).dx, lessThan(tester.getTopLeft(blk).dx), reason: 'Waiting for you is the first column');
+      expect(tester.getTopLeft(ask).dx, tester.getTopLeft(blk).dx, reason: 'an ask for you is in the Blocked column');
+      expect(tester.getTopLeft(ask).dy, lessThan(tester.getTopLeft(blk).dy), reason: 'and on top of it, though the other row is newer');
       final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.waitLine);
       final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(other.side.color, Tokens.dark.border, reason: 'a card waiting on an outside wait is plain grey: not amber (for you), not red (broken)');
       expect(other.side.color, isNot(Tokens.dark.waitLine));
-      expect(find.bySemanticsLabel('Ship 2.4 today?, Waiting for you, Waiting for you, 12 min'), findsOneWidget);
-      expect(find.bySemanticsLabel('Release 2.4, Waiting on something else, On an outside event, 1 min'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ship 2.4 today?, Blocked, Waiting for you, 12 min'), findsOneWidget);
+      expect(find.bySemanticsLabel('Release 2.4, Blocked, On an outside event, 1 min'), findsOneWidget);
       await tester.tap(find.descendant(of: ask, matching: find.text('Answer')));
       expect(answered, ['ask']);
       handle.dispose();

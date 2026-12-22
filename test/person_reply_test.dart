@@ -105,7 +105,7 @@ void main() {
     expect(updatesList(const [], [notice]).map((i) => i.action!.id), ['queue:qitem-human-answer-0001']);
   });
 
-  testWidgets('a notice has only Dismiss, which closes its row; an ask has its reply box and Dismiss too', (tester) async {
+  testWidgets('a notice has only Dismiss, which closes its row; an ask has its reply box and no Dismiss', (tester) async {
     final sent = <http.Request>[];
     await installFakes();
     final feed = fleet.feedFor(homelab);
@@ -115,7 +115,7 @@ void main() {
       personReplyBoxOn(feed, _client(sent), notice)!,
       personReplyBoxOn(feed, _client(sent), ask)!,
     ]))));
-    expect(find.text('Dismiss'), findsNWidgets(2));
+    expect(find.text('Dismiss'), findsOneWidget, reason: 'an ask has no Dismiss');
     expect(find.byType(TextField), findsOneWidget, reason: 'the notice has no reply field');
     await tester.tap(find.text('Dismiss').first);
     await tester.pump();
@@ -127,7 +127,7 @@ void main() {
     expect(dismissVerb(_item('update')), 'dismiss');
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-human-answer-1', kind: 'action', summary: 's')), 'approve');
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-watchdog-missed-1', kind: 'action', summary: 's')), 'approve');
-    expect(dismissVerb(_item('action', verb: 'answer')), 'drop');
+    expect(dismissVerb(_item('action', verb: 'answer')), isNull, reason: 'an ask is answered; drop would cancel it unseen by the agent');
   });
 
   testWidgets("RowDismiss sends the row's verb and the primary-user authority; a refusal shows the daemon's words", (tester) async {
@@ -138,13 +138,13 @@ void main() {
     }));
     await installFakes();
     final feed = fleet.feedFor(homelab);
-    final item = _item('action', verb: 'answer');
+    final item = AttentionItem(id: 'queue:qitem-human-answer-q1', kind: 'action', summary: 's', asker: 'human@host', answerVerb: 'approve', revision: 'r9', recipient: 'me@external');
     await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: RowDismiss(feed: feed, api: api, item: item))));
     await tester.tap(find.text('Dismiss'));
     await tester.pump();
     await tester.pump();
     final b = jsonDecode(sent.first.body) as Map;
-    expect([b['verb'], b['qitemId'], b['actorSession'], b['authority']], ['drop', 'q1', 'me@external', 'primary-user']);
+    expect([b['verb'], b['qitemId'], b['actorSession'], b['authority'], b['expectedRevision']], ['approve', 'qitem-human-answer-q1', 'me@external', 'primary-user', 'r9']);
     expect(find.textContaining("nothing was written"), findsOneWidget, reason: "the daemon's refusal is shown");
   });
 

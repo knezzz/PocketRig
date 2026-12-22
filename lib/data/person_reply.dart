@@ -6,8 +6,9 @@ import '../models.dart';
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
 /// (an approve verb here is a plain ask with no questions: the daemon's answer verb takes the person's words on it too), so there is no reply box.
 /// The daemon verb that closes [i] with no reply (POST /api/mission-control/action): `dismiss` closes only an update; a notice (a
-/// human-answer record, a missed call) is acknowledged with `approve`; an ask is `drop`ped (canceled, no yes or no).
-String dismissVerb(AttentionItem i) => i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : 'drop';
+/// human-answer record, a missed call) is acknowledged with `approve`. An ask has none: `drop` would cancel it without telling the
+/// agent, so an ask is answered, never dismissed.
+String? dismissVerb(AttentionItem i) => i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : null;
 
 String? replyKind(AttentionItem i) {
   if (i.queueId == null) return null;

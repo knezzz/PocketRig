@@ -22,6 +22,7 @@ import 'full_message.dart' show QueueMessageView;
 import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
+import '../data/person_reply.dart' show dismissVerb;
 import 'inbox/person_reply.dart';
 import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
@@ -481,6 +482,7 @@ class _RecentScreenState extends State<RecentScreen> {
       _ => 'needs you',
     };
     final target = attentionTarget(f.rigs, i.asker);
+    final dismissable = i.queueId != null && dismissVerb(i) != null;
     return RequestCard(
       title: '${role ?? 'An agent'} $wants',
       where: _where(f.host, i.projectRoot, rigName),
@@ -492,12 +494,12 @@ class _RecentScreenState extends State<RecentScreen> {
         QueueMessageView(api: f.api, id: i.queueId, summary: i.summary),
         if (!isNotice(i) && !isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i, dismiss: false) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
         // One footer on every card that is a row on its daemon: Dismiss, then Open agent, at the right.
-        if (i.queueId != null || target != null)
+        if (dismissable || target != null)
           Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                if (i.queueId != null) RowDismiss(feed: f, api: f.api, item: i),
-                if (i.queueId != null && target != null) const SizedBox(width: 12),
+                if (dismissable) RowDismiss(feed: f, api: f.api, item: i),
+                if (dismissable && target != null) const SizedBox(width: 12),
                 if (target case (final rig, final seat)) OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
               ])),
       ]),

@@ -198,8 +198,9 @@ void main() {
         top = top < p.dy ? top : p.dy;
         bottom = bottom > p.dy ? bottom : p.dy;
       }
-      top = top < w.chipAt.dy - 10 ? top : w.chipAt.dy - 10;
-      bottom = bottom > w.chipAt.dy + 10 ? bottom : w.chipAt.dy + 10;
+      final half = (w.tall ? RigGraphRouter.chipBoxH : RigGraphRouter.chipH) / 2;
+      top = top < w.chipAt.dy - half ? top : w.chipAt.dy - half;
+      bottom = bottom > w.chipAt.dy + half ? bottom : w.chipAt.dy + half;
     }
     for (final r in g.pods) {
       top = top < r.top ? top : r.top;

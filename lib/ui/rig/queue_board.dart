@@ -267,7 +267,6 @@ class QueueBoard extends StatefulWidget {
     required this.onOpen,
     required this.onAnswer,
     required this.onOlder,
-    this.afterChips,
     this.now,
     this.yours = const {},
   });
@@ -278,9 +277,6 @@ class QueueBoard extends StatefulWidget {
   final Set<String>? yours;
   final void Function(QueueItem) onOpen, onAnswer;
   final VoidCallback onOlder;
-
-  /// The phone's own row under the count chips (the Board | Handoffs switch).
-  final Widget? afterChips;
 
   /// Pinned by tests.
   final DateTime? now;
@@ -419,7 +415,6 @@ class _QueueBoardState extends State<QueueBoard> {
               FilterPill(c.short, count: counts[c], selected: c == tab, amber: c == BoardColumn.forYou && counts[c]! > 0, onTap: () => setState(() => _tab = c)),
           ]),
         ),
-        if (widget.afterChips != null) Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 0), child: widget.afterChips),
         Expanded(child: column(tab, phone: true)),
       ]);
     });

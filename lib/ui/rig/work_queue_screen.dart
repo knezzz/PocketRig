@@ -346,6 +346,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Where Handoffs puts it (top, then 12), so the switch does not jump between the views.
+        if (!wide) ...[switchRow(), const SizedBox(height: 12)],
         if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: ErrorBanner(_error!)),
         // Said where the person sees it, so the asks turning theirs (or not) later follows something they saw.
         if (_asksFailed && _items!.any(personAsk))
@@ -363,7 +365,6 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
               onOpen: _openCard,
               onAnswer: _answer,
               onOlder: _older,
-              afterChips: wide ? null : switcher(compact: false),
             ),
           ),
         ),

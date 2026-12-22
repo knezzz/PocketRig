@@ -169,12 +169,14 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
   }
 
   /// "To orch-lead" with a menu of the team's other agents: the words go to the one chosen, and the asker's row says where.
-  Widget _picker(Tokens k) {
+  /// [trailing] sits at the row's right edge (Dismiss, when the chip has a row to share).
+  Widget _picker(Tokens k, {Widget? trailing}) {
     String name(String s) => s.split('@').first;
     final asker = widget.item.asker;
     return Padding(
         padding: const EdgeInsets.only(bottom: 2),
-        child: Align(
+        child: Row(children: [
+          Expanded(child: Align(
             alignment: Alignment.centerLeft,
             child: PopupMenuButton<String?>(
               tooltip: 'Send to another agent',
@@ -206,7 +208,9 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
                                 Text('To ${name(_to ?? asker ?? 'the agent')}', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent)),
                                 Icon(Icons.arrow_drop_down, size: 18, color: k.accent),
                               ]))))),
-            )));
+            ))),
+          if (trailing != null) trailing,
+        ]));
   }
 
   @override
@@ -251,8 +255,10 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style).merge(size);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size);
+    final picker = replyKind(widget.item) != null && widget.sendTo != null && widget.others.isNotEmpty;
+    final dismiss = widget.dismiss == null ? null : OutlinedButton(style: outlined, onPressed: _busy ? null : () => _go(widget.dismiss!), child: const Text('Dismiss'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (replyKind(widget.item) != null && widget.sendTo != null && widget.others.isNotEmpty) _picker(k),
+      if (picker) _picker(k, trailing: dismiss),
       if (replyKind(widget.item) != null)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
@@ -285,12 +291,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
             padding: const EdgeInsets.only(top: 6),
             child: Text('Your words go to ${widget.item.asker?.split('@').first ?? 'the agent'}, which decides what to do. They are not an approval.',
                 style: TextStyle(fontSize: kSmall, color: k.muted))),
-      if (widget.dismiss != null)
-        Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(style: outlined, onPressed: _busy ? null : () => _go(widget.dismiss!), child: const Text('Dismiss')))),
+      if (dismiss != null && !picker) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: dismiss)),
       if (_failed case final why?)
         Padding(
             padding: const EdgeInsets.only(top: 8),

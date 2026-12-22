@@ -465,8 +465,28 @@ class SshChannel {
   }
 }
 
-/// Runs [command] on a new channel of [c], after a free slot.
-Future<SshChannel> openChannel(SSHClient c, String command) async {
+/// [command] wrapped so that it dies with its channel. sshd keeps a session counted (MaxSessions 10) until the remote process
+/// EXITS, and closing a non-pty exec channel does not kill it: so a call the app gave up on kept its slot on sshd for as long as
+/// the command ran. sshd closes the command's stdin when the channel goes (as the tail relies on); a watcher reading it then
+/// stops the command and its children, if it is still running (one that already ended normally leaves what it started alone).
+/// Runs in /bin/sh whatever the login shell is. Not for a command that is fed stdin ([SshExec.runWithInput]).
+String diesWithChannel(String command, {@visibleForTesting String shell = '/bin/sh'}) {
+  final inner = 'exec 3<&0; set -m 2>/dev/null; $shell -c ${shQuote(command)} <&3 & t=\$!; '
+      '{ cat <&3 >/dev/null; kill -0 \$t 2>/dev/null && { kill -s TERM -- -\$t || kill -s TERM \$t; pkill -TERM -P \$t; }; } >/dev/null 2>&1 & wait \$t';
+  return '/bin/sh -c ${shQuote(inner)}';
+}
+
+/// The caller gave up (its timeout, the watchdog) before its channel opened: nothing is opened for it.
+class _Abandoned implements Exception {
+  const _Abandoned();
+  @override
+  String toString() => 'The call was abandoned before its channel opened.';
+}
+
+/// Waits for one of [c]'s [channelsPerConnection] slots and returns what gives it back (once). Whatever holds a channel on the
+/// connection takes one first: an exec, and a terminal's shell too, since sshd counts both. [abandoned] true once the slot is
+/// ours: the caller has already given up, so it passes straight on and this throws.
+Future<void Function()> takeSlot(SSHClient c, {bool Function()? abandoned}) async {
   final s = _slots[c] ??= _Slots();
   if (s.used >= channelsPerConnection) {
     final w = Completer<void>();
@@ -486,20 +506,41 @@ Future<SshChannel> openChannel(SSHClient c, String command) async {
     }
   }
 
+  if (abandoned?.call() ?? false) {
+    release();
+    throw const _Abandoned();
+  }
+  return release;
+}
+
+/// Runs [command] on a new channel of [c], after a free slot. With [held], the channel is recorded there at once, and a caller that
+/// gave up ([ChannelHold.close]) before it opened gets none: the slot goes on and the channel, if it opened meanwhile, is closed.
+Future<SshChannel> openChannel(SSHClient c, String command, {ChannelHold? held}) async {
+  final release = await takeSlot(c, abandoned: () => held?.abandoned ?? false);
   try {
     final session = await c.execute(command);
     session.done.then((_) => release(), onError: (_) => release()); // the command ended on its own
-    return SshChannel._(session, release);
+    final channel = SshChannel._(session, release);
+    held?.channel = channel;
+    if (held?.abandoned ?? false) {
+      channel.close();
+      throw const _Abandoned();
+    }
+    return channel;
   } catch (_) {
     release();
     rethrow;
   }
 }
 
-/// The channel a call is using, so a call that is abandoned (its timeout, the watchdog) can close it.
-class _Held {
+/// The channel a call is using, so a call that is abandoned (its timeout, the watchdog) can close it, or stop it opening one.
+class ChannelHold {
   SshChannel? channel;
-  void close() => channel?.close();
+  bool abandoned = false;
+  void close() {
+    abandoned = true;
+    channel?.close();
+  }
 }
 
 class SshExec {
@@ -575,7 +616,7 @@ class SshExec {
       return out;
     }
     // A call that ends any way but its own (the timeout, the watchdog, an error) closes its channel, so its slot comes back.
-    final held = _Held();
+    final held = ChannelHold();
     try {
       final call = SshLog.instance.track(_host!, command, () async {
         return _watched(() => _run(command, onOutput, onStarted, held));
@@ -612,12 +653,12 @@ class SshExec {
 
   OpenRigException _lost() => OpenRigException('Lost the SSH connection to ${_host?.name ?? 'the computer'}.');
 
-  Future<String> _run(String command, void Function(String soFar)? onOutput, void Function()? onStarted, _Held held) async {
+  Future<String> _run(String command, void Function(String soFar)? onOutput, void Function()? onStarted, ChannelHold held) async {
     if (_local) {
       onStarted?.call();
       return runLocal(command, onOutput: onOutput);
     }
-    final channel = held.channel = await openChannel(_client!, command);
+    final channel = await openChannel(_client!, diesWithChannel(command), held: held);
     try {
       onStarted?.call();
       unawaited(channel.session.stderr.drain<void>());
@@ -632,7 +673,8 @@ class SshExec {
     }
   }
 
-  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. Not logged: the log shows only [command].
+  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. It has no timeout: its caller waits for the
+  /// command (the watchdog still ends a dead link). Not logged: the log shows only [command].
   /// Tests read what a fake was given from [fakeInput].
   Future<String> runWithInput(String command, String input) async {
     if (_fake != null) {

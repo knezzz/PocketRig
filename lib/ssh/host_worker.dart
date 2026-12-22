@@ -255,7 +255,7 @@ Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
   dynamic session;
   try {
     c = await conns.take();
-    session = await c.client.execute(script);
+    session = await c.client.execute(diesWithChannel(script));
     unawaited((session.stderr as Stream<dynamic>).drain<void>());
     final all = BytesBuilder(copy: false);
     await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(runLimit);

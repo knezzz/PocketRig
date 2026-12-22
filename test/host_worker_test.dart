@@ -184,10 +184,10 @@ class _FakeClient {
     _use();
     final s = _FakeSession(this);
     // A sync run answers (or fails, or hangs); a tail streams until it is closed.
-    if (!cmd.startsWith('exec 3<&0') && cmd != 'HANG') {
+    if (!cmd.startsWith('exec 3<&0') && !cmd.contains('HANG')) {
       Future<void>.delayed(const Duration(milliseconds: 5), () {
         if (s._closed) return;
-        if (cmd == 'FAIL') {
+        if (cmd.contains('FAIL')) {
           s._out.addError(StateError('the command failed'));
         } else {
           s._out.add(Uint8List.fromList('ok'.codeUnits));

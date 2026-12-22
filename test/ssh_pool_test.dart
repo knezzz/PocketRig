@@ -121,6 +121,44 @@ void main() {
     expect(await ninth, 'ok');
   });
 
+  test('a call that times out while queued for a slot never opens its channel later', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    for (var i = 0; i < channelsPerConnection; i++) {
+      unawaited(ssh.run('hold $i').then((_) {}, onError: (Object _) {}));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection);
+    await expectLater(ssh.run('stats', timeout: const Duration(milliseconds: 30)), throwsA(isA<TimeoutException>()));
+    c.sessions.first.close(); // a holder ends: its slot goes to the next waiter, which has given up
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.sessions, hasLength(channelsPerConnection), reason: 'the abandoned call opened nothing');
+    expect(c.open, channelsPerConnection - 1);
+    // ...and the slot is free for a real call.
+    unawaited(ssh.run('next').then((_) {}, onError: (Object _) {}));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.sessions, hasLength(channelsPerConnection + 1));
+    c.hungRun.complete(Uint8List(0));
+  });
+
+  test('a terminal shell takes a slot too, so execs wait for it rather than overrun sshd', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    final release = await takeSlot(c); // a shell
+    for (var i = 0; i < channelsPerConnection - 1; i++) {
+      unawaited(ssh.run('hold $i').then((_) {}, onError: (Object _) {}));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection - 1);
+    unawaited(ssh.run('one more').then((_) {}, onError: (Object _) {}));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection - 1, reason: 'the shell holds the eighth slot');
+    release();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection);
+    c.hungRun.complete(Uint8List(0));
+  });
+
   test('a second lease reuses the connection', () async {
     final p = pool();
     final a = await p.lease(host());

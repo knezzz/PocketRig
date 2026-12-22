@@ -91,7 +91,8 @@ class RemindersCard extends StatelessWidget {
             Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
             // Whole parts per line: all on one line with ' · ' when they fit, else when it is said of when, then who set it below.
             LayoutBuilder(builder: (context, box) {
-              final style = metaText(context, color: k.muted);
+              // The text's real style (the theme's font under it), so the measure is what the Text will draw.
+              final style = DefaultTextStyle.of(context).style.merge(metaText(context, color: k.muted));
               final when = '${reminderEvery(j.intervalSeconds)} · ${next == null ? 'next unknown' : reminderNext(next)}';
               final by = 'set by ${reminderSetBy(j.registeredBy)}';
               final joined = TextPainter(text: TextSpan(text: '$when · $by', style: style), textDirection: TextDirection.ltr, maxLines: 1)

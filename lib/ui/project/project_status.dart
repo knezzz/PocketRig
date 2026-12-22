@@ -1,6 +1,6 @@
 import '../../api/openrig_client.dart';
 import '../../models.dart';
-import '../rig/queue_board.dart' show BoardColumn, boardColumn, chosenLabel, personAsk, seatName, span, stateLine;
+import '../rig/queue_board.dart' show BoardColumn, boardColumn, forYou, chosenLabel, personAsk, seatName, span, stateLine;
 
 /// The four groups of a project's status page, in the order they are drawn.
 enum StatusGroup {
@@ -26,9 +26,8 @@ class StatusRow {
 /// (its Waiting column is Blocked here, a person's ask to someone else included). [yours]: the asks in the person's Needs you feed;
 /// null while not known, so no ask is drawn as the person's.
 StatusGroup? groupOf(QueueItem q, DateTime now, Set<String>? yours) => switch (boardColumn(q, now, yours)) {
-      BoardColumn.forYou => StatusGroup.waiting,
-      BoardColumn.inProgress => StatusGroup.progress,
-      BoardColumn.waiting => StatusGroup.blocked,
+      BoardColumn.blocked => forYou(q, yours) ? StatusGroup.waiting : StatusGroup.blocked,
+      BoardColumn.todo || BoardColumn.inProgress => StatusGroup.progress,
       BoardColumn.done => StatusGroup.done,
       null => null,
     };

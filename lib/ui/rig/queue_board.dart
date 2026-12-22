@@ -17,9 +17,9 @@ import '../theme.dart';
 
 /// The board's four columns (docs/queue-board-2026-12-13.md, decision 8).
 enum BoardColumn {
-  forYou('Waiting for you', 'For you', 'Nothing waits for you'),
+  todo('To do', 'To do', 'Nothing is waiting to be picked up'),
   inProgress('In progress', 'In progress', 'No one is working on a task'),
-  waiting('Waiting on something else', 'Waiting', 'Nothing is blocked'),
+  blocked('Blocked', 'Blocked', 'Nothing is blocked'),
   done('Done today', 'Done', 'Nothing finished today');
 
   const BoardColumn(this.label, this.short, this.empty);
@@ -58,11 +58,12 @@ String _to(QueueItem q, Set<String>? yours) => toYou(q, yours)
 
 /// The column [q] is in at [now], or null when it is off the board (closed more than 24 hours ago).
 BoardColumn? boardColumn(QueueItem q, DateTime now, [Set<String>? yours]) {
-  if (_open(q.state) && rowStatus(q, yours) == Status.needsYou) return BoardColumn.forYou;
-  if (personAsk(q)) return BoardColumn.waiting;
+  // Blocked holds the asks to a person (the ones for this person first, amber, with Answer) and the rows waiting on something else.
+  if (personAsk(q)) return BoardColumn.blocked;
   return switch (q.state) {
-    'pending' || 'in-progress' => BoardColumn.inProgress, // not picked up yet is still in progress, in grey
-    'blocked' => BoardColumn.waiting,
+    'pending' => BoardColumn.todo,
+    'in-progress' => BoardColumn.inProgress,
+    'blocked' => BoardColumn.blocked,
     _ => q.updated != null && now.difference(q.updated!) <= const Duration(hours: 24) ? BoardColumn.done : null,
   };
 }
@@ -339,6 +340,8 @@ class _QueueBoardState extends State<QueueBoard> {
       // By creation, newest first: a card never moves because its status changed (amber says who it is for, not where it sits).
       list.sort((a, b) => (b.created ?? b.updated ?? DateTime(0)).compareTo(a.created ?? a.updated ?? DateTime(0)));
     }
+    // Blocked: what waits on this person on top (stable, so each group keeps its order).
+    cols[BoardColumn.blocked]!.sort((a, b) => (forYou(a, widget.yours) ? 0 : 1).compareTo(forYou(b, widget.yours) ? 0 : 1));
     final done = cols[BoardColumn.done]!;
     final closed = widget.items.where((q) => !_open(q.state)).length;
     final older = closed - (done.length > 20 ? 20 : done.length);
@@ -386,7 +389,7 @@ class _QueueBoardState extends State<QueueBoard> {
               child: Row(children: [
                 Expanded(
                     child: Text(c.label,
-                        style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: c == BoardColumn.forYou ? k.wait : null))),
+                        style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: c == BoardColumn.blocked && counts[c]! > 0 && cols[c]!.any((q) => forYou(q, widget.yours)) ? k.wait : null))),
                 Text('${counts[c]}', style: TextStyle(fontSize: kText, color: k.muted)),
               ]),
             ),
@@ -410,13 +413,13 @@ class _QueueBoardState extends State<QueueBoard> {
         );
       }
       // The phone: the four as count chips over one column; it opens on Waiting for you when anything waits, else In progress.
-      final tab = _tab ??= counts[BoardColumn.forYou]! > 0 ? BoardColumn.forYou : BoardColumn.inProgress;
+      final tab = _tab ??= cols[BoardColumn.blocked]!.any((q) => forYou(q, widget.yours)) ? BoardColumn.blocked : BoardColumn.inProgress;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
           child: Wrap(spacing: 6, runSpacing: 0, children: [
             for (final c in BoardColumn.values)
-              FilterPill(c.short, count: counts[c], selected: c == tab, amber: c == BoardColumn.forYou && counts[c]! > 0, onTap: () => setState(() => _tab = c)),
+              FilterPill(c.short, count: counts[c], selected: c == tab, amber: c == BoardColumn.blocked && cols[c]!.any((q) => forYou(q, widget.yours)), onTap: () => setState(() => _tab = c)),
           ]),
         ),
         Expanded(child: column(tab, phone: true)),
@@ -429,9 +432,9 @@ class _QueueBoardState extends State<QueueBoard> {
     final k = Tokens.of(context);
     if (!phone) return [Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(c.empty, style: TextStyle(fontSize: kText, color: k.muted)))];
     final where = switch (c) {
-      BoardColumn.forYou => 'Questions and approvals for you show here.',
+      BoardColumn.todo => 'Tasks wait here until an agent picks one up.',
       BoardColumn.inProgress => 'Tasks move here when someone adds one or an agent picks one up.',
-      BoardColumn.waiting => 'Tasks move here when they wait on something else.',
+      BoardColumn.blocked => 'Tasks move here when they wait on something else, or on you.',
       BoardColumn.done => 'Tasks move here when they finish.',
     };
     return [

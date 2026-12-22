@@ -65,7 +65,7 @@ void main() {
             home: Scaffold(
                 body: Builder(
                     builder: (c) => chatAgentHeader(c,
-                        seat: seat, title: 'lead', subtitle: 'c', onMenu: () {}, onSwitch: () {}, git: GitStatus(branch: 'main', root: '/w', changedFiles: 1), onGit: (_) {}, tabs: const SizedBox(height: 30))))));
+                        seat: seat, title: 'lead', subtitle: 'c', onMenu: () {}, onSwitch: () {}, git: GitStatus(branch: 'main', root: '/w', changedFiles: 1), onGit: (_) {}, tabs: const SizedBox(height: 30)))))));
     await tester.pump();
     expect(find.byType(GitBar), findsNothing);
     await tester.pumpWidget(const SizedBox());

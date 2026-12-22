@@ -188,6 +188,7 @@ class HostFeed extends ChangeNotifier {
 
   /// Each rig's seat levels (Seat.level), by rig id: fetched once per rig, as a rig's hierarchy rarely changes.
   final _levels = <String, Map<String, int>>{};
+  final _levelsTried = <String, DateTime>{};
 
   void _applyLevels() {
     for (final r in rigs) {
@@ -218,7 +219,10 @@ class HostFeed extends ChangeNotifier {
 
   Future<void> _loadLevels(OpenRigClient client, bool Function() current) async {
     var got = false;
-    for (final r in rigs.where((r) => !_levels.containsKey(r.rig.id))) {
+    final now = DateTime.now();
+    for (final r in rigs.where((r) => !_levels.containsKey(r.rig.id) && now.difference(_levelsTried[r.rig.id] ?? DateTime(0)) > const Duration(minutes: 5))) {
+      // A failed read is tried again after 5 minutes, not on every poll of every team.
+      _levelsTried[r.rig.id] = now;
       try {
         _levels[r.rig.id] = (await client.topology(r.rig.id)).levels;
         got = true;

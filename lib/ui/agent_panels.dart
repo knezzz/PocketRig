@@ -237,7 +237,8 @@ class _PanelPreviewHostState extends State<PanelPreviewHost> {
         builder: (context, _) {
           final layout = agentPanels.value;
           final narrow = widget.seat != null && box.maxWidth - layout.width < agentMainMinWidth;
-          _publish(narrow);
+          // Only a host with an agent has a dock to decide on: the Tiles' small tiles (no seat) must not overwrite what the big one says.
+          if (widget.seat != null) _publish(narrow);
           final shown = narrow ? agentPanelsPeek.value : layout.open;
           // One tree for both cases, so the child (a terminal) is never remounted when the width crosses the threshold.
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

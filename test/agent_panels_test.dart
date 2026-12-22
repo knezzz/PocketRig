@@ -538,6 +538,31 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
+      testWidgets('a host with no agent (a small tile) never overrides the big one: Info still opens the peek at a narrow width', (tester) async {
+        tester.view.physicalSize = const Size(700, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        agentPanelsNarrow.value = false;
+        agentPanelsPeek.value = false;
+        await pump(tester, Column(children: [
+          const AgentInfoButton(),
+          Expanded(child: Row(children: [
+            Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
+            const SizedBox(width: 10, child: PanelPreviewHost(seat: null, child: SizedBox.expand())),
+          ])),
+        ]));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(agentPanelsNarrow.value, isTrue, reason: 'the small tile does not say "wide"');
+        await tester.tap(find.byTooltip('Info'));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(find.text('Details'), findsOneWidget, reason: 'the peek stays open');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
       testWidgets('a dock the person closed stays closed after widening', (tester) async {
         await open(tester, 1200);
         await tester.tap(find.byTooltip('Info'));

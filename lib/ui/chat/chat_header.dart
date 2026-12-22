@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/git_status.dart';
+import '../../data/host_store.dart' show isDesktop;
 import '../../models.dart';
 import '../agent_header.dart';
 import '../agent_view_switch.dart';
@@ -47,6 +48,7 @@ Widget chatAgentHeader(
     extraActions: extraActions,
     showBack: showBack,
     tabs: tabs,
-    gitLine: repo == null ? null : GitBar(git: repo, showBranch: false, onTap: () => onGit(repo)),
+    // On the Mac a team chat has the rig bar's own git line right above it for the same checkout: not said twice under the tabs.
+    gitLine: repo == null || (isDesktop && tabs != null) ? null : GitBar(git: repo, showBranch: false, onTap: () => onGit(repo)),
   );
 }

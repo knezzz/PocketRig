@@ -42,7 +42,10 @@ typedef _Health = (_Verdict, String);
 /// once (Connection, SSH key), what you tune (Notify me about), then the
 /// maintenance actions under Host tools. One Save, in the header.
 class HostEditor extends StatefulWidget {
-  const HostEditor({super.key, this.host, this.draft, this.onDone});
+  const HostEditor({super.key, this.host, this.draft, this.onDone, this.embedded = false});
+
+  /// Inside the computer's page, which has the name as its title: only Save, no second header.
+  final bool embedded;
 
   static void open(BuildContext context, Host? host, {Host? draft}) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditor(host: host, draft: draft)));
@@ -607,15 +610,21 @@ class _HostEditorState extends State<HostEditor> {
     final title = widget.host?.name ?? (_name.text.trim().isNotEmpty ? _name.text.trim() : 'Add computer');
     return Scaffold(
       body: Column(children: [
-        PageHeader(
-          title: title,
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: PillButton('Save', filled: true, onPressed: _save),
-            ),
-          ],
-        ),
+        if (widget.embedded)
+          Padding(
+            padding: pagePadding(top: 8, bottom: 0),
+            child: Align(alignment: Alignment.centerRight, child: PillButton('Save', filled: true, onPressed: _save)),
+          )
+        else
+          PageHeader(
+            title: title,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: PillButton('Save', filled: true, onPressed: _save),
+              ),
+            ],
+          ),
         Expanded(
           child: ListView(
             padding: pagePadding(top: 16, bottom: 32),

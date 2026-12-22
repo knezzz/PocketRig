@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/kit.dart' show PageHeader;
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
 import 'package:pocket_rig/ui/appearance.dart';
@@ -50,6 +51,8 @@ void main() {
     final offline = tester.widget<Text>(find.text('offline'));
     expect(offline.style?.color, Tokens.light.removed);
     expect(find.text('Retry'), findsOneWidget);
+    expect(find.descendant(of: find.byType(HostEditor), matching: find.byType(PageHeader)), findsNothing, reason: 'the page\'s own title only: the editor under it adds none');
+    expect(find.text('Save'), findsOneWidget);
   });
 
   testWidgets('Settings: one Add computer row (the computers live in the sidebar), App holds appearance and the debug overlay', (tester) async {

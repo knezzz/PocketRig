@@ -96,7 +96,7 @@ class _ComputerPageState extends State<ComputerPage> {
         Expanded(
           child: switch (_tab) {
             ComputerTab.overview => ComputerOverview(host: host, feed: feed, sampler: widget.sampler),
-            ComputerTab.settings => HostEditor(key: ValueKey(host.id), host: host),
+            ComputerTab.settings => HostEditor(key: ValueKey(host.id), host: host, embedded: true),
             ComputerTab.usage => const UsageScreen(embedded: true),
             ComputerTab.schedules => ListView(padding: pagePadding(), children: [SchedulesSection(host: host)]),
             ComputerTab.plugins => PluginsScreen(forHost: host, embedded: true),

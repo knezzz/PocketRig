@@ -523,16 +523,18 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted)),
                     ),
                 ]),
-                Text(
-                  [
+                () {
+                  final line = [
                     a.runtimeLabel,
                     if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
                     if (!a.inTmux) 'read only',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: kSmall, color: k.muted),
-                ),
+                  ].join(' · ');
+                  // The tmux session under a chat title, after the status: whole or not at all.
+                  return FitSpans([
+                    if (a.sessionLine case final session?) [TextSpan(text: '$line · $session')],
+                    [TextSpan(text: line)],
+                  ], style: TextStyle(fontSize: kSmall, color: k.muted));
+                }(),
               ]),
             );
           }

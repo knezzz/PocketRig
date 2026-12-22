@@ -40,25 +40,18 @@ Future<void> changeMainAgent(BuildContext context, String hostId, String rigId, 
   await setMainAgent(context, hostId, rigId, name == null ? null : agents.firstWhere((s) => s.sessionName == name));
 }
 
-/// The agent's mark in a list when it is its team's main one (the daemon's `representative`, [Seat.isMain]): the word 'main'
-/// after its name, 12 px Inter 400, muted; with [pill] an outlined pill (12 px 500, the line colour border), as on the Agents tab.
+/// The agent's mark in a list when it is its team's main one (the daemon's `representative`, [Seat.isMain]): a filled star in
+/// the ink colour after its name, the same on every list.
 class MainMarkOfSeat extends StatelessWidget {
-  const MainMarkOfSeat(this.seat, {super.key, this.pill = false});
+  const MainMarkOfSeat(this.seat, {super.key});
   final Seat? seat;
-  final bool pill;
 
   @override
   Widget build(BuildContext context) {
     if (seat?.isMain != true) return const SizedBox.shrink();
-    final k = Tokens.of(context);
-    final word = Text('main', maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: pill ? FontWeight.w500 : FontWeight.w400, height: 1.2, color: k.muted));
     return Padding(
       padding: const EdgeInsets.only(left: 6),
-      child: pill
-          ? DecoratedBox(
-              decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(10)),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), child: word))
-          : word,
+      child: Tooltip(message: 'Main agent', child: Icon(Icons.star_rounded, size: 14, color: Tokens.of(context).ink, semanticLabel: 'main agent')),
     );
   }
 }

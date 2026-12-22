@@ -406,7 +406,7 @@ void main() {
     }
     _board('1a_project', '1a · Project · Overview', () => const ProjectScreen(path: app));
     _board('1a_project_agents', '1a · Project · Agents', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Agents');
@@ -426,13 +426,13 @@ void main() {
       }
     }
     _board('1a_project_worktrees', '1a · Project · Worktrees', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Worktrees');
     });
     _board('1a_project_specs', '1a · Project · Specs', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Team files');
@@ -451,13 +451,13 @@ void main() {
     // A 1280-wide window: headers and tab strips full width, the page body in its 880 column.
     // The Rigs home: every host, each project's rigs as cards of agent rows, then what runs outside a rig.
     _board('1c_rigs_home', '1c · Rigs home', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       _markMain(); // conveyor's lead is the main agent: its quick card is on top
       return const RigsHome();
     });
     // The same with the agents' cached chat logs: a working one's newest tool call, a waiting and an idle one's last reply.
     _board('1c_rigs_home_said', '1c · Rigs home, last said', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const RigsHome();
     }, after: (t) async {
       final feed = fleet.feedFor(homelab);
@@ -472,7 +472,7 @@ void main() {
     });
     // Rigs in worktrees: a chip on every rig card, on a row only where it differs; the agents outside a rig name their worktree.
     _board('1c_rigs_home_worktrees', '1c · Rigs home, worktrees', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       showWorktrees = true;
       return const RigsHome();
     }, root: true, height: 1700);
@@ -621,7 +621,7 @@ void main() {
     typedBoard('1d_new_path_nogit', '1d · New, typed path, not a git repository', '/srv/x');
     typedBoard('1d_new_path_keyboard', '1d · New, typed path, keyboard up', '~/code/missing', keyboard: true);
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const RigsHome();
     }, root: true, width: 1280, height: 900, before: () {
       _markMain();
@@ -629,7 +629,7 @@ void main() {
     // Home's read-only Reminders list: who each wakes, what it says, how often, next fire, who set it.
     for (final (name, w, h) in [('', 0.0, 0.0), ('_wide', 1280.0, 1100.0), ('_320', 320.0, 1900.0)]) {
       _board('1c_rigs_home_reminders$name', '1c · Rigs home, reminders${w == 0 ? '' : ', ${w.toInt()} wide'}', () {
-        showLoose = true;
+        showLoose = true; showLooseTitles = true;
         return const RigsHome();
       }, root: true, width: w == 0 ? 390 : w, height: w == 0 ? 1900 : h, before: () {
         if (w > 320) _asDesktop();
@@ -1141,7 +1141,7 @@ void main() {
     _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
     // The phone Home, tall enough to show the Usage card at its foot.
     _board('11_home_phone_tall', '11 · Home, phone, with the Usage card', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const RigsHome();
     }, height: 1500);
     // Three accounts: red (88%), amber (71%) and grey (22%), so every level shows. Seeded after the first read, which would replace them.
@@ -1220,12 +1220,12 @@ void main() {
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,
     // Allow once at the right edge).
     _board('3f_chat_wide_permission', '3 · Chat, 1280 wide · permission', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, width: 1280, height: 720);
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, after: (tester) => _openMenu(tester, 'Menu'));
     // ... and ProjectScreen's rig menu (rows with subtitles, red Stop… / Delete…).
@@ -1365,7 +1365,7 @@ void main() {
               ),
             ));
     _board('7_projects_loose', '7 · Menu · agents outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const AppShell();
     }, root: true, after: _openDrawer);
     // The sidebar's bars: rigs of one, two and six seats, a long name, and a rig with every seat idle (one row).
@@ -1407,11 +1407,11 @@ void main() {
     });
     // A worktree's agents outside a rig: scratch waits on a permission, so its row carries the accent pill.
     _board('7d_worktree_loose', '7 · Worktree · agents outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return WorktreeScreen.load(host: homelab, project: Project(path: app), name: null);
     });
     _board('7a_loose_agent', '7a · Agent outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture());
     });
     _board('6b_in_app_banner', '6b · In-app banner', () {

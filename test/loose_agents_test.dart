@@ -804,4 +804,15 @@ esac''');
   test('session names are tmux safe', () {
     expect(restartSessionName('/w/My.App', '5091364c-8453'), 'claude-my-app-5091');
   });
+
+  test('a loose Claude agent is named by its chat title, a label wins, and the session shows under a title only', () {
+    final a = LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's');
+    expect((a.name, a.sessionLine), ('s', null));
+    final merged = mergeLooseAgents([a], const [], const {}, titles: {'s': 'Fix retry'}).single;
+    expect((merged.name, merged.sessionLine), ('Fix retry', 's'));
+    final labelled = mergeLooseAgents([LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's')], const [], const {}, labels: {'s': 'Mine'}, titles: {'s': 'Fix retry'}).single;
+    expect(labelled.name, 'Mine');
+    final codex = mergeLooseAgents([LooseAgent(id: 'c', runtime: 'codex', tmuxSession: 'c')], const [], const {}, titles: {'c': 'host'}).single;
+    expect(codex.name, 'c');
+  });
 }

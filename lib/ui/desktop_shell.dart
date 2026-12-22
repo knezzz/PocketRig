@@ -120,7 +120,8 @@ bool _inRig(String panel, String rigId) => panel == 'rig:$rigId' || panel.starts
 /// What a worktree's page reports to [showsInPanel], so its row in the sidebar is selected.
 String worktreePanelKey(String project, String name) => 'worktree:$project/$name';
 
-String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.logicalId}';
+// A loose agent (no rig) is keyed by its tmux session: its name is its chat title, which changes.
+String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.rigId.isEmpty ? s.sessionName ?? s.logicalId : s.logicalId}';
 
 /// How a rig's seat opens, from the sidebar, the palette, Home, the Work board: an agent with a tile opens enlarged in its rig's tiles
 /// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen. [screen] is the page
@@ -1104,6 +1105,9 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         status: Status.of(looseState(host, a)),
         runtime: a.runtime,
         name: a.name,
+        // The tmux session under a chat title: where the model sits on a seat's row, and the tooltip whole.
+        model: a.sessionLine,
+        modelFull: a.sessionLine,
         wtLine: worktreeName(a.cwd),
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {

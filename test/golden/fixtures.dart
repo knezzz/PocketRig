@@ -341,6 +341,13 @@ final discovered = [
     'runtimeHint': 'terminal', 'confidence': 'high', 'status': 'active', 'firstSeenAt': _sqlite(const Duration(hours: 5))},
 ];
 
+/// What tmux's pane titles say of the loose agents: Claude Code's own chat title (its glyph is stripped), so the board shows
+/// it as the name and the session below.
+const looseTitles = {'scratch': 'Fix flaky retry test'};
+
+/// Off unless a board turns it on (tests find the loose agent by its session name).
+bool showLooseTitles = false;
+
 final looseHookFile = jsonEncode([
   {'id': 'sess-scratch', 'cwd': app, 'tmux': 'scratch', 'pane': '%7', 'transcriptPath': '/Users/me/.claude/projects/-Users-me-code-app/sess-scratch.jsonl',
     'waiting': true, 'kind': 'permission', 'message': 'Claude needs your permission to use Bash', 'tool': 'Bash',
@@ -356,7 +363,8 @@ LooseAgent scratchAgent() => mergeLooseAgents(
       discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(),
       parseHookFile(looseHookFile),
       const {},
-    ).firstWhere((a) => a.name == 'scratch');
+      titles: showLooseTitles ? looseTitles : const {},
+    ).firstWhere((a) => a.tmuxSession == 'scratch');
 
 List<RigWithSeats> rigsWithSeatsFromFixture() => [
       for (final r in rigs)
@@ -700,8 +708,10 @@ Future<String> fakeShell(String cmd) async {
   if (cmd.contains('loose.json')) {
     final hooks = showLoose ? looseHookFile : '';
     // Three project shells: one runs node, one vim, one sits at its prompt.
+    final titles = showLooseTitles ? [for (final MapEntry(:key, :value) in looseTitles.entries) '@@title:$key:✳ $value\n'].join() : '';
+    if (showLoose && !showShellRows && cmd.contains('@@pocketrig-jobs')) return '$hooks\n@@pocketrig-jobs\n$titles';
     return showShellRows && cmd.contains('@@pocketrig-jobs')
-        ? '$hooks\n@@pocketrig-jobs\n@@cmd:rp-dev:node\n@@cmd:rp-docs:vim\n@@cmd:rp-notes:zsh\n'
+        ? '$hooks\n@@pocketrig-jobs\n@@cmd:rp-dev:node\n@@cmd:rp-docs:vim\n@@cmd:rp-notes:zsh\n$titles'
             '@@jobs\trp-dev:$app\n@@jobs\trp-docs:$app\n@@jobs\trp-notes:$app\n'
         : hooks;
   }
@@ -826,6 +836,7 @@ Future<HostStore> installFakes() async {
   queueByRig.clear();
   AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;
+  showLooseTitles = false;
   showShellRows = false;
   showUsageLimit = false;
   showWorktrees = false;

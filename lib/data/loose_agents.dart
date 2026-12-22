@@ -46,6 +46,7 @@ List<LooseAgent> mergeLooseAgents(
   Set<String> managedSessions, {
   DateTime? now,
   Map<String, String> labels = const {},
+  Map<String, String> titles = const {},
 }) {
   final byId = <String, LooseAgent>{};
   for (final a in scanned) {
@@ -58,6 +59,8 @@ List<LooseAgent> mergeLooseAgents(
   }
   for (final a in byId.values) {
     a.label = labels[a.id];
+    // Codex's pane title is not a chat title (a host name, mostly), so only Claude Code's is used.
+    if (a.runtime == 'claude-code') a.title = titles[a.tmuxSession];
   }
   return stableOrder(byId.values, name: (a) => a.name);
 }
@@ -97,6 +100,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
         if (s.sessionName != null) s.sessionName!,
   };
   var mirrors = <LooseAgent>[];
+  var titles = <String, String>{};
   final results = await Future.wait([
     api.discovered(scan: scan).then((found) {
       onDiscovered?.call(mergeLooseAgents(found, const [], managed, labels: host.agentNames));
@@ -118,6 +122,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
         final j = out.indexOf(jobsMark);
         if (j >= 0) {
           final sessions = out.substring(j + jobsMark.length);
+          titles = AgentJob.parseTitles(sessions);
           mirrors = parseRunMirrors(sessions);
           onJobs!(AgentJob.parseAll(sessions));
           onShells?.call(projectShells(AgentJob.parseSessions(sessions), AgentJob.parseCommands(sessions)));
@@ -135,7 +140,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
     }(),
   ]);
   // After the daemon's: it sees a mirror pane as `tmux` in `/`, so what the pane says of itself wins.
-  return mergeLooseAgents([...results[0], ...mirrors], results[1], managed, labels: host.agentNames);
+  return mergeLooseAgents([...results[0], ...mirrors], results[1], managed, labels: host.agentNames, titles: titles);
 }
 
 /// The scheduled runs in mirror panes (schedule-run.sh, for a folder macOS guards). The daemon can't tell what runs

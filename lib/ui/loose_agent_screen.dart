@@ -118,12 +118,17 @@ class _LooseRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: 2),
-        Text(
-            [
-              if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
-              if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
-            ].join(' · '),
-            style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.color(k) : null))),
+        () {
+          final line = [
+            if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
+            if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
+          ].join(' · ');
+          // The tmux session under a chat title, after the status: whole or not at all.
+          return FitSpans([
+            if (a.sessionLine case final session?) [TextSpan(text: [if (line.isNotEmpty) line, session].join(' · '))],
+            [TextSpan(text: line)],
+          ], style: t.bodySmall!.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.color(k) : null)));
+        }(),
       ]),
     );
   }

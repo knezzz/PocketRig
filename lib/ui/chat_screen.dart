@@ -859,6 +859,8 @@ class _ChatPageState extends State<ChatPage> {
       if (widget.rigName != 'no team' || project == null) widget.rigName,
     ].join(' › ');
     final subtitle = [
+      // A loose agent's name is its chat title: the tmux session it runs in comes first, so it is the last to go.
+      if (_loose && widget.seat.sessionName != null && widget.seat.sessionName != widget.seat.logicalId) widget.seat.sessionName!,
       where,
       if (worktree != null) worktree,
       if (_starting && _logPath == null) 'starting…',

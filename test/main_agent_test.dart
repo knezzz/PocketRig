@@ -80,9 +80,9 @@ void main() {
     expect((await client(rigFails: true).seats('r1')).any((s) => s.isMain), isFalse);
   });
 
-  testWidgets('the word main follows the seat, muted, and only the main one has it', (tester) async {
+  testWidgets('the star follows the seat, and only the main one has it', (tester) async {
     final seats = await client(rig: 'impl@team').seats('r1');
     await tester.pumpWidget(MaterialApp(home: Column(children: [for (final s in seats) MainMarkOfSeat(s)])));
-    expect(find.text('main'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
   });
 }

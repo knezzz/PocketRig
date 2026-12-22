@@ -110,7 +110,7 @@ class AgentHeader extends StatelessWidget {
         ? heading
         : Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(child: heading),
-            if (isDesktop) MainMarkOfSeat(s),
+            MainMarkOfSeat(s),
             const SizedBox(width: 8),
             // Needs you while the agent has an ask open to you, even when its session is idle.
             if (context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active case final host?)

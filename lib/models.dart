@@ -1057,7 +1057,14 @@ class LooseAgent {
   /// A name given in the app, from [Host.agentNames].
   String? label;
 
-  String get name => label ?? tmuxSession ?? (runtime == 'codex' ? 'codex' : 'claude');
+  /// The agent's own chat title (Claude Code's /rename name or generated one), from the tmux pane title.
+  String? title;
+
+  /// The one name for a loose agent: the person's label, else its chat title, else the tmux session.
+  String get name => label ?? title ?? tmuxSession ?? (runtime == 'codex' ? 'codex' : 'claude');
+
+  /// The tmux session, for the muted line under [name] when [name] is not it.
+  String? get sessionLine => tmuxSession != null && tmuxSession != name ? tmuxSession : null;
   bool get inTmux => tmuxSession != null;
   bool get canAdopt => discoveryId != null;
   bool get isPermission => waiting && waitingKind == 'permission';

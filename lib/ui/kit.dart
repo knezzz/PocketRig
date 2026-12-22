@@ -1138,7 +1138,7 @@ class FilterPill extends StatelessWidget {
   final bool selected, amber, chevron, exclusive;
   final int? count;
 
-  /// How many of [count] wait on you: a small amber number after it, the count itself staying neutral.
+  /// How many of [count] wait on you: a small amber dot after it (the screen reader says the number), the count itself staying neutral.
   final int amberCount;
 
   @override
@@ -1170,11 +1170,7 @@ class FilterPill extends StatelessWidget {
                     Text('$count', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: amber ? k.wait : k.ink)),
                     if (amberCount > 0) ...[
                       const SizedBox(width: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: ShapeDecoration(color: k.waitFill, shape: StadiumBorder(side: BorderSide(color: k.waitLine))),
-                        child: Text('$amberCount', style: TextStyle(fontSize: kSmall - 1, fontWeight: FontWeight.w600, color: k.wait)),
-                      ),
+                      ExcludeSemantics(child: Container(width: 7, height: 7, decoration: BoxDecoration(color: k.wait, shape: BoxShape.circle))),
                     ],
                   ],
                   if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more, size: 16, color: k.muted)],

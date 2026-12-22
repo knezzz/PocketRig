@@ -57,7 +57,7 @@ import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, FilterPill, KillBar, Panel, SectionLabel, showDialogOrSheet;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, FilterPill, KillBar, Panel, SectionLabel, showDialogOrSheet;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
@@ -79,6 +79,7 @@ import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
+import 'package:pocket_rig/ui/main_agent.dart' show MainMarkOfSeat;
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient, OpenRigException;
@@ -1231,6 +1232,21 @@ void main() {
       showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, width: 1280, height: 720);
+    // An agent card with a long name and its model: the name keeps its room, the model gives way whole (320), and shows when it fits (390).
+    for (final w in [390.0, 320.0]) {
+      _board('3h_agent_row_long_name${w == 390 ? '' : '_320'}', '3 · Agent row, long name and model, $w wide', () {
+        final main = Seat(rigId: 'r', logicalId: 'x', runtime: 'claude-code')..isMain = true;
+        return Scaffold(
+          body: SafeArea(
+            child: BorderedList(children: [
+              AgentRow(name: 'product-lead-reviewer', status: Status.working, runtime: 'claude-code', extra: 'Opus · feat-x', task: 'Reviewing the diff', mainMark: MainMarkOfSeat(main)),
+              const AgentRow(name: 'product-lead-reviewer', status: Status.idle, runtime: 'claude-code', extra: 'Opus 5.5 · high', task: 'Idle'),
+              AgentRow(name: 'lead', status: Status.working, runtime: 'claude-code', extra: 'Opus 5.5 · high', task: 'Working', mainMark: MainMarkOfSeat(main)),
+            ]),
+          ),
+        );
+      }, width: w);
+    }
     // A loose agent in the Mac sidebar: its chat title as the name, the tmux session in the model's slot.
     _board('10_sidebar_loose_mac', '10 · Sidebar, agent outside a rig, Mac', () {
       showLoose = true; showLooseTitles = true;
@@ -1242,7 +1258,11 @@ void main() {
       _board('3g_chat_loose_title${w == 390 ? '' : '_320'}', '3 · Chat · agent outside a rig, long title, $w wide', () {
         showLoose = true; showLooseTitles = true;
         final a = scratchAgent()..title = 'Investigate why the nightly retry job times out after the queue sweep';
-        return ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true);
+        // The frame's MediaQuery keeps its 390 width: say the real one, as the 320 overview board does.
+        return Builder(
+            builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: Size(w, 844)),
+                child: ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true)));
       }, width: w);
     }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...

@@ -105,7 +105,8 @@ class AgentHeader extends StatelessWidget {
                 child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
-    final heading = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
+    // A narrow phone (360 or less) lets a long title wrap to two lines, so it is not cut to three letters; the header grows only then.
+    final heading = Text(title, style: t.titleMedium, maxLines: MediaQuery.sizeOf(context).width <= 360 ? 2 : 1, overflow: TextOverflow.ellipsis);
     final name = s == null || !s.isAgent
         ? heading
         : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -134,7 +135,22 @@ class AgentHeader extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
-              return Row(children: [
+              // A narrow phone (360 or less) with a title that does not fit beside the controls: the title and subtitle go full width
+              // under them (the title may take two lines); the header grows only then.
+              final narrow = MediaQuery.sizeOf(context).width <= 360;
+              final titleWidth = (TextPainter(
+                      text: TextSpan(text: title, style: t.titleMedium),
+                      textDirection: TextDirection.ltr,
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1)
+                    ..layout())
+                  .width;
+              final stacked = narrow && titleWidth > MediaQuery.textScalerOf(context).scale(90);
+              final titleBlock = Semantics(
+                header: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [name, sub]),
+              );
+              final row = Row(children: [
                 if (hasBack)
                   IconButton(
                     tooltip: 'Back',
@@ -142,6 +158,9 @@ class AgentHeader extends StatelessWidget {
                     icon: const Icon(Icons.chevron_left, size: 26),
                   ),
                 if (mark != null) ...[mark, const SizedBox(width: 8)],
+                if (stacked)
+                  const Spacer()
+                else
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -171,6 +190,7 @@ class AgentHeader extends StatelessWidget {
                   child: IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
                 ),
               ]);
+              return stacked ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [row, titleBlock]) : row;
             })),
             if (bottom != null)
               Padding(

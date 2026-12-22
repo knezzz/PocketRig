@@ -1108,6 +1108,7 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         // The tmux session under a chat title: where the model sits on a seat's row, and the tooltip whole.
         model: a.sessionLine,
         modelFull: a.sessionLine,
+        modelYields: true,
         wtLine: worktreeName(a.cwd),
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {

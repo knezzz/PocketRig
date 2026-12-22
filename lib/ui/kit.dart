@@ -1434,6 +1434,7 @@ class AgentRow extends StatelessWidget {
     this.worktree,
     this.model,
     this.modelFull,
+    this.modelYields = false,
     this.wtLine,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
@@ -1457,6 +1458,9 @@ class AgentRow extends StatelessWidget {
 
   /// Tree row: the model's full label with effort, the tooltip of [model].
   final String? modelFull;
+
+  /// The model is dropped whole before the name is cut at all (a loose agent's session under its chat title).
+  final bool modelYields;
   final String? wtLine;
 
   /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
@@ -1536,7 +1540,25 @@ class AgentRow extends StatelessWidget {
     final base = DefaultTextStyle.of(context).style;
     final scale = MediaQuery.textScalerOf(context);
     final nameW = w(name, base.merge(TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)));
-    return room >= min(nameW, 30.0) + scale.scale((mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0)) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
+    // [modelYields]: the model (a session name under a chat title) goes first; the name keeps its whole room.
+    return room >= (modelYields ? nameW : min(nameW, 30.0)) + scale.scale((mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0)) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
+  }
+
+  /// A card row's extra (the model), only when the name, its star and the extra all fit [room]: the name keeps its room.
+  bool _extraFits(BuildContext context, double room) {
+    final scale = MediaQuery.textScalerOf(context);
+    final base = DefaultTextStyle.of(context).style;
+    double w(String t, TextStyle s) {
+      final p = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)..layout();
+      final width = p.width;
+      p.dispose();
+      return width;
+    }
+
+    return room >=
+        w(name, base.merge(TextStyle(fontSize: kText, fontWeight: FontWeight.w600))) +
+            scale.scale(mainMark != null ? 20 : 0) +
+            w('  $extra', base.merge(metaText(context, color: Tokens.of(context).muted)));
   }
 
   Widget _row(BuildContext context, bool hovered) {
@@ -1608,8 +1630,8 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                        // The name, its star, then what follows (the model) only whole, else not at all.
+                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                        // The name takes the room first, then its star; what follows (the model) only whole, else not at all.
                         Flexible(
                           child: Text(name,
                               maxLines: 1,
@@ -1617,14 +1639,9 @@ class AgentRow extends StatelessWidget {
                               style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k))),
                         ),
                         if (mainMark case final m?) m,
-                        if (extra != null)
-                          Flexible(
-                            child: FitSpans([
-                              [TextSpan(text: '  $extra', style: metaText(context, color: k.muted))],
-                              const [TextSpan(text: '')],
-                            ], style: TextStyle(fontSize: kText, color: k.ink)),
-                          ),
-                      ]),
+                        if (extra != null && _extraFits(context, box.maxWidth))
+                          Text('  $extra', maxLines: 1, softWrap: false, style: metaText(context, color: k.muted)),
+                      ])),
                     ),
                     if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: k.muted))],
                   ]),

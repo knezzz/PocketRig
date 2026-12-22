@@ -198,8 +198,8 @@ class SessionLogTail {
   void _onBytes(Uint8List bytes) {
     _offset += bytes.length;
     var start = 0;
-    for (var i = 0; i < bytes.length; i++) {
-      if (bytes[i] != 0x0a) continue;
+    // indexOf runs natively: a first read of a long history is megabytes, and a byte-by-byte Dart loop held the UI isolate.
+    for (var i = bytes.indexOf(0x0a); i >= 0; i = bytes.indexOf(0x0a, start)) {
       _partial.add(Uint8List.sublistView(bytes, start, i));
       final line = utf8.decode(_partial.takeBytes(), allowMalformed: true);
       start = i + 1;

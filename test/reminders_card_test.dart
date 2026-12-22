@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/reminders_card.dart';
 
@@ -31,5 +33,11 @@ void main() {
     expect(reminderWhen(DateTime(2026, 12, 23, 8), now), 'tomorrow 08:00');
     expect(reminderWhen(DateTime(2026, 12, 25, 8), now), 'Dec 25 08:00');
     expect(reminderWhen(DateTime(2026, 12, 22, 7), now), 'due now');
+  });
+
+  testWidgets('no reminders: the section is not there at all', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RemindersCard(hosts: const [], fleet: fleet))));
+    expect(find.textContaining('Reminders'), findsNothing);
+    expect(tester.getSize(find.byType(RemindersCard)), Size.zero);
   });
 }

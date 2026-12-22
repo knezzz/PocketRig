@@ -207,7 +207,7 @@ class HostFeed extends ChangeNotifier {
     if (_remindersAt != null && now.difference(_remindersAt!) < const Duration(minutes: 1)) return;
     _remindersAt = now;
     try {
-      final jobs = [for (final j in await client.activeWatchdogJobs()) if (j.isReminder) j];
+      final jobs = [for (final j in await client.activeWatchdogJobs()) if (j.isReminder && j.state == 'active') j];
       if (!current()) return;
       reminders = jobs;
       _notify();

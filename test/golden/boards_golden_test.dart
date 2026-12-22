@@ -623,12 +623,12 @@ void main() {
       _markMain();
     });
     // Home's read-only Reminders list: who each wakes, what it says, how often, next fire, who set it.
-    for (final (name, w, h) in [('', 0.0, 0.0), ('_wide', 1280.0, 1100.0)]) {
+    for (final (name, w, h) in [('', 0.0, 0.0), ('_wide', 1280.0, 1100.0), ('_320', 320.0, 1900.0)]) {
       _board('1c_rigs_home_reminders$name', '1c · Rigs home, reminders${w == 0 ? '' : ', ${w.toInt()} wide'}', () {
         showLoose = true;
         return const RigsHome();
       }, root: true, width: w == 0 ? 390 : w, height: w == 0 ? 1900 : h, before: () {
-        if (w != 0) _asDesktop();
+        if (w > 320) _asDesktop();
         _markMain();
       }, after: (t) async {
         final feed = fleet.feedFor(homelab);
@@ -640,7 +640,8 @@ void main() {
           WatchdogJob(id: 'b', policy: 'periodic-reminder', target: 'impl@conveyor', intervalSeconds: 43200, state: 'active',
               message: 'Write today\'s post.', lastEvaluated: base.subtract(const Duration(hours: 3)), registeredBy: 'lead@conveyor'),
           WatchdogJob(id: 'c', policy: 'periodic-reminder', target: 'tests@conveyor', intervalSeconds: 259200, state: 'active',
-              message: 'Check the nightly run.', lastEvaluated: base.subtract(const Duration(days: 1)), registeredBy: 'lead@conveyor'),
+              message: 'Check the nightly run.', lastEvaluated: base.subtract(const Duration(days: 1)),
+              registeredBy: 'product-lead-with-a-very-long-seat-name@conveyor'),
         ];
         feed.notifyListeners();
         await t.pump(const Duration(seconds: 1));

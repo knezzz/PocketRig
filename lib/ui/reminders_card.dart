@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../clock.dart';
 import '../data/fleet.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
 import 'kit.dart';
 import 'theme.dart';
@@ -13,7 +14,7 @@ String reminderEvery(int seconds) {
     return d == 1 ? 'every day' : 'every $d days';
   }
   if (seconds % 3600 == 0) return 'every ${seconds ~/ 3600} h';
-  return 'every ${(seconds / 60).round()} min';
+  return 'every ${(seconds / 60).round().clamp(1, 1 << 30)} min';
 }
 
 /// [at] in local time: "14:30" today, "tomorrow 08:00", else "Dec 24 08:00"; "due now" once it has passed.
@@ -22,9 +23,9 @@ String reminderWhen(DateTime at, [DateTime? now]) {
   if (!t.isAfter(n)) return 'due now';
   String two(int v) => v.toString().padLeft(2, '0');
   final clock = '${two(t.hour)}:${two(t.minute)}';
-  final days = DateTime(t.year, t.month, t.day).difference(DateTime(n.year, n.month, n.day)).inDays;
-  if (days == 0) return clock;
-  if (days == 1) return 'tomorrow $clock';
+  final today = DateTime(n.year, n.month, n.day), tomorrow = DateTime(n.year, n.month, n.day + 1); // calendar days, not 24 h blocks (DST)
+  if (t.year == today.year && t.month == today.month && t.day == today.day) return clock;
+  if (t.year == tomorrow.year && t.month == tomorrow.month && t.day == tomorrow.day) return 'tomorrow $clock';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${months[t.month - 1]} ${t.day} $clock';
 }
@@ -61,6 +62,7 @@ class RemindersCard extends StatelessWidget {
         final message = j.message ?? '(no message)';
         rows.add(RowTile(
           minHeight: 64,
+          arrow: true,
           onTap: () => showDialogOrSheet<void>(
             context,
             narrow: true,
@@ -79,7 +81,7 @@ class RemindersCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('$seat${team.isEmpty ? '' : ' · $team'}${hosts.length > 1 ? ' · ${h.name}' : ''}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500)),
-            Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
+            Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
             Text('${reminderEvery(j.intervalSeconds)} · next ${next == null ? 'unknown' : reminderWhen(next)} · set by ${reminderSetBy(j.registeredBy)}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
           ]),
@@ -88,9 +90,13 @@ class RemindersCard extends StatelessWidget {
     }
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      // The gap the other sections have above them; the heading in their style (Projects, Working now).
+      padding: EdgeInsets.only(top: isDesktop ? 32 : 20, bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SectionLabel('Reminders · $total'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Reminders · $total', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink)),
+        ),
         BorderedList(children: rows),
       ]),
     );

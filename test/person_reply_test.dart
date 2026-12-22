@@ -120,7 +120,32 @@ void main() {
     await tester.tap(find.text('Dismiss').first);
     await tester.pump();
     final b = jsonDecode(sent.last.body) as Map;
-    expect([sent.last.url.path, b['verb'], b['qitemId']], ['/api/mission-control/action', 'dismiss', 'qitem-human-answer-0001']);
+    expect([sent.last.url.path, b['verb'], b['qitemId']], ['/api/mission-control/action', 'approve', 'qitem-human-answer-0001']);
+  });
+
+  test('the verb that closes a row is the one the daemon allows for its kind', () {
+    expect(dismissVerb(_item('update')), 'dismiss');
+    expect(dismissVerb(AttentionItem(id: 'queue:qitem-human-answer-1', kind: 'action', summary: 's')), 'approve');
+    expect(dismissVerb(AttentionItem(id: 'queue:qitem-watchdog-missed-1', kind: 'action', summary: 's')), 'approve');
+    expect(dismissVerb(_item('action', verb: 'answer')), 'drop');
+  });
+
+  testWidgets("RowDismiss sends the row's verb and the primary-user authority; a refusal shows the daemon's words", (tester) async {
+    final sent = <http.Request>[];
+    final api = OpenRigClient(Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'), httpClient: MockClient((r) async {
+      sent.add(r);
+      return http.Response('{"error":"not_an_update","message":"qitem q1 isn\'t an informational update addressed to a person; nothing was written."}', 400);
+    }));
+    await installFakes();
+    final feed = fleet.feedFor(homelab);
+    final item = _item('action', verb: 'answer');
+    await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: RowDismiss(feed: feed, api: api, item: item))));
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump();
+    final b = jsonDecode(sent.first.body) as Map;
+    expect([b['verb'], b['qitemId'], b['actorSession'], b['authority']], ['drop', 'q1', 'me@external', 'primary-user']);
+    expect(find.textContaining("nothing was written"), findsOneWidget, reason: "the daemon's refusal is shown");
   });
 
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {

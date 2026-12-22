@@ -773,9 +773,12 @@ class OpenRigClient {
 
   /// POST /api/mission-control/action `dismiss` (OpenRig 0.7.30+): closes an open update addressed to a person, acting as that
   /// [recipient], the way the TUI's Dismiss does. Not approval or a reply; its body and history stay.
-  Future<void> dismissUpdate(String id, String recipient) async {
-    await _post('/api/mission-control/action',
-        {'qitemId': id, 'verb': 'dismiss', 'actorSession': recipient, 'authority': 'primary-user'});
+  Future<void> dismissUpdate(String id, String recipient) => closeRow('dismiss', id, recipient);
+
+  /// Closes an open row addressed to the person without a reply, with the one verb the daemon allows for its kind (see
+  /// [dismissVerb]): `dismiss` (an update), `approve` (acknowledged, no follow-on) or `drop` (canceled, no verdict).
+  Future<void> closeRow(String verb, String id, String recipient) async {
+    await _post('/api/mission-control/action', {'qitemId': id, 'verb': verb, 'actorSession': recipient, 'authority': 'primary-user'});
   }
 
   /// POST /api/mission-control/action `answer` or `resolve`: the person's words on a row addressed to them, sent with the primary user's

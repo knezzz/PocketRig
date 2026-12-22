@@ -310,7 +310,7 @@ String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toStr
 
 /// The reply box for [i], a row the feed [f] lists for the person: one construction for every place that shows it. After it went, the
 /// feed reads again so the row leaves, and [onSent] lets the place do the same. [person] answers a dismiss when the row names none.
-Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus}) {
+Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus, bool dismiss = true}) {
   // No revision, no box: a row the daemon offers no revision on can't be answered safely (updates carry none).
   final notice = isNotice(i);
   if (i.queueId == null || !notice && (replyKind(i) == null || i.revision == null && i.kind != 'update')) return null;
@@ -322,7 +322,7 @@ Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCa
     sendTo: (text, opId, rev, to) => replyToPerson(api, i, text, opId, revision: rev, forwardTo: to),
     others: seatsBeside(f.rigs, i.asker),
     focus: focus,
-    dismiss: () async => api.dismissUpdate(i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? ''),
+    dismiss: dismiss ? () async => api.closeRow(dismissVerb(i), i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
     onSent: () {
       f.refresh().whenComplete(() => pruneReplied(f));
       onSent?.call();
@@ -342,4 +342,50 @@ Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSe
   // A runner's permission ask is approved or denied, never replied to.
   final box = item == null || q.tags.contains('runner-permission') ? null : personReplyBoxOn(fleet.feedFor(host), api, item, onSent: onSent, person: q.destinationSession, focus: focus);
   return box ?? Text('Reply from Needs you', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
+}
+
+/// The one Dismiss in a card's footer, left of Open agent: closes the row on its daemon with the verb its kind allows, then the feed
+/// reads again so the row leaves every device. A refusal shows the daemon's own words.
+class RowDismiss extends StatefulWidget {
+  const RowDismiss({super.key, required this.feed, required this.api, required this.item});
+  final HostFeed feed;
+  final OpenRigClient api;
+  final AttentionItem item;
+
+  @override
+  State<RowDismiss> createState() => _RowDismissState();
+}
+
+class _RowDismissState extends State<RowDismiss> {
+  bool _busy = false;
+  String? _failed;
+
+  Future<void> _go() async {
+    final f = widget.feed, i = widget.item;
+    setState(() {
+      _busy = true;
+      _failed = null;
+    });
+    try {
+      await widget.api.closeRow(dismissVerb(i), i.queueId!, i.recipient ?? await widget.api.defaultPerson() ?? '');
+      await f.refresh();
+    } catch (e) {
+      if (mounted) setState(() => _failed = '$e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
+    final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
+    return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+      OutlinedButton(
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size),
+          onPressed: _busy ? null : _go,
+          child: const Text('Dismiss')),
+      if (_failed case final why?) Padding(padding: const EdgeInsets.only(top: 4), child: Text("Not dismissed: $why", style: TextStyle(fontSize: kSmall, color: k.removed))),
+    ]);
+  }
 }

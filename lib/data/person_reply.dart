@@ -1,9 +1,14 @@
+import 'needs_you.dart' show isNotice;
 import '../api/openrig_client.dart';
 import '../models.dart';
 
 /// What the person can say back to an open row addressed to them, from its kind: `answer` (an ask), `resolve` (a row parked on them)
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
 /// (an approve verb here is a plain ask with no questions: the daemon's answer verb takes the person's words on it too), so there is no reply box.
+/// The daemon verb that closes [i] with no reply (POST /api/mission-control/action): `dismiss` closes only an update; a notice (a
+/// human-answer record, a missed call) is acknowledged with `approve`; an ask is `drop`ped (canceled, no yes or no).
+String dismissVerb(AttentionItem i) => i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : 'drop';
+
 String? replyKind(AttentionItem i) {
   if (i.queueId == null) return null;
   if (i.kind == 'update') return i.asker == null ? null : 'update';

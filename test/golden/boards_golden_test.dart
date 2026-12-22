@@ -1469,6 +1469,16 @@ void main() {
               ),
             ));
     _board('4_inbox', '4 · Inbox', () => const AppShell(), root: true, before: _withInboxLog);
+    // The same rows on a phone: every card's footer has Dismiss left of Open agent.
+    _board('4_inbox_updates_390', '4 · Needs you with an update, a missed call and a notice, phone 390', () {
+      extraAttention = [
+        {'id': 'queue-update:fyi1', 'kind': 'update', 'summary': 'Build 412 finished: all checks green', 'asker': 'lead@conveyor', 'at': _isoAgo(const Duration(minutes: 5))},
+        {'id': 'queue:qitem-watchdog-missed-9', 'kind': 'action', 'summary': "A scheduled reminder for review didn't reach it. Look at the seat: answer its prompt or start it.", 'asker': 'review@conveyor', 'answer': {'verb': 'answer'}, 'at': _isoAgo(const Duration(minutes: 9))},
+        {'id': 'queue:qitem-human-answer-0001', 'kind': 'action', 'summary': "Someone answered an ask: Checked on qitem-x: its owner couldn't be woken (2 minutes)", 'asker': 'human@host', 'answer': {'verb': 'approve'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 7))},
+        {'id': 'queue:qitem-ask-1', 'kind': 'action', 'summary': 'Which key should the staging run use?', 'asker': 'lead@conveyor', 'answer': {'verb': 'answer'}, 'revision': 'r2', 'at': _isoAgo(const Duration(minutes: 3))},
+      ];
+      return const AppShell();
+    }, root: true, height: 2000, before: _withInboxLog);
     _board('4_inbox_tall', '4 · Inbox, tall (the foot: offline note, Task changes)', () => const AppShell(), root: true, height: 1500, before: _withInboxLog);
     // On a wide window the items are a one-line list on the left and the selected one is open on the right.
     _board('4_inbox_wide', '4 · Inbox, 1280 wide', () => const RecentScreen(visible: false), root: true, width: 1280, height: 720,

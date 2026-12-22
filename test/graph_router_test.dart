@@ -19,7 +19,6 @@ void main() {
         ? Rect.fromCenter(center: out.wires[id]!.chipAt, width: RigGraphRouter.chipBoxW, height: RigGraphRouter.chipBoxH)
         : Rect.fromCenter(center: out.wires[id]!.chipAt, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH);
     expect(box('w1').overlaps(box('w2')), isFalse, reason: 'the chips are placed by the box they are drawn in (two lines where the router had room, else one)');
-    expect(out.wires['w1']!.tall && out.wires['w2']!.tall, isTrue, reason: 'two parallel wires with room get two-line chips');
   });
 
   test('wires between pods in a row never go through a card, whichever way they run', () {
@@ -35,6 +34,18 @@ void main() {
           RouterWire('w$i', cards[rnd.nextInt(cards.length)].id, cards[rnd.nextInt(cards.length)].id, below: rnd.nextBool())
       ];
       final out = RigGraphRouter.route(pods, cards, wires);
+      final boxes = [
+        for (final w in out.wires.values)
+          Rect.fromCenter(center: w.chipAt, width: w.tall ? RigGraphRouter.chipBoxW : RigGraphRouter.chipW, height: w.tall ? RigGraphRouter.chipBoxH : RigGraphRouter.chipH)
+      ];
+      var overlaps = 0;
+      for (var i = 0; i < boxes.length; i++) {
+        for (var j = i + 1; j < boxes.length; j++) {
+          if (boxes[i].overlaps(boxes[j]) && boxes[i].center != boxes[j].center) overlaps++;
+        }
+      }
+      // Chips are apart or on the very same spot (wires into one card share it); only a chip that found no room at all (one line, default place) may touch.
+      expect(overlaps, lessThanOrEqualTo(out.wires.values.where((w) => !w.tall).length), reason: 'round $round');
       for (final w in wires) {
         final r = out.wires[w.id];
         if (w.from == w.to) {

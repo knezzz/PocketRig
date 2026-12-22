@@ -305,7 +305,7 @@ class RigGraphRouter {
       Size(width, minY.isFinite ? maxY - minY + 2 * trim : height),
       [for (final r in podRects) r.shift(Offset(0, dy))],
       {for (final e in cardRects.entries) e.key: e.value.shift(Offset(0, dy))},
-      {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)])},
+      {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)], tall: w.tall)},
       squeezed: squeezed,
     );
   }
@@ -328,7 +328,8 @@ class RigGraphRouter {
       ];
       bool free(Offset c, bool apart, bool tall) {
         final box = tall ? Rect.fromCenter(center: c, width: chipBoxW, height: chipBoxH) : Rect.fromCenter(center: c, width: chipW, height: chipH);
-        if (solid.any(box.overlaps) || (apart && taken.any(box.overlaps))) return false;
+        // Sharing a spot (wires into one card) means the very same spot, never a partly covered chip.
+        if (solid.any(box.overlaps) || taken.any((t) => box.overlaps(t) && (apart || t.center != c))) return false;
         return !lines.any((l) => !(l.$1.dy == c.dy && l.$2.dy == c.dy) && Rect.fromPoints(l.$1, l.$2).inflate(1.5).overlaps(box));
       }
 

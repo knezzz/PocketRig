@@ -490,9 +490,16 @@ class _RecentScreenState extends State<RecentScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         QueueMessageView(api: f.api, id: i.queueId, summary: i.summary),
-        if (target case (final rig, final seat))
-          OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
-        if (!isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+        if (!isNotice(i) && !isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i, dismiss: false) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+        // One footer on every card that is a row on its daemon: Dismiss, then Open agent, at the right.
+        if (i.queueId != null || target != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                if (i.queueId != null) RowDismiss(feed: f, api: f.api, item: i),
+                if (i.queueId != null && target != null) const SizedBox(width: 12),
+                if (target case (final rig, final seat)) OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
+              ])),
       ]),
     );
   }

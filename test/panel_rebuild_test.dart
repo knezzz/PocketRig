@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart' show debugOnRebuildDirtyWidget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;

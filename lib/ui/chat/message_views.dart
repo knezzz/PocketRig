@@ -54,6 +54,16 @@ class AssistantBody extends StatelessWidget {
             // keeps each block's own selection: a list-wide area would take the swipe between agents.
             selectable: !isDesktop,
             styleSheet: sheet,
+            // Agent text must not make this device fetch a URL, open a file or decode a data: image on its own: the alt text
+            // stands as a link, and a tap opens an http(s) one.
+            imageBuilder: (uri, title, alt) {
+              final label = (alt == null || alt.isEmpty) ? 'image' : alt;
+              final web = uri.scheme == 'https' || uri.scheme == 'http';
+              return GestureDetector(
+                onTap: web ? () => openLink(context, uri) : null,
+                child: Text('[$label]', style: web ? sheet.a : sheet.p),
+              );
+            },
             onTapLink: (text, href, title) {
               final uri = href == null ? null : Uri.tryParse(href);
               if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {

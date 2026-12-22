@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/host_store.dart' show isDesktop;
 
 import '../api/openrig_client.dart';
 import 'chat/message_views.dart' show AssistantBody;
@@ -8,7 +9,21 @@ import 'theme.dart';
 /// shows an ask, an update or a task in full uses (the Questions tab, the graph panel, the task sheet); null when it can't be read.
 typedef QueueMessage = ({String summary, String body, String? evidence});
 
+// A row's text does not change once written: a card that mounts again (scrolled back) reuses the read. shortcut: a minute's memory, 60 rows.
+final _reads = <String, ({DateTime at, QueueMessage m})>{};
+
 Future<QueueMessage?> readQueueMessage(OpenRigClient api, String id) async {
+  final hit = _reads[id];
+  if (hit != null && DateTime.now().difference(hit.at) < const Duration(minutes: 1)) return hit.m;
+  final m = await _read(api, id);
+  if (m != null) {
+    if (_reads.length >= 60) _reads.remove(_reads.keys.first);
+    _reads[id] = (at: DateTime.now(), m: m);
+  }
+  return m;
+}
+
+Future<QueueMessage?> _read(OpenRigClient api, String id) async {
   final d = await api.queueDetail(id);
   if (d is! Map) return null;
   final evidence = d['evidenceRef'];
@@ -29,10 +44,12 @@ class MessageText extends StatelessWidget {
     final t = Theme.of(context);
     // The app's body size and ink (the line a card showed before), not the chat's larger prose: the theme's own style with those
     // changed, so the font family stays the app's.
-    return Theme(
+    final body = Theme(
       data: t.copyWith(textTheme: t.textTheme.copyWith(bodyLarge: t.textTheme.bodyLarge?.copyWith(fontSize: kText, height: 1.45, color: Tokens.of(context).ink))),
       child: AssistantBody(text, renderMermaid: false, keepLineBreaks: true),
     );
+    // The Mac: one selection across the blocks (AssistantBody leaves that to the chat's own area); a phone selects per block.
+    return isDesktop ? SelectionArea(child: body) : body;
   }
 }
 

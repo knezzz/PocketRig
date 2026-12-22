@@ -27,6 +27,11 @@ HostFeed _feed(int n, List<String> nodeHits, List<int> scans, {int delayMs = 0})
               ]),
               200);
         }
+        if (p == '/api/rigs/nodes') {
+          final ids = r.url.queryParameters['ids']!.split(',');
+          nodeHits.addAll(ids);
+          return http.Response(jsonEncode({'rigs': {for (final id in ids) id: []}}), 200);
+        }
         if (p.endsWith('/nodes')) {
           nodeHits.add(p.split('/')[3]);
           return http.Response(jsonEncode([]), 200);
@@ -87,6 +92,7 @@ void main() {
                 ]),
                 200);
           }
+          if (r.url.path == '/api/rigs/nodes') return http.Response('no', 404); // the team-by-team path is under test
           if (r.url.path.endsWith('/nodes')) hits.add(r.url.path);
           peak = ++live > peak ? live : peak;
           await Future<void>.delayed(const Duration(milliseconds: 5));

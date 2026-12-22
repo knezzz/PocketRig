@@ -351,6 +351,7 @@ void main() {
       final store = await installFakes();
       OpenRigClient.factory = (h) => OpenRigClient(h,
           httpClient: MockClient((req) async {
+            if (req.url.path == '/api/rigs/nodes') return http.Response('', 404); // a daemon without the bulk read: the team reads are the slow ones
             if (!req.url.path.endsWith('/nodes')) return fakeDaemon(h).get(req.url);
             log.add(req.url.path);
             await gate.future;

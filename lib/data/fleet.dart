@@ -427,7 +427,11 @@ class HostFeed extends ChangeNotifier {
 
   /// Reloads now; [scan] also asks the daemon to look for agents outside a rig.
   Future<void> refresh({bool scan = false}) {
-    if (scan) _forceScan = _all = true;
+    if (scan) {
+      _forceScan = _all = true;
+      _levelsTried.clear(); // a pull to refresh reads the seats' levels and the main agent again, not after the 5 minutes
+      api.retryFailedReads();
+    }
     if (_inFlight case final f?) return f;
     late final Future<void> mine;
     // Only clear our own load: updateHost may have started a newer one meanwhile.

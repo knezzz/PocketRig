@@ -336,6 +336,9 @@ class OpenRigClient {
   /// The clock for [_mainMaxAge]; a test moves it.
   DateTime Function() mainClock = DateTime.now;
 
+  /// A pull to refresh: teams with no main read (a failed read is stored as none) are asked again at the next poll, not after [_mainMaxAge].
+  void retryFailedReads() => _main.removeWhere((_, v) => v.$2 == null);
+
   /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
   Future<List<Seat>> seats(String rigId) async {
     final known = _main[rigId];

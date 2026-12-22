@@ -56,6 +56,21 @@ void main() {
     expect(rigReads, 1, reason: 'six polls, one failed read: it is asked again only after the cache ages out (5 min)');
   });
 
+  test('a pull to refresh asks again for a main that failed to read, and keeps one that was read', () async {
+    rigReads = 0;
+    final failed = client(rigFails: true);
+    await failed.seats('r1');
+    failed.retryFailedReads();
+    await failed.seats('r1');
+    expect(rigReads, 2, reason: 'the failed first read is asked again at once');
+    rigReads = 0;
+    final ok = client(rig: 'lead@team');
+    await ok.seats('r1');
+    ok.retryFailedReads();
+    await ok.seats('r1');
+    expect(rigReads, 1, reason: 'a main that was read stays cached');
+  });
+
   test('a cached representative is read again after 5 minutes, so a changed lead shows with the same seat count', () async {
     rigReads = 0;
     var now = DateTime(2026, 12, 19, 12);

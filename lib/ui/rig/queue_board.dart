@@ -10,6 +10,7 @@ import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
 import '../inbox/person_reply.dart' show PersonReplyBox, personReplyBoxFor;
+import '../full_message.dart';
 import '../kit.dart';
 import '../status_shape.dart';
 import '../theme.dart';
@@ -64,6 +65,14 @@ BoardColumn? boardColumn(QueueItem q, DateTime now, [Set<String>? yours]) {
     'blocked' => BoardColumn.waiting,
     _ => q.updated != null && now.difference(q.updated!) <= const Duration(hours: 24) ? BoardColumn.done : null,
   };
+}
+
+/// The status word the task sheet writes: true to the row (a pending one is not picked up; an update to the person is for them),
+/// where the board's column groups them as In progress.
+String sheetStatus(QueueItem q, BoardColumn column) {
+  if (_open(q.state) && OpenRigClient.isPerson(q.destinationSession) && q.humanIntent == 'update') return 'Update for you';
+  if (q.state == 'pending') return 'Not picked up';
+  return column.label;
 }
 
 /// "12 min", "2 h", "3 d": a card's time.
@@ -651,6 +660,7 @@ class QueueCardDetail extends StatefulWidget {
 
 class _QueueCardDetailState extends State<QueueCardDetail> {
   List<QueueTransition>? _history;
+  QueueMessage? _message; // the whole summary and body, read with the history: the board's rows carry them cut
   String? _error;
   String? _readFor;
   final _replyFocus = FocusNode();
@@ -678,6 +688,9 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = widget.api ?? AppScope.clientOf(context);
       if (api == null) return;
+      readQueueMessage(api, q.id).then((m) {
+        if (mounted && m != null) setState(() => _message = m);
+      }, onError: (_) {}); // failed: the row's own words stand
       try {
         final h = await api.queueTransitions(q.id);
         if (mounted) setState(() => _history = h);
@@ -711,6 +724,9 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           ]),
         );
     final reply = personReplyBoxFor(context, q, focus: _replyFocus);
+    // The whole words once read; the row's own (cut) ones until then.
+    final title = _message != null && _message!.summary.isNotEmpty ? _message!.summary : q.summary;
+    final message = _message != null && _message!.body.isNotEmpty ? _message!.body : q.body.isNotEmpty ? q.body : title;
     final firstAsk = q.humanQuestions.whereType<Map>().firstOrNull;
     final rows = [
       row('Owner', toYou(q, widget.yours) || (widget.yours == null && personAsk(q))
@@ -743,7 +759,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(q.summary.isEmpty ? q.id : q.summary, style: TextStyle(fontSize: isDesktop ? 18 : 22, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(title.isEmpty ? q.id : title, style: TextStyle(fontSize: isDesktop ? 18 : 22, fontWeight: FontWeight.w600))),
           if (isDesktop)
             IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 16), onPressed: () => Navigator.of(context).maybePop()),
         ]),
@@ -752,7 +768,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           // The card's own mark and words: where the task is, in its status colour.
           Row(children: [
             if (boardMark(context, q, rowStatus(q, widget.yours)) case final mark?) ...[mark, const SizedBox(width: 8)],
-            Text(column.label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: statusInk(rowStatus(q, widget.yours), k))),
+            Text(sheetStatus(q, column), style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: statusInk(rowStatus(q, widget.yours), k))),
           ]),
           const SizedBox(height: 8),
         ],
@@ -767,14 +783,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
         const SizedBox(height: 16),
         Text('Message', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          // At most 80 characters a line: the mono face's advance is 0.6 em.
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 80 * kText * 0.6),
-            child: SelectableText(q.body.isNotEmpty ? q.body : q.summary, style: TextStyle(fontSize: kText, color: k.muted, height: 1.45)),
-          ),
-        ),
+        MessageText(message),
         // A row for the person is answered here too, through the same box as Needs you.
         if (reply != null) Padding(key: _replyKey, padding: const EdgeInsets.only(top: 16), child: reply),
         if (q.tags.where((t) => !t.startsWith('mission:') && !t.startsWith('slice:')).toList() case final other when other.isNotEmpty) ...[

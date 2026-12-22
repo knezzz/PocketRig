@@ -16,6 +16,7 @@ import 'agent_panels.dart' show hasQuestions;
 import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
+import 'full_message.dart';
 import 'inbox/person_reply.dart' show personReplyBoxOn, repliedNow;
 import 'kit.dart' show SectionLabel, navMouse;
 import 'status_shape.dart';
@@ -562,28 +563,9 @@ class UpdateCard extends StatefulWidget {
 }
 
 class _UpdateCardState extends State<UpdateCard> {
-  String? _body, _evidence;
-
-  @override
-  void initState() {
-    super.initState();
-    final qid = widget.item.queueId;
-    if (qid == null) return; // no row to read: the summary stands
-    widget.feed.api.queueDetail(qid).then((d) {
-      if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) {
-        setState(() {
-          _body = '${d['body']}';
-          _evidence = d['evidenceRef'] is String && (d['evidenceRef'] as String).isNotEmpty ? d['evidenceRef'] as String : null;
-        });
-        widget.onBody?.call();
-      }
-    }, onError: (_) {}); // failed: the summary stands
-  }
-
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final text = _body ?? widget.item.summary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
@@ -592,10 +574,7 @@ class _UpdateCardState extends State<UpdateCard> {
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))),
-            if (_body != null && widget.item.summary.isNotEmpty && widget.item.summary != _body)
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(widget.item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
-            SelectableText(text, style: TextStyle(fontSize: kText, height: 1.45, color: k.ink)),
-            if (_evidence case final e?) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText('Evidence: $e', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            QueueMessageView(api: widget.feed.api, id: widget.item.queueId, summary: widget.item.summary, onRead: widget.onBody),
             if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent, focus: widget.replyFocus) case final box?)
               Padding(key: widget.replyKey, padding: const EdgeInsets.only(top: 10), child: box),
           ]),

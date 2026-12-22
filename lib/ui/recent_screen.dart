@@ -18,6 +18,7 @@ import '../terminal/transport.dart';
 import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
+import 'full_message.dart' show QueueMessageView;
 import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
@@ -476,7 +477,7 @@ class _RecentScreenState extends State<RecentScreen> {
       age: i.at == null ? null : ago(i.at),
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
+        QueueMessageView(api: f.api, id: i.queueId, summary: i.summary),
         if (target case (final rig, final seat))
           OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
         if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),

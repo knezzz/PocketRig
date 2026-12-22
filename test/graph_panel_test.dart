@@ -92,8 +92,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Which key?'), findsOneWidget, reason: 'the summary is the title');
-    final text = tester.widget<SelectableText>(find.byType(SelectableText).first).data!;
-    expect(text, contains('Paragraph 12'), reason: 'the whole body, not the summary');
+    expect(find.textContaining('Paragraph 12', findRichText: true), findsOneWidget, reason: 'the whole body, not the summary');
     expect(find.byType(PersonReplyBox), findsOneWidget);
     fleet.feedFor(homelab).attention = [];
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

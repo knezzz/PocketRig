@@ -339,6 +339,37 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a pending update for you: the sheet reads the whole row, shows the body as Markdown under the full summary, and says Update for you', (tester) async {
+    final store = await installFakes();
+    const full = 'Release notes: the decisions from today in one place (beta stays open, old builds removed automatically with a notice, the store), what the store needs from you, and what is left';
+    final body = '# Release: what you decided today\n\n${List.generate(5, (n) => '- **Decision ${n + 1}:** ${'the reason, in words, ' * 3}').join('\n')}\n\nLast line: nothing else is waiting on you.';
+    queueAdded.add({'qitemId': 'u-md', 'summary': full, 'body': body, 'state': 'pending'});
+    addTearDown(queueAdded.clear);
+    // The board's row carries the summary cut and no body.
+    final q = _q('u-md', 'pending', from: 'orch-lead@shop', to: 'human-sam@kernel', more: {'summary': '${full.substring(0, 60)} ...', 'humanIntent': 'update'});
+    await tester.pumpWidget(MaterialApp(
+      home: phone(store, Scaffold(body: QueueCardDetail(q: q, byId: {'u-md': q}, now: _now, actions: const SizedBox(), onAnswer: () {}, onShow: (_) {})), width: 800, height: 1400),
+    ));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text(full), findsOneWidget, reason: 'the whole summary is the title, no ellipsis');
+    expect(find.text('Update for you'), findsOneWidget, reason: 'pending is not In progress');
+    expect(find.text('In progress'), findsNothing);
+    expect(find.text('Release: what you decided today', findRichText: true), findsOneWidget, reason: 'the # heading is rendered, not shown as #');
+    expect(find.textContaining('# Release', findRichText: true), findsNothing);
+    expect(find.textContaining('Decision 5:', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Last line: nothing else is waiting on you.', findRichText: true), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a pending task for a seat reads Not picked up', (tester) async {
+    expect(sheetStatus(_q('a', 'pending'), BoardColumn.inProgress), 'Not picked up');
+    expect(sheetStatus(_q('a', 'in-progress'), BoardColumn.inProgress), 'In progress');
+  });
+
   testWidgets('the dialog\'s actions stay in view on a short window; a row that leaves the list says so', (tester) async {
     isDesktop = true;
     addTearDown(() => isDesktop = false);

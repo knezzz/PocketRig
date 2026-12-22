@@ -291,6 +291,48 @@ void main() {
   // The reply box in its states (the real PersonReplyBox in the Needs you card's frame and the Work card's detail), taken by typing into
   // each box and pressing Send, the send of each ending as its title says.
   // The Work task sheet of a row for you: the whole long message, the reply field open under it, Reassign… at the foot.
+  // The task sheet of an update to you that nobody has picked up: the whole summary as the title, "Update for you", the body as Markdown.
+  group('work sheet update', () {
+    const full = 'Release notes: the decisions from today in one place (beta stays open, old builds removed automatically with a notice, the store), what the store needs from you, and what is left for tomorrow';
+    final body = '# Release: what you decided today\n\nYou made five calls today. Here they are in one place, with what each one changes.\n\n${[
+      for (final (a, b) in [('Beta stays open', 'testers keep their current build'), ('Old builds', 'removed automatically, with a notice first'), ('Store', 'the listing, in review until Friday'), ('Receipts', 'sent by email, no copy kept'), ('Support', 'one inbox, answered the same day')])
+        '- **$a:** $b.'
+    ].join('\n')}\n\n## What the store needs\n\n1. The new screenshots.\n2. The age rating, per country.\n\nNothing else is waiting on you.';
+    // In the fake daemon before the sheet is built (a board's `before` runs after it).
+    setUp(() => queueAdded.add({'qitemId': 'upd-md', 'summary': full, 'body': body, 'state': 'pending'}));
+    for (final (name, w) in [('mac', 600.0), ('390', 390.0), ('320', 320.0)]) {
+      _board('13_work_sheet_update_$name', '13 · Task sheet of a pending update to you ($name)', () {
+        final q = QueueItem(
+            id: 'upd-md',
+            summary: '${full.substring(0, 120)} ...',
+            body: '',
+            state: 'pending',
+            humanIntent: 'update',
+            priority: 'routine',
+            sourceSession: 'orch-lead@conveyor',
+            destinationSession: 'person@external',
+            created: appNow().subtract(const Duration(hours: 14)));
+        return Scaffold(
+            body: QueueCardDetail(
+                q: q,
+                byId: const {},
+                yours: const {},
+                actions: Row(children: [
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Reassign…')),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Mark done…')),
+                ]),
+                onAnswer: () {},
+                onShow: (_) {}));
+      }, width: w, height: 1000, exact: true, after: (tester) async {
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      });
+    }
+  });
+
   group('work sheet', () {
     for (final (name, w, menu) in [('mac', 480.0, 0), ('320', 320.0, 0), ('menu_mac', 480.0, 1), ('menu_320', 320.0, 1), ('menu_dark_mac', 480.0, 2), ('menu_dark_320', 320.0, 2)]) {
       _board('13_work_sheet_$name', '13 · Work task sheet with the reply field open ($name)', () {

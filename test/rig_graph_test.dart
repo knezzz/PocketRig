@@ -635,6 +635,15 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0, reason: 'Reduce Motion: still');
     await pump(shown: false);
     expect(tester.binding.transientCallbackCount, 0, reason: 'hidden tab: no ticker');
+    // Nothing in flight and nobody asking: nothing to run along, so no ticker keeps the canvas drawing.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: RigGraph(seats: [for (final s in seats) if (s.state != SeatState.needsYou) s], topology: topo, queue: const [], onOpen: (_) {})))));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.transientCallbackCount, 0, reason: 'no live wire: the dots do not tick');
     await tester.pumpWidget(const SizedBox());
   });
 }

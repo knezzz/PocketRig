@@ -485,7 +485,11 @@ class _WireDotsState extends State<WireDots> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((d) => _elapsed.value = d.inMicroseconds / 1e6);
+    // 30 steps a second, not every vsync: the dots move 3 px a step, and the whole canvas was redrawn 55 times a second for them.
+    _ticker = createTicker((d) {
+      final t = d.inMicroseconds / 1e6;
+      if (_elapsed.value < 0 || t - _elapsed.value >= 1 / 30) _elapsed.value = t;
+    });
     windowActive.addListener(_sync);
     _runs = _build();
   }
@@ -498,7 +502,8 @@ class _WireDotsState extends State<WireDots> with SingleTickerProviderStateMixin
       ];
 
   void _sync() {
-    final moves = animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context);
+    // Nothing to run along (no work in flight, nobody asking): no ticker at all.
+    final moves = _runs.isNotEmpty && animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context);
     if (moves && !_ticker.isActive) _ticker.start();
     if (!moves && _ticker.isActive) _ticker.stop();
     if (!moves) _elapsed.value = -1;
@@ -514,6 +519,7 @@ class _WireDotsState extends State<WireDots> with SingleTickerProviderStateMixin
   void didUpdateWidget(WireDots old) {
     super.didUpdateWidget(old);
     _runs = _build();
+    _sync();
   }
 
   @override

@@ -47,6 +47,15 @@ void main() {
     expect((await c.seats('r1')).first.isMain, isTrue, reason: 'no flicker when a read would fail');
   });
 
+  test('a daemon that fails the first representative read is not asked again on every poll', () async {
+    rigReads = 0;
+    final c = client(rigFails: true);
+    for (var i = 0; i < 6; i++) {
+      await c.seats('r1');
+    }
+    expect(rigReads, 1, reason: 'six polls, one failed read: it is asked again only after the cache ages out (5 min)');
+  });
+
   test('a cached representative is read again after 5 minutes, so a changed lead shows with the same seat count', () async {
     rigReads = 0;
     var now = DateTime(2026, 12, 19, 12);

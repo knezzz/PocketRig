@@ -345,7 +345,8 @@ class OpenRigClient {
     var main = known?.$2;
     if (known == null) {
       final got = await first!;
-      if (got.$1) _main[rigId] = (seats.length, main = got.$2, mainClock());
+      // A failed first read is remembered too (no main), so a daemon that cannot answer it is asked again after [_mainMaxAge], not on every poll.
+      _main[rigId] = (seats.length, main = got.$1 ? got.$2 : null, mainClock());
     } else if (known.$1 != seats.length || mainClock().difference(known.$3) > _mainMaxAge) {
       final got = await representative(rigId);
       // A failed read keeps the last main and starts the wait again, so a struggling daemon is asked once in a while, not on every poll.

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/fleet.dart';
-import '../../data/needs_you.dart' show AnsweredAsk, askSig;
+import '../../data/needs_you.dart' show AnsweredAsk, askSig, isMissedDuty, isUpdateItem;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../../chat/pane_preview.dart' show readPane;
@@ -329,7 +329,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
   }
 
   /// The seat needs you and its card wasn't just answered.
-  bool _asks(Seat seat) => (_feed?.waits.seat(seat) ?? seat.state == SeatState.needsYou) && !_answered.hides(seat);
+  bool _asks(Seat seat) => (_feed?.waits.ownPrompt(seat) ?? seat.state == SeatState.needsYou) && !_answered.hides(seat);
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +343,6 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
     final feed = host == null ? null : fleet.feedFor(host);
     if (host != null) SeatAsks.of(host, seat.sessionName ?? ''); // reads the seat's asks now, so the reply boxes below need no wait
     final hasFor = openAsksOf(feed, seat).isNotEmpty || openUpdatesOf(feed, seat).isNotEmpty;
-    // One reply box for the seat: the needs-you card has its own, so the pinned one under the panel is for an ask without that card.
     final roomy = needs || hasFor;
     final forYou = hasFor ? _ForYou(host: host!, seat: seat) : null;
     final views = agentViews(seat);
@@ -465,7 +464,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, if (hasFor && !needs) _ForYouReply(host: host!, seat: seat), foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, if (hasFor) _ForYouReply(host: host!, seat: seat), foot]),
     );
   }
 }
@@ -640,7 +639,7 @@ class _ForYou extends StatelessWidget {
                 key: ValueKey('for-you|${i.id}'),
                 feed: feed,
                 item: i,
-                heading: 'For you',
+                heading: isMissedDuty(i) ? 'Missed scheduled call' : isUpdateItem(i) ? 'Update' : 'For you',
                 bordered: false,
                 box: items.length > 1 && (i.requestId == null || !permissionAsk(host, seat, i.requestId!)),
                 onSent: () {},

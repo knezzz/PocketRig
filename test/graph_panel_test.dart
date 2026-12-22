@@ -70,8 +70,26 @@ void main() {
     await tester.tap(find.text('dev1').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Which key?'), findsOneWidget);
-    // One reply box for the seat: the seat needs input, so its own Needs you card carries the reply and the pinned one is not added.
-    expect(find.byType(NeedsYouCard).evaluate().length + find.byType(PersonReplyBox).evaluate().length, 1);
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'a queue ask is answered through the queue, whatever the seat is doing');
+    expect(find.byType(NeedsYouCard), findsNothing, reason: 'the seat itself is not asking: nothing is typed into its terminal');
+    fleet.feedFor(homelab).attention = [];
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    closeGraphPanel();
+  });
+
+  testWidgets('a seat that asks in its own prompt AND has a queue ask shows both, each to its own target', (tester) async {
+    await pumpGraph(tester, rig: 'r-conveyor');
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue:ask2', kind: 'action', summary: 'Ship it behind the flag?', asker: 'review@conveyor', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+    ];
+    await tester.tap(find.text('review').first);
+    for (var n = 0; n < 5; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(NeedsYouCard), findsOneWidget, reason: 'its own prompt: answered in its terminal');
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'the queue ask: answered through the queue');
     fleet.feedFor(homelab).attention = [];
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 300));

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
+import '../../data/needs_you.dart' show isMissedDuty;
 import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../main.dart' show AppScope;
 import '../common.dart' show ToastKind, appNow, toastOn;
@@ -306,7 +307,7 @@ String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toStr
 /// feed reads again so the row leaves, and [onSent] lets the place do the same. [person] answers a dismiss when the row names none.
 Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus}) {
   // No revision, no box: a row the daemon offers no revision on can't be answered safely (updates carry none).
-  if (replyKind(i) == null || i.revision == null && i.kind != 'update') return null;
+  if (isMissedDuty(i) || replyKind(i) == null || i.revision == null && i.kind != 'update') return null;
   return PersonReplyBox(
     key: ValueKey('reply|${f.host.id}|${i.id}'),
     item: i,

@@ -99,6 +99,10 @@ class WaitsOnYou {
   /// The tmux sessions that wait on the person.
   final Set<String> sessions;
 
+  /// The seat's own prompt waits (its state, or a seat item): not merely a queue ask it sent. The needs-you card, which types into the
+  /// terminal, is for this only.
+  bool ownPrompt(Seat s) => s.state == SeatState.needsYou || items.any((i) => i.seat != null && i.seat!.sessionName == s.sessionName);
+
   bool seat(Seat s) => s.sessionName != null && sessions.contains(s.sessionName);
   bool ask(QueueItem q) => askIds.contains(q.id);
 }

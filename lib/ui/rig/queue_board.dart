@@ -131,6 +131,10 @@ Status rowStatus(QueueItem q, Set<String>? yours) {
 /// The word a row's state is written as: a blocked row is waiting (on an item, an outside wait or the person), not broken.
 String stateWord(QueueItem q) => q.state == 'blocked' ? 'waiting' : q.state.replaceAll('-', ' ');
 
+/// The word a row's chip and line show: the same word is the same look, so amber (it waits on the person) says so, whatever the state.
+String rowWord(QueueItem q, Set<String>? yours) =>
+    forYou(q, yours) ? 'for you' : rowStatus(q, yours) == Status.needsYou ? 'waits on you' : stateWord(q);
+
 /// The current-state line (the spec's table). [byId] finds the row a blocked one waits on.
 StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set<String>? yours = const {}]) {
   final st = rowStatus(q, yours);
@@ -205,8 +209,7 @@ class TaskRow extends StatelessWidget {
     final k = Tokens.of(context);
     final you = forYou(q, yours);
     final tone = rowStatus(q, yours);
-    // The same word is the same look: amber says it waits on the person, grey never does.
-    final word = words ?? (you ? 'for you' : tone == Status.needsYou ? 'waits on you' : stateWord(q));
+    final word = words ?? rowWord(q, yours);
     final title = q.summary.isEmpty ? q.id : q.summary;
     final row = RowTile(
       minHeight: 52,

@@ -319,7 +319,8 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
         builder: (context, child) {
           final t = Curves.easeInOut.transform(_c.value);
           final at = !_c.isAnimating ? widget.wire.chipAt : _m.getTangentForOffset((widget.reverse ? _m.length : 0) + ((_stop) - (widget.reverse ? _m.length : 0)) * t)!.position;
-          return Positioned(left: at.dx - RigGraphRouter.chipW / 2, top: at.dy - 10, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH, child: Center(child: child));
+          // Room for a label of two lines (the chip is centred on the wire, so one line sits where it did).
+          return Positioned(left: at.dx - RigGraphRouter.chipW / 2, top: at.dy - 16, width: RigGraphRouter.chipW, height: 32, child: Center(child: child));
         },
       );
 }
@@ -580,21 +581,21 @@ class WireChip extends StatelessWidget {
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        height: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        constraints: const BoxConstraints(minHeight: 18),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(9), border: Border.all(color: color)),
-        // Whole words: the title is cut at a word that fits, never mid-word; none fits, no label.
+        // The whole title when it fits; else two lines; else cut at a whole word with an ellipsis. Never mid-word.
         child: LayoutBuilder(builder: (context, box) {
           final style = TextStyle(fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color);
           final more = wire.more > 0 ? ' +${wire.more}' : '';
           final words = taskTitle(q).split(' ');
           for (var n = words.length; n > 0; n--) {
             final text = words.take(n).join(' ') + (n < words.length ? '…' : '') + more;
-            final p = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
-            final fits = !box.hasBoundedWidth || p.width <= box.maxWidth;
+            final p = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 2)..layout(maxWidth: box.hasBoundedWidth ? box.maxWidth : double.infinity);
+            final fits = !p.didExceedMaxLines;
             p.dispose();
-            if (fits) return Text(text, maxLines: 1, softWrap: false, style: style);
+            if (fits) return Text(text, maxLines: 2, textAlign: TextAlign.center, style: style);
           }
           return const SizedBox.shrink();
         }),

@@ -8,6 +8,7 @@ import '../data/agent_questions.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
+import '../data/needs_you.dart' show isMissedDuty, isUpdateItem;
 import '../data/fleet.dart' show HostFeed, fleet;
 import '../main.dart';
 import '../models.dart';
@@ -578,7 +579,7 @@ class _UpdateCardState extends State<UpdateCard> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))),
+            if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: isMissedDuty(widget.item) || isUpdateItem(widget.item) ? k.muted : k.wait))),
             QueueMessageView(api: widget.feed.api, id: widget.item.queueId, summary: widget.item.summary, onRead: widget.onBody),
             if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent, focus: widget.replyFocus) case final box?)
               Padding(key: widget.replyKey, padding: const EdgeInsets.only(top: 10), child: box),

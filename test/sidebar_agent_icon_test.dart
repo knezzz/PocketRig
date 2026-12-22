@@ -38,7 +38,7 @@ void main() {
       final status = Status.values.firstWhere((x) => find.bySemanticsLabel(RegExp('^$name, .*${x.label}')).evaluate().isNotEmpty);
       expect(glyph.color, status.color(Tokens.light), reason: '$name: the logo is the state colour (${status.label})');
       // A row with a context bar under its name is taller by the bar's line; one without stays 32.
-      if (name == 'scratch') expect(tester.getSize(row).height, 36, reason: 'an agent row is 36 (2 gap between rows)');
+      if (name == 'scratch') expect(tester.getSize(row).height, 44, reason: 'an agent row is 44: two lines (2 gap between rows)');
     }
     handle.dispose();
     await tester.pumpWidget(const SizedBox());

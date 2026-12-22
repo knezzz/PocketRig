@@ -52,10 +52,11 @@ void main() {
     double nameY(String t) => tester.getCenter(find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
     expect(h('Home'), 32, reason: 'a plain row');
     expect(nameY('Home'), closeTo(16, 0.6));
-    expect(h('plain'), 36, reason: 'an agent row: 36 (2 between rows)');
-    expect(nameY('plain'), closeTo(18, 0.6));
-    expect(h('bar'), 36, reason: 'a context value adds no bar: plain');
-    expect(nameY('bar'), closeTo(18, 0.6));
+    expect(h('plain'), 44, reason: 'an agent row: two lines, 44');
+    expect(nameY('plain'), closeTo(15, 0.6), reason: 'the first of two lines');
+    expect(h('bar'), 44, reason: 'a context value adds no bar: still two lines');
+    expect(nameY('bar'), closeTo(15, 0.6));
+    expect(find.descendant(of: row('plain'), matching: find.text('Claude')), findsOneWidget, reason: 'line 2 is the model, or the runtime word when none is known; no session');
     expect(h('inx'), 40, reason: 'a rig in a worktree: the worktree line');
     expect(nameY('inx'), closeTo(13, 0.6));
     expect(h('away'), 44, reason: 'an agent with a worktree line');
@@ -68,7 +69,7 @@ void main() {
     expect(tester.getSize(search).height, 32);
     // The wt line: glyph then name, from the label column; no line in the main checkout (the fixtures' conveyor is in app's main).
     expect(find.descendant(of: sidebar, matching: find.text('x')), findsOneWidget, reason: 'the rig\'s worktree');
-    expect(find.descendant(of: sidebar, matching: find.text('y')), findsOneWidget, reason: 'the agent\'s own, because it differs');
+    expect(find.descendant(of: sidebar, matching: find.text('y')), findsNothing, reason: 'an agent row has no worktree line: line 2 is the model');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -117,8 +118,8 @@ void main() {
       expect(tester.getSize(row(t)).height, 48, reason: t);
     }
     expect(nameY('Home'), closeTo(24, 0.6));
-    expect(nameY('plain'), closeTo(24, 0.6));
-    expect(nameY('bar'), closeTo(24, 0.6));
+    expect(nameY('plain'), closeTo(17, 0.6), reason: 'an agent row has the model under its name');
+    expect(nameY('bar'), closeTo(17, 0.6));
     expect(nameY('inx'), closeTo(17, 0.6));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

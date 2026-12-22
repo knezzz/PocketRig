@@ -42,6 +42,6 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('now')), findsNothing);
     final impl = find.ancestor(of: find.descendant(of: sidebar, matching: find.text('impl')).first, matching: find.byType(InkWell)).first;
     expect(find.descendant(of: impl, matching: find.byType(ProgressBar)), findsNothing);
-    expect(tester.getSize(impl).height, 36);
+    expect(tester.getSize(impl).height, 44, reason: 'an agent row is two lines: the name, the model');
   });
 }

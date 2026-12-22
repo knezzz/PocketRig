@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -419,10 +420,18 @@ class _QueueBoardState extends State<QueueBoard> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Wrap(spacing: 3, runSpacing: 0, children: [
-            for (final c in BoardColumn.values)
-              FilterPill(c.short, count: counts[c], selected: c == tab, amberCount: c == BoardColumn.blocked ? cols[c]!.where((q) => forYou(q, widget.yours)).length : 0, onTap: () => setState(() => _tab = c)),
-          ]),
+          // One row when the four fit; else two and two (never three and one).
+          child: LayoutBuilder(builder: (context, box) {
+            final pills = [
+              for (final c in BoardColumn.values)
+                FilterPill(c.short, count: counts[c], selected: c == tab, amberCount: c == BoardColumn.blocked ? cols[c]!.where((q) => forYou(q, widget.yours)).length : 0, onTap: () => setState(() => _tab = c)),
+            ];
+            if (box.maxWidth >= 340 * max(1.0, MediaQuery.textScalerOf(context).scale(10) / 10)) return Wrap(spacing: 3, runSpacing: 0, children: pills);
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 3, children: pills.sublist(0, 2)),
+              Wrap(spacing: 3, children: pills.sublist(2)),
+            ]);
+          }),
         ),
         Expanded(child: column(tab, phone: true)),
       ]);

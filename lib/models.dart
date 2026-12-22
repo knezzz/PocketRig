@@ -897,10 +897,12 @@ String? _observedModel(Object? o) {
 /// the raw id for others), then ' · high' with [effort]. Null when no model is known, or 'default' with [orDefault].
 String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, String? fallback, bool short = false}) {
   final m = s.observedModel ?? s.model ?? fallback;
-  final model = m == null || m.isEmpty ? (orDefault ? 'default' : null) : (s.isClaude ? modelLabel(m) : m);
+  // A Claude id reads as 'Opus 5.5' whatever runtime word the seat carries (some rows have none).
+  final claude = s.isClaude || (m?.startsWith('claude-') ?? false);
+  final model = m == null || m.isEmpty ? (orDefault ? 'default' : null) : (claude ? modelLabel(m) : m);
   if (model == null) return null;
   // [short]: the family word only ('Opus 5.5' -> 'Opus'); another runtime's id is already short.
-  if (short) return s.isClaude ? model.split(' ').first : model;
+  if (short) return claude ? model.split(' ').first : model;
   return [model, if (effort && s.effort != null) s.effort!].join(' · ');
 }
 

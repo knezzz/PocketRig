@@ -79,7 +79,7 @@ class RigGraphRouter {
   static const cardGap = 34.0; // room for a wire or two to cross between cards
   static const gridPitch = 6.0;
   /// Between the ports on a card's edge: room for a chip on each of two wires side by side.
-  static const portPitch = 24.0; // a multiple of the grid, and over chipH
+  static const portPitch = 36.0; // a multiple of the grid; a two-line chip (32) on each of two wires has 4 between
   /// What a gutter or margin holds per wire.
   static const track = 12.0;
 

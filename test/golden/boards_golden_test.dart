@@ -899,6 +899,15 @@ void main() {
     _board('12_graph_panel_need', '12 · Graph panel, a seat that needs you, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
         before: _asDesktop, after: (t) => clickSeat(t, 'lead'));
+    // A missed scheduled call and an FYI update for the seat: neutral headings, no reply box, nothing amber.
+    _board('12_graph_panel_update', '12 · Graph panel, a missed scheduled call and an FYI update, 1280 wide',
+        () {
+          extraAttention = [
+            {'id': 'queue:qitem-watchdog-missed-5', 'kind': 'action', 'asker': 'tests@conveyor', 'summary': "A scheduled reminder for tests didn't reach it. Look at the seat: answer its prompt or start it.", 'answer': {'verb': 'answer'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 9))},
+            {'id': 'queue-update:fyi-tests', 'kind': 'update', 'asker': 'tests@conveyor', 'recipient': 'person@external', 'summary': 'Nightly run finished: 214 passed, 0 failed.', 'at': _isoAgo(const Duration(minutes: 4))},
+          ];
+          return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+        }, root: true, width: 1280, height: 720, before: _asDesktop, after: (t) => clickSeat(t, 'tests'));
     // impl has an ask open to you: its panel leads with it and the same reply box as Needs you.
     _board('12_graph_panel_foryou', '12 · Graph panel, a seat with an ask for you, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,

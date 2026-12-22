@@ -260,6 +260,20 @@ void main() {
     expect(g.wires.where((w) => w.item != null).length, greaterThanOrEqualTo(2));
   });
 
+  testWidgets('a wire label takes a second line at the normal text size and keeps to one at a large one, so it never clips', (tester) async {
+    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl)]);
+    final wire = g.wires.firstWhere((w) => w.item != null);
+    Future<int> lines(double scale) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(extensions: const [Tokens.dark]),
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: Scaffold(body: Center(child: SizedBox(width: 116, height: 32, child: Center(child: WireChip(wire)))))));
+      return tester.widget<Text>(find.descendant(of: find.byType(WireChip), matching: find.byType(Text))).maxLines!;
+    }
+    expect(await lines(1.0), 2);
+    expect(await lines(1.3), 1);
+  });
+
   test('the room given spreads the pods and lanes, the cards and gutters never shrink', () {
     final cards = [for (var i = 0; i < 3; i++) RouterCard('c$i', i, height: 92), const RouterCard('d0', 0, height: 92)];
     final wires = [const RouterWire('w', 'c0', 'c1'), const RouterWire('x', 'c1', 'c2')];

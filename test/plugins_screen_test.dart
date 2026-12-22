@@ -209,6 +209,17 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a wide window with no plugin installed: the list alone, no rule with an empty right half', (tester) async {
+    listing = '';
+    final store = await open(tester);
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(3)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('No plugins yet'), findsOneWidget);
+    expect(tester.getSize(find.byType(ListView).first).width, 1200, reason: 'the list takes the whole width');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('list and page side by side only from 880; at 880 nothing runs over, a long name and token included', (tester) async {
     listing = '@@/p/alpha\n##git\n${jsonEncode({
           'id': 'alpha',

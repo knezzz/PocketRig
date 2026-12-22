@@ -267,13 +267,15 @@ class _PluginsScreenState extends State<PluginsScreen> {
   Widget _masterDetail(BuildContext context) {
     final plugins = pluginStore.pluginsOf(host);
     final shown = plugins.where((p) => p.id == _pluginId).firstOrNull ?? plugins.firstOrNull;
+    // Nothing to show on the right: the list alone, not a rule with an empty half.
+    if (shown == null) return _list(context, true);
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         width: 420,
         decoration: BoxDecoration(border: Border(right: BorderSide(color: Tokens.of(context).border))),
-        child: _list(context, true, selected: shown?.id),
+        child: _list(context, true, selected: shown.id),
       ),
-      Expanded(child: shown == null ? const SizedBox.shrink() : _page(host, shown, wide: true)),
+      Expanded(child: _page(host, shown, wide: true)),
     ]);
   }
 

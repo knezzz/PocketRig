@@ -83,8 +83,8 @@ void main() {
     });
     test('blocked on your answer: the ask\'s summary', () {
       final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
-      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask], const {}).text, 'Waiting on your answer');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).text, 'Waiting on your answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask], const {}).text, 'Waiting on an answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).text, 'Waiting on an answer');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).tone, Status.idle, reason: 'amber only for a row in your own feed');
       expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'in your feed (parked on you): amber');
       final onAsk = _q('a', 'blocked', more: {'blockedOn': 'b'});

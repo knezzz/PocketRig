@@ -1150,6 +1150,13 @@ void main() {
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
       await t.pumpAndSettle();
     });
+    _board('2d_rig_board_320', '2d · Rig › Work, the board, phone 320', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    }, width: 320, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
     // Work as a page of its own on the Mac (title with the team, the sentence, Add a task, the pills, the switch), and the phone's Handoffs
     // view under the same chips row.
     _board('2d_work_page_mac', '2d · Work page, Mac', () {

@@ -1168,7 +1168,14 @@ class FilterPill extends StatelessWidget {
                   if (count != null) ...[
                     const SizedBox(width: 6),
                     Text('$count', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: amber ? k.wait : k.ink)),
-                    if (amberCount > 0) ...[const SizedBox(width: 4), Text('$amberCount', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))],
+                    if (amberCount > 0) ...[
+                      const SizedBox(width: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: ShapeDecoration(color: k.waitFill, shape: StadiumBorder(side: BorderSide(color: k.waitLine))),
+                        child: Text('$amberCount', style: TextStyle(fontSize: kSmall - 1, fontWeight: FontWeight.w600, color: k.wait)),
+                      ),
+                    ],
                   ],
                   if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more, size: 16, color: k.muted)],
                 ]),

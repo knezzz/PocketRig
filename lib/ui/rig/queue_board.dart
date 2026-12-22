@@ -153,11 +153,11 @@ StateLine stateLine(QueueItem q, Map<String, QueueItem> byId, DateTime now, [Set
       final on = q.blockedOn;
       final age = span(q.updated, now);
       if (on == null) return (text: 'Waiting', tone: st, age: age);
-      if (OpenRigClient.isPerson(on)) return (text: 'Waiting on your answer', tone: st, age: age);
+      if (OpenRigClient.isPerson(on)) return (text: 'Waiting on an answer', tone: st, age: age);
       if (on.contains(':')) return (text: _gate(on), tone: st, age: age);
       final row = byId[on];
       if (row != null && OpenRigClient.isPerson(row.destinationSession)) {
-        return (text: 'Waiting on your answer', tone: st, age: age); // the ask is its own card beside it: no repeated title
+        return (text: 'Waiting on an answer', tone: st, age: age); // the ask is its own card beside it: no repeated title
       }
       final wake = q.wakeAt != null && q.wakeAt!.isAfter(now) ? ', wakes in ${span(now, q.wakeAt!)}' : '';
       return (text: 'On ${row?.summary ?? on}$wake', tone: st, age: age);

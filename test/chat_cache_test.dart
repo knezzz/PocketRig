@@ -304,6 +304,31 @@ void main() {
     await tail.close();
   });
 
+  test('a bulk split that fails (no isolate to spare) is done here: every line arrives and the log still goes live', () async {
+    final dir = Directory.systemTemp.createTempSync('log');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final f = File('${dir.path}/s.jsonl')..writeAsStringSync('${[for (var i = 0; i < 6000; i++) '{"n":$i,"pad":"${'x' * 60}"}'].join('\n')}\n');
+    final real = SessionLogTail.bulkSplit;
+    var failed = 0;
+    SessionLogTail.bulkSplit = (c, b, d) async {
+      failed++;
+      throw StateError('no isolate');
+    };
+    addTearDown(() => SessionLogTail.bulkSplit = real);
+    final tail = SessionLogTail(Host.local('u'), f.path, historyBytes: 100 * 1024 * 1024);
+    final got = <String>[];
+    tail.lines.listen(got.add);
+    await tail.start();
+    for (var i = 0; i < 100 && !(got.length == 6000 && tail.caughtUp); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(failed, greaterThan(0));
+    expect(got.length, 6000);
+    expect(got.last, startsWith('{"n":5999,'));
+    expect(tail.caughtUp, isTrue);
+    await tail.close();
+  });
+
   group('opening a chat', () {
     late ChatCache cache;
     setUp(() async {

@@ -182,9 +182,21 @@ class SessionLogTail {
     _busy = mine;
   }
 
+  /// Runs [splitLogChunk] on another isolate; tests swap it.
+  @visibleForTesting
+  static Future<(List<String>, Uint8List, bool)> Function(Uint8List, Uint8List, bool) bulkSplit =
+      (carry, bytes, drop) => Isolate.run(() => splitLogChunk(carry, bytes, drop));
+
   Future<void> _onBulk(ReceivePort port, Uint8List bytes) async {
     final carry = _partial.toBytes(), drop = _dropFirstLine;
-    final r = await Isolate.run(() => splitLogChunk(carry, bytes, drop));
+    final (List<String>, Uint8List, bool) r;
+    try {
+      r = await bulkSplit(carry, bytes, drop);
+    } catch (_) {
+      // No isolate to spare (spawn refused, out of memory): the same split here, slow but whole, so nothing behind it is lost.
+      if (_port == port) _onBytes(bytes);
+      return;
+    }
     if (_port != port) return;
     _offset += bytes.length;
     _partial.clear();

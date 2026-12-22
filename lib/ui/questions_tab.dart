@@ -408,7 +408,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         const SectionLabel('Updates for you'),
         const SizedBox(height: 8),
         for (final u in updates)
-          _UpdateCard(key: ValueKey('update|${widget.host.id}|${u.id}'), feed: widget.feed!, item: u, onSent: () => unawaited(_asks.load())),
+          UpdateCard(key: ValueKey('update|${widget.host.id}|${u.id}'), feed: widget.feed!, item: u, onSent: () => unawaited(_asks.load())),
       ],
       for (final MapEntry(key: to, value: asks) in others.entries) ...[
         Padding(padding: const EdgeInsets.only(bottom: 8), child: SectionLabel('Waiting for ${to.split('@').first}')),
@@ -502,7 +502,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 
   Widget _plainCard(AttentionItem i, String who) => KeyedSubtree(
         key: i.requestId == widget.focus ? _focusKey : ValueKey('plain|${widget.host.id}|${i.id}'),
-        child: _UpdateCard(
+        child: UpdateCard(
             feed: widget.feed!,
             item: i,
             heading: '$who asks',
@@ -537,8 +537,8 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 }
 
 /// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
-class _UpdateCard extends StatefulWidget {
-  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.replyKey, this.replyFocus, this.onBody});
+class UpdateCard extends StatefulWidget {
+  const UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.replyKey, this.replyFocus, this.onBody});
   final HostFeed feed;
   final AttentionItem item;
   final VoidCallback onSent;
@@ -555,16 +555,18 @@ class _UpdateCard extends StatefulWidget {
   final VoidCallback? onBody;
 
   @override
-  State<_UpdateCard> createState() => _UpdateCardState();
+  State<UpdateCard> createState() => _UpdateCardState();
 }
 
-class _UpdateCardState extends State<_UpdateCard> {
+class _UpdateCardState extends State<UpdateCard> {
   String? _body, _evidence;
 
   @override
   void initState() {
     super.initState();
-    widget.feed.api.queueDetail(widget.item.queueId!).then((d) {
+    final qid = widget.item.queueId;
+    if (qid == null) return; // no row to read: the summary stands
+    widget.feed.api.queueDetail(qid).then((d) {
       if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) {
         setState(() {
           _body = '${d['body']}';

@@ -76,6 +76,31 @@ void main() {
     closeGraphPanel();
   });
 
+  testWidgets('a long ask shows every line in the panel (summary as the title, the whole body, no 220 px box) and the reply box works', (tester) async {
+    final long = [for (var p = 1; p <= 12; p++) 'Paragraph $p: ${'the whole question, word after word, ' * 6}'].join('\n\n');
+    await pumpGraph(tester);
+    queueAdded.add({'qitemId': 'long', 'summary': 'Which key?', 'body': long});
+    addTearDown(queueAdded.clear);
+    final dev1 = nodes['r-team']!.firstWhere((n) => n['logicalId'] == 'dev1')['canonicalSessionName'] as String;
+    await tester.tap(find.text('dev1').first);
+    await tester.pump(const Duration(seconds: 1)); // the panel is open and the feed has read once
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue-update:long', kind: 'update', summary: 'Which key?', asker: dev1, answerVerb: 'reply', revision: 'r1', recipient: 'me@external'),
+    ];
+    for (var n = 0; n < 5; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Which key?'), findsOneWidget, reason: 'the summary is the title');
+    final text = tester.widget<SelectableText>(find.byType(SelectableText).first).data!;
+    expect(text, contains('Paragraph 12'), reason: 'the whole body, not the summary');
+    expect(find.byType(PersonReplyBox), findsOneWidget);
+    fleet.feedFor(homelab).attention = [];
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    closeGraphPanel();
+  });
+
   testWidgets('Terminal: the pane\'s text in a dark block, refreshed; nothing attached; Esc closes first', (tester) async {
     final cmds = <String>[];
     await pumpGraph(tester, rig: 'r-conveyor');

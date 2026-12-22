@@ -824,6 +824,24 @@ void main() {
           ];
         },
         after: (t) => clickSeat(t, 'impl'));
+    // A long ask in full: the summary as the title, every paragraph, the reply box under it, the panel scrolls (no 220 px box).
+    const longAsk = 'The migration is ready, but it needs a decision before it runs.\n\n'
+        'Option A runs it tonight: the table is locked for about four minutes, and every writer waits. Nothing is lost, and the old column stays until Friday.\n\n'
+        'Option B waits for the quiet window on Sunday. The lock is the same, but nobody is writing then, and the rollback plan has been rehearsed twice.\n\n'
+        'Option C splits it into three smaller steps over a week. No long lock at all, but the code carries both columns until the last step, and the review load triples.\n\n'
+        'My pick is B. If you choose A, tell me who is on call tonight. If you choose C, tell me which step goes first.\n\n'
+        'Evidence: the dry run on the copy took 3 min 52 s, the numbers are in the PR.';
+    void longAskFor(String seat, {bool desktop = true}) {
+      if (desktop) _asDesktop();
+      extraAttention = [
+        {'id': 'queue-update:long-$seat', 'kind': 'update', 'recipient': 'person@external', 'asker': '$seat@conveyor', 'summary': 'Run the migration tonight, Sunday, or in three steps?', 'at': _isoAgo(Duration.zero)},
+      ];
+      queueAdded.add({'qitemId': 'long-$seat', 'summary': 'Run the migration tonight, Sunday, or in three steps?', 'body': longAsk});
+    }
+
+    _board('12_graph_panel_foryou_long', '12 · Graph panel, a long ask in full, 1280 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 900,
+        before: () => longAskFor('impl'), after: (t) => clickSeat(t, 'impl'));
     // dev1 runs Claude and is working: the panel opens on its chat (the setting's default).
     _board('12_graph_panel_chat', '12 · Graph panel, Chat, 1280 wide', () {
       final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
@@ -860,6 +878,11 @@ void main() {
     for (final w in [390.0, 320.0]) {
       _board('12_graph_panel_phone${w == 390 ? '' : '320'}', '12 · Graph panel on a phone, $w wide',
           () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, after: tapSeatOnPhone);
+    }
+    for (final w in [390.0, 320.0]) {
+      _board('12_graph_panel_phone_long${w == 390 ? '' : '320'}', '12 · Graph panel on a phone, a long ask in full, $w wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, height: 1100,
+          before: () => longAskFor('lead', desktop: false), after: tapSeatOnPhone);
     }
     // The phone's Graph tab: the real graph (fitted, no model names), and the List switch's seat cards.
     // The harness window is wider than the phone, so the page's own size says 320 (the tab strip's narrow labels read it).

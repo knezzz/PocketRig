@@ -14,8 +14,7 @@ import '../agent_view_switch.dart';
 import '../chat_screen.dart' show ChatPage;
 import '../inbox/answering.dart';
 import '../inbox/needs_you_card.dart';
-import '../inbox/person_reply.dart' show personReplyBoxOn;
-import '../questions_tab.dart' show SeatAsks, openAsksOf, openUpdatesOf, permissionAsk;
+import '../questions_tab.dart' show SeatAsks, UpdateCard, openAsksOf, openUpdatesOf, permissionAsk;
 import '../open_agents_on.dart';
 import 'rig_graph.dart' show GraphSeatCard;
 import '../status_shape.dart';
@@ -331,15 +330,21 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
     final status = statusOf(seat, host == null ? null : fleet.feedFor(host));
     final needs = host != null && _asks(seat);
     if (needs) _readPending(host, seat);
+    // Open asks and updates from this seat are shown whole, above the output, and the panel scrolls (the output keeps its own height).
+    final feed = host == null ? null : fleet.feedFor(host);
+    if (host != null) SeatAsks.of(host, seat.sessionName ?? ''); // reads the seat's asks now, so the reply boxes below need no wait
+    final hasFor = openAsksOf(feed, seat).isNotEmpty || openUpdatesOf(feed, seat).isNotEmpty;
+    final roomy = needs || hasFor;
+    final forYou = hasFor ? _ForYou(host: host!, seat: seat) : null;
     final views = agentViews(seat);
     final chatOk = views.chatWhy == null, termOk = views.terminalWhy == null;
     // The view in use: the one asked for if the seat has it, else the other.
     final view = _view == AgentView.chat ? (chatOk ? AgentView.chat : AgentView.terminal) : (termOk ? AgentView.terminal : AgentView.chat);
     // A terminal peek is as high as its text; a chat fills the panel.
-    final fit = !widget.sheet && !needs && view == AgentView.terminal;
-    final showOutput = !needs || !widget.sheet || _output;
+    final fit = !widget.sheet && !roomy && view == AgentView.terminal;
+    final showOutput = !roomy || !widget.sheet || _output;
     final output = SizedBox(
-      height: widget.sheet ? 240 : (needs ? 180 : null),
+      height: widget.sheet ? 240 : (roomy ? 180 : null),
       child: view == AgentView.chat
           ? ChatPage(rigName: widget.rigName, seat: seat, embedded: true, readOnly: true, pickers: false)
           : _PeekTerminal(key: ValueKey('${seat.logicalId}-term'), rigName: widget.rigName, seat: seat),
@@ -400,20 +405,22 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                       onAnswered: () => setState(() => _answered.mark(seat)),
                     ),
                   ),
-                if (needs)
+                if (forYou != null) forYou,
+                if (roomy)
                   ListTile(
                     title: const Text('Output: Chat, Terminal'),
                     trailing: Icon(_output ? Icons.expand_less : Icons.chevron_right),
                     onTap: () => setState(() => _output = !_output),
                   ),
-                if (!needs || _output) ...[switcher, output],
+                if (!roomy || _output) ...[switcher, output],
               ]),
             ),
           )
-        : needs
+        : roomy
         ? Expanded(
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (needs)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: NeedsYouCard(
@@ -427,6 +434,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                     onAnswered: () => setState(() => _answered.mark(seat)),
                   ),
                 ),
+                if (forYou != null) forYou,
                 if (widget.sheet)
                   ListTile(
                     title: const Text('Output: Chat, Terminal'),
@@ -447,7 +455,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, if (host != null) _ForYou(host: host, seat: seat), body, foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
     );
   }
 }
@@ -596,8 +604,8 @@ class _PanelSwitch extends StatelessWidget {
   }
 }
 
-/// What the seat sent you that is still open (its asks and updates): the text and the same reply box as Needs you, above the output.
-/// Nothing when nothing is open. At most 220 px high; it scrolls.
+/// What the seat sent you that is still open (its asks and updates), each in full: the same card as the Questions tab (the
+/// summary, the whole text, the reply box). Nothing when nothing is open. It sits in the panel's scroll, with no height cap.
 class _ForYou extends StatelessWidget {
   const _ForYou({required this.host, required this.seat});
   final Host host;
@@ -609,26 +617,21 @@ class _ForYou extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([feed, SeatAsks.of(host, seat.sessionName ?? '')]),
       builder: (context, _) {
-        final k = Tokens.of(context);
         final items = [...openAsksOf(feed, seat), ...openUpdatesOf(feed, seat)];
         if (items.isEmpty) return const SizedBox.shrink();
-        return ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 220),
-          child: DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border), bottom: BorderSide(color: k.border))),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final i in items) ...[
-                  Text('For you', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait)),
-                  const SizedBox(height: 4),
-                  Text(i.summary, style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
-                  if (i.requestId == null || !permissionAsk(host, seat, i.requestId!))
-                    if (personReplyBoxOn(feed, feed.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: box),
-                ],
-              ]),
-            ),
-          ),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final i in items)
+              UpdateCard(
+                key: ValueKey('for-you|${i.id}'),
+                feed: feed,
+                item: i,
+                heading: 'For you',
+                box: i.requestId == null || !permissionAsk(host, seat, i.requestId!),
+                onSent: () {},
+              ),
+          ]),
         );
       },
     );

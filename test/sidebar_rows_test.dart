@@ -7,6 +7,8 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow;
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -72,6 +74,20 @@ void main() {
     expect(find.descendant(of: sidebar, matching: find.text('y')), findsNothing, reason: 'an agent row has no worktree line: line 2 is the model');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a row that waits on you shows the model and keeps its ask in the hover tooltip and for the screen reader', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: AgentRow(depth: 0, name: 'lead', status: Status.needsYou, runtime: 'claude-code', model: 'Opus 5.5', askHint: 'Run npm test?', onTap: () {}))));
+    expect(find.text('Opus 5.5'), findsOneWidget);
+    expect(find.text('Run npm test?'), findsNothing, reason: 'the visible second line is the model only');
+    expect(find.byTooltip('Run npm test?'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Run npm test\\?')), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('which rows get the worktree line: a rig, loose agent and shell in a worktree; not the main checkout, not an agent in its rig\'s worktree', (tester) async {

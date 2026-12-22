@@ -296,6 +296,11 @@ void main() {
     ));
     // Pod strips, rows in the List; an agent row's second line is its model, so the ask is read in Needs you, not here.
     expect(find.text('Run npm test?'), findsNothing);
+    // Every agent row is the sidebar's height, two lines: the name, then the model.
+    for (final name in ['impl']) {
+      final row = find.ancestor(of: find.textContaining(name, findRichText: true).first, matching: find.byType(InkWell)).first;
+      expect(tester.getSize(row).height, 48, reason: '$name: a finger row is 48 (44 with a mouse), the sidebar\'s height');
+    }
     await tester.longPress(find.textContaining('impl', findRichText: true).first);
     expect(more?.logicalId, 'impl');
     expect(tester.takeException(), isNull);

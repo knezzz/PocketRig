@@ -1441,6 +1441,7 @@ class AgentRow extends StatelessWidget {
     this.worktree,
     this.model,
     this.modelFull,
+    this.askHint,
     this.wtLine,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
@@ -1464,6 +1465,9 @@ class AgentRow extends StatelessWidget {
 
   /// Tree row: the model's full label with effort, the tooltip of [model].
   final String? modelFull;
+
+  /// What a seat that waits on you is waiting for: spoken with the row and a hover tooltip on a mouse, while the visible line stays the model.
+  final String? askHint;
 
   final String? wtLine;
 
@@ -1534,7 +1538,10 @@ class AgentRow extends StatelessWidget {
   final String? openLabel;
 
   @override
-  Widget build(BuildContext context) => HoverBuilder(builder: depth == null ? _row : _tree);
+  Widget build(BuildContext context) {
+    final row = HoverBuilder(builder: depth == null ? _row : _tree);
+    return askHint != null && navMouse() ? Tooltip(message: askHint!, waitDuration: const Duration(milliseconds: 600), child: row) : row;
+  }
 
   /// A card row's extra (the model), only when the name, its star and the extra all fit [room]: the name keeps its room.
   bool _extraFits(BuildContext context, double room) {
@@ -1564,7 +1571,8 @@ class AgentRow extends StatelessWidget {
     final slot = navMouse() && (mark != null || onMore != null || moreSlot);
     final said = openLabel ?? (!saysState || action != null ? null : [name, if (task != null) task].join(', '));
     final stated = said == null || !saysState || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
-    final spoken = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
+    final withPlace = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
+    final spoken = withPlace != null && askHint != null ? '$withPlace, $askHint' : withPlace;
     // The age over the context bar and percent, at the right.
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
         ? null
@@ -1593,8 +1601,9 @@ class AgentRow extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: RowTile(
-                minHeight: stateInName ? 64 : 56,
-                padding: EdgeInsets.fromLTRB((stateInName ? 16 : 12) + indent, 8, stateInName ? 16 : 12, 8),
+                // An agent's row is the sidebar's height (two lines: 44 with a mouse, 48 for a finger); a subagent or shell keeps its own.
+                minHeight: kind == StatusKind.agent && task != null ? (navMouse() ? 44 : 48) : (stateInName ? 64 : 56),
+                padding: EdgeInsets.fromLTRB((stateInName ? 16 : 12) + indent, kind == StatusKind.agent && task != null ? 5 : 8, stateInName ? 16 : 12, kind == StatusKind.agent && task != null ? 5 : 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1695,7 +1704,7 @@ class AgentRow extends StatelessWidget {
     final row = Semantics(
       selected: selected,
       button: onTap != null,
-      label: state == null ? null : '$name, $state',
+      label: state == null ? null : askHint == null ? '$name, $state' : '$name, $state, $askHint',
       child: Material(
         color: selected ? k.selected : Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide.none),

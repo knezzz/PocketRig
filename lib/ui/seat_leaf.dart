@@ -7,7 +7,7 @@ import '../models.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
-import 'rig/seats_tab.dart' show seatTask;
+import 'rig/seats_tab.dart' show seatRowLine;
 import 'theme.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'status_shape.dart';
@@ -61,9 +61,9 @@ class _Leaf extends StatelessWidget {
     final k = Tokens.of(context);
     final ctx = contextUsed;
     final row = RowTile(
-      minHeight: 44,
+      minHeight: navMouse() ? 44 : 48, // the sidebar's agent row height
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
-      padding: const EdgeInsets.fromLTRB(_seatIndent, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(_seatIndent, 5, 16, 5),
       leading: StatusIcon.agent(runtime: runtime),
       openLabel:
           '$title, ${status.label}${meta.isEmpty ? '' : ', $meta'}${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
@@ -188,7 +188,7 @@ class SeatLeaf extends StatelessWidget {
   Widget _build(BuildContext context) {
     final s = seat;
     // Line 2 is the model only (the runtime's word when none); a seat that did not start or is at its limit says so instead.
-    final meta = s.launchFailed || s.notReady ? seatTask(s) : usageLimitLine(s) ?? seatAgentLine(s) ?? '';
+    final meta = seatRowLine(s) ?? '';
     return _Leaf(
       runtime: s.runtime,
       title: s.logicalId,

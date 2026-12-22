@@ -28,6 +28,7 @@ import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
+import 'rig/seats_tab.dart' show askLine, seatRowLine;
 import 'team_grid.dart';
 import 'usage_screen.dart' show UsageCard, UsageScreen;
 import 'project_tally.dart' show SeatTally, rigStatus, looseState;
@@ -1105,8 +1106,10 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         status: Status.of(looseState(host, a)),
         runtime: a.runtime,
         name: a.name,
-        // Line 2 is the runtime's word: a loose agent's model is not read from the host.
+        // Line 2 is the runtime's word: a loose agent's model is not read from the host. Its tmux session and worktree are the tooltip,
+        // so two agents with one chat title can be told apart.
         model: a.runtime == 'codex' ? 'Codex' : 'Claude',
+        modelFull: dotJoin([a.tmuxSession == null ? null : 'tmux ${a.tmuxSession}', worktreeName(a.cwd), a.cwd]),
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);
@@ -1224,7 +1227,8 @@ class _RigGroup extends StatelessWidget {
             runtime: s.runtime,
             name: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            model: s.isAgent ? seatAgentLine(s) : null,
+            model: s.isAgent ? seatRowLine(s) : null,
+            askHint: s.isAgent && s.state == SeatState.needsYou && !s.held ? askLine(s) : null,
             modelFull: s.isAgent ? seatAgentLine(s, effort: true) : null,
             mainMark: MainMarkOfSeat(s),
             selected: panel == seatPanelKey(s),

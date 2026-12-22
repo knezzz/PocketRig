@@ -161,7 +161,8 @@ class SeatRow extends StatelessWidget {
       needsYou: status == Status.needsYou && !starting && !failed,
       stateInName: s.isAgent && !starting,
       // An agent's second line is its model (the runtime's word when none); one that did not start, is not ready or is at its limit says so instead.
-      task: !s.isAgent ? (s.state == SeatState.stopped ? 'Stopped' : 'shell') : failed || starting || usageLimitLine(s) != null ? seatTask(s) : seatAgentLine(s),
+      task: !s.isAgent ? (s.state == SeatState.stopped ? 'Stopped' : 'shell') : seatRowLine(s),
+      askHint: s.isAgent && status == Status.needsYou && !starting && !failed ? askLine(s) : null,
       taskColor: failed ? k.removed : (usageLimitLine(s) == null ? (s.isAgent ? k.muted : null) : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
       tint: starting || status == Status.idle ? k.surface : status.wash(k, k.surface, color: status.color(k)),
@@ -258,6 +259,10 @@ String seatTask(Seat seat) {
     SeatState.stopped => 'Stopped',
   };
 }
+
+/// An agent row's second line: the model (the runtime's word when none); a seat that did not start, is not ready or is at its usage
+/// limit says so instead, as nothing else does.
+String? seatRowLine(Seat s) => s.launchFailed || s.notReady || usageLimitLine(s) != null ? seatTask(s) : seatAgentLine(s);
 
 /// [seatTask], with how long a waiting seat has waited: "Run npm test? · 2m".
 String seatLine(Seat seat) =>

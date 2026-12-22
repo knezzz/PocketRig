@@ -340,11 +340,12 @@ class OpenRigClient {
   void retryFailedReads() => _main.removeWhere((_, v) => v.$2 == null);
 
   /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
-  Future<List<Seat>> seats(String rigId) async {
+  /// [nodes] are the rows already read for it (one read of several teams); without them it reads its own.
+  Future<List<Seat>> seats(String rigId, {Object? nodes}) async {
     final known = _main[rigId];
     // The first read goes out beside /nodes; a later one waits for the count, and only reads when it moved.
     final first = known == null ? representative(rigId) : null;
-    final seats = _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
+    final seats = _rows(nodes ?? await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
     var main = known?.$2;
     if (known == null) {
       final got = await first!;
@@ -375,8 +376,26 @@ class OpenRigClient {
     }
   }
 
+  /// False once a daemon answered 404 to [nodesOf]: it is older than the bulk read, and each team is read on its own from then on.
+  bool _bulkNodes = true;
+
+  /// GET /api/rigs/nodes?ids= — the nodes of several teams in one read, each team's rows as /api/rigs/:id/nodes gives them, by rig id.
+  /// Null when it is not worth it (under two teams), the daemon has no such read, or it failed: the caller reads the teams one by one.
+  Future<Map<String, Object?>?> nodesOf(List<String> rigIds) async {
+    if (!_bulkNodes || rigIds.length < 2) return null;
+    try {
+      final r = await _get('/api/rigs/nodes', {'ids': rigIds.join(',')});
+      return r is Map && r['rigs'] is Map ? (r['rigs'] as Map).cast<String, Object?>() : null;
+    } on OpenRigException catch (e) {
+      if (e.status == 404) _bulkNodes = false; // an older daemon reads "nodes" as a rig id; a slow or failed read is only that round's
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Every rig with its seats. A rig [reuse] returns true for keeps the seats
-  /// in [known]; the others are fetched [parallel] at a time, not all at once.
+  /// in [known]; the others are fetched in one read per daemon ([nodesOf]), else [parallel] at a time.
   Future<List<RigWithSeats>> rigsWithSeats(
       {Map<String, List<Seat>> known = const {}, bool Function(Rig)? reuse, int parallel = 3}) async {
     final rs = await rigs();
@@ -385,12 +404,13 @@ class OpenRigClient {
         if (!(reuse?.call(r) == true && known.containsKey(r.id))) r
     ];
     final fetched = <String, List<Seat>>{};
+    final bulk = await nodesOf([for (final r in todo) r.id]);
     var next = 0;
     Future<void> worker() async {
       while (next < todo.length) {
         final r = todo[next++];
         try {
-          fetched[r.id] = await seats(r.id);
+          fetched[r.id] = await seats(r.id, nodes: bulk?[r.id]);
         } catch (_) {
           fetched[r.id] = known[r.id] ?? <Seat>[];
         }

@@ -1441,7 +1441,6 @@ class AgentRow extends StatelessWidget {
     this.worktree,
     this.model,
     this.modelFull,
-    this.modelYields = false,
     this.wtLine,
     this.statusWords,
     this.shellGlyph = AppIconKind.shell,
@@ -1460,14 +1459,12 @@ class AgentRow extends StatelessWidget {
   /// Tree row: the worktree chip after the name (only one that is not the rig's) and the line under it (its own worktree).
   final String? worktree;
 
-  /// Tree row: which model runs it, muted after the name (only whole; the hover ⋯ then overlays the row's right end instead of taking room).
+  /// Tree row: which model runs it, the muted second line under the name.
   final String? model;
 
   /// Tree row: the model's full label with effort, the tooltip of [model].
   final String? modelFull;
 
-  /// The model is dropped whole before the name is cut at all (a loose agent's session under its chat title).
-  final bool modelYields;
   final String? wtLine;
 
   /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
@@ -1538,23 +1535,6 @@ class AgentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HoverBuilder(builder: depth == null ? _row : _tree);
-
-  /// A tree row's model, only whole: the name (it gives way, to an ellipsis at 30, before the model does), the 'main' mark (about 32 with its gap) and a worktree chip (about 80) first, then the model.
-  bool _modelFits(BuildContext context, double room) {
-    double w(String t, TextStyle s) {
-      final p = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
-      final width = p.width;
-      p.dispose();
-      return width;
-    }
-
-    final k = Tokens.of(context);
-    final base = DefaultTextStyle.of(context).style;
-    final scale = MediaQuery.textScalerOf(context);
-    final nameW = w(name, base.merge(TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)));
-    // [modelYields]: the model (a session name under a chat title) goes first; the name keeps its whole room.
-    return room >= (modelYields ? nameW : min(nameW, 30.0)) + scale.scale((mainMark != null ? 32 : 0) + (worktree != null ? 86 : 0)) + 4 + w(model!, base.merge(metaText(context, color: k.muted)));
-  }
 
   /// A card row's extra (the model), only when the name, its star and the extra all fit [room]: the name keeps its room.
   bool _extraFits(BuildContext context, double room) {
@@ -1691,7 +1671,8 @@ class AgentRow extends StatelessWidget {
     final k = Tokens.of(context);
     final depth = this.depth!;
     final mouse = navMouse();
-    final twoLines = wtLine != null;
+    // An agent row is always two lines: the name, then the model (or the runtime's word). A subagent or shell has one (or its worktree).
+    final twoLines = kind == StatusKind.agent || wtLine != null;
     final tapH = mouse ? 28.0 : 44.0;
     final trailW = mouse ? navTrailW() : 28.0;
     final state = kind == StatusKind.agent ? statusWords ?? status.label : null;
@@ -1751,9 +1732,7 @@ class AgentRow extends StatelessWidget {
                               })),
                       const SizedBox(width: 18),
                       Expanded(
-                        // The model only where the name keeps its room (the chip and the 'main' mark come first).
-                        child: Stack(alignment: Alignment.centerRight, children: [
-                          LayoutBuilder(builder: (context, box) => Row(children: [
+                        child: Row(children: [
                           Flexible(
                             child: Text(name,
                                 style: TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: nameInkOf(status, kind, k)),
@@ -1761,21 +1740,11 @@ class AgentRow extends StatelessWidget {
                           ),
                           if (mainMark case final m?) m,
                           if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
-                          if (model != null && _modelFits(context, box.maxWidth)) ...[
-                            const SizedBox(width: 4),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 84),
-                              child: Tooltip(message: modelFull ?? model!, child: Text(model!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                            ),
-                          ],
-                        ])),
-                          if (onMore != null && mouse && model != null) moreBtn,
                         ]),
                       ),
                       // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
                       // stays under the pointer; a finger long-presses the row.
-                      if (onMore != null && mouse)
-                      if (onMore != null && mouse && model == null) moreBtn,
+                      if (onMore != null && mouse) moreBtn,
                       const SizedBox(width: 4),
                       SizedBox(
                         width: 14,
@@ -1786,8 +1755,20 @@ class AgentRow extends StatelessWidget {
                       ),
                     ]),
                   ),
-                  // The second line, from the name's column: the worktree it runs in, with the context's percent at its right end.
-                  if (wtLine != null)
+                  // An agent's second line, from the name's column: the model only (the runtime's word when none is known).
+                  if (kind == StatusKind.agent)
+                    SizedBox(
+                      height: navSecondLineH,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: navSlotW + 18, right: trailW),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Tooltip(message: modelFull ?? model ?? '', child: Text(model ?? '', style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        ),
+                      ),
+                    )
+                  // A shell's or subagent's second line: the worktree it runs in.
+                  else if (wtLine != null)
                     SizedBox(
                       height: navSecondLineH,
                       child: Padding(

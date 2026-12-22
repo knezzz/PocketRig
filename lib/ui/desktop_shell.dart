@@ -1105,11 +1105,8 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         status: Status.of(looseState(host, a)),
         runtime: a.runtime,
         name: a.name,
-        // The tmux session under a chat title: where the model sits on a seat's row, and the tooltip whole.
-        model: a.sessionLine,
-        modelFull: a.sessionLine,
-        modelYields: true,
-        wtLine: worktreeName(a.cwd),
+        // Line 2 is the runtime's word: a loose agent's model is not read from the host.
+        model: a.runtime == 'codex' ? 'Codex' : 'Claude',
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);
@@ -1227,11 +1224,9 @@ class _RigGroup extends StatelessWidget {
             runtime: s.runtime,
             name: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            model: s.isAgent ? seatAgentLine(s, short: true) : null,
+            model: s.isAgent ? seatAgentLine(s) : null,
             modelFull: s.isAgent ? seatAgentLine(s, effort: true) : null,
             mainMark: MainMarkOfSeat(s),
-            // Its own worktree, only when it is not the rig's.
-            wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
             selected: panel == seatPanelKey(s),
             onTap: () => onSeat(s),
             onMore: () {

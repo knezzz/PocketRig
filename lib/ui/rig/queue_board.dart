@@ -759,7 +759,7 @@ class _QueueCardDetailState extends State<QueueCardDetail> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(title.isEmpty ? q.id : title, style: TextStyle(fontSize: isDesktop ? 18 : 22, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(title.isEmpty ? q.id : title, style: TextStyle(fontSize: isDesktop || title.length > 60 ? 18 : 22, fontWeight: FontWeight.w600))),
           if (isDesktop)
             IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 16), onPressed: () => Navigator.of(context).maybePop()),
         ]),

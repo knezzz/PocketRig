@@ -27,9 +27,10 @@ class MessageText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    // The app's body size and ink (the line a card showed before), not the chat's larger prose.
+    // The app's body size and ink (the line a card showed before), not the chat's larger prose: the theme's own style with those
+    // changed, so the font family stays the app's.
     return Theme(
-      data: t.copyWith(textTheme: t.textTheme.copyWith(bodyLarge: TextStyle(fontSize: kText, height: 1.45, color: Tokens.of(context).ink))),
+      data: t.copyWith(textTheme: t.textTheme.copyWith(bodyLarge: t.textTheme.bodyLarge?.copyWith(fontSize: kText, height: 1.45, color: Tokens.of(context).ink))),
       child: AssistantBody(text, renderMermaid: false, keepLineBreaks: true),
     );
   }

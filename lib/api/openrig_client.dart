@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' show Random;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../data/rig_spec.dart';
@@ -116,7 +116,8 @@ class OpenRigClient {
 
   Uri _u(String path, [Map<String, String>? q]) => host.daemonBase.replace(path: path, queryParameters: q);
 
-  Future<Object?> _get(String path, [Map<String, String>? q, Map<String, String>? headers]) async {
+  /// [large]: a body over 200 KB is decoded on another isolate, so one big answer does not hold the screen for a frame or two.
+  Future<Object?> _get(String path, [Map<String, String>? q, Map<String, String>? headers, bool large = false]) async {
     final http.Response res;
     try {
       res = await _http.get(_u(path, q), headers: headers).timeout(_timeout);
@@ -125,6 +126,7 @@ class OpenRigClient {
           'Can\'t reach the daemon on ${host.address}:${host.daemonPort}, directly or over SSH. '
           'Is Tailscale on and the daemon running?');
     }
+    if (large && res.statusCode < 400 && res.body.length > 200000) return compute(_jsonDecode, res.body);
     return _decode(res);
   }
 
@@ -379,19 +381,36 @@ class OpenRigClient {
   /// False once a daemon answered 404 to [nodesOf]: it is older than the bulk read, and each team is read on its own from then on.
   bool _bulkNodes = true;
 
+  /// After any other failure of [nodesOf] (a timeout, a 414), this many of its next calls go straight to team reads.
+  int _bulkSkip = 0;
+
   /// GET /api/rigs/nodes?ids= — the nodes of several teams in one read, each team's rows as /api/rigs/:id/nodes gives them, by rig id.
   /// Null when it is not worth it (under two teams), the daemon has no such read, or it failed: the caller reads the teams one by one.
   Future<Map<String, Object?>?> nodesOf(List<String> rigIds) async {
     if (!_bulkNodes || rigIds.length < 2) return null;
-    try {
-      final r = await _get('/api/rigs/nodes', {'ids': rigIds.join(',')});
-      return r is Map && r['rigs'] is Map ? (r['rigs'] as Map).cast<String, Object?>() : null;
-    } on OpenRigException catch (e) {
-      if (e.status == 404) _bulkNodes = false; // an older daemon reads "nodes" as a rig id; a slow or failed read is only that round's
-      return null;
-    } catch (_) {
+    if (_bulkSkip > 0) {
+      _bulkSkip--;
       return null;
     }
+    final out = <String, Object?>{};
+    // At most 100 ids to a read, so the address stays short (a 414 otherwise).
+    for (var i = 0; i < rigIds.length; i += 100) {
+      try {
+        final r = await _get('/api/rigs/nodes', {'ids': rigIds.skip(i).take(100).join(',')}, null, true);
+        if (r is Map && r['rigs'] is Map) out.addAll((r['rigs'] as Map).cast<String, Object?>());
+      } on OpenRigException catch (e) {
+        if (e.status == 404) {
+          _bulkNodes = false; // an older daemon reads "nodes" as a rig id
+        } else {
+          _bulkSkip = 3; // a slow or refused read: team reads for the next 3 rounds, then bulk again
+        }
+        break;
+      } catch (_) {
+        _bulkSkip = 3;
+        break;
+      }
+    }
+    return out.isEmpty ? null : out;
   }
 
   /// Every rig with its seats. A rig [reuse] returns true for keeps the seats
@@ -410,7 +429,7 @@ class OpenRigClient {
       while (next < todo.length) {
         final r = todo[next++];
         try {
-          fetched[r.id] = await seats(r.id, nodes: bulk?[r.id]);
+          fetched[r.id] = await seats(r.id, nodes: switch (bulk?[r.id]) { final List n => n, _ => null });
         } catch (_) {
           fetched[r.id] = known[r.id] ?? <Seat>[];
         }
@@ -881,3 +900,5 @@ class OpenRigClient {
     _http.close();
   }
 }
+
+Object? _jsonDecode(String body) => jsonDecode(body);

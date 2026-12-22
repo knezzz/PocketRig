@@ -101,6 +101,40 @@ void main() {
     closeGraphPanel();
   });
 
+  testWidgets('phone sheet at 320 with a long seat name: the chip ellipsizes beside Dismiss, and the pinned reply field rides above the keyboard', (tester) async {
+    isDesktop = false;
+    final store = await installFakes();
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    fleet.sync(store.hosts);
+    extraAttention = [
+      {'id': 'queue-update:u1', 'kind': 'update', 'recipient': 'person@external', 'asker': 'integration-tester-2-with-a-very-long-name@team', 'summary': 'Heads up', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+    ];
+    final long = Seat(rigId: 'r-team', logicalId: 'integration-tester-2-with-a-very-long-name', sessionName: 'integration-tester-2-with-a-very-long-name@team');
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(
+            theme: ThemeData(extensions: const [Tokens.light]),
+            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showGraphPanel(c, rigName: 'team', seat: long, onOpen: (_) {}), child: const Text('go')))))));
+    await tester.tap(find.text('go'));
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var n = 0; n < 3; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(PersonReplyBox), findsOneWidget);
+    expect(find.text('Dismiss'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'no overflow beside Dismiss');
+    final before = tester.getRect(find.byType(TextField)).bottom;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(800 - 300), reason: 'the field is above the keyboard (was ${before.round()})');
+    Navigator.of(tester.element(find.byType(GraphPanelBody))).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('Terminal: the pane\'s text in a dark block, refreshed; nothing attached; Esc closes first', (tester) async {
     final cmds = <String>[];
     await pumpGraph(tester, rig: 'r-conveyor');

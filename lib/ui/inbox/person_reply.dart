@@ -205,7 +205,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
                           child: Padding(
                               padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text('To ${name(_to ?? asker ?? 'the agent')}', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent)),
+                                Flexible(child: Text('To ${name(_to ?? asker ?? 'the agent')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent))),
                                 Icon(Icons.arrow_drop_down, size: 18, color: k.accent),
                               ]))))),
             ))),

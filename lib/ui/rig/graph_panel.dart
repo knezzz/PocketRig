@@ -112,16 +112,24 @@ void showGraphPanel(BuildContext context, {required String rigName, required Sea
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      constraints: BoxConstraints(maxHeight: _roomOf(context) * 0.62),
-      builder: (context) => GraphPanelBody(
-        rigName: rigName,
-        seat: seat,
-        sheet: true,
-        onOpen: (s) {
-          Navigator.of(context).pop();
-          onOpen(s);
-        },
-        onClose: () => Navigator.of(context).pop(),
+      constraints: const BoxConstraints(),
+      // Lifts the sheet over the keyboard, so the pinned reply field stays in sight while typing; the sheet's height is
+      // measured above the keyboard (the padding is outside it).
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: math.min(_roomOf(context) * 0.62, _roomOf(context) - MediaQuery.viewInsetsOf(context).bottom - 40)),
+          child: GraphPanelBody(
+          rigName: rigName,
+          seat: seat,
+          sheet: true,
+          onOpen: (s) {
+            Navigator.of(context).pop();
+            onOpen(s);
+          },
+          onClose: () => Navigator.of(context).pop(),
+          ),
+        ),
       ),
     );
     return;

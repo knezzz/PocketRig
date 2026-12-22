@@ -12,6 +12,7 @@ import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/deep_links.dart' show DeepLinks;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
+import 'package:pocket_rig/ui/loose_agent_screen.dart' show LooseAgentScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
@@ -137,6 +138,21 @@ void main() {
     expect(find.byType(ChatScreen), findsNothing);
     expect(find.byType(TerminalScreen), findsNothing);
     expect(key.currentState!.widget.pages.length, before);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a notification link for a rig seat (by its Claude session id) opens the seat, not a loose-agent page', (tester) async {
+    final store = await installFakes();
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(navigatorKey: key, home: const Scaffold(body: SizedBox()))));
+    unawaited(DeepLinks(store, key).handle(Uri.parse('pocketrig://agent/sess-lead?host=homelab')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // the frame the link waits for, then the fake daemon's answers
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    }
+    expect(find.byType(LooseAgentScreen), findsNothing);
+    expect(find.byType(ChatScreen).evaluate().isNotEmpty || find.byType(TerminalScreen).evaluate().isNotEmpty, isTrue, reason: 'the seat\'s own screen');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

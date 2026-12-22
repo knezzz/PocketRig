@@ -167,7 +167,7 @@ void main() {
   });
 
   test('a pane title is the chat title: Claude state glyph and placeholder and a host name dropped, a colon kept', () {
-    const out = '@@title:a:✳ Fix: the retry\n@@title:b:⠂ Rig UI\n@@title:c:✳ Claude Code\n@@title:d:llama\n@@title:e:\n';
+    const out = '@@title:a:✳ Fix: the retry\n@@title:b:⠂ Rig UI\n@@title:c:✳ Claude Code\n@@title:d:llama\n@@title:f:[vim]\n@@title:g:~/src\n@@title:e:\n';
     expect(AgentJob.parseTitles(out), {'a': 'Fix: the retry', 'b': 'Rig UI'});
   });
 }

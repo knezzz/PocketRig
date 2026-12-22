@@ -815,4 +815,10 @@ esac''');
     final codex = mergeLooseAgents([LooseAgent(id: 'c', runtime: 'codex', tmuxSession: 'c')], const [], const {}, titles: {'c': 'host'}).single;
     expect(codex.name, 'c');
   });
+
+  test('a hook merge keeps the label and the chat title (the chat polls the hook while it is open)', () {
+    final a = LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's')..label = 'Mine'..title = 'Fix retry';
+    final m = a.mergeHook(LooseAgent(id: 's', claudeSessionId: 'x', runtime: 'claude-code'));
+    expect((m.label, m.title, m.name), ('Mine', 'Fix retry', 'Mine'));
+  });
 }

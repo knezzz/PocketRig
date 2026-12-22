@@ -117,8 +117,8 @@ void main() {
     expect(find.bySemanticsLabel('New'), findsNothing, reason: 'New is in the ⋯ list, not a button of the header');
     expect(find.text('Shell here'), findsNothing, reason: 'Shell here and Snapshot are in the ⋯ list');
     expect(find.text('Snapshot'), findsNothing);
-    for (final s in ['lead', 'impl  gpt-5', 'review', 'tests  Codex']) {
-      expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true)), findsOneWidget, reason: s);
+    for (final s in ['lead', 'impl', 'gpt-5', 'review', 'tests', 'Codex']) {
+      expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true)), findsWidgets, reason: s);
     }
 
     // Switching tabs doesn't move the header text.

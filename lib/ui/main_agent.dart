@@ -51,7 +51,7 @@ class MainMarkOfSeat extends StatelessWidget {
     if (seat?.isMain != true) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(left: 6),
-      child: Tooltip(message: 'Main agent', child: Icon(Icons.star_rounded, size: 14, color: Tokens.of(context).ink, semanticLabel: 'main agent')),
+      child: Tooltip(excludeFromSemantics: true, message: 'Main agent', child: Icon(Icons.star_rounded, size: 14, color: Tokens.of(context).ink, semanticLabel: 'main agent')),
     );
   }
 }

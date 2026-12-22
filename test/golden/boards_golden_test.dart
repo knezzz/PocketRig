@@ -757,7 +757,10 @@ void main() {
       }
     });
     _board('2c_rig_seats', '2c · Rig › Seats',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1));
+        () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+    });
     // A 1280-wide window: the rig's actions are buttons in the header bar, not tiles.
     _board('2c_rig_wide', '2c · Rig, 1280 wide', () {
       _markMain(); // before the rig is read from the fixture: its seats carry the mark
@@ -768,7 +771,10 @@ void main() {
     });
     // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
     _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.tiles), root: true, width: 1280, height: 900, before: () {
+        () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.tiles);
+    }, root: true, width: 1280, height: 900, before: () {
       _asDesktop();
       debugOpenTerminal = (h, t) async => FakeTerminal('view');
       addTearDown(() => debugOpenTerminal = null);
@@ -926,8 +932,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
       }
     });
-    _board('2c_rig_graph_list', '2c · Rig › Graph, List view, phone', () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1),
-        root: true, after: (tester) async {
+    _board('2c_rig_graph_list', '2c · Rig › Graph, List view, phone', () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+    }, root: true, after: (tester) async {
       await readGraph(tester);
       for (var i = 0; i < find.text('List').evaluate().length; i++) {
         await tester.tap(find.text('List').at(i));
@@ -1223,6 +1231,20 @@ void main() {
       showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, width: 1280, height: 720);
+    // A loose agent in the Mac sidebar: its chat title as the name, the tmux session in the model's slot.
+    _board('10_sidebar_loose_mac', '10 · Sidebar, agent outside a rig, Mac', () {
+      showLoose = true; showLooseTitles = true;
+      _markMain();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop);
+    // A loose agent's chat: the title, and the session first in the subtitle; a long title gives way with an ellipsis.
+    for (final w in [390.0, 320.0]) {
+      _board('3g_chat_loose_title${w == 390 ? '' : '_320'}', '3 · Chat · agent outside a rig, long title, $w wide', () {
+        showLoose = true; showLooseTitles = true;
+        final a = scratchAgent()..title = 'Investigate why the nightly retry job times out after the queue sweep';
+        return ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true);
+      }, width: w);
+    }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {
       showLoose = true; showLooseTitles = true;
@@ -1366,6 +1388,7 @@ void main() {
             ));
     _board('7_projects_loose', '7 · Menu · agents outside a rig', () {
       showLoose = true; showLooseTitles = true;
+      _markMain();
       return const AppShell();
     }, root: true, after: _openDrawer);
     // The sidebar's bars: rigs of one, two and six seats, a long name, and a rig with every seat idle (one row).

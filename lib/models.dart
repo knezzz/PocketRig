@@ -1174,7 +1174,9 @@ class LooseAgent {
         tool: h.tool,
         detail: h.detail,
         since: since ?? h.since,
-      );
+      )
+        ..label = label
+        ..title = title;
 }
 
 /// An item from GET /api/attention.

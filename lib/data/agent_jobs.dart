@@ -147,11 +147,12 @@ class AgentJob {
       };
 
   /// [allSessionsScript]'s `@@title:` lines: each session's chat title. Only a title Claude set (it starts with its state glyph,
-  /// ✳ or a spinner) counts: a shell's is its host name. The glyph and the placeholder ('Claude Code') are left out.
+  /// ✳ or a spinner, then a space) counts: a shell's is its host name, a path or '[vim]'. Limit: it is the session's active pane's,
+  /// so a session whose active pane is not Claude's has no title and shows its session name. The glyph and the placeholder ('Claude Code') are left out.
   static Map<String, String> parseTitles(String out) => {
         for (final l in out.split('\n'))
           if (l.startsWith('@@title:') && l.indexOf(':', 8) > 8)
-            if (RegExp(r'^[^\p{L}\p{N}\s]+\s*(.+)$', unicode: true).firstMatch(l.substring(l.indexOf(':', 8) + 1).trim())?[1]?.trim() case final t?
+            if (RegExp(r'^[\u2800-\u28FF✳✻✽✶✢*·]\s+(.+)$').firstMatch(l.substring(l.indexOf(':', 8) + 1).trim())?[1]?.trim() case final t?
                 when t != 'Claude Code')
               l.substring(8, l.indexOf(':', 8)): t,
       };

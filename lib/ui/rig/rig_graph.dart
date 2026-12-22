@@ -633,7 +633,7 @@ class GraphSeatCard extends StatelessWidget {
       button: true,
       selected: selected,
       onTap: onTap,
-      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${taskTitle(task)}, ${stateWord(task)}'}',
+      label: '${card.logicalId}${seat?.isMain == true ? ', main agent' : ''}, $word, ${task == null ? 'no work' : '${taskTitle(task)}, ${stateWord(task)}'}',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -652,9 +652,13 @@ class GraphSeatCard extends StatelessWidget {
               if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(status, size: 10, semantics: false),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
+                child: Row(children: [
+                  Flexible(
+                    child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
+                  ),
+                  MainMarkOfSeat(seat),
+                ]),
               ),
-              MainMarkOfSeat(seat),
               const SizedBox(width: 6),
               StatusShape(status, size: 16, semantics: false),
             ]),

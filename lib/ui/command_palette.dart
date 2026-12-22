@@ -97,7 +97,7 @@ List<PaletteCommand> paletteCommands(
       }
       for (final a in p.loose) {
         final s = a.toSeat();
-        if (shown == 'seat:${s.rigId}/${s.logicalId}') {
+        if (shown == seatPanelKey(s)) {
           final nav = detailNavigator(context);
           out.addAll(commandsFromRows(
               'Agent · ${a.name}',

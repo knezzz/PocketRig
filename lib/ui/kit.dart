@@ -1609,17 +1609,21 @@ class AgentRow extends StatelessWidget {
                   Row(children: [
                     Expanded(
                       child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                        // The name, its star, then what follows (the model) only whole, else not at all.
                         Flexible(
-                          // The name first; what follows it (worktree, the model) only whole, else not at all.
-                          child: FitSpans([
-                            [
-                              TextSpan(text: name, style: TextStyle(fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k))),
-                              if (extra != null) TextSpan(text: '  $extra', style: metaText(context, color: k.muted)),
-                            ],
-                            [TextSpan(text: name, style: TextStyle(fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k)))],
-                          ], style: TextStyle(fontSize: kText, color: k.ink)),
+                          child: Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k))),
                         ),
                         if (mainMark case final m?) m,
+                        if (extra != null)
+                          Flexible(
+                            child: FitSpans([
+                              [TextSpan(text: '  $extra', style: metaText(context, color: k.muted))],
+                              const [TextSpan(text: '')],
+                            ], style: TextStyle(fontSize: kText, color: k.ink)),
+                          ),
                       ]),
                     ),
                     if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: k.muted))],

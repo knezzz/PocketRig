@@ -1054,8 +1054,10 @@ void main() {
         height: 360);
     _board('2c_rig_stopped', '2c · Rig › Seats (stopped: green Restore, red Delete)',
         () => RigScreen(rig: rigFromFixture('r-research'), projectName: 'loyalty', initialTab: 1));
-    _board('2c_rig_seats_list', '2c · Rig › Seats (List)',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0));
+    _board('2c_rig_seats_list', '2c · Rig › Seats (List)', () {
+      _markMain(); // the lead is the team's main agent: its star shows in the list
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0);
+    });
     _board('2e_rig_progress', '2e · Rig › Progress',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', tab: 2));
     _board('2e_rig_messages', '2e · Rig › Progress (Messages)',

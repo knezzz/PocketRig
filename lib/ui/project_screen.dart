@@ -484,12 +484,10 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           }
 
           Widget looseRow(LooseAgent a, {bool withWorktree = false}) {
-            final jobs = jobsOfLoose(host, a);
-            final subs = subagentsWaitingOf(host, a);
             final status = Status.of(looseState(host, a));
             return RowTile(
-              minHeight: 56,
-              padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+              minHeight: navMouse() ? 44 : 48, // the agent row height everywhere
+              padding: const EdgeInsets.fromLTRB(14, 5, 16, 5),
               // The Agents tab (withWorktree) has no fold slot; there the logo is the state's colour, as in the sidebar.
               reserveFold: !withWorktree,
               leading: withWorktree
@@ -523,18 +521,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted)),
                     ),
                 ]),
-                () {
-                  final line = [
-                    a.runtimeLabel,
-                    if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
-                    if (!a.inTmux) 'read only',
-                  ].join(' · ');
-                  // The tmux session under a chat title, after the status: whole or not at all.
-                  return FitSpans([
-                    if (a.sessionLine case final session?) [TextSpan(text: '$line · $session')],
-                    [TextSpan(text: line)],
-                  ], style: TextStyle(fontSize: kSmall, color: k.muted));
-                }(),
+                // Line 2 is the runtime's word only; where it runs is the tooltip.
+                Tooltip(message: a.whereLine ?? a.runtimeWord, child: Text(a.runtimeWord, style: TextStyle(fontSize: kSmall, color: k.muted))),
               ]),
             );
           }

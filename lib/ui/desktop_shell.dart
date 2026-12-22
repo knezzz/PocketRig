@@ -1108,8 +1108,8 @@ List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigW
         name: a.name,
         // Line 2 is the runtime's word: a loose agent's model is not read from the host. Its tmux session and worktree are the tooltip,
         // so two agents with one chat title can be told apart.
-        model: a.runtime == 'codex' ? 'Codex' : 'Claude',
-        modelFull: dotJoin([a.tmuxSession == null ? null : 'tmux ${a.tmuxSession}', worktreeName(a.cwd), a.cwd]),
+        model: a.runtimeWord,
+        modelFull: a.whereLine,
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);

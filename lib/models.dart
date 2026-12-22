@@ -1071,6 +1071,12 @@ class LooseAgent {
   bool get canAdopt => discoveryId != null;
   bool get isPermission => waiting && waitingKind == 'permission';
 
+  /// The agent's second line: the runtime's word ('Claude', 'Codex'); a loose agent's model is not read from the host.
+  String get runtimeWord => runtime == 'codex' ? 'Codex' : 'Claude';
+
+  /// What tells two agents with one chat title apart: its tmux session, worktree and folder (a tooltip).
+  String? get whereLine => dotJoin([if (tmuxSession != null) 'tmux $tmuxSession', worktreeName(cwd), cwd]);
+
   String get runtimeLabel => switch (runtime) {
         'claude-code' => 'claude',
         null => 'agent',

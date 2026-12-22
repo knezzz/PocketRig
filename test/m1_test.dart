@@ -294,8 +294,8 @@ void main() {
       s,
       onMore: (x) => more = x,
     ));
-    // Pod strips, rows in the List, the ask in its row.
-    expect(find.text('Run npm test?'), findsOneWidget);
+    // Pod strips, rows in the List; an agent row's second line is its model, so the ask is read in Needs you, not here.
+    expect(find.text('Run npm test?'), findsNothing);
     await tester.longPress(find.textContaining('impl', findRichText: true).first);
     expect(more?.logicalId, 'impl');
     expect(tester.takeException(), isNull);

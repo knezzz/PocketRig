@@ -13,7 +13,6 @@ import '../permission_card.dart';
 import '../status_shape.dart';
 import '../theme.dart';
 import '../subagent_open.dart' show canOpenSubagent, requestSubagent;
-import 'seat_graph.dart';
 
 /// The rig's agents: what the counts, the list and the
 /// stop sheet all count. Terminal seats are listed apart and never counted.
@@ -160,10 +159,10 @@ class SeatRow extends StatelessWidget {
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,
       needsYou: status == Status.needsYou && !starting && !failed,
-      extra: seatExtra(s),
       stateInName: s.isAgent && !starting,
-      task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
-      taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
+      // An agent's second line is its model (the runtime's word when none); one that did not start, is not ready or is at its limit says so instead.
+      task: !s.isAgent ? (s.state == SeatState.stopped ? 'Stopped' : 'shell') : failed || starting || usageLimitLine(s) != null ? seatTask(s) : seatAgentLine(s),
+      taskColor: failed ? k.removed : (usageLimitLine(s) == null ? (s.isAgent ? k.muted : null) : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
       tint: starting || status == Status.idle ? k.surface : status.wash(k, k.surface, color: status.color(k)),
       dim: starting,

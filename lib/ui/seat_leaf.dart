@@ -7,7 +7,7 @@ import '../models.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
-import 'rig/seats_tab.dart' show askLine, seatTask;
+import 'rig/seats_tab.dart' show seatTask;
 import 'theme.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'status_shape.dart';
@@ -31,7 +31,6 @@ class _Leaf extends StatelessWidget {
     required this.onTap,
     this.readOnly = false,
     this.contextUsed,
-    this.said,
     this.rightBar = false,
     this.age,
     this.branch,
@@ -48,9 +47,6 @@ class _Leaf extends StatelessWidget {
 
   /// Percent of the context window used: a thin bar under the text, no label.
   final double? contextUsed;
-
-  /// What the agent last said or did ("EDIT lib/ui/kit.dart"), muted, in place of the state words on the second line.
-  final String? said;
 
   /// The worktree chip after the name: set only when it differs from the rig's.
   final String? branch;
@@ -130,8 +126,8 @@ class _Leaf extends StatelessWidget {
                 ),
               ],
             ]),
-            if (said != null || meta.isNotEmpty)
-              Text(said ?? meta,
+            if (meta.isNotEmpty)
+              Text(meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: kSmall, color: k.muted)),
@@ -173,13 +169,12 @@ class _Leaf extends StatelessWidget {
 /// A rig's agent: opens its chat (Claude Code) or terminal.
 class SeatLeaf extends StatelessWidget {
   const SeatLeaf(
-      {super.key, required this.host, required this.rigName, required this.seat, this.said, this.rightBar = false, this.branch});
+      {super.key, required this.host, required this.rigName, required this.seat, this.rightBar = false, this.branch});
   final Host host;
   final String rigName;
   final Seat seat;
 
-  /// See [_Leaf.said] and [_Leaf.rightBar].
-  final String? said;
+  /// See [_Leaf.rightBar].
   final bool rightBar;
 
   /// See [_Leaf.branch].
@@ -192,21 +187,8 @@ class SeatLeaf extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final s = seat;
-    final what = usageLimitLine(s) ??
-        switch (s.state) {
-          SeatState.needsYou => askLine(s), // what it wants: the triangle already says it waits
-          SeatState.failed => seatTask(s),
-          SeatState.working => 'Working',
-          SeatState.shell => s.jobsLine,
-          SeatState.idle => 'Idle',
-          SeatState.stopped => 'Stopped',
-        };
-    final meta = [
-      if (withoutStatusWord(statusOf(s, fleet.feedFor(host)), what) case final w?) w,
-      if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt),
-      if (subagentsOn(host, s) case final subs?) subs,
-      if (seatModelLabel(s) case final m?) m,
-    ].join(' · ');
+    // Line 2 is the model only (the runtime's word when none); a seat that did not start or is at its limit says so instead.
+    final meta = s.launchFailed || s.notReady ? seatTask(s) : usageLimitLine(s) ?? seatAgentLine(s) ?? '';
     return _Leaf(
       runtime: s.runtime,
       title: s.logicalId,
@@ -215,7 +197,6 @@ class SeatLeaf extends StatelessWidget {
       status: statusOf(s, fleet.feedFor(host)),
       readOnly: s.sessionName == null,
       contextUsed: s.contextUsedPercent,
-      said: said,
       rightBar: rightBar,
       branch: branch,
       age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),

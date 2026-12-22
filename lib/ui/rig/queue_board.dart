@@ -205,7 +205,8 @@ class TaskRow extends StatelessWidget {
     final k = Tokens.of(context);
     final you = forYou(q, yours);
     final tone = rowStatus(q, yours);
-    final word = words ?? (you ? 'for you' : stateWord(q));
+    // The same word is the same look: amber says it waits on the person, grey never does.
+    final word = words ?? (you ? 'for you' : tone == Status.needsYou ? 'waits on you' : stateWord(q));
     final title = q.summary.isEmpty ? q.id : q.summary;
     final row = RowTile(
       minHeight: 52,

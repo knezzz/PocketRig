@@ -1221,6 +1221,22 @@ void main() {
         await t.pump(const Duration(seconds: 1));
       });
     }
+    // An FYI update is not an ask: Needs you shows it under the cards as a neutral 'Updates' section (no amber, no reply box, not in the count).
+    _board('4_inbox_updates', '4 · Needs you with an FYI update, Mac 1280', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      extraAttention = [
+        {'id': 'queue-update:fyi1', 'kind': 'update', 'summary': 'Build 412 finished: all checks green', 'asker': 'lead@conveyor', 'at': _isoAgo(const Duration(minutes: 5))},
+        {'id': 'queue:qitem-watchdog-missed-9', 'kind': 'action', 'summary': "A scheduled reminder for review didn't reach it. Look at the seat: answer its prompt or start it.", 'asker': 'review@conveyor', 'answer': {'verb': 'answer'}, 'at': _isoAgo(const Duration(minutes: 9))},
+      ];
+      return const AppShell();
+    }, root: true, width: 1280, height: 1500, before: _asDesktop, after: (t) async {
+      final row = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Needs you'));
+      for (var i = 0; i < row.evaluate().length; i++) {
+        await t.tap(row.at(i));
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
     _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
     // The phone Home, tall enough to show the Usage card at its foot.
     _board('11_home_phone_tall', '11 · Home, phone, with the Usage card', () {

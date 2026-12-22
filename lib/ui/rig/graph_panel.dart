@@ -343,6 +343,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
     final feed = host == null ? null : fleet.feedFor(host);
     if (host != null) SeatAsks.of(host, seat.sessionName ?? ''); // reads the seat's asks now, so the reply boxes below need no wait
     final hasFor = openAsksOf(feed, seat).isNotEmpty || openUpdatesOf(feed, seat).isNotEmpty;
+    // One reply box for the seat: the needs-you card has its own, so the pinned one under the panel is for an ask without that card.
     final roomy = needs || hasFor;
     final forYou = hasFor ? _ForYou(host: host!, seat: seat) : null;
     final views = agentViews(seat);
@@ -464,7 +465,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, if (hasFor) _ForYouReply(host: host!, seat: seat), foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, if (hasFor && !needs) _ForYouReply(host: host!, seat: seat), foot]),
     );
   }
 }

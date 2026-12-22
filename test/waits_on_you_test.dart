@@ -22,7 +22,8 @@ void main() {
     expect(feed.waits.askIds.length, baseAsks + 1);
     expect(feed.waits.askIds, contains('q-ask'));
     expect(feed.waits.askIds, isNot(contains('qitem-watchdog-missed-1')));
-    expect(feed.updateItems.map((i) => i.action!.id), ['queue-update:q-fyi'], reason: 'the update has its own neutral list');
+    expect(feed.updateItems.map((i) => i.action!.id), ['queue:qitem-watchdog-missed-1', 'queue-update:q-fyi'],
+        reason: 'the update and the missed call are listed in the neutral Updates section, not counted');
 
     feed.attention = const [];
     expect(feed.needsYou, base, reason: 'answered: the count, the ids and the graph all drop together');

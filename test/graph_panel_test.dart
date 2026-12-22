@@ -7,6 +7,7 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/inbox/needs_you_card.dart' show NeedsYouCard;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
@@ -69,7 +70,8 @@ void main() {
     await tester.tap(find.text('dev1').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Which key?'), findsOneWidget);
-    expect(find.byType(PersonReplyBox), findsOneWidget);
+    // One reply box for the seat: the seat needs input, so its own Needs you card carries the reply and the pinned one is not added.
+    expect(find.byType(NeedsYouCard).evaluate().length + find.byType(PersonReplyBox).evaluate().length, 1);
     fleet.feedFor(homelab).attention = [];
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 300));

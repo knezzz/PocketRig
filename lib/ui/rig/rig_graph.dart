@@ -584,12 +584,20 @@ class WireChip extends StatelessWidget {
         height: 18,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(9), border: Border.all(color: color)),
-        child: Text(
-          taskTitle(q) + (wire.more > 0 ? ' +${wire.more}' : ''),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color),
-        ),
+        // Whole words: the title is cut at a word that fits, never mid-word; none fits, no label.
+        child: LayoutBuilder(builder: (context, box) {
+          final style = TextStyle(fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color);
+          final more = wire.more > 0 ? ' +${wire.more}' : '';
+          final words = taskTitle(q).split(' ');
+          for (var n = words.length; n > 0; n--) {
+            final text = words.take(n).join(' ') + (n < words.length ? '…' : '') + more;
+            final p = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+            final fits = !box.hasBoundedWidth || p.width <= box.maxWidth;
+            p.dispose();
+            if (fits) return Text(text, maxLines: 1, softWrap: false, style: style);
+          }
+          return const SizedBox.shrink();
+        }),
       ),
     );
     if (onTap == null) return chip;

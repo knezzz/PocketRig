@@ -50,10 +50,11 @@ bool isUpdateItem(AttentionItem i) => i.kind == 'update' || i.id.startsWith('que
 /// it'): the reminder's own state, not a question to the person.
 bool isMissedDuty(AttentionItem i) => i.id.contains('qitem-watchdog-missed-');
 
-/// The open updates to the person, for a neutral list of their own.
+/// The open updates to the person, and the scheduled calls that missed (often the only sign a seat is down), for a neutral list of their
+/// own: never counted, never amber.
 List<NeedsYouItem> updatesList(Iterable<RigWithSeats> rigs, Iterable<AttentionItem> attention) => [
       for (final i in attention)
-        if (isUpdateItem(i) && !isMissedDuty(i)) NeedsYouItem.action(i, _namedRig(rigs, i)),
+        if (isUpdateItem(i) || isMissedDuty(i)) NeedsYouItem.action(i, _namedRig(rigs, i)),
     ];
 
 RigWithSeats? _namedRig(Iterable<RigWithSeats> rigs, AttentionItem i) {

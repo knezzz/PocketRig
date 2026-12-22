@@ -300,14 +300,14 @@ void main() {
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
       expect(find.byType(WireChip), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 1));
-      expect(tester.getCenter(find.widgetWithText(WireChip, 'Do qitem-1-aaaa')), rest, reason: 'the old chip stays');
+      expect(tester.getCenter(find.byWidgetPredicate((w) => w is WireChip && w.wire.item?.id == 'qitem-1-aaaa')), rest, reason: 'the old chip stays');
     });
 
     testWidgets('it starts at the sender\'s end and rests on the wire after 600 ms', (tester) async {
       wide(tester);
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl)]);
       await show(tester, [item('qitem-1-aaaa', 'pending', lead, impl), item('qitem-2-bbbb', 'pending', lead, review)]);
-      final chip = find.widgetWithText(WireChip, 'Do qitem-2-bbbb');
+      final chip = find.byWidgetPredicate((w) => w is WireChip && w.wire.item?.id == 'qitem-2-bbbb');
       final start = tester.getCenter(chip);
       expect(tester.hasRunningAnimations, isTrue);
       await tester.pump(const Duration(milliseconds: 300));

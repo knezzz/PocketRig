@@ -1437,11 +1437,24 @@ class WatchdogJob {
     required this.state,
     this.message,
     this.lastFired,
+    this.lastEvaluated,
+    this.registeredBy,
   });
   final String id, policy, target, state;
   final int intervalSeconds;
   final String? message;
   final DateTime? lastFired;
+
+  /// When the daemon last looked at it, and the session that set it up ("openrig-studio" for the Studio).
+  final DateTime? lastEvaluated;
+  final String? registeredBy;
+
+  /// The next time it fires: an interval after the later of its last look and its last fire; null when neither is known.
+  DateTime? get nextFire {
+    final e = lastEvaluated, f = lastFired;
+    final from = e == null ? f : (f != null && f.isAfter(e) ? f : e);
+    return from?.add(Duration(seconds: intervalSeconds));
+  }
 
   bool get isReminder => policy == 'periodic-reminder';
 
@@ -1453,6 +1466,8 @@ class WatchdogJob {
         state: _s(j['state']) ?? 'unknown',
         message: _s(j['message']) ?? _specMessage(j['specYaml']),
         lastFired: RigEvent.parseTime(j['lastFireAt']),
+        lastEvaluated: RigEvent.parseTime(j['lastEvaluationAt']),
+        registeredBy: _s(j['registeredBySession']),
       );
 
   /// The reminder text from its spec: top-level `message:` or `context.message`.

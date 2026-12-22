@@ -514,6 +514,10 @@ class OpenRigClient {
   Future<List<WatchdogJob>> watchdogJobs() async =>
       _rows(await _get('/api/watchdog/list')).map(WatchdogJob.fromJson).toList();
 
+  /// GET /api/watchdog/list?state=active — only the active jobs (the daemon filters), with their spec and who set them.
+  Future<List<WatchdogJob>> activeWatchdogJobs() async =>
+      _rows(await _get('/api/watchdog/list?state=active&limit=500'), 'jobs').map(WatchdogJob.fromJson).toList();
+
   /// POST /api/watchdog/register — a `periodic-reminder` that sends [message]
   /// to [session] every [every].
   Future<void> addReminder(String session, String message, Duration every) => _post('/api/watchdog/register', {

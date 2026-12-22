@@ -197,6 +197,25 @@ class HostFeed extends ChangeNotifier {
     }
   }
 
+  /// The active periodic reminders on this computer, for Home's Reminders list. Read with the rigs, at most once a minute; a failed
+  /// read keeps the last list.
+  List<WatchdogJob> reminders = const [];
+  DateTime? _remindersAt;
+
+  Future<void> _loadReminders(OpenRigClient client, bool Function() current) async {
+    final now = DateTime.now();
+    if (_remindersAt != null && now.difference(_remindersAt!) < const Duration(minutes: 1)) return;
+    _remindersAt = now;
+    try {
+      final jobs = [for (final j in await client.activeWatchdogJobs()) if (j.isReminder) j];
+      if (!current()) return;
+      reminders = jobs;
+      _notify();
+    } catch (_) {
+      _remindersAt = null; // try again with the next read
+    }
+  }
+
   Future<void> _loadLevels(OpenRigClient client, bool Function() current) async {
     var got = false;
     for (final r in rigs.where((r) => !_levels.containsKey(r.rig.id))) {
@@ -485,6 +504,7 @@ class HostFeed extends ChangeNotifier {
       applyShells([for (final r in rigs) ...r.seats]);
       _applyLevels();
       _loadLevels(client, current);
+      _loadReminders(client, current);
       archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;

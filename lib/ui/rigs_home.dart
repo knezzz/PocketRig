@@ -1,4 +1,5 @@
 import 'recent_screen.dart' show RecentScreen;
+import 'reminders_card.dart';
 import 'usage_screen.dart' show UsageCard;
 import 'home_body.dart';
 import 'team_grid.dart';
@@ -243,6 +244,7 @@ class _RigsHomeState extends State<RigsHome> {
             ]),
           ),
         for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+        RemindersCard(hosts: hosts, fleet: fleet),
         UsageCard(onTap: () => openUsage(context)),
         if (_nothingListed(hosts)) _empty(context),
       ],
@@ -400,6 +402,7 @@ class _RigsHomeState extends State<RigsHome> {
             ),
           ),
         if (projects.isNotEmpty) ProjectCards(cards: projects),
+        RemindersCard(hosts: hosts, fleet: fleet),
         if (_nothingListed(hosts)) _empty(context),
       ],
     );

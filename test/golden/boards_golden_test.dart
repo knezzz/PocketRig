@@ -35,7 +35,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/data/rig_spec.dart';
-import 'package:pocket_rig/models.dart' show Host, Project, Seat;
+import 'package:pocket_rig/models.dart' show Host, Project, Seat, WatchdogJob;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
@@ -622,6 +622,30 @@ void main() {
     }, root: true, width: 1280, height: 900, before: () {
       _markMain();
     });
+    // Home's read-only Reminders list: who each wakes, what it says, how often, next fire, who set it.
+    for (final (name, w, h) in [('', 0.0, 0.0), ('_wide', 1280.0, 1100.0)]) {
+      _board('1c_rigs_home_reminders$name', '1c · Rigs home, reminders${w == 0 ? '' : ', ${w.toInt()} wide'}', () {
+        showLoose = true;
+        return const RigsHome();
+      }, root: true, width: w == 0 ? 390 : w, height: w == 0 ? 1900 : h, before: () {
+        if (w != 0) _asDesktop();
+        _markMain();
+      }, after: (t) async {
+        final feed = fleet.feedFor(homelab);
+        final base = appNow();
+        feed.reminders = [
+          WatchdogJob(id: 'a', policy: 'periodic-reminder', target: 'lead@conveyor', intervalSeconds: 86400, state: 'active',
+              message: 'Wake timer fired for the parked item. Resume the recorded continuation and update the row, then tell the person what is next.',
+              lastEvaluated: base.subtract(const Duration(hours: 20)), registeredBy: 'openrig-studio'),
+          WatchdogJob(id: 'b', policy: 'periodic-reminder', target: 'impl@conveyor', intervalSeconds: 43200, state: 'active',
+              message: 'Write today\'s post.', lastEvaluated: base.subtract(const Duration(hours: 3)), registeredBy: 'lead@conveyor'),
+          WatchdogJob(id: 'c', policy: 'periodic-reminder', target: 'tests@conveyor', intervalSeconds: 259200, state: 'active',
+              message: 'Check the nightly run.', lastEvaluated: base.subtract(const Duration(days: 1)), registeredBy: 'lead@conveyor'),
+        ];
+        feed.notifyListeners();
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
     for (final plan in ['ready', 'problem']) {
       for (final (name, mac) in [('phone', false), ('mac', true)]) {
         _board('1d_start_team_${plan}_$name', '1d · Start team, launch check $plan ($name)', () {

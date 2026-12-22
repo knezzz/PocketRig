@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../inbox/person_reply.dart' show personReplyBoxOn;
 import '../questions_tab.dart' show statusOf;
 import 'dart:math' as math;
 
@@ -455,7 +456,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
           elevation: widget.sheet ? 0 : 12,
           shape: widget.sheet ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
           clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, foot]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.sheet || fit ? MainAxisSize.min : MainAxisSize.max, children: [head, body, if (hasFor) _ForYouReply(host: host!, seat: seat), foot]),
     );
   }
 }
@@ -605,7 +606,10 @@ class _PanelSwitch extends StatelessWidget {
 }
 
 /// What the seat sent you that is still open (its asks and updates), each in full: the same card as the Questions tab (the
-/// summary, the whole text, the reply box). Nothing when nothing is open. It sits in the panel's scroll, with no height cap.
+/// summary, the whole text, the reply box). It sits in the panel's scroll, with no height cap. With one item its reply box is
+/// pinned under the scroll ([_ForYouReply]), so it stays in reach however long the text is.
+List<AttentionItem> _forYouOf(HostFeed feed, Seat seat) => [...openAsksOf(feed, seat), ...openUpdatesOf(feed, seat)];
+
 class _ForYou extends StatelessWidget {
   const _ForYou({required this.host, required this.seat});
   final Host host;
@@ -617,7 +621,7 @@ class _ForYou extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([feed, SeatAsks.of(host, seat.sessionName ?? '')]),
       builder: (context, _) {
-        final items = [...openAsksOf(feed, seat), ...openUpdatesOf(feed, seat)];
+        final items = _forYouOf(feed, seat);
         if (items.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
@@ -628,10 +632,39 @@ class _ForYou extends StatelessWidget {
                 feed: feed,
                 item: i,
                 heading: 'For you',
-                box: i.requestId == null || !permissionAsk(host, seat, i.requestId!),
+                bordered: false,
+                box: items.length > 1 && (i.requestId == null || !permissionAsk(host, seat, i.requestId!)),
                 onSent: () {},
               ),
           ]),
+        );
+      },
+    );
+  }
+}
+
+/// The reply box of the one open item, pinned between the panel's scroll and its foot.
+class _ForYouReply extends StatelessWidget {
+  const _ForYouReply({required this.host, required this.seat});
+  final Host host;
+  final Seat seat;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = fleet.feedFor(host);
+    final k = Tokens.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([feed, SeatAsks.of(host, seat.sessionName ?? '')]),
+      builder: (context, _) {
+        final items = _forYouOf(feed, seat);
+        if (items.length != 1) return const SizedBox.shrink();
+        final i = items.single;
+        if (i.requestId != null && permissionAsk(host, seat, i.requestId!)) return const SizedBox.shrink();
+        final box = personReplyBoxOn(feed, feed.api, i);
+        if (box == null) return const SizedBox.shrink();
+        return DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
+          child: Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 0), child: box),
         );
       },
     );

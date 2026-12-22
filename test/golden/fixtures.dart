@@ -873,13 +873,15 @@ Rig rigFromFixture(String rigId) => Rig.fromJson(rigs.firstWhere((r) => r['rigId
 
 /// A phone: 390×844 with notch and home-indicator insets, the app's theme,
 /// and a page underneath so screens show their back button.
-Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = false, double height = 844, double width = 390}) {
+/// [exact]: the page's size says the phone's own (a harness window is wider, and a bottom sheet reads the window's size).
+Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = false, double height = 844, double width = 390, bool exact = false}) {
   final tokens = dark ? Tokens.dark : Tokens.light;
   return AppScope(
     store: store,
     child: Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
+          size: exact ? Size(width, height) : null,
           padding: const EdgeInsets.only(top: 47, bottom: 34),
           viewPadding: const EdgeInsets.only(top: 47, bottom: 34),
         ),

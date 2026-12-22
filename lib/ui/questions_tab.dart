@@ -538,7 +538,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 
 /// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
 class UpdateCard extends StatefulWidget {
-  const UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.replyKey, this.replyFocus, this.onBody});
+  const UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.bordered = true, this.replyKey, this.replyFocus, this.onBody});
   final HostFeed feed;
   final AttentionItem item;
   final VoidCallback onSent;
@@ -546,6 +546,9 @@ class UpdateCard extends StatefulWidget {
   /// A line above the text ("lead asks"), and whether the reply box shows (not on a runner's permission ask).
   final String? heading;
   final bool box;
+
+  /// False where the card sits on a surface of its own (the graph panel): no frame round it.
+  final bool bordered;
 
   /// Set on the ask Answer opened the tab at: the box is the scroll target and its field takes the focus.
   final GlobalKey? replyKey;
@@ -584,7 +587,7 @@ class _UpdateCardState extends State<UpdateCard> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kRadius)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

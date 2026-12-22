@@ -413,7 +413,9 @@ class _QueueBoardState extends State<QueueBoard> {
         );
       }
       // The phone: the four as count chips over one column; it opens on Waiting for you when anything waits, else In progress.
-      final tab = _tab ??= cols[BoardColumn.blocked]!.any((q) => forYou(q, widget.yours)) ? BoardColumn.blocked : BoardColumn.inProgress;
+      final tab = _tab ??= cols[BoardColumn.blocked]!.any((q) => forYou(q, widget.yours))
+          ? BoardColumn.blocked
+          : cols[BoardColumn.inProgress]!.isNotEmpty || cols[BoardColumn.todo]!.isEmpty ? BoardColumn.inProgress : BoardColumn.todo;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),

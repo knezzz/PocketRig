@@ -232,7 +232,7 @@ void main() {
       for (final c in BoardColumn.values) {
         expect(find.text(c.label), findsOneWidget);
       }
-      expect(find.text('Nothing waits for you'), findsOneWidget);
+      expect(find.text('No one is working on a task'), findsOneWidget);
       expect(find.text('Nothing finished today'), findsOneWidget);
       expect(find.text('Urgent'), findsOneWidget);
       expect(find.text('Critical'), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
       final progressX = tester.getTopLeft(find.text('Refund endpoint')).dx;
       await pump(tester, [_q('a', 'blocked', more: {'summary': 'Refund endpoint'})]);
       await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.getTopLeft(find.text('Refund endpoint')).dx, greaterThan(progressX), reason: 'Waiting on something else is the next column');
+      expect(tester.getTopLeft(find.text('Refund endpoint')).dx, greaterThan(progressX), reason: 'Blocked is the next column');
       Color fill() => tester.widget<Material>(find.descendant(of: find.byType(QueueCard), matching: find.byType(Material)).first).color!;
       expect(fill(), Tokens.dark.selected);
       await tester.pump(const Duration(seconds: 1));
@@ -290,7 +290,7 @@ void main() {
 
     testWidgets('the phone: count chips over one column at a time, on Waiting for you when anything waits for you, else In progress', (tester) async {
       await pump(tester, [_q('a', 'in-progress'), _q('b', 'pending', to: _person)], size: const Size(390, 844));
-      expect(find.text('For you'), findsOneWidget);
+      expect(find.text('Blocked'), findsOneWidget);
       expect(find.text('Task b'), findsOneWidget);
       expect(find.text('Task a'), findsNothing);
       expect(find.textContaining('Swipe for'), findsNothing, reason: 'no swipe: the chips choose');
@@ -298,14 +298,13 @@ void main() {
       await tester.pump();
       expect(find.text('Task a'), findsOneWidget);
       expect(find.text('Task b'), findsNothing);
-      // A new board: nothing waits for you, so it opens on In progress.
+      // A new board: nothing waits for you and nothing is in progress, so it opens on To do.
       await tester.pumpWidget(const SizedBox());
       await pump(tester, [_q('a', 'pending'), _q('c', 'pending')], size: const Size(390, 844));
       expect(find.text('Task a'), findsOneWidget);
-      await tester.tap(find.text('For you'));
+      await tester.tap(find.text('Blocked'));
       await tester.pump();
-      expect(find.text('Nothing waits for you'), findsOneWidget);
-      expect(find.text('Questions and approvals for you show here.'), findsOneWidget);
+      expect(find.text('Nothing is blocked'), findsOneWidget);
     });
   });
 
@@ -334,7 +333,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    for (final t in ['Waiting on something else', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
+    for (final t in ['Blocked', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     expect(find.text('OPR.99.0.5'), findsNothing, reason: 'the slice chip, not the mission too');

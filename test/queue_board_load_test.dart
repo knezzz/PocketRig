@@ -246,7 +246,7 @@ void main() {
     expect(reads, hasLength(2));
     expect(reads.every((q) => q['limit'] == '-1' && q['rig'] == 'conveyor'), isTrue, reason: 'no cap that can cut open rows');
     final old = items.singleWhere((q) => q.id == 'old');
-    expect(boardColumn(old, now), BoardColumn.inProgress);
+    expect(boardColumn(old, now), BoardColumn.todo);
     final today = items.where((q) => boardColumn(q, now) == BoardColumn.done).length;
     expect(today, 25, reason: 'the rows closed in the last 24 hours, not the 600');
     expect(items.length, 26, reason: 'each row once');

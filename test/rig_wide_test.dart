@@ -215,8 +215,8 @@ void main() {
     // Nothing waits for you: it opens on In progress.
     expect(find.text('In progress'), findsOneWidget, reason: 'the chip');
     expect(find.text('Slice 3 — retry 409s'), findsOneWidget);
-    expect(find.text('Integration suite on staging'), findsNothing, reason: 'Waiting on something else is another chip');
-    await tester.tap(find.text('Waiting'));
+    expect(find.text('Integration suite on staging'), findsNothing, reason: 'Blocked is another chip');
+    await tester.tap(find.text('Blocked'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Integration suite on staging'));
     await tester.pumpAndSettle();

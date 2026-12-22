@@ -163,6 +163,23 @@ void main() {
         .map((a) => a.id), ['scratch', 'sess-tab'], reason: 'one found is not kept again');
   });
 
+  test('a seat of a rig is never loose: a hook entry with no tmux name matches the seat by its Claude session id', () {
+    final hook = jsonEncode([
+      {'id': 'sess-seat', 'cwd': '/w/atlas', 'at': 1, 'firstSeen': 1}, // no tmux field: started where tmux's variable was unset
+      {'id': 'sess-seat', 'cwd': '/w/atlas', 'tmux': 'atlas-lead', 'at': 1, 'firstSeen': 1}, // the same seat, with its name
+      {'id': 'sess-own', 'cwd': '/w/notes', 'at': 1, 'firstSeen': 1}, // not any seat's
+    ]);
+    final seat = Seat(rigId: 'r', logicalId: 'lead', runtime: 'claude-code', sessionName: 'atlas-lead', resumeToken: 'sess-seat');
+    final seatNoName = Seat(rigId: 'r', logicalId: 'dev', runtime: 'claude-code', resumeToken: 'sess-dev'); // no session name in this poll
+    final rig = RigWithSeats(Rig(id: 'r', name: 'atlas', nodeCount: 2, runningCount: 2, attentionCount: 0, status: 'running'), [seat, seatNoName]);
+    final by = managedBy([rig]);
+    final all = mergeLooseAgents(const [], parseHookFile(hook), by.sessions, managedClaudeIds: by.claudeIds);
+    expect(all.map((a) => a.claudeSessionId), ['sess-own'], reason: 'only the agent no rig owns is loose');
+    final dev = parseHookFile(jsonEncode([{'id': 'sess-dev', 'cwd': '/w/atlas', 'at': 1, 'firstSeen': 1}]));
+    expect(mergeLooseAgents(const [], dev, by.sessions, managedClaudeIds: by.claudeIds), isEmpty, reason: 'a seat with no session name is matched by its id');
+    expect(keepLooseAgents(dev, const [], [rig], daemonFailed: true, sshFailed: true), isEmpty, reason: 'and a failed round does not keep it as loose');
+  });
+
   test('loose agents join the project of their folder', () {
     final agents = mergeLooseAgents(
         discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(), parseHookFile(looseHookFile), {});

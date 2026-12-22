@@ -35,25 +35,36 @@ List<LooseAgent> parseHookFile(String text, {void Function()? onTorn}) {
   }
 }
 
+/// The tmux sessions and the Claude session ids of every seat in [rigs]: what makes an agent a rig's, not loose.
+({Set<String> sessions, Set<String> claudeIds}) managedBy(List<RigWithSeats> rigs) => (
+      sessions: {for (final r in rigs) for (final s in r.seats) if (s.sessionName != null) s.sessionName!},
+      claudeIds: {for (final r in rigs) for (final s in r.seats) if (s.resumeToken != null && s.resumeToken!.isNotEmpty) s.resumeToken!},
+    );
+
+/// Whether [a] is a seat of a rig: its tmux session is a seat's, or its Claude session id is one a seat resumes. A seat's Claude also
+/// fires the hook, and a hook entry written without the tmux name (Claude started where tmux's variable was not set) has only the id.
+bool isRigSeat(LooseAgent a, Set<String> sessions, Set<String> claudeIds) =>
+    (a.tmuxSession != null && sessions.contains(a.tmuxSession)) || (a.claudeSessionId != null && claudeIds.contains(a.claudeSessionId));
+
 /// Scan rows and hook entries as one list, one row per agent.
 ///
-/// Rig seats are dropped (their tmux session is in [managedSessions]): a
-/// seat's Claude also fires the hook. Hook entries with no tmux session and
-/// nothing to say for a long time are left out too.
+/// Rig seats are dropped ([isRigSeat]: by tmux session or by Claude session id): a seat's Claude also fires the hook. Hook
+/// entries with no tmux session and nothing to say for a long time are left out too.
 List<LooseAgent> mergeLooseAgents(
   List<LooseAgent> scanned,
   List<LooseAgent> hooked,
   Set<String> managedSessions, {
+  Set<String> managedClaudeIds = const {},
   DateTime? now,
   Map<String, String> labels = const {},
   Map<String, String> titles = const {},
 }) {
   final byId = <String, LooseAgent>{};
   for (final a in scanned) {
-    if (!managedSessions.contains(a.tmuxSession)) byId[a.id] = a;
+    if (!isRigSeat(a, managedSessions, managedClaudeIds)) byId[a.id] = a;
   }
   for (final h in hooked) {
-    if (h.tmuxSession != null && managedSessions.contains(h.tmuxSession)) continue;
+    if (isRigSeat(h, managedSessions, managedClaudeIds)) continue;
     final existing = byId[h.id];
     byId[h.id] = existing == null ? h : existing.mergeHook(h);
   }
@@ -71,11 +82,11 @@ List<LooseAgent> mergeLooseAgents(
 List<LooseAgent> keepLooseAgents(List<LooseAgent> previous, List<LooseAgent> found, List<RigWithSeats> rigs,
     {required bool daemonFailed, required bool sshFailed}) {
   final ids = {for (final a in found) a.id};
-  final managed = {for (final r in rigs) for (final s in r.seats) if (s.sessionName != null) s.sessionName!};
+  final managed = managedBy(rigs);
   return [
     ...found,
     for (final a in previous)
-      if (!ids.contains(a.id) && !managed.contains(a.tmuxSession) && (a.discoveryId != null ? daemonFailed : sshFailed)) a,
+      if (!ids.contains(a.id) && !isRigSeat(a, managed.sessions, managed.claudeIds) && (a.discoveryId != null ? daemonFailed : sshFailed)) a,
   ];
 }
 
@@ -94,16 +105,12 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
     void Function(Map<String, List<AgentJob>>)? onJobs,
     void Function(List<ProjectShell>)? onShells,
     void Function(List<LooseAgent>)? onDiscovered}) async {
-  final managed = {
-    for (final r in rigs)
-      for (final s in r.seats)
-        if (s.sessionName != null) s.sessionName!,
-  };
+  final by = managedBy(rigs), managed = by.sessions, claudeIds = by.claudeIds;
   var mirrors = <LooseAgent>[];
   var titles = <String, String>{};
   final results = await Future.wait([
     api.discovered(scan: scan).then((found) {
-      onDiscovered?.call(mergeLooseAgents(found, const [], managed, labels: host.agentNames));
+      onDiscovered?.call(mergeLooseAgents(found, const [], managed, managedClaudeIds: claudeIds, labels: host.agentNames));
       return found;
     }).catchError((Object _) {
       onPartial?.call(true);
@@ -140,7 +147,7 @@ Future<List<LooseAgent>> loadLooseAgents(Host host, OpenRigClient api, List<RigW
     }(),
   ]);
   // After the daemon's: it sees a mirror pane as `tmux` in `/`, so what the pane says of itself wins.
-  return mergeLooseAgents([...results[0], ...mirrors], results[1], managed, labels: host.agentNames, titles: titles);
+  return mergeLooseAgents([...results[0], ...mirrors], results[1], managed, managedClaudeIds: claudeIds, labels: host.agentNames, titles: titles);
 }
 
 /// The scheduled runs in mirror panes (schedule-run.sh, for a folder macOS guards). The daemon can't tell what runs

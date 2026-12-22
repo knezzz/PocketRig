@@ -44,7 +44,7 @@ void main() {
       double left(Finder f) => tester.getRect(f.first).left;
       expect(left(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<'))), edge, reason: 'the Board | Handoffs switcher');
       expect(left(find.ancestor(of: find.text('Everyone'), matching: find.byType(InkWell))), edge, reason: 'the filters');
-      expect(left(find.ancestor(of: find.text('For you'), matching: find.byType(InkWell))), edge, reason: 'the count chips');
+      expect(left(find.ancestor(of: find.text('To do'), matching: find.byType(InkWell))), edge, reason: 'the count chips');
       final add = tester.getRect(find.text('Add').first), every = tester.getRect(find.text('Everyone').first);
       expect((add.center.dy - every.center.dy).abs(), lessThan(8), reason: 'Add on the first line, beside Everyone');
       expect(tester.takeException(), isNull, reason: 'no overflow at $w');

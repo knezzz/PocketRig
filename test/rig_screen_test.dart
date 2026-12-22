@@ -319,7 +319,7 @@ void main() {
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')))));
     await tester.pumpAndSettle();
-    for (final t in ['For you', 'In progress', 'Waiting', 'Done']) {
+    for (final t in ['To do', 'In progress', 'Blocked', 'Done']) {
       expect(find.widgetWithText(FilterPill, t), findsOneWidget, reason: t);
     }
     expect(find.text('Everyone'), findsOneWidget);

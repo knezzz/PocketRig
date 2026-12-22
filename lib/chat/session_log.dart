@@ -158,8 +158,44 @@ class SessionLogTail {
     }
   }
 
+  /// A read this big (a chat's whole history on first open) is split and decoded on another isolate; the live tail's small
+  /// chunks stay here. Anything that arrives meanwhile waits its turn, so lines and the 'live' mark keep their order.
+  static const _bulkBytes = 256 * 1024;
+  Future<void>? _busy;
+
   void _onWorker(ReceivePort port, Object? m) {
     if (_port != port) return;
+    final bulk = m is Uint8List && m.length >= _bulkBytes;
+    final busy = _busy;
+    if (busy == null && !bulk) return _handle(port, m);
+    late final Future<void> mine;
+    mine = (busy ?? Future<void>.value()).then((_) async {
+      if (_port != port) return;
+      if (bulk) {
+        await _onBulk(port, m);
+      } else {
+        _handle(port, m);
+      }
+    }).whenComplete(() {
+      if (identical(_busy, mine)) _busy = null;
+    });
+    _busy = mine;
+  }
+
+  Future<void> _onBulk(ReceivePort port, Uint8List bytes) async {
+    final carry = _partial.toBytes(), drop = _dropFirstLine;
+    final r = await Isolate.run(() => splitLogChunk(carry, bytes, drop));
+    if (_port != port) return;
+    _offset += bytes.length;
+    _partial.clear();
+    if (r.$2.isNotEmpty) _partial.add(r.$2);
+    _dropFirstLine = r.$3;
+    for (final l in r.$1) {
+      _lines.add(l);
+    }
+  }
+
+  void _handle(ReceivePort port, Object? m) {
     switch (m) {
       case Uint8List bytes:
         _onBytes(bytes);
@@ -195,10 +231,28 @@ class SessionLogTail {
   @visibleForTesting
   int get offset => _offset;
 
+  /// [carry] (the half line kept from the last read) and [bytes], as whole lines, the half line left, and whether the first
+  /// line is still to be dropped. Top level work for another isolate.
+  @visibleForTesting
+  static (List<String>, Uint8List, bool) splitLogChunk(Uint8List carry, Uint8List bytes, bool dropFirst) {
+    final all = carry.isEmpty ? bytes : (BytesBuilder(copy: false)..add(carry)..add(bytes)).takeBytes();
+    final lines = <String>[];
+    var start = 0;
+    for (var i = all.indexOf(0x0a); i >= 0; i = all.indexOf(0x0a, start)) {
+      final line = utf8.decode(Uint8List.sublistView(all, start, i), allowMalformed: true);
+      start = i + 1;
+      if (dropFirst) {
+        dropFirst = false;
+        continue;
+      }
+      lines.add(line);
+    }
+    return (lines, Uint8List.fromList(Uint8List.sublistView(all, start)), dropFirst);
+  }
+
   void _onBytes(Uint8List bytes) {
     _offset += bytes.length;
     var start = 0;
-    // indexOf runs natively: a first read of a long history is megabytes, and a byte-by-byte Dart loop held the UI isolate.
     for (var i = bytes.indexOf(0x0a); i >= 0; i = bytes.indexOf(0x0a, start)) {
       _partial.add(Uint8List.sublistView(bytes, start, i));
       final line = utf8.decode(_partial.takeBytes(), allowMalformed: true);

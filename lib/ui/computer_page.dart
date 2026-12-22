@@ -82,7 +82,7 @@ class _ComputerPageState extends State<ComputerPage> {
           title: host.name,
           bottom: HostStateTile(key: ValueKey('state-${host.id}'), host: host, compact: true),
           // Rescan, Restore stopped teams: the same host actions as the computers list's ⋯.
-          actions: [IconButton(tooltip: 'More for ${host.name}', onPressed: () => showHostActions(context, host), icon: const Icon(Icons.more_horiz, size: 20))],
+          actions: [IconButton(tooltip: 'More for ${host.name}', onPressed: () => showHostActions(context, host, schedules: false), icon: const Icon(Icons.more_horiz, size: 20))],
         ),
         TabStrip<ComputerTab>(
           values: ComputerTab.values,

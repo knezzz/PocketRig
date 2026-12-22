@@ -55,6 +55,7 @@ void main() {
     await tester.tap(find.byTooltip('More for ${homelab.name}'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Rescan'), findsWidgets);
+    expect(find.text('Schedules'), findsOneWidget, reason: 'only the page\'s own tab: a menu row would open a second page');
     await tester.pumpWidget(const SizedBox());
   });
 

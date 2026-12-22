@@ -1237,6 +1237,7 @@ void main() {
       extraAttention = [
         {'id': 'queue-update:fyi1', 'kind': 'update', 'summary': 'Build 412 finished: all checks green', 'asker': 'lead@conveyor', 'at': _isoAgo(const Duration(minutes: 5))},
         {'id': 'queue:qitem-watchdog-missed-9', 'kind': 'action', 'summary': "A scheduled reminder for review didn't reach it. Look at the seat: answer its prompt or start it.", 'asker': 'review@conveyor', 'answer': {'verb': 'answer'}, 'at': _isoAgo(const Duration(minutes: 9))},
+        {'id': 'queue:qitem-human-answer-0001', 'kind': 'action', 'summary': "Someone answered an ask: Checked on qitem-x: its owner couldn't be woken (2 minutes)", 'asker': 'human@host', 'answer': {'verb': 'approve'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 7))},
       ];
       return const AppShell();
     }, root: true, width: 1280, height: 1500, before: _asDesktop, after: (t) async {

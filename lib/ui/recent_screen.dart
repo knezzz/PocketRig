@@ -10,7 +10,7 @@ import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show AnsweredAsk, askerRig, attentionTarget, isMissedDuty, isUpdateItem;
+import '../data/needs_you.dart' show AnsweredAsk, askerRig, attentionTarget, isMissedDuty, isNotice, isUpdateItem;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -474,7 +474,7 @@ class _RecentScreenState extends State<RecentScreen> {
   Widget _attentionCard(HostFeed f, AttentionItem i) {
     final role = i.asker?.split('@').first;
     final rigName = askerRig(i.asker);
-    final wants = isMissedDuty(i) ? 'missed a scheduled call' : isUpdateItem(i) ? 'sent you an update' : switch (i.answerVerb) {
+    final wants = isMissedDuty(i) ? 'missed a scheduled call' : isNotice(i) ? 'sent you a notice' : isUpdateItem(i) ? 'sent you an update' : switch (i.answerVerb) {
       'answer' => 'asked you something',
       'approve' => 'needs approval',
       'resolve' => 'is blocked',
@@ -486,13 +486,13 @@ class _RecentScreenState extends State<RecentScreen> {
       where: _where(f.host, i.projectRoot, rigName),
       age: i.at == null ? null : ago(i.at),
       // An update or a missed call is not an ask: the card is neutral (no amber, no mark) and has no reply box.
-      done: isMissedDuty(i) || isUpdateItem(i),
+      done: isNotice(i) || isUpdateItem(i),
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         QueueMessageView(api: f.api, id: i.queueId, summary: i.summary),
         if (target case (final rig, final seat))
           OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
-        if (!isMissedDuty(i) && !isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+        if (!isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
       ]),
     );
   }

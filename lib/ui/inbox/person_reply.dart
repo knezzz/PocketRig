@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
-import '../../data/needs_you.dart' show isMissedDuty;
+import '../../data/needs_you.dart' show isNotice;
 import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../main.dart' show AppScope;
 import '../common.dart' show ToastKind, appNow, toastOn;
@@ -38,7 +38,7 @@ void resetRepliedNow() {
 /// A reply box on a row addressed to the person: a text field and Send. [send] writes it (see [replyToPerson]); on failure the text
 /// stays and the card says so. After it went, the card shows what was sent, and [onSent] asks the screen to re-read so the row leaves.
 class PersonReplyBox extends StatefulWidget {
-  const PersonReplyBox({super.key, required this.item, required this.send, this.onSent, this.dismiss, this.others = const [], this.sendTo, this.focus});
+  const PersonReplyBox({super.key, required this.item, required this.send, this.onSent, this.dismiss, this.dismissOnly = false, this.others = const [], this.sendTo, this.focus});
   final AttentionItem item;
 
   /// The other agents the words may go to instead of the asker (session names), and the write that sends them there; none: no picker.
@@ -54,6 +54,9 @@ class PersonReplyBox extends StatefulWidget {
 
   /// Closes the row with no reply (an update's Dismiss).
   final Future<void> Function()? dismiss;
+
+  /// A notice: nothing to reply to, only Dismiss.
+  final bool dismissOnly;
 
   @override
   State<PersonReplyBox> createState() => _PersonReplyBoxState();
@@ -256,11 +259,12 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style).merge(size);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size);
-    final picker = replyKind(widget.item) != null && widget.sendTo != null && widget.others.isNotEmpty;
+    final reply = !widget.dismissOnly && replyKind(widget.item) != null;
+    final picker = reply && widget.sendTo != null && widget.others.isNotEmpty;
     final dismiss = widget.dismiss == null ? null : OutlinedButton(style: outlined, onPressed: _busy ? null : () => _go(widget.dismiss!), child: const Text('Dismiss'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (picker) _picker(k, trailing: dismiss),
-      if (replyKind(widget.item) != null)
+      if (reply)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
               child: TextField(
@@ -282,7 +286,8 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
           ),
         ]),
       // The daemon offers Approve on this ask: the words go to the agent, which decides; they never approve by themselves.
-      if (_to != null && replyKind(widget.item) != 'update')
+      if (!reply) ...[]
+      else if (_to != null && replyKind(widget.item) != 'update')
         Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('Goes to ${_to!.split('@').first}. ${widget.item.asker?.split('@').first ?? 'The agent'}\'s row is answered "Sent to ${_to!.split('@').first}".',
@@ -307,15 +312,17 @@ String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toStr
 /// feed reads again so the row leaves, and [onSent] lets the place do the same. [person] answers a dismiss when the row names none.
 Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus}) {
   // No revision, no box: a row the daemon offers no revision on can't be answered safely (updates carry none).
-  if (isMissedDuty(i) || replyKind(i) == null || i.revision == null && i.kind != 'update') return null;
+  final notice = isNotice(i);
+  if (i.queueId == null || !notice && (replyKind(i) == null || i.revision == null && i.kind != 'update')) return null;
   return PersonReplyBox(
+    dismissOnly: notice,
     key: ValueKey('reply|${f.host.id}|${i.id}'),
     item: i,
     send: (text, opId, rev) => replyToPerson(api, i, text, opId, revision: rev),
     sendTo: (text, opId, rev, to) => replyToPerson(api, i, text, opId, revision: rev, forwardTo: to),
     others: seatsBeside(f.rigs, i.asker),
     focus: focus,
-    dismiss: i.kind == 'update' && i.queueId != null ? () async => api.dismissUpdate(i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
+    dismiss: () async => api.dismissUpdate(i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? ''),
     onSent: () {
       f.refresh().whenComplete(() => pruneReplied(f));
       onSent?.call();

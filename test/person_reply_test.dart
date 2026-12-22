@@ -97,6 +97,32 @@ void main() {
     expect(got, ['queue:q1']);
   });
 
+  test("the daemon's 'human-answer' notice is not an ask: it is listed with the updates, never counted", () {
+    final notice = AttentionItem(
+        id: 'queue:qitem-human-answer-0001', kind: 'action', summary: "Someone answered an ask: Checked on qitem-x: its owner couldn't be woken", asker: 'human@host', answerVerb: 'approve', revision: 'r1');
+    expect(isNotice(notice), isTrue);
+    expect(needsYouList(const [], const [], [notice]), isEmpty);
+    expect(updatesList(const [], [notice]).map((i) => i.action!.id), ['queue:qitem-human-answer-0001']);
+  });
+
+  testWidgets('a notice has only Dismiss, which closes its row; an ask has its reply box and Dismiss too', (tester) async {
+    final sent = <http.Request>[];
+    await installFakes();
+    final feed = fleet.feedFor(homelab);
+    final notice = AttentionItem(id: 'queue:qitem-human-answer-0001', kind: 'action', summary: 'n', asker: 'human@host', answerVerb: 'approve', revision: 'r1', recipient: 'me@external');
+    final ask = _item('action', verb: 'answer');
+    await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: Column(children: [
+      personReplyBoxOn(feed, _client(sent), notice)!,
+      personReplyBoxOn(feed, _client(sent), ask)!,
+    ]))));
+    expect(find.text('Dismiss'), findsNWidgets(2));
+    expect(find.byType(TextField), findsOneWidget, reason: 'the notice has no reply field');
+    await tester.tap(find.text('Dismiss').first);
+    await tester.pump();
+    final b = jsonDecode(sent.last.body) as Map;
+    expect([sent.last.url.path, b['verb'], b['qitemId']], ['/api/mission-control/action', 'dismiss', 'qitem-human-answer-0001']);
+  });
+
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {
     var fail = true;
     var sentCount = 0;

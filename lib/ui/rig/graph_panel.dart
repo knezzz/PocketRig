@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/fleet.dart';
-import '../../data/needs_you.dart' show AnsweredAsk, askSig, isMissedDuty, isUpdateItem;
+import '../../data/needs_you.dart' show AnsweredAsk, askSig, isMissedDuty, isNotice, isUpdateItem;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../../chat/pane_preview.dart' show readPane;
@@ -639,7 +639,7 @@ class _ForYou extends StatelessWidget {
                 key: ValueKey('for-you|${i.id}'),
                 feed: feed,
                 item: i,
-                heading: isMissedDuty(i) ? 'Missed scheduled call' : isUpdateItem(i) ? 'Update' : 'For you',
+                heading: isMissedDuty(i) ? 'Missed scheduled call' : isNotice(i) ? 'Notice' : isUpdateItem(i) ? 'Update' : 'For you',
                 bordered: false,
                 box: items.length > 1 && (i.requestId == null || !permissionAsk(host, seat, i.requestId!)),
                 onSent: () {},

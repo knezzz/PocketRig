@@ -50,11 +50,15 @@ bool isUpdateItem(AttentionItem i) => i.kind == 'update' || i.id.startsWith('que
 /// it'): the reminder's own state, not a question to the person.
 bool isMissedDuty(AttentionItem i) => i.id.contains('qitem-watchdog-missed-');
 
+/// The daemon's own notices to the person: a missed call, or a `human-answer` row (its id says so: 'queue:qitem-human-answer-…'), the
+/// record that someone it cannot name answered at a terminal. Nothing is asked; the person can read it and Dismiss it.
+bool isNotice(AttentionItem i) => isMissedDuty(i) || i.id.contains('qitem-human-answer-');
+
 /// The open updates to the person, and the scheduled calls that missed (often the only sign a seat is down), for a neutral list of their
 /// own: never counted, never amber.
 List<NeedsYouItem> updatesList(Iterable<RigWithSeats> rigs, Iterable<AttentionItem> attention) => [
       for (final i in attention)
-        if (isUpdateItem(i) || isMissedDuty(i)) NeedsYouItem.action(i, _namedRig(rigs, i)),
+        if (isUpdateItem(i) || isNotice(i)) NeedsYouItem.action(i, _namedRig(rigs, i)),
     ];
 
 RigWithSeats? _namedRig(Iterable<RigWithSeats> rigs, AttentionItem i) {
@@ -64,7 +68,7 @@ RigWithSeats? _namedRig(Iterable<RigWithSeats> rigs, AttentionItem i) {
 
 /// What waits on the person on one computer, made once from its feed: the ONE source every '!', amber line, count, list and the
 /// board's For-you rows read. A seat waits, a loose agent waits, or an ask is open to the person. Updates and missed scheduled calls
-/// never do ([isUpdateItem], [isMissedDuty]).
+/// never do ([isUpdateItem], [isNotice]).
 class WaitsOnYou {
   WaitsOnYou(this.items)
       : askIds = {
@@ -120,7 +124,7 @@ List<NeedsYouItem> needsYouList(Iterable<RigWithSeats> rigs, Iterable<LooseAgent
       if (a.waiting) NeedsYouItem.loose(a),
     for (final i in attention)
       // Open asks to the person; updates, missed scheduled calls, health, proof and workflow records are not rows to answer.
-      if (i.kind == 'action' && !isUpdateItem(i) && !isMissedDuty(i)) NeedsYouItem.action(i, named(i)),
+      if (i.kind == 'action' && !isUpdateItem(i) && !isNotice(i)) NeedsYouItem.action(i, named(i)),
   ];
 }
 

@@ -4,6 +4,7 @@ import '../clock.dart';
 import '../data/fleet.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
+import 'home_body.dart' show homeHeadingStyle;
 import 'kit.dart';
 import 'theme.dart';
 
@@ -82,8 +83,12 @@ class RemindersCard extends StatelessWidget {
             Text('$seat${team.isEmpty ? '' : ' · $team'}${hosts.length > 1 ? ' · ${h.name}' : ''}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500)),
             Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
-            Text('${reminderEvery(j.intervalSeconds)} · next ${next == null ? 'unknown' : reminderWhen(next)} · set by ${reminderSetBy(j.registeredBy)}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: k.muted)),
+            // Whole parts per line: what is said of when, then who set it, wrapping under it when they do not fit (never cut).
+            Wrap(spacing: 14, children: [
+              Text('${reminderEvery(j.intervalSeconds)} · next ${next == null ? 'unknown' : reminderWhen(next)}',
+                  style: metaText(context, color: k.muted)),
+              Text('set by ${reminderSetBy(j.registeredBy)}', style: metaText(context, color: k.muted)),
+            ]),
           ]),
         ));
       }
@@ -95,7 +100,7 @@ class RemindersCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text('Reminders · $total', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink)),
+          child: Text('Reminders · $total', style: homeHeadingStyle(k)),
         ),
         BorderedList(children: rows),
       ]),

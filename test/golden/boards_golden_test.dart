@@ -632,15 +632,18 @@ void main() {
         _markMain();
       }, after: (t) async {
         final feed = fleet.feedFor(homelab);
-        final base = appNow();
+        // Next fires at fixed local times on later days (not today: that would depend on the hour the board runs), so the board
+        // reads the same in every zone: last look = next fire minus the interval.
+        final n = appNow().toLocal();
+        DateTime next(int days, int h, int m) => DateTime(n.year, n.month, n.day + days, h, m);
         feed.reminders = [
           WatchdogJob(id: 'a', policy: 'periodic-reminder', target: 'lead@conveyor', intervalSeconds: 86400, state: 'active',
               message: 'Wake timer fired for the parked item. Resume the recorded continuation and update the row, then tell the person what is next.',
-              lastEvaluated: base.subtract(const Duration(hours: 20)), registeredBy: 'openrig-studio'),
+              lastEvaluated: next(1, 8, 0).subtract(const Duration(days: 1)), registeredBy: 'openrig-studio'),
           WatchdogJob(id: 'b', policy: 'periodic-reminder', target: 'impl@conveyor', intervalSeconds: 43200, state: 'active',
-              message: 'Write today\'s post.', lastEvaluated: base.subtract(const Duration(hours: 3)), registeredBy: 'lead@conveyor'),
+              message: 'Write today\'s post.', lastEvaluated: next(1, 20, 30).subtract(const Duration(hours: 12)), registeredBy: 'lead@conveyor'),
           WatchdogJob(id: 'c', policy: 'periodic-reminder', target: 'tests@conveyor', intervalSeconds: 259200, state: 'active',
-              message: 'Check the nightly run.', lastEvaluated: base.subtract(const Duration(days: 1)),
+              message: 'Check the nightly run.', lastEvaluated: next(1, 9, 15).subtract(const Duration(days: 3)),
               registeredBy: 'product-lead-with-a-very-long-seat-name@conveyor'),
         ];
         feed.notifyListeners();

@@ -5,6 +5,9 @@ import 'project_tile.dart';
 import 'status_shape.dart';
 import 'theme.dart';
 
+/// The heading of a Home section (Working now, Projects, Reminders): 15 bold ink.
+TextStyle homeHeadingStyle(Tokens k) => TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink);
+
 /// One agent at work: what it is doing, who and where, how long.
 class WorkingRow {
   const WorkingRow({required this.title, required this.sub, required this.onTap, this.age});
@@ -42,7 +45,7 @@ class _WorkingNowCardState extends State<WorkingNowCard> {
           Padding(
             padding: const EdgeInsets.only(left: 20, right: 8),
             child: Row(children: [
-              Expanded(child: Text('Working now', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink))),
+              Expanded(child: Text('Working now', style: homeHeadingStyle(k))),
               if (rows.length > max) TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Show less' : 'See all')),
             ]),
           ),
@@ -150,7 +153,7 @@ class ProjectCards extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text('Projects', style: TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink)),
+        child: Text('Projects', style: homeHeadingStyle(k)),
       ),
       LayoutBuilder(builder: (context, box) {
         final w = (box.maxWidth - 32) / 3;

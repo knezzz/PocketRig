@@ -57,6 +57,7 @@ import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
+import 'package:pocket_rig/ui/answer_bar.dart' show AnswerBar;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, FilterPill, KillBar, Panel, SectionLabel, showDialogOrSheet;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
@@ -608,6 +609,37 @@ void main() {
       }
     }
 
+    // The permission card's bar in a Mac window (a mouse) at the widths a narrow sidebar leaves: 264, 290 and 320 wide cards, every
+    // button whole, with 'Deny & tell it instead…' and the ⋯ under them.
+    _board('12_answer_bar_narrow_mac', '12 · Permission buttons, Mac window, narrow cards', () {
+      return Scaffold(
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          for (final w in [264.0, 290.0, 320.0])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: w,
+                  child: Panel(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('A card $w wide', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      const Text('npm run test:integration'),
+                      const SizedBox(height: 12),
+                      AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, alwaysScope: 'npm run test', onDenyWithNote: () {}, onAllowAuto: () {}),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+    }, before: () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+    }, width: 400, height: 720);
     _board('5_plugins', '5 · Plugins', () => const PluginsScreen(), before: plugins);
     _board('5_plugins_page', '5 · Plugins · one plugin', () => const PluginsScreen(), before: plugins, after: caliber);
     _board('5_plugins_mac', '5 · Plugins · window', () => const PluginsScreen(), before: () {

@@ -12,7 +12,6 @@ import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/deep_links.dart' show DeepLinks;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
-import 'package:pocket_rig/ui/loose_agent_screen.dart' show LooseAgentScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';

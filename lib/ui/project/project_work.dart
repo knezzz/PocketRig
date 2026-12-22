@@ -63,12 +63,7 @@ class _ProjectWorkState extends State<ProjectWork> with Polling {
 
   /// The asks the person can answer: the ids in the host's Needs you feed; null while not known.
   Set<String>? _yoursOf() {
-    final feed = _feed;
-    if (feed == null || !feed.loaded || feed.attentionFailed) return null;
-    return {
-      for (final i in feed.needsYouItems)
-        if (i.action?.requestId case final id?) id
-    };
+    return _feed?.yours;
   }
 
   void _onFeed() {

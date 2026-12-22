@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
+import 'package:pocket_rig/data/needs_you.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/rig/graph_model.dart';
 import 'package:pocket_rig/ui/rig/graph_router.dart';
@@ -20,6 +21,9 @@ QueueItem item(String id, String state, Seat from, Object to, {String? summary})
     sourceSession: from.sessionName,
     destinationSession: to is Seat ? to.sessionName : '$to',
     updated: DateTime.utc(2026, 12, 15, 9));
+
+/// The feed's word that these queue rows wait on the person (the one source the graph reads).
+WaitsOnYou _waitsFor(String id) => WaitsOnYou([NeedsYouItem.action(AttentionItem(id: 'queue:$id', kind: 'action', summary: 'x'), null)]);
 
 void main() {
   final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
@@ -247,7 +251,8 @@ void main() {
 
   testWidgets('every wire has its chip when nothing is pointed at: a blocked or needs-you task shows', (tester) async {
     await openGraph(tester);
-    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl), item('qitem-2-bbbb', 'pending', impl, 'human@host')]);
+    final g = GraphModel.build(seats, topo, [item('qitem-1-aaaa', 'blocked', lead, impl), item('qitem-2-bbbb', 'pending', impl, 'human@host')],
+        waits: _waitsFor('qitem-2-bbbb'));
     await tester.pumpWidget(MaterialApp(
         theme: ThemeData(extensions: const [Tokens.dark]),
         home: Scaffold(body: SingleChildScrollView(scrollDirection: Axis.horizontal, child: GraphCanvas(model: g, routed: RigGraphRouter.route(g.pods.length, g.routerCards, g.routerWires), onTap: (_) {})))));

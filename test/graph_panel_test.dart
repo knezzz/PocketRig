@@ -87,6 +87,8 @@ void main() {
     fleet.feedFor(homelab).attention = [
       AttentionItem(id: 'queue-update:long', kind: 'update', summary: 'Which key?', asker: dev1, answerVerb: 'reply', revision: 'r1', recipient: 'me@external'),
     ];
+    // ignore: invalid_use_of_protected_member
+    fleet.feedFor(homelab).notifyListeners(); // the feed read it (an update no longer moves the seat's state, so nothing else rebuilds)
     for (var n = 0; n < 5; n++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
@@ -138,7 +140,8 @@ void main() {
     final cmds = <String>[];
     await pumpGraph(tester, rig: 'r-conveyor');
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
-          cmds.add(cmd);
+          // The graph now listens to the computer's feed, which polls its loose agents: that is not the panel reading.
+          if (!cmd.contains('loose.json')) cmds.add(cmd);
           return fakeShell(cmd);
         });
     await tester.tap(find.text('impl').first); // Codex: no chat, so the terminal view

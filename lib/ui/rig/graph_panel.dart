@@ -329,7 +329,7 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
   }
 
   /// The seat needs you and its card wasn't just answered.
-  bool _asks(Seat seat) => seat.state == SeatState.needsYou && !_answered.hides(seat);
+  bool _asks(Seat seat) => (_feed?.waits.seat(seat) ?? seat.state == SeatState.needsYou) && !_answered.hides(seat);
 
   @override
   Widget build(BuildContext context) {

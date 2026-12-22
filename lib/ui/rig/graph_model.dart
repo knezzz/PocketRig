@@ -1,4 +1,5 @@
 import '../../api/openrig_client.dart' show OpenRigClient;
+import '../../data/needs_you.dart' show WaitsOnYou;
 import '../../models.dart';
 import '../status_shape.dart' show Status;
 import 'graph_router.dart';
@@ -115,7 +116,9 @@ class GraphModel {
       [for (final w in wires) RouterWire(w.id, w.from, w.to, below: w.watch || w.kind == WireKind.observes)];
 
   /// Builds the graph from the rig's seats, its topology and its tasks ([queue]: its open ones; a closed task leaves no line).
-  static GraphModel build(List<Seat> seats, RigTopology? topology, List<QueueItem> queue) {
+  static GraphModel build(List<Seat> seats, RigTopology? topology, List<QueueItem> queue, {WaitsOnYou? waits}) {
+    // The one source of what waits on the person; with no feed, only what the seats themselves say.
+    final w = waits ?? WaitsOnYou.ofSeats(seats);
     final input = graphInput(seats, topology);
     final seatOf = {for (final s in seats) s.nodeId ?? s.logicalId: s};
     final specPods = <String>[];
@@ -176,7 +179,7 @@ class GraphModel {
     for (final q in newest) {
       final from = bySession[q.sourceSession];
       if (from == null) continue;
-      if (OpenRigClient.isPerson(q.destinationSession) && open(q)) {
+      if (OpenRigClient.isPerson(q.destinationSession) && open(q) && w.ask(q)) {
         asksYou = true;
         add(from, youId, WireKind.needsYou, q);
         continue;
@@ -185,7 +188,7 @@ class GraphModel {
       if (to == null || to == from) continue;
       final kind = switch (q.state) {
         'in-progress' => WireKind.flight,
-        'blocked' => rowStatus(q, null) == Status.needsYou ? WireKind.blockedYou : WireKind.blocked,
+        'blocked' => rowStatus(q, w.askIds) == Status.needsYou ? WireKind.blockedYou : WireKind.blocked,
         'pending' => WireKind.next,
         _ => null,
       };
@@ -210,7 +213,7 @@ class GraphModel {
     // A seat that waits on the person with no task naming it still gets its wire.
     for (final n in input) {
       final s = seatOf[n.id];
-      if (s != null && s.state == SeatState.needsYou && !wires.values.any((w) => w.from == n.id && w.kind == WireKind.needsYou)) {
+      if (s != null && (w.seat(s) || s.state == SeatState.needsYou && waits == null) && !wires.values.any((w) => w.from == n.id && w.kind == WireKind.needsYou)) {
         asksYou = true;
         add(n.id, youId, WireKind.needsYou, null);
       }

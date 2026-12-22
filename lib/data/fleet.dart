@@ -269,6 +269,15 @@ class HostFeed extends ChangeNotifier {
   List<NeedsYouItem> get needsYouItems =>
       needsYouList(rigs, loose, attention);
 
+  /// The ONE source of what waits on you here: every '!', amber line, count and For-you row reads it ([WaitsOnYou]).
+  WaitsOnYou get waits => WaitsOnYou(needsYouItems);
+
+  /// The asks the person can answer, as the board reads them; null while not known (not read yet, or the read of them failed).
+  Set<String>? get yours => !loaded || attentionFailed ? null : waits.askIds;
+
+  /// The open updates to the person: shown by themselves, never counted as needing you.
+  List<NeedsYouItem> get updateItems => updatesList(rigs, attention);
+
   /// The archived rigs (with seats for the ones an ask names), or null when they could not be read.
   List<RigWithSeats>? archivedRigs;
 

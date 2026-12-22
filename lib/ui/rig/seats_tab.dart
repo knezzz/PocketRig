@@ -159,7 +159,7 @@ class SeatRow extends StatelessWidget {
       status: status,
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,
-      needsYou: s.state == SeatState.needsYou && !starting && !failed,
+      needsYou: status == Status.needsYou && !starting && !failed,
       extra: seatExtra(s),
       stateInName: s.isAgent && !starting,
       task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),

@@ -166,7 +166,7 @@ class _ComputerOverviewState extends State<ComputerOverview> {
         final fresh = last != null && now.difference(last.at) < const Duration(minutes: 12);
         final seats = [for (final r in widget.feed.rigs) ...r.seats.where((s) => s.isAgent && s.state != SeatState.stopped)];
         final working = seats.where((s) => s.state == SeatState.working).length;
-        final needs = seats.where((s) => s.state == SeatState.needsYou).length;
+        final needs = seats.where((s) => widget.feed.waits.seat(s)).length;
         String gb(int b) => b >= 1 << 40 ? '${(b / (1 << 40)).toStringAsFixed(1)} TB' : '${(b / (1 << 30)).toStringAsFixed(b >= 10 * (1 << 30) ? 0 : 1)} GB';
         final l = last;
         // One metric: the number and the bar in the usage colours (grey under 60, amber from 60, red from 80), the line grey with a dot of the level.

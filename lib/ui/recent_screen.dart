@@ -301,6 +301,12 @@ class _RecentScreenState extends State<RecentScreen> {
           // An answered card stays on screen but is no longer waiting: the counts leave it out, as the badge does.
           final waiting = entries.length - [for (final f in feeds) for (final t in _tracked.keys) if (t.startsWith('${f.host.id}|') && !(_core[f.host.id]?.$2 ?? const <CoreAsk>[]).any((a) => t == '${f.host.id}|${a.requestId}')) t].length;
           final coreNote = [for (final f in feeds) if (_core[f.host.id] case (final app, _)? when app.state == CoreAppState.noPerson || app.state == CoreAppState.failed) (f, app)].firstOrNull;
+          // FYI updates to the person: listed by themselves, never counted or marked as needing you.
+          final updates = [
+            for (final f in feeds)
+              for (final item in f.updateItems)
+                if (item.action case final i?) (f, i)
+          ];
           final handoffs = ([
             for (final f in feeds)
               for (final i in _handoffs[f.host.id] ?? const <QueueItem>[]) (i, f)
@@ -333,10 +339,14 @@ class _RecentScreenState extends State<RecentScreen> {
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
                     // Cards come and go with an animation (a new one grows in, one that is answered folds away).
                     if (entries.isNotEmpty) AnimatedCards(cards: [for (final (key, card) in entries) (key, card())]),
+                    if (updates.isNotEmpty) ...[
+                      _label(k, 'Updates · ${updates.length}'),
+                      for (final (f, i) in updates) KeyedSubtree(key: ValueKey('update|${f.host.id}|${i.id}'), child: _attentionCard(f, i)),
+                    ],
                     // A computer that doesn't answer is named below what needs you: nothing on it can be answered until it does.
                     for (final f in feeds)
                       if (f.error != null) _offline(k, f),
-                    if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
+                    if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || updates.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
                       Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
                     // Problems the app toasted, still here after the toast went.
                     if (toastProblems.value case final problems when problems.isNotEmpty) ...[

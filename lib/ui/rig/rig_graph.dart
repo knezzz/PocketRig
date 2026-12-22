@@ -1,5 +1,6 @@
 import 'dart:math' show max;
-import '../questions_tab.dart' show activeFeedOf, statusOf;
+import '../../data/fleet.dart' show HostFeed;
+import '../questions_tab.dart' show activeFeedOf, statusOf, withFeed;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -82,7 +83,11 @@ class _RigGraphState extends State<RigGraph> {
 
   @override
   Widget build(BuildContext context) {
-    final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
+    return withFeed(activeFeedOf(context), (feed) => _buildWith(context, feed));
+  }
+
+  Widget _buildWith(BuildContext context, HostFeed? feed) {
+    final model = GraphModel.build(widget.seats, widget.topology, widget.queue, waits: feed?.waits);
     final fresh = _new.take(model, widget.settled);
     // The room the page has (the window's height less the header, tabs and legend), for the pods and lanes to spread into.
     final room = (widget.height ?? 0) - 24 - 60; // for the pods and lanes to spread into: the height less the top gap and the legend
@@ -571,7 +576,7 @@ class WireChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
-    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, null).color(k);
+    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, activeFeedOf(context)?.yours).color(k);
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(

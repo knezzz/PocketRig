@@ -86,14 +86,15 @@ void main() {
     expect((jsonDecode(sent[1].body) as Map)['verb'], 'dismiss');
   });
 
-  test('health, proof and workflow records are not rows to answer; an open update is', () {
+  test('health, proof and workflow records are not rows to answer; an open update is not either (an FYI), and a missed scheduled call stays out', () {
     final got = needsYouList(const [], const [], [
       AttentionItem(id: 'health:1', kind: 'health', summary: 'h'),
       AttentionItem(id: 'workflow:1', kind: 'workflow', summary: 'w'),
       _item('update'),
+      AttentionItem(id: 'queue:qitem-watchdog-missed-1', kind: 'action', summary: "A scheduled reminder for lead didn't reach it", answerVerb: 'answer'),
       _item('action', verb: 'answer'),
     ]).map((i) => i.action!.id).toList();
-    expect(got, ['queue-update:q1', 'queue:q1']);
+    expect(got, ['queue:q1']);
   });
 
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {

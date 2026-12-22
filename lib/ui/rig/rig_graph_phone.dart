@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../data/fleet.dart' show HostFeed;
 import '../../models.dart';
+import '../questions_tab.dart' show activeFeedOf, statusOf, withFeed;
+import '../status_shape.dart' show Status;
 import '../kit.dart' show Segmented;
 import '../theme.dart';
 import 'graph_model.dart';
@@ -61,14 +64,16 @@ class _PhoneGraphState extends State<PhoneGraph> {
   static const readable = 1.1;
 
   /// The card to open on: the first seat that needs you, else the main agent, else the first.
-  Rect? _focusOf(GraphModel model, RoutedGraph routed) {
+  Rect? _focusOf(GraphModel model, RoutedGraph routed, HostFeed? feed) {
     GraphCardData? pick(bool Function(GraphCardData) f) => model.cards.where(f).firstOrNull;
-    final c = pick((c) => c.seat?.state == SeatState.needsYou) ?? pick((c) => c.seat?.isMain ?? false) ?? model.cards.firstOrNull;
+    final c = pick((c) => c.seat != null && statusOf(c.seat!, feed) == Status.needsYou) ?? pick((c) => c.seat?.isMain ?? false) ?? model.cards.firstOrNull;
     return c == null ? null : routed.cards[c.id];
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => withFeed(activeFeedOf(context), (feed) => _buildWith(context, feed));
+
+  Widget _buildWith(BuildContext context, HostFeed? feed) {
     final k = Tokens.of(context);
     final switcher = Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -86,7 +91,7 @@ class _PhoneGraphState extends State<PhoneGraph> {
         RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: widget.queue, onOpen: widget.onOpen, onMore: widget.onMore),
       ]);
     }
-    final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
+    final model = GraphModel.build(widget.seats, widget.topology, widget.queue, waits: feed?.waits);
     final fresh = _new.take(model, true);
     final room = ((widget.height ?? 0) - 140).clamp(PhoneGraph.minCanvas, 640.0).toDouble();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -96,7 +101,7 @@ class _PhoneGraphState extends State<PhoneGraph> {
         final port = Size(box.maxWidth, room);
         if (_fittedFor != routed.size) {
           _fittedFor = routed.size;
-          _view.value = _fit(routed.size, port, focus: _focusOf(model, routed));
+          _view.value = _fit(routed.size, port, focus: _focusOf(model, routed, feed));
         }
         return SizedBox(
           height: room,
@@ -169,8 +174,10 @@ class RigGraphPhone extends StatelessWidget {
   final void Function(Seat)? onMore;
 
   @override
-  Widget build(BuildContext context) {
-    final model = GraphModel.build(seats, topology, queue);
+  Widget build(BuildContext context) => withFeed(activeFeedOf(context), (feed) => _build(context, feed));
+
+  Widget _build(BuildContext context, HostFeed? feed) {
+    final model = GraphModel.build(seats, topology, queue, waits: feed?.waits);
     final k = Tokens.of(context);
     final byId = model.byId;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

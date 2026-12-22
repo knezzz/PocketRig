@@ -34,9 +34,10 @@ void main() {
         reason: 'the live waiting seat first, then every ask');
   });
 
-  test('an open update to the person is in the list too, not only asks', () {
+  test('an open update to the person is not in the needs-you list (an FYI), it has its own', () {
     final update = AttentionItem(id: 'queue-update:u1', kind: 'update', summary: 'FYI', asker: 'lead@live');
-    expect([for (final i in needsYouList(const [], const [], [update])) i.action?.id], ['queue-update:u1']);
+    expect(needsYouList(const [], const [], [update]), isEmpty);
+    expect([for (final i in updatesList(const [], [update])) i.action?.id], ['queue-update:u1']);
   });
 
   test('an exited seat is stopped, not waiting, though the daemon kept its flag; a rig with no status is unknown', () {

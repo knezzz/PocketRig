@@ -260,13 +260,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them. Null
   /// while not known: the feed hasn't loaded once, or its read of the asks failed ([_failed]).
   Set<String>? _yours() {
-    final feed = _feed;
-    if (feed == null) return null;
-    if (!feed.loaded || feed.attentionFailed) return null;
-    return {
-      for (final i in feed.needsYouItems)
-        if (i.action?.requestId case final id?) id
-    };
+    return _feed?.yours;
   }
 
   /// Answer: the asking agent's page, on its Questions tab at this ask (the ask's id is the row's).

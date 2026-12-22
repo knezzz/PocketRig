@@ -30,8 +30,8 @@ List<AttentionItem> openAsksOf(HostFeed? feed, Seat seat) => [
 
 /// The updates [seat] sent you that are still open: no answer is owed, but you may reply or dismiss them.
 List<AttentionItem> openUpdatesOf(HostFeed? feed, Seat seat) => [
-      for (final i in feed?.needsYouItems ?? const [])
-        if (i.action case final a? when a.id.startsWith('queue-update:') && a.asker == seat.sessionName) a
+      for (final i in feed?.updateItems ?? const [])
+        if (i.action case final a? when a.asker == seat.sessionName) a
     ];
 
 /// Whether [requestId], an open ask of [seat], is a runner's permission ask (approved or denied, never replied to). False once the
@@ -44,7 +44,12 @@ bool permissionAsk(Host host, Seat seat, String requestId) {
 /// [seat]'s status, the one rule for every place a seat is drawn (icon, name, tile, graph card, tab): Needs you while it has an open
 /// ask, even when its session is idle. [feed] is its computer's; without it (not known) only the session's own state counts.
 Status statusOf(Seat seat, HostFeed? feed) =>
-    seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
+    seat.state != SeatState.failed && (feed?.waits.seat(seat) ?? false) ? Status.needsYou : Status.of(seat.state);
+
+/// Rebuilds [build] with [feed] each time the computer's feed changes, so a graph, board or row drawn from [HostFeed.waits] shows what
+/// the sidebar shows. [feed] null (not known): built once, with no feed.
+Widget withFeed(HostFeed? feed, Widget Function(HostFeed? feed) build) =>
+    feed == null ? build(null) : ListenableBuilder(listenable: feed, builder: (_, __) => build(feed));
 
 /// The feed of the active computer, for a screen that draws seats of the computer it is open on.
 HostFeed? activeFeedOf(BuildContext context) {

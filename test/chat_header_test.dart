@@ -71,6 +71,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the Mac chat header marks the team\'s main agent with the star after its name', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final store = await installFakes();
+    final seat = Seat(rigId: 'r', logicalId: 'lead', sessionName: 'lead@r', runtime: 'claude-code')..isMain = true;
+    await tester.binding.setSurfaceSize(const Size(1000, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: Scaffold(body: Builder(builder: (c) => chatAgentHeader(c, seat: seat, title: 'lead', subtitle: 'c', onMenu: () {}, onSwitch: () {}, git: null, onGit: (_) {}))))));
+    await tester.pump();
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final back in [false, true]) {
     testWidgets('Mac with no agent tabs${back ? ', with a Back arrow' : ''}: the git line starts under the agent\'s logo', (tester) async {
       isDesktop = true;

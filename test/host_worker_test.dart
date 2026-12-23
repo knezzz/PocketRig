@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:dartssh2/dartssh2.dart' show SSHChannelOpenError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/host_worker.dart';
@@ -117,6 +118,21 @@ void main() {
       expect(made.every((c) => c.peak <= 10), isTrue);
     });
 
+    test('a refused channel open drops the connection (it still answers pings) and the next tail connects anew', () async {
+      debugClientFor = (h) async => _FakeClient()
+        ..refuse = made.isEmpty
+        ..also(made.add);
+      final h = mk('f5');
+      w = HostWorker.of(h);
+      final (_, _, first) = await tailOf(h, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(first.whereType<String>(), isNotEmpty, reason: 'the tail was told why, and will retry');
+      final (_, _, second) = await tailOf(h, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(made, hasLength(2), reason: 'the refusing connection was dropped, not reused');
+      expect(second, contains(true), reason: 'streaming on the fresh one');
+    });
+
     test('a tail stopped while it connects or measures leaves no channel open', () async {
       final h = mk('f3');
       w = HostWorker.of(h);
@@ -161,7 +177,7 @@ class _FakeSession {
 
 class _FakeClient {
   int open = 0, peak = 0;
-  bool closed = false, slowRun = false;
+  bool closed = false, slowRun = false, refuse = false;
   bool get isClosed => closed;
   void _use() {
     open++;
@@ -180,6 +196,7 @@ class _FakeClient {
   }
 
   Future<_FakeSession> execute(String cmd) async {
+    if (refuse) throw SSHChannelOpenError(2, 'open failed'); // every channel leaked: the link still answers pings
     if (open >= 10) throw StateError('SSHChannelOpenError: open failed'); // sshd's MaxSessions
     _use();
     final s = _FakeSession(this);

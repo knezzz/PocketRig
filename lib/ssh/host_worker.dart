@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../data/projects.dart' show shQuote;
 import '../models.dart';
+import 'package:dartssh2/dartssh2.dart' show SSHChannelOpenError;
+
 import 'host_keys.dart';
 import 'ssh_exec.dart';
 
@@ -194,8 +196,10 @@ class _Conns {
 
   /// A call on [c] failed: drop it only if the link is really gone (closed, or not answering a ping), so one run's failure
   /// does not end every tail on it.
-  Future<void> failed(_Conn c) async {
-    var alive = !c.dead;
+  /// A refused channel open ([error] an SSHChannelOpenError) drops it with no ping: a ping needs no channel, so a connection
+  /// whose channels all leaked would answer it and be kept for good.
+  Future<void> failed(_Conn c, [Object? error]) async {
+    var alive = !c.dead && error is! SSHChannelOpenError;
     if (alive) {
       try {
         await (c.client.ping() as Future<dynamic>).timeout(const Duration(seconds: 3));
@@ -262,7 +266,7 @@ Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
     out.send((id, TransferableTypedData.fromList([all.takeBytes()])));
   } catch (e) {
     out.send((id, e is HostKeyChangedException ? e : '$e'));
-    if (c != null) unawaited(conns.failed(c));
+    if (c != null) unawaited(conns.failed(c, e));
   } finally {
     // The slot comes back only once the channel is shut: a run that outlived its limit would otherwise leave its channel open
     // on sshd (MaxSessions 10) while the worker counted it free, and the next jobs would fail to open theirs.
@@ -307,7 +311,7 @@ Future<void> _tailJob(SendPort job, _Conns conns, Map<int, dynamic> sessions, Se
     await session.stdout.forEach(job.send);
   } catch (e) {
     job.send('$e');
-    if (c != null) unawaited(conns.failed(c));
+    if (c != null) unawaited(conns.failed(c, e));
   } finally {
     sessions.remove(id);
     stopped.remove(id);

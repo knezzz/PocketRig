@@ -128,6 +128,8 @@ void main() {
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-human-answer-1', kind: 'action', summary: 's')), 'approve');
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-watchdog-missed-1', kind: 'action', summary: 's')), 'approve');
     expect(dismissVerb(_item('action', verb: 'answer')), 'drop', reason: 'an ask is canceled, and the agent told');
+    expect(dismissVerb(_item('action', verb: 'resolve')), isNull, reason: 'a seat\'s own blocked task parked on the person: drop would cancel the task');
+    expect(dismissVerb(_item('action', verb: 'approve')), isNull);
     expect(dismissVerb(_item('action')), isNull, reason: 'a row with no answer verb has no reply and no Dismiss');
   });
 
@@ -154,6 +156,7 @@ void main() {
     var failSend = false;
     final api = OpenRigClient(Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'), httpClient: MockClient((r) async {
       sent.add(r);
+      if (r.method == 'GET') return http.Response('{"qitemId":"q1","state":"pending","tags":[]}', 200);
       return r.url.path == '/api/transport/send' && failSend ? http.Response('{"error":"no pane"}', 500) : http.Response('{"ok":true}', 200);
     }));
     await installFakes();
@@ -179,6 +182,23 @@ void main() {
     await tester.pump();
     expect(sent.where((r) => r.method == 'POST').map((r) => r.url.path), ['/api/mission-control/action', '/api/transport/send'], reason: 'dropped first');
     expect(find.textContaining('lead was not told'), findsOneWidget);
+  });
+
+  testWidgets('a runner permission ask is not dismissed: nothing is dropped and nothing is typed into the seat', (tester) async {
+    final sent = <http.Request>[];
+    final api = OpenRigClient(Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'), httpClient: MockClient((r) async {
+      sent.add(r);
+      return http.Response('{"qitemId":"q1","state":"pending","tags":["runner-permission"]}', 200);
+    }));
+    await installFakes();
+    final feed = fleet.feedFor(homelab);
+    final item = AttentionItem(id: 'queue:q1', kind: 'action', summary: 'Run a command?', asker: 'lead@rig', answerVerb: 'answer', revision: 'r7', recipient: 'me@external');
+    await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: RowDismiss(feed: feed, api: api, item: item))));
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump();
+    expect(sent.where((r) => r.method == 'POST'), isEmpty);
+    expect(find.textContaining('permission request'), findsOneWidget);
   });
 
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {

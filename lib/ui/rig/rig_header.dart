@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'rig_tab_strip.dart' show RigTab;
 
 import '../../models.dart';
 
@@ -73,7 +74,7 @@ class RigDetailsButton extends StatelessWidget {
           Navigator.of(context).popUntil((r) => r == route || r.isFirst);
           return;
         }
-        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName)));
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName, open: RigTab.agents)));
       });
 }
 

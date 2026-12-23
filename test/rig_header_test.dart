@@ -6,6 +6,7 @@ import 'package:pocket_rig/ui/kit.dart' show PageHeader;
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
+import 'package:pocket_rig/ui/open_teams_in.dart' show TeamView, openTeamsIn;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/agent_header.dart' show AgentHeader;
 import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen, tilesEnlarge;
@@ -140,6 +141,31 @@ void main() {
     await settle(tester);
     expect(find.byType(RigScreen), findsOneWidget);
     expect(depth.routes, before, reason: 'the switches added no route: one Back leaves the team');
+    await _close(tester);
+  });
+
+  testWidgets('with Open teams in: Tiles, the chat\'s Team details still opens the team\'s details, not its tiles', (tester) async {
+    isDesktop = true;
+    openTeamsIn.value = TeamView.details;
+    addTearDown(() {
+      isDesktop = false;
+      openTeamsIn.value = TeamView.details;
+    });
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await installFakes();
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(key: UniqueKey(), rig: rigFromFixture('r-conveyor'), projectName: 'app'), width: 1280)));
+    await settle(tester);
+    final lead = seatFromFixture('r-conveyor', 'lead');
+    Navigator.of(tester.element(find.byType(RigScreen))).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'conveyor', seat: lead, asChat: true)));
+    await settle(tester);
+    openTeamsIn.value = TeamView.tiles;
+    await tester.tap(find.descendant(of: find.byType(RigChatPager), matching: find.text('Team details')));
+    await settle(tester);
+    expect(find.byType(RigScreen), findsOneWidget);
+    expect(find.byType(TilesScreen, skipOffstage: false), findsNothing, reason: 'Team details is the details, whatever teams open on');
     await _close(tester);
   });
 

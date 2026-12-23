@@ -1,4 +1,5 @@
 import '../team_grid.dart';
+import 'rig_tab_strip.dart' show RigTab;
 import '../../data/fleet.dart' show fleet;
 import 'package:flutter/material.dart';
 
@@ -41,7 +42,7 @@ void showRigSheet(BuildContext context, Rig rig, List<Seat> seats,
         'Team details',
         null,
         () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName)))
+            MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName, open: RigTab.agents)))
       ),
   ];
   showActionRows(context, rig.name, (items: [...own, ...rows.items], danger: rows.danger));

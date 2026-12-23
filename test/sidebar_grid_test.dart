@@ -32,9 +32,9 @@ void main() {
     expect(labelX('Home'), 41);
     expect(labelX('Needs you'), 41);
     expect(labelX('app'), 41 + 22); // a computer's projects sit 22 in
-    expect(labelX('conveyor'), 89 + 22, reason: 'a rig, one level in; its view button (36) comes before its grid icon');
-    expect(labelX('lead'), 118 + 22, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (36 + 8 more)');
-    expect(labelX('scratch'), 98 + 22, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is (36 in, after the view button), the label 9 on for the logo\'s wider gap');
+    expect(labelX('conveyor'), 53 + 22, reason: 'a rig, one level in: its grid icon first, its fold chevron at the right edge');
+    expect(labelX('lead'), 82 + 22, reason: 'an agent under a rig, two in, a step right of the team\'s grid icon (8 more)');
+    expect(labelX('scratch'), 62 + 22, reason: 'an agent outside a rig is the rig\'s sibling: its logo where the rig\'s grid icon is, the label 9 on for the logo\'s wider gap');
     expect(find.descendant(of: sidebar, matching: find.text('Write the parser')), findsNothing, reason: 'a subagent is a count on its agent\'s row, no row');
     // The search row is on the grid: its icon in the 16 slot, level with the Inbox row's icon, its label at 41.
     expect(tester.getTopLeft(find.descendant(of: sidebar, matching: find.byIcon(Icons.search))).dx,

@@ -1343,27 +1343,22 @@ class _Row extends StatelessWidget {
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
-    // A computer's row folds or opens (a chevron); a team's row has the three-bar view button. Both sit before the icon with a mouse.
+    // A computer's row folds or opens: with a mouse its chevron sits before the icon (the others' is at the right edge).
     final teamBtn = view != null && foldLeft
-        ? (foldWords != null
-            ? Semantics(
-                button: true,
-                label: foldWords!(view != RigView.collapsed),
+        ? Semantics(
+            button: true,
+            label: foldWords!(view != RigView.collapsed),
+            onTap: onFold,
+            excludeSemantics: true,
+            child: Tooltip(
+              message: foldWords!(view != RigView.collapsed),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(kRadius),
                 onTap: onFold,
-                excludeSemantics: true,
-                child: Tooltip(
-                  message: foldWords!(view != RigView.collapsed),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(kRadius),
-                    onTap: onFold,
-                    child: SizedBox(
-                        width: _mouse() ? 36 : 44,
-                        height: _mouse() ? 28 : 44,
-                        child: Center(child: FoldChevron(view != RigView.collapsed, size: 16))),
-                  ),
-                ),
-              )
-            : TeamViewButton(name: label, view: view!, onTap: onFold ?? () {}, size: _mouse() ? 36 : 44, height: _mouse() ? 28 : null, hairline: !_mouse()))
+                child: SizedBox(width: 36, height: 28, child: Center(child: FoldChevron(view != RigView.collapsed, size: 16))),
+              ),
+            ),
+          )
         : null;
     final foldBtn = view == null || foldLeft
         ? null
@@ -1433,8 +1428,8 @@ class _Row extends StatelessWidget {
                         SizedBox(
                             width: slot,
                             child: Center(
-                                child: teamBtn != null && _mouse()
-                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _teamIconInset, height: 28, child: teamBtn), if (leading != null) leading!])
+                                child: teamBtn != null
+                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _hostIconInset, height: 28, child: teamBtn), if (leading != null) leading!])
                                     : leading)),
                         const SizedBox(width: labelGap),
                       ]),
@@ -1460,9 +1455,7 @@ class _Row extends StatelessWidget {
                             child: SizedBox(
                               width: trailW,
                               height: tapH,
-                              child: teamBtn != null && !_mouse()
-                                  ? teamBtn
-                                  : view != null && !foldLeft
+                              child: view != null && !foldLeft
                                   ? foldBtn
                                   : onRemove != null
                                       ? Opacity(

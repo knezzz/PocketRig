@@ -225,30 +225,6 @@ class _UsageTopBarState extends State<UsageTopBar> {
   }
 }
 
-/// The 5-hour and week bars of one host, as rows with their labels, one above the other. Both rows are there
-/// when the host has any reading (so the height never depends on which), none when it has none.
-class HostUsageBars extends StatelessWidget {
-  const HostUsageBars({super.key, required this.host, this.now});
-  static const minWidth = 120.0;
-  final Host host;
-  final DateTime? now;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: usageNow,
-        builder: (context, readings, _) => HostUsageBar.labelsFor(host).isEmpty
-            ? const SizedBox.shrink()
-            // 120 wide at least: next to a short count line ('1 project') each bar is still about 84.
-            : ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: minWidth),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  HostUsageBar(host: host, window: HostUsageBar.fiveHour, topGap: 3, asRow: true, now: now),
-                  HostUsageBar(host: host, topGap: 3, asRow: true, now: now),
-                ]),
-              ),
-      );
-}
-
 /// An account's usage as one compact line, '5h ▮▮▮ 71%  wk ▮▮ 34%': [usageColor] bars with a pace tick, the resets in a
 /// tooltip. The one account bar: every place that shows account usage draws it with this.
 class HostUsageLine extends StatelessWidget {

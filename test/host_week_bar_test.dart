@@ -78,30 +78,6 @@ void main() {
     expect(HostUsageBar.labelsFor(a), ['Claude 7-day usage 40%']);
   });
 
-  testWidgets('the two rows are labelled 5h and week and are the same height with or without a 5-hour reading',
-      (tester) async {
-    final a = host('a');
-    Future<Size> bars(HostUsage u) async {
-      usageNow.set([(a, [u])]);
-      await tester.pumpWidget(MaterialApp(
-        theme: buildTheme(Tokens.light, Brightness.light),
-        home: Scaffold(body: SizedBox(width: 120, child: HostUsageBars(host: a, now: DateTime.utc(2026, 11, 2, 12)))),
-      ));
-      return tester.getSize(find.byType(HostUsageBars));
-    }
-
-    final both = await bars(usage('claude', 40, five: 20));
-    expect(find.text('5h'), findsOneWidget);
-    expect(find.text('week'), findsOneWidget);
-    final weekOnly = await bars(usage('claude', 40, five: null));
-    expect(find.text('week'), findsOneWidget);
-    expect(find.text('5h'), findsNothing);
-    expect(weekOnly.height, both.height);
-    usageNow.set(const []);
-    await tester.pump();
-    expect(tester.getSize(find.byType(HostUsageBars)).height, 0, reason: 'no reading at all: nothing');
-  });
-
   testWidgets('a fresh reading beats a stale one, then the highest wins', (tester) async {
     final a = host('a');
     final clock = DateTime.utc(2026, 11, 2, 12);
@@ -114,30 +90,5 @@ void main() {
       (a, [usage('claude', 90, age: const Duration(hours: 3)), usage('codex', 40, sub: 'box', age: const Duration(hours: 2))]),
     ]);
     expect(HostUsageBar.labelFor(a, HostUsageBar.weekly, clock), 'Claude 7-day usage 90%', reason: 'all stale: highest');
-  });
-
-  testWidgets('next to a short count line each bar is still at least 80 wide', (tester) async {
-    final a = host('a');
-    usageNow.set([(a, [usage('claude', 40, five: 20)])]);
-    await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Tokens.light, Brightness.light),
-      home: Scaffold(
-        body: Align(
-          alignment: Alignment.centerRight,
-          child: IntrinsicWidth(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('1 project', textAlign: TextAlign.right),
-              HostUsageBars(host: a, now: DateTime.utc(2026, 11, 2, 12)),
-            ]),
-          ),
-        ),
-      ),
-    ));
-    final bars = find.descendant(
-        of: find.byType(HostUsageBars), matching: find.byWidgetPredicate((w) => w is SizedBox && w.height == 4));
-    expect(bars, findsNWidgets(2));
-    for (final e in bars.evaluate()) {
-      expect(e.size!.width, greaterThanOrEqualTo(80));
-    }
   });
 }

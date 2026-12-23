@@ -31,7 +31,7 @@ import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'rig/seats_tab.dart' show askLine, seatRowLine;
 import 'team_grid.dart';
-import 'usage_screen.dart' show UsageCard, UsageScreen;
+import 'usage_screen.dart' show UsageScreen;
 import 'project_tally.dart' show SeatTally, rigStatus, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
@@ -174,8 +174,6 @@ class _AppShellState extends State<AppShell> {
   bool _inbox = true;
   bool _settings = false;
 
-  /// The Usage page fills the panel.
-  bool _usage = false;
 
   /// The Rigs home fills the panel.
   bool _home = false;
@@ -296,7 +294,6 @@ class _AppShellState extends State<AppShell> {
       _inbox = false;
       _home = false;
       _settings = false;
-      _usage = false;
     });
     _show(ProjectScreen(path: project), id: 'project:$project');
   }
@@ -310,7 +307,6 @@ class _AppShellState extends State<AppShell> {
       _inbox = false;
       _home = false;
       _settings = false;
-      _usage = false;
     });
     if (!isDesktop) {
       final home = rigHome(r, projectName, enlarge: enlarge);
@@ -332,7 +328,6 @@ class _AppShellState extends State<AppShell> {
       _inbox = false;
       _home = false;
       _settings = false;
-      _usage = false;
     });
     _show(ComputerPage(host: host), id: '$computerPanel${host.id}');
   }
@@ -356,7 +351,6 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     setState(() {
-      _usage = true;
       _settings = false;
       _inbox = false;
       _home = false;
@@ -373,7 +367,6 @@ class _AppShellState extends State<AppShell> {
       _home = true;
       _inbox = false;
       _settings = false;
-      _usage = false;
       _project = null;
     });
     panelShows.value = null;
@@ -398,7 +391,6 @@ class _AppShellState extends State<AppShell> {
       _inbox = true;
       _home = false;
       _settings = false;
-      _usage = false;
       _project = null;
     });
     panelShows.value = null;
@@ -446,8 +438,6 @@ class _AppShellState extends State<AppShell> {
       inbox: _inbox && !aside,
       home: _home && !aside,
       settings: _settings && !aside,
-      usage: _usage && !aside,
-      onUsage: _openUsage,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
@@ -665,8 +655,6 @@ class _Sidebar extends StatelessWidget {
     required this.inbox,
     required this.home,
     required this.settings,
-    required this.usage,
-    required this.onUsage,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
@@ -683,8 +671,6 @@ class _Sidebar extends StatelessWidget {
   final bool inbox;
   final bool home;
   final bool settings;
-  final bool usage;
-  final VoidCallback onUsage;
   final VoidCallback onHome;
 
   /// Opens the command palette (the Mac); null where there is none.
@@ -787,10 +773,8 @@ class _Sidebar extends StatelessWidget {
             ),
           ]),
         )),
-        // The Usage card, then Settings (computers, accounts, plugins) at the bottom.
-        // A rule under the scrolling list, so no half row shows behind the card.
-        Divider(height: 1, color: k.border),
-        Padding(padding: EdgeInsets.fromLTRB(navSideInset(), 8, navSideInset(), 8), child: UsageCard(selected: usage, onTap: onUsage)),
+        // Settings (computers, accounts, plugins) at the bottom, under a rule so no half row shows behind it. Usage is the bar under the
+        // title bar, and Settings › Usage.
         Divider(height: 1, color: k.border),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

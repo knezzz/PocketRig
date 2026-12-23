@@ -6,6 +6,7 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageCard;
 import 'package:pocket_rig/ui/kit.dart' show AgentRow, FoldChevron;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
 
@@ -41,6 +42,16 @@ void main() {
     feed.notifyListeners();
     await tester.pump(const Duration(milliseconds: 400));
   }
+
+  testWidgets('the Mac sidebar has no usage card of its own: Settings sits right under the list, and the usage bar is the top one', (tester) async {
+    final store = await installFakes();
+    panelShows.value = null;
+    await pumpDesktop(tester, store);
+    final sidebar = find.byKey(const ValueKey('sidebar'));
+    expect(find.descendant(of: sidebar, matching: find.byType(UsageCard)), findsNothing);
+    expect(find.descendant(of: sidebar, matching: find.text('Settings')), findsOneWidget);
+    expect(find.descendant(of: sidebar, matching: find.textContaining('5-hour limit')), findsNothing);
+  });
 
   testWidgets('mouse: heights 32 / 36 / 40 / 44, the first line centred on the name line (16, or 13 with a second line)', (tester) async {
     final store = await installFakes();

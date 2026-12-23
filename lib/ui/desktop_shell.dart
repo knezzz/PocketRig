@@ -626,9 +626,11 @@ class _DrawerCloser extends NavigatorObserver {
 /// middle of the fold slot of each ancestor.
 const _slotW = navSlotW, _agentGap = 18.0;
 
-/// With a mouse, a team row's view button (36) is before its grid icon: what the rows beside it are inset by to line up with the
-/// icon. For a finger the button is at the row's right edge (44), so there is no inset.
-double get _teamIconInset => _mouse() ? 36.0 : 0.0;
+/// A team's fold chevron is at the row's right edge, like every other row's: its icon is not inset.
+const _teamIconInset = 0.0;
+
+/// A computer's row keeps its chevron before the icon with a mouse (36).
+double get _hostIconInset => _mouse() ? 36.0 : 0.0;
 
 /// Indent per level and the side inset of a row: roomier for a finger than for a mouse.
 double get _indent => navIndent();
@@ -850,7 +852,7 @@ class _Projects extends StatelessWidget {
           onFold: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id)),
           foldWords: (open) => open ? 'Fold ${h.name}' : 'Open ${h.name}',
           foldLeft: _mouse(),
-          slot: _slotW + _teamIconInset,
+          slot: _slotW + _hostIconInset,
           moreButton: false,
         ),
         if (!store.hostFolds.contains(h.id))
@@ -1208,8 +1210,6 @@ class _RigGroup extends StatelessWidget {
         },
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
-        foldLeft: true,
-        slot: _slotW + _teamIconInset,
         selected: selected,
         onPath: onPath,
         onTap: onTiles,
@@ -1369,11 +1369,11 @@ class _Row extends StatelessWidget {
         ? null
         : Semantics(
                                   button: true,
-                                  label: foldWords?.call(view != RigView.collapsed) ?? viewLabel(label, view!),
+                                  label: foldWords?.call(view != RigView.collapsed) ?? (level == _Level.rig ? teamViewLabel(label, view!) : viewLabel(label, view!)),
                                   onTap: onFold,
                                   excludeSemantics: true,
                                   child: Tooltip(
-                                    message: foldWords?.call(view != RigView.collapsed) ?? viewLabel(label, view!),
+                                    message: foldWords?.call(view != RigView.collapsed) ?? (level == _Level.rig ? teamViewLabel(label, view!) : viewLabel(label, view!)),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(kRadius),
                                       onTap: onFold,

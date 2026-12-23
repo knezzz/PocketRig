@@ -230,7 +230,7 @@ void main() {
     expect(find.byType(PersonReplyBox), findsNWidgets(2), reason: 'the ask and the update');
     expect(find.text('Updates for you'), findsOneWidget);
     expect(find.textContaining('line 60 of the update', findRichText: true), findsOneWidget, reason: 'the whole body, nothing cut');
-    expect(find.text('Dismiss'), findsOneWidget);
+    expect(find.text('Dismiss'), findsNWidgets(2), reason: 'the ask and the update each have one');
     expect(openUpdatesOf(fleet.feedFor(homelab), seat), hasLength(1));
     await tester.enterText(find.descendant(of: find.byType(PersonReplyBox).last, matching: find.byType(TextField)), 'Thanks');
     await tester.pump();

@@ -6,9 +6,29 @@ import '../models.dart';
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
 /// (an approve verb here is a plain ask with no questions: the daemon's answer verb takes the person's words on it too), so there is no reply box.
 /// The daemon verb that closes [i] with no reply (POST /api/mission-control/action): `dismiss` closes only an update; a notice (a
-/// human-answer record, a missed call) is acknowledged with `approve`. An ask has none: `drop` would cancel it without telling the
-/// agent, so an ask is answered, never dismissed.
-String? dismissVerb(AttentionItem i) => i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : null;
+/// human-answer record, a missed call) is acknowledged with `approve`. An ask is canceled with `drop`, which does not tell the agent:
+/// [dismissItem] types that line to it.
+String? dismissVerb(AttentionItem i) =>
+    i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : replyKind(i) != null ? 'drop' : null;
+
+/// What the asking agent is told when its question is dismissed, one line.
+String dismissedLine(AttentionItem i) {
+  final what = i.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return 'The person dismissed your question${what.isEmpty ? '' : ' "${what.length > 60 ? '${what.substring(0, 60)}…' : what}"'}; carry on without an answer.';
+}
+
+/// Closes [i] with [dismissVerb]. An ask is dropped first, then the asking agent is told (the transport send, the same as typing to it):
+/// if that send fails the question stays dropped and the error says the agent was not told.
+Future<void> dismissItem(OpenRigClient api, AttentionItem i, String person) async {
+  final verb = dismissVerb(i)!;
+  await api.closeRow(verb, i.queueId!, person, revision: verb == 'drop' ? null : i.revision);
+  if (verb != 'drop' || i.asker == null) return;
+  try {
+    await api.send(i.asker!, dismissedLine(i));
+  } catch (e) {
+    throw OpenRigException('Dismissed, but ${i.asker!.split('@').first} was not told: $e');
+  }
+}
 
 String? replyKind(AttentionItem i) {
   if (i.queueId == null) return null;

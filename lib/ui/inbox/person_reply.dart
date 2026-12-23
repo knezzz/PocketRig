@@ -322,7 +322,7 @@ Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCa
     sendTo: (text, opId, rev, to) => replyToPerson(api, i, text, opId, revision: rev, forwardTo: to),
     others: seatsBeside(f.rigs, i.asker),
     focus: focus,
-    dismiss: dismiss && dismissVerb(i) != null ? () async => api.closeRow(dismissVerb(i)!, i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? '', revision: i.revision) : null,
+    dismiss: dismiss && dismissVerb(i) != null ? () async => dismissItem(api, i, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
     onSent: () {
       f.refresh().whenComplete(() => pruneReplied(f));
       onSent?.call();
@@ -367,11 +367,11 @@ class _RowDismissState extends State<RowDismiss> {
       _failed = null;
     });
     try {
-      await widget.api.closeRow(dismissVerb(i)!, i.queueId!, i.recipient ?? await widget.api.defaultPerson() ?? '', revision: i.revision);
-      await f.refresh();
+      await dismissItem(widget.api, i, i.recipient ?? await widget.api.defaultPerson() ?? '');
     } catch (e) {
       if (mounted) setState(() => _failed = '$e');
     }
+    await f.refresh(); // the question is gone even when the agent could not be told
     if (mounted) setState(() => _busy = false);
   }
 

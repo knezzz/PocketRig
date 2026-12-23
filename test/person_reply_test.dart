@@ -105,7 +105,7 @@ void main() {
     expect(updatesList(const [], [notice]).map((i) => i.action!.id), ['queue:qitem-human-answer-0001']);
   });
 
-  testWidgets('a notice has only Dismiss, which closes its row; an ask has its reply box and no Dismiss', (tester) async {
+  testWidgets('a notice has no reply field, and Dismiss closes its row; an ask has its reply box and its own Dismiss', (tester) async {
     final sent = <http.Request>[];
     await installFakes();
     final feed = fleet.feedFor(homelab);
@@ -115,7 +115,7 @@ void main() {
       personReplyBoxOn(feed, _client(sent), notice)!,
       personReplyBoxOn(feed, _client(sent), ask)!,
     ]))));
-    expect(find.text('Dismiss'), findsOneWidget, reason: 'an ask has no Dismiss');
+    expect(find.text('Dismiss'), findsNWidgets(2), reason: 'the notice and the ask');
     expect(find.byType(TextField), findsOneWidget, reason: 'the notice has no reply field');
     await tester.tap(find.text('Dismiss').first);
     await tester.pump();
@@ -127,7 +127,8 @@ void main() {
     expect(dismissVerb(_item('update')), 'dismiss');
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-human-answer-1', kind: 'action', summary: 's')), 'approve');
     expect(dismissVerb(AttentionItem(id: 'queue:qitem-watchdog-missed-1', kind: 'action', summary: 's')), 'approve');
-    expect(dismissVerb(_item('action', verb: 'answer')), isNull, reason: 'an ask is answered; drop would cancel it unseen by the agent');
+    expect(dismissVerb(_item('action', verb: 'answer')), 'drop', reason: 'an ask is canceled, and the agent told');
+    expect(dismissVerb(_item('action')), isNull, reason: 'a row with no answer verb has no reply and no Dismiss');
   });
 
   testWidgets("RowDismiss sends the row's verb and the primary-user authority; a refusal shows the daemon's words", (tester) async {
@@ -146,6 +147,38 @@ void main() {
     final b = jsonDecode(sent.first.body) as Map;
     expect([b['verb'], b['qitemId'], b['actorSession'], b['authority'], b['expectedRevision']], ['approve', 'qitem-human-answer-q1', 'me@external', 'primary-user', 'r9']);
     expect(find.textContaining("nothing was written"), findsOneWidget, reason: "the daemon's refusal is shown");
+  });
+
+  testWidgets('Dismiss on an ask drops it, then types one line to the asking agent; a failed send still leaves it dropped and says so', (tester) async {
+    final sent = <http.Request>[];
+    var failSend = false;
+    final api = OpenRigClient(Host(id: 'h', name: 'h', address: 'x', sshUser: 'u'), httpClient: MockClient((r) async {
+      sent.add(r);
+      return r.url.path == '/api/transport/send' && failSend ? http.Response('{"error":"no pane"}', 500) : http.Response('{"ok":true}', 200);
+    }));
+    await installFakes();
+    final feed = fleet.feedFor(homelab);
+    final item = AttentionItem(id: 'queue:q1', kind: 'action', summary: 'Which colour for the header?', asker: 'lead@rig', answerVerb: 'answer', revision: 'r7', recipient: 'me@external');
+    await tester.pumpWidget(MaterialApp(theme: ThemeData(extensions: const [Tokens.dark]), home: Scaffold(body: RowDismiss(feed: feed, api: api, item: item))));
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump();
+    final posts = sent.where((r) => r.method == 'POST').toList();
+    expect(posts.map((r) => r.url.path), ['/api/mission-control/action', '/api/transport/send']);
+    expect((jsonDecode(posts[0].body) as Map)['verb'], 'drop');
+    final s = jsonDecode(posts[1].body) as Map;
+    expect(s['session'], 'lead@rig');
+    expect(s['text'], contains('dismissed your question'));
+    expect(s['text'], contains('Which colour for the header?'));
+    expect(find.textContaining('Not dismissed'), findsNothing);
+
+    sent.clear();
+    failSend = true;
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    await tester.pump();
+    expect(sent.where((r) => r.method == 'POST').map((r) => r.url.path), ['/api/mission-control/action', '/api/transport/send'], reason: 'dropped first');
+    expect(find.textContaining('lead was not told'), findsOneWidget);
   });
 
   testWidgets('a failed send keeps the text and says so; a good one shows Replied', (tester) async {

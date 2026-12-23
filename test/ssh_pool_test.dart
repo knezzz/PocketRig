@@ -11,6 +11,7 @@ class FakeClient implements SSHClient {
   bool closed = false;
   Duration? slowPing;
   bool hung = false; // a silently dead link: ping never answers
+  bool refuse = false; // every channel open is refused, the link itself answering pings
   @override
   bool get isClosed => closed;
   @override
@@ -23,6 +24,7 @@ class FakeClient implements SSHClient {
   final sessions = <_FakeSession>[];
   @override
   Future<SSHSession> execute(String command, {SSHPtyConfig? pty, SSHX11Config? x11, Map<String, String>? environment}) async {
+    if (refuse) throw SSHChannelOpenError(2, 'open failed');
     if (open >= 10) throw StateError('SSHChannelOpenError: open failed');
     open++;
     if (open > peak) peak = open;
@@ -193,6 +195,21 @@ void main() {
     final live = await p.lease(host());
     await p.failed(live);
     expect((live as FakeClient).closed, isFalse, reason: 'a live client stays');
+  });
+
+  test('a refused channel open drops the connection although it still answers pings, and the call runs once on a fresh one', () async {
+    final p = pool();
+    final old = SshExec.pool;
+    SshExec.pool = p;
+    addTearDown(() => SshExec.pool = old);
+    final bad = await p.lease(host()) as FakeClient..refuse = true; // its slots all leaked: pings still answer
+    final ssh = SshExec.over(bad, host());
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 20), () => made.last.hungRun.complete(Uint8List(0))));
+    await ssh.run('echo hi').timeout(const Duration(seconds: 10));
+    expect(bad.closed, isTrue, reason: 'dropped, not kept on the strength of a ping');
+    expect(made, hasLength(2), reason: 'the retry leased a new connection');
+    expect(made.last.sessions, hasLength(1), reason: 'and ran there, once');
+    ssh.close();
   });
 
   test('SshExec.run on a dead link throws within the watchdog window instead of hanging', () async {

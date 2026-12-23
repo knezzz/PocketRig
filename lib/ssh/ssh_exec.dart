@@ -400,9 +400,12 @@ class SshPool {
 
   /// A call on [client] threw: if it no longer answers, drop it so the next lease reconnects.
   /// True when it was dropped.
-  Future<bool> failed(SSHClient client) async {
+  /// A refused channel open ([error] is an SSHChannelOpenError) drops it without asking: a ping needs no channel, so a connection
+  /// whose slots all leaked still answers it and would be kept for good. Its slots go with it (they are keyed by the client).
+  Future<bool> failed(SSHClient client, {Object? error}) async {
     final e = _all.where((p) => p.client == client).firstOrNull;
-    if (e == null || await _alive(client, busyPing)) return false;
+    if (e == null) return false;
+    if (error is! SSHChannelOpenError && await _alive(client, busyPing)) return false;
     _drop(e);
     return true;
   }
@@ -575,7 +578,7 @@ class SshExec {
         _fake = run,
         _fakeNeverOpens = neverOpens;
 
-  final SSHClient? _client;
+  SSHClient? _client;
   final Host? _host;
   final Future<String> Function(String command)? _fake;
 
@@ -616,15 +619,24 @@ class SshExec {
       return out;
     }
     // A call that ends any way but its own (the timeout, the watchdog, an error) closes its channel, so its slot comes back.
-    final held = ChannelHold();
-    try {
-      final call = SshLog.instance.track(_host!, command, () async {
-        return _watched(() => _run(command, onOutput, onStarted, held));
-      }, show: (s) => logOutput ? s : '(${s.length} characters, not logged)');
-      return await (timeout == null ? call : call.timeout(timeout));
-    } catch (_) {
-      held.close();
-      rethrow;
+    var reopened = false;
+    while (true) {
+      final held = ChannelHold();
+      try {
+        final call = SshLog.instance.track(_host!, command, () async {
+          return _watched(() => _run(command, onOutput, onStarted, held));
+        }, show: (s) => logOutput ? s : '(${s.length} characters, not logged)');
+        return await (timeout == null ? call : call.timeout(timeout));
+      } catch (e) {
+        held.close();
+        // The channel never opened (the command did not run): the pool dropped this connection, so take a fresh one, once.
+        if (e is SSHChannelOpenError && !reopened) {
+          reopened = true;
+          _client = await pool.lease(_host!);
+          continue;
+        }
+        rethrow;
+      }
     }
   }
 
@@ -643,8 +655,8 @@ class SshExec {
       // dartssh2 ends a call on a closed client with its partial output, not an error.
       if (c.isClosed) throw _lost();
       return r;
-    } catch (_) {
-      unawaited(pool.failed(c));
+    } catch (err) {
+      unawaited(pool.failed(c, error: err));
       rethrow;
     } finally {
       watch.cancel();

@@ -44,6 +44,7 @@ const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday
 
 /// 'Resets in 2 h 10 min, at 14:40' within a day, else 'Resets Thursday, 09:00'.
 String resetsLine(UsageReading w, DateTime now) {
+  if (w.sinceReset(now)) return 'No reading since reset';
   final at = _local(w.resetsAt), left = w.resetsAt.difference(now);
   final clock = '${_two(at.hour)}:${_two(at.minute)}';
   if (left.inMinutes < 1) return 'Resets now';
@@ -185,12 +186,12 @@ class _Meter extends StatelessWidget {
     final c = w.stale(now) ? k.faint : usedColor(w.usedPercent, k);
     return Semantics(
       container: true,
-      label: '$label, ${w.usedPercent}% used, ${resetsLine(w, now)}${w.stale(now) ? ', old reading' : ''}',
+      label: '$label, ${w.sinceReset(now) ? 'no reading' : '${w.usedPercent}% used'}, ${resetsLine(w, now)}${w.stale(now) ? ', old reading' : ''}',
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500))),
-          Text('${w.usedPercent}% used', style: TextStyle(fontWeight: FontWeight.w600, color: w.usedPercent >= 60 ? c : null)),
+          Text(w.sinceReset(now) ? 'No reading' : '${w.usedPercent}% used', style: TextStyle(fontWeight: FontWeight.w600, color: w.usedPercent >= 60 ? c : null)),
         ]),
         const SizedBox(height: 6),
         ClipRRect(

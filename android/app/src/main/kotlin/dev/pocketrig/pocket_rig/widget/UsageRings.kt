@@ -17,15 +17,18 @@ data class Reading(
     val resetsAt: Long,
     val asOf: Long,
 ) {
-    fun pace(now: Long): Float =
-        (1f - (resetsAt - now) / (windowSeconds * 1000f)).coerceIn(0f, 1f)
+    /** A window past its reset has no reading yet: 0, never the old number (the same rule as the app's usedAt). */
+    fun used(now: Long): Int = if (resetsAt > now) usedPercent else 0
 
-    fun ahead(now: Long): Float = usedPercent / 100f - pace(now)
+    fun pace(now: Long): Float =
+        if (resetsAt <= now) 0f else (1f - (resetsAt - now) / (windowSeconds * 1000f)).coerceIn(0f, 1f)
+
+    fun ahead(now: Long): Float = used(now) / 100f - pace(now)
 
     /** Percent points ahead of even pace, rounded like the app's strip: used% minus round(pace%). */
-    fun aheadPoints(now: Long): Int = usedPercent - Math.round(pace(now) * 100f)
+    fun aheadPoints(now: Long): Int = used(now) - Math.round(pace(now) * 100f)
 
-    fun stale(now: Long): Boolean = now - asOf > HOUR
+    fun stale(now: Long): Boolean = now - asOf > HOUR || resetsAt <= now
 
     val windowLabel: String get() = if (window == "weekly") "weekly" else "5h"
 
@@ -51,6 +54,7 @@ data class Reading(
     fun resetLong(now: Long): String {
         val short = resetShort(now)
         return when {
+            resetsAt <= now -> "No reading since reset"
             stale(now) -> "Updated $short"
             short == "now" -> "Resets now"
             else -> "Resets $short"

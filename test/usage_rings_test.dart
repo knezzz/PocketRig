@@ -8,6 +8,8 @@ import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/clock.dart' show debugClock;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ui/usage_screen.dart' show resetsLine;
+import 'package:pocket_rig/ui/usage_strip.dart' show usageSays;
 
 // The two fixtures are the shared equivalence check: the Swift and Kotlin
 // background fetchers must turn usage_rings_input.json (a usage_hosts_v1
@@ -86,5 +88,18 @@ void main() {
     addTearDown(() => debugClock = null);
     final r = UsageRing.from([(mini, [u])]).single.windows;
     expect([for (final w in r) w.usedPercent], [0, 40]);
+  });
+
+  test('a window past its reset is stale, has no pace or lead, and says so', () {
+    final now = DateTime.utc(2026, 11, 2, 2);
+    final w = UsageReading(window: 'five_hour', windowSeconds: 18000, usedPercent: 83, resetsAt: DateTime.utc(2026, 11, 2, 1), asOf: DateTime.utc(2026, 11, 2, 1, 55));
+    debugClock = now;
+    addTearDown(() => debugClock = null);
+    expect(w.stale(now), isTrue, reason: 'fresh asOf, but the window reset');
+    expect(w.pace(now), 0);
+    expect(w.ahead(now), 0);
+    expect(w.usedPercent, 0);
+    expect(usageSays(w, now), '5h: no reading since reset');
+    expect(resetsLine(w, now), 'No reading since reset');
   });
 }

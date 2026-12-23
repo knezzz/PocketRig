@@ -196,13 +196,17 @@ class UsageReading {
   String get label => window == 'weekly' ? 'week' : '5h';
 
   /// How far through the window we are, 0..1: where even use would be now.
-  double pace(DateTime now) =>
-      (1 - resetsAt.difference(now).inMilliseconds / (windowSeconds * 1000)).clamp(0.0, 1.0).toDouble();
+  double pace(DateTime now) => !resetsAt.isAfter(now)
+      ? 0
+      : (1 - resetsAt.difference(now).inMilliseconds / (windowSeconds * 1000)).clamp(0.0, 1.0).toDouble();
 
   /// Used minus pace, in percent points: positive means burning faster than the window allows.
-  int ahead(DateTime now) => usedPercent - (pace(now) * 100).round();
+  int ahead(DateTime now) => !resetsAt.isAfter(now) ? 0 : usedPercent - (pace(now) * 100).round();
 
-  bool stale(DateTime now) => now.difference(asOf) > const Duration(hours: 1);
+  /// No reading to trust: older than an hour, or its window has reset since ([usedAt] reads 0 then).
+  bool stale(DateTime now) => now.difference(asOf) > const Duration(hours: 1) || !resetsAt.isAfter(now);
+
+  bool sinceReset(DateTime now) => !resetsAt.isAfter(now);
 
   /// "2h 10m", "3d 4h", "now".
   String resetsIn(DateTime now) {

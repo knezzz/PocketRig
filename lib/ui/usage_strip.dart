@@ -24,6 +24,7 @@ Color usageColor(UsageReading w, DateTime now, Tokens k) => w.stale(now) ? k.fai
 String usageSays(UsageReading w, DateTime now) {
   final ahead = w.ahead(now);
   final pace = ahead > 2 ? '$ahead% ahead of pace' : (ahead < -2 ? '${-ahead}% under pace' : 'on pace');
+  if (w.sinceReset(now)) return '${w.label}: no reading since reset';
   return '${w.label} ${w.usedPercent}%, $pace, resets in ${w.resetsIn(now)}${w.stale(now) ? ', old reading' : ''}';
 }
 

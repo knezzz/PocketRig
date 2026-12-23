@@ -500,7 +500,7 @@ class _RecentScreenState extends State<RecentScreen> {
               child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.center, children: [
                 if (dismissable) RowDismiss(feed: f, api: f.api, item: i),
                 if (dismissable && target != null) const SizedBox(width: 12),
-                if (target case (final rig, final seat)) OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
+                if (target case (final rig, final seat)) OpenAgent(alone: !dismissable, onPressed: () => _openSeat(f.host, rig, seat)),
               ])),
       ]),
     );

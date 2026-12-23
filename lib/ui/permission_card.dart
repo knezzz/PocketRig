@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/needs_you.dart' show PermissionAsk;
+import 'kit.dart' show navMouse;
 import 'link_button.dart';
 import 'status_shape.dart';
 import 'theme.dart';
@@ -146,13 +147,17 @@ class NotSent extends StatelessWidget {
 
 /// "Open agent" under a card that has no answer bar to carry it: the same link, at the right, with a full-height tap row.
 class OpenAgent extends StatelessWidget {
-  const OpenAgent({super.key, required this.onPressed});
+  const OpenAgent({super.key, required this.onPressed, this.alone = false});
   final VoidCallback? onPressed;
+
+  /// The link is the card's whole footer: its box hugs it (a finger keeps room above it to land on; a mouse needs none), so no blank
+  /// band is left under it. Beside a button it is centred in the button's height, as before.
+  final bool alone;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 2 * LinkButton.tapSlop() + 14,
-        child: Align(alignment: Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
+        height: alone ? 18 + (navMouse() ? 0 : LinkButton.tapSlop()) : 2 * LinkButton.tapSlop() + 14,
+        child: Align(alignment: alone ? Alignment.bottomRight : Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
       );
 }
 

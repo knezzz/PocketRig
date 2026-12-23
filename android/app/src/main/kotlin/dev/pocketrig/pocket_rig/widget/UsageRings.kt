@@ -162,7 +162,7 @@ object UsageRings {
                             .put("window", window)
                             .put("windowSeconds", seconds)
                             // One rounding here so iOS and Android show the same integer.
-                            .put("usedPercent", Math.round(used).toInt())
+                            .put("usedPercent", if (resetsAt > writtenAt) Math.round(used).toInt() else 0) // a past reset: no reading yet
                             .put("resetsAt", formatIso(resetsAt))
                             .put("asOf", formatIso(asOf))
                             .put("asOfMs", asOf)

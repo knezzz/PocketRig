@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/clock.dart' show debugClock;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
 
@@ -70,5 +71,20 @@ void main() {
       ],
     });
     expect(jsonEncode(usageHostsJson([laptop])), isNot(contains('SECRET')));
+  });
+
+  test('a window whose reset has passed reads 0, in the rings json and in every reading', () {
+    final past = DateTime.utc(2026, 11, 2, 1), future = DateTime.utc(2026, 11, 2, 9);
+    final u = HostUsage(host: 'local', provider: 'claude', windows: [
+      UsageWindow(window: 'five_hour', usedPercent: 83, resetsAt: past, asOf: DateTime.utc(2026, 11, 2, 0, 20)),
+      UsageWindow(window: 'weekly', usedPercent: 40, resetsAt: future, asOf: DateTime.utc(2026, 11, 2, 0, 20)),
+    ]);
+    final json = usageRingsJson([(mini, [u])], writtenAt: DateTime.utc(2026, 11, 2, 2));
+    final ws = ((json['rings'] as List).single as Map)['windows'] as List;
+    expect([for (final w in ws) (w as Map)['usedPercent']], [0, 40], reason: 'the old 83 is not shown after its reset');
+    debugClock = DateTime.utc(2026, 11, 2, 2);
+    addTearDown(() => debugClock = null);
+    final r = UsageRing.from([(mini, [u])]).single.windows;
+    expect([for (final w in r) w.usedPercent], [0, 40]);
   });
 }

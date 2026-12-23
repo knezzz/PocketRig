@@ -6,6 +6,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:loggy/loggy.dart';
 
 import '../api/openrig_client.dart';
+import '../clock.dart';
 import '../models.dart';
 import 'host_store.dart';
 
@@ -59,6 +60,9 @@ class HostUsage {
       );
 }
 
+/// A window whose reset has passed has no reading yet: 0, never the old number. The one rule every view and the widgets' json read.
+int usedAt(num used, DateTime resetsAt, DateTime now) => resetsAt.isAfter(now) ? used.round() : 0;
+
 /// Contract `windowSeconds` per window; windows not listed here are skipped.
 const usageWindowSeconds = {'five_hour': 18000, 'weekly': 604800};
 
@@ -102,7 +106,7 @@ Map<String, Object?> usageRingsJson(List<(Host, List<HostUsage>)> readings, {Dat
                   'window': w.window,
                   'windowSeconds': usageWindowSeconds[w.window],
                   // One rounding here so iOS and Android show the same integer.
-                  'usedPercent': w.usedPercent.round(),
+                  'usedPercent': usedAt(w.usedPercent, w.resetsAt, writtenAt ?? appNow()),
                   'resetsAt': w.resetsAt.toUtc().toIso8601String(),
                   'asOf': w.asOf.toUtc().toIso8601String(),
                 },
@@ -169,10 +173,14 @@ Future<List<(Host, List<HostUsage>)>> fetchUsage(List<Host> hosts) => Future.wai
 
 /// One window of one ring, with where its pace is.
 class UsageReading {
-  UsageReading({required this.window, required this.windowSeconds, required this.usedPercent, required this.resetsAt, required this.asOf});
+  UsageReading({required this.window, required this.windowSeconds, required int usedPercent, required this.resetsAt, required this.asOf})
+      : _used = usedPercent;
   final String window;
   final int windowSeconds;
-  final int usedPercent;
+  final int _used;
+
+  /// What the window has used now: 0 once its reset has passed (see [usedAt]).
+  int get usedPercent => usedAt(_used, resetsAt, appNow());
   final DateTime resetsAt;
   final DateTime asOf;
 

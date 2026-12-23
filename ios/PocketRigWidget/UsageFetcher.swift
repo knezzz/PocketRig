@@ -60,7 +60,7 @@ enum UsageReducer {
             var ring = meta[id]!
             ring["windows"] = windows.map { w -> [String: Any] in
                 ["window": w.window, "windowSeconds": windowSeconds[w.window]!,
-                 "usedPercent": Int(w.usedPercent.rounded()), // same half-away-from-zero as Dart's round()
+                 "usedPercent": w.resetsAt > writtenAt ? Int(w.usedPercent.rounded()) : 0, // a past reset: no reading yet; else the same half-away-from-zero as Dart's round()
                  "resetsAt": iso(w.resetsAt), "asOf": iso(w.asOf)]
             }
             return ring

@@ -194,7 +194,7 @@ export function usageSummary(hostUsage, now = Date.now()) {
     for (const w of Array.isArray(u.windows) ? u.windows : []) {
       if (!['five_hour', 'weekly'].includes(w.window) || typeof w.usedPercent !== 'number') continue;
       const at = Date.parse(w.asOf) || 0;
-      if (!p[w.window] || at > p[w.window].at) p[w.window] = { pct: Math.round(w.usedPercent), at, resetsAt: Date.parse(w.resetsAt) };
+      if (!p[w.window] || at > p[w.window].at) p[w.window] = { pct: Date.parse(w.resetsAt) > now ? Math.round(w.usedPercent) : 0 /* a past reset: no reading yet */, at, resetsAt: Date.parse(w.resetsAt) };
     }
     byProvider.set(u.provider, p);
   }

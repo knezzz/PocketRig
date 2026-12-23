@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/usage_rings.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../models.dart' show Host;
 import 'common.dart' show appNow, debugClock;
 import 'progress_bar.dart' show ProgressBar;
@@ -147,18 +148,31 @@ String? _barWords(Host host, DateTime now) {
 /// A thin bar across the top of the window, under the title bar (a phone: under its status bar): the 5-hour window's fill in the usage
 /// colours, from the one source the strip reads ([usageNow]). Hover or tap says both windows. No reading: no bar at all; a window
 /// that has reset since: its empty track, never the old number. [child] sits below it.
-class UsageTopBar extends StatelessWidget {
+class UsageTopBar extends StatefulWidget {
   const UsageTopBar({super.key, required this.host, required this.child});
   final Host? host;
   final Widget child;
   static const height = 3.0;
 
+  /// A finger's long press anywhere in this much of the top (the bar itself is [height] tall): a tap would take the top bar's buttons.
+  static const touchHeight = 24.0;
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
+  State<UsageTopBar> createState() => _UsageTopBarState();
+}
+
+class _UsageTopBarState extends State<UsageTopBar> {
+  final _tip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final host = widget.host, child = widget.child;
+    const height = UsageTopBar.height;
+    return ValueListenableBuilder(
         valueListenable: usageNow,
         builder: (context, _, __) {
           final now = appNow();
-          final words = host == null ? null : _barWords(host!, now);
+          final words = host == null ? null : _barWords(host, now);
           final k = Tokens.of(context);
           final w = words == null ? null : HostUsageBar._of(host!, HostUsageBar.fiveHour, now)?.$2;
           final fill = w == null || w.stale(now) ? 0.0 : w.usedPercent / 100;
@@ -172,6 +186,7 @@ class UsageTopBar extends StatelessWidget {
                 child: Semantics(
                   label: words.replaceAll('\n', '. '),
                   child: Tooltip(
+                    key: _tip,
                     message: words,
                     triggerMode: TooltipTriggerMode.tap,
                     child: SizedBox(
@@ -186,10 +201,27 @@ class UsageTopBar extends StatelessWidget {
                 ),
               ),
             // The bar took the status bar's room: what is below does not take it again.
-            Expanded(child: MediaQuery.removePadding(context: context, removeTop: words != null, child: child)),
+            Expanded(
+              child: Stack(fit: StackFit.expand, children: [
+                MediaQuery.removePadding(context: context, removeTop: words != null, child: child),
+                // Over the top bar's own buttons, so only a long press (they take taps): translucent, so their taps still reach them.
+                if (words != null && !isDesktop)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: UsageTopBar.touchHeight - height,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onLongPress: () => _tip.currentState?.ensureTooltipVisible(),
+                    ),
+                  ),
+              ]),
+            ),
           ]);
         },
       );
+  }
 }
 
 /// The 5-hour and week bars of one host, as rows with their labels, one above the other. Both rows are there

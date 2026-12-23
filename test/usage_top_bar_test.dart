@@ -63,4 +63,20 @@ void main() {
     expect(fill(tester), 0);
     expect(tester.widget<Tooltip>(find.byType(Tooltip)).message, contains('5h: no reading since reset'));
   });
+
+  testWidgets('on a phone a long press in the top 24 px shows the tooltip, and a tap there still reaches a button under it', (tester) async {
+    usageNow.set([(h, [reading()])]);
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Tokens.light, Brightness.light),
+        home: Scaffold(body: UsageTopBar(host: h, child: Align(alignment: Alignment.topLeft, child: SizedBox(width: 200, height: 40, child: TextButton(onPressed: () => taps++, child: const Text('back'))))))));
+    final at = tester.getTopLeft(find.byType(UsageTopBar)) + const Offset(100, 12);
+    await tester.tapAt(at);
+    await tester.pump();
+    expect(taps, 1, reason: 'a tap goes to the top bar\'s button');
+    expect(find.textContaining('week 40%'), findsNothing);
+    await tester.longPressAt(at);
+    await tester.pump();
+    expect(find.textContaining('week 40%'), findsWidgets, reason: 'the long press shows both windows');
+  });
 }

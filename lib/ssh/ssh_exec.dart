@@ -622,6 +622,7 @@ class SshExec {
     var reopened = false;
     while (true) {
       final held = ChannelHold();
+      final used = _client;
       try {
         final call = SshLog.instance.track(_host!, command, () async {
           return _watched(() => _run(command, onOutput, onStarted, held));
@@ -632,12 +633,21 @@ class SshExec {
         // The channel never opened (the command did not run): the pool dropped this connection, so take a fresh one, once.
         if (e is SSHChannelOpenError && !reopened) {
           reopened = true;
-          _client = await pool.lease(_host!);
+          await _reopen(used);
           continue;
         }
         rethrow;
       }
     }
+  }
+
+  Future<void>? _reopening;
+
+  /// Takes a fresh connection in place of [failed]: calls that fail together share one lease, and one that finds it already
+  /// replaced takes none (a second lease written over the first would never be released).
+  Future<void> _reopen(SSHClient? failed) {
+    if (_client != failed) return Future.value();
+    return _reopening ??= pool.lease(_host!).then((c) => _client = c).whenComplete(() => _reopening = null);
   }
 
   /// Runs [f] on this connection. A silently dead link makes a call hang rather

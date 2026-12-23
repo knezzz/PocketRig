@@ -194,10 +194,9 @@ class _Conns {
     if (c.channels > 0) c.channels--;
   }
 
-  /// A call on [c] failed: drop it only if the link is really gone (closed, or not answering a ping), so one run's failure
-  /// does not end every tail on it.
-  /// A refused channel open ([error] an SSHChannelOpenError) drops it with no ping: a ping needs no channel, so a connection
-  /// whose channels all leaked would answer it and be kept for good.
+  /// A call on [c] failed: drop it when the link is really gone (closed, or not answering a ping), or when a channel open was
+  /// refused ([error] an SSHChannelOpenError: no ping, which needs no channel, so a connection whose channels all leaked would
+  /// answer it and be kept for good). Any other failure keeps it, so one run's failure does not end every tail on it.
   Future<void> failed(_Conn c, [Object? error]) async {
     var alive = !c.dead && error is! SSHChannelOpenError;
     if (alive) {

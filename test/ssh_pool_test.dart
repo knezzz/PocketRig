@@ -212,6 +212,27 @@ void main() {
     ssh.close();
   });
 
+  test('two calls on one SshExec that both hit a refused open share one new lease, so closing it lets the connection idle out', () async {
+    final p = SshPool(idleAfter: const Duration(milliseconds: 100), (h) async {
+      final c = FakeClient();
+      made.add(c);
+      return c;
+    });
+    final old = SshExec.pool;
+    SshExec.pool = p;
+    addTearDown(() => SshExec.pool = old);
+    final bad = await p.lease(host()) as FakeClient..refuse = true;
+    final ssh = SshExec.over(bad, host());
+    final both = Future.wait([ssh.run('a'), ssh.run('b')]);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    made.last.hungRun.complete(Uint8List(0));
+    await both.timeout(const Duration(seconds: 10));
+    expect(made, hasLength(2));
+    ssh.close();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(p.open, 0, reason: 'one lease taken, one released: the connection idles out (a lost lease keeps it for good)');
+  });
+
   test('SshExec.run on a dead link throws within the watchdog window instead of hanging', () async {
     final p = pool();
     final old = (SshExec.pool, SshExec.watchdog);

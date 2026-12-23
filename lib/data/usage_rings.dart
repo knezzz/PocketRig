@@ -8,6 +8,7 @@ import 'package:loggy/loggy.dart';
 import '../api/openrig_client.dart';
 import '../clock.dart';
 import '../models.dart';
+import 'accounts.dart' show accountReadings;
 import 'host_store.dart';
 
 /// One rate-limit window from the daemon's `hostUsage[].windows[]`.
@@ -162,7 +163,15 @@ final usageNow = UsageNow();
 Future<List<(Host, List<HostUsage>)>> fetchUsage(List<Host> hosts) => Future.wait(hosts.map((h) async {
       final client = OpenRigClient.create(h);
       try {
-        return (h, await client.providerUsage());
+        // The current login's numbers, the account lines' source (accountReadings), not whichever seat spoke last.
+        final accounts = accountReadings(h, await client.providerStatus());
+        return (h, [
+          for (final r in accounts)
+            if (r.windows.isNotEmpty)
+              HostUsage(host: 'local', provider: r.provider, windows: [
+                for (final w in r.windows) UsageWindow(window: w.window, usedPercent: w._used, resetsAt: w.resetsAt, asOf: w.asOf),
+              ]),
+        ]);
       } catch (e) {
         logWarning('usage rings: ${h.name}: $e');
         return (h, const <HostUsage>[]);

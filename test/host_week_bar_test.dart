@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/clock.dart' show debugClock;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -23,7 +24,11 @@ Future<void> pump(WidgetTester tester, Host h) => tester.pumpWidget(MaterialApp(
     ));
 
 void main() {
-  setUp(usageNow.reset);
+  setUp(() {
+    usageNow.reset();
+    debugClock = DateTime.utc(2026, 11, 2, 12);
+  });
+  tearDown(() => debugClock = null);
 
   testWidgets('shows the highest weekly use for this host only', (tester) async {
     final a = host('a'), b = host('b');

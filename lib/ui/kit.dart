@@ -1772,7 +1772,7 @@ class AgentRow extends StatelessWidget {
                         padding: EdgeInsets.only(left: navSlotW + 18, right: trailW),
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Tooltip(message: modelFull ?? model ?? '', child: Text(model ?? '', style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          child: Tooltip(message: modelFull ?? model ?? '', child: Text(model ?? '', style: metaText(context, size: kSmall - 1, color: k.muted, weight: FontWeight.w600).copyWith(height: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis)),
                         ),
                       ),
                     )

@@ -58,6 +58,11 @@ void main() {
     expect(h('bar'), 44, reason: 'a context value adds no bar: still two lines');
     expect(nameY('bar'), closeTo(15, 0.6));
     expect(find.descendant(of: row('plain'), matching: find.text('Claude')), findsOneWidget, reason: 'line 2 is the model, or the runtime word when none is known; no session');
+    // The model line is 11 px, bold, and its whole line box (descenders too) fits the 14 px second line, not cut at the bottom.
+    final model = find.descendant(of: row('plain'), matching: find.text('Claude'));
+    final style = tester.widget<Text>(model).style!;
+    expect([style.fontSize, style.fontWeight], [11, FontWeight.w600]);
+    expect(tester.getSize(model).height, lessThanOrEqualTo(14), reason: 'line box 11 x 1.2 = 13.2');
     expect(h('inx'), 40, reason: 'a rig in a worktree: the worktree line');
     expect(nameY('inx'), closeTo(13, 0.6));
     expect(h('away'), 44, reason: 'an agent with a worktree line');

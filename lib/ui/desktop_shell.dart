@@ -13,6 +13,7 @@ import 'main_agent.dart' show MainMarkOfSeat;
 import '../main.dart';
 import '../models.dart';
 import 'common.dart' show needsYouCount;
+import 'usage_strip.dart' show UsageTopBar;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
 import 'computer_page.dart' show ComputerPage;
@@ -496,7 +497,7 @@ class _AppShellState extends State<AppShell> {
             onSettings: _openSettings,
           ),
           drawerEnableOpenDragGesture: !_history.canGoBack,
-          body: Stack(children: [
+          body: UsageTopBar(host: store.active, child: Stack(children: [
             Row(children: [
             Reveal(
               open: wide && !_collapsed,
@@ -535,7 +536,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-          ]),
+          ])),
         ),
       ),
     );

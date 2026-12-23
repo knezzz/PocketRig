@@ -135,6 +135,63 @@ class HostUsageBar extends StatelessWidget {
       );
 }
 
+/// What the top bar says on hover or tap, one line per window with a reading: the strip's words (usageSays).
+String? _barWords(Host host, DateTime now) {
+  final lines = [
+    for (final window in const [HostUsageBar.fiveHour, HostUsageBar.weekly])
+      if (HostUsageBar._of(host, window, now) case (final ring, final w)?) '${ring.providerLabel} ${usageSays(w, now)}',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
+}
+
+/// A thin bar across the top of the window, under the title bar (a phone: under its status bar): the 5-hour window's fill in the usage
+/// colours, from the one source the strip reads ([usageNow]). Hover or tap says both windows. No reading: no bar at all; a window
+/// that has reset since: its empty track, never the old number. [child] sits below it.
+class UsageTopBar extends StatelessWidget {
+  const UsageTopBar({super.key, required this.host, required this.child});
+  final Host? host;
+  final Widget child;
+  static const height = 3.0;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: usageNow,
+        builder: (context, _, __) {
+          final now = appNow();
+          final words = host == null ? null : _barWords(host!, now);
+          final k = Tokens.of(context);
+          final w = words == null ? null : HostUsageBar._of(host!, HostUsageBar.fiveHour, now)?.$2;
+          final fill = w == null || w.stale(now) ? 0.0 : w.usedPercent / 100;
+          // One tree whether or not there is a bar, so the child (the whole app's navigator) is never remounted when a reading arrives.
+          return Column(children: [
+            if (words == null)
+              const SizedBox.shrink()
+            else
+              SafeArea(
+                bottom: false,
+                child: Semantics(
+                  label: words.replaceAll('\n', '. '),
+                  child: Tooltip(
+                    message: words,
+                    triggerMode: TooltipTriggerMode.tap,
+                    child: SizedBox(
+                      height: height,
+                      child: Stack(fit: StackFit.expand, children: [
+                        ColoredBox(color: k.border),
+                        if (fill > 0)
+                          FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: fill.clamp(0.0, 1.0), child: ColoredBox(color: usageColor(w!, now, k))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            // The bar took the status bar's room: what is below does not take it again.
+            Expanded(child: MediaQuery.removePadding(context: context, removeTop: words != null, child: child)),
+          ]);
+        },
+      );
+}
+
 /// The 5-hour and week bars of one host, as rows with their labels, one above the other. Both rows are there
 /// when the host has any reading (so the height never depends on which), none when it has none.
 class HostUsageBars extends StatelessWidget {

@@ -183,8 +183,30 @@ const WINDOW_SECONDS = { five_hour: 18000, weekly: 604800 };
 /** Percent points used over even pace (negative: under), the home rings' rule: pace = how far through the window we are. Null when unknown. */
 function aheadOfPace(reading, window, now) {
   if (!reading || !Number.isFinite(reading.resetsAt)) return null;
+  if (reading.resetsAt <= now) return 0; // a past reset: no reading yet, no lead
   const pace = Math.min(Math.max(1 - (reading.resetsAt - now) / (WINDOW_SECONDS[window] * 1000), 0), 1);
   return reading.pct - Math.round(pace * 100);
+}
+
+/**
+ * The rows `usageSummary` reads, from one `/api/provider/status` body: the current login's `usage[]` windows per provider (what the
+ * app's account lines show; mirrors Dart `accountReadings`), else that provider's own-host `hostUsage` rows (whichever seat spoke last).
+ */
+export function currentLoginRows(status) {
+  const MINS = { 300: 'five_hour', 10080: 'weekly' };
+  const plain = (Array.isArray(status?.hostUsage) ? status.hostUsage : []).filter((j) => (j.host ?? 'local') === 'local');
+  const current = (Array.isArray(status?.usage) ? status.usage : [])
+    .filter((r) => r?.latestFromSource === true && r.identity && typeof r.identity === 'object' && r.source?.kind !== 'claude_token_probe')
+    .sort((a, b) => (a.identity.limitId === 'codex' ? 0 : 1) - (b.identity.limitId === 'codex' ? 0 : 1));
+  const named = new Map();
+  for (const r of current) {
+    if (typeof r.provider !== 'string' || named.has(r.provider)) continue;
+    const windows = (Array.isArray(r.windows) ? r.windows : [])
+      .filter((w) => MINS[w.durationMins] && typeof w.usedPercent === 'number' && Date.parse(w.resetsAt) && Date.parse(w.observedAt))
+      .map((w) => ({ window: MINS[w.durationMins], usedPercent: w.usedPercent, resetsAt: w.resetsAt, asOf: w.observedAt }));
+    if (windows.length) named.set(r.provider, { host: 'local', provider: r.provider, windows });
+  }
+  return [...plain.filter((j) => !named.has(j.provider)), ...named.values()];
 }
 
 export function usageSummary(hostUsage, now = Date.now()) {
@@ -194,7 +216,7 @@ export function usageSummary(hostUsage, now = Date.now()) {
     for (const w of Array.isArray(u.windows) ? u.windows : []) {
       if (!['five_hour', 'weekly'].includes(w.window) || typeof w.usedPercent !== 'number') continue;
       const at = Date.parse(w.asOf) || 0;
-      if (!p[w.window] || at > p[w.window].at) p[w.window] = { pct: Date.parse(w.resetsAt) > now ? Math.round(w.usedPercent) : 0 /* a past reset: no reading yet */, at, resetsAt: Date.parse(w.resetsAt) };
+      if (!p[w.window] || at > p[w.window].at) p[w.window] = { pct: Date.parse(w.resetsAt) <= now ? 0 /* a past reset: no reading yet */ : Math.round(w.usedPercent), at, resetsAt: Date.parse(w.resetsAt) };
     }
     byProvider.set(u.provider, p);
   }

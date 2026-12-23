@@ -31,7 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { activityContent, isWorking, liveActivityDriver, pushSender, usageSummary } from './push.mjs';
+import { activityContent, currentLoginRows, isWorking, liveActivityDriver, pushSender, usageSummary } from './push.mjs';
 
 export const ALL_KINDS = ['permission', 'question', 'blocked', 'rig'];
 const DEFAULT_KINDS = ['permission', 'question', 'blocked'];
@@ -1053,7 +1053,7 @@ export async function main(env = process.env, opts = {}) {
   async function readUsage() {
     if (Date.now() - usage.at < 60000) return usage.value;
     usage.at = Date.now();
-    try { usage.value = usageSummary((await getJson(`${cfg.daemon}/api/provider/status`)).hostUsage); } catch { /* keep the last */ }
+    try { usage.value = usageSummary(currentLoginRows(await getJson(`${cfg.daemon}/api/provider/status`))); } catch { /* keep the last */ }
     return usage.value;
   }
 

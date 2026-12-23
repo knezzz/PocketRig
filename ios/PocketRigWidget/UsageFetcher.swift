@@ -18,8 +18,32 @@ enum UsageReducer {
 
     /// Mirrors Dart `_rows(json, 'hostUsage')`: a list, or the list under `hostUsage`, else nothing.
     static func rows(_ body: Any?) -> [[String: Any]] {
-        let list = body as? [Any] ?? (body as? [String: Any])?["hostUsage"] as? [Any] ?? []
-        return list.compactMap { $0 as? [String: Any] }
+        if let list = body as? [Any] { return list.compactMap { $0 as? [String: Any] } }
+        guard let status = body as? [String: Any] else { return [] }
+        let plain = (status["hostUsage"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.filter { ($0["host"] as? String ?? "local") == "local" }
+        // The current login's usage[] per provider (what the app's account lines show; mirrors Dart `accountReadings`),
+        // else that provider's own hostUsage rows (whichever seat spoke last).
+        let mins: [Int: String] = [300: "five_hour", 10080: "weekly"]
+        let current = (status["usage"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.filter {
+            ($0["latestFromSource"] as? Bool) == true && $0["identity"] is [String: Any]
+                && (($0["source"] as? [String: Any])?["kind"] as? String) != "claude_token_probe"
+        }.sorted { a, b in
+            func rank(_ r: [String: Any]) -> Int { ((r["identity"] as? [String: Any])?["limitId"] as? String) == "codex" ? 0 : 1 }
+            return rank(a) < rank(b)
+        }
+        var named: [String: [String: Any]] = [:]
+        var order: [String] = []
+        for r in current {
+            guard let provider = r["provider"] as? String, named[provider] == nil else { continue }
+            let windows: [[String: Any]] = (r["windows"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.compactMap { w in
+                guard let m = (w["durationMins"] as? NSNumber)?.intValue, let name = mins[m],
+                      let used = w["usedPercent"] as? NSNumber, parseDate(w["resetsAt"]) != nil, parseDate(w["observedAt"]) != nil
+                else { return nil }
+                return ["window": name, "usedPercent": used, "resetsAt": w["resetsAt"] as Any, "asOf": w["observedAt"] as Any]
+            }
+            if !windows.isEmpty { named[provider] = ["host": "local", "provider": provider, "windows": windows]; order.append(provider) }
+        }
+        return plain.filter { named[$0["provider"] as? String ?? ""] == nil } + order.compactMap { named[$0] }
     }
 
     /// Mirrors Dart `usageRingsJson`: freshest reading (max `asOf`, first wins a tie) per

@@ -15,6 +15,7 @@ import 'open_agents_on.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
 import 'desktop_shell.dart' show openUsage;
+import '../clock.dart' show appNow;
 import '../data/accounts.dart' show accountsNow;
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
@@ -78,7 +79,7 @@ class _UsageRow extends StatelessWidget {
               child: Section('Usage', children: [
                 RowTile(
                   title: 'Usage',
-                  meta: '$name ${w.usedPercent}% of the 5-hour limit used',
+                  meta: w.sinceReset(appNow()) ? '$name: no reading since reset' : '$name ${w.usedPercent}% of the 5-hour limit used',
                   arrow: true,
                   onTap: () => openUsage(context),
                 ),

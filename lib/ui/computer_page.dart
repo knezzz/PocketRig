@@ -307,7 +307,7 @@ class _PlanCard extends StatelessWidget {
                       SizedBox(width: 48, child: Text(w.window == 'weekly' ? 'Week' : '5-hour', style: metaText(context, color: k.muted))),
                       Expanded(child: ProgressBar(value: w.usedPercent / 100, color: usageColor(w, now, k), track: k.border, tick: w.pace(now), tickColor: k.ink, height: 3, boxHeight: 9)),
                       const SizedBox(width: 6),
-                      Text('${w.usedPercent}%', style: metaText(context, color: usageColor(w, now, k)).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                      Text(w.sinceReset(now) ? 'No reading' : '${w.usedPercent}%', style: metaText(context, color: usageColor(w, now, k)).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                     ]),
                   ),
               ],

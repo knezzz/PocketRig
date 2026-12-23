@@ -172,9 +172,10 @@ class _UsageTopBarState extends State<UsageTopBar> {
         valueListenable: usageNow,
         builder: (context, _, __) {
           final now = appNow();
-          final words = host == null ? null : _barWords(host, now);
+          // A bar needs the 5-hour window: with only the week's reading there is none to draw.
+          final w = host == null ? null : HostUsageBar._of(host, HostUsageBar.fiveHour, now)?.$2;
+          final words = w == null ? null : _barWords(host!, now);
           final k = Tokens.of(context);
-          final w = words == null ? null : HostUsageBar._of(host!, HostUsageBar.fiveHour, now)?.$2;
           final fill = w == null || w.stale(now) ? 0.0 : w.usedPercent / 100;
           // One tree whether or not there is a bar, so the child (the whole app's navigator) is never remounted when a reading arrives.
           return Column(children: [

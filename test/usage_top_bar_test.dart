@@ -79,4 +79,10 @@ void main() {
     await tester.pump();
     expect(find.textContaining('week 40%'), findsWidgets, reason: 'the long press shows both windows');
   });
+
+  testWidgets('only the week has a reading: no bar at all (no empty 5-hour track)', (tester) async {
+    usageNow.set([(h, [HostUsage(host: 'local', provider: 'claude', windows: [UsageWindow(window: 'weekly', usedPercent: 40, resetsAt: now.add(const Duration(days: 3)), asOf: now)])])]);
+    await pump(tester);
+    expect(find.byType(Tooltip), findsNothing);
+  });
 }

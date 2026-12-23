@@ -150,14 +150,14 @@ class OpenAgent extends StatelessWidget {
   const OpenAgent({super.key, required this.onPressed, this.alone = false});
   final VoidCallback? onPressed;
 
-  /// The link is the card's whole footer: its box hugs it (a finger keeps room above it to land on; a mouse needs none), so no blank
-  /// band is left under it. Beside a button it is centred in the button's height, as before.
+  /// The link is the card's whole footer: with a mouse its box hugs it, so no blank band is left under it. A finger keeps the full 48
+  /// box (17 above and below the link to land on). Beside a button it is centred in the button's height, as before.
   final bool alone;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: alone ? 18 + (navMouse() ? 0 : LinkButton.tapSlop()) : 2 * LinkButton.tapSlop() + 14,
-        child: Align(alignment: alone ? Alignment.bottomRight : Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
+        height: alone && navMouse() ? 18 : 2 * LinkButton.tapSlop() + 14,
+        child: Align(alignment: alone && navMouse() ? Alignment.bottomRight : Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
       );
 }
 

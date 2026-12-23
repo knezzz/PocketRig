@@ -12,6 +12,7 @@ import 'debug_overlay_setting.dart';
 import 'first_run.dart';
 import 'kit.dart';
 import 'open_agents_on.dart';
+import 'open_teams_in.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
 import 'desktop_shell.dart' show openUsage;
@@ -143,6 +144,7 @@ class _AppSection extends StatelessWidget {
       if (chatCache != null) _ChatCacheRow(chatCache!),
       seg<ThemeMode>('Appearance', appearance, const [ThemeMode.system, ThemeMode.light, ThemeMode.dark], appearanceLabel, setAppearance),
       seg<AgentView>('Open agents on', openAgentsOn, AgentView.values, openAgentsOnLabel, setOpenAgentsOn, hint: 'Terminal or Chat'),
+      seg<TeamView>('Open teams in', openTeamsIn, TeamView.values, openTeamsInLabel, setOpenTeamsIn, hint: 'Details or Tiles'),
     ]);
   }
 }

@@ -24,6 +24,7 @@ import 'rig/team_header.dart' show teamHeader;
 import 'rig/rig_tab_strip.dart';
 import 'tiles_screen.dart' show TilesScreen, enlargeRequest, tilesEnlarge, tilesEnlargedRig;
 import 'open_agents_on.dart' show openAgentsOn;
+import 'open_teams_in.dart' show TeamView, openTeamsIn;
 import 'agent_view_switch.dart' show AgentView;
 import 'rig/work_queue_screen.dart' show isOpenQueueState;
 import 'rig/seat_sheet.dart';
@@ -102,7 +103,10 @@ class RigScreenState extends State<RigScreen> with Polling {
               ? RigTab.work
               : widget.initialTab == 1 && widget.rig.status != 'stopped'
                   ? RigTab.graph
-                  : RigTab.agents;
+                  // Settings › Open teams in: a running team opens on its tiles when chosen (a stopped team has none).
+                  : openTeamsIn.value == TeamView.tiles && widget.rig.status != 'stopped'
+                      ? RigTab.tiles
+                      : RigTab.agents;
 
   /// The Tiles are built when first opened and then kept (their terminals stay connected while another tab shows).
   late bool _tilesBuilt = _tab == RigTab.tiles;

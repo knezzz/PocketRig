@@ -833,6 +833,14 @@ class RigEvent {
   }
 }
 
+/// [items] newest first by [at] (a rig's or agent's last real work), those with no time last, then by name.
+List<T> newestWorkedFirst<T>(Iterable<T> items, DateTime? Function(T) at, String Function(T) name) => [...items]
+  ..sort((a, b) {
+    final x = at(a), y = at(b);
+    if (x != y) return x == null ? 1 : (y == null ? -1 : y.compareTo(x));
+    return name(a).compareTo(name(b));
+  });
+
 /// A rig plus its seats, grouped under a project.
 class RigWithSeats {
   RigWithSeats(this.rig, this.seats);

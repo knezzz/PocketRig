@@ -394,7 +394,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
         listenable: Listenable.merge([fleet, if (feed != null) feed]),
         builder: (context, _) {
           final running = _rigs.where((r) => r.rig.status != 'stopped').toList();
-          final stopped = _rigs.where((r) => r.rig.status == 'stopped').toList();
+          final stopped = newestWorkedFirst(_rigs.where((r) => r.rig.status == 'stopped'), (r) => r.lastActivityAt, (r) => r.rig.name);
           final loose = _project?.loose ?? const <LooseAgent>[];
           final worktrees = _worktrees ?? const <Worktree>[];
           final t = Theme.of(context).textTheme;

@@ -119,8 +119,19 @@ void main() {
         await c.append('h', k, '/$k', 0, 1, false, [toolUse('w', 'Write', {'file_path': '/w/$k.txt'})]);
       }
       expect((await media(c)).map((m) => m.ref), ['/w/r1/lead.txt'], reason: 'r1 is not a prefix of r10');
-      await c.restart('h', 'r1/lead', '/new');
+      await c.drop('h', 'r1/lead');
       expect(await media(c), isEmpty);
+    });
+
+    test('a restart (a new session, a rewound log) replaces the lines and keeps the media', () async {
+      final c = memory();
+      addTearDown(c.close);
+      await c.restart('h', 'r1/lead', '/a');
+      await c.append('h', 'r1/lead', '/a', 0, 1, false, [toolUse('w', 'Write', {'file_path': '/w/old.txt'})]);
+      await c.restart('h', 'r1/lead', '/b');
+      expect((await media(c)).map((m) => m.ref), ['/w/old.txt']);
+      expect(await c.cursor('h', 'r1/lead'), (path: '/b', offset: 0, truncated: false));
+      expect((await c.load('h', 'r1/lead'))!.lines, isEmpty);
     });
 
     test('repeat mentions bump the time instead of adding rows', () async {

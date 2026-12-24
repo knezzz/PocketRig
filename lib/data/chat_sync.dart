@@ -266,8 +266,9 @@ class ChatSync {
     final to = from + last + 1;
     final bool saved;
     if (c.seed) {
-      if (t.cursor != null) await db.drop(hostId, t.key);
-      saved = await db.append(hostId, t.key, c.path, from, to, from > 0, lines, seed: true);
+      // Over an existing row: its media stays (a seat's new session keeps what the old one made).
+      if (t.cursor != null) await db.restart(hostId, t.key, c.path, offset: from, truncated: from > 0, seeded: true);
+      saved = await db.append(hostId, t.key, c.path, from, to, from > 0, lines, seed: t.cursor == null);
     } else {
       saved = await db.append(hostId, t.key, c.path, from, to, t.cursor!.truncated, lines);
     }

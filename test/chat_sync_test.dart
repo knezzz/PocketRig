@@ -233,4 +233,33 @@ void main() {
     expect(runs, greaterThanOrEqualTo(2));
     expect(await db.cursor('h', 'r1/a'), isNotNull);
   });
+
+  test('a seed over another log keeps what the old session made', () async {
+    final old = log('old', [
+      jsonEncode({
+        'type': 'assistant',
+        'uuid': 'w',
+        'timestamp': '2026-11-07T10:00:00.000Z',
+        'cwd': '/w',
+        'message': {
+          'id': 'm',
+          'content': [
+            {'type': 'tool_use', 'id': 't', 'name': 'Write', 'input': {'file_path': '/w/old.txt'}}
+          ]
+        },
+      })
+    ]);
+    var path = old.path;
+    final s = ChatSync(
+        host: () => host,
+        seats: () => [Seat(rigId: 'r1', logicalId: 'a', runtime: 'claude-code', transcriptPath: path, sessionName: 'a')],
+        cache: db,
+        exec: sh);
+    await s.cycle();
+    path = log('new', [line(1)]).path;
+    await s.cycle();
+    final got = (await db.load('h', 'r1/a'))!;
+    expect((got.path, got.seeded, got.lines.length), (path, true, 1));
+    expect((await db.watchRigMedia('h', 'r1').first).map((m) => m.ref), ['/w/old.txt']);
+  });
 }

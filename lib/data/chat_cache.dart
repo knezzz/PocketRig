@@ -235,16 +235,33 @@ class ChatCache extends _$ChatCache {
         if (row != null) await _drop(row.id);
       });
 
-  /// Starts this chat over from [path]: a new log, or the old one rewritten.
-  Future<void> restart(String hostId, String key, String path) => transaction(() async {
+  /// Starts this chat over from [path]: a new log, or the old one rewritten. Its saved lines go, but its row and media
+  /// stay: a seat's new session keeps the files the old one made. [offset], [truncated] and [seeded] set where the
+  /// new lines will continue (sync's seed starts mid-log); a seed is opened at 0, so it is evicted first.
+  Future<void> restart(String hostId, String key, String path,
+          {int offset = 0, bool truncated = false, bool seeded = false}) =>
+      transaction(() async {
         final row = await _row(hostId, key);
-        if (row != null) await _drop(row.id);
-        await into(chats).insert(ChatsCompanion.insert(
-          hostId: hostId,
-          chatKey: key,
-          logPath: path,
-          openedAt: DateTime.now().millisecondsSinceEpoch,
-        ));
+        final opened = seeded ? 0 : DateTime.now().millisecondsSinceEpoch;
+        if (row == null) {
+          await into(chats).insert(ChatsCompanion.insert(
+            hostId: hostId,
+            chatKey: key,
+            logPath: path,
+            openedAt: opened,
+            logOffset: Value(offset),
+            truncated: Value(truncated),
+            seeded: Value(seeded),
+          ));
+          return;
+        }
+        await (delete(chatLines)..where((l) => l.chatId.equals(row.id))).go();
+        await (update(chats)..where((c) => c.id.equals(row.id))).write(ChatsCompanion(
+            logPath: Value(path),
+            logOffset: Value(offset),
+            truncated: Value(truncated),
+            seeded: Value(seeded),
+            openedAt: Value(opened)));
       });
 
   /// Adds the full log [lines] that run from byte [fromOffset] to [toOffset]

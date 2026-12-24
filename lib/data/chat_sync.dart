@@ -208,7 +208,11 @@ class ChatSync {
       final key = chatKey(s);
       if (!s.isClaude || openChatKeys.contains(openKey(h.id, key))) continue;
       if (_skipUntil[key]?.isAfter(DateTime.now()) ?? false) continue;
-      targets.add(SyncTarget(s, key, await db.cursor(h.id, key), cap: _grow[key] ?? _deltaBytes));
+      final cursor = await db.cursor(h.id, key);
+      // Evicted (no log path): seeding it again would evict another, for ever. It comes back when the person opens it.
+      // shortcut: no preview or background updates for it until then; reseed on new work if that's missed.
+      if (cursor?.path == '') continue;
+      targets.add(SyncTarget(s, key, cursor, cap: _grow[key] ?? _deltaBytes));
     }
     // stop() may have run during the cursor reads: don't spawn a worker after it.
     if (targets.isEmpty || _stopped) return false;

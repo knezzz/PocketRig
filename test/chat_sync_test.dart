@@ -262,4 +262,31 @@ void main() {
     expect((got.path, got.seeded, got.lines.length), (path, true, 1));
     expect((await db.watchRigMedia('h', 'r1').first).map((m) => m.ref), ['/w/old.txt']);
   });
+
+  test('chats that do not fit the total budget are not downloaded again and again', () async {
+    final small = ChatCache(NativeDatabase.memory(), maxTotalBytes: 1500 * 1000, mediaDir: () async => dir);
+    addTearDown(small.close);
+    final names = ['a', 'b', 'c', 'd'];
+    for (final n in names) {
+      log(n, [for (var i = 0; i < 700; i++) line(i, 'x' * 1000)]); // about 750 KB each, unchanged
+    }
+    var pulled = 0;
+    final s = ChatSync(
+        host: () => host,
+        seats: () => [for (final n in names) seat(n)],
+        cache: small,
+        exec: (script) async {
+          final out = await sh(script);
+          pulled += out.length;
+          return out;
+        });
+    for (var i = 0; i < 8; i++) {
+      await s.cycle();
+    }
+    final settled = pulled;
+    for (var i = 0; i < 4; i++) {
+      expect(await s.cycle(), isFalse, reason: 'nothing behind');
+    }
+    expect(pulled - settled, lessThan(10 * 1000), reason: 'headers only');
+  });
 }

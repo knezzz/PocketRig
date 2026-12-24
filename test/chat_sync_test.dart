@@ -339,4 +339,45 @@ void main() {
     await settle();
     expect(await kept(), containsAll(['a', 'e']));
   });
+
+  for (final how in ['two ask at once', 'the first pull fails']) {
+    test('an evicted chat still comes back when $how', () async {
+      final small = ChatCache(NativeDatabase.memory(), maxTotalBytes: 2600 * 1000, mediaDir: () async => dir);
+      addTearDown(small.close);
+      final names = ['a', 'b', 'c', 'd', 'e'];
+      for (final n in names) {
+        log(n, [for (var i = 0; i < 1100; i++) line(i, 'x' * 1000)]); // over 1 MB each: one fills a cycle
+      }
+      var asking = <String>{};
+      var fail = false;
+      final s = ChatSync(
+          host: () => host,
+          seats: () => [
+                for (final (i, n) in names.indexed)
+                  Seat(rigId: 'r1', logicalId: n, runtime: 'claude-code', transcriptPath: '${dir.path}/$n.jsonl',
+                      sessionName: n, needsInput: asking.contains(n), lastActivityAt: DateTime(2026, 1, 1 + i))
+              ],
+          cache: small,
+          exec: (script) async => fail ? throw StateError('network') : await sh(script));
+      Future<List<String>> kept() async => [
+            for (final n in names)
+              if ((await small.lastLines('h', 'r1/$n', 1)).isNotEmpty) n
+          ];
+      for (var i = 0; i < 12; i++) {
+        await s.cycle();
+      }
+      expect(await kept(), isNot(contains('a')), reason: 'the oldest was evicted');
+
+      asking = how.startsWith('two') ? {'a', 'b'} : {'a'};
+      if (!how.startsWith('two')) {
+        fail = true;
+        await expectLater(s.cycle(), throwsStateError);
+        fail = false;
+      }
+      for (var i = 0; i < 12; i++) {
+        await s.cycle();
+      }
+      expect(await kept(), containsAll(asking));
+    });
+  }
 }

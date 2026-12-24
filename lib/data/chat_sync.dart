@@ -218,7 +218,7 @@ class ChatSync {
       // or once when its agent starts needing them (eviction then takes a lower chat).
       // shortcut: no preview or background updates for it until then; reseed on new work if that's missed.
       if (!s.needsInput) _cameBack.remove(key);
-      if (cursor?.path == '' && !(s.needsInput && _cameBack.add(key))) continue;
+      if (cursor?.path == '' && !(s.needsInput && !_cameBack.contains(key))) continue;
       targets.add(SyncTarget(s, key, cursor, cap: _grow[key] ?? _deltaBytes));
     }
     // stop() may have run during the cursor reads: don't spawn a worker after it.
@@ -280,6 +280,8 @@ class ChatSync {
     final to = from + last + 1;
     final bool saved;
     if (c.seed) {
+      // The ask's one comeback is spent only now that there is something to save: a full budget or a failed pull keeps it.
+      if (t.cursor?.path == '') _cameBack.add(t.key);
       // Over an existing row: its media stays (a seat's new session keeps what the old one made).
       if (t.cursor != null) await db.restart(hostId, t.key, c.path, offset: from, truncated: from > 0, seeded: true);
       saved = await db.append(hostId, t.key, c.path, from, to, from > 0, lines, seed: t.cursor == null);

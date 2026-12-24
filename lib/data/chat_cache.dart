@@ -391,7 +391,7 @@ class ChatCache extends _$ChatCache {
     int rank(ChatRow c) => syncPriority[c.hostId]?.rank[c.chatKey] ?? 1 << 30;
     int asks(ChatRow c) => (syncPriority[c.hostId]?.asking.contains(c.chatKey) ?? false) ? 1 : 0;
     final oldest = (await select(chats).get())
-        .where((c) => c.id != keep || (c.openedAt == 0 && syncPriority[c.hostId]?.rank[c.chatKey] != null))
+        .where((c) => c.logPath != '' && (c.id != keep || (c.openedAt == 0 && syncPriority[c.hostId]?.rank[c.chatKey] != null)))
         .toList()
       ..sort((a, b) {
         if (asks(a) != asks(b)) return asks(a) - asks(b);

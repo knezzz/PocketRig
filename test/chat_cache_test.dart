@@ -207,8 +207,10 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 5));
         await c.append('h', k, '/$k', 0, 1, false, ['x' * 700]);
       }
-      expect(await c.load('h', 'old'), isNull);
-      expect(await c.load('h', 'mid'), isNotNull);
+      final old = (await c.load('h', 'old'))!;
+      expect(old.lines, isEmpty);
+      expect((old.path, old.offset), ('', 0), reason: 'evicted: sync seeds it again');
+      expect((await c.load('h', 'mid'))!.lines, isNotEmpty);
       expect(await c.load('h', 'new'), isNotNull);
       expect(await c.watchUsage().first, (1400, 2));
     });

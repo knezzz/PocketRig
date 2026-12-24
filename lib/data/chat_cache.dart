@@ -389,7 +389,10 @@ class ChatCache extends _$ChatCache {
     for (final c in oldest) {
       if (used <= maxTotalBytes) break;
       used -= await _chatBytes(c.id);
-      await _drop(c.id);
+      // Lines only: the row keeps its media. With no log path the next sync seeds it again (through [restart]).
+      await (delete(chatLines)..where((l) => l.chatId.equals(c.id))).go();
+      await (update(chats)..where((r) => r.id.equals(c.id)))
+          .write(const ChatsCompanion(logPath: Value(''), logOffset: Value(0)));
     }
   }
 
@@ -444,7 +447,7 @@ class ChatCache extends _$ChatCache {
 
   Selectable<(int, int)> _usage() => customSelect(
         'SELECT (SELECT COALESCE(SUM(size), 0) FROM chat_lines) '
-        '+ (SELECT COALESCE(SUM(size), 0) FROM media_files) AS bytes, (SELECT COUNT(*) FROM chats) AS n',
+        '+ (SELECT COALESCE(SUM(size), 0) FROM media_files) AS bytes, (SELECT COUNT(*) FROM chats WHERE log_path != \'\') AS n',
         readsFrom: {chats, chatLines, mediaFiles},
       ).map((r) => (r.read<int>('bytes'), r.read<int>('n')));
 

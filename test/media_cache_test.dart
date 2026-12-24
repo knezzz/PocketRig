@@ -72,8 +72,8 @@ void main() {
       await c.append('h', 'seed2', '/s2', 0, 1, true, ['x' * 700], seed: true);
       await c.restart('h', 'opened', '/o');
       await c.append('h', 'opened', '/o', 0, 1, false, ['x' * 700]);
-      expect(await c.load('h', 'seed2'), isNull);
-      expect(await c.load('h', 'opened'), isNotNull);
+      expect((await c.load('h', 'seed2'))!.lines, isEmpty);
+      expect((await c.load('h', 'opened'))!.lines, isNotEmpty);
     });
   });
 
@@ -132,6 +132,17 @@ void main() {
       expect((await media(c)).map((m) => m.ref), ['/w/old.txt']);
       expect(await c.cursor('h', 'r1/lead'), (path: '/b', offset: 0, truncated: false));
       expect((await c.load('h', 'r1/lead'))!.lines, isEmpty);
+    });
+
+    test('eviction over the total budget drops the lines and keeps the media', () async {
+      final c = memory(chat: 4000, total: 1000);
+      addTearDown(c.close);
+      for (final k in ['r1/a', 'r1/b']) {
+        await c.restart('h', k, '/$k');
+        await c.append('h', k, '/$k', 0, 1, false, [toolUse('w$k', 'Write', {'file_path': '/w/$k.txt', 'content': 'x' * 700})]);
+      }
+      expect((await c.load('h', 'r1/a'))!.lines, isEmpty, reason: 'the older chat was evicted');
+      expect((await media(c)).map((m) => m.ref), containsAll(['/w/r1/a.txt', '/w/r1/b.txt']));
     });
 
     test('repeat mentions bump the time instead of adding rows', () async {

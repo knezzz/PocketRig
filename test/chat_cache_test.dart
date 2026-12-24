@@ -215,6 +215,17 @@ void main() {
       expect(await c.watchUsage().first, (1400, 2));
     });
 
+    test('among seeds nobody opened, the newest is evicted first', () async {
+      final c = memory(chat: 1000, total: 1500);
+      addTearDown(c.close);
+      for (final k in ['first', 'second', 'third']) {
+        await c.append('h', k, '/$k', 0, 1, true, ['x' * 700], seed: true);
+      }
+      expect((await c.lastLines('h', 'first', 1)), isNotEmpty);
+      expect((await c.lastLines('h', 'second', 1)), isEmpty);
+      expect((await c.lastLines('h', 'third', 1)), isNotEmpty, reason: 'the chat just written is kept');
+    });
+
     test('a write after the chat was deleted does not bring it back', () async {
       final c = memory();
       addTearDown(c.close);

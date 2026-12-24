@@ -384,7 +384,8 @@ class ChatCache extends _$ChatCache {
     if (used <= maxTotalBytes) return;
     final oldest = await (select(chats)
           ..where((c) => c.id.equals(keep).not())
-          ..orderBy([(c) => OrderingTerm.asc(c.openedAt)]))
+          // Never-opened seeds tie at 0: the newest goes first, as sync seeds the chats that need the person first.
+          ..orderBy([(c) => OrderingTerm.asc(c.openedAt), (c) => OrderingTerm.desc(c.id)]))
         .get();
     for (final c in oldest) {
       if (used <= maxTotalBytes) break;

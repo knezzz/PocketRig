@@ -166,6 +166,10 @@ class ChatCache extends _$ChatCache {
   /// Where downloaded files live. Created when first needed.
   final Future<Directory> Function() mediaDir;
 
+  /// Per host, what its sync last saw: each chat's place in the person's priority (0 first) and the chats whose
+  /// agent needs them. Eviction takes the lowest first. In memory only: sync sets it before it saves anything.
+  final syncPriority = <String, ({Map<String, int> rank, Set<String> asking})>{};
+
   @override
   int get schemaVersion => 2;
 
@@ -377,16 +381,23 @@ class ChatCache extends _$ChatCache {
     return true;
   }
 
-  /// Over budget, drops the chats opened longest ago (synced-only chats first).
+  /// Over budget, drops chats' lines: agents that need the person last; otherwise the ones opened longest ago first,
+  /// never-opened ones (synced only) from the bottom of sync's order up. The chat just saved is kept, unless it was
+  /// never opened and sync ranks it: then it goes when it is the lowest.
   Future<void> _trimTotal({required int keep}) async {
     // Chat lines only: downloaded media has its own budget.
     var used = (await customSelect('SELECT COALESCE(SUM(size), 0) AS n FROM chat_lines').getSingle()).read<int>('n');
     if (used <= maxTotalBytes) return;
-    final oldest = await (select(chats)
-          ..where((c) => c.id.equals(keep).not())
-          // Never-opened seeds tie at 0: the newest goes first, as sync seeds the chats that need the person first.
-          ..orderBy([(c) => OrderingTerm.asc(c.openedAt), (c) => OrderingTerm.desc(c.id)]))
-        .get();
+    int rank(ChatRow c) => syncPriority[c.hostId]?.rank[c.chatKey] ?? 1 << 30;
+    int asks(ChatRow c) => (syncPriority[c.hostId]?.asking.contains(c.chatKey) ?? false) ? 1 : 0;
+    final oldest = (await select(chats).get())
+        .where((c) => c.id != keep || (c.openedAt == 0 && syncPriority[c.hostId]?.rank[c.chatKey] != null))
+        .toList()
+      ..sort((a, b) {
+        if (asks(a) != asks(b)) return asks(a) - asks(b);
+        if (a.openedAt != b.openedAt) return a.openedAt.compareTo(b.openedAt);
+        return rank(a) != rank(b) ? rank(b).compareTo(rank(a)) : b.id.compareTo(a.id);
+      });
     for (final c in oldest) {
       if (used <= maxTotalBytes) break;
       used -= await _chatBytes(c.id);

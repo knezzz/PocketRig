@@ -133,6 +133,7 @@ class ChatSync {
   final _previewed = <String, int>{}; // chat key -> cursor offset its preview came from
   final _skipUntil = <String, DateTime>{}; // a line longer than _maxGrow: not read again for a while
   final _fresh = <String>{}; // chats saved to in the current cycle
+  final _cameBack = <String>{}; // evicted chats seeded again because their agent asks: once per ask
 
   ChatCache? get _db => _cache ?? chatCache;
 
@@ -204,14 +205,20 @@ class ChatSync {
         if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
         return y.compareTo(x);
       });
+    db.syncPriority[h.id] = (
+      rank: {for (final (i, s) in order.indexed) chatKey(s): i},
+      asking: {for (final s in order) if (s.needsInput) chatKey(s)},
+    );
     for (final s in order) {
       final key = chatKey(s);
       if (!s.isClaude || openChatKeys.contains(openKey(h.id, key))) continue;
       if (_skipUntil[key]?.isAfter(DateTime.now()) ?? false) continue;
       final cursor = await db.cursor(h.id, key);
-      // Evicted (no log path): seeding it again would evict another, for ever. It comes back when the person opens it.
+      // Evicted (no log path): seeding it again would evict another, for ever. It comes back when the person opens it,
+      // or once when its agent starts needing them (eviction then takes a lower chat).
       // shortcut: no preview or background updates for it until then; reseed on new work if that's missed.
-      if (cursor?.path == '') continue;
+      if (!s.needsInput) _cameBack.remove(key);
+      if (cursor?.path == '' && !(s.needsInput && _cameBack.add(key))) continue;
       targets.add(SyncTarget(s, key, cursor, cap: _grow[key] ?? _deltaBytes));
     }
     // stop() may have run during the cursor reads: don't spawn a worker after it.

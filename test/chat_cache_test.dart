@@ -215,15 +215,15 @@ void main() {
       expect(await c.watchUsage().first, (1400, 2));
     });
 
-    test('among seeds nobody opened, the newest is evicted first', () async {
+    test('with a sync order, the seed just written goes when it ranks lowest, and an asking chat goes last', () async {
       final c = memory(chat: 1000, total: 1500);
       addTearDown(c.close);
-      for (final k in ['first', 'second', 'third']) {
+      c.syncPriority['h'] = (rank: {'top': 0, 'mid': 1, 'low': 2}, asking: {'mid'});
+      for (final k in ['top', 'mid', 'low']) {
         await c.append('h', k, '/$k', 0, 1, true, ['x' * 700], seed: true);
       }
-      expect((await c.lastLines('h', 'first', 1)), isNotEmpty);
-      expect((await c.lastLines('h', 'second', 1)), isEmpty);
-      expect((await c.lastLines('h', 'third', 1)), isNotEmpty, reason: 'the chat just written is kept');
+      Future<bool> has(String k) async => (await c.lastLines('h', k, 1)).isNotEmpty;
+      expect((await has('top'), await has('mid'), await has('low')), (true, true, false));
     });
 
     test('a write after the chat was deleted does not bring it back', () async {

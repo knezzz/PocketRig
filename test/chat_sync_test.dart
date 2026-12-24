@@ -289,4 +289,54 @@ void main() {
     }
     expect(pulled - settled, lessThan(10 * 1000), reason: 'headers only');
   });
+
+  test('a full cache keeps the asking and the latest chats, and brings back one whose agent starts asking', () async {
+    final small = ChatCache(NativeDatabase.memory(), maxTotalBytes: 1700 * 1000, mediaDir: () async => dir);
+    addTearDown(small.close);
+    for (final n in ['a', 'b', 'c', 'd', 'e']) {
+      log(n, [for (var i = 0; i < 700; i++) line(i, 'x' * 1000)]); // about 750 KB each, unchanged: two fit
+    }
+    var names = ['a', 'b', 'c', 'd'];
+    var asking = {'d'};
+    final worked = {'a': DateTime(2026, 1, 1), 'b': DateTime(2026, 1, 2), 'c': DateTime(2026, 1, 3), 'd': DateTime(2026, 1, 1)};
+    var pulled = 0;
+    final s = ChatSync(
+        host: () => host,
+        seats: () => [
+              for (final n in names)
+                Seat(rigId: 'r1', logicalId: n, runtime: 'claude-code', transcriptPath: '${dir.path}/$n.jsonl', sessionName: n,
+                    needsInput: asking.contains(n), lastActivityAt: worked[n])
+            ],
+        cache: small,
+        exec: (script) async {
+          final out = await sh(script);
+          pulled += out.length;
+          return out;
+        });
+    Future<List<String>> kept() async => [
+          for (final n in names)
+            if ((await small.lastLines('h', 'r1/$n', 1)).isNotEmpty) n
+        ];
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await s.cycle();
+      }
+      final before = pulled;
+      expect(await s.cycle(), isFalse);
+      expect(pulled - before, lessThan(10 * 1000), reason: 'headers only');
+    }
+
+    await settle();
+    expect(await kept(), containsAll(['c', 'd']));
+    expect(await kept(), isNot(contains('a')));
+
+    asking = {'a'}; // evicted, and now it asks
+    await settle();
+    expect(await kept(), contains('a'));
+
+    names = [...names, 'e']; // an agent that first appears later, asking
+    asking = {'a', 'e'};
+    await settle();
+    expect(await kept(), containsAll(['a', 'e']));
+  });
 }

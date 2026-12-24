@@ -177,4 +177,22 @@ void main() {
     expect(s.backoff, const Duration(seconds: 10));
     s.stop();
   });
+
+  test('the timer starts a cycle every [every], not every second one', () async {
+    log('a', [line(0)]);
+    var runs = 0;
+    final s = ChatSync(
+        host: () => host,
+        seats: () => [seat('a')],
+        cache: db,
+        every: const Duration(milliseconds: 100),
+        exec: (script) async {
+          runs++;
+          return sh(script);
+        });
+    s.start(); // one cycle at once, then one per 100 ms
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+    s.stop();
+    expect(runs, greaterThanOrEqualTo(5));
+  });
 }

@@ -129,7 +129,6 @@ class ChatSync {
   bool _busy = false, _stopped = false, _background = false;
   int _fails = 0;
   DateTime _retryAt = DateTime(0);
-  DateTime _nextAt = DateTime(0); // a cycle ends, then [every] passes before the timer starts the next
   final _grow = <String, int>{};
   final _previewed = <String, int>{}; // chat key -> cursor offset its preview came from
   final _skipUntil = <String, DateTime>{}; // a line longer than _maxGrow: not read again for a while
@@ -139,7 +138,7 @@ class ChatSync {
 
   void start() {
     _stopped = false;
-    _timer ??= Timer.periodic(every, (_) => tick(timer: true));
+    _timer ??= Timer.periodic(every, (_) => tick());
     try {
       _lifecycle ??= AppLifecycleListener(onStateChange: (s) {
         _background = s == AppLifecycleState.paused || s == AppLifecycleState.hidden;
@@ -173,9 +172,8 @@ class ChatSync {
   /// Backoff after a failure: 10, 20, 40 … up to 5 minutes. A success resets it.
   Duration get backoff => Duration(seconds: min(300, 10 * (1 << min(_fails - 1, 5))));
 
-  Future<void> tick({bool timer = false}) async {
+  Future<void> tick() async {
     if (_busy || _stopped || _background || DateTime.now().isBefore(_retryAt)) return;
-    if (timer && DateTime.now().isBefore(_nextAt)) return;
     _busy = true;
     try {
       await cycle();
@@ -188,7 +186,6 @@ class ChatSync {
       logWarning('chat sync on ${host().name}: $e');
     } finally {
       _busy = false;
-      _nextAt = DateTime.now().add(every);
     }
   }
 

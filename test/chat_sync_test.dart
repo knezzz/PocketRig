@@ -195,4 +195,40 @@ void main() {
     s.stop();
     expect(runs, greaterThanOrEqualTo(5));
   });
+
+  test('the 1 MB budget goes to the seat asking first, then the latest real reply; the next cycle follows in 1 s', () async {
+    final pad = 'x' * 1000;
+    for (final n in ['a', 'b', 'c']) {
+      log(n, [for (var i = 0; i < 700; i++) line(i, pad)]); // about 750 KB each: two don't fit one cycle
+    }
+    Seat at(String n, {bool asks = false, DateTime? worked}) => Seat(
+        rigId: 'r1', logicalId: n, runtime: 'claude-code', transcriptPath: '${dir.path}/$n.jsonl', sessionName: n,
+        needsInput: asks, lastActivityAt: worked);
+    final seats = [
+      at('a', worked: DateTime(2026, 1, 1)),
+      at('b', worked: DateTime(2026, 1, 2)),
+      at('c', asks: true),
+    ]; // roster order a, b, c
+    var runs = 0;
+    final s = ChatSync(
+        host: () => host,
+        seats: () => seats,
+        cache: db,
+        every: const Duration(hours: 1),
+        exec: (script) async {
+          runs++;
+          return sh(script);
+        });
+    expect(await s.cycle(), isTrue, reason: 'b was cut short by the budget: more to read');
+    expect(await db.cursor('h', 'r1/c'), isNotNull, reason: 'the asking seat first');
+    expect((await db.cursor('h', 'r1/b'))!.offset, greaterThan(0), reason: 'then the latest reply');
+    expect(await db.cursor('h', 'r1/a'), isNull, reason: 'the oldest waits for the next cycle');
+
+    runs = 0;
+    s.start(); // the first cycle at once, then the follow-up about 1 s later: no timer tick (an hour) is waited for
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    s.stop();
+    expect(runs, greaterThanOrEqualTo(2));
+    expect(await db.cursor('h', 'r1/a'), isNotNull);
+  });
 }

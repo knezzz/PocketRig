@@ -164,7 +164,7 @@ class ChatSync {
   }
 
   /// The host reported a change: sync soon, once for a burst.
-  void poke() => _soon ??= Timer(const Duration(seconds: 2), () {
+  void poke([Duration after = const Duration(seconds: 2)]) => _soon ??= Timer(after, () {
         _soon = null;
         unawaited(tick());
       });
@@ -176,7 +176,8 @@ class ChatSync {
     if (_busy || _stopped || _background || DateTime.now().isBefore(_retryAt)) return;
     _busy = true;
     try {
-      await cycle();
+      // A cycle that left a chat unread (the 1 MB budget ran out) goes on soon, not at the next timer tick.
+      if (await cycle()) poke(const Duration(seconds: 1));
       _fails = 0;
     } on HostKeyChangedException {
       _stopped = true; // until the host is edited
@@ -190,24 +191,34 @@ class ChatSync {
   }
 
   /// One pull: read where each chat's saved lines end, ask the host for what
-  /// is new, save it.
-  Future<void> cycle() async {
+  /// is new, save it. True when a chat still has unread bytes (the cycle's budget ran out).
+  Future<bool> cycle() async {
     final db = _db, h = host();
-    if (db == null || (h.privateKeyPem == null && !h.isLocal)) return;
+    if (db == null || (h.privateKeyPem == null && !h.isLocal)) return false;
     final targets = <SyncTarget>[];
-    for (final s in seats()) {
+    // The chat the person will open first gets the 1 MB budget: a seat asking for them, then the latest real reply or hook (not the pane's redraw time).
+    final order = [...seats()]
+      ..sort((a, b) {
+        if (a.needsInput != b.needsInput) return a.needsInput ? -1 : 1;
+        final x = a.lastActivityAt, y = b.lastActivityAt;
+        if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
+        return y.compareTo(x);
+      });
+    for (final s in order) {
       final key = chatKey(s);
       if (!s.isClaude || openChatKeys.contains(openKey(h.id, key))) continue;
       if (_skipUntil[key]?.isAfter(DateTime.now()) ?? false) continue;
       targets.add(SyncTarget(s, key, await db.cursor(h.id, key), cap: _grow[key] ?? _deltaBytes));
     }
     // stop() may have run during the cursor reads: don't spawn a worker after it.
-    if (targets.isEmpty || _stopped) return;
+    if (targets.isEmpty || _stopped) return false;
     final script = syncScript(targets);
     final out = await (_exec ?? (h.isLocal ? _runLocal : HostWorker.of(h).run))(script);
+    var behind = false;
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;
       final t = targets[c.index];
+      if (c.bytes.length < c.size - c.from) behind = true;
       // A screen may have opened this chat while the command ran.
       if (openChatKeys.contains(openKey(h.id, t.key))) continue;
       await _apply(db, h.id, t, c);
@@ -222,6 +233,7 @@ class ChatSync {
       if (lines.isNotEmpty) onLines?.call(t.key, lines);
     }
     _fresh.clear();
+    return behind;
   }
 
   Future<void> _apply(ChatCache db, String hostId, SyncTarget t, SyncChunk c) async {

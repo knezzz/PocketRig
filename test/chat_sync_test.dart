@@ -190,6 +190,8 @@ void main() {
           runs++;
           return sh(script);
         });
+    await s.cycle(); // warm sqlite and the shell: a cold first cycle outlasts the window and _busy swallows the ticks
+    runs = 0;
     s.start(); // one cycle at once, then one per 100 ms
     await Future<void>.delayed(const Duration(milliseconds: 650));
     s.stop();

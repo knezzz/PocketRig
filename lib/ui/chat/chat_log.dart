@@ -108,7 +108,7 @@ extension _ChatLog on _ChatPageState {
         tail.onMeasured = (from, end) {
           if (!mounted || _tail != tail) return;
           if (end - from <= _ChatPageState._previewBytes) return _startCaching(path);
-          _seedOffset = 0; // hold this read; the last stretch (below) shows meanwhile
+          _seedOffset = end; // hold this read until it reaches the end; the last stretch (below) shows meanwhile
           _startLive(host, path, null, false);
         };
       }
@@ -296,9 +296,10 @@ extension _ChatLog on _ChatPageState {
     if (seed == null || tail == null || path == null || !mounted) return;
     // The full read must reach what the preview has shown; read again now, as the preview keeps moving until it is stopped.
     final reach = max(seed, _liveTail?.committedOffset ?? 0);
-    if (tail.committedOffset < reach && (tail.committedOffset != stalledAt || _status != 'live')) {
-      // A log rewritten shorter than the seed never reaches it: swap once the read has gone quiet and the tail is live (not reconnecting).
-      final at = _status == 'live' ? tail.committedOffset : null; // a stall counts only if the tail was live when the wait began
+    if (tail.committedOffset < reach && (tail.committedOffset != stalledAt || !tail.readToEnd)) {
+      // A log rewritten shorter than the seed never reaches it: swap once the read has all the log had and has gone quiet.
+      // A pause before that is a slow link, not a shorter log.
+      final at = tail.readToEnd ? tail.committedOffset : null; // a stall counts only if it had it all when the wait began
       _swapCheck = Timer(const Duration(seconds: 5), () => _swapSeed(at));
       return;
     }

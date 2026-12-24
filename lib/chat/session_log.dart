@@ -104,6 +104,10 @@ class SessionLogTail {
 
   /// The read has reached the end the log had when it opened: what the chat shows is current.
   bool get caughtUp => _live && committedOffset >= (_end ?? 0);
+
+  /// Every byte the log had at the open has arrived, a last line without its newline included. 'live' alone comes before
+  /// any of them.
+  bool get readToEnd => _live && _offset >= (_end ?? 0);
   Isolate? _worker;
   void Function()? _stopJob;
   ReceivePort? _port;

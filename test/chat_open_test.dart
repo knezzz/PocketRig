@@ -55,7 +55,19 @@ class _GatedTail extends SessionLogTail {
   static var liveGate = Completer<void>()..complete();
   static var liveLines = <String>[];
   static var bigLog = false;
-  bool _resumed = false;
+  bool _resumed = false, closed = false;
+
+  /// The full read is part way through the log: connected, not all of it here yet.
+  static var halfRead = false;
+
+  @override
+  bool get readToEnd => !halfRead && super.readToEnd;
+
+  @override
+  Future<void> close() {
+    closed = true;
+    return super.close();
+  }
 
   @override
   void resumeFrom(int offset, {required bool truncated}) {
@@ -67,12 +79,15 @@ class _GatedTail extends SessionLogTail {
   Future<void> start() async {
     if (_resumed || historyBytes == 1 << 20) {
       await liveGate.future;
+      if (closed) return;
       reportStatus('live');
       if (liveLines.isNotEmpty) feed(Uint8List.fromList(utf8.encode('${liveLines.join('\n')}\n')));
       return;
     }
     last = this;
-    if (bigLog) onMeasured?.call(0, 10 << 20);
+    final log = utf8.encode('${chatLog.join('\n')}\n').length;
+    final end = halfRead ? log + (1 << 20) : log; // half read: the log is longer than what arrives
+    if (bigLog) onMeasured?.call(end - (10 << 20), end);
     await gate.future;
     reportStatus('live');
     feed(Uint8List.fromList(utf8.encode('${chatLog.join('\n')}\n')));
@@ -85,6 +100,7 @@ void main() {
     _GatedTail.liveGate = Completer<void>()..complete();
     _GatedTail.liveLines = [];
     _GatedTail.bigLog = false;
+    _GatedTail.halfRead = false;
     chatFreshCap = 4 << 20;
     chatCache = null;
     SshExec.debugConnect = null;
@@ -179,6 +195,57 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a history that starts before the preview has connected does not close the preview', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveGate = Completer<void>();
+    // Longer than the fixture log, so the history has not reached what the preview shows.
+    _GatedTail.liveLines = [jsonEncode({'type': 'progress', 'pad': 'x' * 300000}), _user('late', 'newest in the last stretch')];
+    _GatedTail.halfRead = true;
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    _GatedTail.gate.complete();
+    await settle(tester);
+    await settle(tester);
+    _GatedTail.liveGate.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a history read that pauses part way keeps the preview', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveLines = [jsonEncode({'type': 'progress', 'pad': 'x' * 300000}), _user('late', 'newest in the last stretch')];
+    _GatedTail.halfRead = true;
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    _GatedTail.gate.complete(); // part of the history, then nothing
+    await settle(tester);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('a log shorter than the seed still replaces it once the read goes quiet', (tester) async {

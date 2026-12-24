@@ -8,7 +8,8 @@ typedef MediaHit = ({String kind, String ref, String? name, String? toolId, int 
 
 /// What a batch of full log lines says about media. Plain records and lists,
 /// so it crosses isolates.
-/// A published artifact's link. Kept identical to plugins/artifacts/artifacts.mjs `ARTIFACT_URL`, so the count matches its tab.
+/// A published artifact's link. Kept identical to plugins/artifacts/artifacts.mjs `ARTIFACT_URL`, so the same text counts in both. The chat's count can be higher than the tab's:
+/// the cache keeps an earlier session's artifacts, the tab reads only the current transcript.
 final artifactUrl = RegExp(r'https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+');
 
 /// Whether a tool call publishes an artifact: the Artifact tool (its other actions list, read or quote templates) and the

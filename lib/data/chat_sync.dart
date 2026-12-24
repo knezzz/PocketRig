@@ -213,7 +213,10 @@ class ChatSync {
     // stop() may have run during the cursor reads: don't spawn a worker after it.
     if (targets.isEmpty || _stopped) return false;
     final script = syncScript(targets);
-    final out = await (_exec ?? (h.isLocal ? _runLocal : HostWorker.of(h).run))(script);
+    // A grown read (one huge line, up to 16 MB) needs longer on a slow link: timing out would retry the same read for ever.
+    final timeout = Duration(seconds: targets.any((t) => t.cap > _deltaBytes) ? 90 : 30);
+    final exec = _exec;
+    final out = exec != null ? await exec(script) : h.isLocal ? await _runLocal(script) : await HostWorker.of(h).run(script, timeout: timeout);
     var behind = false;
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;

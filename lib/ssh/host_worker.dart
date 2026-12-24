@@ -58,11 +58,13 @@ class HostWorker {
   /// How many times the isolate was started (tests).
   static int spawns = 0;
 
-  Future<Uint8List> run(String script) async {
+  /// [timeout] covers the connect and the whole command: a silent socket fails at it (a dead socket stalled a sync cycle 90 s; a 1 MB
+  /// cycle takes about 2 s). A grown read (one huge line) asks for longer, so a slow link does not retry it for ever.
+  Future<Uint8List> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
     await _ready();
     final id = _id++, done = _runs[id] = Completer<Uint8List>();
-    _to!.send(['run', id, script]);
-    return done.future.timeout(const Duration(seconds: 30), onTimeout: () { // a dead socket stalled a sync cycle 90 s; a 1 MB cycle takes about 2 s
+    _to!.send(['run', id, script, timeout.inMilliseconds - 2000]);
+    return done.future.timeout(timeout, onTimeout: () {
       _runs.remove(id); // this run only: the worker keeps its tails
       throw TimeoutException('sync on ${host.name}');
     }).whenComplete(() {
@@ -155,7 +157,7 @@ Future<dynamic> Function(Host host)? debugClientFor;
 const maxChannels = 8;
 
 /// How long the worker waits for a sync's output before giving up on that run alone (it closes that run's channel then).
-Duration runLimit = const Duration(seconds: 28);
+Duration runLimit = const Duration(seconds: 80);
 
 class _Conn {
   _Conn(this.client);
@@ -238,7 +240,7 @@ Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
     final msg = m as List;
     switch (msg[0]) {
       case 'run':
-        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String));
+        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String, msg.length > 3 && (msg[3] as int) < runLimit.inMilliseconds ? Duration(milliseconds: msg[3] as int) : runLimit));
       case 'tail':
         unawaited(_tailJob(msg[2] as SendPort, conns, sessions, stopped, msg[1] as int, msg[3] as String, msg[4] as int, msg[5] as bool, msg[6] as int));
       case 'stop':
@@ -253,7 +255,7 @@ Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
   }
 }
 
-Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
+Future<void> _runJob(SendPort out, _Conns conns, int id, String script, Duration limit) async {
   _Conn? c;
   dynamic session;
   try {
@@ -261,7 +263,7 @@ Future<void> _runJob(SendPort out, _Conns conns, int id, String script) async {
     session = await c.client.execute(diesWithChannel(script));
     unawaited((session.stderr as Stream<dynamic>).drain<void>());
     final all = BytesBuilder(copy: false);
-    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(runLimit);
+    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(limit);
     out.send((id, TransferableTypedData.fromList([all.takeBytes()])));
   } catch (e) {
     out.send((id, e is HostKeyChangedException ? e : '$e'));

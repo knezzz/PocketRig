@@ -285,15 +285,23 @@ class _MediaPageState extends State<_MediaPage> {
     if (host == null) return;
     setState(() => _error = null);
     try {
-      final bytes = await mediaBytes(host, widget.path);
       if (!isVideoPath(widget.path)) {
+        final bytes = await mediaBytes(host, widget.path);
         if (mounted) setState(() => _bytes = bytes);
         return;
       }
-      // The player wants a file: keep one copy per path in the temp folder.
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/media-${widget.path.hashCode.toUnsigned(32)}-${widget.path.split('/').last}');
-      await file.writeAsBytes(bytes, flush: true);
+      // The player wants a file: the saved copy as it is (no read into memory, no copy), else download it.
+      var file = await mediaCache?.cachedFile(host, widget.path);
+      if (file == null) {
+        final bytes = await mediaBytes(host, widget.path);
+        file = await mediaCache?.cachedFile(host, widget.path);
+        if (file == null) {
+          // Not kept (too big for the cache, or no cache): one copy per path in the temp folder.
+          final dir = await getTemporaryDirectory();
+          file = File('${dir.path}/media-${widget.path.hashCode.toUnsigned(32)}-${widget.path.split('/').last}');
+          await file.writeAsBytes(bytes, flush: true);
+        }
+      }
       final video = VideoPlayerController.file(file);
       try {
         await video.initialize();

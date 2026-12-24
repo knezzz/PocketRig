@@ -151,6 +151,20 @@ void main() {
       expect(calls, ['one']);
     });
 
+    test('cachedFile gives the saved file itself, only while it is fresh and there', () async {
+      final c = memory();
+      addTearDown(c.close);
+      final cache = MediaCache(c);
+      expect(await cache.cachedFile(host, '/w/v.mp4'), isNull, reason: 'nothing saved yet');
+      await cache.get(host, '/w/v.mp4', fetch: source([], 'film'));
+      final file = await cache.cachedFile(host, '/w/v.mp4');
+      expect(utf8.decode(await file!.readAsBytes()), 'film');
+      expect(file.path, startsWith(dir.path), reason: 'the cache folder, not a copy');
+
+      await file.delete(); // the OS purged it
+      expect(await cache.cachedFile(host, '/w/v.mp4'), isNull);
+    });
+
     test('a newer chat line makes it stale; Reload forces a fetch', () async {
       final c = memory();
       addTearDown(c.close);

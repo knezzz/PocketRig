@@ -49,9 +49,30 @@ class _GatedTail extends SessionLogTail {
   _GatedTail(super.host, super.path);
   static var gate = Completer<void>();
   static _GatedTail? last;
+
+  /// The preview read (a seeded chat resumed from its offset, or a long log's last stretch) waits for [liveGate] and
+  /// replays [liveLines], none by default; [bigLog] makes the full read report a log too long to open in one go.
+  static var liveGate = Completer<void>()..complete();
+  static var liveLines = <String>[];
+  static var bigLog = false;
+  bool _resumed = false;
+
+  @override
+  void resumeFrom(int offset, {required bool truncated}) {
+    _resumed = true;
+    super.resumeFrom(offset, truncated: truncated);
+  }
+
   @override
   Future<void> start() async {
+    if (_resumed || historyBytes == 1 << 20) {
+      await liveGate.future;
+      reportStatus('live');
+      if (liveLines.isNotEmpty) feed(Uint8List.fromList(utf8.encode('${liveLines.join('\n')}\n')));
+      return;
+    }
     last = this;
+    if (bigLog) onMeasured?.call(0, 10 << 20);
     await gate.future;
     reportStatus('live');
     feed(Uint8List.fromList(utf8.encode('${chatLog.join('\n')}\n')));
@@ -61,6 +82,9 @@ class _GatedTail extends SessionLogTail {
 void main() {
   late _Cache cache;
   tearDown(() async {
+    _GatedTail.liveGate = Completer<void>()..complete();
+    _GatedTail.liveLines = [];
+    _GatedTail.bigLog = false;
     chatFreshCap = 4 << 20;
     chatCache = null;
     SshExec.debugConnect = null;
@@ -109,6 +133,49 @@ void main() {
     await tester.scrollUntilVisible(find.text('newest of the full read', findRichText: true), 100,
         scrollable: find.descendant(of: find.byWidgetPredicate((w) => w is ListView && w.reverse), matching: find.byType(Scrollable)).first);
     expect(find.text('newest of the full read', findRichText: true), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a seeded chat shows a line appended after the seed without waiting for the older history', (tester) async {
+    cache = _Cache(CachedChat(_log, 5, false, [_user('seed', 'only in the seed')], seeded: true));
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.gate = Completer<void>(); // the older history never arrives in this test
+    _GatedTail.liveLines = [_user('late', 'written after the seed')];
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('written after the seed', findRichText: true), findsOneWidget);
+    expect(find.text('only in the seed', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty, reason: 'the preview is not saved');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+    expect(cache.appended, isEmpty, reason: 'closing before the swap writes nothing');
+  });
+
+  testWidgets('a chat with no row on a long log shows its last stretch first, then the older history replaces it', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveLines = [_user('late', 'newest in the last stretch')];
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty, reason: 'no row is made until the swap');
+
+    _GatedTail.gate.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsNothing, reason: 'the full read replaced the preview');
+    expect(cache.appended, isNotEmpty);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));

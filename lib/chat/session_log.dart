@@ -58,7 +58,11 @@ class SessionLogTail {
   static SessionLogTail Function(Host host, String path) factory = SessionLogTail.new;
 
   /// A tail for [path] made by [factory].
-  static SessionLogTail create(Host host, String path) => factory(host, path);
+  static SessionLogTail create(Host host, String path, {int? historyBytes}) {
+    final tail = factory(host, path);
+    if (historyBytes != null) tail.historyBytes = historyBytes;
+    return tail;
+  }
 
   /// Emits a status line (for fakes that don't connect).
   @protected
@@ -72,7 +76,10 @@ class SessionLogTail {
 
   /// How much of an existing log to read on open (a long session can run
   /// to tens of MB; older turns aren't loaded).
-  final int historyBytes;
+  int historyBytes;
+
+  /// Called when the read starts at a measured place: where it starts and where the log ends.
+  void Function(int from, int end)? onMeasured;
 
   final _lines = StreamController<String>.broadcast();
   final _status = StreamController<String>.broadcast();
@@ -218,6 +225,7 @@ class SessionLogTail {
           _offset = from;
           truncated = from > 0;
           _dropFirstLine = truncated;
+          onMeasured?.call(from, _end!);
         }
         _resuming = false;
       case true:

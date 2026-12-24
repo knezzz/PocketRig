@@ -1,5 +1,6 @@
 import 'action_rows.dart' show ActionRows;
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
@@ -306,6 +307,12 @@ class _ChatPageState extends State<ChatPage> {
   /// A seeded chat's offset, until the full read replaces it. Lines read meanwhile are decoded in batches
   /// (as [_drain] does) into [_fresh], so the raw log is never held whole; [_hold] is the batch waiting.
   int? _seedOffset;
+  SessionLogTail? _liveTail; // the preview read, while [_seedOffset] holds the full one
+  StreamSubscription<String>? _liveSub;
+  bool _restartPending = false;
+
+  /// How much a long log's full read takes (it is cut to the cache's 4 MB anyway), and how much of its end shows first.
+  static const _historyBytes = 6 << 20, _previewBytes = 1 << 20;
   final _hold = <String>[];
   var _fresh = ChatTranscript();
   final _freshSaved = <String>[];
@@ -347,6 +354,7 @@ class _ChatPageState extends State<ChatPage> {
     if (!mounted || !_started) return;
     if (_awayLong()) setState(_settle);
     _tail?.reopen();
+    _liveTail?.reopen();
     _pollSeat();
   }
 
@@ -421,6 +429,7 @@ class _ChatPageState extends State<ChatPage> {
     _scroll.dispose();
     _reconnect?.cancel();
     _tail?.close();
+    _stopLive();
     _seatPoll?.cancel();
     _gitPoll?.cancel();
     _panePoll?.cancel();

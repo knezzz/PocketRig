@@ -1,3 +1,4 @@
+import 'action_rows.dart' show ActionRows;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -75,7 +76,7 @@ import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'rig_screen.dart' show editRigSpec;
 import 'terminal_screen.dart';
 import 'questions_tab.dart' show QuestionsWaitingLine;
-
+import 'rig/output_tab.dart' show openOutput;
 part 'chat/chat_log.dart';
 part 'chat/chat_media.dart';
 part 'chat/chat_send.dart';
@@ -159,6 +160,7 @@ class ChatPage extends StatefulWidget {
       this.active = true,
       this.draft,
       this.header,
+      this.teamRows,
       this.pickers = true,
       this.readOnly = false});
   final String rigName;
@@ -196,6 +198,9 @@ class ChatPage extends StatefulWidget {
 
   /// Where an [embedded] page tells the pager's header what it shows.
   final ValueNotifier<ChatHeaderInfo?>? header;
+
+  /// The team's ⋯ rows, added to this agent's menu where the team's bar sits over the header without a ⋯ of its own.
+  final ActionRows Function(BuildContext context)? teamRows;
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -480,8 +485,8 @@ class _ChatPageState extends State<ChatPage> {
             : ArtifactViewer(path: path)));
   }
 
-  /// Files this session changed, newest first, with their line counts.
-  List<MapEntry<String, (int, int)?>> get _files => _transcript.changedFiles.entries.toList().reversed.toList();
+  /// Files this session changed, newest first, with their line counts (see [chipFiles]).
+  List<MapEntry<String, (int, int)?>> get _files => chipFiles(_transcript);
 
   /// Pull requests this session opened, plus the branch's own PR.
   /// PRs this session opened, looked up once each by URL: name, state and size.
@@ -512,13 +517,6 @@ class _ChatPageState extends State<ChatPage> {
 
   void _openUrl(Uri u) => launchUrl(u, mode: LaunchMode.externalApplication);
 
-  /// A path shown relative to the session's folder.
-  String _relative(String path) {
-    final cwd = _seat.cwd ?? _transcript.cwd;
-    return cwd != null && path.startsWith('$cwd/') ? path.substring(cwd.length + 1) : path;
-  }
-
-  /// A sheet with every file, artifact or pull request of one kind.
   /// Presses Esc in the agent's pane: Claude Code stops the turn it's on.
   Future<void> _interrupt() async {
     final host = AppScope.read(context).active;
@@ -861,7 +859,9 @@ class _ChatPageState extends State<ChatPage> {
       if (widget.rigName != 'no team' || project == null) widget.rigName,
     ].join(' › ');
     final subtitle = [
-      where,
+      // A loose agent's name is its chat title: the tmux session it runs in comes first, so it is the last to go.
+      if (_loose && widget.seat.sessionName != null && widget.seat.sessionName != widget.seat.logicalId) widget.seat.sessionName!,
+      if (widget.teamRows == null) where, // the Mac's team header above already says project › team
       if (worktree != null) worktree,
       if (_starting && _logPath == null) 'starting…',
       if ((_logPath != null || _cached != null) && _status != 'live') _status,

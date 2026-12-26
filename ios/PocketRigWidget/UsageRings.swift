@@ -71,13 +71,15 @@ struct UsageWindow: Codable {
     var shortLabel: String { window == "five_hour" ? "5h" : "weekly" }
 
     // Render-time rules from SPEC.md, evaluated against the timeline entry's date.
+    /// A window past its reset has no reading yet: 0, never the old number (the same rule as the app's usedAt).
+    func used(at now: Date) -> Double { resetsAt > now ? usedPercent : 0 }
     func pace(at now: Date) -> Double {
-        min(max(1 - resetsAt.timeIntervalSince(now) / windowSeconds, 0), 1)
+        resetsAt <= now ? 0 : min(max(1 - resetsAt.timeIntervalSince(now) / windowSeconds, 0), 1)
     }
-    func ahead(at now: Date) -> Double { usedPercent / 100 - pace(at: now) }
+    func ahead(at now: Date) -> Double { used(at: now) / 100 - pace(at: now) }
     /// Percent points ahead of even pace, rounded like the app's strip: used% minus round(pace%).
-    func aheadPoints(at now: Date) -> Double { usedPercent - (pace(at: now) * 100).rounded() }
-    func isStale(at now: Date) -> Bool { now.timeIntervalSince(asOf) > 3600 }
+    func aheadPoints(at now: Date) -> Double { used(at: now) - (pace(at: now) * 100).rounded() }
+    func isStale(at now: Date) -> Bool { now.timeIntervalSince(asOf) > 3600 || resetsAt <= now }
 
     /// design.md §5: "in 4h 50m" / "in 42m" / "in 2d 4h" / "now", rounded down.
     func resetPhrase(at now: Date) -> String {
@@ -95,6 +97,7 @@ struct UsageWindow: Codable {
     }
     /// Full line under a ring ("Resets in 4h 50m" / "Updated 3h ago") or the short row form ("in 4h 50m" / "3h ago").
     func statusLine(at now: Date, short: Bool) -> String {
+        if resetsAt <= now { return short ? "no reading" : "No reading since reset" }
         if isStale(at: now) { return short ? agoPhrase(at: now) : "Updated " + agoPhrase(at: now) }
         let p = resetPhrase(at: now)
         return short ? p : "Resets " + p

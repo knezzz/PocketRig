@@ -12,7 +12,7 @@ import 'package:pocket_rig/ui/terminal_screen.dart';
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('chat and terminal share one AgentHeader: the agent icon at the mark, the name, Terminal | Chat; a phone adds the context bar',
+  testWidgets('chat and terminal share one AgentHeader: the agent icon at the mark, the name, Chat | Terminal; no context bar (Details has it)',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -36,17 +36,16 @@ void main() {
       final mark = find.descendant(of: header, matching: find.byType(StatusShape)).first; // the name row comes first
       expect(tester.widget<StatusShape>(mark).status, Status.of(seat.state));
       expect(tester.getCenter(mark).dx, greaterThan(tester.getTopRight(find.descendant(of: header, matching: find.text('lead')).first).dx), reason: 'after the name');
-      // One button: the other view's name.
-      expect(find.descendant(of: header, matching: find.widgetWithText(OutlinedButton, screen is ChatScreen ? 'Terminal' : 'Chat')), findsOneWidget);
-      if (seat.contextUsedPercent != null) {
-        expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsOneWidget, reason: 'the phone row');
-      }
+      // Both segments, the view on screen filled.
+      expect(find.descendant(of: header, matching: find.byIcon(Icons.chat_bubble_outline)), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.byIcon(Icons.terminal)), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsNothing, reason: 'context lives in Details');
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('on the Mac every agent header has the context % before Info and a 2 px line along its bottom edge (no phone bar)', (tester) async {
+  testWidgets('on the Mac no agent header carries the context (no %, no bar, no line): Details has it', (tester) async {
     isDesktop = true;
     addTearDown(() => isDesktop = false);
     await tester.binding.setSurfaceSize(const Size(1400, 900));
@@ -64,18 +63,26 @@ void main() {
       }
       final header = find.byType(AgentHeader);
       expect(find.descendant(of: header, matching: find.byType(ContextBar)), findsNothing, reason: 'no phone row on the Mac');
-      expect(find.descendant(of: header, matching: find.text('${pct.round()}%')), findsOneWidget, reason: '${screen.runtimeType}: the %');
-      final line = find.descendant(of: header, matching: find.byType(FractionallySizedBox));
-      expect(line, findsOneWidget);
-      expect(tester.widget<FractionallySizedBox>(line).widthFactor, closeTo(pct / 100, .001), reason: 'its width is the percent of the header');
-      expect(tester.getSize(find.ancestor(of: line, matching: find.byType(Align)).first).height, 2, reason: '2 px high');
-      expect(tester.getBottomLeft(line).dy, tester.getBottomLeft(header).dy, reason: 'along the bottom edge');
+      expect(find.descendant(of: header, matching: find.text('${pct.round()}%')), findsNothing, reason: '${screen.runtimeType}: no %');
+      expect(find.descendant(of: header, matching: find.byType(FractionallySizedBox)), findsNothing, reason: 'no line under the header: the dock has the context bar');
+      if (screen is ChatScreen) {
+        // One ⋯ where the team's bar stacks over the agent's header: the agent's, with the team's rows in it; the branch once.
+        expect(find.byTooltip('Team options'), findsNothing);
+        expect(find.byTooltip('Menu'), findsOneWidget);
+        expect(find.text('feat/409-retry').evaluate().length, lessThanOrEqualTo(1), reason: 'the branch is in the team header only');
+        await tester.tap(find.byTooltip('Menu'));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Message all'), findsOneWidget, reason: 'the team rows are in the agent menu');
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump(const Duration(seconds: 1));
+      }
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('on a wide window the header is one row: the name sits level with Switch to terminal', (tester) async {
+  testWidgets('on a wide window the header is one row: the name sits level with the Chat | Terminal switch', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final store = await installFakes();
@@ -86,7 +93,7 @@ void main() {
     }
     final header = find.byType(AgentHeader);
     final name = tester.getCenter(find.descendant(of: header, matching: find.text('lead')).first); // the seat tabs repeat it
-    final terminal = tester.getCenter(find.descendant(of: header, matching: find.text('Switch to terminal')));
+    final terminal = tester.getCenter(find.descendant(of: header, matching: find.text('Terminal')));
     expect((name.dy - terminal.dy).abs(), lessThan(6), reason: 'one row, not stacked lines');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

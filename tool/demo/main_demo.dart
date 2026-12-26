@@ -15,13 +15,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show debugRepaintRainbowEnabled;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/schedules.dart' show Schedule;
-import 'package:pocket_rig/ui/schedules.dart' show ComputerSchedulesScreen;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -29,16 +29,21 @@ import 'package:pocket_rig/ui/appearance.dart';
 import 'package:pocket_rig/ui/debug_overlay_setting.dart' show debugOverlay;
 import 'package:pocket_rig/terminal/transport.dart' show SeatTarget, debugOpenTerminal;
 import 'package:pocket_rig/ui/desktop_shell.dart' show shownDetailPane;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, panelRouteName;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, NavRow, panelRouteName;
 import 'package:pocket_rig/ui/status_shape.dart' show Status;
-import 'package:pocket_rig/ui/usage_strip.dart' show debugUsageClock;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
-import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
+import 'package:pocket_rig/ui/new_sheet.dart' show NewKind, showNew;
+import '../../test/fake_dialog.dart' show bashDialogLook, isAnswerLook;
+import 'package:pocket_rig/ui/agent_panels.dart' show DockTab;
+import 'package:pocket_rig/ui/computer_page.dart' show ComputerPage, ComputerTab;
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:pocket_rig/data/chat_cache.dart' show ChatCache, RigMedia, chatCache, chatKey;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show showPanelsSheet;
-import 'package:pocket_rig/ui/rig/rig_host.dart' show rigRoute;
+import 'package:pocket_rig/ui/rig_screen.dart' show rigRoute;
 import 'package:pocket_rig/ui/artifact_viewer.dart' show ArtifactViewer;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/data/git_status.dart' show Worktree;
@@ -164,6 +169,9 @@ Future<String> _demoScan(String cmd) async {
       _ => '',
     };
   }
+  // Answering a permission card: the pane shows the lead's Bash dialog, and the keys go in (nothing is typed anywhere).
+  if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
+  if (cmd.contains('POCKETRIG_READY') && cmd.contains('send-keys')) return 'POCKETRIG_READY\nPOCKETRIG_SENT\n';
   // Schedules: the list the mockups show, and any change "works" (nothing is changed).
   if (cmd.contains('pr-json')) return _demoSchedules();
   if (cmd.contains('pocketrig-schedule-ok')) return 'pr-home /Users/me\npocketrig-schedule-ok\n';
@@ -220,6 +228,10 @@ Future<HostStore> demoSetup({String variant = ''}) async {
             if (h.id == homelab.id && (req.url.path.startsWith('/api/apps/v1/') || req.url.path == '/api/gateway/participants')) {
               return _coreApp(req);
             }
+            // A typed reply to a waiting agent (message delivery): accepted, as a real daemon does for a seat that is up.
+            if (req.method == 'POST' && req.url.path == '/api/transport/send') {
+              return http.Response(jsonEncode({'ok': true, 'outcome': 'delivered'}), 200, headers: {'content-type': 'application/json'});
+            }
             // Everything else is the fixtures' daemon. A request can be sent once, so this one is copied for it.
             final copy = http.Request(req.method, req.url)
               ..headers.addAll(req.headers)
@@ -262,9 +274,11 @@ Future<HostStore> demoSetup({String variant = ''}) async {
 
 /// A usage reading for the two demo hosts (the Rigs home's host header shows it: bars on a Mac, '5h 71% · week 34%' on a phone),
 /// refreshed every minute so it never goes stale while the demo runs. Demo only: no board and no shipped build sees it.
+int _demoFiveHour = 71; // 'usage-red' sets it to 88: an account at 80+ on the Usage page
+
 void _demoUsage() {
   // The fixtures pin the usage clock to a day in the past (for the goldens): the demo's readings are relative to now, so read them at now.
-  debugUsageClock = null;
+  debugClock = null;
   HostUsage claude(String host, int five, int week) {
     final now = DateTime.now().toUtc();
     return HostUsage(host: host, provider: 'claude', windows: [
@@ -275,20 +289,51 @@ void _demoUsage() {
 
   void set() => usageNow.set([
         // homelab: 5h over pace (red), week under (green); macbook: both on pace (grey).
-        (homelab, [claude('local', 71, 34)]),
+        (homelab, [claude('local', _demoFiveHour, _demoFiveHour > 80 ? 48 : 34)]),
         (macbook, [claude('local', 61, 43)]),
       ]);
+  providerFiveHour = _demoFiveHour; // the Usage page reads the fake daemon's provider status, not usageNow
   set();
   Timer.periodic(const Duration(minutes: 1), (_) => set());
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // flutter run --debug --dart-define=REPAINT_RAINBOW=true: every layer that repaints flashes (only a spinner's own should).
+  debugRepaintRainbowEnabled = const bool.fromEnvironment('REPAINT_RAINBOW');
   final store = await demoSetup(variant: _variant);
-  if (_variant.isEmpty) _demoUsage();
+  if (_variant.isEmpty) {
+    _demoUsage();
+    // An answered question from conveyor's lead, two days old (not in Done today), so its Questions tab is not empty.
+    final then = DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String();
+    queueAdded.add({
+      'qitemId': 'demo-answered',
+      'state': 'done',
+      'priority': 'routine',
+      'humanIntent': 'ask',
+      'summary': 'Ship the retry fix behind a flag?',
+      'body': '',
+      'sourceSession': 'lead@conveyor',
+      'destinationSession': 'me@external',
+      'tsCreated': then,
+      'tsUpdated': then,
+      'humanQuestions': [
+        {
+          'id': 'q',
+          'question': 'Ship the retry fix behind a flag?',
+          'options': [
+            {'id': 'flag', 'label': 'Yes, behind a flag'},
+            {'id': 'on', 'label': 'No, ship it on'},
+          ],
+        }
+      ],
+      'humanAnswers': {'q': 'flag'},
+    });
+  }
   if (demoThemeMode case final mode?) appearance.value = mode;
   // No deep links and so no push registration (no notification permission dialog), and no debug-panel bug button.
   debugOverlay.value = false;
+  watchWindowActive(); // as the app does: spinners and dots stand still while another app is in front
   runApp(PocketRigApp(store: store, deepLinks: false));
   if (_screen.isNotEmpty) Future<void>.delayed(const Duration(seconds: 3), () => _open(_screen));
   // scripts/demo-screen.sh writes a screen name here; the running demo opens it (no rebuild, no clicking).
@@ -350,6 +395,19 @@ void _open(String screen) {
     inboxRequests.value++;
     return;
   }
+  // Home: close whatever is open, so the shell's own first page shows (phone Home on a phone-sized window).
+  if (screen == 'home') {
+    (shownDetailPane() ?? navigatorKey.currentState)?.popUntil((r) => r.isFirst);
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    _find((w) => w is NavigationBar, (w) => (w as NavigationBar).onDestinationSelected?.call(0)); // the phone bar's Home tab
+    _find((w) => w is NavRow && w.label == 'Home', (w) => (w as NavRow).onTap?.call()); // the Mac sidebar's Home row
+    return;
+  }
+  // The Usage page with homelab's Claude account at 88% (red), or back at 71% (amber).
+  if (screen == 'usage-red' || (screen == 'usage' && _demoFiveHour != 71)) {
+    _demoFiveHour = screen == 'usage-red' ? 88 : 71;
+    _demoUsage();
+  }
   // The New sheet in each state, so a capture needs no clicking: new, and the typed path checked (a git folder, no such
   // folder, a file, a folder that is not git).
   final typed = switch (screen) {
@@ -359,6 +417,12 @@ void _open(String screen) {
     'new-path-nogit' => '/srv/x',
     _ => null,
   };
+  // The Start team sheet: the New sheet on its team kind, whose button is 'Start team'.
+  if (screen == 'start-team') {
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    if (navigatorKey.currentContext case final c?) showNew(c, kind: NewKind.rig);
+    return;
+  }
   if (screen == 'new' || typed != null) {
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
     if (navigatorKey.currentContext case final c?) showNew(c, typed: typed);
@@ -382,8 +446,10 @@ void _open(String screen) {
   final sheet = switch (screen) {
     'panels' => (BuildContext c) => showPanelsSheet(c, seats.first, const []),
     'seat' => (BuildContext c) => showSeatSheet(c, 'conveyor', seats.first),
+    // conveyor's lead asks you: the Questions tab with its question card.
+    'questions' => (BuildContext c) => showPanelsSheet(c, seats.first, const [], initial: DockTab.questions),
     'rig-menu' => (BuildContext c) => showRigActions(c, rigFromFixture('r-conveyor'), seats),
-    'stop-rig' => (BuildContext c) => confirmStopRig(c, rigFromFixture('r-conveyor'), seats),
+    'stop-rig' => (BuildContext c) => confirmStopRig(c, rigFromFixture('r-conveyor'), seats: seats),
     // The New worktree sheet with a name typed that collides: app has the worktree flaky-ci, so flaky/ci makes its folder.
     'new-worktree' => (BuildContext c) => newWorktree(c, homelab, app, null, 'flaky/ci'),
     // The dirty Delete dialog for app's flaky-ci worktree (the demo shell lists two changed files there).
@@ -413,6 +479,12 @@ void _open(String screen) {
     'rig' => rigPage('r-conveyor'),
     'rig-graph' => rigPage('r-conveyor', initialTab: 1),
     'rig-work' => rigPage('r-conveyor', tab: 1),
+    'tiles' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.tiles),
+    'output' => rigRoute(rigFromFixture('r-conveyor'), 'app', open: RigTab.output),
+    'project-status' => const ProjectScreen(path: app, tab: 6),
+    'usage' || 'usage-red' => const UsageScreen(),
+    'computers' || 'computers-menu' || 'computer' => ComputerPage(host: homelab),
+    'computer-settings' => ComputerPage(host: homelab, tab: ComputerTab.settings),
     'rig-code' => rigPage('r-conveyor', tab: 3),
     'rig-progress' => rigPage('r-conveyor', tab: 2),
     'rig-stopped' => rigPage('r-research'),
@@ -433,7 +505,7 @@ void _open(String screen) {
     // app has a project shell in the demo scan: its page on the Shells tab.
     'project-shells' => const ProjectScreen(path: app, tab: 4),
     'project-schedules' => const ProjectScreen(path: app, tab: 5),
-    'schedules' => ComputerSchedulesScreen(host: homelab),
+    'schedules' => ComputerPage(host: homelab, tab: ComputerTab.schedules),
     // The Worktrees tab (ending in the dashed New worktree row), and a worktree's page (its Changes, and the ⋯ with Delete worktree…).
     'project-worktrees' => const ProjectScreen(path: app, tab: 2),
     'worktree' => WorktreeScreen.load(host: homelab, project: Project(path: app), name: 'flaky-ci'),
@@ -456,6 +528,27 @@ void _open(String screen) {
   nav?.popUntil((r) => r.isFirst);
   // Named like the shell's own pushes, so a page opened in the content panel shows no back arrow, as from the sidebar.
   nav?.push(MaterialPageRoute<void>(settings: const RouteSettings(name: panelRouteName), builder: (_) => page));
+  // The Computers ⋯ menu open: homelab's (it has a stopped team, so Restore all stopped teams… is in it), once the page is built.
+  if (screen == 'computers-menu') {
+    Future<void>.delayed(const Duration(seconds: 1),
+        () => _find((w) => w is IconButton && w.tooltip == 'More for homelab', (w) => (w as IconButton).onPressed?.call()));
+  }
+}
+
+/// Calls [then] on the first widget under the app that [test] accepts (a demo stands in for a tap).
+void _find(bool Function(Widget) test, void Function(Widget) then) {
+  var done = false;
+  void visit(Element e) {
+    if (done) return;
+    if (test(e.widget)) {
+      done = true;
+      then(e.widget);
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  navigatorKey.currentContext?.visitChildElements(visit);
 }
 
 /// One line per family, then a box-drawn table whose right edge shows a glyph drawn at the wrong width.
@@ -486,6 +579,7 @@ class _DemoMedia extends ChatCache {
       ..add([
         RigMedia('file', '$app/src/rig/router.ts', null, now, key),
         RigMedia('file', '$app/docs/retry-design.md', null, now, key),
+        RigMedia('file', '$app/reports/test-report.html', null, now, key),
         RigMedia('file', '$app/reports/plain-report.html', null, now, key),
         RigMedia('file', '$app/reports/styled-report.html', null, now, key),
         RigMedia('image', '$app/docs/retry-flow.png', null, now, key),

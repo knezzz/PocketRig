@@ -63,4 +63,13 @@ void main() {
       expect(contrastRatio(k.faint, bg), greaterThanOrEqualTo(4.5), reason: '$bg');
     }
   });
+
+  test('the one identity palette: white reads on every colour at 4.5:1; a retired colour reads as the nearest hue; a hand-picked one stays', () {
+    for (final c in hostPalette) {
+      expect(contrastRatio(Colors.white, c), greaterThanOrEqualTo(4.5), reason: '$c');
+    }
+    final teal = Host(id: 'h', name: 'n', address: 'a', sshUser: 'u', color: 0xFF00897B);
+    expect(hostPalette, contains(hostColor(teal)), reason: 'the old teal is not in the palette any more');
+    expect(hostColor(Host(id: 'h', name: 'n', address: 'a', sshUser: 'u', color: 0x12345678)), const Color(0x12345678));
+  });
 }

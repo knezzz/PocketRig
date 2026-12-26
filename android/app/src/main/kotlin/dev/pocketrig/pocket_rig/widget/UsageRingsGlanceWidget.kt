@@ -72,12 +72,12 @@ private class Palette(private val dark: Boolean) {
     val amber = if (dark) 0xFFFFC266 else 0xFFA86200
 
     /** Gray under 60, amber from 60, red from 80 (the app's usedColor). */
-    private fun used(r: Reading): Long = longArrayOf(muted, amber, red)[UsedColour.level(r.usedPercent)]
+    private fun used(r: Reading, now: Long): Long = longArrayOf(muted, amber, red)[UsedColour.level(r.used(now))]
 
     /** The percent text: [used], plain ink when stale. */
-    fun pace(r: Reading, now: Long): Long = if (r.stale(now)) ink else used(r)
+    fun pace(r: Reading, now: Long): Long = if (r.stale(now)) ink else used(r, now)
 
-    fun fill(r: Reading?, now: Long): Long = if (r == null || r.stale(now)) faint else used(r)
+    fun fill(r: Reading?, now: Long): Long = if (r == null || r.stale(now)) faint else used(r, now)
 }
 
 private fun Long.provider() = ColorProvider(Color(this))
@@ -149,7 +149,7 @@ private fun Small(context: Context, p: Palette, ring: Ring, r: Reading, now: Lon
         )
         Spacer(GlanceModifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("${r.usedPercent}%", style = style(if (r.stale(now)) colour else p.pace(r, now), 34, FontWeight.Bold))
+            Text("${r.used(now)}%", style = style(if (r.stale(now)) colour else p.pace(r, now), 34, FontWeight.Bold))
             Spacer(GlanceModifier.width(6.dp))
             Text(label(r.window), modifier = GlanceModifier.padding(bottom = 6.dp), style = style(p.muted, 12, FontWeight.Medium))
         }
@@ -205,12 +205,12 @@ private fun BarRow(context: Context, p: Palette, window: String, r: Reading?, no
         Spacer(GlanceModifier.width(6.dp))
         Image(
             provider = ImageProvider(barBitmap(context, barWidth, barDp, r, now, p)),
-            contentDescription = r?.let { "${label(window)} ${it.usedPercent}% used, ${it.resetLong(now)}" } ?: "${label(window)} no data",
+            contentDescription = r?.let { "${label(window)} ${it.used(now)}% used, ${it.resetLong(now)}" } ?: "${label(window)} no data",
             modifier = GlanceModifier.width(barWidth.dp).height((barDp + 6).dp),
         )
         if (number) {
             Text(
-                r?.let { "${it.usedPercent}%" } ?: "—",
+                r?.let { "${it.used(now)}%" } ?: "—",
                 modifier = GlanceModifier.width(40.dp),
                 style = style(if (r == null) p.faint else p.pace(r, now), 12, FontWeight.Bold, TextAlign.End),
             )
@@ -247,7 +247,7 @@ private fun barBitmap(context: Context, widthDp: Float, barDp: Int, r: Reading?,
     paint.color = p.track.toInt()
     canvas.drawRoundRect(RectF(0f, top, w.toFloat(), top + bar), bar / 2, bar / 2, paint)
     if (r == null) return bmp
-    val used = w * r.usedPercent.coerceIn(0, 100) / 100f
+    val used = w * r.used(now).coerceIn(0, 100) / 100f
     if (used > 0) {
         paint.color = p.fill(r, now).toInt()
         canvas.drawRoundRect(RectF(0f, top, used.coerceAtLeast(bar), top + bar), bar / 2, bar / 2, paint)

@@ -40,7 +40,7 @@ void main() {
     await settle();
     expect(find.byType(TerminalScreen), findsNothing);
     for (final to in ['terminal', 'chat', 'terminal', 'chat']) {
-      await tester.tap(find.widgetWithText(OutlinedButton, to == 'chat' ? 'Chat' : 'Terminal').first);
+      await tester.tap(find.byIcon(to == 'chat' ? Icons.chat_bubble_outline : Icons.terminal).first);
       await settle();
       expect(find.byType(TerminalScreen), to == 'terminal' ? findsOneWidget : findsNothing, reason: 'on $to');
     }
@@ -52,7 +52,7 @@ void main() {
     // The same from the terminal side.
     await tester.tap(find.text('open agent'));
     await settle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Terminal').first);
+    await tester.tap(find.byIcon(Icons.terminal).first);
     await settle();
     expect(find.byType(TerminalScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));

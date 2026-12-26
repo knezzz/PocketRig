@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/needs_you.dart' show PermissionAsk;
+import 'kit.dart' show navMouse;
 import 'link_button.dart';
 import 'status_shape.dart';
 import 'theme.dart';
@@ -19,11 +20,11 @@ class PermissionCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final style = mono12 ? mono(context, size: kCode, color: k.termFg) : TextStyle(fontSize: kText, height: 1.4, color: k.termFg);
+    final style = mono12 ? mono(context, size: kCode, color: k.ink) : TextStyle(fontSize: kText, height: 1.4, color: k.ink);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(8)),
       child: maxLines != null
           ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
           : ConstrainedBox(
@@ -93,29 +94,28 @@ class RequestCard extends StatelessWidget {
       child: Container(
         margin: margin,
         decoration: BoxDecoration(
-          color: k.surface,
+          color: done ? k.surface : k.waitFill,
           border: Border.all(color: done ? k.border : k.waitLine),
-          borderRadius: BorderRadius.circular(kRadius),
+          borderRadius: BorderRadius.circular(kPanelRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
-            color: done ? k.surface : k.waitFill,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(children: [
               // The card's one status mark: swapping it for an icon is a change here only.
-              if (!done) ...[const StatusShape(Status.needsYou, size: 10, semantics: false), const SizedBox(width: 10)],
+              if (!done) ...[const StatusShape(Status.needsYou, size: 20, semantics: false), const SizedBox(width: 10)],
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600))),
+                    Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: done ? null : k.wait))),
                     if (mark != null) mark!,
                   ]),
                   if (where != null && where!.isNotEmpty)
                     Text(where!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
                 ]),
               ),
-              if (age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: kSmall, color: done ? k.muted : k.wait))],
+              if (age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: done ? k.muted : k.wait))],
             ]),
           ),
           if (scrolls)
@@ -147,13 +147,17 @@ class NotSent extends StatelessWidget {
 
 /// "Open agent" under a card that has no answer bar to carry it: the same link, at the right, with a full-height tap row.
 class OpenAgent extends StatelessWidget {
-  const OpenAgent({super.key, required this.onPressed});
+  const OpenAgent({super.key, required this.onPressed, this.alone = false});
   final VoidCallback? onPressed;
+
+  /// The link is the card's whole footer: with a mouse its box hugs it, so no blank band is left under it. A finger keeps the full 48
+  /// box (17 above and below the link to land on). Beside a button it is centred in the button's height, as before.
+  final bool alone;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 2 * LinkButton.tapSlop() + 14,
-        child: Align(alignment: Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
+        height: alone && navMouse() ? 18 : 2 * LinkButton.tapSlop() + 14,
+        child: Align(alignment: alone && navMouse() ? Alignment.bottomRight : Alignment.centerRight, child: LinkButton('Open agent', onPressed: onPressed)),
       );
 }
 

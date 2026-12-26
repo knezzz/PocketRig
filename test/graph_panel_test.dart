@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -8,33 +7,20 @@ import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
-import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
+import 'package:pocket_rig/ui/inbox/needs_you_card.dart' show NeedsYouCard;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatPage;
-import 'package:pocket_rig/ui/open_agents_on.dart';
 import 'package:pocket_rig/ui/rig/graph_panel.dart';
 import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphCanvas, GraphSeatCard, RigGraph;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart';
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentView;
+import 'package:pocket_rig/ui/open_agents_on.dart' show openAgentsOn;
 import 'package:pocket_rig/ui/theme.dart';
 
+import 'fake_dialog.dart' show bashDialogLook, isAnswerLook;
 import 'golden/fixtures.dart';
 
 void main() {
-  test('Graph: clicking an agent shows: Chat by default, and the choice survives a restart', () async {
-    final dir = await Directory.systemTemp.createTemp('graph-peek');
-    addTearDown(() => dir.delete(recursive: true));
-    final f = File('${dir.path}/open-agents-on');
-    openAgentsOnFile = () async => f;
-    graphPeekView.value = AgentView.chat;
-    await loadGraphPeek();
-    expect(graphPeekView.value, AgentView.chat);
-    await setGraphPeek(AgentView.terminal);
-    graphPeekView.value = AgentView.chat; // a restart
-    await loadGraphPeek();
-    expect(graphPeekView.value, AgentView.terminal);
-    await setGraphPeek(AgentView.chat);
-  });
-
   Future<void> pumpGraph(WidgetTester tester, {double width = 1280, String rig = 'r-team', List<Seat>? only}) async {
     isDesktop = width >= 700;
     addTearDown(() => isDesktop = false);
@@ -57,6 +43,8 @@ void main() {
   }
 
   testWidgets('a click on a working seat opens the panel beside it: live chat, read only, no message box; Esc closes', (tester) async {
+    openAgentsOn.value = AgentView.chat; // a click shows what Open agents on says
+    addTearDown(() => openAgentsOn.value = AgentView.terminal);
     await pumpGraph(tester);
     await tester.tap(find.text('dev1').first);
     await tester.pump(const Duration(milliseconds: 500));
@@ -82,6 +70,51 @@ void main() {
     await tester.tap(find.text('dev1').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Which key?'), findsOneWidget);
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'a queue ask is answered through the queue, whatever the seat is doing');
+    expect(find.byType(NeedsYouCard), findsNothing, reason: 'the seat itself is not asking: nothing is typed into its terminal');
+    fleet.feedFor(homelab).attention = [];
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    closeGraphPanel();
+  });
+
+  testWidgets('a seat that asks in its own prompt AND has a queue ask shows both, each to its own target', (tester) async {
+    await pumpGraph(tester, rig: 'r-conveyor');
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue:ask2', kind: 'action', summary: 'Ship it behind the flag?', asker: 'review@conveyor', answerVerb: 'answer', revision: 'r1', recipient: 'me@external'),
+    ];
+    await tester.tap(find.text('review').first);
+    for (var n = 0; n < 5; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(NeedsYouCard), findsOneWidget, reason: 'its own prompt: answered in its terminal');
+    expect(find.byType(PersonReplyBox), findsOneWidget, reason: 'the queue ask: answered through the queue');
+    fleet.feedFor(homelab).attention = [];
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 300));
+    closeGraphPanel();
+  });
+
+  testWidgets('a long ask shows every line in the panel (summary as the title, the whole body, no 220 px box) and the reply box works', (tester) async {
+    final long = [for (var p = 1; p <= 12; p++) 'Paragraph $p: ${'the whole question, word after word, ' * 6}'].join('\n\n');
+    await pumpGraph(tester);
+    queueAdded.add({'qitemId': 'long', 'summary': 'Which key?', 'body': long});
+    addTearDown(queueAdded.clear);
+    final dev1 = nodes['r-team']!.firstWhere((n) => n['logicalId'] == 'dev1')['canonicalSessionName'] as String;
+    await tester.tap(find.text('dev1').first);
+    await tester.pump(const Duration(seconds: 1)); // the panel is open and the feed has read once
+    fleet.feedFor(homelab).attention = [
+      AttentionItem(id: 'queue-update:long', kind: 'update', summary: 'Which key?', asker: dev1, answerVerb: 'reply', revision: 'r1', recipient: 'me@external'),
+    ];
+    // ignore: invalid_use_of_protected_member
+    fleet.feedFor(homelab).notifyListeners(); // the feed read it (an update no longer moves the seat's state, so nothing else rebuilds)
+    for (var n = 0; n < 5; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Which key?'), findsOneWidget, reason: 'the summary is the title');
+    expect(find.textContaining('Paragraph 12', findRichText: true), findsOneWidget, reason: 'the whole body, not the summary');
     expect(find.byType(PersonReplyBox), findsOneWidget);
     fleet.feedFor(homelab).attention = [];
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -89,11 +122,46 @@ void main() {
     closeGraphPanel();
   });
 
+  testWidgets('phone sheet at 320 with a long seat name: the chip ellipsizes beside Dismiss, and the pinned reply field rides above the keyboard', (tester) async {
+    isDesktop = false;
+    final store = await installFakes();
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    fleet.sync(store.hosts);
+    extraAttention = [
+      {'id': 'queue-update:u1', 'kind': 'update', 'recipient': 'person@external', 'asker': 'integration-tester-2-with-a-very-long-name@team', 'summary': 'Heads up', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+    ];
+    final long = Seat(rigId: 'r-team', logicalId: 'integration-tester-2-with-a-very-long-name', sessionName: 'integration-tester-2-with-a-very-long-name@team');
+    await tester.pumpWidget(AppScope(
+        store: store,
+        child: MaterialApp(
+            theme: ThemeData(extensions: const [Tokens.light]),
+            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showGraphPanel(c, rigName: 'team', seat: long, onOpen: (_) {}), child: const Text('go')))))));
+    await tester.tap(find.text('go'));
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var n = 0; n < 3; n++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(PersonReplyBox), findsOneWidget);
+    expect(find.text('Dismiss'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'no overflow beside Dismiss');
+    final before = tester.getRect(find.byType(TextField)).bottom;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(800 - 300), reason: 'the field is above the keyboard (was ${before.round()})');
+    Navigator.of(tester.element(find.byType(GraphPanelBody))).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('Terminal: the pane\'s text in a dark block, refreshed; nothing attached; Esc closes first', (tester) async {
     final cmds = <String>[];
     await pumpGraph(tester, rig: 'r-conveyor');
     SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
-          cmds.add(cmd);
+          // The graph now listens to the computer's feed, which polls its loose agents: that is not the panel reading.
+          if (!cmd.contains('loose.json')) cmds.add(cmd);
           return fakeShell(cmd);
         });
     await tester.tap(find.text('impl').first); // Codex: no chat, so the terminal view
@@ -256,20 +324,22 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('phone at 320: a bottom sheet with the seat still above it', (tester) async {
-    await pumpGraph(tester, width: 320);
-    await tester.tap(find.text('Graph'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.byType(GraphSeatCard).first);
-    await tester.pump(const Duration(milliseconds: 600));
-    if (find.byType(GraphPanelBody).evaluate().isEmpty) {
-      // The phone graph is a canvas: the first tap selects, the panel follows.
-      fail('no sheet');
+  testWidgets('Allow once in the panel: the card is gone right after the keys go in, as on Needs you', (tester) async {
+    await pumpGraph(tester, rig: 'r-conveyor');
+    final shell = SshExec.debugConnect!;
+    SshExec.debugConnect = (h) async => SshExec.fake((cmd) async {
+          if (cmd.contains('send-keys')) return 'POCKETRIG_READY\nPOCKETRIG_SENT\n';
+          if (isAnswerLook(cmd)) return bashDialogLook('npm run test:integration');
+          return (await shell(h)).run(cmd);
+        });
+    await tester.tap(find.text('lead').first);
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.text('Allow once'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
     }
-    final sheet = tester.getRect(find.byType(GraphPanelBody));
-    expect(sheet.width, lessThanOrEqualTo(320));
-    expect(sheet.top, greaterThan(900 * 0.35), reason: 'the graph stays visible above');
-    expect(tester.takeException(), isNull);
+    expect(find.text('Allow once'), findsNothing, reason: 'the answered card is not left looking unanswered');
+    closeGraphPanel();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
   });

@@ -8,7 +8,7 @@ import 'package:pocket_rig/ui/kit.dart';
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/send_guard.dart';
 import 'package:pocket_rig/ui/stop_rig.dart';
-import 'package:pocket_rig/ui/theme.dart' show kDialogWidth;
+import 'package:pocket_rig/ui/theme.dart' show kDialogNarrow, kDialogWidth;
 
 import 'golden/fixtures.dart';
 
@@ -112,13 +112,13 @@ void main() {
     });
   });
 
-  group('on the Mac a confirm and an input open as the 520 centred dialog, not a bottom sheet', () {
-    testWidgets('confirm: a dialog 520 wide with no drag handle; the barrier is Cancel; Enter after the guard and the buttons answer',
+  group('on the Mac a confirm and an input open as a centred dialog, not a bottom sheet', () {
+    testWidgets('confirm: a dialog 480 wide with no drag handle; the barrier is Cancel; Enter after the guard and the buttons answer',
         (tester) async {
       final r = await open(tester, (c) => confirmSheet(c, title: 'Delete it?', action: 'Delete'));
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(tester.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, kDialogWidth);
+      expect(tester.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, kDialogNarrow);
       await tester.tapAt(const Offset(5, 5)); // the barrier
       await tester.pumpAndSettle();
       expect(r.value, isFalse, reason: 'dismissing is Cancel');

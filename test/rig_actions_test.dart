@@ -112,4 +112,50 @@ void main() {
     expect(busyKeys.value, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  // Restart: the sheet asks to restart (no snapshot box); down, then up; a failed up leaves the team stopped and says so.
+  for (final upOk in [true, false]) {
+    testWidgets('Restart team ${upOk ? 'stops with a snapshot, then brings it up' : 'with a failed start says it stopped and why'}', (tester) async {
+      final store = await installFakes();
+      final log = <String>[];
+      final inner = OpenRigClient.factory;
+      OpenRigClient.factory = (h) => OpenRigClient(h,
+          httpClient: _Spy(
+              MockClient((req) async {
+                if (req.url.path == '/api/down') return http.Response('{"ok":true}', 200);
+                if (req.url.path == '/api/up') {
+                  return http.Response(upOk ? '{"status":"restored","stages":[]}' : '{"status":"failed","stages":[],"errors":["no snapshot"]}', upOk ? 200 : 200);
+                }
+                return fakeDaemon(h).get(req.url);
+              }),
+              log));
+      addTearDown(() => OpenRigClient.factory = inner);
+      AppScope.resetClients();
+      late BuildContext ctx;
+      await tester.pumpWidget(AppScope(
+          store: store,
+          child: MaterialApp(home: Scaffold(body: Builder(builder: (context) {
+            ctx = context;
+            return const SizedBox();
+          })))));
+      final done = restartRig(ctx, releaseRig, const []);
+      await tester.pumpAndSettle();
+      expect(find.text('Restart ${releaseRig.name}?'), findsOneWidget);
+      expect(find.text('Take a snapshot first'), findsNothing, reason: 'a restart always snapshots');
+      await tester.tap(find.text('Restart team'));
+      await tester.pumpAndSettle();
+      await done;
+      await tester.pumpAndSettle();
+      expect(log.where((l) => l == 'POST /api/down').length, 1);
+      expect(log.where((l) => l == 'POST /api/up').length, 1);
+      if (upOk) {
+        expect(find.text('Restarted ${releaseRig.name}'), findsOneWidget);
+      } else {
+        expect(find.textContaining('Stopped ${releaseRig.name}, but it did not start again: no snapshot'), findsOneWidget);
+        expect(find.text('Restarted ${releaseRig.name}'), findsNothing);
+      }
+      expect(busyKeys.value, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 }

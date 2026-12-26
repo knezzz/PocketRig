@@ -46,7 +46,7 @@ class WorktreeHead extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+            padding: const EdgeInsets.fromLTRB(14, 4, 0, 4), // its ⋯ ends where the team rows' view button does
             // Stretched, so the hairline fills up to the ⋯ in the rig rows' right column.
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               GroupHeader(
@@ -73,14 +73,14 @@ class WorktreeHead extends StatelessWidget {
                       [worktreeLine(w), if (pr == null) 'no PR'].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: mono(context, size: 11)),
+                      style: metaText(context)),
                 ),
               if (pr != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 20, top: 2),
                   child: Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: 'PR #${pr.number}', style: mono(context, size: 11, color: k.ink)),
+                      TextSpan(text: 'PR #${pr.number}', style: metaText(context, color: k.ink)),
                       TextSpan(
                         style: TextStyle(fontSize: 11, color: pr.checksFailed > 0 ? checkColor(k, CheckKind.failed) : k.muted),
                         children: [

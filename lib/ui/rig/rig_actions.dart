@@ -11,7 +11,8 @@ import '../common.dart';
 import '../desktop_menu.dart' show menuBreak;
 import '../desktop_shell.dart';
 import '../kit.dart';
-import '../project_actions.dart' show projectNameOf;
+import '../project/specs.dart' show startRigElsewhereFromRig;
+import '../project_actions.dart' show newWorktree, projectNameOf;
 import '../rig_screen.dart' show editRigSpec;
 import '../stop_rig.dart';
 import '../terminal_screen.dart';
@@ -93,7 +94,21 @@ ActionRows rigActionRows(
         () => detailNavigator(context)
             .push(MaterialPageRoute(builder: (_) => TerminalScreen(target: ProjectShellTarget(cwd))))
       ),
-    if (onWorktree != null) (Icons.call_split_outlined, 'Start in another worktree…', null, onWorktree),
+    // Where the caller has the project's worktrees it passes its own; any other ⋯ list reads them and starts it the same way.
+    if (cwd != null)
+      (
+        Icons.call_split_outlined,
+        'Start in another worktree…',
+        null,
+        onWorktree ??
+            () {
+              final host = AppScope.read(context).active;
+              if (host == null) return;
+              startRigElsewhereFromRig(context, host, rig, cwd, projectName ?? projectNameOf(cwd),
+                  push: (w) => detailNavigator(context).push(MaterialPageRoute(builder: (_) => w)),
+                  newWorktree: (path) => newWorktree(context, host, path));
+            }
+      ),
   ], danger: [
     if (stopped)
       ('Delete team…', Icons.delete_outline, () => deleteRig(context, rig, onDeleted: onDeleted))
@@ -129,9 +144,39 @@ Future<bool> snapshotRig(BuildContext context, Rig rig) =>
 /// Asks with the shared stop sheet (snapshot first, on by default), then stops it.
 Future<void> stopRig(BuildContext context, Rig rig, List<Seat> seats) async {
   if (busyKeys.value.contains(rig.id)) return;
-  final snapshot = await confirmStopRig(context, rig, seats);
+  final snapshot = await confirmStopRig(context, rig, seats: seats);
   if (snapshot == null || !context.mounted) return;
   await _rigWork(context, rig, 'Stopped ${rig.name}', (api) => api.down(rig.id, snapshot: snapshot));
+}
+
+/// Asks, then stops the team with a snapshot and starts it again from it. The messenger, host and client are taken before the first
+/// await, so the restore runs (or says why it did not) even when the person has left the page.
+Future<void> restartRig(BuildContext context, Rig rig, List<Seat> seats) async {
+  if (busyKeys.value.contains(rig.id)) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final k = Tokens.of(context);
+  final host = AppScope.read(context).active;
+  final api = AppScope.clientOf(context);
+  if (host == null || api == null || await confirmStopRig(context, rig, seats: seats, restart: true) == null) return;
+  void say(String m, ToastKind kind) => toastOn(messenger, k, m, kind: kind);
+  String why(Object e) => e is OpenRigException ? e.message : e.toString();
+  await exclusive(rig.id, () async {
+    try {
+      await api.down(rig.id, snapshot: true);
+    } catch (e) {
+      say('Couldn\'t restart ${rig.name}: ${why(e)}', ToastKind.problem);
+      await fleet.feedFor(host).refresh();
+      return;
+    }
+    try {
+      final r = await AppScope.clientFor(host).up(rig.name);
+      if (!r.ok) throw OpenRigException(r.errors.isEmpty ? 'Restore ${r.status}' : r.errors.first);
+      say('Restarted ${rig.name}', ToastKind.done);
+    } catch (e) {
+      say('Stopped ${rig.name}, but it did not start again: ${why(e)}. Restore it from the team\'s ⋯ menu.', ToastKind.problem);
+    }
+    await fleet.feedFor(host).refresh();
+  });
 }
 
 Future<void> restoreRigOnce(BuildContext context, Rig rig) async {

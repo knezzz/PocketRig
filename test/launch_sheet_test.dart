@@ -1,3 +1,5 @@
+import 'package:pocket_rig/data/host_store.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -291,5 +293,24 @@ void main() {
     });
     expect(r.failedSeats, {'b': 'no tmux'}, reason: 'a failed node with an error; a launched one is not listed');
     expect(LaunchResult.fromJson({'status': 'completed'}).failedSeats, isEmpty);
+  });
+
+  testWidgets('no computer: the Launch check row says so, so Start is never disabled without a reason', (tester) async {
+    await installFakes();
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = HostStore();
+    await store.load();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(AppScope(
+      store: store,
+      child: MaterialApp(
+        home: Scaffold(
+          body: LaunchSheet(file: RigSpecFile(path: '/p/rig.yaml', projectPath: '/p'), spec: RigSpecSummary.parse(spec), projectName: 'p'),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a computer to check.'), findsOneWidget);
   });
 }

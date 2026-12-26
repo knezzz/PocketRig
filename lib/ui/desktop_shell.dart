@@ -1,39 +1,38 @@
+import 'project_tile.dart';
 import 'package:flutter/material.dart';
 import 'rig/seat_actions.dart' show seatMenuRows;
 import 'package:flutter/services.dart';
 
 import 'app_icon.dart';
-import 'dashboard_screen.dart' show DashboardScreen;
 import '../data/fleet.dart';
 import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/ux_log.dart' show UxRouteObserver, uxRoutes;
 import 'needs_you_banner.dart' show inboxRequests;
-import 'main_agent.dart';
+import 'main_agent.dart' show MainMarkOfSeat;
 import '../main.dart';
 import '../models.dart';
-import 'common.dart' show ago, needsYouCount;
-import 'shells_screen.dart';
-import 'progress_bar.dart' show ContextBar;
+import 'common.dart' show needsYouCount;
+import 'usage_strip.dart' show UsageTopBar;
 import 'command_palette.dart' show paletteCommands, projectFileCommands, shownProjectPath, showCommandPalette;
 import 'action_rows.dart' show showActionRows;
-import 'host_actions.dart' show hostActionRows;
-import 'hosts/host_editor.dart' show HostEditor;
+import 'computer_page.dart' show ComputerPage;
 import 'hosts_screen.dart' show HostsScreen;
 import 'common.dart' show useHost;
 import 'project_actions.dart' show openShell, removeFolder, showProjectActions, showShellActions;
 import 'project_screen.dart';
 import 'chat_screen.dart' show opensAsChat, seatScreen;
-import 'open_agents_on.dart' show sidebarRigOpens;
-import 'rig/rig_host.dart' show RigMode;
 import '../data/projects.dart' show groupByWorktree;
-import 'kit.dart' show FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
+import 'kit.dart' show NeedsBadge, FoldChevron, HoverBuilder, RemoveX, goneColor, NavRow, ShellMenu, AgentRow, NavGuides, navIndent, panelRouteName, navFillInset, navMouse, navSideInset, navSlotW, navIconGap, navTrailW, navTrailAlign, navRowTop, navNameLineH, navSecondLineH;
 import 'loose_agent_screen.dart' show openLooseAgent, showLooseActions;
 import 'terminal_screen.dart' show TerminalScreen;
 import '../terminal/transport.dart' show SeatTarget;
 import 'rig/rig_actions.dart' show showRigActions;
 import 'rig/seat_sheet.dart' show showSeatSheet;
-import 'project_tally.dart' show SeatTally, folderColor, rigIconColor, looseState;
+import 'rig/seats_tab.dart' show askLine, seatRowLine;
+import 'team_grid.dart';
+import 'usage_screen.dart' show UsageScreen;
+import 'project_tally.dart' show SeatTally, rigStatus, looseState;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -43,13 +42,11 @@ import 'status_shape.dart';
 import 'subagent_open.dart';
 import 'reveal.dart';
 import 'theme.dart';
-import 'worktree_chip.dart';
-import '../data/accounts.dart' show accountsNow;
 import 'account_lines.dart';
-import 'usage_strip.dart' show contextColor, contextWeight;
 import 'rig_screen.dart' show RigScreen;
+import 'team_view_button.dart';
 import 'tiles_screen.dart';
-import 'questions_tab.dart' show asksSpoken, openAsksOf, seatStatusOf;
+import 'questions_tab.dart' show asksSpoken, openAsksOf, statusOf;
 
 /// Narrower than this, the desktop window uses the phone layout.
 const desktopPanesMinWidth = 1000.0;
@@ -67,6 +64,15 @@ class DetailPane extends InheritedWidget {
 /// Where a list opens what was tapped: the detail pane when the desktop
 /// shows one (cleared down to whatever still has unsaved edits), else the
 /// list's own navigator.
+/// The shell's own way to the Usage page (the sidebar card lights on the Mac); null with no shell on screen.
+VoidCallback? _shellOpensUsage;
+
+/// The one way to the Usage page: through the shell when there is one, else a route on the detail navigator.
+void openUsage(BuildContext context) {
+  final shell = _shellOpensUsage;
+  shell != null ? shell() : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen()));
+}
+
 NavigatorState detailNavigator(BuildContext context) {
   final own = Navigator.of(context);
   final pane = context.getInheritedWidgetOfExactType<DetailPane>()?.nav.currentState;
@@ -74,8 +80,11 @@ NavigatorState detailNavigator(BuildContext context) {
   return _cleared(pane);
 }
 
+/// A page of the pane that what opens from it stays on top of, as the first route does (Teams and worktrees, under Status).
+const paneRootRoute = 'pane-root';
+
 NavigatorState _cleared(NavigatorState pane) =>
-    pane..popUntil((r) => r.isFirst || r.popDisposition == RoutePopDisposition.doNotPop);
+    pane..popUntil((r) => r.isFirst || r.settings.name == paneRootRoute || r.popDisposition == RoutePopDisposition.doNotPop);
 
 GlobalKey<NavigatorState>? _shown;
 
@@ -95,8 +104,8 @@ void dropPanelRoutes(String rigId) {
 /// `seat:<rig id>/<seat>` (a loose agent's rig id is empty). Null for anything else.
 final panelShows = ValueNotifier<String?>(null);
 
-/// [panelShows] for a computer's Schedules page: no sidebar row stands for it, so none is lit.
-const schedulesPanel = 'schedules:';
+/// [panelShows] for a computer's page: its own row in the sidebar is lit, and none of the top rows.
+const computerPanel = 'computer:';
 
 /// Called from a screen's build: while it's the top screen of the content panel, the sidebar highlights [key].
 /// Depends on the route, so a screen uncovered by a pop reports itself again.
@@ -113,21 +122,36 @@ bool _inRig(String panel, String rigId) => panel == 'rig:$rigId' || panel.starts
 /// What a worktree's page reports to [showsInPanel], so its row in the sidebar is selected.
 String worktreePanelKey(String project, String name) => 'worktree:$project/$name';
 
-String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.logicalId}';
+// A loose agent (no rig) is keyed by its tmux session: its name is its chat title, which changes.
+String seatPanelKey(Seat s) => 'seat:${s.rigId}/${s.rigId.isEmpty ? s.sessionName ?? s.logicalId : s.logicalId}';
 
-/// How the sidebar (and the palette) opens a rig's seat: an agent with a tile opens enlarged in its rig's tiles
-/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen.
-void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig) =>
-    TilesScreen.tiled(s) && !opensAsChat(s)
+/// How a rig's seat opens, from the sidebar, the palette, Home, the Work board: an agent with a tile opens enlarged in its rig's tiles
+/// ([openRig]), as a double click there does, unless the setting is Chat (then its chat); a shell its screen. [screen] is the page
+/// when it is not the tile (default [seatScreen]); given, it is always the page.
+void openSeat(BuildContext context, String rigName, Seat s, void Function({String? enlarge}) openRig, {Widget Function()? screen}) =>
+    screen == null && TilesScreen.tiled(s) && !opensAsChat(s)
         ? openRig(enlarge: s.logicalId)
-        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rigName, s)));
+        : detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => screen?.call() ?? seatScreen(rigName, s)));
+
+/// [openSeat] for a seat of [host]'s rig named [rigName], from anywhere under the shell: the one way an agent opens.
+void openSeatInShell(BuildContext context, Host host, String rigName, Seat s, {Widget Function()? screen}) {
+  useHost(context, host);
+  final shell = context.findAncestorStateOfType<_AppShellState>();
+  final project = fleet.feedFor(host).projects.where((p) => p.rigs.any((r) => r.rig.name == rigName)).firstOrNull;
+  final r = project?.rigs.where((r) => r.rig.name == rigName).firstOrNull;
+  openSeat(context, rigName, s, ({enlarge}) {
+    if (shell != null && project != null && r != null) return shell._openRig(host, project.path, project.name, r, enlarge: enlarge);
+    detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => screen?.call() ?? seatScreen(rigName, s)));
+  }, screen: screen);
+}
 
 /// The detail pane while a wide desktop window shows one, cleared for a new
 /// screen; null otherwise. For openers outside any list (alerts, the banner).
 NavigatorState? shownDetailPane() => switch (_shown?.currentState) { final n? => _cleared(n), null => null };
 
 /// The page of a project that left the list was the panel's root: the shell goes back to the Rigs home, as for a sidebar row.
-void leaveRemovedProject(BuildContext context, String path) => context.findAncestorStateOfType<_AppShellState>()?._unpinned(path);
+/// True when the shell had the project open and went home.
+bool leaveRemovedProject(BuildContext context, String path) => context.findAncestorStateOfType<_AppShellState>()?._unpinned(path) ?? false;
 
 /// The one shell, on desktop and phone: the sidebar tree (permanent when wide, else a drawer) beside the content
 /// panel, which opens on the Inbox, or on Settings until a host exists.
@@ -150,11 +174,9 @@ class _AppShellState extends State<AppShell> {
   bool _inbox = true;
   bool _settings = false;
 
+
   /// The Rigs home fills the panel.
   bool _home = false;
-
-  /// The Dashboard fills the panel.
-  bool _dashboard = false;
 
   /// The sidebar folded away, so the content panel gets the whole width.
   bool _collapsed = false;
@@ -193,6 +215,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _panelHistory = _history;
     _shown = _detail;
+    _shellOpensUsage = _openUsage;
     inboxRequests.addListener(_openInbox);
     subagentRequests.addListener(_openSubagent);
   }
@@ -200,6 +223,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     if (_shown == _detail) _shown = null;
+    if (identical(_shellOpensUsage, _openUsage)) _shellOpensUsage = null;
     if (_panelHistory == _history) _panelHistory = null;
     inboxRequests.removeListener(_openInbox);
     subagentRequests.removeListener(_openSubagent);
@@ -268,7 +292,6 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
-      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -282,7 +305,6 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
-      _dashboard = false;
       _home = false;
       _settings = false;
     });
@@ -294,21 +316,49 @@ class _AppShellState extends State<AppShell> {
     // The sidebar's click is the tiles of a running rig, or its details as Settings says (the page of a stopped one); the other is one click
     // away on its bar.
     if (enlarge != null && r.rig.status != 'stopped' && tilesEnlarge(r.rig.id, enlarge)) return;
-    final home = rigHome(r, projectName, enlarge: enlarge, tiles: sidebarRigOpens.value == RigMode.tiles, key: ValueKey('${host.id}:${r.rig.id}'));
+    final home = rigHome(r, projectName, enlarge: enlarge, key: ValueKey('${host.id}:${r.rig.id}'));
     _show(home, id: home is RigScreen ? 'rig:${r.rig.id}' : null);
+  }
+
+  /// A computer's page (Overview, Settings, Usage, Schedules, Plugins) in the content panel.
+  void _openComputer(Host host) {
+    useHost(context, host);
+    setState(() {
+      _project = null;
+      _inbox = false;
+      _home = false;
+      _settings = false;
+    });
+    _show(ComputerPage(host: host), id: '$computerPanel${host.id}');
   }
 
   void _openSettings() {
     setState(() {
       _settings = true;
       _inbox = false;
-      _dashboard = false;
       _home = false;
       _project = null;
     });
     panelShows.value = null;
     uxRoutes.tab('Settings');
+    if (!isDesktop) return _phoneRoot(const HostsScreen(), 'settings');
     _show(const HostsScreen(), id: 'settings');
+  }
+
+  void _openUsage() {
+    if (!isDesktop) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UsageScreen()));
+      return;
+    }
+    setState(() {
+      _settings = false;
+      _inbox = false;
+      _home = false;
+      _project = null;
+    });
+    panelShows.value = null;
+    uxRoutes.tab('Usage');
+    _show(const UsageScreen(), id: 'usage');
   }
 
   /// The Rigs home: every host's projects, their rigs and the agents running outside a rig, as cards.
@@ -316,45 +366,37 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _home = true;
       _inbox = false;
-      _dashboard = false;
       _settings = false;
       _project = null;
     });
     panelShows.value = null;
     uxRoutes.tab('Teams');
     if (!isDesktop) {
-      // The Rigs home is the bottom of the phone's history.
-      _detail.currentState!.popUntil((r) => r.isFirst);
-      _scaffold.currentState?.closeDrawer();
+      _phoneRoot(const RigsHome(), 'rigs');
       return;
     }
     _show(const RigsHome());
   }
 
+  /// The phone's bottom bar: a tab is the bottom of the panel's history (Back from it leaves the app), not a screen on top of the last.
+  void _phoneRoot(Widget screen, String id) {
+    _scaffold.currentState?.closeDrawer();
+    if (_history.routes.length == 1 && _history.top?.settings.name == id) return;
+    _detail.currentState!.pushAndRemoveUntil(
+        PageRouteBuilder<void>(settings: RouteSettings(name: id), pageBuilder: (_, __, ___) => screen), (_) => false);
+  }
+
   void _openInbox() {
     setState(() {
       _inbox = true;
-      _dashboard = false;
       _home = false;
       _settings = false;
       _project = null;
     });
     panelShows.value = null;
     uxRoutes.tab('Needs you');
+    if (!isDesktop) return _phoneRoot(const RecentScreen(), 'inbox');
     _show(const RecentScreen(), id: 'inbox');
-  }
-
-  void _openDashboard() {
-    setState(() {
-      _dashboard = true;
-      _inbox = false;
-      _home = false;
-      _settings = false;
-      _project = null;
-    });
-    panelShows.value = null;
-    uxRoutes.tab('Dashboard');
-    _show(DashboardScreen(onRigsHome: _openHome), id: 'dashboard');
   }
 
   /// Adds a folder to the project list (a pin, as on the phone) and opens it.
@@ -367,8 +409,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// A folder was unpinned from its list: if it is the open project, back to the Rigs home.
-  void _unpinned(String path) {
-    if (mounted && _project == path) _openHome();
+  bool _unpinned(String path) {
+    if (!mounted || _project != path) return false;
+    _openHome();
+    return true;
   }
 
   @override
@@ -386,23 +430,22 @@ class _AppShellState extends State<AppShell> {
     final sidebar = ValueListenableBuilder<String?>(
         valueListenable: panelShows,
         builder: (context, shows, _) {
-          final aside = shows?.startsWith(schedulesPanel) ?? false;
+          final aside = shows?.startsWith(computerPanel) ?? false;
           return _Sidebar(
       hosts: store.hosts,
       active: store.active?.id,
       project: _project,
       inbox: _inbox && !aside,
-      dashboard: _dashboard && !aside,
       home: _home && !aside,
       settings: _settings && !aside,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
-      onDashboard: _openDashboard,
       onSettings: _openSettings,
       onPick: _pick,
       onRig: _openRig,
       onAdd: _addFolder,
+      onComputer: _openComputer,
       onCollapse: wide ? _toggleCollapsed : null,
     );
         });
@@ -436,8 +479,15 @@ class _AppShellState extends State<AppShell> {
         child: Scaffold(
           key: _scaffold,
           drawer: wide ? null : Drawer(shape: const RoundedRectangleBorder(), child: sidebar),
+          // The phone's three places, on its tab screens only (a screen opened from one covers the bar, Back returns to it).
+          bottomNavigationBar: wide || isDesktop || _history.routes.length > 1 ? null : _PhoneBar(
+            selected: switch (_history.top?.settings.name) { 'inbox' => 1, 'settings' => 2, _ => 0 },
+            onHome: _openHome,
+            onInbox: _openInbox,
+            onSettings: _openSettings,
+          ),
           drawerEnableOpenDragGesture: !_history.canGoBack,
-          body: Stack(children: [
+          body: UsageTopBar(host: store.active, child: Stack(children: [
             Row(children: [
             Reveal(
               open: wide && !_collapsed,
@@ -455,7 +505,8 @@ class _AppShellState extends State<AppShell> {
                       open: wide ? _toggleCollapsed : () => _scaffold.currentState?.openDrawer(), child: panel),
             ),
             ]),
-            if (!wide) _DrawerLip(open: () => _scaffold.currentState?.openDrawer()),
+            // The Needs you tab has its bar badge: no handle there.
+            if (!wide && _history.top?.settings.name != 'inbox') _DrawerLip(open: () => _scaffold.currentState?.openDrawer()),
             // The border, grabbed over 7dp (3 each side of the line): drag to resize, kept when the drag ends.
             if (wide && !_collapsed)
               Positioned(
@@ -475,7 +526,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -509,51 +560,49 @@ class _PanelHistory extends NavigatorObserver {
       });
 }
 
-/// A small mark on the phone's left edge, a drag or a tap on which opens the drawer; the edge swipe elsewhere goes back.
-class _DrawerLip extends StatelessWidget {
-  const _DrawerLip({required this.open});
-  final VoidCallback open;
+/// The phone's bottom bar: Home, Needs you (with the count of what waits on you) and Settings.
+class _PhoneBar extends StatelessWidget {
+  const _PhoneBar({required this.selected, required this.onHome, required this.onInbox, required this.onSettings});
+  final int selected;
+  final VoidCallback onHome, onInbox, onSettings;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: needsYouCount,
+        builder: (context, needs, _) => NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: (i) => [onHome, onInbox, onSettings][i](),
+          destinations: [
+            const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+            NavigationDestination(
+              icon: _IconWithCount(needs, const Icon(Icons.inbox_outlined)),
+              selectedIcon: _IconWithCount(needs, const Icon(Icons.inbox)),
+              label: 'Needs you',
+              tooltip: needs > 0 ? 'Needs you, $needs waiting' : 'Needs you',
+            ),
+            const NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
+          ],
+        ),
+      );
+}
+
+/// An icon with the needs-you count at its top right (none at zero).
+class _IconWithCount extends StatelessWidget {
+  const _IconWithCount(this.count, this.icon);
+  final int count;
+  final Widget icon;
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    var dragged = 0.0;
-    return Positioned.fill(
-      child: Align(
-        alignment: const Alignment(-1, -0.2),
-        child: SizedBox(
-          key: const ValueKey('drawer-lip'),
-          width: 44,
-          height: 64,
-          child: Semantics(
-        button: true,
-        label: 'Open menu',
-        onTap: open,
-        child: ExcludeSemantics(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: open,
-            onHorizontalDragStart: (_) => dragged = 0,
-            onHorizontalDragUpdate: (d) {
-              dragged += d.delta.dx;
-              if (dragged > 12) {
-                dragged = double.negativeInfinity;
-                open();
-              }
-            },
-            child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                    width: 6,
-                    height: 52,
-                    margin: const EdgeInsets.only(left: 2),
-                    decoration: BoxDecoration(color: k.faint, borderRadius: const BorderRadius.horizontal(right: Radius.circular(3))))),
-          ),
+    return Stack(clipBehavior: Clip.none, children: [
+      icon,
+      if (count > 0)
+        Positioned(
+          left: 13,
+          top: -6,
+          child: NeedsBadge(count),
         ),
-          ),
-        ),
-      ),
-    );
+    ]);
   }
 }
 
@@ -568,8 +617,14 @@ class _DrawerCloser extends NavigatorObserver {
 /// middle of the fold slot of each ancestor.
 const _slotW = navSlotW, _agentGap = 18.0;
 
+/// A team's fold chevron is at the row's right edge, like every other row's: its icon is not inset.
+const _teamIconInset = 0.0;
+
+/// A computer's row keeps its chevron before the icon with a mouse (36).
+double get _hostIconInset => _mouse() ? 36.0 : 0.0;
+
 /// Indent per level and the side inset of a row: roomier for a finger than for a mouse.
-double get _indent => _mouse() ? 12 : 14;
+double get _indent => navIndent();
 double get _sideInset => navSideInset();
 
 /// Rows are 48dp for a finger, 28 with a mouse. A desktop starts dense, before any pointer event.
@@ -582,7 +637,7 @@ TextStyle _labelStyle(BuildContext context, _Level? level, {Color? color, bool s
   final k = Tokens.of(context);
   return switch (level) {
     // Section label: uppercase mono, in the host's color.
-    _Level.host => mono(context, size: 11, weight: FontWeight.w700, color: color ?? k.ink),
+    _Level.host => metaText(context, weight: FontWeight.w700, color: color ?? k.ink),
     // Bold ink.
     _Level.project => TextStyle(fontSize: kText, fontWeight: strong ? FontWeight.w800 : FontWeight.w700, color: k.ink),
     // Normal weight, a lighter grey.
@@ -598,24 +653,22 @@ class _Sidebar extends StatelessWidget {
     required this.active,
     required this.project,
     required this.inbox,
-    required this.dashboard,
     required this.home,
     required this.settings,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
-    required this.onDashboard,
     required this.onSettings,
     required this.onPick,
     required this.onRig,
     required this.onAdd,
+    required this.onComputer,
     this.onCollapse,
   });
   final List<Host> hosts;
   final String? active;
   final String? project;
   final bool inbox;
-  final bool dashboard;
   final bool home;
   final bool settings;
   final VoidCallback onHome;
@@ -623,11 +676,11 @@ class _Sidebar extends StatelessWidget {
   /// Opens the command palette (the Mac); null where there is none.
   final VoidCallback? onSearch;
   final VoidCallback onInbox;
-  final VoidCallback onDashboard;
   final VoidCallback onSettings;
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
   final void Function(Host) onAdd;
+  final void Function(Host) onComputer;
 
   /// The header's fold button (desktop); null where the sidebar is a drawer.
   final VoidCallback? onCollapse;
@@ -669,7 +722,7 @@ class _Sidebar extends StatelessWidget {
                               SizedBox(width: navSlotW, child: Center(child: Icon(Icons.search, size: 16, color: k.muted))),
                               const SizedBox(width: navIconGap),
                               Expanded(child: Text('Search', style: TextStyle(fontSize: kText, color: k.muted))),
-                              Text('⌘K', style: mono(context, size: 11, color: k.faint)),
+                              Text('⌘K', style: metaText(context, color: k.faint)),
                             ])),
                           ),
                         ),
@@ -697,11 +750,9 @@ class _Sidebar extends StatelessWidget {
                   ),
               ]),
             ),
-            // The main agent: fixed under Search, above Teams and Needs you.
-            const MainAgentEntry(),
             NavRow(
-              leading: const AppIcon(AppIconKind.rig, size: 16),
-              label: 'Teams',
+              leading: const Icon(Icons.home_outlined, size: 16),
+              label: 'Home',
               selected: home,
               onTap: onHome,
             ),
@@ -715,59 +766,19 @@ class _Sidebar extends StatelessWidget {
                 onTap: onInbox,
               ),
             ),
-            NavRow(
-              leading: const Icon(Icons.space_dashboard_outlined, size: 16),
-              label: 'Dashboard',
-              selected: dashboard,
-              onTap: onDashboard,
-            ),
-            // What the content panel shows is highlighted, on the active host (paths repeat across hosts).
-            // Live hosts first, offline ones after them (each group in the host list's order), looked at on every change.
+            // Projects of every computer in one list (the canvas), then the offline computers as quiet rows.
             ListenableBuilder(
-              listenable: Listenable.merge([for (final h in hosts) fleet.feedFor(h)]),
-              builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final h in liveHostsFirst(hosts))
-                  _HostSection(
-                    host: h,
-                    several: hosts.length > 1,
-                    onSettings: onSettings,
-                    active: h.id == active,
-                    onPick: (path) => onPick(h, path),
-                    onRig: (path, name, r, {enlarge}) => onRig(h, path, name, r, enlarge: enlarge),
-                    onAdd: () => onAdd(h),
-                  ),
-              ]),
+              listenable: Listenable.merge([for (final h in hosts) fleet.feedFor(h), panelShows, fleet, AppScope.of(context)]),
+              builder: (context, _) => _Projects(hosts: hosts, active: active, onPick: onPick, onRig: onRig, onAdd: onAdd, onComputer: onComputer),
             ),
           ]),
         )),
-        if (hosts.length == 1) AccountLines(hosts.single, padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 4, navSideInset() + navFillInset, 4)),
-        // The footer: the hosts at a glance; the whole row opens Hosts and settings.
+        // Settings (computers, accounts, plugins) at the bottom, under a rule so no half row shows behind it. Usage is the bar under the
+        // title bar, and Settings › Usage.
         Divider(height: 1, color: k.border),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Tooltip(
-            message: 'Computers and settings',
-            child: NavRow(
-              leading: Icon(Icons.desktop_windows_outlined, size: 16, color: k.muted),
-              label: hosts.length == 1 ? '1 computer' : '${hosts.length} computers',
-              body: Row(children: [
-                // The swatches clip when there are many; the count after them always shows.
-                Flexible(
-                  child: SizedBox(
-                    height: 10,
-                    child: Wrap(clipBehavior: Clip.hardEdge, spacing: 4, children: [
-                      for (final h in hosts) Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(h, k), borderRadius: BorderRadius.circular(2))),
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(hosts.length == 1 ? '1 computer' : '${hosts.length} computers', maxLines: 1, style: mono(context, size: kSmall, color: k.muted)),
-              ]),
-              selected: settings,
-              onTap: onSettings,
-              trailing: Icon(Icons.more_horiz, size: 16, color: k.muted),
-            ),
-          ),
+          child: NavRow(leading: Icon(Icons.tune, size: 16, color: k.muted), label: 'Settings', selected: settings, onTap: onSettings),
         ),
         ]),
       ),
@@ -775,154 +786,117 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// How many agents on [host] need you, in the accent, beside its name; nothing at 0.
-class _HostNeeds extends StatelessWidget {
-  const _HostNeeds(this.host);
-  final Host host;
-
-  @override
-  Widget build(BuildContext context) {
-    final feed = fleet.feedFor(host);
-    // Structured questions waiting on the person count with the asking agents, as in the Inbox's number.
-    final n = SeatTally(host, [for (final r in feed.rigs) r], [for (final p in feed.projects) ...p.loose], wholeHost: true).needs + feed.coreAsks;
-    if (n == 0) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: Semantics(
-        label: '$n need you',
-        excludeSemantics: true,
-        child: Text('$n', style: mono(context, size: kSmall, color: Tokens.of(context).wait, weight: FontWeight.w700)),
-      ),
-    );
-  }
-}
-
-/// A host's list: Edit host (its editor, in the content panel) and Rescan.
-void _hostMenu(BuildContext context, Host host) {
-  final rows = hostActionRows(host, context);
-  showActionRows(context, host.name, (
-    items: [
-      (Icons.edit_outlined, 'Edit computer', null, () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => HostEditor(host: host)))),
-      ...rows.items,
-    ],
-    danger: rows.danger,
-  ));
-}
-
-/// One host: its name and state, then its projects. An unreachable host says so here and leaves the rest alone.
-class _HostSection extends StatelessWidget {
-  const _HostSection({
-    required this.host,
-    required this.several,
-    required this.onSettings,
-    required this.active,
-    required this.onPick,
-    required this.onRig,
-    required this.onAdd,
-  });
-  final Host host;
-
-  /// More than one host: a tap on the header folds it; with one, it opens Hosts and settings, as the footer does.
-  final bool several;
-  final VoidCallback onSettings;
-  final bool active;
-  final void Function(String) onPick;
-  final void Function(String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
-  final VoidCallback onAdd;
+/// The Computers label (with the ⋯ menu), then each computer as a row: its fold arrow (a 44 px target; folding hides its projects and is
+/// kept), its name (opens the computer's page), and under it its projects, or for an offline one the reason with Retry.
+class _Projects extends StatelessWidget {
+  const _Projects({required this.hosts, required this.active, required this.onPick, required this.onRig, required this.onAdd, required this.onComputer});
+  final List<Host> hosts;
+  final String? active;
+  final void Function(Host, String) onPick;
+  final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
+  final void Function(Host) onAdd;
+  final void Function(Host) onComputer;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final feed = fleet.feedFor(host);
-    // The host's own color reads on the dark ground only when lifted toward the ink.
-    final hc = hostTextColor(host, k);
-    return ListenableBuilder(
-      // The fleet too: a rig and a project fold through it.
-      listenable: Listenable.merge([feed, fleet, panelShows, accountsNow]),
-      builder: (context, _) {
-        final projects = feed.projects;
-        final panel = active ? panelShows.value : null;
-        final folded = fleet.hostFolded(host.id);
-        final hasUsage = several && (accountsNow.value[host.id]?.isNotEmpty ?? false);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 12),
-          // The name; the address only when it can't be reached.
-          // A section header: a tap folds the host (with several; with one it opens Hosts and settings), the long press and right click open its list (Edit host, Rescan).
-          GestureDetector(
-            onLongPress: () => _hostMenu(context, host),
-            onSecondaryTap: () => _hostMenu(context, host),
-            child: Semantics(
-              hint: several ? (folded ? 'Unfold ${host.name}' : 'Fold ${host.name}') : 'Computers and settings',
-              child: NavRow(
-                leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hc, borderRadius: BorderRadius.circular(2))),
-                leadingWidth: 10,
-                label: host.name,
-                // The name and, beside it, how many agents on the host need you (the accent; nothing at 0).
-                body: Row(children: [
-                  Flexible(child: Text(host.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _labelStyle(context, _Level.host, color: hc))),
-                  if (feed.error == null) _HostNeeds(host),
+    final store = AppScope.of(context);
+    final shown = liveHostsFirst(hosts);
+    final live = [for (final h in shown) if (fleet.feedFor(h).error == null) h];
+    final nothing = [for (final h in live) ...fleet.feedFor(h).projects].isEmpty;
+    final addable = live;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 8, navSideInset() + navFillInset, 0),
+        // A Material of its own: the buttons' ripples paint above the sidebar's fill.
+        child: Material(type: MaterialType.transparency, child: Row(children: [
+          Text('Computers', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted)),
+          const Spacer(),
+          PopupMenuButton<Host>(
+            tooltip: 'Projects actions',
+            enabled: addable.isNotEmpty,
+            onSelected: onAdd,
+            itemBuilder: (_) => [
+              for (final h in addable) PopupMenuItem<Host>(value: h, child: Text(addable.length > 1 ? 'Add project folder on ${h.name}…' : 'Add project folder…')),
+            ],
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(minimumSize: Size(navTrailW(), 44), maximumSize: Size(navTrailW(), 44), alignment: navTrailAlign(), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
+          ),
+        ])),
+      ),
+      for (final h in shown) ...[
+        _Row(
+          level: _Level.host,
+          leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(h, k), borderRadius: BorderRadius.circular(2))),
+          label: h.name,
+          labelColor: fleet.feedFor(h).error != null ? Status.failed.color(k) : null,
+          selected: panelShowsComputer(h),
+          onTap: () => onComputer(h),
+          view: store.hostFolds.contains(h.id) ? RigView.collapsed : RigView.all,
+          onFold: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id)),
+          foldWords: (open) => open ? 'Fold ${h.name}' : 'Open ${h.name}',
+          foldLeft: _mouse(),
+          slot: _slotW + _hostIconInset,
+          moreButton: false,
+        ),
+        if (!store.hostFolds.contains(h.id))
+          if (fleet.feedFor(h).error != null)
+            _OfflineRow(h)
+          else
+            // The projects sit under their computer: 22 px in, behind a hairline.
+            Padding(
+              padding: const EdgeInsets.only(left: 22),
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(left: BorderSide(color: k.divider))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final p in fleet.feedFor(h).projects)
+                    _ProjectGroup(
+                      host: h,
+                      project: p,
+                      gapAbove: 6,
+                      panel: h.id == active ? panelShows.value : null,
+                      onPick: () => onPick(h, p.path),
+                      onRig: (r, {enlarge}) => onRig(h, p.path, p.name, r, enlarge: enlarge),
+                    ),
                 ]),
-                // The name; the address only when it can't be reached.
-                meta: feed.error != null ? 'offline · ${host.address}:${host.daemonPort}' : null,
-                onTap: several ? () => fleet.toggleHost(host.id) : onSettings,
-                // Folded: how many agents are active on the host (needs you + working), ending where every count does; the usage
-                // rows go with the projects and come back when it unfolds.
-                endLabel: feed.error == null && folded ? HostActiveCount(host, padded: false) : null,
-                // Unreachable: a small retry (an icon, so the header still fits the narrowest sidebar), in the trailing column.
-                trailing: feed.error == null
-                    ? IconButton(
-                        tooltip: 'Actions for ${host.name}',
-                        alignment: navTrailAlign(),
-                        visualDensity: VisualDensity.standard,
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints.tightFor(width: navTrailW(), height: _mouse() ? 24 : 44),
-                        style: IconButton.styleFrom(minimumSize: Size(navTrailW(), _mouse() ? 24 : 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                        onPressed: () => _hostMenu(context, host),
-                        icon: Icon(Icons.more_horiz, size: 16, color: k.muted))
-                    : IconButton(
-                        tooltip: 'Retry',
-                        alignment: navTrailAlign(),
-                        visualDensity: VisualDensity.standard,
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints.tightFor(width: navTrailW(), height: _mouse() ? 24 : 44),
-                        style: IconButton.styleFrom(minimumSize: Size(navTrailW(), _mouse() ? 24 : 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                        onPressed: feed.refresh,
-                        icon: Icon(Icons.refresh, size: 16, color: k.muted)),
               ),
             ),
+      ],
+      // An empty list with the menu hidden would be a dead end.
+      if (nothing && addable.isNotEmpty)
+        NavRow(leading: Icon(Icons.add, size: 16, color: k.ink), label: 'Add project folder', dashed: true, onTap: () => onAdd(addable.first)),
+    ]);
+  }
+}
+
+/// Whether the content panel shows this computer's page.
+bool panelShowsComputer(Host h) => panelShows.value == '$computerPanel${h.id}';
+
+/// What an unreachable computer's row says under its name (in the failed red): the reason, Retry.
+class _OfflineRow extends StatelessWidget {
+  const _OfflineRow(this.host);
+  final Host host;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(navSideInset() + navFillInset, 4, navSideInset(), 0),
+      child: Row(children: [
+        const SizedBox(width: navSlotW),
+        Expanded(
+          child: Tooltip(
+            message: '${host.address}:${host.daemonPort}',
+            child: Text("Can't load projects", maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
           ),
-          Reveal(open: !folded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // With one computer its accounts sit above Settings instead.
-          if (several) AccountLines(host, padding: EdgeInsets.symmetric(horizontal: navSideInset() + navFillInset)),
-          if (projects.isEmpty)
-            _Row(
-                label: feed.error != null ? 'Can\'t load projects.' : feed.loaded ? 'No projects yet.' : 'Loading…',
-                labelColor: k.muted,
-                selected: false,
-                onTap: null),
-          for (final (i, p) in projects.indexed)
-            _ProjectGroup(
-              host: host,
-              project: p,
-              gapAbove: i == 0 && hasUsage ? 5 : 6,
-              panel: panel,
-              onPick: () => onPick(p.path),
-              onRig: (r, {enlarge}) => onRig(p.path, p.name, r, enlarge: enlarge),
-            ),
-          NavRow(
-            leading: Icon(Icons.add, size: 16, color: feed.error != null ? k.muted : k.ink),
-            label: 'Add project folder',
-            dashed: true,
-            dimmed: feed.error != null,
-            endLabel: feed.error == null
-                ? null
-                : ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 80),
-                    child: Text('computer offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
-            onTap: feed.error != null ? null : onAdd),
-          ])),
-        ]);
-      },
+        ),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(44, 44), foregroundColor: k.accent),
+          onPressed: fleet.feedFor(host).refresh,
+          child: const Text('Retry'),
+        ),
+      ]),
     );
   }
 }
@@ -947,7 +921,7 @@ class _KeptViewState extends State<_KeptView> {
   }
 }
 
-/// A project: its row (fold chevron, folder, bold name, the working · waiting tally), then its rigs (the ones that need you
+/// A project: its row (fold chevron, folder, bold name, an amber count when something needs you), then its rigs (the ones that need you
 /// first), then the agents and shells running in it outside a rig, level with the rigs: an agent outside a rig is the one
 /// that sits directly under the project. Subagents and shells nest under the agent that started them.
 class _ProjectGroup extends StatelessWidget {
@@ -969,7 +943,6 @@ class _ProjectGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final p = project;
     final t = SeatTally(host, p.rigs, p.loose, project: p);
     // The one order (stableOrder): pins, the main agent, then by name; a status shows on the row, never in its place.
@@ -1008,7 +981,7 @@ class _ProjectGroup extends StatelessWidget {
           onUnpinned: () => shell?._unpinned(p.path));
     }
 
-    final working = t.counts[Status.working] ?? 0, waiting = t.counts[Status.needsYou] ?? 0;
+    final waiting = t.counts[Status.needsYou] ?? 0;
     final empty = p.nothingHere;
     final shell = context.findAncestorStateOfType<_AppShellState>();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1016,7 +989,7 @@ class _ProjectGroup extends StatelessWidget {
       _Row(
         level: _Level.project,
         // As on the Rigs home: orange when an agent needs you, green when some work, grey otherwise.
-        leading: AppIcon(AppIconKind.folder, size: 16, color: empty ? goneColor(k) : folderColor(k, needs: t.needs, working: t.working)),
+        leading: ProjectTile(p.name, size: 18, gone: empty, host: host, path: p.path),
         label: p.name,
         words: empty ? 'nothing running' : t.words(),
         // A folder with nothing in it stays, greyed, until the x (after a confirm) takes it out of the list.
@@ -1024,13 +997,8 @@ class _ProjectGroup extends StatelessWidget {
         onRemove: empty
             ? () => removeFolder(context, host, p.path, onRemoved: () => shell?._unpinned(p.path))
             : null,
-        tally: working + waiting == 0
-            ? null
-            : Text.rich(TextSpan(style: mono(context, color: k.muted), children: [
-                TextSpan(text: '$working'),
-                const TextSpan(text: ' · '),
-                TextSpan(text: '$waiting', style: TextStyle(color: waiting > 0 ? k.wait : null)),
-              ])),
+        // Only what needs you, as an amber number (the canvas's project row is tile and name).
+        tally: waiting == 0 ? null : NeedsBadge(waiting),
         view: hasKids ? view : null,
         // The chevron cycles collapsed, active only, all; the long-press list sets one directly.
         onFold: () => fleet.cycle(key, anyActive, start: RigView.all),
@@ -1079,14 +1047,17 @@ class _ProjectGroup extends StatelessWidget {
       for (final r in showRigs) rig(r),
       // Agents outside a rig, level with the rigs.
       for (final a in showLoose) ..._looseRows(context, host, a, p.rigs, panel, depth, p.name),
-      // Project shells (tmux rp-*): the same row, a shell icon.
+      // The project's own shells close the list at the team indent, set off from the team's agents above them by a gap.
+      if (showShells.isNotEmpty && (showRigs.isNotEmpty || showLoose.isNotEmpty)) const SizedBox(height: 8),
+      // Project shells (tmux rp-*): the same row, its process's icon, blue while something runs and grey at the prompt.
       for (final sh in showShells)
-        _Row(
-          level: _Level.agent,
+        AgentRow(
           depth: depth,
-          agentStatus: Status.idle,
+          leadInset: _teamIconInset,
+          status: sh.running ? Status.working : Status.idle,
+          shellGlyph: shellGlyph(sh.command),
           kind: StatusKind.shell,
-          label: host.shellLabel(sh.name),
+          name: host.shellLabel(sh.name),
           wtLine: worktreeName(sh.cwd),
           selected: false,
           onTap: () {
@@ -1112,45 +1083,20 @@ class _WtGroup {
   final List<ProjectShell> shells;
 }
 
-StatusIcon _kindIcon(StatusKind kind, Status status, Color ground, String? runtime, Color tint, String word) => switch (kind) {
-      StatusKind.agent => StatusIcon.agent(compact: true, ground: ground, runtime: runtime, tint: tint, word: word),
-      StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
-      StatusKind.shell => StatusIcon.shell(status, ground: ground),
-    };
-
-/// What an agent runs, as one muted word at its row's right: '2 shells', '1 subagent' (both: '2 shells · 1 subagent'). The row never
-/// grows or shrinks for it, and the lines under an agent never come and go with a command. Null when nothing runs.
-String? _runs(int shells, int subagents) => [
-      if (shells > 0) '$shells ${shells == 1 ? 'shell' : 'shells'}',
-      if (subagents > 0) '$subagents ${subagents == 1 ? 'subagent' : 'subagents'}',
-    ].join(' · ').nullIfEmpty;
-
-/// The icons and digits for a [_runs] text: '2 shells · 1 subagent' -> shell 2, subagent 1.
-List<(AppIconKind, int)> runCounts(String r) => [
-      for (final part in r.split(' · '))
-        (part.contains('shell') ? AppIconKind.shell : AppIconKind.subagent, int.parse(part.split(' ').first)),
-    ];
-
-extension on String {
-  String? get nullIfEmpty => isEmpty ? null : this;
-}
 
 /// An agent outside a rig: its row (its runtime's logo in the state colour, name, age), then the subagents it runs.
 List<Widget> _looseRows(BuildContext context, Host host, LooseAgent a, List<RigWithSeats> rigs, String? panel, int depth, String project) => [
       // The rig's sibling: the rig row's depth, its icon where the rig's is. What it runs (subagents, shells) is one in.
-      _Row(
-        level: _Level.agent,
+      AgentRow(
         depth: depth,
-        agentStatus: Status.of(looseState(host, a)),
+        leadInset: _teamIconInset, // the team's sibling: its icon where the team's grid icon is
+        status: Status.of(looseState(host, a)),
         runtime: a.runtime,
-        label: a.name,
-        wtLine: worktreeName(a.cwd),
-        ago: a.lastActivityAt == null ? null : ago(a.lastActivityAt),
-        runs: _runs(jobsOfLoose(host, a).length, fleet.feedFor(host).subagentsOf(a.toSeat()).length),
-        onRuns: () {
-          useHost(context, host);
-          detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ShellsScreen(host: host, seat: a.toSeat(), title: a.name, project: project)));
-        },
+        name: a.name,
+        // Line 2 is the runtime's word: a loose agent's model is not read from the host. Its tmux session and worktree are the tooltip,
+        // so two agents with one chat title can be told apart.
+        model: a.runtimeWord,
+        modelFull: a.whereLine,
         selected: panel == seatPanelKey(a.toSeat()),
         onTap: () {
           useHost(context, host);
@@ -1206,7 +1152,7 @@ class _RigGroup extends StatelessWidget {
             ? listed
             : [...listed, for (final s in seats) if (!listed.contains(s) && openAsksOf(feed, s).isNotEmpty) s],
         name: (s) => s.logicalId,
-        main: (s) => isMainSeat(context, host, r.rig.name, s));
+        main: (s) => s.isMain);
     final view = fleet.rigView(key, seats);
     final name = host.rigLabel(r.rig.name);
     final t = SeatTally(host, [r], const []);
@@ -1236,19 +1182,17 @@ class _RigGroup extends StatelessWidget {
         depth: depth,
         // The rig's top state over all its seats, folded ones too.
         // A seat that failed to launch makes the rig's mark red, folded or not.
-        leading: AppIcon(AppIconKind.rig, size: 16, color: rigIconColor(k, r, host)),
+        leading: TeamGrid(r, size: 16, feed: fleet.feedFor(host)),
+        labelColor: statusInk(rigStatus(r, host), k),
         label: name,
         // Under a worktree row the worktree is the row above, not a chip.
         wtLine: worktreeName(r.primaryCwd),
         // The icon's colour in words (same order); a rig that needs you says so through its count.
-        words: t.needs > 0 ? '' : t.failed > 0 ? 'Failed' : t.working > 0 || t.shell > 0 ? 'Working' : 'Idle',
-        count: t.needs,
-        // The count's asks may be no seat's (the daemon's, to you): the Inbox lists every one, with its question.
-        onCount: () {
-          useHost(context, host);
-          inboxRequests.value++;
+        words: t.needs > 0 ? '${t.needs} need you' : rigStatus(r, host).label,
+        rigStatus: switch (rigStatus(r, host)) {
+          final s && (Status.needsYou || Status.failed || Status.working || Status.shell) => s,
+          _ => null,
         },
-        rigStatus: t.needs > 0 ? Status.needsYou : t.working > 0 ? Status.working : null,
         view: seats.isEmpty ? null : view,
         onFold: () => fleet.cycleRig(key, seats),
         selected: selected,
@@ -1260,25 +1204,18 @@ class _RigGroup extends StatelessWidget {
       if (view == RigView.active && shown.isEmpty && seats.isNotEmpty) _noActive(context, depth + 1, asAgent: true),
       for (final s in shown) ...[
           // A seat the daemon left out of its last reply (it may be gone) is dimmed, with no status.
-          Opacity(opacity: s.held ? 0.55 : 1, child: _Row(
-            level: _Level.agent,
+          Opacity(opacity: s.held ? 0.55 : 1, child: AgentRow(
             depth: depth + 1,
-            agentStatus: s.held ? Status.idle : seatStatusOf(s, feed),
+            leadInset: _teamIconInset + 8, // its icon a step right of the team's grid icon
+            status: s.held ? Status.idle : statusOf(s, feed),
             statusWords: s.held ? null : asksSpoken(s, feed),
             runtime: s.runtime,
-            label: s.logicalId,
+            name: s.logicalId,
             worktree: seatPlaceChip(s, r.primaryCwd),
-            star: MainMarkAfter(host.id, r.rig.name, s.logicalId),
-            // Its own worktree, only when it is not the rig's.
-            wtLine: worktreeName(s.cwd) != null && worktreeName(s.cwd) != worktreeName(r.primaryCwd) ? worktreeName(s.cwd) : null,
-            ctx: s.launchFailed ? null : s.contextUsedPercent,
-            ago: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-            runs: _runs(s.jobs.length, fleet.feedFor(host).subagentsOf(s).length),
-            onRuns: () {
-              useHost(context, host);
-              detailNavigator(context).push(MaterialPageRoute<void>(
-                  builder: (_) => ShellsScreen(host: host, seat: s, title: s.logicalId, project: projectName, rigName: r.rig.name)));
-            },
+            model: s.isAgent ? seatRowLine(s) : null,
+            askHint: s.isAgent && s.state == SeatState.needsYou && !s.held ? askLine(s) : null,
+            modelFull: s.isAgent ? seatAgentLine(s, effort: true) : null,
+            mainMark: MainMarkOfSeat(s),
             selected: panel == seatPanelKey(s),
             onTap: () => onSeat(s),
             onMore: () {
@@ -1304,13 +1241,6 @@ Widget _noActive(BuildContext context, int depth, {bool asAgent = false}) => _Ro
     selected: false,
     onTap: null);
 
-/// What a screen reader (and the tooltip) hears for a row's chevron: its name and which children show.
-String viewLabel(String name, RigView v) => switch (v) {
-      RigView.collapsed => '$name collapsed',
-      RigView.active => '$name showing active agents',
-      RigView.all => '$name showing all agents',
-    };
-
 /// One row of the tree, the same everywhere: [depth] levels in, the icon slot (no fold slot: [view] puts a chevron at the right edge, only on
 /// project and rig rows), the icon slot, the label, then what sits at the right edge. The guides of the
 /// ancestors are drawn behind it, so they run unbroken down the rows.
@@ -1320,29 +1250,19 @@ class _Row extends StatelessWidget {
     this.depth = 0,
     this.leading,
     this.slot = _slotW,
-    this.agentStatus,
-    this.statusWords,
     this.rigStatus,
-    this.kind = StatusKind.agent,
-    this.runtime,
-    this.worktree,
-    this.star,
     this.wtLine,
     required this.label,
     this.labelColor,
     this.words = '',
-    this.ctx,
-    this.ago,
-    this.runs,
-    this.onRuns,
-    this.count = 0,
-    this.onCount,
     this.tally,
     required this.selected,
     this.onPath = false,
     required this.onTap,
     this.view,
     this.onFold,
+    this.foldWords,
+    this.foldLeft = false,
     this.onMore,
     this.moreButton = true,
     this.gone = false,
@@ -1356,29 +1276,8 @@ class _Row extends StatelessWidget {
   /// The icon slot's width: wider where a label has to start at an agent's name.
   final double slot;
 
-  /// An agent's row: its runtime's logo in this status's colour in place of [leading]. No rig badge: the tree nests rig agents.
-  final Status? agentStatus;
-
-  /// Spoken in place of [agentStatus]'s word when it says more ("Waiting for you, 2 questions").
-  final String? statusWords;
-
   /// A rig's one mark at the right end: needs you, else working, else none. Agent rows have none: their logo is the state's colour.
   final Status? rigStatus;
-
-  /// The icon's kind: an agent's logo, a subagent's fork, a shell's terminal. A subagent has the state dot; an agent's state is
-  /// its icon's colour.
-  final StatusKind kind;
-
-  /// The '+N more' shells row: the icon's room, no icon.
-
-  /// An agent's runtime: its logo is the icon, in the state's colour.
-  final String? runtime;
-
-  /// The worktree chip after the label: only a worktree that is not main.
-  final String? worktree;
-
-  /// After the name: the main agent's star.
-  final Widget? star;
 
   /// The second line: the worktree this row runs in (its glyph and name, muted), from the name's column. Null in the main checkout.
   final String? wtLine;
@@ -1396,28 +1295,19 @@ class _Row extends StatelessWidget {
   /// Said to a screen reader after the label, in place of a visual [tally].
   final String words;
 
-  /// The agent's context used, in percent: small tabular text at the right edge, when the seat reports one.
-  final double? ctx;
-
-  /// How long since the agent last worked ("2m"), small mono text before the context. Real work time (its last reply or
-  /// hook event), not the pane's.
-  final String? ago;
-
-  /// What the agent runs ('2 shells'), muted at the right, before the age; a tap on it opens the agent's shells.
-  final String? runs;
-  final VoidCallback? onRuns;
 
 
-  /// Agents waiting on you, shown as a count.
-  final int count;
-
-  /// Tapping the count: where what it counts is listed (a rig's: the Inbox).
-  final VoidCallback? onCount;
   final Widget? tally;
 
   /// Null: nothing to fold. Otherwise which children show; the chevron at the right edge calls [onFold].
   final RigView? view;
   final VoidCallback? onFold;
+
+  /// What the chevron says (and the screen reader) when it is not about agents' views: a computer's row, open or folded.
+  final String Function(bool open)? foldWords;
+
+  /// The fold chevron before the icon (a team row), not in the trailing column.
+  final bool foldLeft;
 
   final bool selected;
 
@@ -1431,29 +1321,58 @@ class _Row extends StatelessWidget {
   /// False: [onMore] is reached by long press and right click only (project and rig rows).
   final bool moreButton;
 
-  bool get _needs => agentStatus == Status.needsYou;
-
-  /// An agent that needs you paints its whole row in the Rigs home's needs-you tint; selected keeps its ground under it and its border.
-  Color _fill(Tokens k) {
-    if (selected) return k.selected;
-    return agentStatus == Status.needsYou ? k.waitFill : Colors.transparent;
-  }
+  Color _fill(Tokens k) => selected ? k.selected : Colors.transparent;
 
   @override
   Widget build(BuildContext context) => HoverBuilder(builder: _build);
 
   Widget _build(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
-    // An agent's state is spoken with the row; its mark at the right shows it.
-    final state = kind == StatusKind.agent ? statusWords ?? agentStatus?.label : null;
+    // A computer's row folds or opens: with a mouse its chevron sits before the icon (the others' is at the right edge).
+    final teamBtn = view != null && foldLeft
+        ? Semantics(
+            button: true,
+            label: foldWords!(view != RigView.collapsed),
+            onTap: onFold,
+            excludeSemantics: true,
+            child: Tooltip(
+              message: foldWords!(view != RigView.collapsed),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(kRadius),
+                onTap: onFold,
+                child: SizedBox(width: 36, height: 28, child: Center(child: FoldChevron(view != RigView.collapsed, size: 16))),
+              ),
+            ),
+          )
+        : null;
+    final foldBtn = view == null || foldLeft
+        ? null
+        : Semantics(
+                                  button: true,
+                                  label: foldWords?.call(view != RigView.collapsed) ?? (level == _Level.rig ? teamViewLabel(label, view!) : viewLabel(label, view!)),
+                                  onTap: onFold,
+                                  excludeSemantics: true,
+                                  child: Tooltip(
+                                    message: foldWords?.call(view != RigView.collapsed) ?? (level == _Level.rig ? teamViewLabel(label, view!) : viewLabel(label, view!)),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(kRadius),
+                                      onTap: onFold,
+                                      child: Align(
+                                        alignment: navTrailAlign(),
+                                        child: FoldChevron(view! != RigView.collapsed,
+                                            size: foldLeft ? 14 : 16,
+                                            // A team's: right when folded, down when open. A project's also slants for 'active only'.
+                                            turns: switch (view!) { RigView.collapsed => 0, RigView.active => foldLeft ? 0.25 : 0.125, RigView.all => 0.25 }),
+                                      ),
+                                    ),
+                                  ),
+                                );
     final said = [
-      if (state != null && !words.toLowerCase().contains(state.toLowerCase())) state,
       if (words.isNotEmpty) words,
-      if (count > 0) '$count need you',
     ].join(', ');
     final onTap = this.onTap;
-    final twoLines = ctx != null || wtLine != null;
-    final labelGap = agentStatus != null ? _agentGap : navIconGap;
+    final twoLines = wtLine != null;
+    const labelGap = navIconGap;
     // The ⋯ and the chevron's hit area: taller than the name line, centred on it.
     final tapH = _mouse() ? 28.0 : 44.0;
     final trailW = _mouse() || view != null || onRemove != null ? navTrailW() : 28.0;
@@ -1477,10 +1396,7 @@ class _Row extends StatelessWidget {
           onLongPress: onMore,
           onSecondaryTap: onMore,
           child: CustomPaint(
-            // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
-          painter: _Guides(kind == StatusKind.agent ? depth : depth - 1, k.border),
-            // Selected on top of the needs-you tint, whose fill would hide the border: a 2dp accent edge as well.
-            foregroundPainter: selected && _needs ? _Edge(k.wait) : null,
+          painter: NavGuides(depth, k.border),
             child: Padding(
               // One line: 7 above and below with a mouse; with a second line (context bar, worktree) 4. A finger's row stays 48.
               padding: EdgeInsets.fromLTRB(navFillInset + depth * _indent, navRowTop(twoLines: twoLines), navFillInset,
@@ -1497,96 +1413,23 @@ class _Row extends StatelessWidget {
                         SizedBox(
                             width: slot,
                             child: Center(
-                                child: agentStatus == null
-                                    ? leading
-                                    // The glyph is 17-18dp in a 16dp slot: it may overhang by a dp each side.
-                                    : SizedBox(
-                                        width: _slotW,
-                                        height: 18,
-                                        child: OverflowBox(
-                                            minWidth: 18,
-                                            maxWidth: 18,
-                                            minHeight: 18,
-                                            maxHeight: 18,
-                                            child: _kindIcon(kind, agentStatus!, selected ? k.ground : k.headerFill, runtime, agentStatus!.color(k), agentStatus!.label))))),
-                        // An agent's icon is wider than a folder's or rig's, so its name sits further out.
-                        SizedBox(width: labelGap),
+                                child: teamBtn != null
+                                    ? Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: _hostIconInset, height: 28, child: teamBtn), if (leading != null) leading!])
+                                    : leading)),
+                        const SizedBox(width: labelGap),
                       ]),
                       Expanded(
                         child: Row(children: [
                           Flexible(
                             child: Text(label,
                                 style: _labelStyle(context, level, color: labelColor, strong: onPath || selected)
-                                    .copyWith(color: gone ? goneColor(k) : (level == null || level == _Level.agent ? labelColor : null)),
+                                    .copyWith(color: gone ? goneColor(k) : (level == _Level.rig ? labelColor : null)),
                                 overflow: TextOverflow.ellipsis),
                           ),
-                          if (star case final s?) s,
-                          if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
                         ]),
                       ),
-                      if (count > 0 && onCount != null)
-                        Semantics(
-                          button: true,
-                          onTap: onCount,
-                          label: 'Show the $count that need you',
-                          excludeSemantics: true,
-                          child: Tooltip(
-                            message: 'Show in the Inbox',
-                            child: GestureDetector(
-                              onTap: onCount,
-                              behavior: HitTestBehavior.opaque,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
-                              ),
-                            ),
-                          ),
-                        )
-                      else if (count > 0)
-                        ExcludeSemantics(
-                          child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600)),
-                        ),
                       if (mark != null && !markInColumn) Padding(padding: const EdgeInsets.only(left: 6), child: mark),
                       if (tally != null) ExcludeSemantics(child: Padding(padding: const EdgeInsets.only(left: 6), child: tally)),
-                      if (runs case final r?)
-                        // Digits with their icons, never words: the name keeps the room; the tooltip has the full text.
-                        Flexible(
-                          flex: 0,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Semantics(
-                              button: true,
-                              label: '$label runs ${r.replaceAll(' · ', ', ')}',
-                              onTap: onRuns,
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                onTap: onRuns,
-                                behavior: HitTestBehavior.opaque,
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: Tooltip(
-                                    message: r,
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      for (final (i, c) in runCounts(r).indexed) ...[
-                                        if (i > 0) const SizedBox(width: 4),
-                                        AppIcon(c.$1, size: 12, color: k.muted),
-                                        const SizedBox(width: 2),
-                                        Text('${c.$2}', style: mono(context, size: 11, color: k.muted)),
-                                      ],
-                                    ]),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (ago case final a?)
-                        ExcludeSemantics(
-                          // A column of its own (right-aligned), so the age never runs into what sits beside it.
-                          child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: SizedBox(width: 28, child: Text(a, textAlign: TextAlign.right, style: mono(context, size: 11, color: _needs ? k.ink : k.muted)))),
-                        ),
                       // The one trailing column (24 with a mouse, 44 for a finger): the fold chevron, or the ⋯ with a mouse (shown on
                       // hover or when selected, its room kept; a finger long-presses the row). Counts and ages end at its left edge.
                       SizedBox(
@@ -1597,26 +1440,8 @@ class _Row extends StatelessWidget {
                             child: SizedBox(
                               width: trailW,
                               height: tapH,
-                              child: view != null
-                                  ? Semantics(
-                                      button: true,
-                                      label: viewLabel(label, view!),
-                                      onTap: onFold,
-                                      excludeSemantics: true,
-                                      child: Tooltip(
-                                        message: viewLabel(label, view!),
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(kRadius),
-                                          onTap: onFold,
-                                          child: Align(
-                                            alignment: navTrailAlign(),
-                                            child: FoldChevron(view! != RigView.collapsed,
-                                                size: 16,
-                                                turns: switch (view!) { RigView.collapsed => 0, RigView.active => 0.125, RigView.all => 0.25 }), // right, slanted (active only), down
-                                          ),
-                                        ),
-                                      ),
-                                    )
+                              child: view != null && !foldLeft
+                                  ? foldBtn
                                   : onRemove != null
                                       ? Opacity(
                                           opacity: hovered || selected || !_mouse() ? 1 : 0,
@@ -1656,7 +1481,7 @@ class _Row extends StatelessWidget {
                     SizedBox(
                       height: navSecondLineH,
                       child: Padding(
-                        padding: EdgeInsets.only(left: slot + labelGap, right: ctx == null ? trailW : 0),
+                        padding: EdgeInsets.only(left: slot + labelGap, right: trailW),
                         child: Row(children: [
                           Expanded(
                             child: Row(children: [
@@ -1665,27 +1490,7 @@ class _Row extends StatelessWidget {
                               Flexible(child: Text(wtLine!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ]),
                           ),
-                          if (ctx != null) ExcludeSemantics(child: _ctxPercent(context, k, ctx!, trailW)),
                         ]),
-                      ),
-                    ),
-                  // The context bar: full width from the name's column, 3dp. Alone it has its own 10dp line with its percent at the right; under a
-                  // worktree line it is a 4dp strip (1 gap, the bar) and the percent is on that line.
-                  if (ctx case final c?)
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        height: wtLine != null ? 4 : 10,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: slot + labelGap, top: 1),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(child: ContextBar(c, height: 3, base: k.muted, label: false)),
-                            const SizedBox(width: 6),
-                            wtLine != null
-                                ? SizedBox(width: trailW)
-                                // The percent is centred on the bar's own height, under the row's ⋯.
-                                : SizedBox(width: trailW, height: 3, child: OverflowBox(minHeight: 0, maxHeight: 14, child: _ctxPercent(context, k, c, trailW))),
-                          ]),
-                        ),
                       ),
                     ),
                 ]),
@@ -1699,46 +1504,50 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The context's percent in the row's trailing column, under its mark, coloured by how full it is.
-Widget _ctxPercent(BuildContext context, Tokens k, double c, double width) => SizedBox(
-      width: width,
+/// A small mark on the phone's left edge, a drag or a tap on which opens the drawer; the edge swipe elsewhere goes back.
+class _DrawerLip extends StatelessWidget {
+  const _DrawerLip({required this.open});
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    var dragged = 0.0;
+    return Positioned.fill(
       child: Align(
-        alignment: navTrailAlign(),
-        heightFactor: 1,
-        child: Text('${c.round()}%',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: mono(context, size: 11, color: contextColor(c, k))
-                .copyWith(fontWeight: contextWeight(c), fontFeatures: const [FontFeature.tabularFigures()])),
+        alignment: const Alignment(-1, -0.2),
+        child: SizedBox(
+          key: const ValueKey('drawer-lip'),
+          width: 44,
+          height: 64,
+          child: Semantics(
+        button: true,
+        label: 'Open menu',
+        onTap: open,
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            onHorizontalDragStart: (_) => dragged = 0,
+            onHorizontalDragUpdate: (d) {
+              dragged += d.delta.dx;
+              if (dragged > 12) {
+                dragged = double.negativeInfinity;
+                open();
+              }
+            },
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                    width: 6,
+                    height: 52,
+                    margin: const EdgeInsets.only(left: 2),
+                    decoration: BoxDecoration(color: k.faint, borderRadius: const BorderRadius.horizontal(right: Radius.circular(3))))),
+          ),
+        ),
+          ),
+        ),
       ),
     );
-
-/// The selected needs-you row's 2dp accent edge on the left.
-class _Edge extends CustomPainter {
-  _Edge(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawRect(Rect.fromLTWH(0, 0, 2, size.height), Paint()..color = color);
-
-  @override
-  bool shouldRepaint(_Edge old) => old.color != color;
-}
-
-/// A 1dp line down the middle of each ancestor's fold slot, the full height of the row.
-class _Guides extends CustomPainter {
-  _Guides(this.depth, this.color);
-  final int depth;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < depth; i++) {
-      canvas.drawRect(Rect.fromLTWH(navFillInset + i * _indent + _slotW / 2, 0, 1, size.height), Paint()..color = color);
-    }
   }
-
-  @override
-  bool shouldRepaint(_Guides old) => old.depth != depth || old.color != color;
 }

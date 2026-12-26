@@ -23,20 +23,6 @@ bool isDesktop = !kIsWeb && Platform.isMacOS && !Platform.environment.containsKe
 MacOsOptions hostStoreMacOptions({String? service}) =>
     MacOsOptions(useDataProtectionKeyChain: false, accountName: service ?? HostStore.keychainService);
 
-/// Which agent is the main one: its computer, its team's name and its seat in the team.
-class MainAgentRef {
-  const MainAgentRef(this.hostId, this.rigName, this.logicalId);
-  final String hostId, rigName, logicalId;
-
-  factory MainAgentRef.fromJson(Map<String, dynamic> j) => MainAgentRef(j['host'] as String, j['rig'] as String, j['seat'] as String);
-  Map<String, dynamic> toJson() => {'host': hostId, 'rig': rigName, 'seat': logicalId};
-
-  @override
-  bool operator ==(Object other) => other is MainAgentRef && other.hostId == hostId && other.rigName == rigName && other.logicalId == logicalId;
-  @override
-  int get hashCode => Object.hash(hostId, rigName, logicalId);
-}
-
 /// Hosts, including their SSH keys, live in the platform keychain/keystore.
 class HostStore extends ChangeNotifier {
   HostStore({FlutterSecureStorage? storage}) : _storage = storage ?? FlutterSecureStorage(mOptions: hostStoreMacOptions());
@@ -48,21 +34,15 @@ class HostStore extends ChangeNotifier {
   static const _key = 'pocketrig.hosts.v1';
   static const _activeKey = 'pocketrig.activeHost.v1';
   static const _sidebarKey = 'pocketrig.sidebarWidth.v1';
-  static const _mainKey = 'pocketrig.mainAgent.v1';
+  static const _viewsKey = 'pocketrig.rigViews.v1';
+  static const _mainKey = 'pocketrig.mainPicks.v1';
+  static const _foldsKey = 'pocketrig.hostFolds.v1';
 
-  /// The agent the person marked as main, on this device only (one at a time); null when none.
-  MainAgentRef? mainAgent;
+  /// What the person chose each team row to list (collapsed, active, all), by row key: kept across launches.
+  Map<String, String> rigViews = {};
 
-  /// Marks [ref] as the main agent (it replaces any other), or clears it with null. Kept across launches.
-  Future<void> setMainAgent(MainAgentRef? ref) async {
-    mainAgent = ref;
-    notifyListeners();
-    if (ref == null) {
-      await _storage.delete(key: _mainKey);
-    } else {
-      await _storage.write(key: _mainKey, value: jsonEncode(ref.toJson()));
-    }
-  }
+  /// The computers whose rows the sidebar keeps folded (their projects hidden).
+  Set<String> hostFolds = {};
 
   /// The desktop sidebar's width the person dragged it to, kept across launches.
   double sidebarWidth = defaultSidebarWidth;
@@ -93,16 +73,23 @@ class HostStore extends ChangeNotifier {
     }
     _activeId = await _storage.read(key: _activeKey);
     sidebarWidth = double.tryParse(await _storage.read(key: _sidebarKey) ?? '') ?? defaultSidebarWidth;
-    mainAgent = switch (await _storage.read(key: _mainKey)) {
-      final raw? => () {
-          try {
-            return MainAgentRef.fromJson((jsonDecode(raw) as Map).cast());
-          } catch (_) {
-            return null; // a damaged value is no main agent
-          }
-        }(),
-      _ => null,
-    };
+    try {
+      rigViews = (jsonDecode(await _storage.read(key: _viewsKey) ?? '{}') as Map).cast<String, String>();
+    } catch (_) {
+      rigViews = {}; // unreadable: every row starts at its default
+    }
+    try {
+      mainPicks
+        ..clear()
+        ..addAll((jsonDecode(await _storage.read(key: _mainKey) ?? '{}') as Map).cast<String, String>());
+    } catch (_) {
+      mainPicks.clear(); // unreadable: every team has its default
+    }
+    try {
+      hostFolds = ((jsonDecode(await _storage.read(key: _foldsKey) ?? '[]') as List).cast<String>()).toSet();
+    } catch (_) {
+      hostFolds = {};
+    }
     if (isDesktop && !all.any((h) => h.isLocal)) {
       // This Mac always heads the list; saved hosts stay (a save writes the whole list back).
       all.insert(0, Host.local(Platform.environment['USER'] ?? ''));
@@ -112,6 +99,28 @@ class HostStore extends ChangeNotifier {
     for (final h in all) {
       unawaited(resolvePins(h));
     }
+  }
+
+  /// Folds or opens a computer's sidebar row, and keeps it.
+  Future<void> setHostFold(String id, bool folded) async {
+    folded ? hostFolds.add(id) : hostFolds.remove(id);
+    notifyListeners();
+    await _storage.write(key: _foldsKey, value: jsonEncode(hostFolds.toList()));
+  }
+
+  /// Keeps the team rows' picks (written at each pick).
+  Future<void> setRigViews(Map<String, String> v) async {
+    rigViews = v;
+    await _storage.write(key: _viewsKey, value: jsonEncode(v));
+  }
+
+  /// Makes [sessionName] the main agent of the team [rigId] on [hostId], or with null gives the team its default (the daemon's
+  /// representative) back. Kept across launches, on this device.
+  Future<void> setMainPick(String hostId, String rigId, String? sessionName) async {
+    final key = mainPickKey(hostId, rigId);
+    sessionName == null ? mainPicks.remove(key) : mainPicks[key] = sessionName;
+    notifyListeners();
+    await _storage.write(key: _mainKey, value: jsonEncode(mainPicks));
   }
 
   /// Keeps the sidebar's width (written when a drag ends).

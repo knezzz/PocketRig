@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
 
@@ -27,6 +29,21 @@ void main() {
     expect(scope, findsOneWidget, reason: 'the whole pattern, not cut');
     expect(tester.getRect(scope).top, greaterThan(allow.bottom), reason: 'under the buttons');
   });
+
+  for (final w in [264.0, 288.0]) {
+    testWidgets('at $w wide (a 320 phone, or a narrow Mac window) Deny, Always and Allow once read whole', (tester) async {
+      isDesktop = true; // a mouse: the ratio layout cut Deny to 'D…' here
+      addTearDown(() => isDesktop = false);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: SizedBox(width: w, child: AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, onAllowAuto: () {})))));
+      for (final label in ['Deny', 'Always', 'Allow once']) {
+        expect(tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse, reason: '$label is not cut');
+      }
+      // The three share the whole width as wide as their words; the ⋯ goes with the links under them, not beside them.
+      final allow = tester.getRect(find.widgetWithText(FilledButton, 'Allow once'));
+      expect(tester.getRect(find.byTooltip('More ways to answer')).top, greaterThan(allow.bottom));
+    });
+  }
 
   test('a hook entry with no time (0) has no last-active time, not 1970', () {
     final a = parseHookFile(jsonEncode([

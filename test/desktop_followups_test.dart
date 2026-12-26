@@ -30,12 +30,12 @@ void main() {
   testWidgets('desktop: the sidebar folds away and come back', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
-    expect(find.text('Add project folder'), findsWidgets);
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
 
     await tester.tap(find.byTooltip('Hide sidebar (⌘\\)'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Add project folder'), findsNothing);
+    expect(find.byKey(const ValueKey('sidebar')), findsNothing);
     expect(find.byType(RecentScreen), findsOneWidget, reason: 'the content panel stays, now wider');
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
@@ -43,7 +43,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Add project folder'), findsWidgets, reason: '⌘\\ brings it back');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: '⌘\\ brings it back');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -52,7 +52,7 @@ void main() {
     const k = Tokens.light;
     expect(Status.needsYou.edge(k), k.waitDot);
     expect(Status.working.edge(k), k.added);
-    expect(Status.shell.edge(k), k.added, reason: 'a shell says Working: the Working green');
+    expect(Status.shell.edge(k), k.shell, reason: 'a shell says Working, in the shell blue');
     for (final s in [Status.idle, Status.stopped]) {
       expect(s.edge(k), isNull, reason: s.label);
     }

@@ -35,6 +35,3 @@ List<T> holdMissing<T>(List<T> previous, List<T> next, String Function(T) key, M
   misses.removeWhere((k, _) => !previous.any((i) => key(i) == k) && !nextKeys.contains(k));
   return [...next, ...kept];
 }
-
-/// Rig cards whose '+N stopped' line is open, by rig key: remembered for the session.
-final Set<String> homeIdleOpen = {};

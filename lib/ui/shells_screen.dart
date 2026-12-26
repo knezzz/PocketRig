@@ -90,8 +90,8 @@ class _ScannedShell extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(job.short, style: mono(context, size: kText, color: k.ink).copyWith(fontWeight: FontWeight.w600))),
-          Text('up $ran', style: mono(context, size: kSmall, color: k.muted)),
+          Expanded(child: Text(job.short, style: metaText(context, size: kText, color: k.ink, weight: FontWeight.w600))),
+          Text('up $ran', style: metaText(context, color: k.muted)),
         ]),
         const SizedBox(height: 4),
         Text(job.isMonitor ? 'monitor · running · pid ${job.pid}' : 'shell · running · pid ${job.pid}',

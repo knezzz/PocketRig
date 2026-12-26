@@ -339,7 +339,7 @@ PluginOutput parsePluginOutput(String raw) {
 Future<PluginOutput> runPluginTab(SshExec ssh, Plugin plugin, PluginTab tab, Map<String, String> env,
     {String? locateTranscript}) async {
   try {
-    final raw = await ssh.run(pluginRunCommand(plugin, tab, env, locateTranscript: locateTranscript)).timeout(const Duration(seconds: pluginTimeoutSeconds + 10));
+    final raw = await ssh.run(pluginRunCommand(plugin, tab, env, locateTranscript: locateTranscript), timeout: const Duration(seconds: pluginTimeoutSeconds + 10));
     return parsePluginOutput(raw);
   } catch (e) {
     return PluginOutput(error: '$e');

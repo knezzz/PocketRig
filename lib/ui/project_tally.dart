@@ -15,7 +15,7 @@ SeatState looseState(Host? host, LooseAgent a) {
   if (looseGone(host, a)) return SeatState.stopped; // its tmux session is gone: greyed, not a live agent
   if (a.waiting) return SeatState.needsYou;
   // Working wins: on a shell means the agent itself is idle.
-  if (a.isWorking(DateTime.now())) return SeatState.working;
+  if (a.isWorking(appNow())) return SeatState.working;
   if (jobsOfLoose(host, a).isNotEmpty || subagentsWaitingOf(host, a) > 0) return SeatState.shell;
   return SeatState.idle;
 }
@@ -36,11 +36,6 @@ bool looseActive(Host? host, LooseAgent a) => Fleet.stateActive(looseState(host,
 /// so a host is the sum of its cards and a card the sum of its rig rows. With a [host], the daemon's action items
 /// in scope add to [needs] (not to [up], they are not agents): those of the given [rigs], of the [project] (also
 /// those naming only its folder), or of the [wholeHost].
-/// A project folder's colour on the sidebar and the Rigs home: the accent (orange, which means "needs you") when any agent
-/// there needs you, the working green when some work and none need you, grey otherwise.
-Color folderColor(Tokens k, {required int needs, required int working}) =>
-    needs > 0 ? k.waitDot : (working > 0 ? k.added : k.muted);
-
 class SeatTally {
   SeatTally(Host? host, Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose,
       {Project? project, bool wholeHost = false}) {
@@ -84,24 +79,17 @@ class SeatTally {
       ].join(' · ');
 }
 
-/// A rig's one shape: stopped, needs you (a waiting seat or an action item from it), failed, working, only on shells, or idle.
+/// A rig's one shape, the same on every team row (name colour: [statusInk] of it): stopped; failed (a seat did not launch, even over needs
+/// you); needs you (a waiting seat or an action item from it); working; only on shells; or idle.
 Status rigStatus(RigWithSeats r, Host? host) {
   if (r.rig.status == 'stopped') return Status.stopped;
+  if (r.seats.any((s) => s.launchFailed)) return Status.failed;
   final t = SeatTally(host, [r], const []);
   if (t.needs > 0) return Status.needsYou;
   if (t.failed > 0) return Status.failed;
   if (t.working > 0) return Status.working;
   if (t.shell > 0) return Status.shell;
   return Status.idle;
-}
-
-/// The rig icon's colour, one rule on the sidebar, the Rigs home card and the rig page: a seat that failed to launch is red; else its
-/// state's (needs you accent, working green, only on shells cyan); idle and stopped read muted (stopped's faint grey is under 3:1). With no [host] the daemon's action items
-/// are not counted (the Rigs home card, whose tally is its agents only).
-Color rigIconColor(Tokens k, RigWithSeats r, Host? host) {
-  if (r.rig.status != 'stopped' && r.seats.any((s) => s.launchFailed)) return k.removed; // even over needs you
-  final status = rigStatus(r, host);
-  return status == Status.needsYou || status == Status.working || status == Status.shell ? status.color(k) : k.muted;
 }
 
 /// What a screen reader hears for a running rig's [RigCountLine].
@@ -153,5 +141,5 @@ class RigName extends StatelessWidget {
   Widget build(BuildContext context) => Text(name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: mono(context, size: kText, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
+      style: metaText(context, size: kText, color: Tokens.of(context).ink).copyWith(fontWeight: FontWeight.w600));
 }

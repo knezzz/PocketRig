@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// page's actions, a room (two conversation bubbles) and a broadcast (one bubble, three lines fanning out: Message all). Drawn on a
 /// 24 grid, 1.8 stroke, round caps and joins, one filled node each (the app icon's line and node), tinted with [color].
 /// The shapes are the designer's SVGs (icons/*.svg) written out as paths: no asset and no package.
-enum AppIconKind { rig, folder, agent, subagent, shell, worktree, room, broadcast, tiles }
+enum AppIconKind { rig, folder, agent, subagent, shell, worktree, room, broadcast, tiles, node, git, python, docker, vim, ssh }
 
 /// The rig icon: the designer's three linked agents (rig.svg), or the alternative, two speech bubbles (rigalt.svg).
 /// The person picks; flip this one flag to swap it everywhere.
@@ -155,6 +155,84 @@ class _IconPainter extends CustomPainter {
               ..lineTo(8, 15.6),
             line);
         node(15.3, 15.4, 1.3);
+      case AppIconKind.node:
+        canvas.drawPath(
+            Path()
+              ..moveTo(12, 3)
+              ..relativeLineTo(7.8, 4.5)
+              ..relativeLineTo(0, 9)
+              ..lineTo(12, 21)
+              ..relativeLineTo(-7.8, -4.5)
+              ..relativeLineTo(0, -9)
+              ..close(),
+            line);
+      case AppIconKind.git:
+        for (final (x, y) in const [(6.0, 6.0), (6.0, 18.0), (18.0, 9.0)]) {
+          canvas.drawCircle(Offset(x, y), 2.2, line);
+        }
+        seg(6, 8.2, 6, 15.8);
+        canvas.drawPath(
+            Path()
+              ..moveTo(18, 11.2)
+              ..cubicTo(18, 15.2, 12, 13.7, 7.5, 16.2),
+            line);
+      case AppIconKind.python:
+        canvas.drawPath(
+            Path()
+              ..moveTo(12, 3)
+              ..cubicTo(8, 3, 8, 4.5, 8, 6)
+              ..lineTo(8, 8)
+              ..lineTo(16, 8)
+              ..lineTo(16, 6)
+              ..cubicTo(16, 4.5, 16, 3, 12, 3)
+              ..close(),
+            line);
+        canvas.drawPath(
+            Path()
+              ..moveTo(8, 8)
+              ..lineTo(5, 8)
+              ..cubicTo(3, 8, 3, 14, 5, 14)
+              ..lineTo(8, 14)
+              ..moveTo(16, 16)
+              ..lineTo(19, 16)
+              ..cubicTo(21, 16, 21, 10, 19, 10)
+              ..lineTo(16, 10),
+            line);
+        canvas.drawPath(
+            Path()
+              ..moveTo(8, 14)
+              ..lineTo(16, 14)
+              ..lineTo(16, 18)
+              ..cubicTo(16, 19.5, 16, 21, 12, 21)
+              ..cubicTo(8, 21, 8, 19.5, 8, 18)
+              ..close(),
+            line);
+      case AppIconKind.docker:
+        canvas.drawRRect(box(3, 10, 18, 8, 1.5), line);
+        for (final x in const [7.0, 11.0, 15.0]) {
+          canvas.drawRect(Rect.fromLTWH(x, 7, 3, 3), line);
+        }
+      case AppIconKind.vim:
+        canvas.drawPath(
+            Path()
+              ..moveTo(4, 5)
+              ..lineTo(12, 20)
+              ..lineTo(20, 5),
+            line);
+        seg(9, 5, 15, 5);
+      case AppIconKind.ssh:
+        canvas.drawPath(
+            Path()
+              ..moveTo(4, 8)
+              ..lineTo(17, 8)
+              ..lineTo(14, 5),
+            line);
+        canvas.drawPath(
+            Path()
+              ..moveTo(20, 16)
+              ..lineTo(7, 16)
+              ..lineTo(10, 19),
+            line);
       case AppIconKind.worktree:
         seg(7, 7, 7, 17);
         canvas.drawPath(
@@ -171,3 +249,15 @@ class _IconPainter extends CustomPainter {
   @override
   bool shouldRepaint(_IconPainter old) => old.kind != kind || old.color != color;
 }
+
+/// The icon for a shell by what its pane runs ([ProjectShell.command]): node, python, git, docker, vim and ssh have their own;
+/// the prompt and anything else get the terminal glyph.
+AppIconKind shellGlyph(String? command) => switch (command?.toLowerCase().replaceAll(RegExp(r'[0-9.]+$'), '')) {
+      'node' || 'npm' || 'npx' || 'yarn' || 'pnpm' || 'bun' || 'deno' => AppIconKind.node,
+      'python' || 'pip' || 'uv' => AppIconKind.python,
+      'git' => AppIconKind.git,
+      'docker' || 'docker-compose' => AppIconKind.docker,
+      'vim' || 'nvim' || 'vi' => AppIconKind.vim,
+      'ssh' || 'mosh' || 'mosh-client' => AppIconKind.ssh,
+      _ => AppIconKind.shell,
+    };

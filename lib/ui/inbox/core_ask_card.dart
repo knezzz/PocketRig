@@ -111,7 +111,7 @@ class _CoreAskCardState extends State<CoreAskCard> {
     final size = navMouse()
         ? compactAction.copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap)
         : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
-    final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
+    final text = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text, side: BorderSide(color: k.border)).merge(size);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: text).merge(size);
     final canAnswer = widget.onSubmit != null && ask.answerable && !done;

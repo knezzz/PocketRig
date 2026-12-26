@@ -1,12 +1,16 @@
 import 'dart:math' show max;
+import '../../data/fleet.dart' show HostFeed;
+import '../questions_tab.dart' show activeFeedOf, statusOf, withFeed;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../../models.dart';
 import '../common.dart' show ago;
-import '../kit.dart' show FitSpans, Tone, toneColor, labelFor;
-import 'queue_board.dart' show boardTint, rowStatus, stateWord;
+import '../main_agent.dart' show MainMarkOfSeat;
+import '../kit.dart' show FitSpans, Tone, toneColor;
+import 'queue_board.dart' show rowStatus, stateWord;
 import '../status_shape.dart';
 import '../theme.dart';
 import 'graph_model.dart';
@@ -79,7 +83,11 @@ class _RigGraphState extends State<RigGraph> {
 
   @override
   Widget build(BuildContext context) {
-    final model = GraphModel.build(widget.seats, widget.topology, widget.queue);
+    return withFeed(activeFeedOf(context), (feed) => _buildWith(context, feed));
+  }
+
+  Widget _buildWith(BuildContext context, HostFeed? feed) {
+    final model = GraphModel.build(widget.seats, widget.topology, widget.queue, waits: feed?.waits);
     final fresh = _new.take(model, widget.settled);
     // The room the page has (the window's height less the header, tabs and legend), for the pods and lanes to spread into.
     final room = (widget.height ?? 0) - 24 - 60; // for the pods and lanes to spread into: the height less the top gap and the legend
@@ -145,7 +153,7 @@ class _RigGraphState extends State<RigGraph> {
         );
       }),
       const SizedBox(height: 12),
-      const GraphWireLegend(),
+      GraphWireLegend({for (final w in model.wires) w.kind}),
     ])));
   }
 }
@@ -167,8 +175,12 @@ class GraphCanvas extends StatelessWidget {
     this.onTapAt,
     this.onLongPress,
     this.onTask,
+    this.showModel = true,
   });
   final void Function(QueueItem)? onTask;
+
+  /// False on a phone: the card keeps its name, state, task and icon, so names never wrap.
+  final bool showModel;
   final GraphModel model;
   final RoutedGraph routed;
   final String? focus;
@@ -197,6 +209,7 @@ class GraphCanvas extends StatelessWidget {
             child: CustomPaint(painter: GraphPainter(model, routed, focus, k, hideWires: hideWires, shown: shown)),
           ),
         ),
+        if (!hideWires) Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: WireDots(model, routed, focus, k, shown: shown)))),
         for (final c in model.cards)
           Positioned.fromRect(
             rect: routed.cards[c.id]!,
@@ -209,6 +222,7 @@ class GraphCanvas extends StatelessWidget {
                     child: Builder(builder: (cardContext) => GraphSeatCard(
                       c,
                       selected: selected == c.id,
+                      showModel: showModel,
                       onTap: () {
                         onTap(c);
                         final box = cardContext.findRenderObject();
@@ -227,7 +241,7 @@ class GraphCanvas extends StatelessWidget {
                 wire: routed.wires[w.id]!,
                 reverse: w.reverse,
                 ride: fresh.contains(chipKey(w)),
-                child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus, onTap: onTask == null ? null : () => onTask!(w.item!)),
+                child: WireChip(w, dim: focus != null && w.from != focus && w.to != focus, oneLine: !routed.wires[w.id]!.tall, onTap: onTask == null ? null : () => onTask!(w.item!)),
               ),
       ]),
     );
@@ -305,7 +319,8 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
         builder: (context, child) {
           final t = Curves.easeInOut.transform(_c.value);
           final at = !_c.isAnimating ? widget.wire.chipAt : _m.getTangentForOffset((widget.reverse ? _m.length : 0) + ((_stop) - (widget.reverse ? _m.length : 0)) * t)!.position;
-          return Positioned(left: at.dx - RigGraphRouter.chipW / 2, top: at.dy - 10, width: RigGraphRouter.chipW, height: RigGraphRouter.chipH, child: Center(child: child));
+          // Room for a label of two lines (the chip is centred on the wire, so one line sits where it did).
+          return Positioned(left: at.dx - RigGraphRouter.chipBoxW / 2, top: at.dy - RigGraphRouter.chipBoxH / 2, width: RigGraphRouter.chipBoxW, height: RigGraphRouter.chipBoxH, child: Center(child: child));
         },
       );
 }
@@ -316,9 +331,9 @@ class _ChipRideState extends State<ChipRide> with SingleTickerProviderStateMixin
       WireKind.blocked => (color: Status.idle.color(k), // waiting: grey, like the board; a failed task has no wire
            width: 2.5, dashed: false, dotted: false),
       WireKind.blockedYou || WireKind.needsYou => (color: k.wait, width: 2.5, dashed: false, dotted: false),
-      WireKind.next => (color: k.ink, width: 2.5, dashed: true, dotted: false),
-      WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1, dashed: false, dotted: false),
-      WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1, dashed: false, dotted: true),
+      WireKind.next => (color: k.ink, width: 2, dashed: true, dotted: false),
+      WireKind.spec => (color: k.muted.withValues(alpha: 0.55), width: 1.2, dashed: false, dotted: false),
+      WireKind.observes => (color: k.muted.withValues(alpha: 0.35), width: 1.5, dashed: false, dotted: true),
     };
 
 /// How strongly a wire is drawn: full, until a seat is pointed at; then that seat's wires stay full and the others fade.
@@ -382,9 +397,9 @@ class GraphPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
         ..color = k.divider);
-      _text(canvas, model.pods[i], Offset(r.left + 12, r.top + 8), TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink), r.width - 80);
+      _text(canvas, model.pods[i], Offset(r.left + 12, r.top + 8), TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink), r.width - 80);
       final n = '$seats seat${seats == 1 ? '' : 's'}';
-      final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(text: TextSpan(text: n, style: TextStyle(fontFamily: fontText, fontSize: 11, color: k.muted)), textDirection: TextDirection.ltr)..layout();
       tp.paint(canvas, Offset(r.right - 12 - tp.width, r.top + 9));
     }
     // Every wire at full strength, the live ones over the rest; with a seat pointed at or selected, its wires stay and the others fade.
@@ -447,10 +462,121 @@ class GraphPainter extends CustomPainter {
   bool shouldRepaint(GraphPainter old) => old.model != model || old.routed != routed || old.focus != focus || old.k != k || old.hideWires != hideWires || old.shown != shown;
 }
 
+/// Dots running along the live wires (work in flight, a seat asking you), two to a wire, sender to receiver, 100 px a second. They stand
+/// still at mid-wire under Reduce Motion or while the window is inactive; the ticker stops by itself when the tab is not shown.
+class WireDots extends StatefulWidget {
+  const WireDots(this.model, this.routed, this.focus, this.k, {super.key, this.shown = 1});
+  final GraphModel model;
+  final RoutedGraph routed;
+  final String? focus;
+  final Tokens k;
+  final double shown;
+
+  @override
+  State<WireDots> createState() => _WireDotsState();
+}
+
+class _WireDotsState extends State<WireDots> with SingleTickerProviderStateMixin {
+  static const speed = 100.0;
+  late final Ticker _ticker;
+  final _elapsed = ValueNotifier<double>(-1); // seconds; -1 while still
+  var _runs = <_DotRun>[];
+
+  @override
+  void initState() {
+    super.initState();
+    // 30 steps a second, not every vsync: the dots move 3 px a step, and the whole canvas was redrawn 55 times a second for them.
+    _ticker = createTicker((d) {
+      final t = d.inMicroseconds / 1e6;
+      if (_elapsed.value < 0 || t - _elapsed.value >= 1 / 30) _elapsed.value = t;
+    });
+    windowActive.addListener(_sync);
+    _runs = _build();
+  }
+
+  List<_DotRun> _build() => [
+        for (final w in widget.model.wires)
+          if ((w.kind == WireKind.flight || w.kind == WireKind.needsYou) && widget.routed.wires[w.id] != null)
+            for (final m in widget.routed.wires[w.id]!.path().computeMetrics().take(1))
+              _DotRun(m, wireInk(widget.k, w.kind).color, w.reverse, widget.focus == null || w.from == widget.focus || w.to == widget.focus),
+      ];
+
+  void _sync() {
+    // Nothing to run along (no work in flight, nobody asking): no ticker at all.
+    final moves = _runs.isNotEmpty && animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context);
+    if (moves && !_ticker.isActive) _ticker.start();
+    if (!moves && _ticker.isActive) _ticker.stop();
+    if (!moves) _elapsed.value = -1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(WireDots old) {
+    super.didUpdateWidget(old);
+    _runs = _build();
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    windowActive.removeListener(_sync);
+    _ticker.dispose();
+    _elapsed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _DotsPainter(_runs, _elapsed, widget.shown));
+}
+
+class _DotRun {
+  _DotRun(this.metric, this.color, this.reverse, this.full);
+  final PathMetric metric;
+  final Color color;
+  final bool reverse;
+  final bool full;
+}
+
+class _DotsPainter extends CustomPainter {
+  _DotsPainter(this.runs, this.elapsed, this.shown) : super(repaint: elapsed);
+  final List<_DotRun> runs;
+  final ValueNotifier<double> elapsed;
+  final double shown;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final moving = elapsed.value >= 0;
+    for (final r in runs) {
+      final len = r.metric.length;
+      if (len < 1) continue;
+      final alpha = r.full ? 1.0 : 0.3;
+      for (var i = 0; i < 2; i++) {
+        var t = moving ? (elapsed.value * _WireDotsState.speed / len + i / 2) % 1 : 0.5;
+        if (!moving && i == 1) break;
+        if (r.reverse) t = 1 - t;
+        final at = r.metric.getTangentForOffset(t * len)!.position;
+        canvas.drawCircle(at, 9 / shown, Paint()..color = r.color.withValues(alpha: 0.2 * alpha));
+        canvas.drawCircle(at, 5 / shown, Paint()..color = r.color.withValues(alpha: alpha));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotsPainter old) => old.runs != runs || old.shown != shown;
+}
+
 /// The task's chip on its wire: its short id in the Work colour of its state.
 class WireChip extends StatelessWidget {
-  const WireChip(this.wire, {super.key, this.dim = false, this.onTap});
+  const WireChip(this.wire, {super.key, this.dim = false, this.oneLine = false, this.onTap});
   final GraphWire wire;
+
+  /// The router had no room for a second line here.
+  final bool oneLine;
   final bool dim;
 
   /// Opens the task.
@@ -460,25 +586,38 @@ class WireChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final q = wire.item!;
-    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, null).textColor(k);
+    final color = wire.kind == WireKind.needsYou ? k.wait : rowStatus(q, activeFeedOf(context)?.yours).color(k);
     final chip = Opacity(
       opacity: dim ? 0.35 : 1,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        height: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        constraints: const BoxConstraints(minHeight: 18, maxHeight: 32),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(9), border: Border.all(color: color)),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-          shortTaskId(q.id) + (wire.more > 0 ? ' +${wire.more}' : ''),
-          style: TextStyle(fontFamily: fontMono, fontSize: 10, color: wire.kind == WireKind.next ? k.ink : color),
-        )),
+        // The whole title when it fits; else two lines; else cut at a whole word with an ellipsis. Never mid-word.
+        child: LayoutBuilder(builder: (context, box) {
+          // The painter measures with the font the Text will draw in (the theme's), not the platform default.
+          final style = DefaultTextStyle.of(context).style.merge(TextStyle(fontSize: 10, height: 1.15, color: wire.kind == WireKind.next ? k.ink : color));
+          final more = wire.more > 0 ? ' +${wire.more}' : '';
+          // Two lines only at the normal text size: the router reserves room for them, and a larger scale would clip the second.
+          final lines = oneLine || MediaQuery.textScalerOf(context).scale(10) > 11.5 ? 1 : 2;
+          final words = taskTitle(q).split(' ');
+          for (var n = words.length; n > 0; n--) {
+            final text = words.take(n).join(' ') + (n < words.length ? '…' : '') + more;
+            final p = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: lines)..layout(maxWidth: box.hasBoundedWidth ? box.maxWidth : double.infinity);
+            final fits = !p.didExceedMaxLines;
+            p.dispose();
+            if (fits) return Text(text, maxLines: lines, textAlign: TextAlign.center, style: style);
+          }
+          return const SizedBox.shrink();
+        }),
       ),
     );
     if (onTap == null) return chip;
     return Semantics(
       button: true,
       onTap: onTap,
-      label: 'Open task ${shortTaskId(q.id)}, ${stateWord(q)}',
+      label: 'Open task ${taskTitle(q)}, ${stateWord(q)}',
       excludeSemantics: true,
       child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: chip)),
     );
@@ -487,8 +626,9 @@ class WireChip extends StatelessWidget {
 
 /// A seat: its logo and name, its state and how long, and the task it is on (or "no work") with its summary.
 class GraphSeatCard extends StatelessWidget {
-  const GraphSeatCard(this.card, {super.key, required this.selected, required this.onTap, this.onLongPress, this.extra = const []});
+  const GraphSeatCard(this.card, {super.key, required this.selected, required this.onTap, this.onLongPress, this.extra = const [], this.showModel = true});
   final GraphCardData card;
+  final bool showModel;
 
   /// Rows under the task: a phone's list shows the card's wires there.
   final List<Widget> extra;
@@ -501,23 +641,25 @@ class GraphSeatCard extends StatelessWidget {
     final k = Tokens.of(context);
     final seat = card.seat;
     final state = seat?.state ?? SeatState.stopped;
-    final asks = state == SeatState.needsYou;
+    // The same status as the seat's icon everywhere else: an open ask makes it Needs you even while its session is idle.
+    final status = seat == null ? Status.of(state) : statusOf(seat, activeFeedOf(context));
+    final asks = status == Status.needsYou;
     // A seat waiting on a shell is 'Shell' in shell blue (the app's own Working is for an agent that is). 
-    final word = state == SeatState.shell ? 'Shell' : labelFor(state);
+    final word = state == SeatState.shell ? 'Shell' : status.label;
     final task = card.task;
     final since = seat == null ? null : (asks ? seat.waitingSince : seat.lastActivityAt);
-    final mono = TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted);
-    // The seat's live status as on the work cards: a faded fill of its colour and a 35% outline; idle and stopped stay plain (stopped dimmed).
-    final status = Status.of(state);
+    final small = metaText(context, size: 11);
+    // The seat's live status as on the work cards (one Status.wash): a faded fill of its colour and a 35% outline for working, shell and
+    // failed; a seat that asks you is amber; idle stays plain; stopped is dimmed.
     final tinted = status == Status.working || status == Status.shell || status == Status.failed;
-    final fill = asks ? k.waitFill : (tinted ? boardTint(k, status.color(k), over: k.fill) : k.fill);
+    final fill = asks ? k.waitFill : (tinted ? status.wash(k, k.fill, color: status.color(k)) : k.fill);
     final line0 = asks ? k.waitLine : (tinted ? Color.alphaBlend(status.color(k).withValues(alpha: 0.35), fill) : k.divider);
     Widget line(Widget w) => Padding(padding: const EdgeInsets.only(top: 2), child: w);
     return Semantics(
       button: true,
       selected: selected,
       onTap: onTap,
-      label: '${card.logicalId}, $word, ${task == null ? 'no work' : '${shortTaskId(task.id)} ${stateWord(task)}'}',
+      label: '${card.logicalId}${seat?.isMain == true ? ', main agent' : ''}, $word, ${task == null ? 'no work' : '${taskTitle(task)}, ${stateWord(task)}'}',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -533,43 +675,36 @@ class GraphSeatCard extends StatelessWidget {
             opacity: status == Status.stopped ? 0.6 : 1,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(Status.of(state), size: 10, semantics: false),
+              if (seat?.isAgent ?? false) StatusIcon.agent(runtime: seat!.runtime, compact: true) else StatusShape(status, size: 10, semantics: false),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
+                child: Row(children: [
+                  Flexible(
+                    child: Text(card.logicalId, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontText, fontSize: 12, fontWeight: FontWeight.w600, color: k.ink)),
+                  ),
+                  MainMarkOfSeat(seat),
+                ]),
               ),
+              const SizedBox(width: 6),
+              StatusShape(status, size: 16, semantics: false),
             ]),
             // The state, which agent runs it, then the age: the end of the line gives way first.
             // The state, the model, then the age: each only whole (the age goes first, then the model), never cut mid-word.
             line(FitSpans(() {
-              final stateSpan = TextSpan(text: word, style: TextStyle(color: Status.of(state).textColor(k)));
-              final model = seat == null ? null : seatAgentLine(seat);
+              final stateSpan = TextSpan(text: word, style: TextStyle(color: status.color(k)));
+              final model = seat == null || !showModel ? null : seatAgentLine(seat);
+              final withEffort = seat == null || !showModel ? null : seatAgentLine(seat, effort: true);
               final age = since != null && ago(since).isNotEmpty ? ago(since) : null;
               return [
+                if (withEffort != model && age != null) [stateSpan, TextSpan(text: '  $withEffort · $age')],
                 if (model != null && age != null) [stateSpan, TextSpan(text: '  $model · $age')],
+                if (withEffort != model) [stateSpan, TextSpan(text: '  $withEffort')],
                 if (model != null) [stateSpan, TextSpan(text: '  $model')],
                 if (model == null && age != null) [stateSpan, TextSpan(text: ' · $age')],
                 [stateSpan],
               ];
-            }(), style: mono)),
-            if (task == null)
-              line(Text('no work', style: mono))
-            else ...[
-              line(Row(children: [
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: shortTaskId(task.id), style: TextStyle(fontWeight: FontWeight.w600, color: k.ink)),
-                      TextSpan(text: ' ${stateWord(task)}', style: TextStyle(color: rowStatus(task, null).textColor(k))),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: mono,
-                  ),
-                ),
-              ])),
-              line(Text(task.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono)),
-            ],
+            }(), style: small)),
+            line(Text(task == null ? 'no work' : task.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
             ...extra,
           ]),
           ),
@@ -592,15 +727,16 @@ class YouCard extends StatelessWidget {
       child: Row(children: [
         const StatusShape(Status.needsYou, size: 14),
         const SizedBox(width: 8),
-        Text('you', style: TextStyle(fontFamily: fontMono, fontSize: 12, fontWeight: FontWeight.w600, color: k.wait)),
+        Text('you', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: k.wait)),
       ]),
     );
   }
 }
 
-/// Names every kind of wire.
+/// Names the kinds of wire on the graph, in plain words (only those that are there).
 class GraphWireLegend extends StatelessWidget {
-  const GraphWireLegend({super.key});
+  const GraphWireLegend(this.kinds, {super.key});
+  final Set<WireKind> kinds;
 
   @override
   Widget build(BuildContext context) {
@@ -610,17 +746,17 @@ class GraphWireLegend extends StatelessWidget {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         CustomPaint(size: const Size(32, 8), painter: WireSample(ink.color, ink.width, ink.dashed, ink.dotted)),
         const SizedBox(width: 8),
-        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted))),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: metaText(context, size: 12))),
       ]);
     }
 
     return Wrap(spacing: 20, runSpacing: 8, children: [
-      item(WireKind.flight, 'in flight'),
-      item(WireKind.blocked, 'waiting'),
-      item(WireKind.needsYou, 'needs you'),
-      item(WireKind.spec, 'delegates to'),
-      item(WireKind.next, 'next hop'),
-      item(WireKind.observes, 'observes'),
+      if (kinds.contains(WireKind.flight)) item(WireKind.flight, 'Handed over now'),
+      if (kinds.contains(WireKind.needsYou) || kinds.contains(WireKind.blockedYou)) item(WireKind.needsYou, 'Waiting for you'),
+      if (kinds.contains(WireKind.blocked)) item(WireKind.blocked, 'Waits for another agent'),
+      if (kinds.contains(WireKind.spec)) item(WireKind.spec, 'Gives work to'),
+      if (kinds.contains(WireKind.next)) item(WireKind.next, 'Next step'),
+      if (kinds.contains(WireKind.observes)) item(WireKind.observes, 'Watches'),
     ]);
   }
 }

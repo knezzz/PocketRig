@@ -6,7 +6,7 @@ import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 
 import '../data/fleet.dart';
 import '../data/git_status.dart';
-import '../data/host_store.dart' show HostStore;
+import '../data/host_store.dart' show HostStore, isDesktop;
 import '../data/new_session.dart';
 import '../main.dart';
 import '../models.dart';
@@ -298,31 +298,6 @@ class _NewSheetState extends State<NewSheet> {
       (!_typing || _check == _PathCheck.ok) &&
       (!_creating || _name.ok);
 
-  bool _goingHome = false;
-
-  /// A shell in the host's home folder, whatever Location says, and not added as a project. The folder is asked for, not
-  /// sent as `~`: a shell is reopened by its real folder, which must give the same tmux session name.
-  Future<void> _homeShell() async {
-    final host = _host!;
-    setState(() => _goingHome = true);
-    try {
-      final ssh = await SshExec.connect(host);
-      try {
-        final (_, home) = await ssh.folderCheck('~');
-        if (home == null) throw StateError('No home folder');
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
-          Navigator.pop(context, NewChoice(NewKind.shell, host, home));
-        }
-      } finally {
-        ssh.close();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _goingHome = false);
-      toast(context, 'Couldn\'t open a shell on ${host.name}: $e', kind: ToastKind.problem);
-    }
-  }
-
   Future<void> _start() async {
     final branch = _name.name;
     if (_showAddAsProject && _addAsProject) await AppScope.read(context).pinFolder(_host!, _path!);
@@ -347,21 +322,15 @@ class _NewSheetState extends State<NewSheet> {
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text('New', style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700))),
-            IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-          ]),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Segmented<NewKind>(
-              compact: true,
-              values: NewKind.values,
-              labels: const ['Agent', 'Shell', 'Team'],
-              selected: _kind,
-              onChanged: (v) => setState(() => _kind = v),
-              semanticLabel: 'What to start',
-            ),
+          Text('New', style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Segmented<NewKind>(form: true, 
+            values: NewKind.values,
+            labels: const ['Agent', 'Shell', 'Team'],
+            selected: _kind,
+            onChanged: (v) => setState(() => _kind = v),
+            semanticLabel: 'What to start',
           ),
           const SizedBox(height: 16),
           const SectionLabel('Location'),
@@ -453,44 +422,45 @@ class _NewSheetState extends State<NewSheet> {
           if (_kind == NewKind.agent) ...[
             const SizedBox(height: 16),
             const SectionLabel('Runtime'),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Segmented<AgentRuntime>(
-                compact: true,
-                values: AgentRuntime.values,
-                labels: const ['Claude', 'Codex'],
-                selected: _runtime,
-                onChanged: (v) => setState(() => _runtime = v),
-                semanticLabel: 'Runtime',
-              ),
+            Segmented<AgentRuntime>(form: true, 
+              values: AgentRuntime.values,
+              labels: const ['Claude', 'Codex'],
+              selected: _runtime,
+              onChanged: (v) => setState(() => _runtime = v),
+              semanticLabel: 'Runtime',
             ),
           ],
           const SizedBox(height: 20),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            if (_kind == NewKind.shell && _host != null) ...[
-              // Even padding for the focus ring, pulled left by it so the label still starts where the fields do.
-              Transform.translate(
-                offset: const Offset(-12, 0),
-                child: TextButton(
-                    onPressed: _goingHome ? null : _homeShell,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-                    child: const Text('Shell in ~')),
-              ),
-              const Spacer(),
-            ],
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            const SizedBox(width: 12),
-            // Wraps on a narrow phone: the long label does not fit beside Cancel in mono.
-            Flexible(child: FilledButton(
-                onPressed: _canStart ? _start : null,
-                // A new worktree is made when this is pressed, then the thing starts in it.
-                child: Text(_creating
-                    ? 'Create worktree and start'
-                    : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start team…' }, textAlign: TextAlign.center))),
-          ]),
+          _buttons(),
         ]),
       ),
     );
+  }
+
+  /// Start and Cancel: stacked and full width on a phone (Start first), side by side at the right on the Mac.
+  Widget _buttons() {
+    final start = FilledButton(
+        onPressed: _canStart ? _start : null,
+        // A new worktree is made when this is pressed, then the thing starts in it.
+        child: Text(
+            _creating
+                ? 'Create worktree and start'
+                : switch (_kind) { NewKind.agent => 'Start agent', NewKind.shell => 'Start shell', NewKind.rig => 'Start team…' },
+            textAlign: TextAlign.center));
+    final cancel = OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'));
+    if (isDesktop) {
+      return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        cancel,
+        const SizedBox(width: 12),
+        Flexible(child: start),
+      ]);
+    }
+    Widget tall(Widget b) => SizedBox(height: 48, child: b);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      tall(start),
+      const SizedBox(height: 8),
+      tall(cancel),
+    ]);
   }
 
   Widget _field(Tokens k, List<Widget> children) => Container(
@@ -579,7 +549,7 @@ class _NewSheetState extends State<NewSheet> {
   Widget _hostChip(Tokens k, Host h) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-        child: Text(h.name, style: mono(context, size: kSmall, color: k.muted)),
+        child: Text(h.name, style: metaText(context, color: k.muted)),
       );
 
   /// A field that opens a menu on a tap: the Location and Worktree pickers, in the app's one menu look.

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:borealis/borealis.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:loggy/loggy.dart';
 
 import 'api/client_cache.dart';
@@ -10,6 +11,8 @@ import 'data/chat_cache.dart';
 import 'data/media_cache.dart';
 import 'data/drafts.dart';
 import 'data/fleet.dart' show fleet;
+import 'data/host_stats.dart';
+import 'package:path_provider/path_provider.dart' show getApplicationSupportDirectory;
 import 'data/outbox.dart';
 import 'data/push.dart';
 import 'data/host_store.dart';
@@ -27,6 +30,7 @@ import 'ui/desktop_shell.dart';
 import 'ui/needs_you_banner.dart';
 import 'ui/desktop_menu.dart' show trackMenuAnchor;
 import 'ui/open_agents_on.dart';
+import 'ui/open_teams_in.dart';
 import 'ui/theme.dart';
 import 'ui/tile_views.dart' show loadTileViews;
 
@@ -39,8 +43,7 @@ Future<void> main() async {
   await loadAppearance();
   await loadDebugOverlay();
   await loadOpenAgentsOn();
-  await loadSidebarRigOpens();
-  await loadGraphPeek();
+  await loadOpenTeamsIn();
   await loadTileViews();
   await loadAgentPanels();
   persistHostKeys = store.save;
@@ -51,8 +54,24 @@ Future<void> main() async {
   await uxLog.start();
   // Home-screen widgets read what this writes; they never call the daemon.
   UsageRingsRefresher(store).start();
-  AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
+  watchWindowActive();
+  // Memory, disk, CPU and load of every computer, every 5 minutes (on a phone only while the app is in front): the Computer page's trends.
+  try {
+    hostStats.dir = await getApplicationSupportDirectory();
+  } catch (_) {} // no support folder: the history lives while the app runs
+  HostSampler(hostStats, () => store.all, inFront: () => isDesktop || windowActive.value).start();
   runApp(PocketRigApp(store: store));
+}
+
+/// Feeds [windowActive], which stops every always-on animation: the phone's app lifecycle, on the Mac the window's key status
+/// (its lifecycle stays 'resumed' behind another app; MainFlutterWindow reports the key status on this channel). The app and the
+/// design demo both call this.
+void watchWindowActive() {
+  if (Platform.isMacOS) {
+    const MethodChannel('dev.pocketrig/window').setMethodCallHandler((c) async => c.method == 'active' ? windowActive.value = c.arguments == true : null);
+  } else {
+    AppLifecycleListener(onStateChange: (s) => windowActive.value = s == AppLifecycleState.resumed);
+  }
 }
 
 /// Gives every screen the host store and a client for the active host.
@@ -119,6 +138,8 @@ class _PocketRigAppState extends State<PocketRigApp> {
     // Here, not in main(): the demo build has its own main, and its first menu would open at the window's top left.
     trackMenuAnchor();
     fleet.remember = widget.store.rememberFolders;
+    fleet.saveViews = widget.store.setRigViews;
+    fleet.loadViews(widget.store.rigViews);
     if (Platform.isIOS || Platform.isAndroid) _push;
   }
 

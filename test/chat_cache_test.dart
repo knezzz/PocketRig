@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -273,6 +274,59 @@ void main() {
     expect(tail.committedOffset, 4);
     tail.feed(Uint8List.fromList(utf8.encode('o\n')));
     expect(tail.committedOffset, 8);
+  });
+
+  test('splitLogChunk: whole lines out, the half line kept, the first line dropped once, bytes joined across reads', () {
+    final r = SessionLogTail.splitLogChunk(Uint8List.fromList(utf8.encode('par')), Uint8List.fromList(utf8.encode('t\nb\nhal')), true);
+    expect(r.$1, ['b'], reason: 'the first (cut) line is dropped');
+    expect(utf8.decode(r.$2), 'hal');
+    expect(r.$3, isFalse);
+    expect(SessionLogTail.splitLogChunk(Uint8List(0), Uint8List.fromList(utf8.encode('é\n')), false).$1, ['é']);
+  });
+
+  test('a long history is split off the UI isolate, in order, and the log ends caught up', () async {
+    final dir = Directory.systemTemp.createTempSync('log');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final f = File('${dir.path}/s.jsonl')..writeAsStringSync('${[for (var i = 0; i < 6000; i++) '{"n":$i,"pad":"${'x' * 60}"}'].join('\n')}\n');
+    expect(f.lengthSync(), greaterThan(256 * 1024));
+    final tail = SessionLogTail(Host.local('u'), f.path, historyBytes: 100 * 1024 * 1024);
+    final got = <String>[];
+    tail.lines.listen(got.add);
+    await tail.start();
+    for (var i = 0; i < 100 && !(got.length == 6000 && tail.caughtUp); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(got.length, 6000);
+    expect(got.first, startsWith('{"n":0,'));
+    expect(got.last, startsWith('{"n":5999,'));
+    expect(tail.caughtUp, isTrue);
+    expect(tail.committedOffset, f.lengthSync(), reason: 'every byte is a whole line');
+    await tail.close();
+  });
+
+  test('a bulk split that fails (no isolate to spare) is done here: every line arrives and the log still goes live', () async {
+    final dir = Directory.systemTemp.createTempSync('log');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final f = File('${dir.path}/s.jsonl')..writeAsStringSync('${[for (var i = 0; i < 6000; i++) '{"n":$i,"pad":"${'x' * 60}"}'].join('\n')}\n');
+    final real = SessionLogTail.bulkSplit;
+    var failed = 0;
+    SessionLogTail.bulkSplit = (c, b, d) async {
+      failed++;
+      throw StateError('no isolate');
+    };
+    addTearDown(() => SessionLogTail.bulkSplit = real);
+    final tail = SessionLogTail(Host.local('u'), f.path, historyBytes: 100 * 1024 * 1024);
+    final got = <String>[];
+    tail.lines.listen(got.add);
+    await tail.start();
+    for (var i = 0; i < 100 && !(got.length == 6000 && tail.caughtUp); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(failed, greaterThan(0));
+    expect(got.length, 6000);
+    expect(got.last, startsWith('{"n":5999,'));
+    expect(tail.caughtUp, isTrue);
+    await tail.close();
   });
 
   group('opening a chat', () {

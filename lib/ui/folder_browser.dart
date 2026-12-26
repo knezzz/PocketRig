@@ -242,7 +242,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(3)),
-                child: Text('git', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+                child: Text('git', style: TextStyle(fontSize: kSmall, color: k.muted)),
               ),
             IconButton(tooltip: 'Open $name', onPressed: open, icon: Icon(Icons.chevron_right, size: 20, color: k.muted)),
           ]),

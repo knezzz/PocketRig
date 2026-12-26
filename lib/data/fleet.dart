@@ -9,6 +9,7 @@ import '../api/client_cache.dart';
 import '../api/openrig_client.dart';
 import '../chat/session_log.dart';
 import '../chat/transcript.dart';
+import '../clock.dart';
 import '../models.dart';
 import 'agent_jobs.dart';
 import 'git_status.dart';
@@ -187,6 +188,7 @@ class HostFeed extends ChangeNotifier {
 
   /// Each rig's seat levels (Seat.level), by rig id: fetched once per rig, as a rig's hierarchy rarely changes.
   final _levels = <String, Map<String, int>>{};
+  final _levelsTried = <String, DateTime>{};
 
   void _applyLevels() {
     for (final r in rigs) {
@@ -196,9 +198,31 @@ class HostFeed extends ChangeNotifier {
     }
   }
 
+  /// The active periodic reminders on this computer, for Home's Reminders list. Read with the rigs, at most once a minute; a failed
+  /// read keeps the last list.
+  List<WatchdogJob> reminders = const [];
+  DateTime? _remindersAt;
+
+  Future<void> _loadReminders(OpenRigClient client, bool Function() current) async {
+    final now = DateTime.now();
+    if (_remindersAt != null && now.difference(_remindersAt!) < const Duration(minutes: 1)) return;
+    _remindersAt = now;
+    try {
+      final jobs = [for (final j in await client.activeWatchdogJobs()) if (j.isReminder && j.state == 'active') j];
+      if (!current()) return;
+      reminders = jobs;
+      _notify();
+    } catch (_) {
+      _remindersAt = null; // try again with the next read
+    }
+  }
+
   Future<void> _loadLevels(OpenRigClient client, bool Function() current) async {
     var got = false;
-    for (final r in rigs.where((r) => !_levels.containsKey(r.rig.id))) {
+    final now = DateTime.now();
+    for (final r in rigs.where((r) => !_levels.containsKey(r.rig.id) && now.difference(_levelsTried[r.rig.id] ?? DateTime(0)) > const Duration(minutes: 5))) {
+      // A failed read is tried again after 5 minutes, not on every poll of every team.
+      _levelsTried[r.rig.id] = now;
       try {
         _levels[r.rig.id] = (await client.topology(r.rig.id)).levels;
         got = true;
@@ -249,13 +273,18 @@ class HostFeed extends ChangeNotifier {
   List<NeedsYouItem> get needsYouItems =>
       needsYouList(rigs, loose, attention);
 
+  /// The ONE source of what waits on you here: every '!', amber line, count and For-you row reads it ([WaitsOnYou]).
+  WaitsOnYou get waits => WaitsOnYou(needsYouItems);
+
+  /// The asks the person can answer, as the board reads them; null while not known (not read yet, or the read of them failed).
+  Set<String>? get yours => !loaded || attentionFailed ? null : waits.askIds;
+
+  /// The open updates to the person: shown by themselves, never counted as needing you.
+  List<NeedsYouItem> get updateItems => updatesList(rigs, attention);
+
   /// The archived rigs (with seats for the ones an ask names), or null when they could not be read.
   List<RigWithSeats>? archivedRigs;
 
-  /// The rig lists are a current answer: loaded, the last poll ended without error (a lost connection sets [error] and the list is
-  /// then the last one read), not empty, and the archived rigs were read too. Only then does a rig in neither list mean the rig is
-  /// deleted.
-  bool get rigsSettled => loaded && error == null && !stale && rigs.isNotEmpty && archivedRigs != null;
   int get needsYou => needsYouItems.length + coreAsks;
 
   /// Structured questions (the Core app job) waiting on the person here: counted with the asks above, in the tab badge and
@@ -267,8 +296,6 @@ class HostFeed extends ChangeNotifier {
     needsYouCount.value = fleet._feeds.values.fold(0, (a, f) => a + f.needsYou);
     notifyListeners();
   }
-
-  int get runningRigs => rigs.where((r) => r.rig.status != 'stopped').length;
 
   /// The host's projects, needs-you first.
   List<Project> get projects => groupIntoProjects(rigs, _host.pinnedFolders, loose, attention, shells, _host.dismissedFolders);
@@ -400,7 +427,11 @@ class HostFeed extends ChangeNotifier {
 
   /// Reloads now; [scan] also asks the daemon to look for agents outside a rig.
   Future<void> refresh({bool scan = false}) {
-    if (scan) _forceScan = _all = true;
+    if (scan) {
+      _forceScan = _all = true;
+      _levelsTried.clear(); // a pull to refresh reads the seats' levels and the main agent again, not after the 5 minutes
+      api.retryFailedReads();
+    }
     if (_inFlight case final f?) return f;
     late final Future<void> mine;
     // Only clear our own load: updateHost may have started a newer one meanwhile.
@@ -490,6 +521,7 @@ class HostFeed extends ChangeNotifier {
       applyShells([for (final r in rigs) ...r.seats]);
       _applyLevels();
       _loadLevels(client, current);
+      _loadReminders(client, current);
       archivedRigs = results[2] as List<RigWithSeats>?;
       error = null;
       loaded = true;
@@ -743,9 +775,6 @@ class Fleet extends ChangeNotifier {
   /// Hosts and worktree groups folded shut (they start open); kept while the app runs.
   final Set<String> _flipped = {};
 
-  /// Whether the node [key] is open (they start open).
-  bool isOpen(String key) => !_flipped.contains(key);
-
   void toggle(String key) {
     if (!_flipped.remove(key)) _flipped.add(key);
     notifyListeners();
@@ -754,16 +783,25 @@ class Fleet extends ChangeNotifier {
   /// What a rig or folder row lists under it: nothing, only what is active, or everything. The person's pick per row.
   final Map<String, RigView> _view = {};
 
-  /// One key per rig, so Projects, a project's Agents tab and the desktop sidebar fold it together.
-  static String rigKey(Host host, RigWithSeats r) => 'r:${host.id}|${r.rig.id}';
+  /// Called with every pick the person makes, so the app can keep them across restarts (see [loadViews]).
+  void Function(Map<String, String> views)? saveViews;
 
-  /// Hosts whose sidebar section is folded to its header, remembered for the session like the projects' and rigs' folds.
-  final Set<String> _hostsFolded = {};
-  bool hostFolded(String hostId) => _hostsFolded.contains(hostId);
-  void toggleHost(String hostId) {
-    if (!_hostsFolded.remove(hostId)) _hostsFolded.add(hostId);
+  /// The picks kept from an earlier run: row key → view name. Unknown names are dropped.
+  void loadViews(Map<String, String> saved) {
+    for (final MapEntry(:key, :value) in saved.entries) {
+      final v = RigView.values.where((v) => v.name == value).firstOrNull;
+      if (v != null) _view[key] = v;
+    }
     notifyListeners();
   }
+
+  void _picked() {
+    saveViews?.call({for (final e in _view.entries) e.key: e.value.name});
+    notifyListeners();
+  }
+
+  /// One key per rig, so Projects, a project's Agents tab and the desktop sidebar fold it together.
+  static String rigKey(Host host, RigWithSeats r) => 'r:${host.id}|${r.rig.id}';
 
   /// One key per project folder in the sidebar.
   static String folderKey(Host host, String path) => 'p:${host.id}|$path';
@@ -797,30 +835,35 @@ class Fleet extends ChangeNotifier {
       RigView.active => RigView.all,
       RigView.all => RigView.collapsed,
     };
-    notifyListeners();
+    _picked();
   }
 
   RigView rigView(String key, List<Seat> seats) => viewOf(key, seats.any(seatRunning));
 
   /// The seats a rig row lists under it.
-  List<Seat> rigSeatsShown(String key, List<Seat> seats) => switch (rigView(key, seats)) {
-        RigView.all => seats,
-        RigView.collapsed => const [],
-        RigView.active => seats.where(seatRunning).toList(),
-      };
+  /// The team's main agent is listed in all three views (the only child when collapsed), so it is always one tap away.
+  List<Seat> rigSeatsShown(String key, List<Seat> seats) {
+    final main = seats.where((s) => s.isMain);
+    return switch (rigView(key, seats)) {
+      RigView.all => seats,
+      RigView.collapsed => main.toList(),
+      // Working, needing you, failed, or waiting on a shell or subagent: an idle agent is only in 'all'.
+      RigView.active => seats.where((s) => s.isMain || (s.isAgent && seatActive(s))).toList(),
+    };
+  }
 
   void cycleRig(String key, List<Seat> seats) => cycle(key, seats.any(seatRunning));
 
   /// Sets a row's view directly (the sidebar's long-press list).
   void setView(String key, RigView v) {
     _view[key] = v;
-    notifyListeners();
+    _picked();
   }
 
   /// Folds a rig row that lists every seat ([allShown]); otherwise unfolds it to every seat.
   void toggleRig(String key, {required bool allShown}) {
     _view[key] = allShown ? RigView.collapsed : RigView.all;
-    notifyListeners();
+    _picked();
   }
 
   AppLifecycleListener? _life;
@@ -936,12 +979,12 @@ bool looseGone(Host? host, LooseAgent a) {
 /// The shells and monitors [a] (outside a rig) is waiting on, from [host]'s last process scan.
 List<AgentJob> jobsOfLoose(Host? host, LooseAgent a) {
   final jobs = host == null ? null : fleet.feedFor(host).jobs[a.tmuxSession];
-  return jobs == null ? const [] : AgentJob.waitingOn(jobs, working: a.isWorking(DateTime.now()));
+  return jobs == null ? const [] : AgentJob.waitingOn(jobs, working: a.isWorking(appNow()));
 }
 
 /// Subagents [a] (outside a rig) waits on: running while it's idle at its prompt.
 int subagentsWaitingOf(Host? host, LooseAgent a) =>
-    host == null || a.isWorking(DateTime.now()) ? 0 : fleet.feedFor(host).subagentsOf(a.toSeat()).length;
+    host == null || a.isWorking(appNow()) ? 0 : fleet.feedFor(host).subagentsOf(a.toSeat()).length;
 
 /// "2 subagents" for [seat] on [host], or null when none run (or no host).
 String? subagentsOn(Host? host, Seat seat) => host == null ? null : subagentsLabel(fleet.feedFor(host).subagentsOf(seat));

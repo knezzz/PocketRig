@@ -1,3 +1,5 @@
+import 'package:pocket_rig/ui/rig/seat_sheet.dart' show SeatSheetBody;
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentViewSwitch;
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter/gestures.dart';
@@ -120,7 +122,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reconnect'), findsOneWidget);
     expect(find.text('Remove from team…'), findsOneWidget, reason: 'the same sheet the chat opens');
-    expect(find.widgetWithText(OutlinedButton, 'Terminal'), findsNothing);
+    expect(find.descendant(of: find.byType(SeatSheetBody), matching: find.text('Terminal')), findsNothing, reason: 'on the terminal: no Terminal button in the sheet');
+    expect(find.byType(AgentViewSwitch), findsOneWidget, reason: 'Chat | Terminal is the one switch, in the header');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -244,7 +247,7 @@ void main() {
     }
     expect(find.text('lead'), findsWidgets);
     expect(find.text('app › conveyor'), findsOneWidget, reason: 'the path only: the switch already says terminal');
-    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsOneWidget, reason: 'the switch');
+    expect(find.descendant(of: find.byType(AgentViewSwitch), matching: find.byIcon(Icons.chat_bubble_outline)), findsOneWidget, reason: 'the switch');
     expect(find.byTooltip('Agent options'), findsOneWidget);
     expect(find.byType(PermissionCard), findsNothing, reason: 'answers are in chat, the Inbox and the banner');
     expect(find.byType(AnswerBar), findsNothing);

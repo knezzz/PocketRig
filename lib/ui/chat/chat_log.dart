@@ -393,7 +393,7 @@ extension _ChatLog on _ChatPageState {
           .firstOrNull;
       if (!mounted) return;
       if (h == null) return _set(() => _seatKnown = true);
-      final fresh = agent.mergeHook(h)..label = agent.label;
+      final fresh = agent.mergeHook(h);
       _set(() {
         _seatKnown = true;
         _seat = fresh.toSeat();

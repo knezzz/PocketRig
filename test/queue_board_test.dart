@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/status_shape.dart' show statusInk;
 import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient;
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/models.dart' show QueueItem, QueueTransition;
@@ -30,15 +31,16 @@ const _person = 'human-sam@kernel';
 
 void main() {
   group('the column from the daemon\'s state', () {
-    test('pending is To do, in progress In progress, blocked Waiting', () {
+    test('pending is To do, in progress is In progress, blocked is Blocked', () {
       expect(boardColumn(_q('a', 'pending'), _now), BoardColumn.todo);
       expect(boardColumn(_q('a', 'in-progress'), _now), BoardColumn.inProgress);
-      expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.waiting);
+      expect(boardColumn(_q('a', 'blocked'), _now), BoardColumn.blocked);
     });
-    test('an open ask to a person is in Waiting, whatever its state; it is for you only when your Needs you feed has it', () {
+    test('an open ask to a person is Blocked, whatever its state; it is for you (amber, with Answer, on top) only when your Needs you feed has it', () {
       const yours = {'a'};
       for (final s in ['pending', 'in-progress', 'blocked']) {
-        expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.waiting, reason: s);
+        expect(boardColumn(_q('a', s, to: _person), _now), BoardColumn.blocked, reason: s);
+        expect(boardColumn(_q('a', s, to: _person), _now, yours), BoardColumn.blocked, reason: s);
         expect(forYou(_q('a', s, to: _person), yours), isTrue, reason: '$s, humanIntent null counts as an ask');
         expect(forYou(_q('a', s, to: _person), const {}), isFalse, reason: '$s, not in your feed: another person\'s');
       }
@@ -81,13 +83,14 @@ void main() {
     });
     test('blocked on your answer: the ask\'s summary', () {
       final ask = _q('b', 'pending', to: _person, more: {'summary': 'Ship 2.4 today or wait for the fix?'});
-      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask]).text, 'On your answer: Ship 2.4 today or wait for the fix?');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).text, 'On your answer');
-      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'waits on the person: amber');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': 'b'}), [ask], const {}).text, 'Waiting on an answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).text, 'Waiting on an answer');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person}), const [], const {}).tone, Status.idle, reason: 'amber only for a row in your own feed');
+      expect(line(_q('a', 'blocked', more: {'blockedOn': _person})).tone, Status.needsYou, reason: 'in your feed (parked on you): amber');
       final onAsk = _q('a', 'blocked', more: {'blockedOn': 'b'});
       OpenRigClient.linkBlockers([onAsk, ask]); // done once where the queue is read
-      expect(line(onAsk, [ask]).tone, Status.needsYou);
-      expect(rowStatus(onAsk, null), Status.needsYou, reason: 'the graph and the chat read the same value, with no row lookup');
+      expect(line(onAsk, [ask], const {}).tone, Status.idle, reason: 'the ask beside it is the amber card; this one is not in your feed');
+      expect(rowStatus(onAsk, null), Status.idle);
     });
     test('blocked on a gate: the gate in words', () {
       expect(line(_q('a', 'blocked', more: {'blockedOn': 'external:ci-green'})).text, 'On an outside event');
@@ -155,13 +158,23 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('an 800 wide pane never scrolls the columns sideways: the four are tabs below boardColumnsFrom, side by side from it', (tester) async {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: const Size(800, 800));
+      expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
+      await pump(tester, [_q('a', 'pending', more: {'summary': 'Ship it'})], size: const Size(boardColumnsFrom, 800));
+      expect(find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal), findsNothing);
+      expect(find.text('Done today'), findsOneWidget);
+      expect(tester.getRect(find.text('Done today')).right, lessThanOrEqualTo(boardColumnsFrom), reason: 'the last column is on screen');
+    });
+
     testWidgets('an ask to another person: in Waiting as "Waiting for <person>", no amber, no Answer', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
       await pump(tester, [_q('kern', 'pending', to: 'human@kernel', more: {'summary': 'Ship 2.4 today?'})]);
       final card = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
       expect(find.descendant(of: card, matching: find.text('Waiting for human')), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text('lead to human')), findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('Answer')), findsNothing);
       final shape = tester.widget<Material>(find.descendant(of: card, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.border);
@@ -176,10 +189,8 @@ void main() {
       ]);
       final onMe = find.widgetWithText(QueueCard, 'Ship 2.4 today?'), waiting = find.widgetWithText(QueueCard, 'Release 2.4');
       RoundedRectangleBorder shapeOf(Finder f) => tester.widget<Material>(find.descendant(of: f, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
-      expect(shapeOf(onMe).side.color, Tokens.dark.waitLine);
-      expect(tester.widget<Material>(find.descendant(of: onMe, matching: find.byType(Material)).first).color, Tokens.dark.waitFill);
-      expect(find.descendant(of: onMe, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou)), findsOneWidget);
-      expect(find.descendant(of: onMe, matching: find.text('Answer')), findsNothing, reason: 'amber, but not an ask for you here');
+      expect(shapeOf(onMe).side.color, Tokens.dark.border, reason: 'parked on a person who is not in your feed: neutral, so every amber card has Answer');
+      expect(find.descendant(of: onMe, matching: find.text('Answer')), findsNothing);
       expect(shapeOf(waiting).side.color, Tokens.dark.border);
       expect(find.descendant(of: waiting, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.idle)), findsOneWidget);
     });
@@ -195,14 +206,15 @@ void main() {
       ], onAnswer: (q) => answered.add(q.id));
       final ask = find.widgetWithText(QueueCard, 'Ship 2.4 today?');
       final blk = find.widgetWithText(QueueCard, 'Release 2.4');
-      expect(tester.getTopLeft(blk).dy, lessThan(tester.getTopLeft(ask).dy), reason: 'by creation: the newer card first, though the older one is for you');
+      expect(tester.getTopLeft(ask).dx, tester.getTopLeft(blk).dx, reason: 'an ask for you is in the Blocked column');
+      expect(tester.getTopLeft(ask).dy, lessThan(tester.getTopLeft(blk).dy), reason: 'and on top of it, though the other row is newer');
       final shape = tester.widget<Material>(find.descendant(of: ask, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(shape.side.color, Tokens.dark.waitLine);
       final other = tester.widget<Material>(find.descendant(of: blk, matching: find.byType(Material)).first).shape as RoundedRectangleBorder;
       expect(other.side.color, Tokens.dark.border, reason: 'a card waiting on an outside wait is plain grey: not amber (for you), not red (broken)');
       expect(other.side.color, isNot(Tokens.dark.waitLine));
-      expect(find.bySemanticsLabel('Ship 2.4 today?, Waiting, Waiting for you, 12 min'), findsOneWidget);
-      expect(find.bySemanticsLabel('Release 2.4, Waiting, On an outside event, 1 min'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ship 2.4 today?, Blocked, Waiting for you, 12 min'), findsOneWidget);
+      expect(find.bySemanticsLabel('Release 2.4, Blocked, On an outside event, 1 min'), findsOneWidget);
       await tester.tap(find.descendant(of: ask, matching: find.text('Answer')));
       expect(answered, ['ask']);
       handle.dispose();
@@ -213,14 +225,13 @@ void main() {
       addTearDown(() => isDesktop = false);
       await pump(tester, [
         _q('u', 'pending', more: {'priority': 'urgent'}),
-        _q('c', 'pending', more: {'priority': 'critical'}),
-        _q('r', 'pending', more: {'priority': 'routine'}),
+        _q('c', 'blocked', more: {'priority': 'critical'}),
+        _q('r', 'blocked', more: {'priority': 'routine'}),
       ]);
       for (final c in BoardColumn.values) {
         expect(find.text(c.label), findsOneWidget);
       }
       expect(find.text('No one is working on a task'), findsOneWidget);
-      expect(find.text('Nothing is blocked'), findsOneWidget);
       expect(find.text('Nothing finished today'), findsOneWidget);
       expect(find.text('Urgent'), findsOneWidget);
       expect(find.text('Critical'), findsOneWidget);
@@ -242,57 +253,57 @@ void main() {
       expect(find.text('Task d20'), findsNothing);
     });
 
-    testWidgets('a tinted card keeps a 1 px outline in its own colour at 35%; a plain card keeps the grey one', (tester) async {
+    testWidgets('every open card is washed with its status: amber for you, green in progress, red failed; waiting stays plain', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
       await pump(tester, [
         _q('a', 'in-progress', more: {'summary': 'Working card', 'claimedAt': _ago(const Duration(minutes: 1))}),
-        _q('b', 'pending', more: {'summary': 'Plain card'}),
+        _q('b', 'blocked', to: _person, more: {'summary': 'Amber card', 'blockedOn': _person}),
+        _q('c', 'blocked', more: {'summary': 'Waiting card'}),
       ]);
-      BorderSide side(String text) => ((tester.widget<Material>(find
-              .ancestor(of: find.text(text), matching: find.byType(Material))
-              .first)).shape as RoundedRectangleBorder)
-          .side;
-      final working = boardColors(Tokens.dark, _q('a', 'in-progress'), Status.working);
-      expect(side('Working card').width, 1);
-      expect(side('Working card').color, Color.alphaBlend(working.edge!.withValues(alpha: 0.35), working.fill!));
-      expect(side('Plain card').color, Tokens.dark.border);
+      Material card(String text) => tester.widget<Material>(find.ancestor(of: find.text(text), matching: find.byType(Material)).first);
+      const k = Tokens.dark;
+      expect(card('Working card').color, Status.working.wash(k, k.surface));
+      expect(card('Working card').color, isNot(k.surface));
+      expect((card('Working card').shape as RoundedRectangleBorder).side.color, k.added);
+      expect(card('Waiting card').color, k.surface);
+      expect((card('Waiting card').shape as RoundedRectangleBorder).side.color, k.border);
+      expect(card('Amber card').color, Tokens.dark.waitFill);
+      expect((card('Amber card').shape as RoundedRectangleBorder).side.color, Tokens.dark.waitLine);
     });
 
     testWidgets('a card that changes column moves there, lit on selected for a second', (tester) async {
       isDesktop = true;
       addTearDown(() => isDesktop = false);
-      final before = [_q('a', 'pending', more: {'summary': 'Refund endpoint'})];
+      final before = [_q('a', 'in-progress', more: {'summary': 'Refund endpoint', 'claimedAt': _ago(const Duration(minutes: 1))})];
       await pump(tester, before);
-      final todoX = tester.getTopLeft(find.text('Refund endpoint')).dx;
-      await pump(tester, [_q('a', 'in-progress', more: {'summary': 'Refund endpoint', 'claimedAt': _ago(const Duration(minutes: 1))})]);
+      final progressX = tester.getTopLeft(find.text('Refund endpoint')).dx;
+      await pump(tester, [_q('a', 'blocked', more: {'summary': 'Refund endpoint'})]);
       await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.getTopLeft(find.text('Refund endpoint')).dx, greaterThan(todoX), reason: 'In progress is the next column');
+      expect(tester.getTopLeft(find.text('Refund endpoint')).dx, greaterThan(progressX), reason: 'Blocked is the next column');
       Color fill() => tester.widget<Material>(find.descendant(of: find.byType(QueueCard), matching: find.byType(Material)).first).color!;
       expect(fill(), Tokens.dark.selected);
       await tester.pump(const Duration(seconds: 1));
-      expect(fill(), Color.alphaBlend(Tokens.dark.added.withValues(alpha: 0.18), Tokens.dark.surface), reason: 'back to its status tint after a second');
+      expect(fill(), Tokens.dark.surface, reason: 'back to the plain surface after a second');
     });
 
-    testWidgets('the phone: one column at a time, on Waiting when anything waits for you, else In progress', (tester) async {
+    testWidgets('the phone: count chips over one column at a time, on Waiting for you when anything waits for you, else In progress', (tester) async {
       await pump(tester, [_q('a', 'in-progress'), _q('b', 'pending', to: _person)], size: const Size(390, 844));
-      expect(find.text('Waiting 1'), findsOneWidget);
+      expect(find.text('Blocked'), findsOneWidget);
       expect(find.text('Task b'), findsOneWidget);
       expect(find.text('Task a'), findsNothing);
-      expect(find.text('Swipe for Done, or back for In progress'), findsOneWidget);
-      isDesktop = true; // a narrow Mac window: the tabs, but no touch gesture to describe
-      addTearDown(() => isDesktop = false);
-      await tester.pumpWidget(const SizedBox());
-      await pump(tester, [_q('a', 'in-progress'), _q('b', 'pending', to: _person)], size: const Size(700, 800));
-      expect(find.text('Waiting 1'), findsOneWidget);
-      expect(find.textContaining('Swipe for'), findsNothing);
-      isDesktop = false;
-      await pump(tester, [_q('a', 'pending')], size: const Size(390, 844));
-      // A new board: nothing waits for you.
+      expect(find.textContaining('Swipe for'), findsNothing, reason: 'no swipe: the chips choose');
+      await tester.tap(find.text('In progress'));
+      await tester.pump();
+      expect(find.text('Task a'), findsOneWidget);
+      expect(find.text('Task b'), findsNothing);
+      // A new board: nothing waits for you and nothing is in progress, so it opens on To do.
       await tester.pumpWidget(const SizedBox());
       await pump(tester, [_q('a', 'pending'), _q('c', 'pending')], size: const Size(390, 844));
-      expect(find.text('No one is working on a task'), findsOneWidget);
-      expect(find.text('Tasks move here when an agent picks one up. 2 are in To do.'), findsOneWidget);
+      expect(find.text('Task a'), findsOneWidget);
+      await tester.tap(find.text('Blocked'));
+      await tester.pump();
+      expect(find.text('Nothing is blocked'), findsOneWidget);
     });
   });
 
@@ -321,7 +332,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    for (final t in ['Waiting', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
+    for (final t in ['Blocked', 'OPR.99.0.5.3', 'Routine', 'area:payments']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     expect(find.text('OPR.99.0.5'), findsNothing, reason: 'the slice chip, not the mission too');
@@ -336,6 +347,37 @@ void main() {
     expect(shown?.id, 'b');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a pending update for you: the sheet reads the whole row, shows the body as Markdown under the full summary, and says Update for you', (tester) async {
+    final store = await installFakes();
+    const full = 'Release notes: the decisions from today in one place (beta stays open, old builds removed automatically with a notice, the store), what the store needs from you, and what is left';
+    final body = '# Release: what you decided today\n\n${List.generate(5, (n) => '- **Decision ${n + 1}:** ${'the reason, in words, ' * 3}').join('\n')}\n\nLast line: nothing else is waiting on you.';
+    queueAdded.add({'qitemId': 'u-md', 'summary': full, 'body': body, 'state': 'pending'});
+    addTearDown(queueAdded.clear);
+    // The board's row carries the summary cut and no body.
+    final q = _q('u-md', 'pending', from: 'orch-lead@shop', to: 'human-sam@kernel', more: {'summary': '${full.substring(0, 60)} ...', 'humanIntent': 'update'});
+    await tester.pumpWidget(MaterialApp(
+      home: phone(store, Scaffold(body: QueueCardDetail(q: q, byId: {'u-md': q}, now: _now, actions: const SizedBox(), onAnswer: () {}, onShow: (_) {})), width: 800, height: 1400),
+    ));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text(full), findsOneWidget, reason: 'the whole summary is the title, no ellipsis');
+    expect(find.text('Update for you'), findsOneWidget, reason: 'pending is not In progress');
+    expect(find.text('In progress'), findsNothing);
+    expect(find.text('Release: what you decided today', findRichText: true), findsOneWidget, reason: 'the # heading is rendered, not shown as #');
+    expect(find.textContaining('# Release', findRichText: true), findsNothing);
+    expect(find.textContaining('Decision 5:', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Last line: nothing else is waiting on you.', findRichText: true), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a pending task for a seat reads Not picked up', (tester) async {
+    expect(sheetStatus(_q('a', 'pending'), BoardColumn.inProgress), 'Not picked up');
+    expect(sheetStatus(_q('a', 'in-progress'), BoardColumn.inProgress), 'In progress');
   });
 
   testWidgets('the dialog\'s actions stay in view on a short window; a row that leaves the list says so', (tester) async {
@@ -371,7 +413,8 @@ void main() {
     expect(stateWord(_q('a', 'in-progress')), 'in progress');
     expect(stateWord(_q('a', 'failed')), 'failed');
     expect(toneOfStatus(rowStatus(_q('a', 'blocked'), null)), Tone.outline);
-    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), null)), Tone.hot);
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), null)), Tone.outline, reason: 'amber needs the feed');
+    expect(toneOfStatus(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), {'a'})), Tone.hot);
     expect(toneOfStatus(rowStatus(_q('a', 'failed'), null)), Tone.bad);
   });
 
@@ -382,37 +425,25 @@ void main() {
     expect(rowStatus(_q('a', 'blocked'), const {}), Status.idle, reason: 'blocked with no reason: waiting');
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'external:ci'}), const {}), Status.idle);
     expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': 'b'}), const {}), Status.idle, reason: 'on another item');
-    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.needsYou);
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), const {}), Status.idle, reason: 'not in your feed');
+    expect(rowStatus(_q('a', 'blocked', more: {'blockedOn': _person}), {'a'}), Status.needsYou);
     final onAsk = _q('a', 'blocked', more: {'blockedOn': 'p'});
     expect(rowStatus(onAsk, const {}), Status.idle, reason: 'before the read links it');
     OpenRigClient.linkBlockers([onAsk, person]);
-    expect(rowStatus(onAsk, const {}), Status.needsYou, reason: 'on an ask to the person: known where the queue is read, so board, graph and chat agree');
+    expect(rowStatus(onAsk, const {}), Status.idle, reason: 'the ask itself is the amber card');
     expect(rowStatus(_q('x', 'pending', to: 'human@host'), {'x'}), Status.needsYou, reason: "the person's own ask (in the Needs you feed) is amber");
     expect(rowStatus(_q('x', 'pending', to: 'human@host'), null), Status.idle, reason: 'whose it is is not known yet');
     expect(rowStatus(_q('a', 'in-progress'), const {}), Status.working);
     expect(rowStatus(_q('a', 'done'), const {}), Status.stopped);
   });
 
-  test('a card is coloured by its status, in both themes: edge and word amber for you, green in progress, red blocked or failed, none for pending and done', () {
+  test('the state words are amber for you, green in progress, red when it went wrong, quiet otherwise', () {
     for (final k in [Tokens.light, Tokens.dark]) {
-      Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: k.isDark ? 0.18 : 0.14), k.surface);
-      expect(boardColors(k, _q('a', 'in-progress'), Status.working), (edge: k.added, word: k.added, fill: tint(k.added)));
-      expect(boardColors(k, _q('a', 'blocked'), Status.idle), (edge: null, word: null, fill: null), reason: 'blocked on another item or an outside wait is waiting, not broken: grey');
-      expect(boardColors(k, _q('a', 'blocked', more: {'blockedOn': _person}), Status.needsYou), (edge: k.waitLine, word: k.wait, fill: k.waitFill), reason: 'blocked on the person: amber');
-      expect(boardColors(k, _q('a', 'failed'), Status.failed), (edge: k.removed, word: k.removed, fill: tint(k.removed)));
-      expect(boardColors(k, _q('a', 'pending', to: _person), Status.needsYou), (edge: k.waitLine, word: k.wait, fill: k.waitFill));
-      expect(boardColors(k, _q('a', 'pending'), Status.idle), (edge: null, word: null, fill: null), reason: 'no status: the plain surface');
-      expect(boardColors(k, _q('a', 'done'), Status.stopped), (edge: null, word: null, fill: null));
-      // The words keep their contrast on their own tint (WCAG 3:1 for the small coloured line, ink 4.5:1).
-      double ratio(Color a, Color b) {
-        final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
-        return x > y ? x / y : y / x;
-      }
-      for (final c in [boardColors(k, _q('a', 'in-progress'), Status.working), boardColors(k, _q('a', 'failed'), Status.failed), boardColors(k, _q('a', 'pending', to: _person), Status.needsYou)]) {
-        expect(ratio(c.word!, c.fill!), greaterThan(3), reason: 'word on tint');
-        expect(ratio(k.ink, c.fill!), greaterThan(4.5), reason: 'ink on tint');
-        expect(ratio(k.muted, c.fill!), greaterThan(3), reason: 'muted on tint');
-      }
+      expect(statusInk(Status.needsYou, k), k.wait);
+      expect(statusInk(Status.working, k), k.added);
+      expect(statusInk(Status.failed, k), k.removed);
+      expect(statusInk(Status.idle, k), k.muted);
+      expect(statusInk(Status.stopped, k), k.muted);
     }
   });
 

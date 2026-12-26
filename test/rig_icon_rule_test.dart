@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart';
-import 'package:pocket_rig/ui/project_tally.dart' show rigIconColor;
+import 'package:pocket_rig/ui/project_tally.dart' show rigStatus;
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -20,10 +20,10 @@ void main() {
       RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: seats.length, runningCount: seats.length, attentionCount: 0, status: status), seats);
 
   test('needs you / working / shell / idle / stopped, and a failed launch is red over all of them', () {
-    expect(rigIconColor(k, rig([seat('a', activity: 'working')]), null), Status.working.color(k));
-    expect(rigIconColor(k, rig([seat('a', subagents: 1)]), null), Status.shell.color(k), reason: 'only on a shell: cyan, on every surface');
-    expect(rigIconColor(k, rig([seat('a')]), null), k.muted);
-    expect(rigIconColor(k, rig([seat('a', activity: 'working')], status: 'stopped'), null), k.muted, reason: 'stopped');
-    expect(rigIconColor(k, rig([seat('a', activity: 'working'), seat('b', startup: 'failed')]), null), k.removed, reason: 'a failed launch is red');
+    expect(statusInk(rigStatus(rig([seat('a', activity: 'working')]), null), k), Status.working.color(k));
+    expect(statusInk(rigStatus(rig([seat('a', subagents: 1)]), null), k), Status.shell.color(k), reason: 'only on a shell: cyan, on every surface');
+    expect(statusInk(rigStatus(rig([seat('a')]), null), k), k.muted);
+    expect(statusInk(rigStatus(rig([seat('a', activity: 'working')], status: 'stopped'), null), k), k.muted, reason: 'stopped');
+    expect(statusInk(rigStatus(rig([seat('a', activity: 'working'), seat('b', startup: 'failed')]), null), k), k.removed, reason: 'a failed launch is red');
   });
 }

@@ -400,9 +400,12 @@ class SshPool {
 
   /// A call on [client] threw: if it no longer answers, drop it so the next lease reconnects.
   /// True when it was dropped.
-  Future<bool> failed(SSHClient client) async {
+  /// A refused channel open ([error] is an SSHChannelOpenError) drops it without asking: a ping needs no channel, so a connection
+  /// whose slots all leaked still answers it and would be kept for good. Its slots go with it (they are keyed by the client).
+  Future<bool> failed(SSHClient client, {Object? error}) async {
     final e = _all.where((p) => p.client == client).firstOrNull;
-    if (e == null || await _alive(client, busyPing)) return false;
+    if (e == null) return false;
+    if (error is! SSHChannelOpenError && await _alive(client, busyPing)) return false;
     _drop(e);
     return true;
   }
@@ -439,6 +442,110 @@ Future<String> runLocal(String command, {void Function(String soFar)? onOutput})
 /// What a path is on a host, see [SshExec.folderCheck].
 enum FolderState { folder, file, missing }
 
+/// sshd allows 10 channels (MaxSessions) on one connection, and a lease is not a channel: two calls on one lease, or a call whose
+/// caller stopped waiting, each still hold one. So a call waits here for one of [channelsPerConnection] slots, and the slot comes
+/// back only when its channel has ended or been closed, never when the caller gave up. Past the cap sshd refuses
+/// (SSHChannelOpenError), which is what scrolling a long list over one slow connection did.
+const channelsPerConnection = 8;
+
+class _Slots {
+  int used = 0;
+  final waiting = <Completer<void>>[];
+}
+
+final _slots = Expando<_Slots>('ssh channel slots');
+
+/// An exec channel and the slot it holds.
+class SshChannel {
+  SshChannel._(this.session, this._release);
+  final SSHSession session;
+  final void Function() _release;
+
+  /// Closes the channel on sshd and gives its slot back (once).
+  void close() {
+    session.close();
+    _release();
+  }
+}
+
+/// [command] wrapped so that it dies with its channel. sshd keeps a session counted (MaxSessions 10) until the remote process
+/// EXITS, and closing a non-pty exec channel does not kill it: so a call the app gave up on kept its slot on sshd for as long as
+/// the command ran. sshd closes the command's stdin when the channel goes (as the tail relies on); a watcher reading it then
+/// stops the command and its children, if it is still running (one that already ended normally leaves what it started alone).
+/// Runs in /bin/sh whatever the login shell is. Not for a command that is fed stdin ([SshExec.runWithInput]).
+String diesWithChannel(String command, {@visibleForTesting String shell = '/bin/sh'}) {
+  final inner = 'exec 3<&0; set -m 2>/dev/null; $shell -c ${shQuote(command)} <&3 & t=\$!; '
+      '{ cat <&3 >/dev/null; kill -0 \$t 2>/dev/null && { kill -s TERM -- -\$t || kill -s TERM \$t; pkill -TERM -P \$t; }; } >/dev/null 2>&1 & wait \$t';
+  return '/bin/sh -c ${shQuote(inner)}';
+}
+
+/// The caller gave up (its timeout, the watchdog) before its channel opened: nothing is opened for it.
+class _Abandoned implements Exception {
+  const _Abandoned();
+  @override
+  String toString() => 'The call was abandoned before its channel opened.';
+}
+
+/// Waits for one of [c]'s [channelsPerConnection] slots and returns what gives it back (once). Whatever holds a channel on the
+/// connection takes one first: an exec, and a terminal's shell too, since sshd counts both. [abandoned] true once the slot is
+/// ours: the caller has already given up, so it passes straight on and this throws.
+Future<void Function()> takeSlot(SSHClient c, {bool Function()? abandoned}) async {
+  final s = _slots[c] ??= _Slots();
+  if (s.used >= channelsPerConnection) {
+    final w = Completer<void>();
+    s.waiting.add(w);
+    await w.future; // the slot passes to this waiter as it is given back
+  } else {
+    s.used++;
+  }
+  var released = false;
+  void release() {
+    if (released) return;
+    released = true;
+    if (s.waiting.isNotEmpty) {
+      s.waiting.removeAt(0).complete();
+    } else {
+      s.used--;
+    }
+  }
+
+  if (abandoned?.call() ?? false) {
+    release();
+    throw const _Abandoned();
+  }
+  return release;
+}
+
+/// Runs [command] on a new channel of [c], after a free slot. With [held], the channel is recorded there at once, and a caller that
+/// gave up ([ChannelHold.close]) before it opened gets none: the slot goes on and the channel, if it opened meanwhile, is closed.
+Future<SshChannel> openChannel(SSHClient c, String command, {ChannelHold? held}) async {
+  final release = await takeSlot(c, abandoned: () => held?.abandoned ?? false);
+  try {
+    final session = await c.execute(command);
+    session.done.then((_) => release(), onError: (_) => release()); // the command ended on its own
+    final channel = SshChannel._(session, release);
+    held?.channel = channel;
+    if (held?.abandoned ?? false) {
+      channel.close();
+      throw const _Abandoned();
+    }
+    return channel;
+  } catch (_) {
+    release();
+    rethrow;
+  }
+}
+
+/// The channel a call is using, so a call that is abandoned (its timeout, the watchdog) can close it, or stop it opening one.
+class ChannelHold {
+  SshChannel? channel;
+  bool abandoned = false;
+  void close() {
+    abandoned = true;
+    channel?.close();
+  }
+}
+
 class SshExec {
   SshExec._(this._client, this._host) : _fake = null;
 
@@ -471,7 +578,7 @@ class SshExec {
         _fake = run,
         _fakeNeverOpens = neverOpens;
 
-  final SSHClient? _client;
+  SSHClient? _client;
   final Host? _host;
   final Future<String> Function(String command)? _fake;
 
@@ -500,18 +607,47 @@ class SshExec {
 
   /// [onOutput] gets all of stdout so far, each time more arrives.
   ///
+  /// [logOutput] false keeps the output out of the SSH log (a big binary result).
   /// [onStarted] is called once the command has been handed to the host (the exec channel is open): an error after that may
   /// have happened with the command already running, one before it certainly did not.
-  Future<String> run(String command, {void Function(String soFar)? onOutput, void Function()? onStarted}) async {
+  Future<String> run(String command,
+      {void Function(String soFar)? onOutput, void Function()? onStarted, bool logOutput = true, Duration? timeout}) async {
     if (_fake != null) {
       if (!_fakeNeverOpens) onStarted?.call();
       final out = await _fake(command);
       onOutput?.call(out);
       return out;
     }
-    return SshLog.instance.track(_host!, command, () async {
-      return _watched(() => _run(command, onOutput, onStarted));
-    }, show: (s) => s);
+    // A call that ends any way but its own (the timeout, the watchdog, an error) closes its channel, so its slot comes back.
+    var reopened = false;
+    while (true) {
+      final held = ChannelHold();
+      final used = _client;
+      try {
+        final call = SshLog.instance.track(_host!, command, () async {
+          return _watched(() => _run(command, onOutput, onStarted, held));
+        }, show: (s) => logOutput ? s : '(${s.length} characters, not logged)');
+        return await (timeout == null ? call : call.timeout(timeout));
+      } catch (e) {
+        held.close();
+        // The channel never opened (the command did not run): the pool dropped this connection, so take a fresh one, once.
+        if (e is SSHChannelOpenError && !reopened) {
+          reopened = true;
+          await _reopen(used);
+          continue;
+        }
+        rethrow;
+      }
+    }
+  }
+
+  Future<void>? _reopening;
+
+  /// Takes a fresh connection in place of [failed]: calls that fail together share one lease, and one that finds it already
+  /// replaced takes none (a second lease written over the first would never be released).
+  Future<void> _reopen(SSHClient? failed) {
+    if (_client != failed) return Future.value();
+    return _reopening ??= pool.lease(_host!).then((c) => _client = c).whenComplete(() => _reopening = null);
   }
 
   /// Runs [f] on this connection. A silently dead link makes a call hang rather
@@ -529,8 +665,8 @@ class SshExec {
       // dartssh2 ends a call on a closed client with its partial output, not an error.
       if (c.isClosed) throw _lost();
       return r;
-    } catch (_) {
-      unawaited(pool.failed(c));
+    } catch (err) {
+      unawaited(pool.failed(c, error: err));
       rethrow;
     } finally {
       watch.cancel();
@@ -539,27 +675,28 @@ class SshExec {
 
   OpenRigException _lost() => OpenRigException('Lost the SSH connection to ${_host?.name ?? 'the computer'}.');
 
-  Future<String> _run(String command, void Function(String soFar)? onOutput, void Function()? onStarted) async {
+  Future<String> _run(String command, void Function(String soFar)? onOutput, void Function()? onStarted, ChannelHold held) async {
     if (_local) {
       onStarted?.call();
       return runLocal(command, onOutput: onOutput);
     }
-    if (onOutput != null || onStarted != null) {
-      final session = await _client!.execute(command);
+    final channel = await openChannel(_client!, diesWithChannel(command), held: held);
+    try {
       onStarted?.call();
-      unawaited(session.stderr.drain<void>());
+      unawaited(channel.session.stderr.drain<void>());
       final all = StringBuffer();
-      await for (final chunk in session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true))) {
+      await for (final chunk in channel.session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true))) {
         all.write(chunk);
         onOutput?.call(all.toString());
       }
       return all.toString();
+    } finally {
+      channel.close();
     }
-    final out = await _client!.run(command, stderr: false);
-    return utf8.decode(out, allowMalformed: true);
   }
 
-  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. Not logged: the log shows only [command].
+  /// Runs [command] with [input] on its stdin, so a secret is never in the command line. It has no timeout: its caller waits for the
+  /// command (the watchdog still ends a dead link). Not logged: the log shows only [command].
   /// Tests read what a fake was given from [fakeInput].
   Future<String> runWithInput(String command, String input) async {
     if (_fake != null) {
@@ -576,12 +713,16 @@ class SshExec {
             await p.exitCode;
             return out;
           }
-          final session = await _client!.execute(command);
-          unawaited(session.stderr.drain<void>());
-          session.stdin.add(utf8.encode(input));
-          await session.stdin.close();
-          final out = await session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join();
-          return out;
+          final channel = await openChannel(_client!, command);
+          try {
+            final session = channel.session;
+            unawaited(session.stderr.drain<void>());
+            session.stdin.add(utf8.encode(input));
+            await session.stdin.close();
+            return await session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).join();
+          } finally {
+            channel.close();
+          }
         }), show: (s) => s);
   }
 
@@ -593,10 +734,11 @@ class SshExec {
   /// added to PATH only in .zshrc is missing, so Homebrew's folders are
   /// appended as a fallback: path_helper keeps inherited entries, and Apple
   /// Silicon Homebrew often sets PATH only in .zshrc.
-  Future<String> runLogin(String command, {void Function(String soFar)? onOutput, void Function()? onStarted}) => run(
+  Future<String> runLogin(String command, {void Function(String soFar)? onOutput, void Function()? onStarted, Duration? timeout}) => run(
       'PATH="\$PATH:/opt/homebrew/bin:/usr/local/bin" exec "\${SHELL:-/bin/sh}" -lc ${shQuote(command)}',
       onOutput: onOutput,
-      onStarted: onStarted);
+      onStarted: onStarted,
+      timeout: timeout);
 
   /// Copies [bytes] into the host's upload folder as [name] over SFTP and
   /// returns its full path there, for the agent to read.

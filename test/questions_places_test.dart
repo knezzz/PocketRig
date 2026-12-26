@@ -62,7 +62,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Agent details of an idle agent with an open ask: Needs you, and the status says the questions', (tester) async {
+  testWidgets('Agent details of an idle agent with an open ask: Needs you, and the Questions card says how many wait', (tester) async {
     final store = await installFakes();
     final docs = seatFromFixture('r-pair', 'lead'); // idle, on homelab
     expect(docs.state, SeatState.idle);
@@ -76,7 +76,8 @@ void main() {
     await tester.tap(find.text('Agent details'));
     await _settle(tester);
     final sheet = find.byType(SeatSheetBody);
-    expect(find.descendant(of: sheet, matching: find.text('Idle · 1 question waiting for you')), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('1 waiting for you'), 200, scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first);
+    expect(find.descendant(of: sheet, matching: find.textContaining('1 waiting for you')), findsOneWidget);
     expect(
         find.descendant(of: sheet, matching: find.byWidgetPredicate((w) => w is StatusShape && w.status == Status.needsYou)),
         findsWidgets,

@@ -6,13 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/accounts.dart';
-import 'package:pocket_rig/data/host_store.dart' show HostStore, isDesktop;
-import 'package:pocket_rig/main.dart';
+import 'package:pocket_rig/data/host_store.dart' show HostStore;
 import 'package:pocket_rig/ui/account_lines.dart';
-import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
-import 'package:pocket_rig/ui/hosts_screen.dart';
-import 'package:pocket_rig/ui/rigs_home.dart';
-import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine, debugUsageClock;
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageCard, UsageScreen;
+import 'package:pocket_rig/ui/usage_strip.dart' show HostUsageLine;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 
 import 'golden/fixtures.dart';
 
@@ -43,60 +41,38 @@ Future<HostStore> _bothAnswer() async {
 }
 
 void main() {
-  testWidgets('the phone home lists each computer\'s account under its heading, with the two bars', (tester) async {
-    _size(tester, const Size(390, 1600));
-    final store = await _bothAnswer();
-    await tester.pumpWidget(MaterialApp(home: phone(store, const RigsHome())));
-    await _settle(tester);
-    expect(find.byType(AccountEntry), findsNWidgets(2), reason: 'one under each computer');
-    expect(find.descendant(of: find.byType(AccountEntry).first, matching: find.byType(HostUsageLine)), findsOneWidget);
-    expect(find.text('@example.com'), findsNWidgets(2), reason: 'the domain is its own text, so it is never cut');
-    await _end(tester);
-  });
-
-  testWidgets('the Mac sidebar: under each computer with several, above Settings with one', (tester) async {
-    _size(tester, const Size(1280, 1400));
-    isDesktop = true;
-    addTearDown(() => isDesktop = false);
-    final store = await _bothAnswer();
-    final sidebar = find.byKey(const ValueKey('sidebar'));
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    await _settle(tester);
-    final entries = find.descendant(of: sidebar, matching: find.byType(AccountEntry));
-    expect(entries, findsNWidgets(store.hosts.length), reason: 'one under each computer (this Mac is one too)');
-    double y(Finder f) => tester.getTopLeft(f).dy;
-    final names = [for (final h in store.hosts) y(find.descendant(of: sidebar, matching: find.text(h.name)))]..sort();
-    for (final (i, top) in names.indexed) {
-      expect(y(entries.at(i)), greaterThan(top), reason: 'under its heading');
-      if (i + 1 < names.length) expect(y(entries.at(i)), lessThan(names[i + 1]));
-    }
-    await _end(tester);
-
-    // One computer: a phone-sized store on a wide window has no 'This Mac' added.
-    isDesktop = false;
-    await store.remove(macbook.id);
-    await store.remove('local');
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
-    await _settle(tester);
-    expect(entries, findsOneWidget);
-    expect(y(entries), greaterThan(y(find.byTooltip('Computers and settings')) - 120), reason: 'at the foot of the sidebar');
-    await _end(tester);
-  });
-
-  testWidgets('Settings, Usage: one block per account with its computers and reset times', (tester) async {
+  testWidgets('Usage: a card per account with its computers, both windows and when they reset; offline says so', (tester) async {
     _size(tester, const Size(390, 2400));
     final store = await _bothAnswer();
-    await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen())));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const UsageScreen())));
     await _settle(tester);
-    expect(find.text('Claude, on homelab and macbook'), findsOneWidget);
-    expect(find.text('resets in 2h 00m'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'5h 71%, 11% ahead of pace, resets in 2h 00m')), findsOneWidget, reason: 'Settings: said in words');
+    expect(find.text('Used on homelab and macbook'), findsOneWidget);
+    expect(find.text('71% used'), findsOneWidget);
+    expect(find.text('Running low'), findsOneWidget, reason: 'the pill says it in words, 60 and up');
+    expect(find.text('5-hour limit'), findsOneWidget);
+    expect(find.text('Weekly limit'), findsOneWidget);
+    expect(find.textContaining('Resets in 2 h'), findsOneWidget);
+    expect(find.text('Which account each computer uses'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'5-hour limit, 71% used, Resets in 2 h')), findsOneWidget, reason: 'said in words');
 
     final r = accountsNow.value[homelab.id]!.single;
     accountsNow.value = {macbook.id: [r.withWindows(const [], offline: true)]};
     await tester.pump();
-    expect(find.text('Claude, on macbook'), findsOneWidget);
+    expect(find.text('Used on macbook'), findsOneWidget);
     expect(find.text('No reading while it is offline'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('the Usage card shows the account closest to its limit and opens the page', (tester) async {
+    _size(tester, const Size(390, 900));
+    final store = await _bothAnswer();
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: UsageCard(onTap: () => taps++)))));
+    await _settle(tester);
+    expect(find.text('71%'), findsOneWidget);
+    expect(find.textContaining('Claude 5-hour limit · resets in 2h'), findsOneWidget);
+    await tester.tap(find.text('Usage'));
+    expect(taps, 1);
     await _end(tester);
   });
 
@@ -134,18 +110,28 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets('a wide window has Settings, Usage too, under the computers', (tester) async {
+  testWidgets('a wide window lays the account cards side by side', (tester) async {
     _size(tester, const Size(1200, 1400));
     final store = await _bothAnswer();
-    await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen(), width: 1200, height: 1400)));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const UsageScreen(), width: 1200, height: 1400)));
     await _settle(tester);
-    expect(find.text('Claude, on homelab and macbook'), findsOneWidget);
+    expect(find.text('Used on homelab and macbook'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('at 800 wide an account card is at least 360 wide, not a third of the window', (tester) async {
+    _size(tester, const Size(800, 1000));
+    final store = await _bothAnswer();
+    await tester.pumpWidget(MaterialApp(home: phone(store, const UsageScreen(embedded: true), width: 800, height: 1000)));
+    await _settle(tester);
+    final card = find.ancestor(of: find.byType(AccountName).first, matching: find.byType(SizedBox)).evaluate().map((e) => (e.widget as SizedBox).width).whereType<double>().where((w) => w > 100 && w < 800);
+    expect(card, contains(360.0), reason: 'the card is 360 wide, not a third of the window');
     await _end(tester);
   });
 
   test('the demo, on the real clock, still reads an account from the fake daemon', () async {
     await installFakes();
-    debugUsageClock = null;
+    debugClock = null;
     await accountsNow.fetch([homelab]);
     expect(accountsNow.value[homelab.id]!.single.email, 'sam@example.com');
   });

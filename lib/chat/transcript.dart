@@ -398,10 +398,13 @@ bool isVideoPath(String path) => _videoExts.contains(_ext(path));
 
 final _separators = RegExp('[\\s"\'`()\\[\\]<>|;,=]+');
 final _trailing = RegExp(r'[.:!?*]+$');
+final _mediaExt = RegExp(r'\.(png|jpe?g|gif|webp|bmp|heic|mp4|mov|m4v|webm)\b', caseSensitive: false);
 
 /// Image and video files [text] names: absolute, `~/`, or relative to [cwd].
 /// URLs are left out: those aren't on the host.
 List<String> mediaPathsIn(String text, String? cwd) {
+  // Most text names no media file: one scan for an extension, instead of splitting every word of every item (256 ms on a chat's first open).
+  if (!_mediaExt.hasMatch(text)) return const [];
   final out = <String>[];
   for (final word in text.split(_separators)) {
     final t = word.replaceAll(_trailing, '');

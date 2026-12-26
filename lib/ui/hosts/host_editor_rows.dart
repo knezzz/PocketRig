@@ -2,11 +2,9 @@ part of 'host_editor.dart';
 
 /// One Health row: its check mark (passed, a problem, or not known), the label and the detail.
 class _HealthRow extends StatelessWidget {
-  const _HealthRow(this.label, this.result, {this.onTap});
+  const _HealthRow(this.label, this.result);
   final String label;
   final _Health? result;
-  final VoidCallback? onTap;
-
   @override
   Widget build(BuildContext context) {
     final (verdict, detail) = result ?? (_Verdict.unknown, 'not checked');
@@ -19,7 +17,6 @@ class _HealthRow extends StatelessWidget {
       label,
       detail: detail,
       layout: CheckLayout.tile,
-      onTap: onTap,
     );
   }
 }

@@ -40,15 +40,15 @@ void main() {
     }
     final items = feed.needsYouItems;
     final seats = items.where((i) => i.seat != null).length, loose = items.where((i) => i.loose != null).length;
-    expect(items.where((i) => i.action != null), hasLength(4),
-        reason: 'the fixtures own item, plus our two asks and our update: every open row to the person');
+    expect(items.where((i) => i.action != null), hasLength(3),
+        reason: 'the fixtures own item, plus our two asks: an FYI update is never needs-you (it is in feed.updateItems)');
     expect(loose, greaterThan(0));
     final badge = items.length;
     expect(feed.needsYou, badge);
-    expect(badge, seats + loose + 4);
+    expect(badge, seats + loose + 3);
 
     // The Inbox section lists exactly them.
-    expect(find.text('Needs you $badge'), findsOneWidget);
+    expect(find.textContaining('$badge ${badge == 1 ? 'thing is' : 'things are'} waiting'), findsOneWidget);
 
     // Cards: the sum of every project's count is the badge, and their tallies say the same.
     final projects = feed.projects;

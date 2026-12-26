@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/team_grid.dart' show TeamGrid;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
@@ -24,15 +25,8 @@ void main() {
       expect(tester.getRect(find.byTooltip('Back')).width, greaterThanOrEqualTo(44), reason: 'the tap box is kept');
       final card = tester.widgetList<Material>(find.byType(Material)).map((m) => tester.getRect(find.byWidget(m))).firstWhere((r) => r.top > 230 && r.width < w);
       expect(card.left, back, reason: 'the first card');
-      expect(tester.getRect(find.text('app').first).left, back, reason: 'the meta line under the title');
-      final firstLine = tester.getRect(find.text('app').first).top;
-      for (final t in ['PR #42', 'feat/409-retry']) {
-        final r = tester.getRect(find.textContaining(t).first);
-        if (r.top > firstLine + 10) {
-          expect(tester.getRect(find.ancestor(of: find.textContaining(t).first, matching: find.byType(InkWell)).first).left, back, reason: '$t wrapped: it starts where the first line does');
-        }
-      }
-      expect(tester.getRect(find.byIcon(Icons.more_horiz).first).right - 4, w - 20, reason: 'the ⋯ ink on the right margin');
+      expect(tester.getRect(find.textContaining('app · ').first).left, tester.getRect(find.byType(TeamGrid)).left, reason: 'the meta line under the icon and title, after the arrow');
+      expect(tester.getRect(find.byTooltip('Team options')).right, w - 20, reason: 'the ⋯ box on the right margin');
       expect(card.right, w - 20, reason: 'the first card, right edge');
     });
     testWidgets('the Work tab at $w: the switcher, filters, board tabs and cards start on the same edge as the header', (tester) async {
@@ -46,11 +40,11 @@ void main() {
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      final edge = tester.getRect(find.text('Agents').first).left;
+      const edge = 20.0; // the page margin, the same as the header's arrow and tabs
       double left(Finder f) => tester.getRect(f.first).left;
       expect(left(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<'))), edge, reason: 'the Board | Handoffs switcher');
       expect(left(find.ancestor(of: find.text('Everyone'), matching: find.byType(InkWell))), edge, reason: 'the filters');
-      expect(left(find.text('To do 2')), edge, reason: 'the board tabs');
+      expect(left(find.ancestor(of: find.text('To do'), matching: find.byType(InkWell))), edge, reason: 'the count chips');
       final add = tester.getRect(find.text('Add').first), every = tester.getRect(find.text('Everyone').first);
       expect((add.center.dy - every.center.dy).abs(), lessThan(8), reason: 'Add on the first line, beside Everyone');
       expect(tester.takeException(), isNull, reason: 'no overflow at $w');

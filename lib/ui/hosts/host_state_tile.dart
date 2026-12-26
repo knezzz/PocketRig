@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../api/daemon_route.dart';
 import '../../api/openrig_client.dart';
-import '../../data/fleet.dart' show fleet;
+import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../data/host_store.dart' show isDesktop;
 import '../../data/host_setup.dart';
 import '../../data/push.dart';
@@ -15,6 +15,7 @@ import '../host_color.dart';
 import '../kit.dart';
 import '../status_shape.dart';
 import '../theme.dart';
+import '../host_actions.dart' show showHostActions;
 import '../open_link.dart' show openLink;
 import 'host_editor.dart' show HostEditor;
 
@@ -49,7 +50,10 @@ enum HostReach { checking, direct, viaSsh, offline }
 /// A host in Settings: its state shape, name, and one honest line, with the
 /// fix right there when it's degraded or offline. Tap to edit (the on/off switch is in the editor).
 class HostStateTile extends StatefulWidget {
-  const HostStateTile({super.key, required this.host, this.active = false, this.onSelect, this.selected = false});
+  const HostStateTile({super.key, required this.host, this.active = false, this.onSelect, this.selected = false, this.compact = false});
+
+  /// A page header's line: the state shape and the one honest line, with Retry and the fix, no name or ⋯ (the page has them).
+  final bool compact;
   final Host host;
   final bool active;
 
@@ -83,7 +87,7 @@ class _HostStateTileState extends State<HostStateTile> {
       String? version;
       String? studio;
       if (ok) {
-        hostLastSeen[h.id] = DateTime.now();
+        hostLastSeen[h.id] = appNow();
         version = await client.version();
         studio = await client.studioUrl(thisComputer: isDesktop && h.isLocal);
         try {
@@ -146,10 +150,13 @@ class _HostStateTileState extends State<HostStateTile> {
         return 'checking…';
       case HostReach.direct:
         final live = AppScope.clientFor(h).live.connected.value;
+        // The Teams tile counts from the same feed, so the two agree.
+        final feed = fleet.feedFor(h);
+        final teams = feed.rigs.isEmpty ? _rigs : runningTeams(feed);
         return [
           'online',
           if (live) 'live',
-          if (_rigs != null) '$_rigs team${_rigs == 1 ? '' : 's'}',
+          if (teams != null) '$teams team${teams == 1 ? '' : 's'}',
           if (_version != null) 'OpenRig $_version',
         ].join(' · ');
       case HostReach.viaSsh:
@@ -158,6 +165,35 @@ class _HostStateTileState extends State<HostStateTile> {
         final seen = hostLastSeen[h.id];
         return seen == null ? 'offline' : 'offline · last seen ${agoPhrase(seen)}';
     }
+  }
+
+  Widget _compact(Tokens k, Host h, String line, bool off) {
+    final status = switch (_reach) {
+      HostReach.checking => Status.idle,
+      HostReach.direct => Status.ok,
+      HostReach.viaSsh => Status.degraded,
+      HostReach.offline => Status.unreachable,
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        StatusShape(off ? Status.idle : status, semantics: false),
+        const SizedBox(width: 8),
+        Flexible(child: Text(line, style: metaText(context, color: _reach == HostReach.offline && !off ? k.removed : k.muted))),
+        if (_reach == HostReach.offline && !off) ...[const SizedBox(width: 8), _small('Retry', () => _retry(direct: true))],
+      ]),
+      if (!off && (_reach == HostReach.viaSsh || (_studio != null && _reach != HostReach.offline)))
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Wrap(spacing: 8, runSpacing: 4, children: [
+            if (_reach == HostReach.viaSsh) ...[
+              _small(_fixing ? 'Restarting…' : 'How to fix', _fixing ? null : _howToFix),
+              _small('Retry direct', _fixing ? null : () => _retry(direct: true)),
+            ],
+            // OpenRig 0.8's web app, in the browser.
+            if (_studio != null && _reach != HostReach.offline) _small('Open Studio', () => openLink(context, Uri.parse(_studio!))),
+          ]),
+        ),
+    ]);
   }
 
   Widget _small(String label, VoidCallback? onPressed) => OutlinedButton(
@@ -180,12 +216,13 @@ class _HostStateTileState extends State<HostStateTile> {
     };
     final line = _line;
     final off = !h.enabled;
+    if (widget.compact) return _compact(k, h, line, off);
     void edit() => widget.onSelect != null ? widget.onSelect!() : HostEditor.open(context, h);
     // Off is shown by the grey shape, the muted name and the line, never by fading the row: a faded switch reads as disabled.
     return Semantics(
       selected: widget.active || widget.selected,
       child: Material(
-        color: widget.selected ? k.ground : Colors.transparent,
+        color: widget.selected ? k.selected : Colors.transparent,
         child: InkWell(
         onTap: edit,
         child: ConstrainedBox(
@@ -213,23 +250,20 @@ class _HostStateTileState extends State<HostStateTile> {
                     ),
                   ]),
                   const SizedBox(height: 2),
-                  Text(line, style: mono(context, size: 11, color: _reach == HostReach.offline && !off ? k.removed : k.muted)),
+                  Text(line, style: metaText(context, color: _reach == HostReach.offline && !off ? k.removed : k.muted)),
                 ]),
               ),
             ),
             if (_reach == HostReach.offline && !off) ...[
               const SizedBox(width: 8),
               _small('Retry', () => _retry(direct: true)),
-            ] else if (widget.onSelect == null && !off)
-              const Padding(padding: EdgeInsets.only(top: 4), child: Chevron()),
-            if (widget.onSelect != null && !(isDesktop && h.isLocal))
-              Switch(value: h.enabled, onChanged: (on) async {
-                await setHostEnabled(context, h, on);
-                if (mounted) setState(() {});
-              })
-            else if (widget.onSelect != null)
-              // This Mac has no switch (it can't be turned off here): keep its slot, so Retry ends where it does on every row.
-              const Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Switch(value: false, onChanged: null)),
+            ],
+            // 44 high to hit; the same host actions as everywhere (Rescan, Schedules, Restore stopped teams).
+            IconButton(
+              tooltip: 'More for ${h.name}',
+              onPressed: () => showHostActions(context, h),
+              icon: const Icon(Icons.more_horiz, size: 20),
+            ),
           ]),
         ),
         ),
@@ -257,3 +291,6 @@ extension on Widget {
   Widget withFix({required bool show, required Widget child}) =>
       show ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [this, child]) : this;
 }
+
+/// The teams a computer is running (not stopped): the header line and the Teams tile read this one count.
+int runningTeams(HostFeed f) => f.rigs.where((r) => r.rig.status != 'stopped').length;

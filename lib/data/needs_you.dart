@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../chat/transcript.dart';
+import '../clock.dart';
 import '../models.dart';
 
 /// One thing waiting on the person: an agent seat needing input, a waiting loose agent, or a daemon action item
@@ -42,13 +43,78 @@ class NeedsYouItem {
 /// The rig an asker's session names: after the FIRST '@' (a rig's name may hold one; pod and member may not). Null with no '@'.
 String? askerRig(String? asker) => asker != null && asker.contains('@') ? asker.substring(asker.indexOf('@') + 1) : null;
 
-/// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them. Every open row the daemon
-/// addresses to the person is in it (an ask or an update), whatever became of the seat that sent it: it still needs an answer.
+/// An FYI row to the person (`queue-update:`): it can be replied to or dismissed, but nothing is owed, so it never needs you.
+bool isUpdateItem(AttentionItem i) => i.kind == 'update' || i.id.startsWith('queue-update:');
+
+/// A scheduled call that did not reach its agent (the watchdog's missed-duty row, 'A scheduled reminder for <seat> didn't reach
+/// it'): the reminder's own state, not a question to the person.
+bool isMissedDuty(AttentionItem i) => i.id.contains('qitem-watchdog-missed-');
+
+/// The daemon's own notices to the person: a missed call, or a `human-answer` row (its id says so: 'queue:qitem-human-answer-…'), the
+/// record that someone it cannot name answered at a terminal. Nothing is asked; the person can read it and Dismiss it.
+bool isNotice(AttentionItem i) => isMissedDuty(i) || i.id.contains('qitem-human-answer-');
+
+/// The open updates to the person, and the scheduled calls that missed (often the only sign a seat is down), for a neutral list of their
+/// own: never counted, never amber.
+List<NeedsYouItem> updatesList(Iterable<RigWithSeats> rigs, Iterable<AttentionItem> attention) => [
+      for (final i in attention)
+        if (isUpdateItem(i) || isNotice(i)) NeedsYouItem.action(i, _namedRig(rigs, i)),
+    ];
+
+RigWithSeats? _namedRig(Iterable<RigWithSeats> rigs, AttentionItem i) {
+  final name = askerRig(i.asker);
+  return name == null ? null : rigs.where((r) => r.rig.name == name).firstOrNull;
+}
+
+/// What waits on the person on one computer, made once from its feed: the ONE source every '!', amber line, count, list and the
+/// board's For-you rows read. A seat waits, a loose agent waits, or an ask is open to the person. Updates and missed scheduled calls
+/// never do ([isUpdateItem], [isNotice]).
+class WaitsOnYou {
+  WaitsOnYou(this.items)
+      : askIds = {
+          for (final i in items)
+            if (i.action?.requestId case final id?) id
+        },
+        sessions = {
+          for (final i in items) ...[
+            if (i.seat?.sessionName case final s?) s,
+            if (i.loose?.tmuxSession case final s?) s,
+            if (i.action?.requestId != null && i.action?.asker != null) i.action!.asker!,
+          ]
+        };
+
+  /// Nothing waits (a computer not read yet).
+  WaitsOnYou.none()
+      : items = const [],
+        askIds = const {},
+        sessions = const {};
+
+  /// Only what the daemon says of these seats themselves, for a screen drawn with no feed (a test, a rig on its own).
+  factory WaitsOnYou.ofSeats(Iterable<Seat> seats) => WaitsOnYou([
+        for (final s in seats)
+          if (s.isAgent && s.state == SeatState.needsYou) NeedsYouItem.seat(RigWithSeats(Rig(id: s.rigId, name: '', nodeCount: 0, runningCount: 0, attentionCount: 0, status: ''), [s]), s),
+      ]);
+
+  final List<NeedsYouItem> items;
+
+  /// The request ids of the asks the person can answer.
+  final Set<String> askIds;
+
+  /// The tmux sessions that wait on the person.
+  final Set<String> sessions;
+
+  /// The seat's own prompt waits (its state, or a seat item): not merely a queue ask it sent. The needs-you card, which types into the
+  /// terminal, is for this only.
+  bool ownPrompt(Seat s) => s.state == SeatState.needsYou || items.any((i) => i.seat != null && i.seat!.sessionName == s.sessionName);
+
+  bool seat(Seat s) => s.sessionName != null && sessions.contains(s.sessionName);
+  bool ask(QueueItem q) => askIds.contains(q.id);
+}
+
+/// The one needs-you list. Its length is the tab badge; cards, tallies and rig rows count the items in them. Every open ask the daemon
+/// addresses to the person is in it, whatever became of the seat that sent it: it still needs an answer. Updates are not.
 List<NeedsYouItem> needsYouList(Iterable<RigWithSeats> rigs, Iterable<LooseAgent> loose, Iterable<AttentionItem> attention) {
-  RigWithSeats? named(AttentionItem i) {
-    final name = askerRig(i.asker);
-    return name == null ? null : rigs.where((r) => r.rig.name == name).firstOrNull;
-  }
+  RigWithSeats? named(AttentionItem i) => _namedRig(rigs, i);
 
   return [
     for (final r in rigs)
@@ -57,8 +123,8 @@ List<NeedsYouItem> needsYouList(Iterable<RigWithSeats> rigs, Iterable<LooseAgent
     for (final a in loose)
       if (a.waiting) NeedsYouItem.loose(a),
     for (final i in attention)
-      // Actions as before, plus open updates to the person; health, proof and workflow records are not rows to answer.
-      if (i.kind == 'action' || i.id.startsWith('queue-update:')) NeedsYouItem.action(i, named(i)),
+      // Open asks to the person; updates, missed scheduled calls, health, proof and workflow records are not rows to answer.
+      if (i.kind == 'action' && !isUpdateItem(i) && !isNotice(i)) NeedsYouItem.action(i, named(i)),
   ];
 }
 
@@ -332,7 +398,7 @@ class NeedsYouAlerts extends ChangeNotifier {
   int get queued => _queue.length;
 
   void report(Host host, List<SeatAlert> waiting, {DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? appNow();
     final keys = {for (final a in waiting) a.key};
     final known = _known[host.id];
     final before = _queue.length;
@@ -421,6 +487,24 @@ String askSig(Seat s) => '${s.needsInputReason}|${s.waitingSince}';
 /// Whether a seat that still waits, [since] it was answered while it showed [sig], has a new ask.
 bool askMoved(Seat now, String sig, DateTime since) =>
     now.needsInput && (askSig(now) != sig || DateTime.now().difference(since) >= answerSettle);
+
+/// The ask a card was just answered on: [hides] says so until the seat asks something new (or 30 s pass), so an answered
+/// card never sits there looking unanswered while the daemon's feed lags. Every card that answers keeps one.
+class AnsweredAsk {
+  (DateTime, String)? _a;
+
+  void mark(Seat s) => _a = (DateTime.now(), askSig(s));
+
+  bool hides(Seat s) {
+    final a = _a;
+    if (a == null) return false;
+    if (askMoved(s, a.$2, a.$1) || DateTime.now().difference(a.$1) > const Duration(seconds: 30)) {
+      _a = null;
+      return false;
+    }
+    return true;
+  }
+}
 
 /// Agents waiting on you across every host, for the tab label.
 final needsYouCount = ValueNotifier<int>(0);

@@ -1,4 +1,3 @@
-import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
 import '../../api/openrig_client.dart' show OpenRigException;
@@ -97,7 +96,6 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
     final failed = _failed?.$1 == _askNow ? _failed : null;
     return RequestCard(
       title: '$name ${wantsPhrase(ask, questions: questions?.length ?? 0)}',
-      mark: MainMarkOfSeat(widget.seat),
       where: widget.where,
       age: widget.age == null ? null : ago(widget.age),
       margin: const EdgeInsets.only(bottom: 12),

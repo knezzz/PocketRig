@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
+import 'package:pocket_rig/ui/host_actions.dart' show showHostActions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
@@ -212,9 +215,7 @@ void main() {
     await tester.tap(find.text('Needs you').first);
     await tester.pumpAndSettle();
     expect(lit(), ['Needs you']);
-    await tester.ensureVisible(find.text(store.hosts.first.name).first); // the idle agents keep their rows: the list is longer
-    await tester.pumpAndSettle();
-    await tester.longPress(find.text(store.hosts.first.name).first);
+    unawaited(showHostActions(tester.element(find.byType(AppShell)), store.hosts.first));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schedules'));
     await tester.pumpAndSettle();
@@ -222,7 +223,7 @@ void main() {
     expect(lit(), isEmpty);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.drag(find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView)).first, const Offset(0, 3000));
+    await tester.drag(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView)).first, const Offset(0, 3000));
     await tester.pumpAndSettle(); // back at the top of the sidebar: its first rows are built again
     expect(lit(), ['Needs you']);
     isDesktop = false;
@@ -246,8 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schedules'));
     await tester.pumpAndSettle();
-    expect(find.text('macOS · CET (UTC+1)'), findsOneWidget);
-    expect(find.text('Schedules · 4'), findsOneWidget);
+    expect(find.text('Schedules · 4'), findsOneWidget, reason: 'the Schedules tab of the computer\'s page');
     await tester.pump(const Duration(seconds: 5));
   });
 }

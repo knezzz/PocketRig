@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/ui/kit.dart' show PageHeader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -24,9 +25,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.active!.rigNames, {'conveyor': 'Billing'});
-    // The title is the renamed label (and ' · host' with several hosts, as the fixtures have).
-    expect(find.text('Billing · ${store.active!.name}'), findsOneWidget);
-    expect(find.textContaining('app · conveyor'), findsOneWidget);
+    // The title is the renamed label; the real name is on the Details tab.
+    expect(find.descendant(of: find.byType(PageHeader), matching: find.text('Billing')), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.text('Details')));
+    await tester.pumpAndSettle();
+    expect(find.text('Name in OpenRig'), findsOneWidget);
+    expect(find.text('conveyor'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

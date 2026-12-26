@@ -21,7 +21,7 @@ import 'detail_row.dart';
 import 'agent_view_switch.dart' show AgentView;
 import 'kit.dart';
 import 'open_agents_on.dart';
-import 'rig/rig_host.dart' show rigRoute;
+import 'rig_screen.dart' show rigRoute;
 import 'terminal_screen.dart';
 import 'theme.dart';
 
@@ -101,7 +101,7 @@ class _LooseRow extends StatelessWidget {
           Tooltip(message: 'Read only: not in tmux', child: Icon(Icons.edit_off_outlined, size: 16, color: k.muted)),
           const SizedBox(width: 6),
         ],
-        Text(agoOrDash(a.lastActivityAt), style: mono(context)),
+        Text(agoOrDash(a.lastActivityAt), style: metaText(context)),
         const SizedBox(width: 8),
         StatusShape(status, size: 14),
       ]),
@@ -118,12 +118,17 @@ class _LooseRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: 2),
-        Text(
-            [
-              if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
-              if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
-            ].join(' · '),
-            style: t.bodySmall?.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.textColor(k) : null))),
+        () {
+          final line = [
+            if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, status == Status.stopped)) case final line?) line,
+            if (subagentsOn(host ?? AppScope.of(context).active, a.toSeat()) case final s?) s
+          ].join(' · ');
+          // The tmux session under a chat title, after the status: whole or not at all.
+          return FitSpans([
+            if (a.sessionLine case final session?) [TextSpan(text: [if (line.isNotEmpty) line, session].join(' · '))],
+            [TextSpan(text: line)],
+          ], style: t.bodySmall!.copyWith(color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.color(k) : null)));
+        }(),
       ]),
     );
   }
@@ -316,7 +321,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                     style: TextStyle(
                         fontSize: kText,
                         fontWeight: FontWeight.w600,
-                        color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.textColor(k) : null))),
+                        color: a.waiting ? k.wait : (jobs.isNotEmpty || subs > 0 ? Status.working.color(k) : null))),
               ),
               // The runtime's mark, named: it was an unexplained sunburst.
               Text(RuntimeGlyph.label(a.runtime), style: TextStyle(fontSize: kSmall, color: k.muted)),
@@ -451,7 +456,7 @@ class _LooseAgentScreenState extends State<LooseAgentScreen> {
                         ),
                       if (_rig != null && _pods(_rig!).length > 1) ...[
                         const SizedBox(height: 4),
-                        Segmented<(String, String)?>(
+                        Segmented<(String, String)?>(form: true, 
                           values: _pods(_rig!),
                           labels: [for (final p in _pods(_rig!)) 'pod ${p.$2}'],
                           selected: _pod,

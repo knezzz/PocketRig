@@ -1,3 +1,16 @@
+import 'dart:async' show unawaited;
+import 'package:pocket_rig/ui/action_rows.dart' show showActionRows;
+import 'package:pocket_rig/ui/rig/seat_actions.dart' show seatMenuRows;
+import 'dart:io' show File;
+import 'dart:ui' as ui;
+import 'dart:convert' show jsonEncode;
+import 'package:pocket_rig/ui/launch_sheet.dart' show LaunchSheet;
+import 'package:pocket_rig/data/agent_jobs.dart' show AgentJob;
+import 'package:pocket_rig/ui/rig/output_tab.dart' show OutputTab;
+import 'package:pocket_rig/data/core_ask.dart' show CoreQuestion;
+import 'package:pocket_rig/data/agent_questions.dart' show AgentAsk;
+import 'package:pocket_rig/ui/questions_tab.dart' show SeatAsks;
+import 'package:pocket_rig/ui/agent_panels.dart' show AgentPanelDock;
 // Golden tests for every board of the "RigPocket wireframes" canvas: the
 // real screens, rendered on a 390×844 phone against the fake host in
 // fixtures.dart, in light and dark.
@@ -8,23 +21,27 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:alchemist/alchemist.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/option_sheet.dart' show OptionSheet;
 import 'package:pocket_rig/ui/rig/seat_queue.dart';
 import 'package:pocket_rig/models.dart' show Rig, Seat;
 import 'package:pocket_rig/ui/rig/rig_graph_live.dart' show RigGraphLive;
+import 'package:pocket_rig/ui/rig/graph_panel.dart' show GraphPanelBody;
 import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/subagents.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/data/rig_spec.dart';
-import 'package:pocket_rig/models.dart' show Host, Project, Seat;
+import 'package:pocket_rig/models.dart' show Host, Project, Seat, WatchdogJob;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show appNow, debugClock;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/chat/question_card.dart' show AskQuestion, QuestionCard;
 import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
@@ -32,37 +49,51 @@ import 'package:pocket_rig/data/plugins.dart' show parsePlugin, pluginStore;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
 import 'package:pocket_rig/ui/plugins_screen.dart';
 import 'package:pocket_rig/ui/hosts/colour_picker.dart' show CustomColourPicker;
+import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
+import 'package:pocket_rig/data/host_stats.dart';
+import 'package:pocket_rig/ui/computer_page.dart';
+import 'package:pocket_rig/ui/new_sheet.dart' show showNew;
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/inbox/question_carousel.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
-import 'package:pocket_rig/ui/kit.dart' show BorderedList, KillBar, Panel, SectionLabel;
+import 'package:pocket_rig/ui/answer_bar.dart' show AnswerBar;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, BorderedList, FilterPill, KillBar, Panel, SectionLabel, showDialogOrSheet;
 import 'package:pocket_rig/ui/loose_agent_screen.dart';
 import 'package:pocket_rig/ui/needs_you_banner.dart';
 import 'package:pocket_rig/ui/agent_details.dart' show AgentDetails, SeatDetailsScreen;
 import 'package:pocket_rig/ui/project_files.dart' show ProjectFilesScreen;
-import 'package:pocket_rig/ui/dashboard_screen.dart' show DashboardScreen;
 import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/registry_hosts_screen.dart';
 import 'package:pocket_rig/ui/project_screen.dart';
+import 'package:pocket_rig/ui/rig/team_details.dart' show TeamDetails;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show WorkScreen;
 import 'package:pocket_rig/ui/rig/overview_tab.dart' show StartingCard;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatList;
 import 'package:pocket_rig/ui/rig_screen.dart';
-import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost;
+import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
+import 'package:pocket_rig/data/usage_rings.dart' show UsageReading, usageWindowSeconds;
+import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/ui/spec_editor_screen.dart';
 import 'package:pocket_rig/ui/spec_screen.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
+import 'package:pocket_rig/ui/main_agent.dart' show MainMarkOfSeat;
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
-import 'package:pocket_rig/ui/main_agent.dart';
-import 'package:pocket_rig/api/openrig_client.dart' show OpenRigException;
+import 'package:pocket_rig/api/openrig_client.dart' show OpenRigClient, OpenRigException;
 import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
-import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueCardDetail;
+import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail, stateLine;
+import 'package:pocket_rig/data/project_icons.dart' show ProjectIcon, projectIcons;
+import 'package:pocket_rig/ui/project_tile.dart' show ProjectTile;
+import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
+import 'package:pocket_rig/ui/home_body.dart' show WorkingNowCard, WorkingRow;
 import 'package:pocket_rig/ui/permission_card.dart' show RequestCard;
 import 'package:pocket_rig/ui/rig/rig_chat.dart' show HandoffDetail;
-import 'package:pocket_rig/ui/theme.dart' show compactAction;
+import 'package:pocket_rig/ui/theme.dart' show compactAction, kDialogWidth;
 
 import 'fixtures.dart';
 
@@ -70,6 +101,13 @@ import 'fixtures.dart';
 /// pumpAndSettle, which never settles while a spinner is visible.
 /// conveyor's lead has a log in the cache, so its Inbox card shows what it did before it asked (the other seats have none).
 /// A Mac window: the rig page's List | Tiles switch shows.
+/// Conveyor's lead is the team's main agent: the flag, and a fresh fleet and clients (a client keeps the representative it read).
+void _markMain() {
+  markConveyorMain = true;
+  fleet.reset();
+  AppScope.resetClients();
+}
+
 void _asDesktop() {
   isDesktop = true;
   addTearDown(() => isDesktop = false);
@@ -79,7 +117,7 @@ void _asDesktop() {
 /// builder (the screen reads the list as it is built), once per scenario: the second call adds nothing.
 void _withBoardTasks() {
   if (queueAdded.any((q) => q['qitemId'] == 'b1')) return;
-  final now = (debugAgoClock ?? DateTime.now()).toUtc(); // the boards' pinned clock, as the fixture's own rows use
+  final now = (debugClock ?? DateTime.now()).toUtc(); // the boards' pinned clock, as the fixture's own rows use
   String ago(Duration d) => now.subtract(d).toIso8601String();
   const m = Duration(minutes: 1), h = Duration(hours: 1);
   Map<String, Object?> t(String id, String summary, String state, String from, String to, Duration age, [Map<String, Object?> more = const {}]) =>
@@ -102,7 +140,8 @@ void _withBoardTasks() {
       'blockedOn': 'b2',
       'body': 'When impl\'s refund endpoint is in, review the retry change on feat/409-retry with it. Check the backoff caps at 3 tries.',
       'tags': slice,
-      'waiting': {'nextBackstop': {'dueAt': now.add(m * 20).toIso8601String(), 'owner': 'review@conveyor'}},
+      // Local time without 'Z': the card's 'at HH:mm' reads the same in every timezone.
+      'waiting': {'nextBackstop': {'dueAt': now.toLocal().add(m * 20).toIso8601String(), 'owner': 'review@conveyor'}},
     }),
     t('b6', 'Retry payment calls on 409', 'done', 'lead@conveyor', 'impl@conveyor', h, {'closureReason': 'no-follow-on'}),
     t('b7', 'Flaky checkout test', 'failed', 'lead@conveyor', 'tests@conveyor', h * 5, {'resolution': 'tests timed out'}),
@@ -138,6 +177,34 @@ class _InboxLog extends ChatCache {
         ];
 }
 
+class _OwnMedia extends ChatCache {
+  _OwnMedia() : super(NativeDatabase.memory());
+  @override
+  Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => Stream.value([
+        RigMedia('file', '$app/lib/net/retry.dart', null, appNow(), key),
+        RigMedia('file', '$app/test/net/retry_test.dart', null, appNow(), key),
+        RigMedia('video', '/w/shots/after.mp4', null, appNow(), key),
+      ]);
+}
+
+class _OutputCache extends ChatCache {
+  _OutputCache() : super(NativeDatabase.memory());
+  @override
+  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId, {bool artifacts = false}) {
+    final at = appNow();
+    RigMedia m(String kind, String ref, int min, [String who = 'r-conveyor/impl']) => RigMedia(kind, ref, null, at.subtract(Duration(minutes: min)), who);
+    return Stream.value(artifacts
+        ? [m('artifact', 'https://example.com/retry-dashboard', 300)]
+        : [
+            m('file', '$app/lib/net/retry.dart', 4),
+            m('file', '$app/test/net/retry_test.dart', 9),
+            m('file', '$app/docs/design/2026/retry-backoff-and-jitter-design.md', 70, 'r-conveyor/lead'),
+            m('video', '/w/shots/after.mp4', 20),
+            m('video', '/w/shots/before.mp4', 45, 'r-conveyor/lead'),
+          ]);
+  }
+}
+
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -164,10 +231,7 @@ Future<void> _openMenu(WidgetTester tester, String tooltip) async {
 
 /// Taps the menu button in each scenario (light, then dark).
 Future<void> _openDrawer(WidgetTester tester) async {
-  final n = find.byIcon(Icons.menu).evaluate().length;
-  for (final i in [0, n ~/ 2]) {
-    await tester.tap(find.byIcon(Icons.menu).at(i), warnIfMissed: false);
-  }
+  openDrawers(tester);
 }
 
 late HostStore _store;
@@ -182,6 +246,9 @@ void _board(
   /// A window, not a phone: light and dark stack in one column instead of sitting side by side.
   double width = 390,
   Future<void> Function(WidgetTester tester)? after,
+
+  /// The page's size says the phone's own (a bottom sheet reads the window's size).
+  bool exact = false,
 
   /// Runs before the screen is built (a fake cache the screen reads).
   void Function()? before,
@@ -204,14 +271,15 @@ void _board(
     builder: () => GoldenTestGroup(
       columns: width > 400 ? 1 : 2,
       children: [
-        GoldenTestScenario(name: 'light', child: phone(_store, screen(), root: root, height: height, width: width)),
-        GoldenTestScenario(name: 'dark', child: phone(_store, screen(), dark: true, root: root, height: height, width: width)),
+        GoldenTestScenario(name: 'light', child: phone(_store, screen(), root: root, height: height, width: width, exact: exact)),
+        GoldenTestScenario(name: 'dark', child: phone(_store, screen(), dark: true, root: root, height: height, width: width, exact: exact)),
       ],
     ),
   );
 }
 
 void main() {
+  pinFixtureClock();
   // The Plugins boards list the bundled plugins: read them here, in real time, or whether they show depends on the test order.
   setUpAll(loadCatalog);
   setUp(() async {
@@ -224,6 +292,48 @@ void main() {
   // The reply box in its states (the real PersonReplyBox in the Needs you card's frame and the Work card's detail), taken by typing into
   // each box and pressing Send, the send of each ending as its title says.
   // The Work task sheet of a row for you: the whole long message, the reply field open under it, Reassign… at the foot.
+  // The task sheet of an update to you that nobody has picked up: the whole summary as the title, "Update for you", the body as Markdown.
+  group('work sheet update', () {
+    const full = 'Release notes: the decisions from today in one place (beta stays open, old builds removed automatically with a notice, the store), what the store needs from you, and what is left for tomorrow';
+    final body = '# Release: what you decided today\n\nYou made five calls today. Here they are in one place, with what each one changes.\n\n${[
+      for (final (a, b) in [('Beta stays open', 'testers keep their current build'), ('Old builds', 'removed automatically, with a notice first'), ('Store', 'the listing, in review until Friday'), ('Receipts', 'sent by email, no copy kept'), ('Support', 'one inbox, answered the same day')])
+        '- **$a:** $b.'
+    ].join('\n')}\n\n## What the store needs\n\n1. The new screenshots.\n2. The age rating, per country.\n\nNothing else is waiting on you.';
+    // In the fake daemon before the sheet is built (a board's `before` runs after it).
+    setUp(() => queueAdded.add({'qitemId': 'upd-md', 'summary': full, 'body': body, 'state': 'pending'}));
+    for (final (name, w) in [('mac', 600.0), ('390', 390.0), ('320', 320.0)]) {
+      _board('13_work_sheet_update_$name', '13 · Task sheet of a pending update to you ($name)', () {
+        final q = QueueItem(
+            id: 'upd-md',
+            summary: '${full.substring(0, 120)} ...',
+            body: '',
+            state: 'pending',
+            humanIntent: 'update',
+            priority: 'routine',
+            sourceSession: 'orch-lead@conveyor',
+            destinationSession: 'person@external',
+            created: appNow().subtract(const Duration(hours: 14)));
+        return Scaffold(
+            body: QueueCardDetail(
+                q: q,
+                byId: const {},
+                yours: const {},
+                actions: Row(children: [
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Reassign…')),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () {}, style: compactAction, child: const Text('Mark done…')),
+                ]),
+                onAnswer: () {},
+                onShow: (_) {}));
+      }, width: w, height: 1000, exact: true, after: (tester) async {
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      });
+    }
+  });
+
   group('work sheet', () {
     for (final (name, w, menu) in [('mac', 480.0, 0), ('320', 320.0, 0), ('menu_mac', 480.0, 1), ('menu_320', 320.0, 1), ('menu_dark_mac', 480.0, 2), ('menu_dark_320', 320.0, 2)]) {
       _board('13_work_sheet_$name', '13 · Work task sheet with the reply field open ($name)', () {
@@ -237,7 +347,7 @@ void main() {
             priority: 'routine',
             sourceSession: 'lead@conveyor',
             destinationSession: 'person@external',
-            created: DateTime.now().subtract(const Duration(minutes: 55)));
+            created: appNow().subtract(const Duration(minutes: 55)));
         return Scaffold(
             body: ListenableBuilder(listenable: fleet.feedFor(homelab), builder: (_, __) => QueueCardDetail(
                 q: q,
@@ -254,7 +364,7 @@ void main() {
         resetRepliedNow();
         // The feed reads the row and the team from the fake daemon, as the app does; the sheet draws again when it lands.
         extraAttention = [
-          {'id': 'queue:sheet1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'lead@conveyor', 'summary': 'x', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+          {'id': 'queue:sheet1', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'lead@conveyor', 'summary': 'x', 'revision': 'r1', 'at': _isoAgo(Duration.zero)},
         ];
         fleet.sync(_store.hosts);
       }, after: (tester) async {
@@ -327,21 +437,46 @@ void main() {
       fleet.toggleRig('r:${homelab.id}|r-adv', allShown: false);
       await _openDrawer(t);
     });
+    // The same team row in the phone's menu, in its three views (the main agent is the only child when collapsed).
+    for (final v in RigView.values) {
+      _board('1_menu_team_${v.name}', '1 · Menu, team ${v.name}', () {
+        markConveyorMain = true;
+        addTearDown(() => markConveyorMain = false);
+        return const AppShell();
+      }, root: true, after: (t) async {
+        fleet.setView('r:${homelab.id}|r-conveyor', v);
+        await _openDrawer(t);
+      });
+    }
     _board('1a_project', '1a · Project · Overview', () => const ProjectScreen(path: app));
     _board('1a_project_agents', '1a · Project · Agents', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Agents');
     });
+    // A team's three views (collapsed: the main agent only; active: it and whoever works or needs you; all), on the phone.
+    for (final v in RigView.values) {
+      for (final w in [390.0, 320.0]) {
+        _board('1a_team_${v.name}${w == 390 ? '' : '_320'}', '1a · Team row, ${v.name}, $w wide', () {
+          showLoose = false;
+          markConveyorMain = true;
+          addTearDown(() => markConveyorMain = false);
+          fleet.setView('r:${homelab.id}|r-conveyor', v);
+          return const ProjectScreen(path: app);
+        }, width: w, after: (tester) async {
+          await _tabs(tester, 'Worktrees');
+        });
+      }
+    }
     _board('1a_project_worktrees', '1a · Project · Worktrees', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Worktrees');
     });
     _board('1a_project_specs', '1a · Project · Specs', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const ProjectScreen(path: app);
     }, after: (tester) async {
       await _tabs(tester, 'Team files');
@@ -360,12 +495,13 @@ void main() {
     // A 1280-wide window: headers and tab strips full width, the page body in its 880 column.
     // The Rigs home: every host, each project's rigs as cards of agent rows, then what runs outside a rig.
     _board('1c_rigs_home', '1c · Rigs home', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
+      _markMain(); // conveyor's lead is the main agent: its quick card is on top
       return const RigsHome();
     });
     // The same with the agents' cached chat logs: a working one's newest tool call, a waiting and an idle one's last reply.
     _board('1c_rigs_home_said', '1c · Rigs home, last said', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const RigsHome();
     }, after: (t) async {
       final feed = fleet.feedFor(homelab);
@@ -380,7 +516,7 @@ void main() {
     });
     // Rigs in worktrees: a chip on every rig card, on a row only where it differs; the agents outside a rig name their worktree.
     _board('1c_rigs_home_worktrees', '1c · Rigs home, worktrees', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       showWorktrees = true;
       return const RigsHome();
     }, root: true, height: 1700);
@@ -473,6 +609,37 @@ void main() {
       }
     }
 
+    // The permission card's bar in a Mac window (a mouse) at the widths a narrow sidebar leaves: 264, 290 and 320 wide cards, every
+    // button whole, with 'Deny & tell it instead…' and the ⋯ under them.
+    _board('12_answer_bar_narrow_mac', '12 · Permission buttons, Mac window, narrow cards', () {
+      return Scaffold(
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          for (final w in [264.0, 290.0, 320.0])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: w,
+                  child: Panel(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('A card $w wide', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      const Text('npm run test:integration'),
+                      const SizedBox(height: 12),
+                      AnswerBar(onAllow: () {}, onDeny: () {}, onAlways: () {}, alwaysScope: 'npm run test', onDenyWithNote: () {}, onAllowAuto: () {}),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+    }, before: () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+    }, width: 400, height: 720);
     _board('5_plugins', '5 · Plugins', () => const PluginsScreen(), before: plugins);
     _board('5_plugins_page', '5 · Plugins · one plugin', () => const PluginsScreen(), before: plugins, after: caliber);
     _board('5_plugins_mac', '5 · Plugins · window', () => const PluginsScreen(), before: () {
@@ -486,25 +653,8 @@ void main() {
       addTearDown(() => isDesktop = false);
       SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
       addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
+      return const _LaunchOpener(newSheet: true);
     }, root: true, width: 1280, height: 760, after: (t) async {
-      for (var i = 0; i < find.byTooltip('New…').evaluate().length; i++) {
-        await t.tap(find.byTooltip('New…').at(i));
-      }
-      await t.pump(const Duration(seconds: 1));
-      await t.pump(const Duration(seconds: 1));
-    });
-    _board('1d_new_mac_dark', '1d · New, Mac dialog, from the dark page', () {
-      isDesktop = true;
-      addTearDown(() => isDesktop = false);
-      SshExec.debugConnect = (_) async => SshExec.fake(fakeShell);
-      addTearDown(() => SshExec.debugConnect = null);
-      return const RigsHome();
-    }, root: true, width: 1280, height: 760, after: (t) async {
-      for (var i = 0; i < find.byTooltip('New…').evaluate().length; i++) {
-        // The dialog is one for the window: opened from the dark page, it takes the dark theme.
-        if (i == 1) await t.tap(find.byTooltip('New…').at(i));
-      }
       await t.pump(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
     });
@@ -546,10 +696,98 @@ void main() {
     typedBoard('1d_new_path_nogit', '1d · New, typed path, not a git repository', '/srv/x');
     typedBoard('1d_new_path_keyboard', '1d · New, typed path, keyboard up', '~/code/missing', keyboard: true);
     _board('1c_rigs_home_wide', '1c · Rigs home, 1280 wide', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return const RigsHome();
-    }, root: true, width: 1280, height: 900);
-    _board('15_settings_wide', '15 · Settings, 1280 wide', () => const HostsScreen(), root: true, width: 1280, height: 720);
+    }, root: true, width: 1280, height: 900, before: () {
+      _markMain();
+    });
+    // Home's read-only Reminders list: who each wakes, what it says, how often, next fire, who set it.
+    for (final (name, w, h) in [('', 0.0, 0.0), ('_wide', 1280.0, 1100.0), ('_320', 320.0, 1900.0)]) {
+      _board('1c_rigs_home_reminders$name', '1c · Rigs home, reminders${w == 0 ? '' : ', ${w.toInt()} wide'}', () {
+        showLoose = true; showLooseTitles = true;
+        return const RigsHome();
+      }, root: true, width: w == 0 ? 390 : w, height: w == 0 ? 1900 : h, before: () {
+        if (w > 320) _asDesktop();
+        _markMain();
+      }, after: (t) async {
+        final feed = fleet.feedFor(homelab);
+        // Next fires at fixed local times on later days (not today: that would depend on the hour the board runs), so the board
+        // reads the same in every zone: last look = next fire minus the interval.
+        final n = appNow().toLocal();
+        DateTime next(int days, int h, int m) => DateTime(n.year, n.month, n.day + days, h, m);
+        feed.reminders = [
+          WatchdogJob(id: 'a', policy: 'periodic-reminder', target: 'lead@conveyor', intervalSeconds: 86400, state: 'active',
+              message: 'Wake timer fired for the parked item. Resume the recorded continuation and update the row, then tell the person what is next.',
+              lastEvaluated: next(1, 8, 0).subtract(const Duration(days: 1)), registeredBy: 'openrig-studio'),
+          WatchdogJob(id: 'b', policy: 'periodic-reminder', target: 'impl@conveyor', intervalSeconds: 43200, state: 'active',
+              message: 'Write today\'s post.', lastEvaluated: next(1, 20, 30).subtract(const Duration(hours: 12)), registeredBy: 'lead@conveyor'),
+          WatchdogJob(id: 'c', policy: 'periodic-reminder', target: 'tests@conveyor', intervalSeconds: 259200, state: 'active',
+              message: 'Check the nightly run.', lastEvaluated: next(1, 9, 15).subtract(const Duration(days: 3)),
+              registeredBy: 'product-lead-with-a-very-long-seat-name@conveyor'),
+        ];
+        feed.notifyListeners();
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
+    for (final plan in ['ready', 'problem']) {
+      for (final (name, mac) in [('phone', false), ('mac', true)]) {
+        _board('1d_start_team_${plan}_$name', '1d · Start team, launch check $plan ($name)', () {
+          isDesktop = mac;
+          addTearDown(() => isDesktop = false);
+          OpenRigClient.factory = (h) => OpenRigClient(h,
+              eventSource: ({rigId, replay, lastEventId}) => const Stream.empty(),
+              httpClient: MockClient((req) async => http.Response(
+                  jsonEncode(req.url.path == '/api/up'
+                      ? (plan == 'ready'
+                          ? {
+                              'status': 'planned',
+                              'stages': [
+                                {'stage': 'resolve_spec', 'status': 'ok'},
+                                {'stage': 'verify_runtimes', 'status': 'ok', 'detail': 'claude, codex'},
+                              ],
+                            }
+                          : {
+                              'status': 'failed',
+                              'errors': ['codex is not installed on homelab'],
+                              'stages': [
+                                {'stage': 'resolve_spec', 'status': 'ok'},
+                                {'stage': 'verify_runtimes', 'status': 'failed', 'detail': 'codex not found'},
+                              ],
+                            })
+                      : const []),
+                  200)));
+          return const _LaunchOpener();
+        }, root: true, width: mac ? 1280 : 390, height: mac ? 760 : 844, after: (t) async {
+          await t.pump(const Duration(seconds: 1));
+          await t.pump(const Duration(seconds: 1));
+        });
+      }
+    }
+    _board('5_host_editor_mac_tall', '5 · Host editor, Mac docked width, tall', () {
+      isDesktop = true;
+      addTearDown(() => isDesktop = false);
+      return HostEditor(host: homelab);
+    }, width: 430, height: 2600, after: (tester) async {
+      for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+      }
+      await tester.pump();
+    });
+    for (final (name, mac) in [('phone', false), ('mac', true)]) {
+      _board('3k_project_status_$name', '3k · Project status ($name)', () {
+        isDesktop = mac;
+        addTearDown(() => isDesktop = false);
+        queueByRig['adversarial-review'] = [
+          {'qitemId': 'q9', 'state': 'pending', 'summary': 'Add the staging API key to the rig env', 'sourceSession': 'impl@adversarial-review', 'destinationSession': 'human@host', 'tsUpdated': _isoAgo(const Duration(minutes: 41))},
+          {'qitemId': 'p1', 'state': 'blocked', 'blockedOn': 'fold:release', 'summary': 'Cut the 2.4 release', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(minutes: 7))},
+          {'qitemId': 'p2', 'state': 'done', 'summary': 'Retry payment calls on 409', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 1))},
+          {'qitemId': 'p3', 'state': 'done', 'summary': 'Draft the changelog', 'destinationSession': 'impl@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 2))},
+          {'qitemId': 'a1', 'state': 'in-progress', 'summary': 'Review the retry diff', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(minutes: 20))},
+          {'qitemId': 'a2', 'state': 'done', 'summary': 'Which card for staging?', 'destinationSession': 'attacker@adversarial-review', 'tsUpdated': _isoAgo(const Duration(hours: 3))},
+        ];
+        return const ProjectScreen(path: app, tab: 6);
+      }, root: true, width: mac ? 1100 : 390, height: mac ? 1100 : 1300);
+    }
     _board('15_project_wide', '15 · Project, 1280 wide', () {
       isDesktop = true; // the Mac: the body runs from the 20 gutter to the right edge
       addTearDown(() => isDesktop = false);
@@ -594,13 +832,24 @@ void main() {
       }
     });
     _board('2c_rig_seats', '2c · Rig › Seats',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1));
+        () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+    });
     // A 1280-wide window: the rig's actions are buttons in the header bar, not tiles.
-    _board('2c_rig_wide', '2c · Rig, 1280 wide',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0), root: true, width: 1280, height: 900, before: _asDesktop);
+    _board('2c_rig_wide', '2c · Rig, 1280 wide', () {
+      _markMain(); // before the rig is read from the fixture: its seats carry the mark
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0);
+    }, root: true, width: 1280, height: 900, before: () {
+      _asDesktop();
+      _markMain();
+    });
     // The same window on Tiles: the bar and the tab row where they are on Details, no tab selected, Details not selected.
     _board('2c_rig_tiles_wide', '2c · Rig › Tiles, 1280 wide',
-        () => RigHost(rig: rigFromFixture('r-conveyor'), projectName: 'app'), root: true, width: 1280, height: 900, before: () {
+        () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.tiles);
+    }, root: true, width: 1280, height: 900, before: () {
       _asDesktop();
       debugOpenTerminal = (h, t) async => FakeTerminal('view');
       addTearDown(() => debugOpenTerminal = null);
@@ -618,7 +867,7 @@ void main() {
     void chips() {
       _asDesktop();
       Map<String, Object?> q(String id, String state, String from, String to, String summary) =>
-          {'qitemId': id, 'state': state, 'priority': 'routine', 'summary': summary, 'sourceSession': '$from@conveyor', 'destinationSession': to, 'tsUpdated': DateTime.now().subtract(const Duration(minutes: 5)).toUtc().toIso8601String()};
+          {'qitemId': id, 'state': state, 'priority': 'routine', 'summary': summary, 'sourceSession': '$from@conveyor', 'destinationSession': to, 'tsUpdated': _isoAgo(const Duration(minutes: 5))};
       queueAdded.addAll([
         q('qitem-ke-a1', 'in-progress', 'lead', 'impl@conveyor', 'Slice opened'),
         q('qitem-ke-b2', 'pending', 'impl', 'review@conveyor', 'Review the diff'),
@@ -650,16 +899,43 @@ void main() {
     _board('12_graph_panel_need', '12 · Graph panel, a seat that needs you, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
         before: _asDesktop, after: (t) => clickSeat(t, 'lead'));
+    // A missed scheduled call and an FYI update for the seat: neutral headings, no reply box, nothing amber.
+    _board('12_graph_panel_update', '12 · Graph panel, a missed scheduled call and an FYI update, 1280 wide',
+        () {
+          extraAttention = [
+            {'id': 'queue:qitem-watchdog-missed-5', 'kind': 'action', 'asker': 'tests@conveyor', 'summary': "A scheduled reminder for tests didn't reach it. Look at the seat: answer its prompt or start it.", 'answer': {'verb': 'answer'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 9))},
+            {'id': 'queue-update:fyi-tests', 'kind': 'update', 'asker': 'tests@conveyor', 'recipient': 'person@external', 'summary': 'Nightly run finished: 214 passed, 0 failed.', 'at': _isoAgo(const Duration(minutes: 4))},
+          ];
+          return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+        }, root: true, width: 1280, height: 720, before: _asDesktop, after: (t) => clickSeat(t, 'tests'));
     // impl has an ask open to you: its panel leads with it and the same reply box as Needs you.
     _board('12_graph_panel_foryou', '12 · Graph panel, a seat with an ask for you, 1280 wide',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 720,
         before: () {
           _asDesktop();
           extraAttention = [
-            {'id': 'queue:ask-impl', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'impl@conveyor', 'summary': 'Slice 3 is in. Ship it behind the flag, or wait for review?', 'revision': 'r1', 'at': DateTime.now().toIso8601String()},
+            {'id': 'queue:ask-impl', 'kind': 'action', 'recipient': 'person@external', 'answer': {'verb': 'answer'}, 'asker': 'impl@conveyor', 'summary': 'Slice 3 is in. Ship it behind the flag, or wait for review?', 'revision': 'r1', 'at': _isoAgo(Duration.zero)},
           ];
         },
         after: (t) => clickSeat(t, 'impl'));
+    // A long ask in full: the summary as the title, every paragraph, the reply box under it, the panel scrolls (no 220 px box).
+    const longAsk = 'The migration is ready, but it needs a decision before it runs.\n\n'
+        'Option A runs it tonight: the table is locked for about four minutes, and every writer waits. Nothing is lost, and the old column stays until Friday.\n\n'
+        'Option B waits for the quiet window on Sunday. The lock is the same, but nobody is writing then, and the rollback plan has been rehearsed twice.\n\n'
+        'Option C splits it into three smaller steps over a week. No long lock at all, but the code carries both columns until the last step, and the review load triples.\n\n'
+        'My pick is B. If you choose A, tell me who is on call tonight. If you choose C, tell me which step goes first.\n\n'
+        'Evidence: the dry run on the copy took 3 min 52 s, the numbers are in the PR.';
+    void longAskFor(String seat, {bool desktop = true, String body = longAsk}) {
+      if (desktop) _asDesktop();
+      extraAttention = [
+        {'id': 'queue-update:long-$seat', 'kind': 'update', 'recipient': 'person@external', 'asker': '$seat@conveyor', 'summary': 'Run the migration tonight, Sunday, or in three steps?', 'at': _isoAgo(Duration.zero)},
+      ];
+      queueAdded.add({'qitemId': 'long-$seat', 'summary': 'Run the migration tonight, Sunday, or in three steps?', 'body': body});
+    }
+
+    _board('12_graph_panel_foryou_long', '12 · Graph panel, a long ask in full, 1280 wide',
+        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: 1280, height: 900,
+        before: () => longAskFor('impl'), after: (t) => clickSeat(t, 'impl'));
     // dev1 runs Claude and is working: the panel opens on its chat (the setting's default).
     _board('12_graph_panel_chat', '12 · Graph panel, Chat, 1280 wide', () {
       final seats = [for (final n in nodes['r-team']!) Seat.fromJson(n)];
@@ -695,8 +971,61 @@ void main() {
 
     for (final w in [390.0, 320.0]) {
       _board('12_graph_panel_phone${w == 390 ? '' : '320'}', '12 · Graph panel on a phone, $w wide',
-          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, after: tapSeatOnPhone);
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, exact: true, after: tapSeatOnPhone);
     }
+    // The sheet scrolled to the end of a long ask: the reply row stays pinned above the foot.
+    Future<void> sheetToEnd(WidgetTester tester) async {
+      await tapSeatOnPhone(tester);
+      for (final s in find.descendant(of: find.byType(GraphPanelBody), matching: find.byType(SingleChildScrollView)).evaluate().toList()) {
+        await tester.drag(find.byElementPredicate((e) => e == s), const Offset(0, -3000), warnIfMissed: false);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    for (final w in [390.0, 320.0]) {
+      final sfx = w == 390 ? '' : '320';
+      _board('12_graph_panel_phone_long$sfx', '12 · Graph panel on a phone, a long ask in full, $w wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, height: 1100, exact: true,
+          before: () => longAskFor('lead', desktop: false), after: tapSeatOnPhone);
+      _board('12_graph_panel_phone_long_end$sfx', '12 · Graph panel on a phone, the end of a long ask, $w wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, height: 1100, exact: true,
+          before: () => longAskFor('lead', desktop: false), after: sheetToEnd);
+      _board('12_graph_panel_phone_short$sfx', '12 · Graph panel on a phone, a short ask, $w wide',
+          () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1), root: true, width: w, height: 1100, exact: true,
+          before: () => longAskFor('lead', desktop: false, body: 'Ship it behind the flag, or wait for review?'), after: tapSeatOnPhone);
+    }
+    // The phone's Graph tab: the real graph (fitted, no model names), and the List switch's seat cards.
+    // The harness window is wider than the phone, so the page's own size says 320 (the tab strip's narrow labels read it).
+    _board('2c_rig_graph_phone320', '2c · Rig › Graph on a phone, 320 wide',
+        () => Builder(
+            builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: const Size(320, 844)),
+                child: RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1))),
+        root: true, width: 320, after: readGraph);
+    // A seat tapped in the phone's graph: the panel as a bottom sheet (the harness's window is wider than a phone, so the page says 390).
+    _board('2c_rig_graph_sheet', '2c · Rig › Graph, a seat tapped, phone sheet', () => Builder(
+        builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: const Size(390, 844)),
+            child: RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1))),
+        root: true, after: (tester) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.byType(GraphSeatCard).evaluate().length; i += find.byType(GraphSeatCard).evaluate().length ~/ 2) {
+        await tester.tap(find.byType(GraphSeatCard).at(i), warnIfMissed: false);
+      }
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    });
+    _board('2c_rig_graph_list', '2c · Rig › Graph, List view, phone', () {
+      _markMain();
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 1);
+    }, root: true, after: (tester) async {
+      await readGraph(tester);
+      for (var i = 0; i < find.text('List').evaluate().length; i++) {
+        await tester.tap(find.text('List').at(i));
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+    });
     // A rig still starting: the dashed STARTING… card, then its agents, one up and the rest dimmed "not ready".
     _board('2c_rig_starting', '2c · Rig starting', () {
       Seat seat(String id, String? startup) => Seat.fromJson({
@@ -725,8 +1054,10 @@ void main() {
         height: 360);
     _board('2c_rig_stopped', '2c · Rig › Seats (stopped: green Restore, red Delete)',
         () => RigScreen(rig: rigFromFixture('r-research'), projectName: 'loyalty', initialTab: 1));
-    _board('2c_rig_seats_list', '2c · Rig › Seats (List)',
-        () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0));
+    _board('2c_rig_seats_list', '2c · Rig › Seats (List)', () {
+      _markMain(); // the lead is the team's main agent: its star shows in the list
+      return RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', initialTab: 0);
+    });
     _board('2e_rig_progress', '2e · Rig › Progress',
         () => RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', tab: 2));
     _board('2e_rig_messages', '2e · Rig › Progress (Messages)',
@@ -737,6 +1068,62 @@ void main() {
     });
     _board('2c_rig_seats_release', '2c · Rig › Seats (3 pods, escalation)',
         () => RigScreen(rig: releaseRig, projectName: 'app', initialTab: 1));
+    // Team Details on a Mac window: cards flow in 2 columns at 1280 and 3 at 1600; Messages and Activity take the whole row.
+    for (final w in [1280.0, 1600.0]) {
+      _board('2e_team_details_mac_${w.toInt()}', '2e · Team Details, ${w.toInt()} wide', () => Scaffold(body: TeamDetails(
+            rig: rigFromFixture('r-conveyor'),
+            seats: [for (final n in nodes['r-conveyor']!) seatFromFixture('r-conveyor', '${n['logicalId']}')],
+            projectName: 'app',
+            onDeleted: () {},
+          )), width: w, height: 1100, before: _asDesktop);
+    }
+    // A Mac dialog with a list (560 wide).
+    // The real dialog's surface (Dialog, as showDialogOrSheet builds it) on its scrim, centred in each theme's half.
+    _board('14_dialog_560', '14 · Dialog 560 (list)', () => Scaffold(
+        body: ColoredBox(
+            color: Colors.black54,
+            child: Center(
+                child: Dialog(
+                    clipBehavior: Clip.antiAlias,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: kDialogWidth),
+                        child: const Padding(
+                            padding: EdgeInsets.only(top: 20),
+                            child: OptionSheet<String?>(title: 'Choose a main agent', wrap: true, current: 'dev@t', options: [
+                              (null, 'Use the team\'s default', 'lead'),
+                              ('lead@t', 'lead', null),
+                              ('dev@t', 'dev', null),
+                            ]))))))),
+        width: 1280, height: 500, before: _asDesktop);
+    for (final (name, expand) in [('', false), ('_all', true)]) {
+      _board('2e_team_details_activity$name', '2e · Team Details with Activity${expand ? ', Show all' : ''}', () => Scaffold(body: TeamDetails(
+            rig: rigFromFixture('r-conveyor'),
+            seats: [for (final n in nodes['r-conveyor']!) seatFromFixture('r-conveyor', '${n['logicalId']}')],
+            projectName: 'app',
+            onDeleted: () {},
+          )), width: 700, height: 2300, after: (tester) async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        if (expand) {
+          for (final which in [0, 1]) {
+            final link = find.text('Show all 4');
+            if (link.evaluate().isEmpty) break;
+            await tester.ensureVisible(link.at(which == 0 ? 0 : link.evaluate().length - 1));
+            await tester.tap(link.at(which == 0 ? 0 : link.evaluate().length - 1), warnIfMissed: false);
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      });
+    }
+    for (final (name, mac) in [('phone', false), ('mac', true)]) {
+      _board('2d_rig_work_progress_$name', '2d · Rig › Work › Progress ($name)', () {
+        isDesktop = mac;
+        addTearDown(() => isDesktop = false);
+        return WorkScreen(rig: rigFromFixture('r-conveyor'), initialTab: 2);
+      }, width: mac ? 1100 : 390, height: mac ? 1100 : 1500, before: mac ? _asDesktop : null);
+    }
     _board('2d_rig_work', '2d · Rig › Work', () => WorkScreen(rig: rigFromFixture('r-conveyor')));
     // An agent's Info: the current task and the queue (impl has one in progress and one waiting).
     for (final w in [390.0, 320.0]) {
@@ -765,10 +1152,57 @@ void main() {
       await t.runAsync(() => fleet.feedFor(homelab).refresh());
       await t.pumpAndSettle();
     });
+    _board('2d_rig_board_320', '2d · Rig › Work, the board, phone 320', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    }, width: 320, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
+    // Work as a page of its own on the Mac (title with the team, the sentence, Add a task, the pills, the switch), and the phone's Handoffs
+    // view under the same chips row.
+    _board('2d_work_page_mac', '2d · Work page, Mac', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'));
+    }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
+    // The same Work tab beside the sidebar: at 1280 the four columns share the width; at 1100 each would be under 220, so the board
+    // keeps 220 a column and scrolls sideways.
+    for (final w in [1280, 1100]) {
+      _board('2d_work_mac_$w', '2d · Work in the team page, Mac $w', () {
+        _withBoardTasks();
+        AppShell.debugStartOnTeams = true;
+        addTearDown(() => AppShell.debugStartOnTeams = false);
+        return const AppShell();
+      }, root: true, width: w.toDouble(), height: 800, before: _asDesktop, after: (t) async {
+        await t.runAsync(() => fleet.feedFor(homelab).refresh());
+        await t.pumpAndSettle();
+        final team = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('conveyor'));
+        for (var i = 0; i < team.evaluate().length; i++) {
+          await t.tap(team.at(i));
+        }
+        await t.pumpAndSettle();
+        final work = find.textContaining('Work ');
+        for (var i = 0; i < work.evaluate().length; i++) {
+          await t.tap(work.at(i), warnIfMissed: false);
+        }
+        await t.pumpAndSettle();
+      });
+    }
+    _board('2d_work_handoffs', '2d · Work, Handoffs view', () {
+      _withBoardTasks();
+      return WorkScreen(rig: rigFromFixture('r-conveyor'), initialTab: 1);
+    }, after: (t) async {
+      await t.runAsync(() => fleet.feedFor(homelab).refresh());
+      await t.pumpAndSettle();
+    });
     _board('2d_rig_board_empty', '2d · Rig › Work, an empty column', () => WorkScreen(rig: rigFromFixture('r-conveyor')), after: (t) async {
       // Light and dark: each scenario's own tab.
-      for (var i = 0; i < find.text('Done 0').evaluate().length; i++) {
-        await t.tap(find.text('Done 0').at(i), warnIfMissed: false);
+      final done = find.widgetWithText(FilterPill, 'Done');
+      for (var i = 0; i < done.evaluate().length; i++) {
+        await t.tap(done.at(i), warnIfMissed: false);
       }
     });
     // The Mac: the rig's condensed bar (New, Rig details, ⋯) over the agent's row (Switch to terminal), no chips at the bottom.
@@ -777,55 +1211,172 @@ void main() {
       addTearDown(() => isDesktop = false);
       return RigChatPager(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'));
     }, root: true, width: 1280, height: 640);
-    // The main agent (lead, marked): the Mac's sidebar entry; the phone's header chip at 390 and 320; its chip over another agent's chat;
-    // and the entry in each state.
-    void markLead() => _store.setMainAgent(MainAgentRef(homelab.id, 'conveyor', 'lead'));
+    // The main agent is the team's representative (conveyor's lead): its star in the Mac sidebar, under its own team.
     _board('10_main_agent_mac', '10 · Main agent, Mac sidebar', () => const AppShell(), root: true, width: 1280, height: 800,
         before: () {
       _asDesktop();
-      markLead();
+      _markMain();
     });
-    _board('10_main_agent_phone', '10 · Main agent, phone header chip', () => const AppShell(), root: true, before: () {
-      _withInboxLog();
-      markLead();
+    // The Mac Home: the summary, Working now (agents mid-turn) and the projects as cards.
+    _board('11_home_mac', '11 · Home, Mac', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1280, height: 1100, before: _asDesktop);
+    // Usage: an account card each (amber from 60, red from 80), which account each computer uses, the colour rule; on a phone and in the Mac window,
+    // where the sidebar's Usage card is lit.
+    // Needs you in the Mac window: the sidebar beside a column of at most 720, left-aligned; the foot of the page below the cards.
+    for (final w in [1280, 1100]) {
+      _board('4_inbox_mac_$w', '4 · Needs you, Mac $w', () {
+        AppShell.debugStartOnTeams = true;
+        addTearDown(() => AppShell.debugStartOnTeams = false);
+        return const AppShell();
+      }, root: true, width: w.toDouble(), height: 1000, before: _asDesktop, after: (t) async {
+        final row = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Needs you'));
+        for (var i = 0; i < row.evaluate().length; i++) {
+          await t.tap(row.at(i));
+        }
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
+    // An FYI update is not an ask: Needs you shows it under the cards as a neutral 'Updates' section (no amber, no reply box, not in the count).
+    _board('4_inbox_updates', '4 · Needs you with an FYI update, Mac 1280', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      extraAttention = [
+        {'id': 'queue-update:fyi1', 'kind': 'update', 'summary': 'Build 412 finished: all checks green', 'asker': 'lead@conveyor', 'at': _isoAgo(const Duration(minutes: 5))},
+        {'id': 'queue:qitem-watchdog-missed-9', 'kind': 'action', 'summary': "A scheduled reminder for review didn't reach it. Look at the seat: answer its prompt or start it.", 'asker': 'review@conveyor', 'answer': {'verb': 'answer'}, 'at': _isoAgo(const Duration(minutes: 9))},
+        {'id': 'queue:qitem-human-answer-0001', 'kind': 'action', 'summary': "Someone answered an ask: Checked on qitem-x: its owner couldn't be woken (2 minutes)", 'asker': 'human@host', 'answer': {'verb': 'approve'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 7))},
+      ];
+      return const AppShell();
+    }, root: true, width: 1280, height: 1500, before: _asDesktop, after: (t) async {
+      final row = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Needs you'));
+      for (var i = 0; i < row.evaluate().length; i++) {
+        await t.tap(row.at(i));
+      }
+      await t.pump(const Duration(seconds: 1));
     });
-    _board('10_main_agent_phone320', '10 · Main agent, phone header chip, 320 wide', () => const AppShell(),
-        root: true, width: 320, before: () {
-      _withInboxLog();
-      markLead();
+    _board('12_usage', '12 · Usage', () => const UsageScreen(), height: 1000);
+    // The phone Home, tall enough to show the Usage card at its foot.
+    _board('11_home_phone_tall', '11 · Home, phone, with the Usage card', () {
+      showLoose = true; showLooseTitles = true;
+      return const RigsHome();
+    }, height: 1500);
+    // Three accounts: red (88%), amber (71%) and grey (22%), so every level shows. Seeded after the first read, which would replace them.
+    _board('12_usage_levels', '12 · Usage, three levels', () => const UsageScreen(), height: 1200, width: 1100, after: (t) async {
+      final now = debugClock!;
+      UsageReading w(String name, int pct, Duration left) =>
+          UsageReading(window: name, windowSeconds: usageWindowSeconds[name]!, usedPercent: pct, resetsAt: now.add(left), asOf: now);
+      AccountReading acct(String provider, String email, int five, int week) => AccountReading(
+          provider: provider, email: email, key: '$provider|$email', windows: [w('five_hour', five, const Duration(minutes: 52)), w('weekly', week, const Duration(days: 2, hours: 5))]);
+      accountsNow.value = {
+        homelab.id: [acct('claude', 'sam@acme.example', 88, 48), acct('codex', 'sam@example.com', 22, 9)],
+        macbook.id: [acct('claude', 'sam@example.com', 71, 34)],
+      };
+      await t.pump(const Duration(milliseconds: 100));
     });
-    _board('10_main_agent_chat', '10 · Main agent, chip over another agent\'s chat',
-        () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'impl'), asChat: true), before: markLead);
-    _board('10_main_agent_states', '10 · Main agent, the entry in each state', () {
-      final lead = seatFromFixture('r-conveyor', 'lead');
-      const ref = MainAgentRef('h', 'conveyor', 'lead');
-      MainView v(MainKind kind, {Status? status, String line = 'conveyor · homelab'}) => MainView(ref, kind, seat: lead, status: status, line: line);
-      return Material(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            MainAgentCard(v(MainKind.shown, status: Status.needsYou)),
-            MainAgentCard(v(MainKind.shown, status: Status.working)),
-            MainAgentCard(v(MainKind.shown, status: Status.idle)),
-            MainAgentCard(v(MainKind.shown, status: Status.working), selected: true),
-            MainAgentCard(v(MainKind.offline, line: 'homelab is offline')),
-            MainAgentCard(v(MainKind.removed, line: 'Team removed')),
-            const MainAgentCard(null),
-          ]),
-        ),
-      );
-    }, height: 560);
+    _board('12_usage_mac', '12 · Usage, Mac', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1280, height: 900, before: _asDesktop, after: (t) async {
+      for (var i = 0; i < 20 && find.text('Usage').evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+      // Light and dark are two windows in one tree: each opens its own.
+      for (var i = 0; i < find.text('Usage').evaluate().length; i++) {
+        await t.tap(find.text('Usage').at(i));
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
+    // A Mac window whose Home is under 900 wide: the phone's column beside the sidebar, left-aligned, capped at 720.
+    _board('11_home_mac_1000', '11 · Home, Mac 1000 wide', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1000, height: 1000, before: _asDesktop);
+    _board('11_home_mac_1100', '11 · Home, Mac 1100 wide', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1100, height: 1000, before: _asDesktop);
+    // Project shells by what they run: node and vim in blue (running), the one at its prompt grey.
+    _board('10_shells_mac', '10 · Shells by process, Mac sidebar', () {
+      showShellRows = true;
+      fleet.reset();
+      AppScope.resetClients();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop);
+    // The sidebar as the canvas draws it: a team with an agent that needs you, the main agent's word, running shells, the pointer on a row (its ⋯).
+    _board('10_sidebar_hover_mac', '10 · Sidebar, pointer on a row, Mac', () {
+      showShellRows = true;
+      _markMain();
+      fleet.reset();
+      AppScope.resetClients();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+      final g = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await g.addPointer(location: Offset.zero);
+      addTearDown(g.removePointer);
+      await g.moveTo(t.getCenter(find.text('impl').first));
+      await t.pump(const Duration(milliseconds: 200));
+    });
+    // The Mac sidebar's team row in its three views: the 36 px button left of the team icon.
+    for (final v in RigView.values) {
+      _board('10_sidebar_team_${v.name}_mac', '10 · Sidebar, team ${v.name}, Mac', () {
+        _markMain();
+        fleet.reset();
+        AppScope.resetClients();
+        return const AppShell();
+      }, root: true, width: 1280, height: 800, before: _asDesktop, after: (t) async {
+        fleet.setView('r:${homelab.id}|r-conveyor', v);
+        await t.pump(const Duration(milliseconds: 400));
+      });
+    }
     _board('3a_seat_chat', '3a · Seat chat',
         () => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true));
     // A Mac window: the chat fills the area, and the permission card's buttons keep their size (Deny and Always at the left,
     // Allow once at the right edge).
     _board('3f_chat_wide_permission', '3 · Chat, 1280 wide · permission', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, width: 1280, height: 720);
+    // An agent card with a long name and its model: the name keeps its room, the model gives way whole (320), and shows when it fits (390).
+    for (final w in [390.0, 320.0]) {
+      _board('3h_agent_row_long_name${w == 390 ? '' : '_320'}', '3 · Agent row, long name and model, $w wide', () {
+        final main = Seat(rigId: 'r', logicalId: 'x', runtime: 'claude-code')..isMain = true;
+        return Scaffold(
+          body: SafeArea(
+            child: BorderedList(children: [
+              AgentRow(name: 'product-lead-reviewer', status: Status.working, runtime: 'claude-code', extra: 'Opus · feat-x', task: 'Reviewing the diff', mainMark: MainMarkOfSeat(main)),
+              const AgentRow(name: 'product-lead-reviewer', status: Status.idle, runtime: 'claude-code', extra: 'Opus 5.5 · high', task: 'Idle'),
+              AgentRow(name: 'lead', status: Status.working, runtime: 'claude-code', extra: 'Opus 5.5 · high', task: 'Working', mainMark: MainMarkOfSeat(main)),
+            ]),
+          ),
+        );
+      }, width: w);
+    }
+    // A loose agent in the Mac sidebar: its chat title as the name, the tmux session in the model's slot.
+    _board('10_sidebar_loose_mac', '10 · Sidebar, agent outside a rig, Mac', () {
+      showLoose = true; showLooseTitles = true;
+      _markMain();
+      return const AppShell();
+    }, root: true, width: 1280, height: 800, before: _asDesktop);
+    // A loose agent's chat: the title, and the session first in the subtitle; a long title gives way with an ellipsis.
+    for (final w in [390.0, 320.0]) {
+      _board('3g_chat_loose_title${w == 390 ? '' : '_320'}', '3 · Chat · agent outside a rig, long title, $w wide', () {
+        showLoose = true; showLooseTitles = true;
+        final a = scratchAgent()..title = 'Investigate why the nightly retry job times out after the queue sweep';
+        // The frame's MediaQuery keeps its 390 width: say the real one, as the 320 overview board does.
+        return Builder(
+            builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: Size(w, 844)),
+                child: ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true)));
+      }, width: w);
+    }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return ChatScreen(rigName: 'no team', seat: scratchAgent().toSeat(), loose: scratchAgent(), rigs: rigsWithSeatsFromFixture(), asChat: true);
     }, after: (tester) => _openMenu(tester, 'Menu'));
     // ... and ProjectScreen's rig menu (rows with subtitles, red Stop… / Delete…).
@@ -849,6 +1400,58 @@ void main() {
             details: AgentDetails(seat: seatFromFixture('r-conveyor', 'lead'), jobs: const []),
             rigName: 'conveyor',
             onJobs: () {}));
+    // The team's Output tab with a shell running and one waiting (the feed's jobs by session).
+    Widget output() {
+      chatCache = _OutputCache();
+      SshExec.debugConnect = (_) async => SshExec.fake((c) async => c.startsWith('readable ') ? [for (var i = 0; i < 5; i++) i].join('\n') : fakeShell(c));
+      addTearDown(() => SshExec.debugConnect = null);
+      addTearDown(() => chatCache = null);
+      final seats = [seatFromFixture('r-conveyor', 'lead'), seatFromFixture('r-conveyor', 'impl')];
+      String job(int pid, String stat, String cpu, String cmd) =>
+          "J\t$pid\t$stat\t12:00\t$cpu\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval '$cmd' < /dev/null\n";
+      fleet.feedFor(homelab).jobs = {
+        seats[1].sessionName!: AgentJob.parse(job(11, 'S', '4.0', 'flutter test --no-pub') + job(12, 'S', '0.0', 'tail -f log/dev.log')),
+      };
+      return Scaffold(body: OutputTab(rigId: 'r-conveyor', seats: seats));
+    }
+
+    _board('3i_output_tab', '3i · Team Output tab', output, root: true);
+    _board('3j_output_tab_mac', '3j · Team Output tab, Mac', output, root: true, width: 1000, height: 700, before: _asDesktop);
+    // The Details card with data: a model, its mode, the account, two answered questions (the Mac dock's tab and the phone's sheet).
+    Seat withData() => Seat.fromJson({
+          ...nodes['r-conveyor']!.firstWhere((n) => n['logicalId'] == 'lead'),
+          'model': 'claude-opus-5-5',
+          'effort': 'high',
+          'permissionMode': 'acceptEdits',
+        });
+    Future<void> answered(WidgetTester tester) async {
+      final seat = withData();
+      final asks = SeatAsks.of(homelab, seat.sessionName!);
+      final q = CoreQuestion('q1', 'Which card for staging?', [(id: 'o1', label: 'The sandbox key', recommended: true), (id: 'o2', label: 'The real key', recommended: false)]);
+      final r = CoreQuestion('q2', 'Retry on 409 or skip?', [(id: 'o1', label: 'Retry', recommended: true), (id: 'o2', label: 'Skip', recommended: false)]);
+      AgentAsk ask(String id, CoreQuestion c, int hours) => AgentAsk(
+          id: id, state: 'done', summary: c.text, body: '', asker: 'lead@conveyor', askedOf: 'person@external',
+          askedAt: appNow().subtract(Duration(hours: hours)), updatedAt: appNow(), questions: [c], answers: {c.id: 'o1'});
+      asks
+        ..total = 2
+        ..closed = [ask('a1', q, 3), ask('a2', r, 20)]
+        ..closedTotal = 2
+        ..error = null;
+      // ignore: invalid_use_of_protected_member
+      asks.notifyListeners();
+      await tester.pump();
+    }
+
+    _board('3g_details_data_mac', '3g · Details with data, Mac',
+        () {
+          chatCache = _OwnMedia();
+          addTearDown(() => chatCache = null);
+          return Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: withData())]));
+        },
+        root: true, width: 1000, height: 1100, before: _asDesktop, after: answered);
+    _board('3h_details_data_phone', '3h · Details with data, phone',
+        () => SeatDetailsScreen(details: AgentDetails(seat: withData(), jobs: const []), rigName: 'conveyor', onJobs: () {}),
+        after: answered);
     // The chat's question card: options edge to edge in the accent card, with Other.
     _board(
         '3d_question_card',
@@ -875,9 +1478,17 @@ void main() {
               ),
             ));
     _board('4_inbox', '4 · Inbox', () => const AppShell(), root: true, before: _withInboxLog);
-    // The Dashboard: every active agent (needs you first), then each host's limits now. The phone's rows drop the rig.
-    _board('9_dashboard', '9 · Dashboard', () => const DashboardScreen(), root: true);
-    _board('9_dashboard_wide', '9 · Dashboard, 1280 wide', () => const DashboardScreen(), root: true, width: 1280, height: 720);
+    // The same rows on a phone: every card's footer has Dismiss left of Open agent.
+    _board('4_inbox_updates_390', '4 · Needs you with an update, a missed call and a notice, phone 390', () {
+      extraAttention = [
+        {'id': 'queue-update:fyi1', 'kind': 'update', 'summary': 'Build 412 finished: all checks green', 'asker': 'lead@conveyor', 'at': _isoAgo(const Duration(minutes: 5))},
+        {'id': 'queue:qitem-watchdog-missed-9', 'kind': 'action', 'summary': "A scheduled reminder for review didn't reach it. Look at the seat: answer its prompt or start it.", 'asker': 'review@conveyor', 'answer': {'verb': 'answer'}, 'at': _isoAgo(const Duration(minutes: 9))},
+        {'id': 'queue:qitem-human-answer-0001', 'kind': 'action', 'summary': "Someone answered an ask: Checked on qitem-x: its owner couldn't be woken (2 minutes)", 'asker': 'human@host', 'answer': {'verb': 'approve'}, 'revision': 'r1', 'at': _isoAgo(const Duration(minutes: 7))},
+        {'id': 'queue:qitem-ask-1', 'kind': 'action', 'summary': 'Which key should the staging run use?', 'asker': 'lead@conveyor', 'answer': {'verb': 'answer'}, 'revision': 'r2', 'at': _isoAgo(const Duration(minutes: 3))},
+      ];
+      return const AppShell();
+    }, root: true, height: 2000, before: _withInboxLog);
+    _board('4_inbox_tall', '4 · Inbox, tall (the foot: offline note, Task changes)', () => const AppShell(), root: true, height: 1500, before: _withInboxLog);
     // On a wide window the items are a one-line list on the left and the selected one is open on the right.
     _board('4_inbox_wide', '4 · Inbox, 1280 wide', () => const RecentScreen(visible: false), root: true, width: 1280, height: 720,
         before: _withInboxLog);
@@ -915,7 +1526,8 @@ void main() {
               ),
             ));
     _board('7_projects_loose', '7 · Menu · agents outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
+      _markMain();
       return const AppShell();
     }, root: true, after: _openDrawer);
     // The sidebar's bars: rigs of one, two and six seats, a long name, and a rig with every seat idle (one row).
@@ -957,11 +1569,11 @@ void main() {
     });
     // A worktree's agents outside a rig: scratch waits on a permission, so its row carries the accent pill.
     _board('7d_worktree_loose', '7 · Worktree · agents outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return WorktreeScreen.load(host: homelab, project: Project(path: app), name: null);
     });
     _board('7a_loose_agent', '7a · Agent outside a rig', () {
-      showLoose = true;
+      showLoose = true; showLooseTitles = true;
       return LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture());
     });
     _board('6b_in_app_banner', '6b · In-app banner', () {
@@ -978,6 +1590,174 @@ void main() {
       ]);
     }, root: true);
     _board('5_settings', '5 · Settings', () => const HostsScreen(), root: true);
+    // The Computer page's Overview: a day of readings every 5 minutes (a rising CPU, a gap of 40 minutes), then the live numbers; the
+    // sampler is a fake that does not answer, so nothing reads a real host.
+    ComputerPage overview(Host h, {bool stale = false}) {
+      final at = appNow();
+      UsageReading w(String name, int pct, Duration left) =>
+          UsageReading(window: name, windowSeconds: usageWindowSeconds[name]!, usedPercent: pct, resetsAt: at.add(left), asOf: at);
+      // After this build: the value notifies the sidebar-style listeners, which cannot be marked dirty mid-build.
+      Future.microtask(() => accountsNow.value = {
+        h.id: [
+          AccountReading(provider: 'claude', email: 'sam@example.com', key: 'claude|sam@example.com', windows: [w('five_hour', 71, const Duration(hours: 2)), w('weekly', 34, const Duration(days: 3))])
+        ],
+      });
+      final now = appNow().toUtc();
+      final newest = stale ? now.subtract(const Duration(hours: 3)) : now;
+      hostStats.clear(h);
+      for (var i = 288; i >= 0; i--) {
+        if (i < 40 && i > 32) continue; // the app was closed
+        final t = newest.subtract(Duration(minutes: 5 * i));
+        final phase = (288 - i) / 288;
+        hostStats.putForTest(
+            h,
+            HostSample(
+                at: t,
+                memUsed: ((8 + 4 * phase) * (1 << 30)).round(),
+                memTotal: 16 * (1 << 30),
+                diskUsed: 310 * (1 << 30),
+                diskTotal: 460 * (1 << 30),
+                cpu: 12 + 30 * (0.5 + 0.5 * (i % 24 / 24)),
+                load: 1.2 + 2 * phase,
+                cores: 8));
+      }
+      return ComputerPage(host: h, sampler: HostSampler(hostStats, () => const [], read: (_) async => throw StateError('no host in a board')));
+    }
+    _board('5_computer', '5 · Computer › Overview', () => overview(homelab), root: true);
+    _board('5_computer_320', '5 · Computer › Overview · 320',
+        () => Builder(builder: (context) => MediaQuery(data: MediaQuery.of(context).copyWith(size: const Size(320, 844)), child: overview(homelab))), root: true, width: 320);
+    _board('5_computer_wide', '5 · Computer › Overview · 1280', () => overview(homelab), root: true, width: 1280, height: 720);
+    _board('5_computer_offline', '5 · Computer › Overview · not answering', () => overview(homelab, stale: true), root: true);
+    _board('5_computer_settings', '5 · Computer › Settings', () => ComputerPage(host: homelab, tab: ComputerTab.settings), root: true);
+    _board('5_host_editor_tall', '5 · Host editor · tall, Advanced open', () => HostEditor(host: homelab), height: 2600, after: (tester) async {
+      for (final e in find.text('SSH key, ports, pinned host key').evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+      }
+      await tester.pump();
+    });
+    // Priority tags and the identity palette: Critical solid, Urgent outlined; one tile per palette colour (the name picks it).
+    _board('13_tags_and_tiles', '13 · Critical and Urgent cards, project tiles', () {
+      QueueCard card(String id, String priority) {
+        final q = QueueItem(id: id, summary: 'Integration suite on staging', state: 'in-progress', priority: priority, destinationSession: 'impl@conveyor');
+        return QueueCard(q: q, line: stateLine(q, const {}, DateTime(2026, 12, 20, 12), const {}), column: BoardColumn.inProgress, onTap: () {}, onAnswer: () {});
+      }
+      String named(int i) {
+        for (var n = 0; n < 4000; n++) {
+          final name = 'p${String.fromCharCode(97 + n % 26)}$n';
+          if (name.codeUnits.fold(0, (a, c) => a + c) % hostPalette.length == i) return name;
+        }
+        return 'x';
+      }
+      return Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Expanded(child: card('c1', 'critical')), const SizedBox(width: 12), Expanded(child: card('u1', 'urgent'))]),
+            const SizedBox(height: 16),
+            Wrap(spacing: 10, runSpacing: 10, children: [for (var i = 0; i < hostPalette.length; i++) ProjectTile(named(i), size: 32)]),
+          ]),
+        ),
+      );
+    }, width: 640, height: 220, before: _asDesktop);
+    // The choice of main agent for a team (the card's Change): the current pick checked, then the team's default first.
+    _board('14_main_pick', '14 · Choose a main agent', () => const Scaffold(
+        body: OptionSheet<String?>(
+          title: 'Choose a main agent',
+          wrap: true,
+          current: 'dev@t',
+          options: [
+            (null, 'Use the team\'s default', 'lead'),
+            ('lead@t', 'lead', null),
+            ('dev@t', 'dev', null),
+            ('qa@t', 'qa', null),
+          ],
+        ))
+    , width: 390, height: 330);
+    _board('14_main_pick_320', '14 · Choose a main agent, 320 wide', () => const Scaffold(
+        body: OptionSheet<String?>(
+          title: 'Choose a main agent',
+          wrap: true,
+          current: 'dev@t',
+          options: [
+            (null, 'Use the team\'s default', 'lead'),
+            ('lead@t', 'lead', null),
+            ('dev@t', 'dev', null),
+            ('qa@t', 'qa', null),
+          ],
+        )), width: 320, height: 330);
+    // The agent's ⋯ with 'Set as main agent' (the seat knows its computer, as a read one does).
+    for (final w in [390.0, 320.0]) {
+      _board('14_main_pick_menu${w == 390 ? '' : '_320'}', '14 · Agent menu · Set as main agent, ${w.toInt()} wide', () => const Scaffold(body: SizedBox.expand()), width: w, after: (tester) async {
+      final seat = seatFromFixture('r-conveyor', 'impl')..hostId = homelab.id; // a read seat knows its computer
+      for (final context in find.byType(Scaffold).evaluate().toList()) { // the light half and the dark half
+        unawaited(showActionRows(context, seat.logicalId, seatMenuRows(context, 'conveyor', seat)));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Set as main agent'), findsWidgets);
+    });
+    }
+    // A project's own icon in the tile: the same rounded square as the letter, at the three sizes; greyed when nothing runs.
+    _board('13_project_icons', '13 · Project icons: solid, see-through, greyed, and the letter fallback', () {
+      projectIcons.clear();
+      Widget row(String label, String name, {bool gone = false}) => Row(children: [
+            SizedBox(width: 130, child: Text(label)),
+            for (final size in [18.0, 28.0, 40.0]) ...[
+              ProjectTile(name, size: size, gone: gone, host: homelab, path: '/code/$name'),
+              const SizedBox(width: 16),
+            ],
+          ]);
+      return Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            row('solid icon', 'solid'),
+            const SizedBox(height: 12),
+            row('see-through icon', 'glyph'),
+            const SizedBox(height: 12),
+            row('solid, nothing running', 'solid', gone: true),
+            const SizedBox(height: 12),
+            row('no icon: letter', 'zebra'),
+            const SizedBox(height: 12),
+            row('letter, nothing running', 'zebra', gone: true),
+          ]),
+        ),
+      );
+    }, width: 440, height: 290, before: _asDesktop, after: (tester) async {
+      await tester.runAsync(() async {
+        // A glyph on a transparent ground, drawn here (deterministic).
+        final rec = ui.PictureRecorder();
+        Canvas(rec).drawCircle(const Offset(128, 128), 70, Paint()..color = const Color(0xFFE8590C));
+        final img = await rec.endRecording().toImage(256, 256);
+        final glyph = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+        projectIcons.put(homelab, '/code/solid', await ProjectIcon.read(File('macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png').readAsBytesSync()));
+        projectIcons.put(homelab, '/code/glyph', await ProjectIcon.read(glyph));
+        projectIcons.put(homelab, '/code/zebra', null); // looked up: none
+      });
+      await tester.pump();
+    });
+    // Working now with more than 8 agents: collapsed ('See all', '+ 2 more working'), then opened in place ('Show less').
+    for (final (name, w) in [('1280', 1280.0), ('390', 390.0)]) {
+      Widget card() => Scaffold(
+          body: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                      width: w == 1280 ? 720 : double.infinity,
+                      child: SingleChildScrollView(
+                          child: WorkingNowCard(rows: [
+                        for (var i = 0; i < 10; i++)
+                          WorkingRow(title: 'agent-$i', sub: 'conveyor · EDIT lib/ui/kit.dart', age: '${i + 1}m', onTap: () {})
+                      ]))))));
+      _board('13_working_now_$name', '13 · Working now, collapsed, $name', card, width: w, height: w == 1280 ? 700 : 844, before: w == 1280 ? _asDesktop : null);
+      _board('13_working_now_open_$name', '13 · Working now, See all, $name', card, width: w, height: w == 1280 ? 760 : 844, before: w == 1280 ? _asDesktop : null,
+          after: (t) async {
+        for (var i = 0; i < find.text('See all').evaluate().length; i++) {
+          await t.tap(find.text('See all').at(i));
+        }
+        await t.pump();
+      });
+    }
     _board('5_host_editor', '5 · Host editor', () => HostEditor(host: homelab));
     // A host with its own colour: the last swatch holds it, selected.
     _board('5_host_editor_custom', '5 · Host editor · custom colour', () => HostEditor(host: Host.fromJson({...homelab.toJson(), 'color': 0xFF1E88E5})));
@@ -1023,7 +1803,7 @@ class _CheckRows extends StatelessWidget {
             const Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 CheckRow(CheckState.ok, 'Team file is valid', layout: CheckLayout.stacked),
-                CheckRow(CheckState.bad, 'Runtimes found', detail: 'failed · codex is not installed', layout: CheckLayout.stacked),
+                CheckRow(CheckState.bad, 'Runtimes installed', detail: 'failed · codex is not installed', layout: CheckLayout.stacked),
                 CheckRow(CheckState.off, 'Installs', detail: 'skipped', layout: CheckLayout.stacked),
               ]),
             ),
@@ -1107,3 +1887,41 @@ class _ReplyStates extends StatelessWidget {
     ));
   }
 }
+
+/// Opens the Start team sheet over a page, once, after its first frame.
+class _LaunchOpener extends StatefulWidget {
+  const _LaunchOpener({this.newSheet = false});
+  final bool newSheet;
+  @override
+  State<_LaunchOpener> createState() => _LaunchOpenerState();
+}
+
+class _LaunchOpenerState extends State<_LaunchOpener> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.newSheet) {
+        showNew(context);
+        return;
+      }
+      // The board's AppScope sits below its MaterialApp, so a Mac dialog (on the root navigator) is outside it: the app has it above.
+      final store = AppScope.of(context);
+      showDialogOrSheet<void>(context,
+          child: Builder(
+              builder: (_) => AppScope(
+                  store: store,
+                  child: LaunchSheet(
+                      file: RigSpecFile(path: '$app/rigs/release/rig.yaml', projectPath: app),
+                      spec: RigSpecSummary.parse(releaseSpec),
+                      projectName: 'app'))),
+          dialogTop: 20);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
+}
+
+String _isoAgo(Duration d) => (debugClock ?? DateTime.now()).toUtc().subtract(d).toIso8601String();

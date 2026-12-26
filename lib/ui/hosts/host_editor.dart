@@ -20,11 +20,13 @@ import '../check_row.dart';
 import '../common.dart';
 import '../host_color.dart';
 import 'colour_picker.dart';
+import '../host_actions.dart' show hostActionRows;
 import '../kit.dart';
 import '../plugin_tab.dart' show HostPluginTabs;
 import '../switch_row.dart';
 import '../ssh_log_screen.dart';
 import '../status_shape.dart';
+import '../page_column.dart' show SectionGrid, pagePadding;
 import '../theme.dart';
 import '../registry_hosts_screen.dart';
 import 'host_state_tile.dart' show hostLastSeen, setHostEnabled;
@@ -40,7 +42,10 @@ typedef _Health = (_Verdict, String);
 /// once (Connection, SSH key), what you tune (Notify me about), then the
 /// maintenance actions under Host tools. One Save, in the header.
 class HostEditor extends StatefulWidget {
-  const HostEditor({super.key, this.host, this.draft, this.onDone});
+  const HostEditor({super.key, this.host, this.draft, this.onDone, this.embedded = false});
+
+  /// Inside the computer's page, which has the name as its title: only Save, no second header.
+  final bool embedded;
 
   static void open(BuildContext context, Host? host, {Host? draft}) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => HostEditor(host: host, draft: draft)));
@@ -97,6 +102,7 @@ class _HostEditorState extends State<HostEditor> {
   String? _latest;
   WatcherHealth? _health;
   bool _showWatcherDetails = false;
+  bool _showAdvanced = false;
 
   @override
   void initState() {
@@ -538,7 +544,7 @@ class _HostEditorState extends State<HostEditor> {
   /// Kinds ticked in the form ([NotifyKind] ids).
   late final Set<String> _kinds = {..._seed?.notifyKinds ?? NotifyKind.defaults};
 
-  late bool _showKey = (_seed?.privateKeyPem ?? '').isEmpty;
+  bool _showKey = false; // the box opens with 'Edit key'; Paste and Generate fill it without it
   bool _editTopic = false;
 
   /// The header's one line: what the last check found.
@@ -600,34 +606,30 @@ class _HostEditorState extends State<HostEditor> {
         ? null
         : publicKeyFromPem(_key.text, passphrase: _pass.text.isEmpty ? null : _pass.text);
     final needs = _sshNeeds;
-    final (headStatus, headLine) = _headline;
+    final (_, headLine) = _headline;
     final title = widget.host?.name ?? (_name.text.trim().isNotEmpty ? _name.text.trim() : 'Add computer');
     return Scaffold(
       body: Column(children: [
-        PageHeader(
-          title: title,
-          subtitle: Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(children: [
-                StatusShape(headStatus, size: 8, semantics: false),
-                const SizedBox(width: 6),
-                Flexible(child: Text(headLine, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
-              ]),
-            ),
+        if (widget.embedded)
+          Padding(
+            padding: pagePadding(top: 8, bottom: 0),
+            child: Align(alignment: Alignment.centerRight, child: PillButton('Save', filled: true, onPressed: _save)),
+          )
+        else
+          PageHeader(
+            title: title,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: PillButton('Save', filled: true, onPressed: _save),
+              ),
+            ],
           ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: PillButton('Save', filled: true, onPressed: _save),
-            ),
-          ],
-        ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: pagePadding(top: 16, bottom: 32),
             children: [
+              SectionGrid(children: [
               // ── Enabled ── (This Mac stays on, and a host not saved yet is on.)
               if (widget.host != null && !(isDesktop && widget.host!.isLocal)) ...[
                 BorderedList(children: [
@@ -649,21 +651,27 @@ class _HostEditorState extends State<HostEditor> {
                 ]),
                 gap,
               ],
-              // ── Health ──
-              SectionLabel(
-                'Health',
-                trailing: TextButton(
-                  onPressed: _addr.text.trim().isEmpty || _busy ? null : () => _check(fresh: true),
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)).merge(compactAction),
-                  child: Text(_checking ? 'Testing…' : (_online == null ? 'Test' : 'Test again')),
-                ),
-              ),
+              // ── Health ── (one line; a tap opens the four checks)
+              const SectionLabel('Health'),
               BorderedList(children: [
-                _HealthRow('Daemon', _daemon),
-                _HealthRow('SSH', _ssh),
-                _HealthRow('Host key', _hostKey),
-                _HealthRow('Watcher & hooks', _watcher,
-                    onTap: _health == null ? null : () => setState(() => _showWatcherDetails = !_showWatcherDetails)),
+                RowTile(
+                  onTap: () => setState(() => _showWatcherDetails = !_showWatcherDetails),
+                  trailing: OutlinedButton(
+                    onPressed: _addr.text.trim().isEmpty || _busy ? null : () => _check(fresh: true),
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)).merge(compactAction),
+                    child: Text(_checking ? 'Testing…' : (_online == null ? 'Test' : 'Test again')),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Health', style: TextStyle(fontSize: kText)),
+                    Text(headLine, style: metaText(context, color: k.muted)),
+                  ]),
+                ),
+                if (_showWatcherDetails) ...[
+                  _HealthRow('Daemon', _daemon),
+                  _HealthRow('SSH', _ssh),
+                  _HealthRow('Host key', _hostKey),
+                  _HealthRow('Watcher & hooks', _watcher),
+                ],
               ]),
               if (_addr.text.trim().isEmpty) note('Add the address to test this computer.'),
               if (_health != null && _showWatcherDetails) ...[
@@ -685,18 +693,30 @@ class _HostEditorState extends State<HostEditor> {
                 field('Local network IP · fallback when Tailscale stalls', _lan,
                     hint: '192.168.1.20', isMono: true, type: TextInputType.url),
                 const SizedBox(height: 14),
+                field('SSH user', _user),
+              ]),
+              gap,
+
+              // ── Advanced ── (SSH key, ports, the pinned host key)
+              const SectionLabel('Advanced'),
+              BorderedList(children: [
+                RowTile(
+                  title: 'Advanced',
+                  meta: 'SSH key, ports, pinned host key',
+                  arrow: !_showAdvanced,
+                  onTap: () => setState(() => _showAdvanced = !_showAdvanced),
+                ),
+              ]),
+              if (_showAdvanced) ...[
+              const SizedBox(height: 10),
+              card([
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(flex: 2, child: field('SSH user', _user)),
-                  const SizedBox(width: 10),
                   Expanded(child: field('SSH port', _sshPort, isMono: true, type: TextInputType.number)),
                   const SizedBox(width: 10),
                   Expanded(child: field('Daemon port', _daemonPort, isMono: true, type: TextInputType.number)),
                 ]),
               ]),
-              gap,
-
-              // ── SSH key ──
-              const SectionLabel('SSH key'),
+              const SizedBox(height: 10),
               card([
                 Row(children: [
                   Expanded(
@@ -755,6 +775,7 @@ class _HostEditorState extends State<HostEditor> {
                     child: Text('Pinned host key: $_pinType $_pinFingerprint', style: mono(context)),
                   ),
               ]),
+              ],
               gap,
 
               // ── Notify me about ──
@@ -818,6 +839,8 @@ class _HostEditorState extends State<HostEditor> {
                   needs: needs,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RegistryHostsScreen(host: _build()))),
                 ),
+                if (widget.host != null)
+                  for (final (_, label, _, run) in hostActionRows(widget.host!, context).items) _ToolRow(label, onTap: run),
                 _ToolRow(
                   'SSH log',
                   onTap: () => Navigator.of(context)
@@ -840,14 +863,13 @@ class _HostEditorState extends State<HostEditor> {
                 ),
               if (widget.host != null) ...[
                 const SizedBox(height: 24),
-                OutlinedButton(
+                TextButton(
                   onPressed: _remove,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: k.removed,
-                    side: BorderSide(color: k.removed)).merge(sheetAction),
+                  style: TextButton.styleFrom(foregroundColor: k.kill, alignment: Alignment.centerLeft, padding: EdgeInsets.zero).merge(sheetAction),
                   child: const Text('Remove from list…'),
                 ),
               ],
+            ]),
             ],
           ),
         ),
@@ -881,7 +903,7 @@ class _HostEditorState extends State<HostEditor> {
               style: TextStyle(fontSize: kText)),
           const SizedBox(height: 8),
           OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: k.removed, side: BorderSide(color: k.removed)),
+            style: OutlinedButton.styleFrom(foregroundColor: k.kill, side: BorderSide(color: k.kill)),
             onPressed: () => setState(() {
               _pinType = _changedKey!.$1;
               _pinFingerprint = _changedKey!.$2;

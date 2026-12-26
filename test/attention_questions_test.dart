@@ -11,9 +11,7 @@ import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ui/inbox/core_ask_card.dart';
 import 'package:pocket_rig/ui/recent_screen.dart';
 
-import 'package:pocket_rig/ui/needs_you_banner.dart' show inboxRequests;
 
-import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 // A rig's lead asked the person 25 decisions through the queue (an "answer" ask with questions, no project). The rig row
@@ -130,7 +128,7 @@ void main() {
   }
 
   int page(WidgetTester tester) =>
-      int.parse(RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1)!);
+      int.parse(RegExp(r'(\d+) things? (?:is|are) waiting').firstMatch(tester.widget<Text>(find.textContaining('waiting. Each stays')).data!)!.group(1)!);
 
   /// Every ask the count holds is on the page as its question, once, and the counts agree.
   void allShownOnce(WidgetTester tester, HostFeed feed) {
@@ -197,27 +195,6 @@ void main() {
     expect(find.descendant(of: find.byType(CoreAskCard), matching: find.widgetWithText(TextButton, 'Retry')), findsOneWidget);
     expect(find.text('· Not yet'), findsOneWidget, reason: 'its options are listed, not buttons');
     expect(find.widgetWithText(OutlinedButton, 'Not yet'), findsNWidgets(_n - 1));
-    await done(tester);
-  });
-
-  testWidgets('the sidebar rig row counts the asks, and tapping its count opens the Inbox, where they are', (tester) async {
-    final store = await installFakes();
-    extraAttention = [for (var i = 0; i < _n; i++) _item(i)];
-    await pumpDesktop(tester, store);
-    final count = find.bySemanticsLabel(RegExp(r'^Show the \d+ that need you$'));
-    for (var i = 0; i < 10 && count.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final label = tester.getSemantics(count.first).label;
-    expect(int.parse(RegExp(r'\d+').firstMatch(label)!.group(0)!), greaterThanOrEqualTo(_n), reason: 'the 25 count on the rig');
-    final asked = inboxRequests.value;
-    await tester.tap(count.first);
-    expect(inboxRequests.value, asked + 1, reason: 'the shell is asked to open the Inbox');
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(find.byType(RecentScreen), findsOneWidget);
-    expect(find.text('Ship bug fix 3?'), findsOneWidget, reason: 'the asks the count holds, with their questions');
     await done(tester);
   });
 }

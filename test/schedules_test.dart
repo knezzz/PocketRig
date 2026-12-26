@@ -54,7 +54,14 @@ class Box {
     Process.runSync('chmod', ['755', '$bin/$name']);
   }
 
-  Map<String, String> get env => {'HOME': home, 'SHELL': '$bin/shell', 'PATH': '$bin:/usr/bin:/bin'};
+  // TZ is passed on: the parent environment is not, and the script's `date` must read the same zone as the test's DateTime.now() (it
+  // did not under TZ=UTC on a machine whose own zone is another).
+  Map<String, String> get env => {
+        'HOME': home,
+        'SHELL': '$bin/shell',
+        'PATH': '$bin:/usr/bin:/bin',
+        if (Platform.environment['TZ'] case final tz?) 'TZ': tz,
+      };
 
   ProcessResult sh(List<String> args) => Process.runSync('/bin/sh', args, environment: env, includeParentEnvironment: false);
 

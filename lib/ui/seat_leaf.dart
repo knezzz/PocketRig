@@ -1,13 +1,13 @@
 import 'main_agent.dart' show MainMarkOfSeat;
+import 'questions_tab.dart' show statusOf;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart';
 import '../models.dart';
-import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
-import 'rig/seats_tab.dart' show askLine, seatTask;
+import 'rig/seats_tab.dart' show seatRowLine;
 import 'theme.dart';
 import 'progress_bar.dart' show ContextBar;
 import 'status_shape.dart';
@@ -27,11 +27,10 @@ class _Leaf extends StatelessWidget {
     required this.title,
     this.mark,
     required this.meta,
-    required this.state,
+    required this.status,
     required this.onTap,
     this.readOnly = false,
     this.contextUsed,
-    this.said,
     this.rightBar = false,
     this.age,
     this.branch,
@@ -42,15 +41,12 @@ class _Leaf extends StatelessWidget {
   /// After the title: the main agent's star.
   final Widget? mark;
   final String meta;
-  final SeatState state;
+  final Status status;
   final VoidCallback onTap;
   final bool readOnly;
 
   /// Percent of the context window used: a thin bar under the text, no label.
   final double? contextUsed;
-
-  /// What the agent last said or did ("EDIT lib/ui/kit.dart"), muted, in place of the state words on the second line.
-  final String? said;
 
   /// The worktree chip after the name: set only when it differs from the rig's.
   final String? branch;
@@ -64,11 +60,10 @@ class _Leaf extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final ctx = contextUsed;
-    final status = Status.of(state);
     final row = RowTile(
-      minHeight: 44,
+      minHeight: navMouse() ? 44 : 48, // the sidebar's agent row height
       // A rig's agent is indented one step: its robot (with the hub badge) starts under the rig's name.
-      padding: const EdgeInsets.fromLTRB(_seatIndent, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(_seatIndent, 5, 16, 5),
       leading: StatusIcon.agent(runtime: runtime),
       openLabel:
           '$title, ${status.label}${meta.isEmpty ? '' : ', $meta'}${ctx == null ? '' : ', context ${ctx.round()} percent used'}${readOnly ? ', read only' : ''}',
@@ -115,7 +110,7 @@ class _Leaf extends StatelessWidget {
                 // A fixed column for the age, so every bar starts at one x.
                 SizedBox(
                     width: 30,
-                    child: Text(age ?? '', textAlign: TextAlign.right, style: mono(context, size: 11, color: k.muted))),
+                    child: Text(age ?? '', textAlign: TextAlign.right, style: metaText(context, color: k.muted))),
                 const SizedBox(width: 8),
                 // A seat with no context reading keeps the column's width, so every row's bar and % line up.
                 ExcludeSemantics(child: SizedBox(width: 64, child: ctx == null ? null : ContextBar(ctx, height: 3, base: k.muted, label: false))),
@@ -125,14 +120,14 @@ class _Leaf extends StatelessWidget {
                     width: 30,
                     child: ctx == null ? null : Text('${ctx.round()}%',
                         textAlign: TextAlign.right,
-                        style: mono(context, size: 11, color: contextColor(ctx, k))
+                        style: metaText(context, color: contextColor(ctx, k))
                             .copyWith(fontWeight: contextWeight(ctx), fontFeatures: const [FontFeature.tabularFigures()])),
                   ),
                 ),
               ],
             ]),
-            if (said != null || meta.isNotEmpty)
-              Text(said ?? meta,
+            if (meta.isNotEmpty)
+              Text(meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: kSmall, color: k.muted)),
@@ -174,13 +169,12 @@ class _Leaf extends StatelessWidget {
 /// A rig's agent: opens its chat (Claude Code) or terminal.
 class SeatLeaf extends StatelessWidget {
   const SeatLeaf(
-      {super.key, required this.host, required this.rigName, required this.seat, this.said, this.rightBar = false, this.branch});
+      {super.key, required this.host, required this.rigName, required this.seat, this.rightBar = false, this.branch});
   final Host host;
   final String rigName;
   final Seat seat;
 
-  /// See [_Leaf.said] and [_Leaf.rightBar].
-  final String? said;
+  /// See [_Leaf.rightBar].
   final bool rightBar;
 
   /// See [_Leaf.branch].
@@ -193,37 +187,20 @@ class SeatLeaf extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final s = seat;
-    final what = usageLimitLine(s) ??
-        switch (s.state) {
-          SeatState.needsYou => askLine(s), // what it wants: the triangle already says it waits
-          SeatState.failed => seatTask(s),
-          SeatState.working => 'Working',
-          SeatState.shell => s.jobsLine,
-          SeatState.idle => 'Idle',
-          SeatState.stopped => 'Stopped',
-        };
-    final meta = [
-      if (withoutStatusWord(Status.of(s.state), what) case final w?) w,
-      if (s.lastActivityAt != null && !rightBar) ago(s.lastActivityAt),
-      if (subagentsOn(host, s) case final subs?) subs,
-      if (s.shortModel != null) s.shortModel!,
-    ].join(' · ');
+    // Line 2 is the model only (the runtime's word when none); a seat that did not start or is at its limit says so instead.
+    final meta = seatRowLine(s) ?? '';
     return _Leaf(
       runtime: s.runtime,
       title: s.logicalId,
       mark: MainMarkOfSeat(s),
       meta: meta,
-      state: s.state,
+      status: statusOf(s, fleet.feedFor(host)),
       readOnly: s.sessionName == null,
       contextUsed: s.contextUsedPercent,
-      said: said,
       rightBar: rightBar,
       branch: branch,
       age: s.lastActivityAt == null ? null : ago(s.lastActivityAt),
-      onTap: () {
-        useHost(context, host);
-        detailNavigator(context).push(MaterialPageRoute(builder: (_) => seatScreen(rigName, s)));
-      },
+      onTap: () => openSeatInShell(context, host, rigName, s),
     );
   }
 }

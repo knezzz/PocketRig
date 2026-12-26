@@ -18,8 +18,11 @@ import 'mermaid_view.dart';
 /// Assistant Markdown: prose through flutter_markdown, fenced code through
 /// [CodeView], mermaid blocks through [MermaidView].
 class AssistantBody extends StatelessWidget {
-  const AssistantBody(this.text, {super.key, this.renderMermaid = true});
+  const AssistantBody(this.text, {super.key, this.renderMermaid = true, this.keepLineBreaks = false});
   final String text;
+
+  /// A single newline stays a line break (a message typed by an agent or a person, not prose that wraps).
+  final bool keepLineBreaks;
 
   /// Off in widget tests, where there is no WebView platform.
   final bool renderMermaid;
@@ -46,10 +49,21 @@ class AssistantBody extends StatelessWidget {
         else
           MarkdownBody(
             data: seg.body,
+            softLineBreak: keepLineBreaks,
             // The Mac: plain text inside the chat's SelectionArea, so one drag crosses blocks, messages and table cells. A phone
             // keeps each block's own selection: a list-wide area would take the swipe between agents.
             selectable: !isDesktop,
             styleSheet: sheet,
+            // Agent text must not make this device fetch a URL, open a file or decode a data: image on its own: the alt text
+            // stands as a link, and a tap opens an http(s) one.
+            imageBuilder: (uri, title, alt) {
+              final label = (alt == null || alt.isEmpty) ? 'image' : alt;
+              final web = uri.scheme == 'https' || uri.scheme == 'http';
+              return GestureDetector(
+                onTap: web ? () => openLink(context, uri) : null,
+                child: Text('[$label]', style: web ? sheet.a : sheet.p),
+              );
+            },
             onTapLink: (text, href, title) {
               final uri = href == null ? null : Uri.tryParse(href);
               if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {

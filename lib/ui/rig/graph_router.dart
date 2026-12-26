@@ -29,7 +29,10 @@ class RouterWire {
 /// A routed wire: right-angle [points] (the path with its corners rounded is [path]), the spot for its chip, and the spots where
 /// wires that share an end split off the shared trunk (a dot).
 class RoutedWire {
-  RoutedWire(this.id, this.points, this.chipAt, this.dots);
+  RoutedWire(this.id, this.points, this.chipAt, this.dots, {this.tall = true});
+
+  /// Whether the router found room for a two-line label at [chipAt]; else the chip draws one line.
+  final bool tall;
   final String id;
   final List<Offset> points;
   final Offset chipAt;
@@ -73,18 +76,21 @@ class RoutedGraph {
 /// Not handled: a pod's cards in one column only (a very tall pod is tall; a very wide rig is wide, for the page to pan).
 class RigGraphRouter {
   static const cardW = 172.0;
-  static const cardH = 92.0;
+  static const cardH = 76.0;
   static const podPad = 12.0;
   static const podHeader = 30.0;
   static const cardGap = 34.0; // room for a wire or two to cross between cards
   static const gridPitch = 6.0;
   /// Between the ports on a card's edge: room for a chip on each of two wires side by side.
-  static const portPitch = 24.0; // a multiple of the grid, and over chipH
+  static const portPitch = 36.0; // a multiple of the grid; a two-line chip (32) on each of two wires has 4 between
   /// What a gutter or margin holds per wire.
   static const track = 12.0;
 
-  static const chipW = 56.0;
+  static const chipW = 100.0;
   static const chipH = 20.0;
+
+  /// The box a chip is drawn in (a label of two lines, a little wider than one): the router places and spaces chips by it.
+  static const chipBoxW = chipW + 16, chipBoxH = 32.0;
   static const gutterBase = chipW + 24; // a chip fits between two pods
   static const margin = 16.0; // above and under
   static const trim = 8.0; // what is left round the drawing's extent
@@ -290,8 +296,9 @@ class RigGraphRouter {
       for (final p in w.points) {
         see(p.dy);
       }
-      see(w.chipAt.dy - chipH / 2);
-      see(w.chipAt.dy + chipH / 2);
+      final half = (w.tall ? chipBoxH : chipH) / 2;
+      see(w.chipAt.dy - half);
+      see(w.chipAt.dy + half);
     }
     final dy = minY.isFinite ? trim - minY : 0.0;
     Offset down(Offset o) => o.translate(0, dy);
@@ -299,7 +306,7 @@ class RigGraphRouter {
       Size(width, minY.isFinite ? maxY - minY + 2 * trim : height),
       [for (final r in podRects) r.shift(Offset(0, dy))],
       {for (final e in cardRects.entries) e.key: e.value.shift(Offset(0, dy))},
-      {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)])},
+      {for (final w in routed.values) w.id: RoutedWire(w.id, [for (final p in w.points) down(p)], down(w.chipAt), [for (final d in w.dots) down(d)], tall: w.tall)},
       squeezed: squeezed,
     );
   }
@@ -320,13 +327,19 @@ class RigGraphRouter {
         // A pod's border is a line too: a chip never sits on one.
         for (final p in pods) ...[(p.topLeft, p.topRight), (p.topRight, p.bottomRight), (p.bottomRight, p.bottomLeft), (p.bottomLeft, p.topLeft)],
       ];
-      bool free(Offset c, bool apart) {
-        final box = Rect.fromCenter(center: c, width: chipW, height: chipH);
-        if (solid.any(box.overlaps) || (apart && taken.any(box.overlaps))) return false;
+      bool free(Offset c, bool apart, bool tall) {
+        final box = tall ? Rect.fromCenter(center: c, width: chipBoxW, height: chipBoxH) : Rect.fromCenter(center: c, width: chipW, height: chipH);
+        // Sharing a spot (wires into one card) means the very same spot, never a partly covered chip.
+        if (solid.any(box.overlaps) || taken.any((t) => box.overlaps(t) && (apart || t.center != c))) return false;
         return !lines.any((l) => !(l.$1.dy == c.dy && l.$2.dy == c.dy) && Rect.fromPoints(l.$1, l.$2).inflate(1.5).overlaps(box));
       }
 
       Offset? pick;
+      var pickTall = true;
+      // First with room for a two-line label; failing that, for one line (the chip then draws one).
+      for (final tall in const [true, false]) {
+      if (pick != null) break;
+      pickTall = tall;
       // Along each long horizontal run (the last first): its start (the sender's side), the middle, either side of it, then against its end, where the wire meets
       // the card (a gutter's lanes cross its start, so the end is often the one free place). Clear of other chips if it can be,
       // else on another chip's spot (wires into one card share their last run), but never on another wire.
@@ -345,7 +358,7 @@ class RigGraphRouter {
             // Failing those, anywhere along the run.
             for (var d = chipW / 2 + 4; d < (b.dx - a.dx).abs() - chipW / 2 - 4; d += 8) Offset(a.dx + dir * d, a.dy),
           ]) {
-            if (free(c, apart)) {
+            if (free(c, apart, tall)) {
               pick = c;
               break;
             }
@@ -357,10 +370,10 @@ class RigGraphRouter {
       for (final apart in const [true, false]) {
         for (var i = own.length - 2; i >= 0 && pick == null; i--) {
           final a = own[i], b = own[i + 1];
-          if (a.dx != b.dx || (b.dy - a.dy).abs() < chipH + 8) continue;
+          if (a.dx != b.dx || (b.dy - a.dy).abs() < (tall ? chipBoxH : chipH) + 8) continue;
           for (final t in const [0.5, 0.3, 0.7, 0.15, 0.85]) {
             final c = Offset(a.dx, a.dy + (b.dy - a.dy) * t);
-            if (free(c, apart)) {
+            if (free(c, apart, tall)) {
               pick = c;
               break;
             }
@@ -368,9 +381,11 @@ class RigGraphRouter {
         }
         if (pick != null) break;
       }
+      }
       final at = pick ?? r.chipAt;
-      routed[r.id] = RoutedWire(r.id, r.points, at, r.dots);
-      taken.add(Rect.fromCenter(center: at, width: chipW + 4, height: chipH + 4));
+      final tall = pick != null && pickTall;
+      routed[r.id] = RoutedWire(r.id, r.points, at, r.dots, tall: tall);
+      taken.add(tall ? Rect.fromCenter(center: at, width: chipBoxW + 4, height: chipBoxH + 4) : Rect.fromCenter(center: at, width: chipW + 4, height: chipH + 4));
     }
   }
 

@@ -106,7 +106,7 @@ void main() {
     expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets, reason: 'permission cards stay');
     expect(find.textContaining('needs a person'), findsNothing);
     // The tab badge counts them too: the Inbox page says "Inbox N" and the badge says the same N.
-    final n = RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1);
+    final n = RegExp(r'(\d+) things? (?:is|are) waiting').firstMatch(tester.widget<Text>(find.textContaining('waiting. Each stays')).data!)!.group(1);
     expect(needsYouCount.value.toString(), n, reason: 'badge and page agree');
     // Two cards: Reply… is an outlined button like the options, 48 tall on touch, and the cards are 12 apart.
     expect(tester.getSize(find.widgetWithText(OutlinedButton, 'Reply…').first).height, 48);
@@ -117,7 +117,7 @@ void main() {
 
   testWidgets('an answered card stays as Answered with its choice after a refresh, and the counts drop with the badge', (tester) async {
     await mount(tester, caps: 200, person: 'phone@external');
-    int page() => int.parse(RegExp(r'Needs you (\d+)').firstMatch(tester.widget<Text>(find.textContaining('Needs you ')).data!)!.group(1)!);
+    int page() => int.parse(RegExp(r'(\d+) things? (?:is|are) waiting').firstMatch(tester.widget<Text>(find.textContaining('waiting. Each stays')).data!)!.group(1)!);
     final before = page();
     final buttons = find.widgetWithText(OutlinedButton, 'Fixed delay').evaluate().length;
     await tester.tap(find.text('Fixed delay').first);

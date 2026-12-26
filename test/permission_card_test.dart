@@ -138,7 +138,7 @@ void main() {
         reason: 'a screen reader still hears the whole question');
     final code = tester.widget<Container>(
         find.descendant(of: find.byType(PermissionCode), matching: find.byType(Container)).first);
-    expect((code.decoration! as BoxDecoration).color, Tokens.light.termBg, reason: 'the dark code block');
+    expect((code.decoration! as BoxDecoration).color, Tokens.light.surface, reason: 'the code block is a card-coloured box with a line');
     expect(find.text('npm run test:integration'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Deny'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Always'), findsOneWidget);

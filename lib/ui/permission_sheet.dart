@@ -71,7 +71,7 @@ Future<void> showPermissionSheet(BuildContext context, Seat seat) async {
                       Text(m.label),
                       if (m == current) ...[
                         const SizedBox(width: 8),
-                        Text('now', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+                        Text('now', style: TextStyle(fontSize: kSmall, color: k.muted)),
                       ],
                     ]),
                     subtitle: Text(modeHint(m)),

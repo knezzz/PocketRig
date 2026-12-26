@@ -36,9 +36,10 @@ abstract class TerminalTransport {
 /// SSH over Tailscale: a login shell with a command typed into it, so the
 /// user's PATH (Homebrew tmux on macOS) is loaded exactly as in Terminal.app.
 class SshTerminal implements TerminalTransport {
-  SshTerminal._(this._client, this._session, this.label);
+  SshTerminal._(this._client, this._session, this.label, this._slot);
 
   final SSHClient _client;
+  final void Function() _slot; // the shell's place among the connection's channels (sshd counts it with the execs)
   final SSHSession _session;
   @override
   final String label;
@@ -50,8 +51,15 @@ class SshTerminal implements TerminalTransport {
     int rows = 24,
   }) async {
     if (host.isLocal) return LocalTerminal.start(command: command, label: label.replaceFirst('ssh · ', ''), cols: cols, rows: rows);
-    final client = await sshConnect(host);
+    final client = await sshPool.lease(host); // a channel on the computer's shared connection, not a connection of its own
     final SSHSession session;
+    final void Function() slot;
+    try {
+      slot = await takeSlot(client);
+    } catch (_) {
+      sshPool.release(client);
+      rethrow;
+    }
     try {
       session = await SshLog.instance.track(
         host,
@@ -60,13 +68,15 @@ class SshTerminal implements TerminalTransport {
         show: (_) => '<interactive>',
       );
     } catch (_) {
-      client.close();
+      slot();
+      sshPool.release(client);
       rethrow;
     }
+    session.done.then((_) => slot(), onError: (_) => slot());
     if (command != null) {
       session.write(Uint8List.fromList(utf8.encode('$command\n')));
     }
-    return SshTerminal._(client, session, label);
+    return SshTerminal._(client, session, label, slot);
   }
 
   @override
@@ -84,7 +94,8 @@ class SshTerminal implements TerminalTransport {
   @override
   Future<void> close() async {
     _session.close();
-    _client.close();
+    _slot();
+    sshPool.release(_client);
   }
 }
 

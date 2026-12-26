@@ -6,10 +6,7 @@ import '../../models.dart';
 import '../check_row.dart';
 import '../common.dart';
 import '../kit.dart';
-import '../status_shape.dart';
 import '../theme.dart';
-import 'rig_messages_section.dart';
-import 'work_queue_screen.dart';
 
 /// What the rig is getting done: the slices whose work touches it (blocked,
 /// then active, then the rest, most recent first) and their missions'
@@ -36,26 +33,16 @@ Future<RigProgress> loadRigProgress(OpenRigClient api, Rig rig) async {
   return (slices: mine, missions: files);
 }
 
-/// A slice's status as a shape: active is ok, blocked failed, done stopped.
-Status sliceStatus(String status) => switch (status) {
-      'active' => Status.ok,
-      'blocked' => Status.failed,
-      'done' || 'completed' => Status.stopped,
-      _ => Status.idle,
-    };
-
 /// Progress: each mission's PROGRESS.md checklist, then every slice whose
 /// work touches this rig, with its acceptance checks and latest story.
-/// Read-only; OpenRig owns the files. The seats' handoffs are on the Work screen.
+/// Read-only; OpenRig owns the files. Stacked sections, no scroll of its own: it sits inside another page.
 class ProgressBody extends StatefulWidget {
-  const ProgressBody({super.key, required this.rig, this.active = true, this.wide = false});
+  const ProgressBody({super.key, required this.rig, this.mission});
   final Rig rig;
 
-  /// The body's pane is 1000dp or more: the slices and checklists flex 560-720 beside a 360 column of the rig's messages.
-  final bool wide;
+  /// Only this mission's checklist and its slices (the Work tab's mission pill); null: every mission.
+  final String? mission;
 
-  /// On screen: the rig's messages are read (over SSH) only then.
-  final bool active;
   @override
   State<ProgressBody> createState() => _ProgressBodyState();
 }
@@ -94,7 +81,9 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final slices = _slices;
+    final m = widget.mission;
+    final slices = m == null ? _slices : _slices?.where((s) => s.summary.name == m || s.summary.missionId == m).toList();
+    final missions = m == null ? _missions : _missions.where((f) => f.missionId == m).toList();
     final left = <Widget>[
           if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
           if (slices == null && _error == null)
@@ -108,7 +97,7 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
                 style: TextStyle(color: k.muted),
               ),
             ),
-          for (final f in _missions) ...[
+          for (final f in missions) ...[
             SectionLabel(f.title),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -134,86 +123,9 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
               ),
             ),
     ];
-    final right = <Widget>[
-          RigMessagesSection(rig: widget.rig, active: widget.active),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => WorkScreen(rig: widget.rig, initialTab: 1))),
-            icon: const Icon(Icons.forum_outlined, size: 18),
-            label: const Text('Handoffs between agents'),
-            style: sheetAction,
-          ),
-    ];
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), // 20, as the other two tabs, narrow and wide
-        children: widget.wide
-            ? [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 560, maxWidth: 720),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left),
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  SizedBox(width: 360, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: right)),
-                ]),
-                const SizedBox(height: 24),
-              ]
-            : [
-                ...left,
-                const SizedBox(height: 8),
-                ...right,
-                const SizedBox(height: 24), // the card never touches the window's edge at the end of the scroll
-              ],
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left);
   }
 }
-
-/// The rig's destructive action, explained, at the foot of the Agents tab: the text, then a full-width button. The confirm it
-/// opens names what happens and carries the filled red.
-class RigDangerZone extends StatelessWidget {
-  const RigDangerZone({super.key, required this.rig, required this.action});
-  final Rig rig;
-  final (String, IconData, VoidCallback) action;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final stopped = rig.status == 'stopped';
-    final red = k.kill;
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(border: Border.all(color: red.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(kRadius)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Danger zone', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w700, color: red)),
-          const SizedBox(height: 8),
-          Text(
-              stopped
-                  ? 'Deleting ${rig.name} removes it and its saved state for good. Restore it instead to bring its agents back.'
-                  : 'Stopping ${rig.name} ends its agents and their shells. You can save its state first and restore it later; questions waiting for you stay in Needs you.',
-              style: TextStyle(fontSize: kText, color: k.muted, height: 1.4)),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: action.$3,
-            icon: Icon(action.$2, size: 20),
-            label: Text(action.$1),
-            style: OutlinedButton.styleFrom(
-                foregroundColor: red, side: BorderSide(color: red)).merge(sheetAction),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-Tone sliceTone(String status) => statusTone(status);
 
 class _SliceCard extends StatelessWidget {
   const _SliceCard({required this.slice, required this.open, required this.onToggle});
@@ -238,7 +150,7 @@ class _SliceCard extends StatelessWidget {
                 style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 8),
-          Pill(s.status, tone: sliceTone(s.status)),
+          Pill(s.status, tone: toneOfStatus(statusOfWord(s.status))),
         ]),
         const SizedBox(height: 4),
         Text(
@@ -267,7 +179,7 @@ class _SliceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text('${slice.done}/$total', style: mono(context, size: kSmall)),
+            Text('${slice.done}/$total', style: metaText(context)),
           ]),
         ],
         if (open) ...[
@@ -285,7 +197,7 @@ class _SliceCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 40, child: Text(ago(e.at), style: mono(context, size: kSmall))),
+                  SizedBox(width: 40, child: Text(ago(e.at), style: metaText(context))),
                   Expanded(
                     child: Text.rich(
                       TextSpan(children: [
@@ -320,10 +232,10 @@ String? _blockedBelow(List<(String, String, int)> rows, int i) {
   return n == 0 ? null : '$n blocked';
 }
 
-/// A checklist line's state: done is passed, blocked a problem, the rest still to do.
+/// A checklist line's state: done is passed, blocked waiting (grey), the rest still to do.
 CheckState _checkState(String status) => switch (status) {
       'done' => CheckState.ok,
-      'blocked' => CheckState.bad,
+      'blocked' => CheckState.off, // waiting, not failed: red is for failed
       _ => CheckState.todo,
     };
 

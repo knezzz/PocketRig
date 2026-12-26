@@ -17,7 +17,7 @@ import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/ui/tab_strip.dart';
 import 'package:pocket_rig/ui/theme.dart' show Tokens;
 
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 
 import 'golden/fixtures.dart';
 
@@ -110,7 +110,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     store = await installFakes();
-    debugAgoClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
+    debugClock = DateTime.utc(2026, 12, 14); // the rows' dates are fixed, so "now" is too: ages read the same on any day
     SeatAsks.reset();
     resetQuestionsScroll();
     resetRepliedNow();
@@ -230,7 +230,7 @@ void main() {
     expect(find.byType(PersonReplyBox), findsNWidgets(2), reason: 'the ask and the update');
     expect(find.text('Updates for you'), findsOneWidget);
     expect(find.textContaining('line 60 of the update', findRichText: true), findsOneWidget, reason: 'the whole body, nothing cut');
-    expect(find.text('Dismiss'), findsOneWidget);
+    expect(find.text('Dismiss'), findsNWidgets(2), reason: 'the ask and the update each have one');
     expect(openUpdatesOf(fleet.feedFor(homelab), seat), hasLength(1));
     await tester.enterText(find.descendant(of: find.byType(PersonReplyBox).last, matching: find.byType(TextField)), 'Thanks');
     await tester.pump();
@@ -479,14 +479,14 @@ void main() {
   testWidgets('an idle agent with an open ask: Needs you, and the waiting line under its header', (tester) async {
     await mount(tester, child: QuestionsWaitingLine(seat: seat));
     expect(seat.state, isNot(SeatState.needsYou), reason: 'its session is not at a prompt');
-    expect(seatStatusOf(seat, fleet.feedFor(homelab)), Status.needsYou);
+    expect(statusOf(seat, fleet.feedFor(homelab)), Status.needsYou);
     expect(find.text('1 question waiting for you'), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);
   });
 
   testWidgets('no open ask: no line, and the status is the session\'s own', (tester) async {
     await mount(tester, open: false, child: QuestionsWaitingLine(seat: seat));
-    expect(seatStatusOf(seat, fleet.feedFor(homelab)), Status.of(seat.state));
+    expect(statusOf(seat, fleet.feedFor(homelab)), Status.of(seat.state));
     expect(find.textContaining('waiting for you'), findsNothing);
   });
 

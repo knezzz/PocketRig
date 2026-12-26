@@ -2,24 +2,6 @@ part of '../chat_screen.dart';
 
 // C
 extension _ChatSheets on _ChatPageState {
-  Widget _fileTile(BuildContext ctx, String path, (int, int)? n, VoidCallback onTap) {
-    final k = Tokens.of(ctx);
-    return OptionRow(
-      leading: const Icon(Icons.description_outlined, size: 20),
-      title: Text(path.split('/').last, overflow: TextOverflow.ellipsis),
-      subtitle: Text(_relative(path), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(ctx, color: k.muted)),
-      trailing: n == null
-          ? null
-          : Text.rich(
-              TextSpan(children: [
-                TextSpan(text: '+${n.$1} ', style: TextStyle(color: k.added)),
-                TextSpan(text: '−${n.$2}', style: TextStyle(color: k.removed)),
-              ]),
-              style: mono(ctx, size: 12)),
-      onTap: onTap,
-    );
-  }
-
   /// The subagents this session started: its Agent (Task) calls, oldest first.
   List<ToolCall> get _startedSubagents =>
       _transcript.items.whereType<ToolCall>().where((c) => c.name == 'Agent' || c.name == 'Task').toList();
@@ -91,25 +73,6 @@ extension _ChatSheets on _ChatPageState {
     );
   }
 
-  void _showFiles() {
-    final files = _files;
-    _showList('Files changed · ${files.length}', (ctx, then) => [
-          for (final MapEntry(key: path, value: n) in files) _fileTile(ctx, path, n, then(() => _openFile(path))),
-        ]);
-  }
-
-  void _showMedia() {
-    final media = _media;
-    _showList('Images & videos · ${media.length}', (ctx, then) => [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final p in media) MediaTile(p, onOpen: then(() => _openMedia(p))),
-            ]),
-          ),
-        ]);
-  }
-
   void _showPrs() {
     final prs = _prs;
     _showList('Pull requests · ${prs.length}', (ctx, then) => [
@@ -177,10 +140,8 @@ extension _ChatSheets on _ChatPageState {
       void gone() {
         if (mounted) Navigator.of(context).pop();
       }
-      await showActionRows(
-          context,
-          _seat.logicalId,
-          seatMenuRows(context, widget.rigName, _seat,
+      final team = widget.teamRows?.call(context);
+      final agent = seatMenuRows(context, widget.rigName, _seat,
               fromChat: true,
               onTerminal: session == null ? null : _toTerminal,
               onGone: gone,
@@ -201,7 +162,9 @@ extension _ChatSheets on _ChatPageState {
                   onRefresh: _pollSeat,
                 );
                 if (mounted) await _loadMode();
-              }));
+              });
+      await showActionRows(context, _seat.logicalId,
+          team == null ? agent : (items: [...agent.items, ...team.items], danger: [...agent.danger, ...team.danger]));
       return;
     }
     // An agent outside a rig: its own list, the one its screen has.

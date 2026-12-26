@@ -130,7 +130,7 @@ test('a long ask stays far under the 4 KB APNs limit', () => {
   assert.ok(apnsRequest({ bundleId: 'b' }, { token: 't' }, p, 'jwt').body.length < 2500);
 });
 
-import { activityContent, activityRequest, isWorking, liveActivityDriver, usageSummary } from './push.mjs';
+import { activityContent, activityRequest, currentLoginRows, isWorking, liveActivityDriver, usageSummary } from './push.mjs';
 
 test('working means a running agent with a recent reply or hook event, never a shell or a pane redraw', () => {
   const now = Date.parse('2026-11-18T00:10:00Z');
@@ -439,4 +439,15 @@ test('a dismissal is a silent background push for the given seqs, sent to iOS de
   const sent = [];
   await pushSender(dir, { post: async (q) => { sent.push(q.path); return { status: 200 }; } }).dismiss([{ platform: 'ios', token: 'a' }, { platform: 'android', token: 'f' }], ['s1']);
   assert.deepEqual(sent, ['/3/device/a']);
+});
+
+test('usage rows: the current login wins over the last seat to speak; other providers and own-host rows stay; other hosts drop', () => {
+  const hostRow = (provider, used, host = 'local') => ({ host, provider, windows: [{ window: 'five_hour', usedPercent: used, resetsAt: '2026-12-08T20:00:00Z', asOf: '2026-12-08T18:00:00Z' }] });
+  const login = (provider, used, extra = {}) => ({ provider, identity: { email: 'a@b.test', limitId: 'x' }, latestFromSource: true, source: { kind: 'claude_statusline_samples' },
+    windows: [{ durationMins: 300, usedPercent: used, resetsAt: '2026-12-08T20:00:00Z', observedAt: '2026-12-08T18:30:00Z' }], ...extra });
+  const rows = currentLoginRows({ hostUsage: [hostRow('claude', 12), hostRow('codex', 5), hostRow('claude', 99, 'build-box')], usage: [login('claude', 77), login('claude', 3, { latestFromSource: false })] });
+  assert.deepEqual(rows.map((r) => [r.provider, r.windows[0].usedPercent]), [['codex', 5], ['claude', 77]]);
+  assert.equal(rows[1].windows[0].window, 'five_hour');
+  assert.deepEqual(currentLoginRows({ hostUsage: [hostRow('claude', 12)] }).map((r) => r.windows[0].usedPercent), [12], 'no usage[]: today\'s numbers');
+  assert.deepEqual(currentLoginRows(undefined), []);
 });

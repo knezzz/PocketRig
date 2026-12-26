@@ -8,14 +8,16 @@ import '../data/agent_questions.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
+import '../data/needs_you.dart' show isNotice, isUpdateItem;
 import '../data/fleet.dart' show HostFeed, fleet;
 import '../main.dart';
 import '../models.dart';
-import 'common.dart' show ago, debugAgoClock;
+import 'common.dart' show ago, appNow;
 import 'agent_panels.dart' show hasQuestions;
 import 'animated_cards.dart';
 import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
+import 'full_message.dart';
 import 'inbox/person_reply.dart' show personReplyBoxOn, repliedNow;
 import 'kit.dart' show SectionLabel, navMouse;
 import 'status_shape.dart';
@@ -29,8 +31,8 @@ List<AttentionItem> openAsksOf(HostFeed? feed, Seat seat) => [
 
 /// The updates [seat] sent you that are still open: no answer is owed, but you may reply or dismiss them.
 List<AttentionItem> openUpdatesOf(HostFeed? feed, Seat seat) => [
-      for (final i in feed?.needsYouItems ?? const [])
-        if (i.action case final a? when a.id.startsWith('queue-update:') && a.asker == seat.sessionName) a
+      for (final i in feed?.updateItems ?? const [])
+        if (i.action case final a? when a.asker == seat.sessionName) a
     ];
 
 /// Whether [requestId], an open ask of [seat], is a runner's permission ask (approved or denied, never replied to). False once the
@@ -40,9 +42,21 @@ bool permissionAsk(Host host, Seat seat, String requestId) {
   return a.total == null || a.open.any((o) => o.id == requestId && o.tags.contains('runner-permission'));
 }
 
-/// [seat]'s status as its icon shows it: Needs you while it has an open ask, even when its session is idle.
-Status seatStatusOf(Seat seat, HostFeed? feed) =>
-    seat.state != SeatState.failed && openAsksOf(feed, seat).isNotEmpty ? Status.needsYou : Status.of(seat.state);
+/// [seat]'s status, the one rule for every place a seat is drawn (icon, name, tile, graph card, tab): Needs you while it has an open
+/// ask, even when its session is idle. [feed] is its computer's; without it (not known) only the session's own state counts.
+Status statusOf(Seat seat, HostFeed? feed) =>
+    seat.state != SeatState.failed && (feed?.waits.seat(seat) ?? false) ? Status.needsYou : Status.of(seat.state);
+
+/// Rebuilds [build] with [feed] each time the computer's feed changes, so a graph, board or row drawn from [HostFeed.waits] shows what
+/// the sidebar shows. [feed] null (not known): built once, with no feed.
+Widget withFeed(HostFeed? feed, Widget Function(HostFeed? feed) build) =>
+    feed == null ? build(null) : ListenableBuilder(listenable: feed, builder: (_, __) => build(feed));
+
+/// The feed of the active computer, for a screen that draws seats of the computer it is open on.
+HostFeed? activeFeedOf(BuildContext context) {
+  final host = context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active;
+  return host == null ? null : fleet.feedFor(host);
+}
 
 /// What [seat]'s status mark says while asks to you are open ("Waiting for you, 2 questions"); null otherwise.
 String? asksSpoken(Seat seat, HostFeed? feed) {
@@ -55,7 +69,7 @@ String questionsSpoken(int asked, int open) => ['Questions', '${max(asked, open)
 
 /// "3 hours ago", for a screen reader ([ago] writes "3h").
 String agoSpoken(DateTime at, [DateTime? now]) {
-  final d = (now ?? debugAgoClock ?? DateTime.now()).difference(at);
+  final d = (now ?? appNow()).difference(at);
   String n(int v, String unit) => '$v $unit${v == 1 ? '' : 's'} ago';
   if (d.inMinutes < 1) return 'just now';
   if (d.inMinutes < 60) return n(d.inMinutes, 'minute');
@@ -401,7 +415,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
         const SectionLabel('Updates for you'),
         const SizedBox(height: 8),
         for (final u in updates)
-          _UpdateCard(key: ValueKey('update|${widget.host.id}|${u.id}'), feed: widget.feed!, item: u, onSent: () => unawaited(_asks.load())),
+          UpdateCard(key: ValueKey('update|${widget.host.id}|${u.id}'), feed: widget.feed!, item: u, onSent: () => unawaited(_asks.load())),
       ],
       for (final MapEntry(key: to, value: asks) in others.entries) ...[
         Padding(padding: const EdgeInsets.only(bottom: 8), child: SectionLabel('Waiting for ${to.split('@').first}')),
@@ -495,7 +509,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 
   Widget _plainCard(AttentionItem i, String who) => KeyedSubtree(
         key: i.requestId == widget.focus ? _focusKey : ValueKey('plain|${widget.host.id}|${i.id}'),
-        child: _UpdateCard(
+        child: UpdateCard(
             feed: widget.feed!,
             item: i,
             heading: '$who asks',
@@ -530,8 +544,8 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
 }
 
 /// An update the agent sent you, in full: its whole text (the tab scrolls), then the reply box.
-class _UpdateCard extends StatefulWidget {
-  const _UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.replyKey, this.replyFocus, this.onBody});
+class UpdateCard extends StatefulWidget {
+  const UpdateCard({super.key, required this.feed, required this.item, required this.onSent, this.heading, this.box = true, this.bordered = true, this.replyKey, this.replyFocus, this.onBody});
   final HostFeed feed;
   final AttentionItem item;
   final VoidCallback onSent;
@@ -539,6 +553,9 @@ class _UpdateCard extends StatefulWidget {
   /// A line above the text ("lead asks"), and whether the reply box shows (not on a runner's permission ask).
   final String? heading;
   final bool box;
+
+  /// False where the card sits on a surface of its own (the graph panel): no frame round it.
+  final bool bordered;
 
   /// Set on the ask Answer opened the tab at: the box is the scroll target and its field takes the focus.
   final GlobalKey? replyKey;
@@ -548,42 +565,22 @@ class _UpdateCard extends StatefulWidget {
   final VoidCallback? onBody;
 
   @override
-  State<_UpdateCard> createState() => _UpdateCardState();
+  State<UpdateCard> createState() => _UpdateCardState();
 }
 
-class _UpdateCardState extends State<_UpdateCard> {
-  String? _body, _evidence;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.feed.api.queueDetail(widget.item.queueId!).then((d) {
-      if (mounted && d is Map && '${d['body'] ?? ''}'.isNotEmpty) {
-        setState(() {
-          _body = '${d['body']}';
-          _evidence = d['evidenceRef'] is String && (d['evidenceRef'] as String).isNotEmpty ? d['evidenceRef'] as String : null;
-        });
-        widget.onBody?.call();
-      }
-    }, onError: (_) {}); // failed: the summary stands
-  }
-
+class _UpdateCardState extends State<UpdateCard> {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final text = _body ?? widget.item.summary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kRadius)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.wait))),
-            if (_body != null && widget.item.summary.isNotEmpty && widget.item.summary != _body)
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(widget.item.summary, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink))),
-            SelectableText(text, style: TextStyle(fontSize: kText, height: 1.45, color: k.ink)),
-            if (_evidence case final e?) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText('Evidence: $e', style: TextStyle(fontSize: kSmall, color: k.muted))),
+            if (widget.heading case final h?) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: isNotice(widget.item) || isUpdateItem(widget.item) ? k.muted : k.wait))),
+            QueueMessageView(api: widget.feed.api, id: widget.item.queueId, summary: widget.item.summary, onRead: widget.onBody),
             if (widget.box) if (personReplyBoxOn(widget.feed, widget.feed.api, widget.item, onSent: widget.onSent, focus: widget.replyFocus) case final box?)
               Padding(key: widget.replyKey, padding: const EdgeInsets.only(top: 10), child: box),
           ]),

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../api/openrig_client.dart';
+import '../clock.dart';
 import '../data/ux_log.dart';
 import '../main.dart';
 import '../models.dart';
@@ -10,6 +12,7 @@ import 'status_shape.dart';
 import 'theme.dart';
 
 // Moved to data/ in 05cc9cf; still reachable here for screens that import it from common.dart.
+export '../clock.dart' show appNow, debugClock;
 export '../data/needs_you.dart' show needsYouCount;
 
 /// Makes [host] the active one, for screens that talk to the active host
@@ -22,6 +25,10 @@ void useHost(BuildContext context, Host host) {
 
 /// Brand-neutral accents kept in one place.
 
+/// Whether the screen at [context] is one a person can see: tickers are off under a hidden tab and under a covered route. A screen
+/// nobody sees reads nothing from the daemon.
+bool shownNow(BuildContext context) => context.mounted && TickerMode.getValuesNotifier(context).value.enabled;
+
 /// Keeps a screen fresh: reloads when the daemon's event stream reports
 /// something ([wants] filters), and polls as the fallback — every [every]
 /// while the stream is down, every [slowEvery] while it is up. Screens pull
@@ -32,6 +39,10 @@ mixin Polling<T extends StatefulWidget> on State<T> {
   StreamSubscription<RigEvent>? _events;
   ValueNotifier<bool>? _connected;
   OpenRigClient? _api;
+  ValueListenable<TickerModeData>? _tickers;
+
+  /// A read was skipped while the screen was hidden: it is made when the screen shows again.
+  bool _missed = false;
 
   Duration get every => const Duration(seconds: 5);
   Duration get slowEvery => const Duration(seconds: 30);
@@ -48,9 +59,7 @@ mixin Polling<T extends StatefulWidget> on State<T> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) load();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
     _schedule(every);
   }
 
@@ -58,6 +67,11 @@ mixin Polling<T extends StatefulWidget> on State<T> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     AppScope.of(context); // re-run when the active host changes
+    final t = TickerMode.getValuesNotifier(context);
+    if (!identical(t, _tickers)) {
+      _tickers?.removeListener(_onTickers);
+      _tickers = t..addListener(_onTickers);
+    }
     final api = AppScope.clientOf(context);
     if (identical(api, _api)) return;
     _unlisten();
@@ -69,7 +83,7 @@ mixin Polling<T extends StatefulWidget> on State<T> {
       // Coalesce bursts into one reload.
       _soon ??= Timer(const Duration(milliseconds: 400), () {
         _soon = null;
-        if (mounted) load();
+        _tick();
       });
     });
   }
@@ -78,9 +92,25 @@ mixin Polling<T extends StatefulWidget> on State<T> {
 
   void _schedule(Duration d) {
     _timer?.cancel();
-    _timer = Timer.periodic(d, (_) {
-      if (mounted) load();
-    });
+    _timer = Timer.periodic(d, (_) => _tick());
+  }
+
+  /// Reads now, unless nobody can see the screen: then once, when it shows again.
+  void _tick() {
+    if (!mounted) return;
+    if (!shownNow(context)) {
+      _missed = true;
+      return;
+    }
+    load();
+  }
+
+  void _onTickers() {
+    if (_missed && mounted && _tickers?.value.enabled == true) {
+      _missed = false;
+      // The tickers turn on while the tree builds: the read waits for the frame's end.
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? load() : null);
+    }
   }
 
   void _unlisten() {
@@ -92,9 +122,10 @@ mixin Polling<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    _tickers?.removeListener(_onTickers);
+    _unlisten(); // first: dropping the live connection notifies, and that would start a new poll timer
     _timer?.cancel();
     _soon?.cancel();
-    _unlisten();
     super.dispose();
   }
 }
@@ -252,7 +283,7 @@ void toastOn(ScaffoldMessengerState messenger, Tokens k, String msg,
                   width: 16,
                   child: problem
                       ? const Center(child: StatusShape(Status.failed, size: 10, semantics: false))
-                      : Text('✓', textAlign: TextAlign.center, style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w700, color: fg)),
+                      : Text('✓', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: fg)),
                 ),
                 const SizedBox(width: 10),
               ],
@@ -449,13 +480,12 @@ String agoPhrase(DateTime at, [DateTime? now]) {
   return a == 'now' ? 'just now' : '$a ago';
 }
 
-/// Tests pin what "now" is for [ago], so a rendered "just now" can't turn into "1m ago" while a board runs.
-DateTime? debugAgoClock;
+
 
 /// "3m ago" style relative time.
 String ago(DateTime? at, [DateTime? now]) {
   if (at == null) return '';
-  final d = (now ?? debugAgoClock ?? DateTime.now()).difference(at);
+  final d = (now ?? appNow()).difference(at);
   if (d.inSeconds < 60) return 'now';
   if (d.inMinutes < 60) return '${d.inMinutes}m';
   if (d.inHours < 24) return '${d.inHours}h';

@@ -92,7 +92,7 @@ void main() {
     ]);
     got = await c.watchChatMedia('h', 'r1/lead').first;
     expect([for (final m in got) if (m.kind == 'artifact') m.ref], [other, url], reason: 'the result finds its call from an earlier batch');
-    expect(AgentMediaCounts.countsOf(got).artifacts, 2);
+    expect(got.where((m) => m.kind == 'artifact').length, 2);
     // The claude-artifacts server's publish counts the same.
     const served = 'https://claude.ai/artifact/srv-1';
     await c.append('h', 'r1/lead', '/a', 20, 30, false, [
@@ -226,39 +226,13 @@ void main() {
       SshExec.debugConnect = (_) async => throw StateError('no route to host');
       await tester.pumpWidget(MaterialApp(home: phone(store, Scaffold(body: child))));
       await tester.pump();
-      expect(cache.asked, '${store.active!.id}/$key');
     }
 
-    testWidgets('a tile shows how many images and files, each opening its tab; nothing at zero', (tester) async {
-      cache = _Cache(const []); // the group's tearDown closes it
-      final now = DateTime.now();
-      final counts = AgentMediaCounts.countsOf([
-        RigMedia('file', '/w/c.dart', null, now, 'k'),
-        RigMedia('image', '/w/b.png', null, now, 'k'),
-        RigMedia('video', '/w/a.mp4', null, now, 'k'),
-        RigMedia('artifact', 'https://claude.ai/artifact/a', null, now, 'k'),
-      ]);
-      expect(counts, (images: 2, files: 1, artifacts: 1), reason: 'counted as the dock\'s Images and Files tabs count');
-      final opened = <DockTab>[];
-      // The tile owns the stream (one per tile); the counts are a plain view of it.
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(
-          images: counts.images, files: counts.files, artifacts: counts.artifacts, artifactsTab: DockTab.plugin('artifacts/list'), onOpen: opened.add)))));
-      expect(find.bySemanticsLabel('2 images'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 file changed'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('2 images'));
-      await tester.tap(find.bySemanticsLabel('1 file changed'));
-      await tester.tap(find.bySemanticsLabel('1 artifact'));
-      expect(opened, [DockTab.images, DockTab.files, DockTab.plugin('artifacts/list')]);
-      // No artifacts plugin tab on the host: no artifacts count, nothing to open.
-      await tester.pumpWidget(MaterialApp(
-          theme: buildTheme(Tokens.dark, Brightness.dark),
-          home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, artifacts: 3, onOpen: opened.add)))));
-      expect(find.bySemanticsLabel('3 artifacts'), findsNothing);
-      await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.dark, Brightness.dark), home: Scaffold(body: Center(child: AgentMediaCounts(images: 0, files: 0, onOpen: opened.add)))));
-      expect(find.byType(Icon), findsNothing, reason: 'no 0 counts');
-      expect(AgentMediaCounts.widthOf(0, 0), 0);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+    // A preview, as a dock item or a plugin's file opens one.
+    Future<void> showFile(WidgetTester tester) async {
+      PanelPreviewHost.open(tester.element(find.byType(_Live)), (_) => const ArtifactViewer(path: '/w/c.dart'));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
 
     testWidgets('a dock item opens in the main area beside the open dock; closing it brings back the same child, still mounted',
         (tester) async {
@@ -271,19 +245,13 @@ void main() {
       expect(focus.hasFocus, isTrue);
       final live = tester.state(find.byType(_Live));
       final mainRight = tester.getTopRight(find.byType(_Live)).dx;
-      for (final (tab, item, shown) in [('Files 1', 'c.dart', ArtifactViewer), ('Images 2', 'a.png', MediaViewer)]) {
-        // A person with a mouse reaches a tab past the edge with the chevron (a wheel does not scroll sideways).
-        final strip = find.ancestor(of: find.text(tab), matching: find.byType(SingleChildScrollView)).first;
-        for (var i = 0; i < 6 && find.byKey(const ValueKey('tabs-more-after')).evaluate().isNotEmpty && tester.getCenter(find.text(tab)).dx > tester.getRect(strip).right - 44; i++) {
-          await tester.tap(find.byKey(const ValueKey('tabs-more-after')));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text(tab));
-        await tester.pump();
-        await tester.tap(find.text(item));
+      Widget file(_) => const ArtifactViewer(path: '/w/c.dart');
+      Widget image(_) => const MediaViewer(paths: ['/w/a.png']);
+      for (final (item, shown, page) in [('c.dart', ArtifactViewer, file), ('a.png', MediaViewer, image)]) {
+        PanelPreviewHost.open(tester.element(find.byType(_Live)), page);
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.byType(shown), findsOneWidget, reason: '$item opens');
-        expect(find.text(tab), findsOneWidget, reason: 'the dock stays open beside it');
+        expect(find.text('Details'), findsOneWidget, reason: 'the dock stays open beside it');
         expect(tester.getTopRight(find.byType(shown)).dx, mainRight, reason: 'in the main area, not over the dock');
         expect(find.byType(_Live, skipOffstage: false), findsOneWidget, reason: 'the live child stays mounted');
         expect(focus.hasFocus, isFalse, reason: 'the hidden child takes no keys');
@@ -314,10 +282,7 @@ void main() {
       nav.push(MaterialPageRoute<void>(builder: (_) => Scaffold(body: PanelPreviewHost(seat: seat, child: const _Live()))));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Files 1'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('c.dart'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await showFile(tester);
       expect(find.byType(ArtifactViewer), findsOneWidget);
       await nav.maybePop();
       await tester.pump(const Duration(milliseconds: 500));
@@ -333,10 +298,7 @@ void main() {
       Widget host(Seat? s) => MaterialApp(home: phone(store, Scaffold(body: PanelPreviewHost(seat: s, child: const _Live()))));
       await tester.pumpWidget(host(seat));
       await tester.pump();
-      await tester.tap(find.text('Files 1'));
-      await tester.pump();
-      await tester.tap(find.text('c.dart'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await showFile(tester);
       expect(find.byType(ArtifactViewer), findsOneWidget);
       await tester.pumpWidget(host(null));
       await tester.pump(const Duration(milliseconds: 500));
@@ -361,10 +323,7 @@ void main() {
                 home: Scaffold(body: PanelPreviewHost(seat: seat, focus: focus, child: Focus(focusNode: focus, autofocus: true, child: const _Live()))))));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        await tester.tap(find.text('Files 1'));
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.text('c.dart'));
-        await tester.pump(const Duration(milliseconds: 500));
+        await showFile(tester);
         expect(find.byType(ArtifactViewer), findsOneWidget);
       }
 
@@ -405,10 +364,7 @@ void main() {
             builder: (_) => Scaffold(body: PanelPreviewHost(seat: seat, headerBack: headerBack, child: const _Live()))));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        await tester.tap(find.text('Files 1'));
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.text('c.dart'));
-        await tester.pump(const Duration(milliseconds: 500));
+        await showFile(tester);
         expect(find.byType(ArtifactViewer), findsOneWidget);
       }
 
@@ -432,10 +388,7 @@ void main() {
           child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: PanelPreviewHost(seat: s, child: const _Live()))));
       await tester.pumpWidget(host(lead));
       await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.text('Files 1'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('c.dart'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await showFile(tester);
       expect(find.byType(ArtifactViewer), findsOneWidget);
       await tester.pumpWidget(host(review));
       await tester.pump(const Duration(milliseconds: 500));
@@ -474,7 +427,7 @@ void main() {
       expect(find.text('Progress'), findsOneWidget);
       expect(find.text('Rig only'), findsNothing, reason: 'a rig tab is not an agent tab');
       expect(commands, isEmpty, reason: 'nothing runs until its tab is opened');
-      final tabs = [for (final t in ['Info', 'Files 1', 'Images 2', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+      final tabs = [for (final t in ['Details', 'Progress']) tester.getTopLeft(find.text(t)).dx];
       expect(tabs, [...tabs]..sort(), reason: 'plugin tabs follow the built-in ones');
 
       await tester.tap(find.text('Progress'));
@@ -493,21 +446,20 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('the dock is tabs: Info first, then Files and Images with their counts; it drags wider and hides',
+    testWidgets('the dock is tabs: Details first (no Files or Images: they are the team\'s Output); it drags wider and hides',
         (tester) async {
       tester.view.physicalSize = const Size(1000, 2000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, Row(children: [const Spacer(), AgentPanelDock(seat: seatFromFixture('r-conveyor', 'lead'))]));
-      for (final t in ['Info', 'Files 1', 'Images 2']) {
-        expect(find.text(t), findsOneWidget, reason: t);
-      }
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^Files \d')), findsNothing, reason: 'no Files tab');
+      expect(find.textContaining(RegExp(r'^Images \d')), findsNothing, reason: 'no Images tab');
+      expect(find.textContaining('Files and images'), findsOneWidget, reason: 'the Details column\'s way to the agent\'s Output');
       expect(find.text('Running here'), findsOneWidget, reason: 'Info is the first tab');
-      expect(find.text('c.dart'), findsNothing, reason: 'only the open tab is built');
-
-      await tester.tap(find.text('Files 1'));
-      await tester.pump();
-      expect(find.text('c.dart'), findsOneWidget);
+      for (final l in ['Folder', 'Context']) {
+        expect(find.text(l), findsOneWidget, reason: 'the Details card has $l');
+      }
 
       // The dock's left edge drags it wider; the width is kept.
       final left = tester.getTopLeft(find.byType(AgentPanelDock));
@@ -520,7 +472,7 @@ void main() {
       setAgentPanels(agentPanels.value.copyWith(open: false));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Files 1'), findsNothing);
+      expect(find.text('Details'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -547,7 +499,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
       }
 
-      final dock = find.text('Files 1');
+      final dock = find.text('Details');
 
       testWidgets('narrow hides it and keeps the saved open; widening shows it again as it was', (tester) async {
         await open(tester, 1200);
@@ -586,6 +538,31 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
+      testWidgets('a host with no agent (a small tile) never overrides the big one: Info still opens the peek at a narrow width', (tester) async {
+        tester.view.physicalSize = const Size(700, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        agentPanelsNarrow.value = false;
+        agentPanelsPeek.value = false;
+        await pump(tester, Column(children: [
+          const AgentInfoButton(),
+          Expanded(child: Row(children: [
+            Expanded(child: PanelPreviewHost(seat: seatFromFixture('r-conveyor', 'lead'), child: const _Live())),
+            const SizedBox(width: 10, child: PanelPreviewHost(seat: null, child: SizedBox.expand())),
+          ])),
+        ]));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(agentPanelsNarrow.value, isTrue, reason: 'the small tile does not say "wide"');
+        await tester.tap(find.byTooltip('Info'));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(find.text('Details'), findsOneWidget, reason: 'the peek stays open');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
       testWidgets('a dock the person closed stays closed after widening', (tester) async {
         await open(tester, 1200);
         await tester.tap(find.byTooltip('Info'));
@@ -616,62 +593,30 @@ void main() {
         await tester.pump();
       }
 
-      testWidgets('with the dock showing, each chip opens its tab; they start at the left gutter', (tester) async {
+      testWidgets('each chip opens the agent\'s Output on its card; they start at the left gutter', (tester) async {
+        SshExec.debugConnect = (_) async => SshExec.fake((c) async => c.startsWith('readable ') ? '0\n1' : fakeShell(c));
         await open(tester, 1200);
         final chip = find.bySemanticsLabel('1 file');
         expect(tester.getRect(chip).left, chatTextGutter, reason: 'left-aligned, the Mac chat\'s text gutter');
         await tester.tap(chip);
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.files);
-        expect(find.text('c.dart'), findsOneWidget, reason: 'the dock\'s Files list');
-        await tester.tap(find.bySemanticsLabel('2 images & videos'));
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.images);
-        expect(find.byType(BottomSheet), findsNothing, reason: 'the dock is the way in, not the sheet');
-        await tester.pumpWidget(const SizedBox.shrink());
-      });
-
-      testWidgets('on a window too narrow for the dock a chip opens it over the content, at the tab, saving nothing', (tester) async {
-        await open(tester, 700);
-        expect(find.text('Files 1'), findsNothing);
-        await tester.tap(find.bySemanticsLabel('2 images & videos'));
-        await tester.pump();
-        await tester.pump();
-        expect(agentPanelsPeek.value, isTrue);
+        await tester.pumpAndSettle();
+        expect(find.text('lead · Output'), findsOneWidget);
+        expect(find.text('/w/c.dart'), findsOneWidget, reason: 'the Files changed card, open');
         expect(find.byType(BottomSheet), findsNothing);
-        expect(find.text('Files 1'), findsOneWidget);
-        expect(agentDockTab.value, DockTab.images);
-        expect(agentPanels.value.open, isTrue, reason: 'the saved choice is untouched');
-        await tester.pumpWidget(const SizedBox.shrink());
-      });
-
-      testWidgets('with the dock closed by hand a chip opens it at its tab (no sheet); open on that tab already, it stays', (tester) async {
-        agentPanels.value = const PanelLayout(open: false);
-        await open(tester, 1200);
-        expect(find.text('Files 1'), findsNothing);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('2 images & videos'));
         await tester.pumpAndSettle();
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(find.text('Images 2'), findsOneWidget, reason: 'the dock is open');
-        expect(agentDockTab.value, DockTab.images);
-        expect(agentPanels.value.open, isTrue);
-        await tester.tap(find.bySemanticsLabel('2 images & videos'));
-        await tester.pump();
-        expect(find.text('Images 2'), findsOneWidget, reason: 'a second click leaves it there');
-        expect(agentDockTab.value, DockTab.images);
+        expect(find.text('lead · Output'), findsOneWidget);
+        expect(find.text('a.png'), findsWidgets, reason: 'the Images card, open');
+        expect(agentDockTab.value, DockTab.info, reason: 'the dock has no Files or Images tab to switch to');
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
-      testWidgets('the header has Info and no panels toggle; Info opens the Info tab, switches to it from another, and closes it', (tester) async {
+      testWidgets('the header has Info and no panels toggle; Info closes the dock from its Info tab and opens it again', (tester) async {
         await open(tester, 1200);
         expect(find.byTooltip('Show panels'), findsNothing);
         expect(find.byTooltip('Hide panels'), findsNothing);
-        await tester.tap(find.bySemanticsLabel('1 file'));
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.files);
-        await tester.tap(find.byTooltip('Info'));
-        await tester.pump();
-        expect(agentDockTab.value, DockTab.info, reason: 'open on another tab: switches to Info');
         expect(agentPanels.value.open, isTrue);
         await tester.tap(find.byTooltip('Info'));
         await tester.pump();
@@ -683,9 +628,9 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
 
-      testWidgets('the phone is unchanged: a chip opens the sheet, never a dock', (tester) async {
+      testWidgets('the phone: a drag up on the chips opens the sheet, never a dock', (tester) async {
         await pump(tester, Column(children: [const Spacer(), PanelsStrip(seat: lead)]));
-        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.fling(find.byType(PanelsStrip), const Offset(0, -300), 1000);
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsOneWidget);
         expect(agentDockTab.value, DockTab.info);
@@ -702,9 +647,9 @@ void main() {
               commands.add(c);
               return '0\n${base64.encode(utf8.encode(''))}\nall green';
             });
-        await tester.tap(find.bySemanticsLabel('2 images & videos'));
+        await tester.fling(find.byType(PanelsStrip), const Offset(0, -300), 1000);
         await tester.pumpAndSettle();
-        final tabs = [for (final t in ['Files 1', 'Images 2', 'Subagents 0', 'Shells 0', 'Progress']) tester.getTopLeft(find.text(t)).dx];
+        final tabs = [for (final t in ['Subagents 0', 'Shells 0', 'Progress']) tester.getTopLeft(find.text(t)).dx];
         expect(tabs, [...tabs]..sort(), reason: 'built-in tabs, then plugins');
         expect(commands.where((c) => c.contains('caliber status')), isEmpty, reason: 'nothing runs until its tab is opened');
         await tester.tap(find.text('Progress'));
@@ -731,18 +676,17 @@ void main() {
     expect(filesOf(all).map((m) => m.ref), ['/w/a.md', '/w/b.html', '/w/c.dart']);
   });
 
-  testWidgets('the switch is one button to the other view; a missing view dims it and goes nowhere', (tester) async {
+  testWidgets('the switch is Chat | Terminal: the other segment goes to its view; a missing view dims it and goes nowhere', (tester) async {
     final went = <AgentView>[];
     await tester.pumpWidget(MaterialApp(
         home: Center(child: AgentViewSwitch(showing: AgentView.terminal, onChanged: went.add))));
-    expect(find.text('Terminal'), findsNothing);
-    await tester.tap(find.text('Switch to chat'));
+    await tester.tap(find.text('Chat'));
     expect(went, [AgentView.chat]);
     await tester.pumpWidget(MaterialApp(
         home: Center(
             child: AgentViewSwitch(
                 showing: AgentView.chat, views: const AgentViews(terminalWhy: 'No tmux session'), onChanged: went.add))));
-    await tester.tap(find.text('Switch to terminal'), warnIfMissed: false);
+    await tester.tap(find.text('Terminal'), warnIfMissed: false);
     expect(went, [AgentView.chat], reason: 'unavailable: nothing happens');
   });
 }

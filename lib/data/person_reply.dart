@@ -1,9 +1,48 @@
+import 'needs_you.dart' show isNotice;
 import '../api/openrig_client.dart';
 import '../models.dart';
 
 /// What the person can say back to an open row addressed to them, from its kind: `answer` (an ask), `resolve` (a row parked on them)
 /// or `update` (an informational row, replied to with a new row to its sender). Null: the daemon offers nothing the app can write
 /// (an approve verb here is a plain ask with no questions: the daemon's answer verb takes the person's words on it too), so there is no reply box.
+/// The daemon verb that closes [i] with no reply (POST /api/mission-control/action): `dismiss` closes only an update; a notice (a
+/// human-answer record, a missed call) is acknowledged with `approve`. An ask (verb `answer`) is canceled with `drop`, which does not tell
+/// the agent: [dismissItem] types that line to it. A `resolve` row is a seat's own blocked task parked on the person: `drop` would cancel
+/// the task, so it has no Dismiss (it is answered).
+String? dismissVerb(AttentionItem i) =>
+    i.kind == 'update' || i.id.startsWith('queue-update:') ? 'dismiss' : isNotice(i) ? 'approve' : i.answerVerb == 'answer' && i.queueId != null ? 'drop' : null;
+
+/// What the asking agent is told when its question is dismissed, one line.
+String dismissedLine(AttentionItem i) {
+  final what = i.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return 'The person dismissed your question${what.isEmpty ? '' : ' "${what.length > 60 ? '${what.substring(0, 60)}…' : what}"'}; carry on without an answer.';
+}
+
+/// Closes [i] with [dismissVerb]. An ask is dropped first, then the asking agent is told (the transport send, the same as typing to it):
+/// if that send fails the question stays dropped and the error says the agent was not told.
+Future<void> dismissItem(OpenRigClient api, AttentionItem i, String person) async {
+  final verb = dismissVerb(i)!;
+  if (verb == 'drop') {
+    // A runner's permission ask is allowed or denied; dropping it would type a line into a seat that shows a permission dialog.
+    final QueueItem? row;
+    try {
+      row = await api.queueItem(i.queueId!);
+    } catch (e) {
+      throw OpenRigException('Not dismissed: could not check the request first. $e');
+    }
+    if (row == null || row.tags.contains('runner-permission')) {
+      throw OpenRigException(row == null ? 'Not dismissed: the request is not there any more.' : 'Not dismissed: this is a permission request; choose Allow or Deny.');
+    }
+  }
+  await api.closeRow(verb, i.queueId!, person, revision: verb == 'drop' ? null : i.revision);
+  if (verb != 'drop' || i.asker == null) return;
+  try {
+    await api.send(i.asker!, dismissedLine(i));
+  } catch (e) {
+    throw OpenRigException('Dismissed, but ${i.asker!.split('@').first} was not told: $e');
+  }
+}
+
 String? replyKind(AttentionItem i) {
   if (i.queueId == null) return null;
   if (i.kind == 'update') return i.asker == null ? null : 'update';

@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/ui/rig/rig_header.dart' show RigDetailsButton;
-import 'package:pocket_rig/ui/open_agents_on.dart' show sidebarRigOpens;
-import 'package:pocket_rig/ui/rig/rig_host.dart' show RigMode;
+import 'package:pocket_rig/ui/tab_strip.dart' show TabStrip;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
@@ -21,6 +19,13 @@ import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 import 'sidebar_fold_helper.dart';
 
+/// A project click opens its page (teams, worktrees, work) at once.
+Future<void> openTeams(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   testWidgets('desktop: a screen opened from a sheet lands in the content panel, the sidebar stays', (tester) async {
     final store = await installFakes();
@@ -30,6 +35,7 @@ void main() {
     }
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
+    await openTeams(tester);
     final inProject = tester.element(find.byType(ProjectScreen));
 
     // The seat sheet's own Chat button, as any screen offering it without its own opener gets it.
@@ -42,7 +48,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.byType(ChatScreen), findsOneWidget);
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
     expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -82,6 +88,7 @@ void main() {
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
 
+    await openTeams(tester);
     unawaited(showLaunchSheet(tester.element(find.byType(ProjectScreen)),
         file: RigSpecFile(path: '/p/rig.yaml', projectPath: '/p'),
         spec: RigSpecSummary.parse('version: "0.2"\nname: conveyor\npods:\n  - id: core\n    members:\n      - id: lead\n        runtime: claude-code\n'),
@@ -100,9 +107,8 @@ void main() {
 
     expect(find.byType(RigScreen), findsOneWidget);
     // The rig header's line under the title names the project and the host (in its colour).
-    expect(find.descendant(of: find.byType(RigScreen), matching: find.text('app')), findsOneWidget, reason: 'the project');
-    expect(find.descendant(of: find.byType(RigScreen), matching: find.text(homelab.name)), findsOneWidget, reason: 'the computer');
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar is still there');
+    expect(find.descendant(of: find.byType(RigScreen), matching: find.textContaining('app · ${homelab.name}')), findsOneWidget, reason: 'the project and the computer');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar is still there');
     expect(find.byType(ProjectScreen, skipOffstage: false), findsOneWidget, reason: 'the project is under it');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -115,7 +121,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     final scratch = find.descendant(of: sidebar, matching: find.text('scratch'));
     expect(scratch, findsOneWidget);
     await tester.tap(scratch);
@@ -133,7 +139,7 @@ void main() {
     for (var i = 0; i < 5 && find.text('scratch').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     expect(find.descendant(of: sidebar, matching: find.text('codex-fix')), findsOneWidget, reason: 'idle is not gone');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -146,13 +152,13 @@ void main() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder side(String text) => find.descendant(of: sidebar, matching: find.text(text));
     // app runs conveyor (impl working; lead and review need you, tests idle) and adversarial-review (attacker working).
     expect(side('conveyor'), findsOneWidget);
     expect(side('attacker'), findsOneWidget, reason: 'working: listed unasked');
     expect(side('review'), findsOneWidget, reason: 'needs you: listed unasked');
-    expect(side('tests'), findsOneWidget, reason: 'idle runs: it keeps its row');
+    expect(side('tests'), findsNothing, reason: 'idle: only in the all view');
     // The rig row's long-press list (no chevron) sets the view: all, fold, active only.
     final rig = side('conveyor');
     await chooseView(tester, rig, 'Show all');
@@ -163,7 +169,7 @@ void main() {
     expect(side('tests'), findsNothing);
     await chooseView(tester, rig, 'Show active only');
     expect(side('review'), findsOneWidget);
-    expect(side('tests'), findsOneWidget, reason: 'idle still runs');
+    expect(side('tests'), findsNothing, reason: 'idle: not in working and watched');
     await chooseView(tester, rig, 'Fold');
     expect(side('review'), findsNothing, reason: 'left collapsed, as the project tab below expects');
 
@@ -174,17 +180,18 @@ void main() {
     expect((tiles.rig.name, tiles.enlarge), ('adversarial-review', 'attacker'),
         reason: 'the seat opens as a double click in its tiles does: enlarged');
     expect(find.byType(TerminalScreen), findsNothing, reason: 'no separate terminal screen');
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(tester.widget<Text>(side('attacker')).style?.fontWeight, FontWeight.w600, reason: 'the agent on show is marked');
     expect(tester.widget<Text>(side('adversarial-review').first).style?.fontWeight, FontWeight.w600, reason: 'its rig holds it');
     expect(tester.widget<Text>(side('app').first).style?.fontWeight, FontWeight.w800, reason: 'so does its project');
     expect(tester.widget<Text>(side('conveyor')).style?.fontWeight, FontWeight.w400, reason: 'not the other rig (folded: a plain row)');
-    expect(find.descendant(of: find.byType(TilesScreen), matching: find.textContaining(homelab.name, findRichText: true)), findsNWidgets(2),
-        reason: 'the tiles name the host: in the rig title and in the line under it');
+    expect(find.descendant(of: find.byType(RigScreen), matching: find.textContaining(homelab.name, findRichText: true)), findsWidgets,
+        reason: 'the header names the host in the line under the title');
 
     await tester.tap(find.text('app').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
+    await openTeams(tester);
     expect(find.byType(ProjectScreen), findsOneWidget, reason: 'a project fills the content panel');
     expect(tester.widget<Text>(side('attacker')).style?.fontWeight, FontWeight.w400);
     expect(find.byType(TilesScreen), findsNothing);
@@ -203,65 +210,40 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('desktop: with Settings on Details, a team in the sidebar opens its details page (Tiles is on its bar)', (tester) async {
-    final store = await installFakes();
-    addTearDown(() => sidebarRigOpens.value = RigMode.tiles);
-    sidebarRigOpens.value = RigMode.rig;
-    await pumpDesktop(tester, store);
-    for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
-    await tester.tap(find.descendant(of: sidebar, matching: find.text('conveyor')));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(tester.widget<RigDetailsButton>(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')).selected, isTrue);
-    expect(find.byType(RigScreen), findsOneWidget);
-    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TilesScreen), findsOneWidget, reason: 'Details, pressed while selected, goes to the tiles');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('desktop: a team in the sidebar opens its tiles, every time (Details is on its bar); an agent opens the tiles, enlarged', (tester) async {
+  testWidgets('desktop: a team in the sidebar opens its Agents tab, every time (Tiles is a tab); an agent opens the tiles, enlarged', (tester) async {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final sidebar = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
+    final sidebar = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
     Finder side(String text) => find.descendant(of: sidebar, matching: find.text(text));
-    RigMode view() => tester.widget<RigDetailsButton>(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')).selected ? RigMode.rig : RigMode.tiles;
+    Finder tab(String t) => find.descendant(of: find.byType(TabStrip<String>), matching: find.textContaining(t));
 
     await tester.tap(side('conveyor'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1)); // the page's slide in
-    expect(find.byType(TilesScreen), findsOneWidget, reason: 'a running team opens on its tiles');
-    expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'conveyor');
-    expect(find.byType(RigScreen), findsNothing, reason: 'the details page is built only when asked for');
-    expect(view(), RigMode.tiles);
-    expect(find.text('Add project folder'), findsWidgets, reason: 'the sidebar stays beside the page');
+    expect(find.byType(TilesScreen, skipOffstage: false), findsNothing, reason: 'a team opens on its Agents tab: the tiles are not built');
+    expect(tester.widget<RigScreen>(find.byType(RigScreen)).rig.name, 'conveyor');
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget, reason: 'the sidebar stays beside the page');
     await tester.pump(); // the panel reports what it shows after its frame
     FontWeight? weight(String text) => tester.widget<Text>(side(text)).style?.fontWeight;
     expect(weight('conveyor'), FontWeight.w600, reason: 'the sidebar marks the team on show');
     expect(weight('app'), FontWeight.w800, reason: 'the project holding it');
 
-    // Details from the bar, then a click on the team again: Tiles, not remembered.
-    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
+    // Tiles, then a click on the team again: Agents, not remembered.
+    await tester.tap(tab('Tiles'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(RigScreen), findsOneWidget);
-    expect(view(), RigMode.rig);
+    expect(find.byType(TilesScreen), findsOneWidget);
     await tester.tap(side('conveyor'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TilesScreen), findsOneWidget, reason: 'a click on the team opens Tiles every time');
-    expect(view(), RigMode.tiles);
+    expect(find.byType(TilesScreen, skipOffstage: false), findsNothing, reason: 'a click on the team opens Agents every time');
 
     await tester.tap(side('adversarial-review'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'adversarial-review');
+    expect(tester.widget<RigScreen>(find.byType(RigScreen)).rig.name, 'adversarial-review');
     await tester.pump();
     expect(weight('adversarial-review'), FontWeight.w600);
     expect(weight('conveyor'), FontWeight.w400);
@@ -271,12 +253,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.byType(TilesScreen), findsOneWidget);
-    expect(tester.widget<TilesScreen>(find.byType(TilesScreen)).rig.name, 'adversarial-review');
-    expect(view(), RigMode.tiles);
+    expect(tester.widget<RigScreen>(find.byType(RigScreen)).rig.name, 'adversarial-review');
     expect(weight('attacker'), FontWeight.w600, reason: 'the enlarged agent is marked');
-    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(RigScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

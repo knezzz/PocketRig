@@ -72,7 +72,7 @@ enum Palette {
     static let background = Color(light: 0xFFFFFF, dark: 0x1C1C1E) // tracks and greys were tuned on these
 
     static func fill(_ w: UsageWindow, at now: Date) -> Color {
-        w.isStale(at: now) ? faint : used(w.usedPercent)
+        w.isStale(at: now) ? faint : used(w.used(at: now))
     }
     static func tick(_ w: UsageWindow, at now: Date) -> Color { w.isStale(at: now) ? faint : ink }
 }
@@ -104,9 +104,9 @@ struct BarView: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.track).frame(height: height)
                 if let r = window {
-                    if r.usedPercent > 0 {
+                    if r.used(at: now) > 0 {
                         Capsule().fill(Palette.fill(r, at: now))
-                            .frame(width: max(height, w * min(r.usedPercent / 100, 1)), height: height)
+                            .frame(width: max(height, w * min(r.used(at: now) / 100, 1)), height: height)
                     }
                     RoundedRectangle(cornerRadius: 1).fill(Palette.tick(r, at: now))
                         .frame(width: 2, height: height + 6)
@@ -133,9 +133,9 @@ struct BarRow: View {
                 .frame(width: 30, alignment: .leading)
             BarView(window: window, now: now, height: height)
             if showNumber {
-                Text(window.map { "\(Int($0.usedPercent.rounded()))%" } ?? "—")
+                Text(window.map { "\(Int($0.used(at: now).rounded()))%" } ?? "—")
                     .font(.system(size: 12, weight: .bold)).monospacedDigit()
-                    .foregroundColor(window == nil ? Palette.faint : window!.isStale(at: now) ? Palette.ink : Palette.used(window!.usedPercent))
+                    .foregroundColor(window == nil ? Palette.faint : window!.isStale(at: now) ? Palette.ink : Palette.used(window!.used(at: now)))
                     .frame(width: 34, alignment: .trailing)
             }
         }
@@ -154,9 +154,9 @@ extension UsageRing {
         }
         let ahead = Int((w.ahead(at: now) * 100).rounded())
         if w.ahead(at: now) > slack {
-            return ("\(w.window == "five_hour" ? "5h" : "week") \(ahead)% ahead · \(w.resetPhrase(at: now))", Palette.used(w.usedPercent))
+            return ("\(w.window == "five_hour" ? "5h" : "week") \(ahead)% ahead · \(w.resetPhrase(at: now))", Palette.used(w.used(at: now)))
         }
-        return ("on pace", Palette.used(w.usedPercent))
+        return ("on pace", Palette.used(w.used(at: now)))
     }
 }
 
@@ -209,10 +209,10 @@ struct SmallView: View {
                 RingLabel(ring: pick.ring, weight: .semibold)
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     HStack(alignment: .lastTextBaseline, spacing: 0) {
-                        Text("\(Int(w.usedPercent.rounded()))").font(.system(size: 36, weight: .bold)).tracking(-1)
+                        Text("\(Int(w.used(at: now).rounded()))").font(.system(size: 36, weight: .bold)).tracking(-1)
                         Text("%").font(.system(size: 18, weight: .bold))
                     }
-                    .monospacedDigit().foregroundColor(w.isStale(at: now) ? Palette.faint : Palette.used(w.usedPercent))
+                    .monospacedDigit().foregroundColor(w.isStale(at: now) ? Palette.faint : Palette.used(w.used(at: now)))
                     Text(w.window == "five_hour" ? "5h" : "week")
                         .font(.system(size: 12, weight: .medium)).foregroundColor(Palette.muted)
                 }

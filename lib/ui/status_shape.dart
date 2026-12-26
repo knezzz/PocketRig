@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
 import 'app_icon.dart';
 
@@ -64,7 +66,8 @@ enum Status {
   /// The mark's colour in [k].
   Color color(Tokens k) => switch (this) {
         Status.needsYou || Status.degraded => k.waitDot, // degraded is a warning: the needs-you amber, in its own ring shape
-        Status.working || Status.shell || Status.ok => k.added, // a seat on a shell says 'Working': one status, one colour
+        Status.working || Status.ok => k.added,
+        Status.shell => k.shell, // says 'Working' like an agent that works, in its own blue: what runs is a shell
         Status.failed => k.removed,
         Status.idle || Status.stopped || Status.unreachable => k.muted,
       };
@@ -72,19 +75,24 @@ enum Status {
   /// A terminal frame's edge: only the states worth noticing (needs you, working, on a shell) color it; the rest stay neutral.
   Color? edge(Tokens k) => this == Status.needsYou || this == Status.working || this == Status.shell ? color(k) : null;
 
-  /// A terminal's background: [Tokens.termBg] faintly washed with the [edge] color, when there is one.
-  Color termBg(Tokens k) => switch (edge(k)) {
-        final c? => Color.alphaBlend(c.withValues(alpha: 0.08), k.termBg),
-        null => k.termBg,
+  /// The one wash of a status: its [edge] colour (none for the quiet states) faintly over [over] (a terminal's or a card's ground),
+  /// [alpha] by default stronger on dark, where 14% of green reads as neutral. Tiles and work items both use it.
+  /// A card may name a colour the table's edge lacks ([color]: red for a failed task; a failed terminal stays neutral).
+  Color wash(Tokens k, Color over, {double? alpha, Color? color}) => switch (color ?? edge(k)) {
+        final c? => Color.alphaBlend(c.withValues(alpha: alpha ?? (k.isDark ? 0.18 : 0.14)), over),
+        null => over,
       };
 
-  /// The color for text and counts.
-  Color textColor(Tokens k) => switch (this) { Status.needsYou || Status.degraded => k.wait, _ => color(k) };
+  /// A terminal's background: [Tokens.termBg] with a faint [wash] (8%: its text sits on it all day).
+  Color termBg(Tokens k) => wash(k, k.termBg, alpha: 0.08);
 }
 
 /// The status mark. A working agent's spins, unless the app is in the background or the system asks for no motion.
 class StatusShape extends StatelessWidget {
-  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true, this.label});
+  const StatusShape(this.status, {super.key, this.size = 10, this.semantics = true, this.label, this.color});
+
+  /// The working spinner's colour when it is not the status's own (a running shell's blue).
+  final Color? color;
 
   /// What it says when it means more than its status word ("Waiting for you, 25 questions"); null for [Status.label].
   final String? label;
@@ -99,7 +107,7 @@ class StatusShape extends StatelessWidget {
     final k = Tokens.of(context);
     final shape = SizedBox.square(
         dimension: max(size, 10),
-        child: status == Status.working || status == Status.shell ? _Spinner(status.color(k)) : CustomPaint(painter: _ShapePainter(status, k)));
+        child: status == Status.working || status == Status.shell ? _Spinner(color ?? status.color(k)) : CustomPaint(painter: _ShapePainter(status, k)));
     if (!semantics) return ExcludeSemantics(child: shape);
     // Manual: a mouse still gets it on hover, and a finger's long press stays the row's.
     return Tooltip(
@@ -110,8 +118,28 @@ class StatusShape extends StatelessWidget {
   }
 }
 
-/// Three quarters of a ring, turning in 12 steps a second, 15 degrees each (one turn in 2 s; a 60 fps ticker kept the whole window drawing at every vsync, tens of
-/// percent of a core, for one small icon); still with reduce motion or in the background.
+/// The one clock every spinner turns by: a step every 1/12 s, so all the spinners on screen change in the same frame (N spinners
+/// are one frame 12 times a second, not N timers each asking for their own). It runs only while a spinner is turning.
+class _SpinClock {
+  static const steps = 24; // one turn; 12 of them a second
+  static final step = ValueNotifier<int>(0);
+  static Timer? _timer;
+  static int _users = 0;
+
+  static void join() {
+    if (_users++ == 0) _timer = Timer.periodic(const Duration(milliseconds: 1000 ~/ 12), (_) => step.value = (step.value + 1) % steps);
+  }
+
+  static void leave() {
+    if (--_users == 0) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+}
+
+/// Three quarters of a ring, turning in 12 steps a second, 15 degrees each (one turn in 2 s; a 60 fps ticker kept the whole window
+/// drawing at every vsync for one small icon); still with reduce motion, in the background, or where tickers are off (a hidden tab).
 class _Spinner extends StatefulWidget {
   const _Spinner(this.color);
   final Color color;
@@ -121,17 +149,19 @@ class _Spinner extends StatefulWidget {
 }
 
 class _SpinnerState extends State<_Spinner> {
-  static const steps = 24; // one turn; 12 of them a second
-  Timer? _timer;
-  int _step = 0;
+  bool _on = false;
+  ValueListenable<TickerModeData>? _tickers;
 
   void _sync() {
-    if (animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context)) {
-      _timer ??= Timer.periodic(const Duration(milliseconds: 1000 ~/ 12), (_) => setState(() => _step = (_step + 1) % steps));
+    final on = animateStatusSpinners && windowActive.value && !MediaQuery.disableAnimationsOf(context) && (_tickers?.value.enabled ?? true);
+    if (on == _on) return;
+    _on = on;
+    on ? _SpinClock.join() : _SpinClock.leave();
+    // A tab turning its tickers off does it while the tree builds: the rebuild waits for the frame's end.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
     } else {
-      _timer?.cancel();
-      _timer = null;
-      if (_step != 0) setState(() => _step = 0);
+      setState(() {});
     }
   }
 
@@ -144,28 +174,50 @@ class _SpinnerState extends State<_Spinner> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final t = TickerMode.getValuesNotifier(context);
+    if (!identical(t, _tickers)) {
+      _tickers?.removeListener(_sync);
+      _tickers = t..addListener(_sync);
+    }
     _sync();
   }
 
   @override
   void dispose() {
     windowActive.removeListener(_sync);
-    _timer?.cancel();
+    _tickers?.removeListener(_sync);
+    if (_on) _SpinClock.leave();
     super.dispose();
   }
 
+  // The clock drives the painter's repaint only: no widget listens to it, so a step builds nothing and marks nothing above the
+  // spinner's own layer dirty.
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-      child: Transform.rotate(angle: _step * 2 * pi / steps, child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color))));
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _ArcPainter(widget.color, _on ? _SpinClock.step : null)));
 }
 
+/// The spinner's step now (for tests).
+@visibleForTesting
+int debugSpinStep() => _SpinClock.step.value;
+
 class _ArcPainter extends CustomPainter {
-  _ArcPainter(this.color);
+  _ArcPainter(this.color, this.clock) : super(repaint: clock);
   final Color color;
+
+  /// The shared step clock while the spinner turns; null: still.
+  final ValueListenable<int>? clock;
 
   @override
   void paint(Canvas canvas, Size size) {
     final line = max(1.5, size.width * 0.16);
+    final step = clock?.value ?? 0;
+    if (step != 0) {
+      canvas
+        ..translate(size.width / 2, size.height / 2)
+        ..rotate(step * 2 * pi / _SpinClock.steps)
+        ..translate(-size.width / 2, -size.height / 2);
+    }
     canvas.drawArc((Offset.zero & size).deflate(line / 2), -pi / 2, 1.5 * pi, false,
         Paint()
           ..style = PaintingStyle.stroke
@@ -175,7 +227,7 @@ class _ArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ArcPainter old) => old.color != color;
+  bool shouldRepaint(_ArcPainter old) => old.color != color || !identical(old.clock, clock);
 }
 
 /// [line] without the state's word, which the row's icon already says: 'Idle · queue empty' reads 'queue empty'.
@@ -197,7 +249,7 @@ class StatusWord extends StatelessWidget {
       maxLines: 1,
       style: TextStyle(
           fontSize: size ?? kSmall,
-          color: status.textColor(Tokens.of(context)),
+          color: status.color(Tokens.of(context)),
           fontWeight: status == Status.needsYou ? FontWeight.w600 : FontWeight.w400));
 }
 
@@ -261,15 +313,24 @@ enum StatusKind { agent, subagent, shell }
 
 /// A rig's or loose agent's icon (a hub vs a single robot), neutral, with its
 /// status circle as a badge at the top right (bottom right would read as one run with a row's tally), so the row colors once.
+/// The colour of an agent's or shell's name, one rule for every list (the sidebar's rows and the Teams page's): its status colour,
+/// grey while idle or stopped, a running shell blue.
+Color nameInkOf(Status status, StatusKind kind, Tokens k) =>
+    kind == StatusKind.shell && status == Status.working ? Status.shell.color(k) : statusInk(status, k);
+
+/// The one rule for a status's ink: idle and stopped grey, every other status its own colour.
+Color statusInk(Status status, Tokens k) => status == Status.idle || status == Status.stopped ? k.muted : status.color(k);
+
 class StatusIcon extends StatelessWidget {
   const StatusIcon.rig(this.status, {super.key, this.ground})
       : icon = AppIconKind.rig,
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = false,
         kind = StatusKind.agent;
-  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint, this.word})
+  const StatusIcon.agent({super.key, this.ground, this.compact = false, this.runtime, this.tint, this.word, this.glyph})
       : status = null,
         icon = AppIconKind.agent,
         kind = StatusKind.agent;
@@ -280,15 +341,17 @@ class StatusIcon extends StatelessWidget {
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = true,
         kind = StatusKind.subagent;
 
-  /// A shell: a terminal glyph in violet, with the same state dot as an agent.
-  const StatusIcon.shell(this.status, {super.key, this.ground})
-      : icon = AppIconKind.shell,
+  /// A shell: its process's glyph (the prompt's by default), blue while it runs and grey when idle.
+  const StatusIcon.shell(this.status, {super.key, this.ground, AppIconKind glyph = AppIconKind.shell})
+      : icon = glyph,
         runtime = null,
         tint = null,
         word = null,
+        glyph = null,
         compact = true,
         kind = StatusKind.shell;
   final AppIconKind icon;
@@ -310,6 +373,9 @@ class StatusIcon extends StatelessWidget {
   /// border line and no rig badge (the tree already nests rig agents), so a 28dp row keeps its height.
   final bool compact;
 
+  /// The runtime logo's size when it is not the default (the team's Agents rows: 22).
+  final double? glyph;
+
   /// The row's background, for the gap ring behind the badge; the card surface by default.
   final Color? ground;
 
@@ -326,15 +392,15 @@ class StatusIcon extends StatelessWidget {
             message: word ?? RuntimeGlyph.label(runtime),
             triggerMode: word == null ? TooltipTriggerMode.manual : null,
             excludeFromSemantics: true,
-            child: RuntimeGlyph(runtime, size: isDesktop ? 16 : (compact ? 18 : 20), color: tint ?? k.muted),
+            child: RuntimeGlyph(runtime, size: glyph ?? (isDesktop ? 16 : (compact ? 18 : 20)), color: tint ?? k.muted),
           )
         else
           AppIcon(icon,
               size: kind == StatusKind.agent || icon == AppIconKind.rig ? (compact ? 18 : 22) : 17,
               color: switch (kind) {
                 // A subagent takes the state colour of what it is doing; idle and stopped stay grey.
-                StatusKind.subagent => status == Status.idle || status == Status.stopped ? k.muted : status!.color(k),
-                StatusKind.shell => k.shell,
+                StatusKind.subagent => statusInk(status!, k),
+                StatusKind.shell => nameInkOf(status!, StatusKind.shell, k),
                 StatusKind.agent => k.muted,
               }),
         // Only a rig has the badge: a subagent's state is at its row's right end, like an agent's; a shell has none.
@@ -365,7 +431,7 @@ class StatusCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final c = status.textColor(k);
+    final c = status.color(k);
     return Semantics(
       label: '$count ${status.label}',
       excludeSemantics: true,

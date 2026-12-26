@@ -126,7 +126,7 @@ class _RigMessagesSectionState extends State<RigMessagesSection> with Polling {
                     child: Text(_route(m),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: mono(context, size: kSmall, color: k.ink).copyWith(fontWeight: FontWeight.w600)),
+                        style: metaText(context, color: k.ink, weight: FontWeight.w600)),
                   ),
                   if (m.at case final at?) Text(agoPhrase(at), style: TextStyle(fontSize: kSmall, color: k.faint)),
                 ]),

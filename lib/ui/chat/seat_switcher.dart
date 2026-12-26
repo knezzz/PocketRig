@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../../data/host_store.dart' show isDesktop;
 import '../../models.dart';
 import '../kit.dart' show seatLabel;
 import '../status_shape.dart';
+import '../steady_text.dart';
 import '../theme.dart';
 
 /// The rig's agents under a chat or terminal header, as underline tabs: one
@@ -62,11 +64,9 @@ class _Tab extends StatelessWidget {
             border: Border(bottom: BorderSide(color: on ? k.ink : Colors.transparent, width: 2)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            StatusShape(Status.of(seat.state), size: 8, semantics: false),
+            StatusShape(statusOf(seat, activeFeedOf(context)), size: 8, semantics: false),
             const SizedBox(width: 7),
-            Text(seat.logicalId,
-                style: TextStyle(
-                    fontSize: kText, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+            SteadyText(seat.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.ink : k.muted)),
           ]),
         ),
       ),

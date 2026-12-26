@@ -8,9 +8,6 @@ import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/git_status.dart' show GitStatus, PullRequest;
 import 'package:pocket_rig/ui/chat/git_cards.dart' show GitBar;
-import 'package:pocket_rig/ui/rig/overview_tab.dart' show eventStatus, prStatus;
-import 'package:pocket_rig/ui/rig/progress_tab.dart' show sliceStatus;
-import 'package:pocket_rig/ui/rig/work_queue_screen.dart' show queueStatus;
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -75,14 +72,14 @@ void main() {
       expect(tester.renderObject(find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint))),
           paints..arc(sweepAngle: 1.5 * math.pi), reason: 'a still three-quarter ring');
       expect(await tickers(still: false), 0, reason: 'no ticker: a timer steps the ring');
-      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
-      final before = turn();
+      final ring = find.descendant(of: find.byType(StatusShape), matching: find.byType(CustomPaint)).first;
+      final before = debugSpinStep();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(turn(), isNot(before), reason: 'it turns');
-      expect(turn(), Matrix4.rotationZ(math.pi / 12), reason: '15 degrees a step: one turn in 2 s');
+      expect(debugSpinStep(), (before + 1) % 24, reason: '15 degrees a step (the clock moved on): one turn in 2 s');
+      expect(ring, paints..rotate(angle: 2 * math.pi * debugSpinStep() / 24), reason: 'it is drawn turned');
       windowActive.value = false;
       await tester.pump();
-      expect(turn(), Matrix4.identity(), reason: 'in the background it is still');
+      expect(ring, isNot(paints..rotate()), reason: 'in the background it is still');
       await tester.pump(const Duration(seconds: 1));
       expect(tester.binding.hasScheduledFrame, isFalse, reason: 'in the background nothing runs');
     });
@@ -92,12 +89,11 @@ void main() {
       addTearDown(() => animateStatusSpinners = false);
       await tester.pumpWidget(const MaterialApp(home: Center(child: StatusShape(Status.working, size: 12))));
       await tester.pump();
-      Matrix4 turn() => tester.firstWidget<Transform>(find.descendant(of: find.byType(StatusShape), matching: find.byType(Transform))).transform;
-      var changes = 0, last = turn();
+      var changes = 0, last = debugSpinStep();
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        if (turn() != last) changes++;
-        last = turn();
+        if (debugSpinStep() != last) changes++;
+        last = debugSpinStep();
       }
       expect(changes, inInclusiveRange(8, 16), reason: 'new ring positions in 60 vsyncs (about a second); a ticker moves it at every one');
     });
@@ -105,14 +101,6 @@ void main() {
     testWidgets('only working marks spin: an online computer, passed checks and open work are a still ring', (tester) async {
       animateStatusSpinners = true;
       addTearDown(() => animateStatusSpinners = false);
-      expect([queueStatus('in-progress'), sliceStatus('active'), prStatus(PullRequest(number: 1, title: 't', state: 'OPEN'))],
-          everyElement(Status.ok));
-      // History and finished work: nothing there is running now.
-      for (final type in ['node.launched', 'node.startup_ready', 'rig.created', 'restore.completed', 'session.stopped', 'seat.failed']) {
-        expect(eventStatus(RigEvent(seq: 1, type: type, data: const {})), isNot(anyOf(Status.working, Status.shell)), reason: type);
-      }
-      expect(eventStatus(RigEvent(seq: 1, type: 'agent.activity', data: const {'activity': {'state': 'running'}})), Status.ok);
-      expect([queueStatus('done'), sliceStatus('done')], everyElement(Status.stopped));
       // Passed checks in the chat's git line.
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(body: GitBar(git: GitStatus(pr: PullRequest(number: 1, title: 't', state: 'OPEN', checksPassed: 3)), onTap: () {}))));
@@ -159,11 +147,11 @@ void main() {
 
   test('text takes the state color, except idle and stopped, which read muted', () {
     const k = Tokens.dark;
-    expect(Status.working.textColor(k), k.added);
-    expect(Status.needsYou.textColor(k), k.wait);
-    expect(Status.shell.textColor(k), k.added, reason: "a seat on a shell says 'Working': the same word, the same colour (its mark keeps the shell colour)");
-    expect(Status.idle.textColor(k), k.muted);
-    expect(Status.stopped.textColor(k), k.muted, reason: 'not the mark\'s faint');
+    expect(Status.working.color(k), k.added);
+    expect(Status.needsYou.color(k), k.wait);
+    expect(Status.shell.color(k), k.shell, reason: "a seat on a shell says 'Working' in the shell blue, from the status table");
+    expect(Status.idle.color(k), k.muted);
+    expect(Status.stopped.color(k), k.muted, reason: 'not the mark\'s faint');
   });
 
   testWidgets('the rig icon carries a labelled status badge; the agent icon is the runtime logo alone', (tester) async {
@@ -226,13 +214,13 @@ void main() {
     }
   });
 
-  testWidgets('a shell or monitor says Working, so it is the Working green (mark, spinner and the waiting line): one status, one colour', (tester) async {
+  testWidgets('a shell or monitor says Working in the shell blue (mark, spinner and the waiting line): the status table has it', (tester) async {
     for (final k in [Tokens.light, Tokens.dark]) {
-      expect(Status.shell.color(k), Status.working.color(k));
+      expect(Status.shell.color(k), k.shell);
     }
     await tester.pumpWidget(MaterialApp(
         theme: buildTheme(Tokens.light, Brightness.light),
         home: const Material(child: AgentRow(name: 'lead', status: Status.shell, task: 'monitor: deploy'))));
-    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.added);
+    expect(tester.widget<Text>(find.text('monitor: deploy')).style!.color, Tokens.light.shell);
   });
 }

@@ -23,7 +23,7 @@ import 'package:pocket_rig/ui/tiles_screen.dart' show TilesScreen;
 
 import 'app_icon_finders.dart';
 import 'package:pocket_rig/ui/app_icon.dart';
-import 'golden/fixtures.dart';
+import 'package:pocket_rig/ui/team_view_button.dart';import 'golden/fixtures.dart';
 
 Future<void> _open(WidgetTester tester, {String path = app, bool loose = false}) async {
   final store = await installFakes();
@@ -151,7 +151,7 @@ void main() {
     for (final s in seats) {
       final chip = find.bySemanticsLabel('${s.logicalId}, ${Status.of(s.state).label}');
       expect(chip, findsOneWidget, reason: s.logicalId);
-      expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).textColor(Tokens.light));
+      expect(tester.widget<Text>(inTile(find.text(s.logicalId))).style!.color, Status.of(s.state).color(Tokens.light));
       expect(inTile(find.byTooltip(Status.of(s.state).label)), findsWidgets, reason: 'the word on hover');
     }
     // The sidebar's order: by name, whatever each is doing.
@@ -159,7 +159,7 @@ void main() {
     expect(xs, [...xs]..sort());
     // An idle chip's wash is grey over the surface, not over the amber of its tile.
     final wash = tester.widget<Material>(find.ancestor(of: inTile(find.text('tests')), matching: find.byType(Material)).first).color;
-    expect(wash, Color.alphaBlend(Status.idle.textColor(Tokens.light).withValues(alpha: 0.16), Tokens.light.surface));
+    expect(wash, Color.alphaBlend(Status.idle.color(Tokens.light).withValues(alpha: 0.16), Tokens.light.surface));
     expect(find.byType(SeatLeaf), findsNothing, reason: 'a team\'s agents are only its chips');
     await tester.tap(inTile(find.text('conveyor')));
     await tester.pump();
@@ -358,8 +358,8 @@ void main() {
     await _open(tester);
     await _tab(tester, 'Worktrees');
     final head = find.byTooltip('Worktree actions').first;
-    final rig = find.byTooltip('Team actions').first;
-    expect(tester.getRect(head).right, tester.getRect(rig).right);
+    final rig = find.byType(TeamViewButton).first;
+    expect(tester.getRect(head).right, closeTo(tester.getRect(rig).right, 2.5), reason: 'its ⋯ ends where the team rows\' view button does');
     final rule = find.descendant(
         of: find.ancestor(of: head, matching: find.byType(InkWell)).first, matching: find.byType(Divider));
     expect(tester.getRect(rule.first).right, closeTo(tester.getRect(head).left - 8, 2.5),

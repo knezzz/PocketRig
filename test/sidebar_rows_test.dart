@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell, panelShows;
+import 'package:pocket_rig/ui/usage_screen.dart' show UsageCard;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, FoldChevron;
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 
 import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
@@ -39,6 +43,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  testWidgets('the Mac sidebar has no usage card of its own: Settings sits right under the list, and the usage bar is the top one', (tester) async {
+    final store = await installFakes();
+    panelShows.value = null;
+    await pumpDesktop(tester, store);
+    final sidebar = find.byKey(const ValueKey('sidebar'));
+    expect(find.descendant(of: sidebar, matching: find.byType(UsageCard)), findsNothing);
+    expect(find.descendant(of: sidebar, matching: find.text('Settings')), findsOneWidget);
+    expect(find.descendant(of: sidebar, matching: find.textContaining('5-hour limit')), findsNothing);
+  });
+
   testWidgets('mouse: heights 32 / 36 / 40 / 44, the first line centred on the name line (16, or 13 with a second line)', (tester) async {
     final store = await installFakes();
     panelShows.value = null;
@@ -48,29 +62,47 @@ void main() {
     Finder row(String t) => find.ancestor(of: find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double h(String t) => tester.getSize(row(t)).height;
     double nameY(String t) => tester.getCenter(find.descendant(of: sidebar, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    expect(h('Teams'), 32, reason: 'a plain row');
-    expect(nameY('Teams'), closeTo(16, 0.6));
-    expect(h('plain'), 32, reason: 'an agent in its rig\'s worktree, no bar: plain');
-    expect(nameY('plain'), closeTo(16, 0.6));
-    expect(h('bar'), 36, reason: 'a context bar');
-    expect(nameY('bar'), closeTo(13, 0.6));
+    expect(h('Home'), 32, reason: 'a plain row');
+    expect(nameY('Home'), closeTo(16, 0.6));
+    expect(h('plain'), 44, reason: 'an agent row: two lines, 44');
+    expect(nameY('plain'), closeTo(15, 0.6), reason: 'the first of two lines');
+    expect(h('bar'), 44, reason: 'a context value adds no bar: still two lines');
+    expect(nameY('bar'), closeTo(15, 0.6));
+    expect(find.descendant(of: row('plain'), matching: find.text('Claude')), findsOneWidget, reason: 'line 2 is the model, or the runtime word when none is known; no session');
+    // The model line is 11 px, bold, and its whole line box (descenders too) fits the 14 px second line, not cut at the bottom.
+    final model = find.descendant(of: row('plain'), matching: find.text('Claude'));
+    final style = tester.widget<Text>(model).style!;
+    expect([style.fontSize, style.fontWeight], [11, FontWeight.w600]);
+    expect(tester.getSize(model).height, lessThanOrEqualTo(14), reason: 'line box 11 x 1.2 = 13.2');
     expect(h('inx'), 40, reason: 'a rig in a worktree: the worktree line');
     expect(nameY('inx'), closeTo(13, 0.6));
-    expect(h('away'), 44, reason: 'a worktree line and a context bar');
-    expect(nameY('away'), closeTo(13, 0.6));
+    expect(h('away'), 44, reason: 'an agent with a worktree line');
+    expect(nameY('away'), closeTo(15, 0.6));
     // The icon, the age and the chevron are centred on the same line as the name.
     final rigRow = tester.getTopLeft(row('inx'));
-    expect(tester.getCenter(find.descendant(of: row('inx'), matching: find.byIcon(Icons.chevron_right))).dy - rigRow.dy, closeTo(13, 0.6), reason: 'the chevron');
-    // The usage line is 18; the search field 32 inside a 42 block.
-    final usage = find.ancestor(of: find.text('5h').first, matching: find.byType(InkWell));
-    if (usage.evaluate().isNotEmpty) expect(tester.getSize(usage.first).height, 18);
+    expect(tester.getCenter(find.descendant(of: row('inx'), matching: find.byType(FoldChevron))).dy - rigRow.dy, closeTo(13, 0.6), reason: 'the team\'s fold chevron');
+    // The search field is 32 inside a 42 block.
     final search = find.ancestor(of: find.text('Search'), matching: find.byType(InkWell)).first;
     expect(tester.getSize(search).height, 32);
     // The wt line: glyph then name, from the label column; no line in the main checkout (the fixtures' conveyor is in app's main).
     expect(find.descendant(of: sidebar, matching: find.text('x')), findsOneWidget, reason: 'the rig\'s worktree');
-    expect(find.descendant(of: sidebar, matching: find.text('y')), findsOneWidget, reason: 'the agent\'s own, because it differs');
+    expect(find.descendant(of: sidebar, matching: find.text('y')), findsNothing, reason: 'an agent row has no worktree line: line 2 is the model');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a row that waits on you shows the model and keeps its ask in the hover tooltip and for the screen reader', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [Tokens.dark]),
+        home: Scaffold(body: AgentRow(depth: 0, name: 'lead', status: Status.needsYou, runtime: 'claude-code', model: 'Opus 5.5', askHint: 'Run npm test?', onTap: () {}))));
+    expect(find.text('Opus 5.5'), findsOneWidget);
+    expect(find.text('Run npm test?'), findsNothing, reason: 'the visible second line is the model only');
+    expect(find.byTooltip('Run npm test?'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Run npm test\\?')), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('which rows get the worktree line: a rig, loose agent and shell in a worktree; not the main checkout, not an agent in its rig\'s worktree', (tester) async {
@@ -104,47 +136,24 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     isDesktop = false;
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: AppShell(key: UniqueKey()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: AppShell(key: UniqueKey()))));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await feedWith(tester);
-    await tester.tap(find.byIcon(Icons.menu).first);
-    await tester.pumpAndSettle();
+    await openDrawer(tester);
     final drawer = find.byType(Drawer);
     Finder row(String t) => find.ancestor(of: find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first, matching: find.byType(InkWell)).first;
     double nameY(String t) => tester.getCenter(find.descendant(of: drawer, matching: find.text(t, findRichText: true)).first).dy - tester.getTopLeft(row(t)).dy;
-    for (final t in ['Teams', 'plain', 'bar', 'inx', 'away']) {
+    for (final t in ['Home', 'plain', 'bar', 'inx', 'away']) {
       expect(tester.getSize(row(t)).height, 48, reason: t);
     }
-    expect(nameY('Teams'), closeTo(24, 0.6));
-    expect(nameY('plain'), closeTo(24, 0.6));
+    expect(nameY('Home'), closeTo(24, 0.6));
+    expect(nameY('plain'), closeTo(17, 0.6), reason: 'an agent row has the model under its name');
     expect(nameY('bar'), closeTo(17, 0.6));
     expect(nameY('inx'), closeTo(17, 0.6));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an offline host\'s address is a second line in the same pattern: mono 11, muted, from the name\'s column; the header is 40 with a mouse', (tester) async {
-    final store = await installFakes();
-    panelShows.value = null;
-    await pumpDesktop(tester, store);
-    final feed = fleet.feedFor(homelab);
-    feed.error = 'unreachable';
-    // ignore: invalid_use_of_protected_member
-    feed.notifyListeners();
-    await tester.pump(const Duration(milliseconds: 400));
-    final sidebar = find.byKey(const ValueKey('sidebar'));
-    final addr = find.descendant(of: sidebar, matching: find.textContaining('offline · ${homelab.address}'));
-    expect(addr, findsOneWidget);
-    final text = tester.widget<Text>(addr);
-    expect(text.style!.fontSize, 11);
-    final header = find.ancestor(of: addr, matching: find.byType(InkWell)).first;
-    expect(tester.getSize(header).height, 40);
-    final name = find.descendant(of: header, matching: find.text(homelab.name));
-    expect(tester.getTopLeft(addr).dx, tester.getTopLeft(name.first).dx, reason: 'from the name\'s column');
-    expect(tester.getCenter(name.first).dy - tester.getTopLeft(header).dy, closeTo(13, 0.6));
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
 }

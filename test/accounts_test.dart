@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
+import 'package:pocket_rig/clock.dart' show debugClock;
 import 'package:pocket_rig/data/accounts.dart';
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
@@ -50,6 +51,10 @@ Map<String, List<AccountReading>> shared(Map<String, Object?> onA, Map<String, O
 List<int> used(Map<String, List<AccountReading>> m) => [m['a']!.single.windows.first.usedPercent, m['b']!.single.windows.first.usedPercent];
 
 void main() {
+  // The fixtures' windows reset at 20:00 on 2026-12-08: before that, they have a reading.
+  setUp(() => debugClock = DateTime.utc(2026, 12, 8, 19));
+  tearDown(() => debugClock = null);
+
   test('one Claude account on two computers: each keeps its entry, both show the freshest numbers', () {
     final m = shared(claude(used: 40, seen: '2026-12-08T17:00:00Z'), claude(used: 55, resets: '2026-12-08T20:01:30Z'));
     expect(used(m), [55, 55]);
@@ -98,6 +103,16 @@ void main() {
     expect(posted..sort(), ['claude', 'codex']);
     expect(accountsNow.value['a']!.single.windows.single.usedPercent, 60);
     expect(jsonEncode(usageRingsJson(await fetchUsage([a]))), isNot(contains(email)));
+  });
+
+  test('the strip, rings and widgets json read the current login (usage[]), not the hostUsage seat reading', () async {
+    addTearDown(() {
+      OpenRigClient.factory = OpenRigClient.new;
+    });
+    OpenRigClient.factory = (h) => OpenRigClient(h, httpClient: MockClient((req) async => http.Response(jsonEncode({'hostUsage': hostUsage, 'usage': [claude(used: 77)]}), 200)));
+    final got = (await fetchUsage([a])).single.$2;
+    expect(got.single.provider, 'claude');
+    expect(got.single.windows.single.usedPercent, 77, reason: 'the account line\'s 77, not the seat\'s 12');
   });
 
   test('no usage[]: the daemon is not asked to read anything', () async {

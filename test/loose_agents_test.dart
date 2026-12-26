@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
@@ -162,6 +163,23 @@ void main() {
         .map((a) => a.id), ['scratch', 'sess-tab'], reason: 'one found is not kept again');
   });
 
+  test('a seat of a rig is never loose: a hook entry with no tmux name matches the seat by its Claude session id', () {
+    final hook = jsonEncode([
+      {'id': 'sess-seat', 'cwd': '/w/atlas', 'at': 1, 'firstSeen': 1}, // no tmux field: started where tmux's variable was unset
+      {'id': 'sess-seat', 'cwd': '/w/atlas', 'tmux': 'atlas-lead', 'at': 1, 'firstSeen': 1}, // the same seat, with its name
+      {'id': 'sess-own', 'cwd': '/w/notes', 'at': 1, 'firstSeen': 1}, // not any seat's
+    ]);
+    final seat = Seat(rigId: 'r', logicalId: 'lead', runtime: 'claude-code', sessionName: 'atlas-lead', resumeToken: 'sess-seat');
+    final seatNoName = Seat(rigId: 'r', logicalId: 'dev', runtime: 'claude-code', resumeToken: 'sess-dev'); // no session name in this poll
+    final rig = RigWithSeats(Rig(id: 'r', name: 'atlas', nodeCount: 2, runningCount: 2, attentionCount: 0, status: 'running'), [seat, seatNoName]);
+    final by = managedBy([rig]);
+    final all = mergeLooseAgents(const [], parseHookFile(hook), by.sessions, managedClaudeIds: by.claudeIds);
+    expect(all.map((a) => a.claudeSessionId), ['sess-own'], reason: 'only the agent no rig owns is loose');
+    final dev = parseHookFile(jsonEncode([{'id': 'sess-dev', 'cwd': '/w/atlas', 'at': 1, 'firstSeen': 1}]));
+    expect(mergeLooseAgents(const [], dev, by.sessions, managedClaudeIds: by.claudeIds), isEmpty, reason: 'a seat with no session name is matched by its id');
+    expect(keepLooseAgents(dev, const [], [rig], daemonFailed: true, sshFailed: true), isEmpty, reason: 'and a failed round does not keep it as loose');
+  });
+
   test('loose agents join the project of their folder', () {
     final agents = mergeLooseAgents(
         discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(), parseHookFile(looseHookFile), {});
@@ -229,7 +247,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(AppScope(
       store: store,
-      child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture())),
+      child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent(), rigs: rigsWithSeatsFromFixture())),
     ));
     await tester.pump();
 
@@ -269,7 +287,7 @@ void main() {
           return fakeShell(cmd);
         });
     final tab = LooseAgent(id: 'abcd-1', claudeSessionId: 'abcd-1', runtime: 'claude-code', cwd: '/w/My App');
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
     await tester.pump();
 
     await tester.ensureVisible(find.text('Restart in tmux…'));
@@ -296,7 +314,7 @@ void main() {
     Future<void> open(WidgetTester tester, Future<SshExec> Function(Host) connect) async {
       final store = await installFakes();
       SshExec.debugConnect = connect;
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
       await tester.pump();
       await tester.ensureVisible(find.text('Restart in tmux…'));
       await tester.tap(find.text('Restart in tmux…'));
@@ -310,7 +328,7 @@ void main() {
       final store = await installFakes();
       final check = Completer<String>();
       SshExec.debugConnect = (h) async => SshExec.fake((cmd) => check.future);
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: tab))));
+      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: tab))));
       await tester.pump();
       await tester.ensureVisible(find.text('Restart in tmux…'));
       await tester.tap(find.text('Restart in tmux…'));
@@ -366,7 +384,7 @@ void main() {
   testWidgets('the agent screen\'s ⋯ is the same list the chat has: Open chat, Open terminal, Rename, red Kill session…',
       (tester) async {
     final store = await installFakes();
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent()))));
     await tester.pump();
     await tester.tap(find.byTooltip('Agent options'));
     await tester.pumpAndSettle();
@@ -384,7 +402,7 @@ void main() {
           commands.add(cmd);
           return cmd.contains('SessionEnd') ? 'pocketrig-kill-ok\n' : fakeShell(cmd);
         });
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: agent))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: agent))));
     await tester.pump();
     expect(find.text('Kill session…'), findsNothing);
     await tester.tap(find.text('Remove from list…'));
@@ -407,7 +425,7 @@ void main() {
           if (cmd.contains('pocketrig-kill-ok')) return reply;
           return fakeShell(cmd);
         });
-    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: LooseAgentScreen(agent: scratchAgent()))));
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: LooseAgentScreen(agent: scratchAgent()))));
     await tester.pump();
 
     Future<void> kill() async {
@@ -802,5 +820,22 @@ esac''');
 
   test('session names are tmux safe', () {
     expect(restartSessionName('/w/My.App', '5091364c-8453'), 'claude-my-app-5091');
+  });
+
+  test('a loose Claude agent is named by its chat title, a label wins, and the session shows under a title only', () {
+    final a = LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's');
+    expect((a.name, a.sessionLine), ('s', null));
+    final merged = mergeLooseAgents([a], const [], const {}, titles: {'s': 'Fix retry'}).single;
+    expect((merged.name, merged.sessionLine), ('Fix retry', 's'));
+    final labelled = mergeLooseAgents([LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's')], const [], const {}, labels: {'s': 'Mine'}, titles: {'s': 'Fix retry'}).single;
+    expect(labelled.name, 'Mine');
+    final codex = mergeLooseAgents([LooseAgent(id: 'c', runtime: 'codex', tmuxSession: 'c')], const [], const {}, titles: {'c': 'host'}).single;
+    expect(codex.name, 'c');
+  });
+
+  test('a hook merge keeps the label and the chat title (the chat polls the hook while it is open)', () {
+    final a = LooseAgent(id: 's', runtime: 'claude-code', tmuxSession: 's')..label = 'Mine'..title = 'Fix retry';
+    final m = a.mergeHook(LooseAgent(id: 's', claudeSessionId: 'x', runtime: 'claude-code'));
+    expect((m.label, m.title, m.name), ('Mine', 'Fix retry', 'Mine'));
   });
 }

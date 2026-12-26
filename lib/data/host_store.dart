@@ -64,15 +64,30 @@ class HostStore extends ChangeNotifier {
     return on.isEmpty ? null : on.first;
   }
 
+  /// False only after a read the keychain refused: an empty list is real otherwise. That happens when the iPhone is locked, or its
+  /// protected data is not up yet (the first launch after an install); nothing is written back until a read works.
+  bool loaded = true;
+  Timer? _retry;
+
   Future<void> load() async {
-    final raw = await _storage.read(key: _key);
-    all.clear();
-    if (raw != null) {
-      final list = jsonDecode(raw) as List;
-      all.addAll(list.cast<Map>().map((m) => Host.fromJson(m.cast())));
+    _retry?.cancel();
+    try {
+      final raw = await _storage.read(key: _key);
+      final fresh = <Host>[];
+      if (raw != null) fresh.addAll((jsonDecode(raw) as List).cast<Map>().map((m) => Host.fromJson(m.cast())));
+      _activeId = await _storage.read(key: _activeKey);
+      sidebarWidth = double.tryParse(await _storage.read(key: _sidebarKey) ?? '') ?? defaultSidebarWidth;
+      all
+        ..clear()
+        ..addAll(fresh);
+      loaded = true;
+    } catch (e) {
+      loaded = false;
+      logWarning('hosts: keychain read failed, trying again: $e');
+      _retry = Timer(const Duration(seconds: 5), load);
+      notifyListeners();
+      return;
     }
-    _activeId = await _storage.read(key: _activeKey);
-    sidebarWidth = double.tryParse(await _storage.read(key: _sidebarKey) ?? '') ?? defaultSidebarWidth;
     try {
       rigViews = (jsonDecode(await _storage.read(key: _viewsKey) ?? '{}') as Map).cast<String, String>();
     } catch (_) {
@@ -123,6 +138,15 @@ class HostStore extends ChangeNotifier {
     await _storage.write(key: _mainKey, value: jsonEncode(mainPicks));
   }
 
+  /// The app came back to the front: reads the hosts again if the last read was refused.
+  Future<void> reloadIfNeeded() => loaded ? Future.value() : load();
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+
   /// Keeps the sidebar's width (written when a drag ends).
   Future<void> setSidebarWidth(double w) async {
     sidebarWidth = w;
@@ -133,6 +157,7 @@ class HostStore extends ChangeNotifier {
   Future<void> save() => _save();
 
   Future<void> _save() async {
+    if (!loaded) return; // an unread list is not an empty one: writing it would erase the saved hosts
     await _storage.write(key: _key, value: jsonEncode(all.map((h) => h.toJson()).toList()));
     if (_activeId != null) await _storage.write(key: _activeKey, value: _activeId);
     notifyListeners();

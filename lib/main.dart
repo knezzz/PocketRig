@@ -117,7 +117,7 @@ class PocketRigApp extends StatefulWidget {
   State<PocketRigApp> createState() => _PocketRigAppState();
 }
 
-class _PocketRigAppState extends State<PocketRigApp> {
+class _PocketRigAppState extends State<PocketRigApp> with WidgetsBindingObserver {
   late final DeepLinks? _links = widget.deepLinks ? (DeepLinks(widget.store, navigatorKey)..start()) : null;
 
   // Tokens go to every host that has notifications set up; a failed host is skipped (the next launch retries).
@@ -137,6 +137,7 @@ class _PocketRigAppState extends State<PocketRigApp> {
     super.initState();
     // Here, not in main(): the demo build has its own main, and its first menu would open at the window's top left.
     trackMenuAnchor();
+    WidgetsBinding.instance.addObserver(this);
     fleet.remember = widget.store.rememberFolders;
     fleet.saveViews = widget.store.setRigViews;
     fleet.loadViews(widget.store.rigViews);
@@ -144,7 +145,13 @@ class _PocketRigAppState extends State<PocketRigApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.store.reloadIfNeeded();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _links?.dispose();
     super.dispose();
   }

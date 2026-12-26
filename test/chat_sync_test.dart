@@ -178,6 +178,11 @@ void main() {
     s.stop();
   });
 
+  test('the default interval is 20 s: three cycles a minute at rest', () {
+    final s = ChatSync(host: () => host, seats: () => const [], cache: db);
+    expect(s.every, const Duration(seconds: 20));
+  });
+
   test('the timer starts a cycle every [every], not every second one', () async {
     log('a', [line(0)]);
     var runs = 0;

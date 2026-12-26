@@ -107,7 +107,7 @@ class ChatSync {
     required this.host,
     required this.seats,
     this.onLines,
-    this.every = const Duration(seconds: 10),
+    this.every = const Duration(seconds: 20), // 3 cycles a minute at rest, as the redesign's timer ran
     ChatCache? cache,
     Future<Uint8List> Function(String script)? exec,
   })  : _cache = cache,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
@@ -33,56 +34,87 @@ abstract class TerminalTransport {
   Future<void> close();
 }
 
-/// SSH over Tailscale: a login shell with a command typed into it, so the
-/// user's PATH (Homebrew tmux on macOS) is loaded exactly as in Terminal.app.
+/// The connection under a terminal dropped (not: its program ended). The terminal can be opened again.
+class TerminalLost implements Exception {
+  const TerminalLost(this.host);
+  final String host;
+  @override
+  String toString() => 'Lost the SSH connection to $host.';
+}
+
+/// [command] in the user's login shell, for sshd to run in a pty. Not typed into an interactive shell: that waited for
+/// .zshrc (often half a second and more) and showed the command. PATH is the login files' plus Homebrew's, as
+/// [SshExec.runLogin] has it; where tmux still isn't on it, the interactive shell's PATH is used after all.
+/// `sh` on the outside, so a login shell that isn't POSIX (fish) only gets words it knows.
+///
+/// Quoted without backslashes ([shQuote] escapes with one): three quotings deep, fish would read them its own way.
+String loginTerminalCommand(String command) {
+  String q(String s) => "'${s.replaceAll("'", "'\"'\"'")}'";
+  final inner = 'command -v tmux >/dev/null 2>&1 || exec "\$SHELL" -lic ${q(command)}; $command';
+  final outer = 'PATH="\$PATH:/opt/homebrew/bin:/usr/local/bin"; SHELL="\${SHELL:-/bin/sh}"; export PATH SHELL; '
+      'exec "\$SHELL" -lc ${q(inner)}';
+  return 'exec sh -c ${q(outer)}';
+}
+
+/// SSH over Tailscale: a pty on the computer's shared connection ([sshPool]), so a terminal or a tile opens without a
+/// connect, key exchange and login of its own.
 class SshTerminal implements TerminalTransport {
-  SshTerminal._(this._client, this._session, this.label, this._slot);
+  SshTerminal._(this._client, this._session, this._slot, this._host, this.label);
 
   final SSHClient _client;
   final void Function() _slot; // the shell's place among the connection's channels (sshd counts it with the execs)
   final SSHSession _session;
+  final String _host;
   @override
   final String label;
+  bool _closed = false;
+
+  /// [command] is an `exec …` line run by the login shell ([loginTerminalCommand]); with [typed] it is typed into an
+  /// interactive one instead, which stays when the command ends.
   static Future<TerminalTransport> connect(
     Host host, {
     String? command,
+    bool typed = false,
     required String label,
     int cols = 80,
     int rows = 24,
   }) async {
     if (host.isLocal) return LocalTerminal.start(command: command, label: label.replaceFirst('ssh · ', ''), cols: cols, rows: rows);
-    final client = await sshPool.lease(host); // a channel on the computer's shared connection, not a connection of its own
-    final SSHSession session;
-    final void Function() slot;
-    try {
-      slot = await takeSlot(client);
-    } catch (_) {
-      sshPool.release(client);
-      rethrow;
-    }
-    try {
-      session = await SshLog.instance.track(
-        host,
-        'shell ${cols}x$rows${command == null ? '' : ' → $command'}',
-        () => client.shell(pty: SSHPtyConfig(width: cols, height: rows)),
-        show: (_) => '<interactive>',
-      );
-    } catch (_) {
-      slot();
-      sshPool.release(client);
-      rethrow;
-    }
-    session.done.then((_) => slot(), onError: (_) => slot());
-    if (command != null) {
-      session.write(Uint8List.fromList(utf8.encode('$command\n')));
-    }
-    return SshTerminal._(client, session, label, slot);
+    final pty = SSHPtyConfig(width: cols, height: rows);
+    final (client, (session, slot)) = await SshLog.instance.track(
+      host,
+      'shell ${cols}x$rows${command == null ? '' : ' → $command'}',
+      () => sshPool.openChannel<(SSHSession, void Function())>(host, (c) async {
+        final slot = await takeSlot(c);
+        try {
+          final opening = command == null || typed ? c.shell(pty: pty) : c.execute(loginTerminalCommand(command), pty: pty);
+          final session = await opening.timeout(const Duration(seconds: 15), onTimeout: () {
+            opening.then(endSession, onError: (Object _) {}); // it may still open: nobody would close it
+            unawaited(sshPool.failed(c)); // a dead link: dropped, so the next try connects
+            throw TimeoutException('No answer from ${host.name}', const Duration(seconds: 15));
+          });
+          session.done.then((_) => slot(), onError: (_) => slot());
+          return (session, slot);
+        } catch (_) {
+          slot();
+          rethrow;
+        }
+      }),
+      show: (_) => '<interactive>',
+    );
+    if (command != null && typed) session.write(Uint8List.fromList(utf8.encode('$command\n')));
+    return SshTerminal._(client, session, slot, host.name, label);
   }
 
+  /// Ends with a [TerminalLost] error when the connection went, without one when the program ended.
   @override
-  Stream<String> get output => _session.stdout
-      .cast<List<int>>()
-      .transform(const Utf8Decoder(allowMalformed: true));
+  late final Stream<String> output = _session.stdout.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).transform(
+      StreamTransformer.fromHandlers(
+          handleError: (e, s, sink) => _client.isClosed ? null : sink.addError(e, s),
+          handleDone: (sink) {
+            if (_client.isClosed && !_closed) sink.addError(TerminalLost(_host));
+            sink.close();
+          }));
 
   @override
   void sendRaw(String data) =>
@@ -91,9 +123,12 @@ class SshTerminal implements TerminalTransport {
   @override
   void resize(int cols, int rows) => _session.resizeTerminal(cols, rows);
 
+  /// Closes the channel (tmux detaches) and gives the connection back.
   @override
   Future<void> close() async {
-    _session.close();
+    if (_closed) return;
+    _closed = true;
+    endSession(_session);
     _slot();
     sshPool.release(_client);
   }
@@ -184,12 +219,13 @@ String? seatAttachCommand(Seat seat) {
   return attach == null ? null : 'exec ${tmuxUtf8(attach)}';
 }
 
-/// A seat opens as SSH + `tmux attach`, a project shell as an SSH login shell.
 /// Tests replace this to show a canned terminal.
 @visibleForTesting
 Future<TerminalTransport> Function(Host host, TerminalTarget target)? debugOpenTerminal;
 
-Future<TerminalTransport> openTerminal(Host host, TerminalTarget target) async {
+/// A seat opens as SSH + `tmux attach`, a project shell as an SSH login shell (which stays where there is no tmux).
+/// [cols] x [rows] is the size it opens at, so tmux draws once: opened at 80x24 it drew twice, and reflowed the agent's window.
+Future<TerminalTransport> openTerminal(Host host, TerminalTarget target, {int cols = 80, int rows = 24}) async {
   if (debugOpenTerminal != null) return debugOpenTerminal!(host, target);
   switch (target) {
     case SeatTarget(:final seat):
@@ -199,10 +235,10 @@ Future<TerminalTransport> openTerminal(Host host, TerminalTarget target) async {
         throw OpenRigException('This agent has no tmux session to attach to.');
       }
       return SshTerminal.connect(host,
-          command: attach, label: 'ssh · ${host.name} · ${session ?? seat.logicalId}');
+          command: attach, label: 'ssh · ${host.name} · ${session ?? seat.logicalId}', cols: cols, rows: rows);
     case ProjectShellTarget(:final path):
       return SshTerminal.connect(host,
-          command: projectShellCommand(path), label: 'ssh · ${host.name} · $path');
+          command: projectShellCommand(path), typed: true, label: 'ssh · ${host.name} · $path', cols: cols, rows: rows);
   }
 }
 

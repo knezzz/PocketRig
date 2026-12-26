@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:dartssh2/dartssh2.dart' show SSHChannelOpenError;
+import 'package:dartssh2/dartssh2.dart' show OpenSSHEd25519KeyPair, SSHChannelOpenError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/host_worker.dart';
@@ -11,7 +11,9 @@ import 'package:pocket_rig/ssh/ssh_exec.dart';
 
 void main() {
   test('twenty chat tails and a sync on one computer share one worker and ONE connect', () async {
-    final host = Host(id: 'hw', name: 'Mini', address: '100.1.1.1', sshUser: 'u', privateKeyPem: 'x');
+    // A key that parses: it is read before anything connects.
+    final pem = OpenSSHEd25519KeyPair(Uint8List(32), Uint8List(64), 'test').toPem();
+    final host = Host(id: 'hw', name: 'Mini', address: '100.1.1.1', sshUser: 'u', privateKeyPem: pem);
     var connects = 0;
     socketConnect = (a, p, t) async {
       connects++;
@@ -35,7 +37,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       ports[i].listen(msgs[i].add);
     }
-    final ids = await Future.wait([for (var i = 0; i < 20; i++) HostWorker.of(host).tail(ports[i].sendPort, '/log/$i', -1, false, 1000)]);
+    final ids = await Future.wait([for (var i = 0; i < 20; i++) HostWorker.of(host).tail(ports[i].sendPort, LogFollow('/log/$i', -1, historyBytes: 1000))]);
     final sync = HostWorker.of(host).run('echo hi').catchError((Object _) => Uint8List(0));
     await sync;
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -73,7 +75,7 @@ void main() {
       final port = ReceivePort();
       final msgs = <Object?>[];
       port.listen(msgs.add);
-      final id = await HostWorker.of(h).tail(port.sendPort, '/log/$i', -1, false, 1000);
+      final id = await HostWorker.of(h).tail(port.sendPort, LogFollow('/log/$i', -1, historyBytes: 1000));
       return (id, port, msgs);
     }
 
@@ -133,6 +135,22 @@ void main() {
       expect(second, contains(true), reason: 'streaming on the fresh one');
     });
 
+    test('a server that allows two channels: the jobs past them go to other connections, and none is dropped', () async {
+      debugClientFor = (h) async => _FakeClient()
+        ..max = 2
+        ..also(made.add);
+      final h = mk('f6');
+      w = HostWorker.of(h);
+      final all = await Future.wait([for (var i = 0; i < 6; i++) tailOf(h, i)]);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      for (final (_, _, msgs) in all) {
+        expect(msgs, contains(true));
+        expect(msgs, isNot(contains(null)), reason: 'no tail ended because another was refused');
+      }
+      expect(made.any((c) => c.closed), isFalse);
+      expect(made.every((c) => c.peak <= 2), isTrue);
+    });
+
     test('a tail stopped while it connects or measures leaves no channel open', () async {
       final h = mk('f3');
       w = HostWorker.of(h);
@@ -176,7 +194,7 @@ class _FakeSession {
 }
 
 class _FakeClient {
-  int open = 0, peak = 0;
+  int open = 0, peak = 0, max = 10;
   bool closed = false, slowRun = false, refuse = false;
   bool get isClosed => closed;
   void _use() {
@@ -197,8 +215,10 @@ class _FakeClient {
 
   Future<_FakeSession> execute(String cmd) async {
     if (refuse) throw SSHChannelOpenError(2, 'open failed'); // every channel leaked: the link still answers pings
+    if (max < 10 && open >= max) throw SSHChannelOpenError(2, 'open failed');
     if (open >= 10) throw StateError('SSHChannelOpenError: open failed'); // sshd's MaxSessions
     _use();
+    if (slowRun) await Future<void>.delayed(const Duration(milliseconds: 150));
     final s = _FakeSession(this);
     // A sync run answers (or fails, or hangs); a tail streams until it is closed.
     if (!cmd.startsWith('exec 3<&0') && !cmd.contains('HANG')) {

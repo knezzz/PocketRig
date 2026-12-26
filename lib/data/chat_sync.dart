@@ -204,10 +204,14 @@ class ChatSync {
       if (_skipUntil[key]?.isAfter(DateTime.now()) ?? false) continue;
       targets.add(SyncTarget(s, key, await db.cursor(h.id, key), cap: _grow[key] ?? _deltaBytes));
     }
-    // stop() may have run during the cursor reads: don't spawn a worker after it.
+    // stop() may have run during the cursor reads: don't start a worker after it.
     if (targets.isEmpty || _stopped) return;
     final script = syncScript(targets);
-    final out = await (_exec ?? (h.isLocal ? _runLocal : HostWorker.of(h).run))(script);
+    // The computer's shared worker, on its connection: a host that was edited gets a new one by itself. A seed is up to
+    // 1 MB of JSON, so a cycle with one is compressed on the way.
+    final seeding = targets.any((t) => t.cursor == null);
+    final exec = _exec ?? (h.isLocal ? _runLocal : (String s) => HostWorker.of(h).run(s, zip: seeding));
+    final out = await exec(script);
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;
       final t = targets[c.index];

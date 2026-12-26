@@ -71,7 +71,7 @@ class TmuxScroller {
       final out = await ssh.runLogin(tmuxScrollCommand(session!, n));
       _mode(out.trim().endsWith('1'));
     } catch (e) {
-      _ssh = null;
+      _drop();
       onError('Couldn\'t scroll: $e');
     }
   }
@@ -84,7 +84,7 @@ class TmuxScroller {
     try {
       await (await (_ssh ??= SshExec.connect(h))).runLogin(tmuxCancelCopyMode(session!));
     } catch (e) {
-      _ssh = null;
+      _drop();
       onError('Couldn\'t go back to live: $e');
     }
   }
@@ -111,10 +111,16 @@ class TmuxScroller {
     }
   }
 
+  /// Gives the connection back after an error, so the next scroll leases again (kept, it would hold its slot for good).
+  void _drop() {
+    _ssh?.then((s) => s.close(), onError: (_) {});
+    _ssh = null;
+  }
+
   void dispose() {
     _closed = true;
     _flushTimer?.cancel();
     inCopyMode.dispose();
-    _ssh?.then((s) => s.close(), onError: (_) {});
+    _drop();
   }
 }

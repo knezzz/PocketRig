@@ -112,18 +112,17 @@ class SessionLogTail {
   /// Continue a log already read up to [offset]. Call before [start].
   void resumeFrom(int offset, {required bool truncated}) {
     _offset = offset;
-    _resuming = true;
     this.truncated = truncated;
   }
 
   /// The log byte after the last whole line emitted.
   int get committedOffset => _offset - _partial.length;
 
-  /// Reads the log on a background isolate: dartssh2 decrypts in Dart, at
-  /// about a second per MB, which on the UI isolate freezes the app (ANR).
+  /// Reads the log on the computer's background isolate ([HostWorker]): dartssh2 decrypts in Dart, which on the UI isolate
+  /// freezes the app. Every open chat shares that isolate and its connection.
   Future<void> start() async {
-    final port = ReceivePort();
-    _port = port;
+    final port = _port = ReceivePort();
+    _resuming = _offset >= 0;
     final opening = _opening = Completer<void>();
     unawaited(SshLog.instance
         .track(host, 'tail -F -- ${shQuote(path)}', () => opening.future, show: (_) => '<stream>')
@@ -144,7 +143,7 @@ class SessionLogTail {
       } else {
         // One connection per computer for every chat's tail (see HostWorker).
         final hw = HostWorker.of(host);
-        final id = await hw.tail(port.sendPort, path, _offset, _resuming, historyBytes);
+        final id = await hw.tail(port.sendPort, LogFollow(path, _offset, historyBytes: historyBytes));
         if (_port == port) {
           _stopJob = () => hw.stop(id);
         } else {
@@ -219,18 +218,21 @@ class SessionLogTail {
           truncated = from > 0;
           _dropFirstLine = truncated;
         }
-        _resuming = false;
       case true:
         _finishOpening();
-        _failures = 0;
+        if (_live) return; // sent for the history and again for what follows it
+        _liveSince = DateTime.now();
         reportStatus('live');
-      case String error:
-        _finishOpening(error);
-        _status.add(error);
-      default: // null: the worker exited
+      case null: // the read ended: the connection dropped, or the worker did
         _retry();
+      default:
+        _finishOpening('$m');
+        _status.add('$m');
     }
   }
+
+  DateTime? _liveSince;
+  Timer? _retrying;
 
   /// Feeds raw bytes as if they came from `tail` (tests only).
   @visibleForTesting
@@ -281,16 +283,23 @@ class SessionLogTail {
   void _retry() {
     _teardown();
     if (_closed) return;
+    _live = false;
+    // A link that held for a while and then dropped is tried again at once; one that keeps dropping, or never opened, waits longer
+    // each time.
+    final held = _liveSince != null && DateTime.now().difference(_liveSince!) > const Duration(seconds: 10);
+    _liveSince = null;
+    if (held) _failures = 0;
     // A half line in the buffer will be re-read from the offset.
     _offset -= _partial.length;
     _partial.clear();
-    _failures++;
     _status.add('reconnecting…');
-    final secs = _failures > 5 ? 30 : 1 << _failures;
+    final secs = held ? 0.3 : (_failures > 4 ? 30 : 2 << _failures);
+    _failures++;
     // Jitter: the chats of one team all lost their link together and would all come back together.
-    final wait = Duration(milliseconds: secs * 1000 + Random().nextInt(secs * 500));
-    Future.delayed(wait, () {
-      if (!_closed) start();
+    final wait = Duration(milliseconds: (secs * 1000).round() + Random().nextInt((secs * 500).round()));
+    _retrying = Timer(wait, () {
+      _retrying = null;
+      unawaited(start());
     });
   }
 
@@ -299,8 +308,8 @@ class SessionLogTail {
   void reopen() {
     _live = false;
     if (_closed) return;
-    if (_offset >= 0) _resuming = true;
-    if (_port == null) return; // not open yet, or a retry is on its way: that start measures
+    final waiting = _retrying != null; // for its next try: now is a better time
+    if (_port == null && !waiting) return; // not open yet: that start measures
     _teardown();
     _offset -= _partial.length;
     _partial.clear();
@@ -316,6 +325,8 @@ class SessionLogTail {
 
   void _teardown() {
     _finishOpening();
+    _retrying?.cancel();
+    _retrying = null;
     _worker?.kill(priority: Isolate.immediate);
     _worker = null;
     _stopJob?.call();

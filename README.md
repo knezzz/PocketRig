@@ -92,7 +92,7 @@ flutter test test/golden --update-goldens  # regenerate after a deliberate UI ch
 3. Turn on SSH (macOS: System Settings → General → Sharing → Remote Login).
 4. In the app's host form, tap **Generate a new key** (or paste an existing private key), then add the public key line it shows to `~/.ssh/authorized_keys` on the host. The private key is stored in the iOS Keychain / Android Keystore.
 5. In the app, add the host by its **full MagicDNS name** (`homelab.tailXXXX.ts.net`) or its 100.x IP. The daemon rejects requests addressed to names it doesn't recognize.
-6. Optionally fill in the host's **local network IP** (e.g. `192.168.1.20`). Tailscale on the phone can stall after a network change, such as moving between mesh Wi‑Fi nodes. When the Tailscale address doesn't answer, SSH uses the local IP instead, and the daemon is reached through SSH, since it doesn't listen on the local network.
+6. Optionally fill in the host's **local network IP** (e.g. `192.168.1.20`). Tailscale on the phone can stall after a network change, such as moving between mesh Wi‑Fi nodes. When the Tailscale address doesn't answer within 0.4 s, SSH tries the local IP beside it and uses whichever answers first, and the daemon is reached through SSH, since it doesn't listen on the local network.
 
 ## How it connects
 
@@ -104,7 +104,8 @@ flutter test test/golden --update-goldens  # regenerate after a deliberate UI ch
 
 - **The daemon falls back to SSH.** The daemon only listens on the tailnet if it saw Tailscale when it started, and a Tailscale forward to it can break while SSH keeps working. When the direct route can't connect but SSH can, the app sends daemon requests and live events through the SSH connection to `127.0.0.1:7433` on the host, and tries the direct route again every minute. The Hosts screen shows "online via SSH" while that's happening. Check the daemon's binding on the host with `curl -s http://127.0.0.1:7433/healthz | grep -o '"bind":{[^}]*}'`; if the 100.x address is missing, restart the daemon while Tailscale is up.
 - **Project shells persist.** Each folder gets its own tmux session (`rp-<folder>`). If the phone drops off the network, reopening the shell reattaches to the same session.
-- **SSH sessions start a login shell** and type the command into it. That way your PATH (e.g. Homebrew's tmux on macOS) loads the same way it does in Terminal.app.
+- **SSH sessions go through your login shell**, so your PATH (e.g. Homebrew's tmux on macOS) is there. A seat's `tmux attach` is run by it directly, without waiting for `.zshrc`; a project shell types its command into an interactive one.
+- **SSH connections are shared.** Terminals, tiles and short commands use one connection per computer, and all open chats and the chat sync a second one on a background isolate; more are opened only past 8 channels, or fewer if the host's `MaxSessions` is lower. A connection that goes silent for about 20 s is dropped, and terminals and chats reconnect by themselves. `tool/ssh_bench/run.sh` measures all this against a local sshd.
 - **Terminals are always SSH + `tmux attach`**, never the daemon's terminal socket (OpenRig serves that only with its web UI on, which also opens every seat to anyone on the tailnet). The pane reflows to the screen.
 
 Projects are folders. OpenRig's API has no link from rig to project, so each rig is listed under the `cwd` most of its seats run in. Folders you open with **Shell** can be pinned, so they show up even when no rig runs there.

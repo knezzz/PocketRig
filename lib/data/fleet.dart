@@ -833,7 +833,7 @@ class Fleet extends ChangeNotifier {
           for (final f in _feeds.values) {
             f.pause();
           }
-          sshPool.closeIdle();
+          sshPool.closeIdleSoon();
         } else if (s == AppLifecycleState.resumed) {
           sshPool.checkAll();
           for (final f in _feeds.values) {

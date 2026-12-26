@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
@@ -9,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/projects.dart';
 import '../models.dart';
+import '../ssh/host_worker.dart';
 import '../ssh/ssh_exec.dart';
 import '../ssh/ssh_log.dart';
 import 'transcript.dart';
@@ -96,8 +95,8 @@ class SessionLogTail {
 
   /// The read has reached the end the log had when it opened: what the chat shows is current.
   bool get caughtUp => _live && committedOffset >= (_end ?? 0);
-  Isolate? _worker;
-  ReceivePort? _port;
+  WorkerTask? _task;
+  int _read = 0; // counts reads: a message from an earlier one is ignored
 
   /// Finishes the SSH tab's entry for this read. The tab's log lives on this
   /// isolate, so the worker can't record it.
@@ -110,43 +109,28 @@ class SessionLogTail {
   /// Continue a log already read up to [offset]. Call before [start].
   void resumeFrom(int offset, {required bool truncated}) {
     _offset = offset;
-    _resuming = true;
     this.truncated = truncated;
   }
 
   /// The log byte after the last whole line emitted.
   int get committedOffset => _offset - _partial.length;
 
-  /// Reads the log on a background isolate: dartssh2 decrypts in Dart, at
-  /// about a second per MB, which on the UI isolate freezes the app (ANR).
+  /// Reads the log on the computer's background isolate ([HostWorker]): dartssh2 decrypts in Dart, which on the UI isolate
+  /// freezes the app. Every open chat shares that isolate and its connection.
   Future<void> start() async {
-    final port = ReceivePort();
-    _port = port;
+    final read = ++_read;
+    _resuming = _offset >= 0;
     final opening = _opening = Completer<void>();
     unawaited(SshLog.instance
         .track(host, 'tail -F -- ${shQuote(path)}', () => opening.future, show: (_) => '<stream>')
         .catchError((Object _) {}));
-    port.listen((m) => _onWorker(port, m));
-    try {
-      final worker = await Isolate.spawn(
-        _tailWorker,
-        (port.sendPort, host, path, _offset, _resuming, historyBytes, host.isLocal ? null : sshGatePort),
-        onExit: port.sendPort,
-      );
-      if (_port == port) {
-        _worker = worker;
-      } else {
-        worker.kill(priority: Isolate.immediate);
-      }
-    } catch (e) {
-      if (_port != port) return;
-      _status.add('$e');
-      _retry();
-    }
+    _task = HostWorker.of(host).follow(
+        LogFollow(path, _offset, historyBytes: historyBytes), (m) {
+      if (read == _read) _onWorker(m);
+    });
   }
 
-  void _onWorker(ReceivePort port, Object? m) {
-    if (_port != port) return;
+  void _onWorker(Object? m) {
     switch (m) {
       case Uint8List bytes:
         _onBytes(bytes);
@@ -158,18 +142,21 @@ class SessionLogTail {
           truncated = from > 0;
           _dropFirstLine = truncated;
         }
-        _resuming = false;
       case true:
         _finishOpening();
-        _failures = 0;
+        if (_live) return; // sent for the history and again for what follows it
+        _liveSince = DateTime.now();
         reportStatus('live');
-      case String error:
-        _finishOpening(error);
-        _status.add(error);
-      default: // null: the worker exited
+      case null: // the read ended: the connection dropped, or the worker did
         _retry();
+      default:
+        _finishOpening('$m');
+        _status.add('$m');
     }
   }
+
+  DateTime? _liveSince;
+  Timer? _retrying;
 
   /// Feeds raw bytes as if they came from `tail` (tests only).
   @visibleForTesting
@@ -202,16 +189,23 @@ class SessionLogTail {
   void _retry() {
     _teardown();
     if (_closed) return;
+    _live = false;
+    // A link that held for a while and then dropped is tried again at once; one that keeps dropping, or never opened, waits longer
+    // each time.
+    final held = _liveSince != null && DateTime.now().difference(_liveSince!) > const Duration(seconds: 10);
+    _liveSince = null;
+    if (held) _failures = 0;
     // A half line in the buffer will be re-read from the offset.
     _offset -= _partial.length;
     _partial.clear();
-    _failures++;
     _status.add('reconnecting…');
-    final secs = _failures > 5 ? 30 : 1 << _failures;
+    final secs = held ? 0.3 : (_failures > 4 ? 30 : 2 << _failures);
+    _failures++;
     // Jitter: the chats of one team all lost their link together and would all come back together.
-    final wait = Duration(milliseconds: secs * 1000 + Random().nextInt(secs * 500));
-    Future.delayed(wait, () {
-      if (!_closed) start();
+    final wait = Duration(milliseconds: (secs * 1000).round() + Random().nextInt((secs * 500).round()));
+    _retrying = Timer(wait, () {
+      _retrying = null;
+      unawaited(start());
     });
   }
 
@@ -220,8 +214,8 @@ class SessionLogTail {
   void reopen() {
     _live = false;
     if (_closed) return;
-    if (_offset >= 0) _resuming = true;
-    if (_port == null) return; // not open yet, or a retry is on its way: that start measures
+    final waiting = _retrying != null; // for its next try: now is a better time
+    if (_task == null && !waiting) return; // not open yet: that start measures
     _teardown();
     _offset -= _partial.length;
     _partial.clear();
@@ -237,10 +231,11 @@ class SessionLogTail {
 
   void _teardown() {
     _finishOpening();
-    _worker?.kill(priority: Isolate.immediate);
-    _worker = null;
-    _port?.close();
-    _port = null;
+    _read++;
+    _retrying?.cancel();
+    _retrying = null;
+    _task?.close();
+    _task = null;
   }
 
   Future<void> close() async {
@@ -248,69 +243,6 @@ class SessionLogTail {
     _teardown();
     await _lines.close();
     await _status.close();
-  }
-}
-
-/// The SSH side of [SessionLogTail]. Sends where the read starts as `(offset,
-/// restarted, end)` (end: the log's size then, if measured), `true` once it's streaming, then the bytes; a String on failure.
-/// Exiting tells the tail to reconnect. Hosts reach here already pinned, since
-/// the chat found the log over SSH first, and a pin here wouldn't be saved.
-Future<void> _tailWorker((SendPort, Host, String, int, bool, int, SendPort?) args) async {
-  final (out, host, path, from, resuming, historyBytes, gate) = args;
-  useSshGate(gate);
-  var offset = from;
-  if (host.isLocal) return _tailLocal(out, path, offset, resuming, historyBytes);
-  try {
-    final client = await sshConnect(host, pin: false);
-    if (offset < 0 || resuming) {
-      final got = await client.run('wc -c < ${shQuote(path)}', stderr: false);
-      final measured = int.tryParse(utf8.decode(got, allowMalformed: true).trim());
-      // Unmeasured isn't shorter: stay put and let tail -F wait for the file.
-      final restarted = !resuming || (measured != null && measured < offset);
-      if (restarted) {
-        final size = measured ?? 0;
-        offset = size > historyBytes ? size - historyBytes : 0;
-      }
-      out.send((offset, restarted, measured));
-    }
-    // tail -F never reads stdin and has no tty to hang up, so a dropped channel left it running
-    // forever on a quiet log. sshd closes stdin when the channel goes: kill tail then.
-    final session = await client.execute('exec 3<&0; tail -c +${offset + 1} -F -- ${shQuote(path)} & t=\$!; '
-        '{ cat <&3 >/dev/null; kill \$t; } >/dev/null 2>&1 & wait \$t');
-    out.send(true);
-    await session.stdout.forEach(out.send);
-  } catch (e) {
-    out.send('$e');
-  }
-}
-
-/// [_tailWorker] on this machine: polls the file in Dart, so killing the
-/// isolate stops it (a `tail` child would outlive it).
-Future<void> _tailLocal(SendPort out, String path, int offset, bool resuming, int historyBytes) async {
-  final f = File(path);
-  try {
-    if (offset < 0 || resuming) {
-      final measured = f.existsSync() ? f.lengthSync() : null;
-      final restarted = !resuming || (measured != null && measured < offset);
-      if (restarted) {
-        final size = measured ?? 0;
-        offset = size > historyBytes ? size - historyBytes : 0;
-      }
-      out.send((offset, restarted, measured));
-    }
-    out.send(true);
-    while (true) {
-      final len = f.existsSync() ? f.lengthSync() : 0;
-      if (len > offset) {
-        final raf = f.openSync()..setPositionSync(offset);
-        out.send(raf.readSync(len - offset));
-        raf.closeSync();
-        offset = len;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    }
-  } catch (e) {
-    out.send('$e');
   }
 }
 

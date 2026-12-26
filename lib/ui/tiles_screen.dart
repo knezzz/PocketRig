@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
+import 'terminal_connection.dart';
 import 'terminal_style.dart';
 
 import '../data/fleet.dart';
@@ -12,7 +13,6 @@ import '../data/seat_poll.dart';
 import '../main.dart';
 import '../models.dart';
 import '../terminal/copy_text.dart';
-import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
 import '../terminal/transport.dart';
@@ -353,13 +353,18 @@ class _Tile extends StatefulWidget {
 /// The grid tile's bar: 28 high.
 const _barHeight = 36.0;
 
-class _TileState extends State<_Tile> {
+class _TileState extends State<_Tile> with TerminalConnection {
   final _terminal = Terminal(maxLines: 5000);
   final _selection = TerminalController();
   final _focus = FocusNode();
-  TerminalTransport? _transport;
-  TerminalLink? _link;
-  String? _error;
+
+  @override
+  Terminal get liveTerminal => _terminal;
+  @override
+  TerminalTarget get liveTarget => SeatTarget(widget.rigName, widget.seat);
+  @override
+  void onTyped(String data) => _input(data);
+
   Duration? _lastDown;
   Stream<List<RigMedia>>? _media;
 
@@ -375,7 +380,7 @@ class _TileState extends State<_Tile> {
         if (mounted) toast(context, m);
       });
 
-  void _input(String data) => switch (_transport) {
+  void _input(String data) => switch (transport) {
         final t? => _scroll.send(t.sendRaw, data),
         null => null,
       };
@@ -384,7 +389,7 @@ class _TileState extends State<_Tile> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _connect();
+      if (mounted) connect();
     });
   }
 
@@ -415,37 +420,20 @@ class _TileState extends State<_Tile> {
   @override
   void dispose() {
     _scroll.dispose();
-    _link?.close();
     _selection.dispose();
     _focus.dispose();
     super.dispose();
   }
 
-  Future<void> _connect() async {
-    final host = AppScope.read(context).active;
-    if (host == null) return;
-    setState(() => _error = null);
-    try {
-      // A tile reflows: it resizes its agent's window to the tile, as the single desktop terminal does (the one shared connect).
-      final link = await connectTerminal(host, SeatTarget(widget.rigName, widget.seat), _terminal,
-          onInput: _input, alive: () => mounted, onError: (m) => setState(() => _error = m));
-      if (link == null) return;
-      _link = link;
-      setState(() => _transport = link.transport);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
-  }
-
   /// The agent's ⋯ list, the one its header has: Open as chat / terminal (the tile enlarges), Agent details, Reconnect...
   void _menu() {
     final seat = widget.seat;
-    final reconnect = (Icons.refresh_outlined, 'Reconnect', null, _reconnect);
+    final reconnect = (Icons.refresh_outlined, 'Reconnect', null, connect);
     final rows = seatMenuRows(context, widget.rigName, seat,
         onTerminal: widget.onToggle,
         extra: [reconnect],
         onDetails: () => showSeatSheet(context, widget.rigName, seat,
-            onTerminal: widget.onToggle, extraActions: [(reconnect.$1, reconnect.$2, _reconnect)]));
+            onTerminal: widget.onToggle, extraActions: [(reconnect.$1, reconnect.$2, connect)]));
     showActionRows(context, seat.logicalId, (
       items: [
         // The counts and the context bar are not in the tile's bar any more: Info enlarges the tile and opens the dock with them.
@@ -480,13 +468,6 @@ class _TileState extends State<_Tile> {
   void _setView(AgentView v) {
     final host = AppScope.read(context).active;
     if (host != null) setTileView(host.id, widget.rigName, widget.seat.logicalId, v);
-  }
-
-  Future<void> _reconnect() async {
-    await _link?.close();
-    _link = null;
-    if (mounted) setState(() => _transport = null);
-    await _connect();
   }
 
   /// A second press within 300 ms is a double click; a Listener sees it without taking the terminal's own taps. A
@@ -624,7 +605,7 @@ class _TileState extends State<_Tile> {
                     [TextSpan(text: widget.rigName)],
                   ], style: mono(context, size: kSmall, color: k.muted)),
                 ),
-                if (_error != null) Flexible(child: Text(_error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
+                if (linkError ?? (reconnecting ? 'reconnecting…' : null) case final why?) Flexible(child: Text(why, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted))),
                 // At its usage limit (OpenRig 0.7.22+): the words, in muted red.
                 if (usageLimitLine(seat) case final limit?)
                   Flexible(child: Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))),

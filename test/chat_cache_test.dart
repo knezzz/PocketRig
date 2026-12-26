@@ -207,10 +207,23 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 5));
         await c.append('h', k, '/$k', 0, 1, false, ['x' * 700]);
       }
-      expect(await c.load('h', 'old'), isNull);
-      expect(await c.load('h', 'mid'), isNotNull);
+      final old = (await c.load('h', 'old'))!;
+      expect(old.lines, isEmpty);
+      expect((old.path, old.offset), ('', 0), reason: 'evicted: sync seeds it again');
+      expect((await c.load('h', 'mid'))!.lines, isNotEmpty);
       expect(await c.load('h', 'new'), isNotNull);
       expect(await c.watchUsage().first, (1400, 2));
+    });
+
+    test('with a sync order, the seed just written goes when it ranks lowest, and an asking chat goes last', () async {
+      final c = memory(chat: 1000, total: 1500);
+      addTearDown(c.close);
+      c.syncPriority['h'] = (rank: {'top': 0, 'mid': 1, 'low': 2}, asking: {'mid'});
+      for (final k in ['top', 'mid', 'low']) {
+        await c.append('h', k, '/$k', 0, 1, true, ['x' * 700], seed: true);
+      }
+      Future<bool> has(String k) async => (await c.lastLines('h', k, 1)).isNotEmpty;
+      expect((await has('top'), await has('mid'), await has('low')), (true, true, false));
     });
 
     test('a write after the chat was deleted does not bring it back', () async {

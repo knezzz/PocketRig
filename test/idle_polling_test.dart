@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocket_rig/api/openrig_client.dart';
-import 'package:pocket_rig/data/chat_sync.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
@@ -103,24 +102,5 @@ void main() {
     expect(got, hasLength(8));
     expect(hits, hasLength(6), reason: 'the seats of the six rigs not reused (the representative read rides with each)');
     expect(peak, lessThanOrEqualTo(6), reason: 'three rigs at a time, each with its seats and its representative read side by side');
-  });
-
-  test('ChatSync starts the next timed cycle `every` after the last one ended, not while it ran', () async {
-    var cycles = 0;
-    final s = ChatSync(
-        host: () {
-          cycles++;
-          return _host;
-        },
-        seats: () => [],
-        every: const Duration(milliseconds: 300));
-    await s.tick(timer: true);
-    await s.tick(timer: true);
-    expect(cycles, 1, reason: 'a tick right after a finished cycle waits');
-    await s.tick();
-    expect(cycles, 2, reason: 'a host event still syncs at once');
-    await Future<void>.delayed(const Duration(milliseconds: 320));
-    await s.tick(timer: true);
-    expect(cycles, 3);
   });
 }

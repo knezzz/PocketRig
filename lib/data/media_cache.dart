@@ -49,26 +49,45 @@ class MediaCache {
   Future<MediaFile?> _row(String hostId, String path) =>
       (db.select(db.mediaFiles)..where((f) => f.hostId.equals(hostId) & f.path.equals(path))).getSingleOrNull();
 
-  Future<Uint8List> _load(String hostId, String path, Future<Uint8List> Function() fetch, bool force) async {
+  /// [path]'s saved copy as a file, when it is there and fresh (the check [get] makes); null otherwise. A player
+  /// can open it in place instead of copying it somewhere. Counts as opening it.
+  Future<File?> cachedFile(Host host, String path) async {
+    try {
+      return (await _check(host.id, path, false)).file;
+    } catch (e) {
+      logWarning('media cache: $e');
+      return null;
+    }
+  }
+
+  /// The saved file when fresh, and the newest chat-line time that names [path] (null: none).
+  Future<({File? file, int? mention})> _check(String hostId, String path, bool force) async {
     // Both sides of the staleness check are chat-line times (the host's clock): the phone's clock never enters.
+    final mention = await db.mentionedAt(hostId, path);
+    final dir = await db.mediaDir();
+    final row = await _row(hostId, path);
+    if (row != null && !force) {
+      final file = File('${dir.path}/${row.id}');
+      if (await file.exists()) {
+        if (mention == null || mention <= row.fetchedAt) {
+          await (db.update(db.mediaFiles)..where((f) => f.id.equals(row.id)))
+              .write(MediaFilesCompanion(openedAt: Value(DateTime.now().millisecondsSinceEpoch)));
+          return (file: file, mention: mention);
+        }
+      } else {
+        // The OS purged the folder: the row points at nothing.
+        await (db.delete(db.mediaFiles)..where((f) => f.id.equals(row.id))).go();
+      }
+    }
+    return (file: null, mention: mention);
+  }
+
+  Future<Uint8List> _load(String hostId, String path, Future<Uint8List> Function() fetch, bool force) async {
     int? mention;
     try {
-      mention = await db.mentionedAt(hostId, path);
-      final dir = await db.mediaDir();
-      final row = await _row(hostId, path);
-      if (row != null && !force) {
-        final file = File('${dir.path}/${row.id}');
-        if (await file.exists()) {
-          if (mention == null || mention <= row.fetchedAt) {
-            await (db.update(db.mediaFiles)..where((f) => f.id.equals(row.id)))
-                .write(MediaFilesCompanion(openedAt: Value(DateTime.now().millisecondsSinceEpoch)));
-            return await file.readAsBytes();
-          }
-        } else {
-          // The OS purged the folder: the row points at nothing.
-          await (db.delete(db.mediaFiles)..where((f) => f.id.equals(row.id))).go();
-        }
-      }
+      final hit = await _check(hostId, path, force);
+      mention = hit.mention;
+      if (hit.file != null) return await hit.file!.readAsBytes();
     } catch (e) {
       logWarning('media cache: $e');
     }

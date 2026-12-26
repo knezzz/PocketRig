@@ -49,9 +49,45 @@ class _GatedTail extends SessionLogTail {
   _GatedTail(super.host, super.path);
   static var gate = Completer<void>();
   static _GatedTail? last;
+
+  /// The preview read (a seeded chat resumed from its offset, or a long log's last stretch) waits for [liveGate] and
+  /// replays [liveLines], none by default; [bigLog] makes the full read report a log too long to open in one go.
+  static var liveGate = Completer<void>()..complete();
+  static var liveLines = <String>[];
+  static var bigLog = false;
+  bool _resumed = false, closed = false;
+
+  /// The full read is part way through the log: connected, not all of it here yet.
+  static var halfRead = false;
+
+  @override
+  bool get readToEnd => !halfRead && super.readToEnd;
+
+  @override
+  Future<void> close() {
+    closed = true;
+    return super.close();
+  }
+
+  @override
+  void resumeFrom(int offset, {required bool truncated}) {
+    _resumed = true;
+    super.resumeFrom(offset, truncated: truncated);
+  }
+
   @override
   Future<void> start() async {
+    if (_resumed || historyBytes == 1 << 20) {
+      await liveGate.future;
+      if (closed) return;
+      reportStatus('live');
+      if (liveLines.isNotEmpty) feed(Uint8List.fromList(utf8.encode('${liveLines.join('\n')}\n')));
+      return;
+    }
     last = this;
+    final log = utf8.encode('${chatLog.join('\n')}\n').length;
+    final end = halfRead ? log + (1 << 20) : log; // half read: the log is longer than what arrives
+    if (bigLog) onMeasured?.call(end - (10 << 20), end);
     await gate.future;
     reportStatus('live');
     feed(Uint8List.fromList(utf8.encode('${chatLog.join('\n')}\n')));
@@ -61,6 +97,10 @@ class _GatedTail extends SessionLogTail {
 void main() {
   late _Cache cache;
   tearDown(() async {
+    _GatedTail.liveGate = Completer<void>()..complete();
+    _GatedTail.liveLines = [];
+    _GatedTail.bigLog = false;
+    _GatedTail.halfRead = false;
     chatFreshCap = 4 << 20;
     chatCache = null;
     SshExec.debugConnect = null;
@@ -112,6 +152,100 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a seeded chat shows a line appended after the seed without waiting for the older history', (tester) async {
+    cache = _Cache(CachedChat(_log, 5, false, [_user('seed', 'only in the seed')], seeded: true));
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.gate = Completer<void>(); // the older history never arrives in this test
+    _GatedTail.liveLines = [_user('late', 'written after the seed')];
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('written after the seed', findRichText: true), findsOneWidget);
+    expect(find.text('only in the seed', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty, reason: 'the preview is not saved');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+    expect(cache.appended, isEmpty, reason: 'closing before the swap writes nothing');
+  });
+
+  testWidgets('a chat with no row on a long log shows its last stretch first, then the older history replaces it', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveLines = [_user('late', 'newest in the last stretch')];
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty, reason: 'no row is made until the swap');
+
+    _GatedTail.gate.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsNothing, reason: 'the full read replaced the preview');
+    expect(cache.appended, isNotEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a history that starts before the preview has connected does not close the preview', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveGate = Completer<void>();
+    // Longer than the fixture log, so the history has not reached what the preview shows.
+    _GatedTail.liveLines = [jsonEncode({'type': 'progress', 'pad': 'x' * 300000}), _user('late', 'newest in the last stretch')];
+    _GatedTail.halfRead = true;
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    _GatedTail.gate.complete();
+    await settle(tester);
+    await settle(tester);
+    _GatedTail.liveGate.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a history read that pauses part way keeps the preview', (tester) async {
+    cache = _Cache(null);
+    chatCache = cache;
+    final store = await installFakes();
+    _GatedTail.bigLog = true;
+    _GatedTail.gate = Completer<void>();
+    _GatedTail.liveLines = [jsonEncode({'type': 'progress', 'pad': 'x' * 300000}), _user('late', 'newest in the last stretch')];
+    _GatedTail.halfRead = true;
+    SessionLogTail.factory = (h, p) => _GatedTail(h, p);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));
+    await settle(tester);
+    _GatedTail.gate.complete(); // part of the history, then nothing
+    await settle(tester);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.text('newest in the last stretch', findRichText: true), findsOneWidget);
+    expect(cache.appended, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('a log shorter than the seed still replaces it once the read goes quiet', (tester) async {

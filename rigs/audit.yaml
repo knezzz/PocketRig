@@ -1,0 +1,123 @@
+version: "0.2"
+name: pocketrig-audit
+culture_file: STARTUP-CULTURE.md
+summary: >
+  PocketRig whole-codebase audit, read-only. An Opus lead splits the repo and writes the one report, an Opus security
+  auditor, a Sonnet auditor for the data, SSH, host and native code, a Sonnet auditor for the UI code and a Sonnet
+  design auditor find problems, and an Opus verifier tries to prove each finding wrong before it is reported.
+
+pods:
+  - id: core
+    label: Core
+    members:
+      - id: lead
+        role: audit-lead
+        model: claude-opus-5-5
+        effort: medium
+        agent_ref: local:agents/pocketrig
+        profile: lead
+        runtime: claude-code
+        cwd: ..
+        # Read-only: the audit writes only its own folder under docs/, and never commits it (the repo is public).
+        claude_permissions: &read_only
+          deny:
+            - Edit(./lib/**)
+            - Edit(./test/**)
+            - Edit(./host/**)
+            - Edit(./plugins/**)
+            - Edit(./tool/**)
+            - Edit(./ios/**)
+            - Edit(./macos/**)
+            - Edit(./android/**)
+            - Edit(./assets/**)
+            - Edit(./rigs/**)
+            - Edit(./pubspec.yaml)
+            - Edit(./pubspec.lock)
+            - Edit(./README.md)
+            - Bash(git add *)
+            - Bash(git commit *)
+            - Bash(git push *)
+            - Bash(git checkout *)
+            - Bash(git switch *)
+            - Bash(git restore *)
+            - Bash(git reset *)
+            - Bash(git stash *)
+            - Bash(git clean *)
+            - Bash(adb -s YOUR_ANDROID_ID *)
+        startup: &mission
+          files:
+            - path: guidance/audit-mission.md
+              delivery_hint: send_text
+              required: true
+    edges: []
+
+  - id: audit
+    label: Auditors
+    members:
+      - id: security
+        role: security-auditor
+        model: claude-opus-5-5
+        effort: high
+        agent_ref: local:agents/pocketrig
+        profile: reviewer
+        runtime: claude-code
+        cwd: ..
+        claude_permissions: *read_only
+        startup: *mission
+      - id: data
+        role: code-auditor
+        model: claude-sonnet-5-5
+        effort: high
+        agent_ref: local:agents/pocketrig
+        profile: reviewer
+        runtime: claude-code
+        cwd: ..
+        claude_permissions: *read_only
+        startup: *mission
+      - id: ui
+        role: code-auditor
+        model: claude-sonnet-5-5
+        effort: high
+        agent_ref: local:agents/pocketrig
+        profile: reviewer
+        runtime: claude-code
+        cwd: ..
+        claude_permissions: *read_only
+        startup: *mission
+      - id: design
+        role: design-auditor
+        model: claude-sonnet-5-5
+        effort: medium
+        agent_ref: local:agents/pocketrig
+        profile: reviewer
+        runtime: claude-code
+        cwd: ..
+        claude_permissions: *read_only
+        startup: *mission
+    edges: []
+
+  - id: check
+    label: Check
+    members:
+      - id: verify
+        role: finding-verifier
+        model: claude-opus-5-5
+        effort: high
+        agent_ref: local:agents/pocketrig
+        profile: reviewer
+        runtime: claude-code
+        cwd: ..
+        claude_permissions: *read_only
+        startup: *mission
+    edges: []
+
+edges:
+  - { kind: delegates_to, from: core.lead, to: audit.security }
+  - { kind: delegates_to, from: core.lead, to: audit.data }
+  - { kind: delegates_to, from: core.lead, to: audit.ui }
+  - { kind: delegates_to, from: core.lead, to: audit.design }
+  - { kind: delegates_to, from: core.lead, to: check.verify }
+  - { kind: can_observe, from: check.verify, to: audit.security }
+  - { kind: can_observe, from: check.verify, to: audit.data }
+  - { kind: can_observe, from: check.verify, to: audit.ui }
+  - { kind: can_observe, from: check.verify, to: audit.design }

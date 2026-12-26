@@ -107,7 +107,7 @@ class ChatSync {
     required this.host,
     required this.seats,
     this.onLines,
-    this.every = const Duration(seconds: 10),
+    this.every = const Duration(seconds: 20), // 3 cycles a minute at rest, as the redesign's timer ran
     ChatCache? cache,
     Future<Uint8List> Function(String script)? exec,
   })  : _cache = cache,
@@ -129,17 +129,17 @@ class ChatSync {
   bool _busy = false, _stopped = false, _background = false;
   int _fails = 0;
   DateTime _retryAt = DateTime(0);
-  DateTime _nextAt = DateTime(0); // a cycle ends, then [every] passes before the timer starts the next
   final _grow = <String, int>{};
   final _previewed = <String, int>{}; // chat key -> cursor offset its preview came from
   final _skipUntil = <String, DateTime>{}; // a line longer than _maxGrow: not read again for a while
   final _fresh = <String>{}; // chats saved to in the current cycle
+  final _cameBack = <String>{}; // evicted chats seeded again because their agent asks: once per ask
 
   ChatCache? get _db => _cache ?? chatCache;
 
   void start() {
     _stopped = false;
-    _timer ??= Timer.periodic(every, (_) => tick(timer: true));
+    _timer ??= Timer.periodic(every, (_) => tick());
     try {
       _lifecycle ??= AppLifecycleListener(onStateChange: (s) {
         _background = s == AppLifecycleState.paused || s == AppLifecycleState.hidden;
@@ -165,7 +165,7 @@ class ChatSync {
   }
 
   /// The host reported a change: sync soon, once for a burst.
-  void poke() => _soon ??= Timer(const Duration(seconds: 2), () {
+  void poke([Duration after = const Duration(seconds: 2)]) => _soon ??= Timer(after, () {
         _soon = null;
         unawaited(tick());
       });
@@ -173,12 +173,12 @@ class ChatSync {
   /// Backoff after a failure: 10, 20, 40 … up to 5 minutes. A success resets it.
   Duration get backoff => Duration(seconds: min(300, 10 * (1 << min(_fails - 1, 5))));
 
-  Future<void> tick({bool timer = false}) async {
+  Future<void> tick() async {
     if (_busy || _stopped || _background || DateTime.now().isBefore(_retryAt)) return;
-    if (timer && DateTime.now().isBefore(_nextAt)) return;
     _busy = true;
     try {
-      await cycle();
+      // A cycle that left a chat unread (the 1 MB budget ran out) goes on soon, not at the next timer tick.
+      if (await cycle()) poke(const Duration(seconds: 1));
       _fails = 0;
     } on HostKeyChangedException {
       _stopped = true; // until the host is edited
@@ -188,33 +188,53 @@ class ChatSync {
       logWarning('chat sync on ${host().name}: $e');
     } finally {
       _busy = false;
-      _nextAt = DateTime.now().add(every);
     }
   }
 
   /// One pull: read where each chat's saved lines end, ask the host for what
-  /// is new, save it.
-  Future<void> cycle() async {
+  /// is new, save it. True when a chat still has unread bytes (the cycle's budget ran out).
+  Future<bool> cycle() async {
     final db = _db, h = host();
-    if (db == null || (h.privateKeyPem == null && !h.isLocal)) return;
+    if (db == null || (h.privateKeyPem == null && !h.isLocal)) return false;
     final targets = <SyncTarget>[];
-    for (final s in seats()) {
+    // The chat the person will open first gets the 1 MB budget: a seat asking for them, then the latest real reply or hook (not the pane's redraw time).
+    final order = [...seats()]
+      ..sort((a, b) {
+        if (a.needsInput != b.needsInput) return a.needsInput ? -1 : 1;
+        final x = a.lastActivityAt, y = b.lastActivityAt;
+        if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
+        return y.compareTo(x);
+      });
+    db.syncPriority[h.id] = (
+      rank: {for (final (i, s) in order.indexed) chatKey(s): i},
+      asking: {for (final s in order) if (s.needsInput) chatKey(s)},
+    );
+    for (final s in order) {
       final key = chatKey(s);
       if (!s.isClaude || openChatKeys.contains(openKey(h.id, key))) continue;
       if (_skipUntil[key]?.isAfter(DateTime.now()) ?? false) continue;
-      targets.add(SyncTarget(s, key, await db.cursor(h.id, key), cap: _grow[key] ?? _deltaBytes));
+      final cursor = await db.cursor(h.id, key);
+      // Evicted (no log path): seeding it again would evict another, for ever. It comes back when the person opens it,
+      // or once when its agent starts needing them (eviction then takes a lower chat).
+      // shortcut: no preview or background updates for it until then; reseed on new work if that's missed.
+      if (!s.needsInput) _cameBack.remove(key);
+      if (cursor?.path == '' && !(s.needsInput && !_cameBack.contains(key))) continue;
+      targets.add(SyncTarget(s, key, cursor, cap: _grow[key] ?? _deltaBytes));
     }
-    // stop() may have run during the cursor reads: don't start a worker after it.
-    if (targets.isEmpty || _stopped) return;
+    // stop() may have run during the cursor reads: don't spawn a worker after it.
+    if (targets.isEmpty || _stopped) return false;
     final script = syncScript(targets);
-    // The computer's shared worker, on its connection: a host that was edited gets a new one by itself. A seed is up to
-    // 1 MB of JSON, so a cycle with one is compressed on the way.
-    final seeding = targets.any((t) => t.cursor == null);
-    final exec = _exec ?? (h.isLocal ? _runLocal : (String s) => HostWorker.of(h).run(s, zip: seeding));
-    final out = await exec(script);
+    // A grown read (one huge line, up to 16 MB) needs longer on a slow link: timing out would retry the same read for ever.
+    final timeout = Duration(seconds: targets.any((t) => t.cap > _deltaBytes) ? 90 : 30);
+    // A seed is up to 1 MB of JSON, so a cycle with one is compressed on the way.
+    final seeding = targets.any((t) => t.cursor == null || t.cursor!.path == '');
+    final exec = _exec;
+    final out = exec != null ? await exec(script) : h.isLocal ? await _runLocal(script) : await HostWorker.of(h).run(script, timeout: timeout, zip: seeding);
+    var behind = false;
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;
       final t = targets[c.index];
+      if (c.bytes.length < c.size - c.from) behind = true;
       // A screen may have opened this chat while the command ran.
       if (openChatKeys.contains(openKey(h.id, t.key))) continue;
       await _apply(db, h.id, t, c);
@@ -229,6 +249,7 @@ class ChatSync {
       if (lines.isNotEmpty) onLines?.call(t.key, lines);
     }
     _fresh.clear();
+    return behind;
   }
 
   Future<void> _apply(ChatCache db, String hostId, SyncTarget t, SyncChunk c) async {
@@ -261,8 +282,11 @@ class ChatSync {
     final to = from + last + 1;
     final bool saved;
     if (c.seed) {
-      if (t.cursor != null) await db.drop(hostId, t.key);
-      saved = await db.append(hostId, t.key, c.path, from, to, from > 0, lines, seed: true);
+      // The ask's one comeback is spent only now that there is something to save: a full budget or a failed pull keeps it.
+      if (t.cursor?.path == '') _cameBack.add(t.key);
+      // Over an existing row: its media stays (a seat's new session keeps what the old one made).
+      if (t.cursor != null) await db.restart(hostId, t.key, c.path, offset: from, truncated: from > 0, seeded: true);
+      saved = await db.append(hostId, t.key, c.path, from, to, from > 0, lines, seed: t.cursor == null);
     } else {
       saved = await db.append(hostId, t.key, c.path, from, to, t.cursor!.truncated, lines);
     }

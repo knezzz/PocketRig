@@ -60,11 +60,13 @@ class HostWorker {
   static int spawns = 0;
 
   /// Runs [script] on the computer and returns its stdout. [zip]: worth compressing on the way (a log's backlog).
-  Future<Uint8List> run(String script, {bool zip = false}) async {
+  /// [timeout] is how long the caller waits for the whole run. The worker bounds the channel open and the read at [timeout] - 2 s
+  /// (at most [runLimit]), so a silent socket is pinged and dropped (a dead socket stalled a sync cycle 90 s; a 1 MB cycle takes about 2 s). A grown read (one huge line) asks for longer, so a slow link does not retry it for ever.
+  Future<Uint8List> run(String script, {bool zip = false, Duration timeout = const Duration(seconds: 30)}) async {
     await _ready();
     final id = _id++, done = _runs[id] = Completer<Uint8List>();
-    _to!.send(['run', id, script, zip]);
-    return done.future.timeout(const Duration(seconds: 90), onTimeout: () {
+    _to!.send(['run', id, script, timeout.inMilliseconds - 2000, zip]);
+    return done.future.timeout(timeout, onTimeout: () {
       _runs.remove(id); // this run only: the worker keeps its tails
       throw TimeoutException('sync on ${host.name}');
     }).whenComplete(() {
@@ -225,12 +227,18 @@ class _Conns {
     }
   }
 
-  /// Takes a channel's place and opens [command] on it; refused beside other jobs, on another connection.
-  Future<(_Conn, dynamic)> open(String command) async {
+  /// Takes a channel's place and opens [command] on it; refused beside other jobs, on another connection. [limit] bounds the
+  /// open: on a socket gone silent it never answers, and without this [failed] never pings and drops it.
+  Future<(_Conn, dynamic)> open(String command, {Duration? limit}) async {
     while (true) {
       final c = await take();
       try {
-        return (c, await c.client.execute(command));
+        final opening = c.client.execute(command) as Future<dynamic>;
+        if (limit == null) return (c, await opening);
+        return (c, await opening.timeout(limit, onTimeout: () {
+          opening.then((s) => s.close(), onError: (Object _) {}); // it may still open: nobody would close it
+          throw TimeoutException('No answer from ${host.name}', limit);
+        }));
       } catch (e) {
         final full = e is SSHChannelOpenError && c.channels > 1;
         unawaited(failed(c, e)); // before give: it counts this job
@@ -266,7 +274,8 @@ Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
     final msg = m as List;
     switch (msg[0]) {
       case 'run':
-        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String, msg[3] as bool));
+        final asked = Duration(milliseconds: msg[3] as int);
+        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String, asked < runLimit ? asked : runLimit, msg[4] as bool));
       case 'tail':
         unawaited(_tailJob(msg[2] as SendPort, conns, sessions, stopped, msg[1] as int, msg[3] as LogFollow));
       case 'stop':
@@ -321,14 +330,14 @@ Uint8List _unzip(Uint8List b) {
   return all is Uint8List ? all : Uint8List.fromList(all);
 }
 
-Future<void> _runJob(SendPort out, _Conns conns, int id, String script, bool zip) async {
+Future<void> _runJob(SendPort out, _Conns conns, int id, String script, Duration limit, bool zip) async {
   _Conn? c;
   dynamic session;
   try {
-    (c, session) = await conns.open(diesWithChannel(zip ? _zipped(script) : script));
+    (c, session) = await conns.open(diesWithChannel(zip ? _zipped(script) : script), limit: limit);
     unawaited((session.stderr as Stream<dynamic>).drain<void>());
     final all = BytesBuilder(copy: false);
-    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(runLimit);
+    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(limit);
     // dartssh2 ends a channel on a lost connection with what it had, not an error.
     if (c.dead) throw StateError('Lost the SSH connection to ${conns.host.name}');
     out.send((id, TransferableTypedData.fromList([zip ? _unzip(all.takeBytes()) : all.takeBytes()])));

@@ -166,6 +166,10 @@ class ChatCache extends _$ChatCache {
   /// Where downloaded files live. Created when first needed.
   final Future<Directory> Function() mediaDir;
 
+  /// Per host, what its sync last saw: each chat's place in the person's priority (0 first) and the chats whose
+  /// agent needs them. Eviction takes the lowest first. In memory only: sync sets it before it saves anything.
+  final syncPriority = <String, ({Map<String, int> rank, Set<String> asking})>{};
+
   @override
   int get schemaVersion => 2;
 
@@ -235,16 +239,33 @@ class ChatCache extends _$ChatCache {
         if (row != null) await _drop(row.id);
       });
 
-  /// Starts this chat over from [path]: a new log, or the old one rewritten.
-  Future<void> restart(String hostId, String key, String path) => transaction(() async {
+  /// Starts this chat over from [path]: a new log, or the old one rewritten. Its saved lines go, but its row and media
+  /// stay: a seat's new session keeps the files the old one made. [offset], [truncated] and [seeded] set where the
+  /// new lines will continue (sync's seed starts mid-log); a seed is opened at 0, so it is evicted first.
+  Future<void> restart(String hostId, String key, String path,
+          {int offset = 0, bool truncated = false, bool seeded = false}) =>
+      transaction(() async {
         final row = await _row(hostId, key);
-        if (row != null) await _drop(row.id);
-        await into(chats).insert(ChatsCompanion.insert(
-          hostId: hostId,
-          chatKey: key,
-          logPath: path,
-          openedAt: DateTime.now().millisecondsSinceEpoch,
-        ));
+        final opened = seeded ? 0 : DateTime.now().millisecondsSinceEpoch;
+        if (row == null) {
+          await into(chats).insert(ChatsCompanion.insert(
+            hostId: hostId,
+            chatKey: key,
+            logPath: path,
+            openedAt: opened,
+            logOffset: Value(offset),
+            truncated: Value(truncated),
+            seeded: Value(seeded),
+          ));
+          return;
+        }
+        await (delete(chatLines)..where((l) => l.chatId.equals(row.id))).go();
+        await (update(chats)..where((c) => c.id.equals(row.id))).write(ChatsCompanion(
+            logPath: Value(path),
+            logOffset: Value(offset),
+            truncated: Value(truncated),
+            seeded: Value(seeded),
+            openedAt: Value(opened)));
       });
 
   /// Adds the full log [lines] that run from byte [fromOffset] to [toOffset]
@@ -360,19 +381,30 @@ class ChatCache extends _$ChatCache {
     return true;
   }
 
-  /// Over budget, drops the chats opened longest ago (synced-only chats first).
+  /// Over budget, drops chats' lines: agents that need the person last; otherwise the ones opened longest ago first,
+  /// never-opened ones (synced only) from the bottom of sync's order up. The chat just saved is kept, unless it was
+  /// never opened and sync ranks it: then it goes when it is the lowest.
   Future<void> _trimTotal({required int keep}) async {
     // Chat lines only: downloaded media has its own budget.
     var used = (await customSelect('SELECT COALESCE(SUM(size), 0) AS n FROM chat_lines').getSingle()).read<int>('n');
     if (used <= maxTotalBytes) return;
-    final oldest = await (select(chats)
-          ..where((c) => c.id.equals(keep).not())
-          ..orderBy([(c) => OrderingTerm.asc(c.openedAt)]))
-        .get();
+    int rank(ChatRow c) => syncPriority[c.hostId]?.rank[c.chatKey] ?? 1 << 30;
+    int asks(ChatRow c) => (syncPriority[c.hostId]?.asking.contains(c.chatKey) ?? false) ? 1 : 0;
+    final oldest = (await select(chats).get())
+        .where((c) => c.logPath != '' && (c.id != keep || (c.openedAt == 0 && syncPriority[c.hostId]?.rank[c.chatKey] != null)))
+        .toList()
+      ..sort((a, b) {
+        if (asks(a) != asks(b)) return asks(a) - asks(b);
+        if (a.openedAt != b.openedAt) return a.openedAt.compareTo(b.openedAt);
+        return rank(a) != rank(b) ? rank(b).compareTo(rank(a)) : b.id.compareTo(a.id);
+      });
     for (final c in oldest) {
       if (used <= maxTotalBytes) break;
       used -= await _chatBytes(c.id);
-      await _drop(c.id);
+      // Lines only: the row keeps its media. With no log path the next sync seeds it again (through [restart]).
+      await (delete(chatLines)..where((l) => l.chatId.equals(c.id))).go();
+      await (update(chats)..where((r) => r.id.equals(c.id)))
+          .write(const ChatsCompanion(logPath: Value(''), logOffset: Value(0)));
     }
   }
 
@@ -427,7 +459,7 @@ class ChatCache extends _$ChatCache {
 
   Selectable<(int, int)> _usage() => customSelect(
         'SELECT (SELECT COALESCE(SUM(size), 0) FROM chat_lines) '
-        '+ (SELECT COALESCE(SUM(size), 0) FROM media_files) AS bytes, (SELECT COUNT(*) FROM chats) AS n',
+        '+ (SELECT COALESCE(SUM(size), 0) FROM media_files) AS bytes, (SELECT COUNT(*) FROM chats WHERE log_path != \'\') AS n',
         readsFrom: {chats, chatLines, mediaFiles},
       ).map((r) => (r.read<int>('bytes'), r.read<int>('n')));
 

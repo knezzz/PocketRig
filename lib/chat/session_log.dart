@@ -58,7 +58,11 @@ class SessionLogTail {
   static SessionLogTail Function(Host host, String path) factory = SessionLogTail.new;
 
   /// A tail for [path] made by [factory].
-  static SessionLogTail create(Host host, String path) => factory(host, path);
+  static SessionLogTail create(Host host, String path, {int? historyBytes}) {
+    final tail = factory(host, path);
+    if (historyBytes != null) tail.historyBytes = historyBytes;
+    return tail;
+  }
 
   /// Emits a status line (for fakes that don't connect).
   @protected
@@ -72,7 +76,10 @@ class SessionLogTail {
 
   /// How much of an existing log to read on open (a long session can run
   /// to tens of MB; older turns aren't loaded).
-  final int historyBytes;
+  int historyBytes;
+
+  /// Called when the read starts at a measured place: where it starts and where the log ends.
+  void Function(int from, int end)? onMeasured;
 
   final _lines = StreamController<String>.broadcast();
   final _status = StreamController<String>.broadcast();
@@ -97,6 +104,10 @@ class SessionLogTail {
 
   /// The read has reached the end the log had when it opened: what the chat shows is current.
   bool get caughtUp => _live && committedOffset >= (_end ?? 0);
+
+  /// Every byte the log had at the open has arrived, a last line without its newline included. 'live' alone comes before
+  /// any of them.
+  bool get readToEnd => _live && _offset >= (_end ?? 0);
   Isolate? _worker;
   void Function()? _stopJob;
   ReceivePort? _port;
@@ -217,6 +228,7 @@ class SessionLogTail {
           _offset = from;
           truncated = from > 0;
           _dropFirstLine = truncated;
+          onMeasured?.call(from, _end!);
         }
       case true:
         _finishOpening();

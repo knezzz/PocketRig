@@ -95,12 +95,23 @@ extension _ChatLog on _ChatPageState {
       }
       _starting = false;
       _wantCache = chatCache != null && _seat.state != SeatState.stopped && !_subagent;
-      _caching = _wantCache && !seeded;
-      if (!resume && !seeded) await _restartCache(path);
+      _stopLive();
+      // A chat with no row is not saved until its first line or its size says whether a preview comes first (a row made
+      // now and left empty by a close would be read from byte 0 by the sync); a seeded one is saved after the swap.
+      _caching = _wantCache && !seeded && resume;
+      _restartPending = _wantCache && !resume && !seeded;
       _savedOffset = resume ? cached.offset : 0;
       if (!mounted) return;
-      final tail = SessionLogTail.create(host, path);
+      final tail = SessionLogTail.create(host, path, historyBytes: resume ? null : _ChatPageState._historyBytes);
       if (resume) tail.resumeFrom(cached.offset, truncated: cached.truncated);
+      if (!resume && !seeded) {
+        tail.onMeasured = (from, end) {
+          if (!mounted || _tail != tail) return;
+          if (end - from <= _ChatPageState._previewBytes) return _startCaching(path);
+          _seedOffset = end; // hold this read until it reaches the end; the last stretch (below) shows meanwhile
+          _startLive(host, path, null, false);
+        };
+      }
       tail.onRewound = () {
         if (!mounted) return;
         _set(_startOver);
@@ -115,6 +126,7 @@ extension _ChatLog on _ChatPageState {
         _tail = tail;
         _locating = false;
       });
+      if (seeded) _startLive(host, path, cached.offset, cached.truncated);
       await tail.start();
     } catch (e) {
       if (!mounted) return;
@@ -161,6 +173,7 @@ extension _ChatLog on _ChatPageState {
 
   /// What's on screen isn't this log (a new session, or a rewritten file).
   void _startOver() {
+    _stopLive();
     _generation++;
     _inbox.clear();
     _hold.clear();
@@ -213,7 +226,37 @@ extension _ChatLog on _ChatPageState {
     });
   }
 
+  /// The preview read: a log's last stretch ([_ChatPageState._previewBytes]), or a seeded chat from its cached offset, shown
+  /// at once while the older history is read. It never writes the cache. The swap, or a rewound log, ends it.
+  void _startLive(Host host, String path, int? resumeAt, bool truncated) {
+    final live = SessionLogTail.create(host, path, historyBytes: _ChatPageState._previewBytes);
+    if (resumeAt != null) live.resumeFrom(resumeAt, truncated: truncated);
+    live.onRewound = _stopLive;
+    _liveTail = live;
+    _liveSub = live.lines.listen((line) {
+      _inbox.add(line);
+      if (!_draining) _drain();
+    });
+    unawaited(live.start());
+  }
+
+  void _stopLive() {
+    _liveSub?.cancel();
+    _liveSub = null;
+    _liveTail?.close();
+    _liveTail = null;
+  }
+
+  /// Starts saving a chat that had no row, once, before its first line is kept.
+  void _startCaching(String path) {
+    if (!_restartPending) return;
+    _restartPending = false;
+    _caching = true;
+    _saving = _saving.then((_) => _restartCache(path));
+  }
+
   void _onLine(String line) {
+    if (_seedOffset == null) _startCaching(_logPath ?? '');
     if (_seedOffset != null) {
       _hold.add(line);
       if (!_freshBusy) _decodeFresh();
@@ -251,9 +294,12 @@ extension _ChatLog on _ChatPageState {
     _swapCheck = null;
     final seed = _seedOffset, tail = _tail, path = _logPath;
     if (seed == null || tail == null || path == null || !mounted) return;
-    if (tail.committedOffset < seed && (tail.committedOffset != stalledAt || _status != 'live')) {
-      // A log rewritten shorter than the seed never reaches it: swap once the read has gone quiet and the tail is live (not reconnecting).
-      final at = _status == 'live' ? tail.committedOffset : null; // a stall counts only if the tail was live when the wait began
+    // The full read must reach what the preview has shown; read again now, as the preview keeps moving until it is stopped.
+    final reach = max(seed, _liveTail?.committedOffset ?? 0);
+    if (tail.committedOffset < reach && (tail.committedOffset != stalledAt || !tail.readToEnd)) {
+      // A log rewritten shorter than the seed never reaches it: swap once the read has all the log had and has gone quiet.
+      // A pause before that is a slow link, not a shorter log.
+      final at = tail.readToEnd ? tail.committedOffset : null; // a stall counts only if it had it all when the wait began
       _swapCheck = Timer(const Duration(seconds: 5), () => _swapSeed(at));
       return;
     }
@@ -265,6 +311,9 @@ extension _ChatLog on _ChatPageState {
       _swapCheck = Timer(const Duration(milliseconds: 50), _swapSeed); // still decoding
       return;
     }
+    _stopLive();
+    _inbox.clear();
+    _generation++; // a preview batch still decoding must not land in the full transcript
     final fresh = _fresh, saved = List.of(_freshSaved);
     if (_scroll.hasClients && _scroll.position.pixels > 24) _anchor = _rowOnScreen();
     _set(() {
@@ -279,6 +328,7 @@ extension _ChatLog on _ChatPageState {
     _freshSaved.clear();
     _freshBytes = 0;
     _caching = _wantCache;
+    _restartPending = false;
     _savedOffset = 0;
     await _restartCache(path);
     _saveNow();

@@ -120,6 +120,24 @@ void main() {
       expect(made.every((c) => c.peak <= 10), isTrue);
     });
 
+    test('a channel open that never answers on a silent link drops the connection: a new one within 1-2 runs', () async {
+      final old = runLimit;
+      runLimit = const Duration(milliseconds: 300);
+      addTearDown(() => runLimit = old);
+      debugClientFor = (h) async => _FakeClient()
+        ..silent = made.isEmpty
+        ..also(made.add);
+      final h = mk('f6');
+      w = HostWorker.of(h);
+      final first = await HostWorker.of(h).run('echo hi', timeout: const Duration(milliseconds: 2300)).then((_) => 'ok', onError: (Object e) => 'timeout');
+      expect(first, 'timeout');
+      await Future<void>.delayed(const Duration(milliseconds: 3300)); // failed() waits 3 s for the ping
+      expect(made.first.closed, isTrue, reason: 'the silent connection was pinged, found dead and closed');
+      final next = await HostWorker.of(h).run('echo hi', timeout: const Duration(milliseconds: 2300)).then((_) => 'ok', onError: (Object e) => 'timeout');
+      expect(next, 'ok');
+      expect(made, hasLength(2), reason: 'a fresh connection, not 8 hung runs later');
+    });
+
     test('a refused channel open drops the connection (it still answers pings) and the next tail connects anew', () async {
       debugClientFor = (h) async => _FakeClient()
         ..refuse = made.isEmpty
@@ -139,7 +157,7 @@ void main() {
       debugClientFor = (h) async => _FakeClient()
         ..max = 2
         ..also(made.add);
-      final h = mk('f6');
+      final h = mk('f7');
       w = HostWorker.of(h);
       final all = await Future.wait([for (var i = 0; i < 6; i++) tailOf(h, i)]);
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -195,7 +213,7 @@ class _FakeSession {
 
 class _FakeClient {
   int open = 0, peak = 0, max = 10;
-  bool closed = false, slowRun = false, refuse = false;
+  bool closed = false, slowRun = false, refuse = false, silent = false;
   bool get isClosed => closed;
   void _use() {
     open++;
@@ -214,6 +232,7 @@ class _FakeClient {
   }
 
   Future<_FakeSession> execute(String cmd) async {
+    if (silent) return Completer<_FakeSession>().future; // the open never answers
     if (refuse) throw SSHChannelOpenError(2, 'open failed'); // every channel leaked: the link still answers pings
     if (max < 10 && open >= max) throw SSHChannelOpenError(2, 'open failed');
     if (open >= 10) throw StateError('SSHChannelOpenError: open failed'); // sshd's MaxSessions
@@ -235,6 +254,8 @@ class _FakeClient {
     return s;
   }
 
-  Future<void> ping() async {}
+  Future<void> ping() async {
+    if (silent) await Completer<void>().future;
+  }
   void close() => closed = true;
 }

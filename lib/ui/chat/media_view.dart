@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:loggy/loggy.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
@@ -285,23 +286,58 @@ class _MediaPageState extends State<_MediaPage> {
     if (host == null) return;
     setState(() => _error = null);
     try {
-      final bytes = await mediaBytes(host, widget.path);
       if (!isVideoPath(widget.path)) {
+        final bytes = await mediaBytes(host, widget.path);
         if (mounted) setState(() => _bytes = bytes);
         return;
       }
-      // The player wants a file: keep one copy per path in the temp folder.
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/media-${widget.path.hashCode.toUnsigned(32)}-${widget.path.split('/').last}');
-      await file.writeAsBytes(bytes, flush: true);
-      final video = VideoPlayerController.file(file);
-      try {
-        await video.initialize();
-        await video.setLooping(true);
-      } catch (_) {
-        await video.dispose();
-        rethrow;
+      // The player wants a file with its extension (AVFoundation refuses the cache's bare id): link the saved copy
+      // under the real name, so a repeat open reads nothing into memory and copies nothing.
+      var cached = await mediaCache?.cachedFile(host, widget.path);
+      Uint8List? bytes;
+      if (cached == null) {
+        bytes = await mediaBytes(host, widget.path);
+        cached = await mediaCache?.cachedFile(host, widget.path);
       }
+      final dir = await getTemporaryDirectory();
+      final at = '${dir.path}/media-${widget.path.hashCode.toUnsigned(32)}-${widget.path.split('/').last}';
+      // Whatever is there first: an old copy, or a link left dangling when iOS moved the app's folder. Writing
+      // through an old link would overwrite the saved copy.
+      Future<void> clear() async {
+        final type = await FileSystemEntity.type(at, followLinks: false);
+        if (type == FileSystemEntityType.link) await Link(at).delete();
+        if (type == FileSystemEntityType.file) await File(at).delete();
+      }
+
+      Future<VideoPlayerController> open() async {
+        final video = VideoPlayerController.file(File(at));
+        try {
+          await video.initialize();
+          await video.setLooping(true);
+          return video;
+        } catch (_) {
+          await video.dispose();
+          rethrow;
+        }
+      }
+
+      VideoPlayerController? linked;
+      if (cached != null) {
+        try {
+          await clear();
+          await Link(at).create(cached.path);
+          linked = await open();
+        } catch (e) {
+          logWarning('video link: $e');
+        }
+      }
+      // Not kept by the cache, or the link didn't play: a real copy.
+      if (linked == null) {
+        bytes ??= await mediaBytes(host, widget.path);
+        await clear();
+        await File(at).writeAsBytes(bytes, flush: true);
+      }
+      final video = linked ?? await open();
       if (!mounted) {
         await video.dispose();
         return;

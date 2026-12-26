@@ -72,8 +72,8 @@ void main() {
       await c.append('h', 'seed2', '/s2', 0, 1, true, ['x' * 700], seed: true);
       await c.restart('h', 'opened', '/o');
       await c.append('h', 'opened', '/o', 0, 1, false, ['x' * 700]);
-      expect(await c.load('h', 'seed2'), isNull);
-      expect(await c.load('h', 'opened'), isNotNull);
+      expect((await c.load('h', 'seed2'))!.lines, isEmpty);
+      expect((await c.load('h', 'opened'))!.lines, isNotEmpty);
     });
   });
 
@@ -119,8 +119,30 @@ void main() {
         await c.append('h', k, '/$k', 0, 1, false, [toolUse('w', 'Write', {'file_path': '/w/$k.txt'})]);
       }
       expect((await media(c)).map((m) => m.ref), ['/w/r1/lead.txt'], reason: 'r1 is not a prefix of r10');
-      await c.restart('h', 'r1/lead', '/new');
+      await c.drop('h', 'r1/lead');
       expect(await media(c), isEmpty);
+    });
+
+    test('a restart (a new session, a rewound log) replaces the lines and keeps the media', () async {
+      final c = memory();
+      addTearDown(c.close);
+      await c.restart('h', 'r1/lead', '/a');
+      await c.append('h', 'r1/lead', '/a', 0, 1, false, [toolUse('w', 'Write', {'file_path': '/w/old.txt'})]);
+      await c.restart('h', 'r1/lead', '/b');
+      expect((await media(c)).map((m) => m.ref), ['/w/old.txt']);
+      expect(await c.cursor('h', 'r1/lead'), (path: '/b', offset: 0, truncated: false));
+      expect((await c.load('h', 'r1/lead'))!.lines, isEmpty);
+    });
+
+    test('eviction over the total budget drops the lines and keeps the media', () async {
+      final c = memory(chat: 4000, total: 1000);
+      addTearDown(c.close);
+      for (final k in ['r1/a', 'r1/b']) {
+        await c.restart('h', k, '/$k');
+        await c.append('h', k, '/$k', 0, 1, false, [toolUse('w$k', 'Write', {'file_path': '/w/$k.txt', 'content': 'x' * 700})]);
+      }
+      expect((await c.load('h', 'r1/a'))!.lines, isEmpty, reason: 'the older chat was evicted');
+      expect((await media(c)).map((m) => m.ref), containsAll(['/w/r1/a.txt', '/w/r1/b.txt']));
     });
 
     test('repeat mentions bump the time instead of adding rows', () async {
@@ -149,6 +171,20 @@ void main() {
       expect(utf8.decode(await cache.get(host, '/w/a.png', fetch: source(calls, 'one'))), 'one');
       expect(utf8.decode(await cache.get(host, '/w/a.png', fetch: source(calls, 'two'))), 'one');
       expect(calls, ['one']);
+    });
+
+    test('cachedFile gives the saved file itself, only while it is fresh and there', () async {
+      final c = memory();
+      addTearDown(c.close);
+      final cache = MediaCache(c);
+      expect(await cache.cachedFile(host, '/w/v.mp4'), isNull, reason: 'nothing saved yet');
+      await cache.get(host, '/w/v.mp4', fetch: source([], 'film'));
+      final file = await cache.cachedFile(host, '/w/v.mp4');
+      expect(utf8.decode(await file!.readAsBytes()), 'film');
+      expect(file.path, startsWith(dir.path), reason: 'the cache folder, not a copy');
+
+      await file.delete(); // the OS purged it
+      expect(await cache.cachedFile(host, '/w/v.mp4'), isNull);
     });
 
     test('a newer chat line makes it stale; Reload forces a fetch', () async {

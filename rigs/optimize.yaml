@@ -13,7 +13,7 @@ pods:
     members:
       - id: lead
         role: founding-lead
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         effort: medium
         agent_ref: local:agents/pocketrig
         profile: lead
@@ -38,7 +38,7 @@ pods:
               required: true
       - id: perf
         role: perf-engineer
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         effort: medium
         agent_ref: local:agents/pocketrig
         profile: builder
@@ -60,7 +60,7 @@ pods:
               required: true
       - id: app
         role: app-engineer
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         effort: medium
         agent_ref: local:agents/pocketrig
         profile: builder
@@ -90,7 +90,7 @@ pods:
     members:
       - id: cache
         role: cache-architect
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         effort: high
         agent_ref: local:agents/pocketrig
         profile: reviewer
@@ -112,7 +112,7 @@ pods:
               required: true
       - id: sync
         role: sync-engineer
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         effort: high
         agent_ref: local:agents/pocketrig
         profile: reviewer
@@ -140,7 +140,7 @@ pods:
     members:
       - id: qa
         role: qa-engineer
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         effort: medium
         agent_ref: local:agents/pocketrig
         profile: builder
@@ -162,7 +162,7 @@ pods:
               required: true
       - id: review
         role: code-reviewer
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         effort: high
         agent_ref: local:agents/pocketrig
         profile: reviewer

@@ -105,8 +105,18 @@ class _RecentScreenState extends State<RecentScreen> {
     super.dispose();
   }
 
+  /// The hosts the usage was last asked for (by id): when they change (computers read late), it is asked again.
+  String? _usageFor;
+
   void _syncFeeds(List<Host> hosts) {
     final feeds = fleet.sync(hosts);
+    final ids = [for (final h in hosts) h.id].join(',');
+    if (_usageFor != null && ids != _usageFor) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) usageNow.fetch(AppScope.read(context).hosts).catchError((_) {});
+      });
+    }
+    _usageFor = ids;
     if (feeds.length == _feeds.length &&
         [for (var i = 0; i < feeds.length; i++) identical(feeds[i], _feeds[i])].every((x) => x)) {
       return;

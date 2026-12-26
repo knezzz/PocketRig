@@ -34,7 +34,10 @@ class HostsScreen extends StatelessWidget {
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        if (store.all.isEmpty)
+        if (store.loadError != null)
+          // Not the first-run setup: the computers exist, they could not be read. One Try again is one read.
+          _UnreadNotice(onTryAgain: store.load)
+        else if (store.all.isEmpty)
           FirstRunSetup(
             onContinue: (draft) => HostEditor.open(context, null, draft: draft),
             onManual: () => HostEditor.open(context, null),
@@ -54,6 +57,25 @@ class HostsScreen extends StatelessWidget {
       ],
     );
     return Scaffold(body: Column(children: [const PageHeader(title: 'Settings'), Expanded(child: pageBody(list))]));
+  }
+}
+
+/// Why the list is empty when the keychain refused the read (a Deny, a locked phone) or the saved list is damaged.
+class _UnreadNotice extends StatelessWidget {
+  const _UnreadNotice({required this.onTryAgain});
+  final VoidCallback onTryAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text("Couldn't read your saved computers. Allow keychain access, then Try again.", key: const ValueKey('hosts-unread'), style: TextStyle(fontSize: kText, color: k.ink)),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: onTryAgain, child: const Text('Try again')),
+      ]),
+    );
   }
 }
 

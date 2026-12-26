@@ -198,8 +198,20 @@ class _AppShellState extends State<AppShell> {
       _settings = AppScope.of(context).active == null;
       _home = !_settings && AppShell.debugStartOnTeams;
       _inbox = !_settings && !AppShell.debugStartOnTeams;
+      _waitedOnHosts = _settings && !AppScope.of(context).loaded;
+    }
+    // The saved computers arrived after the panel opened on first-run Settings (the keychain was locked at launch): the sidebar
+    // and the bar already list them, so the panel moves on to where a launch with computers starts, not left on Settings.
+    if (_waitedOnHosts && AppScope.of(context).active != null) {
+      _waitedOnHosts = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_settings) return;
+        AppShell.debugStartOnTeams ? _openHome() : _openInbox();
+      });
     }
   }
+
+  bool _waitedOnHosts = false;
 
   bool _started = false;
 

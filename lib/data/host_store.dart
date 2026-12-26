@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:loggy/loggy.dart';
 
@@ -69,6 +70,11 @@ class HostStore extends ChangeNotifier {
   bool loaded = true;
   Timer? _retry;
 
+  /// Why the last read failed, or null. A refused read is retried; anything else (a damaged list) stays here for the UI.
+  Object? loadError;
+  @visibleForTesting
+  bool get retryScheduled => _retry?.isActive ?? false;
+
   Future<void> load() async {
     _retry?.cancel();
     try {
@@ -81,10 +87,13 @@ class HostStore extends ChangeNotifier {
         ..clear()
         ..addAll(fresh);
       loaded = true;
+      loadError = null;
     } catch (e) {
       loaded = false;
-      logWarning('hosts: keychain read failed, trying again: $e');
-      _retry = Timer(const Duration(seconds: 5), load);
+      loadError = e;
+      logWarning('hosts: could not read the saved computers: $e');
+      // Only the keychain's refusal (locked phone) is worth trying again; an unreadable list is not fixed by waiting.
+      if (e is PlatformException) _retry = Timer(const Duration(seconds: 5), load);
       notifyListeners();
       return;
     }
@@ -120,12 +129,14 @@ class HostStore extends ChangeNotifier {
   Future<void> setHostFold(String id, bool folded) async {
     folded ? hostFolds.add(id) : hostFolds.remove(id);
     notifyListeners();
+    if (!loaded) return; // the saved picks are not read yet; they are kept as they are
     await _storage.write(key: _foldsKey, value: jsonEncode(hostFolds.toList()));
   }
 
   /// Keeps the team rows' picks (written at each pick).
   Future<void> setRigViews(Map<String, String> v) async {
     rigViews = v;
+    if (!loaded) return;
     await _storage.write(key: _viewsKey, value: jsonEncode(v));
   }
 
@@ -135,6 +146,7 @@ class HostStore extends ChangeNotifier {
     final key = mainPickKey(hostId, rigId);
     sessionName == null ? mainPicks.remove(key) : mainPicks[key] = sessionName;
     notifyListeners();
+    if (!loaded) return;
     await _storage.write(key: _mainKey, value: jsonEncode(mainPicks));
   }
 
@@ -157,13 +169,19 @@ class HostStore extends ChangeNotifier {
   Future<void> save() => _save();
 
   Future<void> _save() async {
-    if (!loaded) return; // an unread list is not an empty one: writing it would erase the saved hosts
+    _requireLoaded();
     await _storage.write(key: _key, value: jsonEncode(all.map((h) => h.toJson()).toList()));
     if (_activeId != null) await _storage.write(key: _activeKey, value: _activeId);
     notifyListeners();
   }
 
+  /// An unread list is not an empty one: writing it would erase the saved hosts. A change made before it is read is refused.
+  void _requireLoaded() {
+    if (!loaded) throw StateError('The saved computers could not be read yet, so nothing was changed. Unlock the phone and try again.');
+  }
+
   Future<void> upsert(Host host) async {
+    _requireLoaded();
     final i = all.indexWhere((h) => h.id == host.id);
     if (i >= 0) {
       all[i] = host;

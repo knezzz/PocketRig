@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart';
+import 'package:pocket_rig/data/fleet.dart' show RigView, fleet;
+import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 
 /// A keychain that refuses reads while [locked], as iOS does before the phone is unlocked (errSecInteractionNotAllowed).
@@ -11,10 +14,12 @@ class _Locked extends Fake implements FlutterSecureStorage {
   _Locked(this.data);
   final Map<String, String> data;
   bool locked = true;
+  Object? failWith;
   int writes = 0;
 
   @override
   Future<String?> read({required String key, IOSOptions? iOptions, AndroidOptions? aOptions, LinuxOptions? lOptions, WebOptions? webOptions, MacOsOptions? mOptions, WindowsOptions? wOptions}) async {
+    if (failWith != null) throw failWith!;
     if (locked) throw PlatformException(code: 'Unexpected security result code', message: 'Code: -25308');
     return data[key];
   }
@@ -35,7 +40,7 @@ void main() {
     await store.load();
     expect(store.hosts, isEmpty);
     expect(store.loaded, isFalse);
-    await store.save();
+    await expectLater(store.save(), throwsA(isA<StateError>()));
     expect(kc.writes, 0, reason: 'an unread list must not overwrite the saved one');
 
     kc.locked = false; // the person unlocks and the app comes back to the front
@@ -52,6 +57,46 @@ void main() {
     kc.locked = true;
     await store.reloadIfNeeded();
     expect(store.loaded, isTrue);
+    store.dispose();
+  });
+
+  test('a change made while the list is unread is refused with a message, and nothing is written', () async {
+    final kc = _Locked({'pocketrig.hosts.v1': jsonEncode([lab.toJson()])});
+    final store = HostStore(storage: kc);
+    await store.load();
+    await expectLater(store.upsert(Host(id: 'b', name: 'new', address: 'x', sshUser: 'me', privateKeyPem: 'P')), throwsA(isA<StateError>()));
+    await store.setMainPick('h', 'r', 's');
+    await store.setRigViews({'k': 'all'});
+    expect(kc.writes, 0);
+    expect(store.all, isEmpty, reason: 'the refused host was not kept in memory either');
+    store.dispose();
+  });
+
+  test('a damaged list is surfaced in loadError and not retried; resume tries once more', () async {
+    final kc = _Locked({})..locked = false;
+    kc.failWith = const FormatException('bad json');
+    final store = HostStore(storage: kc);
+    await store.load();
+    expect(store.loaded, isFalse);
+    expect(store.loadError, isA<FormatException>());
+    expect(store.retryScheduled, isFalse);
+    kc.failWith = PlatformException(code: 'x');
+    await store.reloadIfNeeded();
+    expect(store.retryScheduled, isTrue, reason: 'the keychain refusal is retried');
+    store.dispose();
+  });
+
+  testWidgets('a late load brings the saved Details/Tiles picks in, so the first pick does not overwrite them', (tester) async {
+    final kc = _Locked({'pocketrig.hosts.v1': '[]', 'pocketrig.rigViews.v1': jsonEncode({'t': 'all'})});
+    final store = HostStore(storage: kc);
+    await tester.runAsync(store.load);
+    await tester.pumpWidget(PocketRigApp(store: store, deepLinks: false));
+    expect(fleet.viewOf('t', true, start: RigView.collapsed), RigView.collapsed);
+    kc.locked = false;
+    await tester.runAsync(store.reloadIfNeeded);
+    await tester.pump();
+    expect(fleet.viewOf('t', true, start: RigView.collapsed), RigView.all);
+    await tester.pumpWidget(const SizedBox());
     store.dispose();
   });
 }

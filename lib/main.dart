@@ -141,7 +141,17 @@ class _PocketRigAppState extends State<PocketRigApp> with WidgetsBindingObserver
     fleet.remember = widget.store.rememberFolders;
     fleet.saveViews = widget.store.setRigViews;
     fleet.loadViews(widget.store.rigViews);
+    _viewsLoaded = widget.store.loaded;
+    widget.store.addListener(_viewsOnLoad);
     if (Platform.isIOS || Platform.isAndroid) _push;
+  }
+
+  // A late load (the first read was refused) brings the saved picks in; without it the first pick would overwrite them.
+  bool _viewsLoaded = true;
+  void _viewsOnLoad() {
+    final ok = widget.store.loaded;
+    if (ok && !_viewsLoaded) fleet.loadViews(widget.store.rigViews);
+    _viewsLoaded = ok;
   }
 
   @override
@@ -152,6 +162,7 @@ class _PocketRigAppState extends State<PocketRigApp> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.store.removeListener(_viewsOnLoad);
     _links?.dispose();
     super.dispose();
   }

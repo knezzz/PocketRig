@@ -72,6 +72,7 @@ class HostStore extends ChangeNotifier {
 
   /// Why the last read failed, or null. A refused read is retried; anything else (a damaged list) stays here for the UI.
   Object? loadError;
+  static const lockedStatus = -25308;
   @visibleForTesting
   bool get retryScheduled => _retry?.isActive ?? false;
 
@@ -92,8 +93,9 @@ class HostStore extends ChangeNotifier {
       loaded = false;
       loadError = e;
       logWarning('hosts: could not read the saved computers: $e');
-      // Only the keychain's refusal (locked phone) is worth trying again; an unreadable list is not fixed by waiting.
-      if (e is PlatformException) _retry = Timer(const Duration(seconds: 5), load);
+      // Only iOS's locked-phone status (errSecInteractionNotAllowed, passed as details) is worth trying again. A Mac's Deny on the
+      // keychain dialog would raise it again every 5 s, and a damaged list or an Android decrypt error is not fixed by waiting.
+      if (e is PlatformException && e.details == lockedStatus) _retry = Timer(const Duration(seconds: 5), load);
       notifyListeners();
       return;
     }

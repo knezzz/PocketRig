@@ -9,7 +9,7 @@ import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/project_tally.dart';
-import 'package:pocket_rig/ui/rigs_home.dart' show rigTier, seatVisible;
+import 'package:pocket_rig/ui/rigs_home.dart' show rigTier;
 import 'package:pocket_rig/ui/rig/seats_tab.dart' show SeatRow, seatTask;
 import 'package:pocket_rig/ui/progress_bar.dart' show ContextBar;
 import 'package:pocket_rig/ui/status_shape.dart';
@@ -29,7 +29,6 @@ void main() {
     expect(rigStatus(team, null), Status.failed);
     expect(rigTier(team), lessThan(3), reason: 'not all idle');
     expect(SeatTally(null, [team], const []).counts[Status.failed], 1);
-    expect(seatVisible(failed), isTrue, reason: 'its row is on the team card');
     expect(Fleet.seatActive(failed), isTrue, reason: 'the sidebar lists it');
   });
 

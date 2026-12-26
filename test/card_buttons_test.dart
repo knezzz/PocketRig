@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/ui/theme.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ui/answer_bar.dart';
 import 'package:pocket_rig/ui/chat/permission_dock.dart';
@@ -14,7 +15,7 @@ Future<void> pumpIn(WidgetTester tester, double width, Widget child) async {
   tester.view.physicalSize = Size(width + 40, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child)))));
+  await tester.pumpWidget(MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child)))));
 }
 
 void main() {
@@ -75,8 +76,8 @@ void main() {
     expect(tester.getRect(find.byTooltip('More ways to answer')).left, allow.right + 8);
   });
 
-  testWidgets('the permission buttons are the app\'s two sizes: 32 with a mouse, 48 on touch, still one row on a narrow column', (tester) async {
-    for (final (desktop, h) in [(true, 32.0), (false, 48.0)]) {
+  testWidgets('the permission buttons are the app\'s two sizes: 44 with a mouse (the canvas), 48 on touch, still one row on a narrow column', (tester) async {
+    for (final (desktop, h) in [(true, 44.0), (false, 48.0)]) {
       isDesktop = desktop;
       addTearDown(() => isDesktop = false);
       await pumpIn(tester, 320, bar());

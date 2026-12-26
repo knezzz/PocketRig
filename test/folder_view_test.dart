@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/ui/project_tile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/main.dart';
-import 'package:pocket_rig/ui/app_icon.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
-import 'package:pocket_rig/ui/project_tally.dart' show folderColor;
-import 'package:pocket_rig/ui/theme.dart' show Tokens;
 
 import 'golden/fixtures.dart';
 import 'sidebar_fold_helper.dart';
@@ -78,20 +76,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400)); // the fold's own 200 ms
     expect(find.text('all-idle'), findsOneWidget, reason: 'the third is all');
     // No fold slot: the name sits 47dp in (touch: 16 inset, 6 fill inset, 16 icon, 9 gap); the chevron is at the row's right.
-    expect(tester.getTopLeft(find.text('bars').first).dx - tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx, 47);
+    expect(tester.getTopLeft(find.text('bars').first).dx - tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx, 47 + 22);
     final chev = tester.getCenter(find.byTooltip('bars showing all agents')).dx;
     expect(chev, greaterThan(tester.getTopLeft(find.byKey(const ValueKey('sidebar'))).dx + 200));
   });
 
-  testWidgets('a sidebar folder is orange when an agent works or waits there, grey when nothing does', (tester) async {
+  testWidgets('a sidebar project is its letter tile, greyed when nothing runs there', (tester) async {
     await pump(tester);
-    Color? folder(String name) => tester
-        .widget<AppIcon>(find.descendant(
-            of: find.ancestor(of: find.text(name).first, matching: find.byType(InkWell)).first,
-            matching: find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.folder)))
-        .color;
-    expect(folder('bars'), Tokens.light.waitDot, reason: 'an agent needs you: orange');
-    expect(folder('dotfiles'), Tokens.light.faint, reason: 'nothing runs there: the greyed, kept folder');
+    ProjectTile tile(String name) => tester.widget<ProjectTile>(find.descendant(
+        of: find.ancestor(of: find.text(name).first, matching: find.byType(InkWell)).first, matching: find.byType(ProjectTile)));
+    expect(tile('bars').gone, isFalse);
+    expect(tile('dotfiles').gone, isTrue, reason: 'nothing runs there: the greyed, kept folder');
   });
 
   testWidgets('a project lists its rigs by name: never by what they are doing or by activity', (tester) async {
@@ -100,13 +95,5 @@ void main() {
     expect(y('all-idle'), lessThan(y('duo')), reason: 'by name, not by status');
     expect(y('duo'), lessThan(y('six-seat-pipeline')));
     expect(y('six-seat-pipeline'), lessThan(y('solo')));
-  });
-
-  test('folderColor: orange only when an agent needs you, green when some work and none need you, grey otherwise', () {
-    const k = Tokens.light;
-    expect(folderColor(k, needs: 1, working: 0), k.waitDot);
-    expect(folderColor(k, needs: 2, working: 3), k.waitDot, reason: 'needs you wins over working');
-    expect(folderColor(k, needs: 0, working: 2), k.added);
-    expect(folderColor(k, needs: 0, working: 0), k.muted);
   });
 }

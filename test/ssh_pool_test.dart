@@ -11,23 +11,66 @@ class FakeClient implements SSHClient {
   bool closed = false;
   Duration? slowPing;
   bool hung = false; // a silently dead link: ping never answers
+  bool refuse = false; // every channel open is refused, the link itself answering pings
   @override
   bool get isClosed => closed;
   @override
   Future<void> ping() =>
       hung ? Completer<void>().future : (slowPing == null ? Future.value() : Future.delayed(slowPing!));
   final hungRun = Completer<Uint8List>();
+
+  /// Channels open on the fake sshd: past 10 it refuses, as sshd's MaxSessions does.
+  int open = 0, peak = 0;
+  final sessions = <_FakeSession>[];
+  @override
+  Future<SSHSession> execute(String command, {SSHPtyConfig? pty, SSHX11Config? x11, Map<String, String>? environment}) async {
+    if (refuse) throw SSHChannelOpenError(2, 'open failed');
+    if (open >= 10) throw StateError('SSHChannelOpenError: open failed');
+    open++;
+    if (open > peak) peak = open;
+    final s = _FakeSession(this);
+    sessions.add(s);
+    // The command ends when [hungRun] completes (a closed client completes it too, as dartssh2 does).
+    hungRun.future.then((b) {
+      if (!s.closed) s.out.add(b);
+      s.close();
+    });
+    return s;
+  }
   @override
   Future<SftpClient> sftp() => Completer<SftpClient>().future; // never answers
-  @override
-  Future<Uint8List> run(String command,
-          {bool runInPty = false, bool stdout = true, bool stderr = true, SSHPtyConfig? pty, Map<String, String>? environment}) =>
-      hungRun.future;
   @override
   Future<void> close() async {
     closed = true;
     if (!hungRun.isCompleted) hungRun.complete(Uint8List(0)); // as dartssh2 does
   }
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FakeSession implements SSHSession {
+  _FakeSession(this.client);
+  final FakeClient client;
+  final out = StreamController<Uint8List>();
+  final err = StreamController<Uint8List>();
+  final _done = Completer<void>();
+  bool closed = false;
+  @override
+  Stream<Uint8List> get stdout => out.stream;
+  @override
+  Stream<Uint8List> get stderr => err.stream;
+  @override
+  Future<void> get done => _done.future;
+  @override
+  void close() {
+    if (closed) return;
+    closed = true;
+    client.open--;
+    out.close();
+    err.close();
+    _done.complete();
+  }
+
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -42,6 +85,81 @@ void main() {
         return c;
       }, maxLeases: max);
   setUp(() => made = []);
+
+  test('a call that times out closes its channel: fourteen in a row never reach sshd\'s ten', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    for (var i = 0; i < 14; i++) {
+      await expectLater(ssh.run('sleep 1000', timeout: const Duration(milliseconds: 30)), throwsA(isA<TimeoutException>()));
+    }
+    expect(c.open, 0, reason: 'each timed-out call closed its channel');
+    expect(c.peak, 1);
+  });
+
+  test('sixteen calls at once on one connection take at most eight channels; the rest wait, none is refused', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    final calls = [for (var i = 0; i < 16; i++) ssh.run('echo $i').then((_) => 'ok', onError: (Object e) => '$e')];
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.open, channelsPerConnection, reason: 'the others wait for a slot');
+    c.hungRun.complete(Uint8List(0)); // the commands end
+    expect(await Future.wait(calls), everyElement('ok'));
+    expect(c.peak, channelsPerConnection);
+    expect(c.open, 0);
+  });
+
+  test('a call whose caller gave up keeps its slot until the channel ends, so later calls wait instead of failing', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    // Eight calls dropped by their callers' own timeout (no close): their channels are still open.
+    for (var i = 0; i < channelsPerConnection; i++) {
+      unawaited(ssh.run('sleep 1000').timeout(const Duration(milliseconds: 20), onTimeout: () => ''));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    final ninth = ssh.run('echo hi').then((_) => 'ok', onError: (Object e) => '$e');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.open, channelsPerConnection, reason: 'the ninth waits; sshd never sees more than the cap');
+    c.hungRun.complete(Uint8List(0));
+    expect(await ninth, 'ok');
+  });
+
+  test('a call that times out while queued for a slot never opens its channel later', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    for (var i = 0; i < channelsPerConnection; i++) {
+      unawaited(ssh.run('hold $i').then((_) {}, onError: (Object _) {}));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection);
+    await expectLater(ssh.run('stats', timeout: const Duration(milliseconds: 30)), throwsA(isA<TimeoutException>()));
+    c.sessions.first.close(); // a holder ends: its slot goes to the next waiter, which has given up
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.sessions, hasLength(channelsPerConnection), reason: 'the abandoned call opened nothing');
+    expect(c.open, channelsPerConnection - 1);
+    // ...and the slot is free for a real call.
+    unawaited(ssh.run('next').then((_) {}, onError: (Object _) {}));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.sessions, hasLength(channelsPerConnection + 1));
+    c.hungRun.complete(Uint8List(0));
+  });
+
+  test('a terminal shell takes a slot too, so execs wait for it rather than overrun sshd', () async {
+    final c = FakeClient();
+    final ssh = SshExec.over(c, host());
+    final release = await takeSlot(c); // a shell
+    for (var i = 0; i < channelsPerConnection - 1; i++) {
+      unawaited(ssh.run('hold $i').then((_) {}, onError: (Object _) {}));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection - 1);
+    unawaited(ssh.run('one more').then((_) {}, onError: (Object _) {}));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection - 1, reason: 'the shell holds the eighth slot');
+    release();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(c.open, channelsPerConnection);
+    c.hungRun.complete(Uint8List(0));
+  });
 
   test('a second lease reuses the connection', () async {
     final p = pool();
@@ -77,6 +195,42 @@ void main() {
     final live = await p.lease(host());
     await p.failed(live);
     expect((live as FakeClient).closed, isFalse, reason: 'a live client stays');
+  });
+
+  test('a refused channel open drops the connection although it still answers pings, and the call runs once on a fresh one', () async {
+    final p = pool();
+    final old = SshExec.pool;
+    SshExec.pool = p;
+    addTearDown(() => SshExec.pool = old);
+    final bad = await p.lease(host()) as FakeClient..refuse = true; // its slots all leaked: pings still answer
+    final ssh = SshExec.over(bad, host());
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 20), () => made.last.hungRun.complete(Uint8List(0))));
+    await ssh.run('echo hi').timeout(const Duration(seconds: 10));
+    expect(bad.closed, isTrue, reason: 'dropped, not kept on the strength of a ping');
+    expect(made, hasLength(2), reason: 'the retry leased a new connection');
+    expect(made.last.sessions, hasLength(1), reason: 'and ran there, once');
+    ssh.close();
+  });
+
+  test('two calls on one SshExec that both hit a refused open share one new lease, so closing it lets the connection idle out', () async {
+    final p = SshPool(idleAfter: const Duration(milliseconds: 100), (h) async {
+      final c = FakeClient();
+      made.add(c);
+      return c;
+    });
+    final old = SshExec.pool;
+    SshExec.pool = p;
+    addTearDown(() => SshExec.pool = old);
+    final bad = await p.lease(host()) as FakeClient..refuse = true;
+    final ssh = SshExec.over(bad, host());
+    final both = Future.wait([ssh.run('a'), ssh.run('b')]);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    made.last.hungRun.complete(Uint8List(0));
+    await both.timeout(const Duration(seconds: 10));
+    expect(made, hasLength(2));
+    ssh.close();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(p.open, 0, reason: 'one lease taken, one released: the connection idles out (a lost lease keeps it for good)');
   });
 
   test('SshExec.run on a dead link throws within the watchdog window instead of hanging', () async {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' show Random;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../data/rig_spec.dart';
@@ -116,7 +116,8 @@ class OpenRigClient {
 
   Uri _u(String path, [Map<String, String>? q]) => host.daemonBase.replace(path: path, queryParameters: q);
 
-  Future<Object?> _get(String path, [Map<String, String>? q, Map<String, String>? headers]) async {
+  /// [large]: a body over 200 KB is decoded on another isolate, so one big answer does not hold the screen for a frame or two.
+  Future<Object?> _get(String path, [Map<String, String>? q, Map<String, String>? headers, bool large = false]) async {
     final http.Response res;
     try {
       res = await _http.get(_u(path, q), headers: headers).timeout(_timeout);
@@ -125,6 +126,7 @@ class OpenRigClient {
           'Can\'t reach the daemon on ${host.address}:${host.daemonPort}, directly or over SSH. '
           'Is Tailscale on and the daemon running?');
     }
+    if (large && res.statusCode < 400 && res.body.length > 200000) return compute(_jsonDecode, res.body);
     return _decode(res);
   }
 
@@ -326,12 +328,93 @@ class OpenRigClient {
     return [for (final r in rs) RigWithSeats(r, withSeatsFor.contains(r.name) ? await seats(r.id) : <Seat>[])];
   }
 
-  /// GET /api/rigs/:rigId/nodes — the rig's seats.
-  Future<List<Seat>> seats(String rigId) async =>
-      _rows(await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
+  /// The last representative read per rig, with the seat count it was read at: it changes only when the team's seats do, so a
+  /// seat poll reads it again only then (or when none was read yet), and a failed or slow read keeps the last known one.
+  final Map<String, (int, String?, DateTime)> _main = {};
+
+  /// A cached representative older than this is read again, so a changed team lead shows without a change in seat count.
+  static const _mainMaxAge = Duration(minutes: 5);
+
+  /// The clock for [_mainMaxAge]; a test moves it.
+  DateTime Function() mainClock = DateTime.now;
+
+  /// A pull to refresh: teams with no main read (a failed read is stored as none) are asked again at the next poll, not after [_mainMaxAge].
+  void retryFailedReads() => _main.removeWhere((_, v) => v.$2 == null);
+
+  /// GET /api/rigs/:rigId/nodes — the rig's seats, the team's main agent marked ([Seat.isMain]).
+  /// [nodes] are the rows already read for it (one read of several teams); without them it reads its own.
+  Future<List<Seat>> seats(String rigId, {Object? nodes}) async {
+    final known = _main[rigId];
+    // The first read goes out beside /nodes; a later one waits for the count, and only reads when it moved.
+    final first = known == null ? representative(rigId) : null;
+    final seats = _rows(nodes ?? await _get('/api/rigs/${Uri.encodeComponent(rigId)}/nodes'), 'nodes').map(Seat.fromJson).toList();
+    var main = known?.$2;
+    if (known == null) {
+      final got = await first!;
+      // A failed first read is remembered too (no main), so a daemon that cannot answer it is asked again after [_mainMaxAge], not on every poll.
+      _main[rigId] = (seats.length, main = got.$1 ? got.$2 : null, mainClock());
+    } else if (known.$1 != seats.length || mainClock().difference(known.$3) > _mainMaxAge) {
+      final got = await representative(rigId);
+      // A failed read keeps the last main and starts the wait again, so a struggling daemon is asked once in a while, not on every poll.
+      _main[rigId] = (seats.length, main = got.$1 ? got.$2 : known.$2, mainClock());
+    }
+    final team = {for (final s in seats) if (s.sessionName != null) s.sessionName!};
+    for (final s in seats) {
+      s.hostId = host.id;
+      s.teamSessions = team;
+      if (main != null) s.isRepresentative = s.sessionName == main;
+    }
+    return seats;
+  }
+
+  /// GET /api/rigs/:rigId — `representative`: the session name of the team's one delegation root (the seat with a delegates_to
+  /// edge out and none in), null when the team has none or several. `ok` is false when the read failed: that is no news, not no main.
+  Future<(bool ok, String? main)> representative(String rigId) async {
+    try {
+      final r = await _get('/api/rigs/${Uri.encodeComponent(rigId)}');
+      return (true, r is Map ? r['representative'] as String? : null);
+    } catch (_) {
+      return (false, null);
+    }
+  }
+
+  /// False once a daemon answered 404 to [nodesOf]: it is older than the bulk read, and each team is read on its own from then on.
+  bool _bulkNodes = true;
+
+  /// After any other failure of [nodesOf] (a timeout, a 414), this many of its next calls go straight to team reads.
+  int _bulkSkip = 0;
+
+  /// GET /api/rigs/nodes?ids= — the nodes of several teams in one read, each team's rows as /api/rigs/:id/nodes gives them, by rig id.
+  /// Null when it is not worth it (under two teams), the daemon has no such read, or it failed: the caller reads the teams one by one.
+  Future<Map<String, Object?>?> nodesOf(List<String> rigIds) async {
+    if (!_bulkNodes || rigIds.length < 2) return null;
+    if (_bulkSkip > 0) {
+      _bulkSkip--;
+      return null;
+    }
+    final out = <String, Object?>{};
+    // At most 100 ids to a read, so the address stays short (a 414 otherwise).
+    for (var i = 0; i < rigIds.length; i += 100) {
+      try {
+        final r = await _get('/api/rigs/nodes', {'ids': rigIds.skip(i).take(100).join(',')}, null, true);
+        if (r is Map && r['rigs'] is Map) out.addAll((r['rigs'] as Map).cast<String, Object?>());
+      } on OpenRigException catch (e) {
+        if (e.status == 404) {
+          _bulkNodes = false; // an older daemon reads "nodes" as a rig id
+        } else {
+          _bulkSkip = 3; // a slow or refused read: team reads for the next 3 rounds, then bulk again
+        }
+        break;
+      } catch (_) {
+        _bulkSkip = 3;
+        break;
+      }
+    }
+    return out.isEmpty ? null : out;
+  }
 
   /// Every rig with its seats. A rig [reuse] returns true for keeps the seats
-  /// in [known]; the others are fetched [parallel] at a time, not all at once.
+  /// in [known]; the others are fetched in one read per daemon ([nodesOf]), else [parallel] at a time.
   Future<List<RigWithSeats>> rigsWithSeats(
       {Map<String, List<Seat>> known = const {}, bool Function(Rig)? reuse, int parallel = 3}) async {
     final rs = await rigs();
@@ -340,12 +423,13 @@ class OpenRigClient {
         if (!(reuse?.call(r) == true && known.containsKey(r.id))) r
     ];
     final fetched = <String, List<Seat>>{};
+    final bulk = await nodesOf([for (final r in todo) r.id]);
     var next = 0;
     Future<void> worker() async {
       while (next < todo.length) {
         final r = todo[next++];
         try {
-          fetched[r.id] = await seats(r.id);
+          fetched[r.id] = await seats(r.id, nodes: switch (bulk?[r.id]) { final List n => n, _ => null });
         } catch (_) {
           fetched[r.id] = known[r.id] ?? <Seat>[];
         }
@@ -472,6 +556,10 @@ class OpenRigClient {
   /// GET /api/watchdog/list — every watchdog job, stopped ones included.
   Future<List<WatchdogJob>> watchdogJobs() async =>
       _rows(await _get('/api/watchdog/list')).map(WatchdogJob.fromJson).toList();
+
+  /// GET /api/watchdog/list?state=active — only the active jobs (the daemon filters), with their spec and who set them.
+  Future<List<WatchdogJob>> activeWatchdogJobs() async =>
+      _rows(await _get('/api/watchdog/list', {'state': 'active', 'limit': '500'}), 'jobs').map(WatchdogJob.fromJson).toList();
 
   /// POST /api/watchdog/register — a `periodic-reminder` that sends [message]
   /// to [session] every [every].
@@ -728,9 +816,18 @@ class OpenRigClient {
 
   /// POST /api/mission-control/action `dismiss` (OpenRig 0.7.30+): closes an open update addressed to a person, acting as that
   /// [recipient], the way the TUI's Dismiss does. Not approval or a reply; its body and history stay.
-  Future<void> dismissUpdate(String id, String recipient) async {
-    await _post('/api/mission-control/action',
-        {'qitemId': id, 'verb': 'dismiss', 'actorSession': recipient, 'authority': 'primary-user'});
+  Future<void> dismissUpdate(String id, String recipient) => closeRow('dismiss', id, recipient);
+
+  /// Closes an open row addressed to the person without a reply, with the one verb the daemon allows for its kind (see
+  /// [dismissVerb]): `dismiss` (an update), `approve` (acknowledged, no follow-on) or `drop` (canceled, no verdict).
+  Future<void> closeRow(String verb, String id, String recipient, {String? revision}) async {
+    await _post('/api/mission-control/action', {
+      'qitemId': id,
+      'verb': verb,
+      'actorSession': recipient,
+      'authority': 'primary-user',
+      if (revision != null) 'expectedRevision': revision,
+    });
   }
 
   /// POST /api/mission-control/action `answer` or `resolve`: the person's words on a row addressed to them, sent with the primary user's
@@ -803,3 +900,5 @@ class OpenRigClient {
     _http.close();
   }
 }
+
+Object? _jsonDecode(String body) => jsonDecode(body);

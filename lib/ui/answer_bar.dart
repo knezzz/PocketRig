@@ -8,6 +8,10 @@ import 'theme.dart';
 /// The touch height of a button in a row (not full width, so [sheetAction]'s infinite minimum width does not fit).
 const _touchAction = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
 
+/// The mouse's row: 44 high like the canvas's ask card, not the 32 of a list's buttons.
+const _mouseAction = ButtonStyle(
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)), minimumSize: WidgetStatePropertyAll(Size(44, 44)), tapTargetSize: MaterialTapTargetSize.padded);
+
 /// The one way to answer a permission request, the same on every screen (Needs you, chat, details, banner): Deny · Always ·
 /// Allow once (filled), 32 tall with a mouse and 48 on touch, and a ⋯ for "Allow & switch to auto". On a phone-width card the
 /// three share the row, with the scope of Always under them; on a wide one they sit together at the left, Always names its
@@ -57,9 +61,9 @@ class AnswerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final text = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
+    final text = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final mouse = navMouse();
-    final size = mouse ? compactAction : _touchAction;
+    final size = mouse ? _mouseAction : _touchAction;
     Widget outlined(String label, VoidCallback? on, {double inset = 8}) => OutlinedButton(
           onPressed: busy ? null : on,
           style: OutlinedButton.styleFrom(
@@ -87,9 +91,9 @@ class AnswerBar extends StatelessWidget {
       if (onAllowAuto != null) (Icons.bolt_outlined, 'Allow & switch to auto', null, busy ? null : onAllowAuto),
     ];
     return LayoutBuilder(builder: (context, box) {
-      // A 320 phone's bar (288) is too narrow for the ratio: the buttons are as wide as their words (10 px padding, 8 px gaps), the
+      // A 320 phone's bar (288, or a narrow window's) is too narrow for the ratio: the buttons are as wide as their words (10 px padding, 8 px gaps), the
       // ⋯ with the links. A 390 phone's (358) and the Mac keep the ratio.
-      final tight = !mouse && box.maxWidth < 290;
+      final tight = box.maxWidth < 290; // a mouse too: a narrow Mac window cut 'Deny' to 'D…' in the ratio
       final side = mouse ? 32.0 : 48.0;
       final wide = box.maxWidth > ButtonRow.wide;
       final scoped = onAlways != null && alwaysScope != null;

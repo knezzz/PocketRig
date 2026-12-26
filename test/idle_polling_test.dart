@@ -27,6 +27,11 @@ HostFeed _feed(int n, List<String> nodeHits, List<int> scans, {int delayMs = 0})
               ]),
               200);
         }
+        if (p == '/api/rigs/nodes') {
+          final ids = r.url.queryParameters['ids']!.split(',');
+          nodeHits.addAll(ids);
+          return http.Response(jsonEncode({'rigs': {for (final id in ids) id: []}}), 200);
+        }
         if (p.endsWith('/nodes')) {
           nodeHits.add(p.split('/')[3]);
           return http.Response(jsonEncode([]), 200);
@@ -87,7 +92,8 @@ void main() {
                 ]),
                 200);
           }
-          hits.add(r.url.path);
+          if (r.url.path == '/api/rigs/nodes') return http.Response('no', 404); // the team-by-team path is under test
+          if (r.url.path.endsWith('/nodes')) hits.add(r.url.path);
           peak = ++live > peak ? live : peak;
           await Future<void>.delayed(const Duration(milliseconds: 5));
           live--;
@@ -95,8 +101,8 @@ void main() {
         }));
     final got = await api.rigsWithSeats(known: {'r0': [], 'r1': []}, reuse: (r) => r.id == 'r0' || r.id == 'r1');
     expect(got, hasLength(8));
-    expect(hits, hasLength(6));
-    expect(peak, lessThanOrEqualTo(3));
+    expect(hits, hasLength(6), reason: 'the seats of the six rigs not reused (the representative read rides with each)');
+    expect(peak, lessThanOrEqualTo(6), reason: 'three rigs at a time, each with its seats and its representative read side by side');
   });
 
   test('ChatSync starts the next timed cycle `every` after the last one ended, not while it ran', () async {

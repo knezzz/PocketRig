@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
@@ -33,7 +34,8 @@ import 'rig/seat_actions.dart' show seatMenuRows;
 import 'file_drop.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
-import 'rig/rig_host.dart' show RigMode, rigRoute;
+import 'rig/rig_tab_strip.dart' show RigTab;
+import 'rig_screen.dart' show rigRoute;
 import 'questions_tab.dart' show QuestionsWaitingLine;
 
 /// Shift+Enter types a newline instead of submitting: ESC CR, which Claude Code binds (its /terminal-setup).
@@ -324,7 +326,7 @@ class _TerminalScreenState extends State<TerminalScreen> with TerminalConnection
       final cwd = target.seat.cwd;
       final project = cwd == null ? rig.name : folderName(cwd);
       Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => rigRoute(rig, project, seats: seats, mode: RigMode.tiles)));
+          MaterialPageRoute(builder: (_) => rigRoute(rig, project, seats: seats, enlarge: null, open: RigTab.tiles)));
     } catch (e) {
       if (mounted) toast(context, e.toString());
     }
@@ -422,7 +424,7 @@ class _TerminalScreenState extends State<TerminalScreen> with TerminalConnection
       ProjectShellTarget(:final path) => displayPath(path),
     };
     // On desktop the frame shows the seat's live state: orange when it needs you, green while it works.
-    final status = isSeat ? Status.of((_seat ?? target.seat).state) : null;
+    final status = isSeat ? statusOf(_seat ?? target.seat, activeFeedOf(context)) : null;
     final edge = status?.edge(k);
     return Scaffold(
       backgroundColor: k.termBg,

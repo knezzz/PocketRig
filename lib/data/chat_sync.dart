@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -89,6 +90,12 @@ List<SyncChunk> parseSyncOutput(Uint8List out) {
     pos += len + _endMark.length + 2;
   }
   return chunks;
+}
+
+/// [script] in a shell on this machine.
+Future<Uint8List> _runLocal(String script) async {
+  final r = await Process.run('/bin/sh', ['-c', script], stdoutEncoding: null);
+  return Uint8List.fromList(r.stdout as List<int>);
 }
 
 /// Keeps every live Claude chat on one host in [ChatCache] while the app is
@@ -203,7 +210,7 @@ class ChatSync {
     // The computer's shared worker, on its connection: a host that was edited gets a new one by itself. A seed is up to
     // 1 MB of JSON, so a cycle with one is compressed on the way.
     final seeding = targets.any((t) => t.cursor == null);
-    final exec = _exec ?? (String s) => HostWorker.of(h).run(s, zip: seeding);
+    final exec = _exec ?? (h.isLocal ? _runLocal : (String s) => HostWorker.of(h).run(s, zip: seeding));
     final out = await exec(script);
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;

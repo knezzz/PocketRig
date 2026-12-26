@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'main_agent.dart';
+import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -11,9 +11,12 @@ import '../data/host_store.dart' show isDesktop;
 import '../data/needs_you.dart' show needsYouCount;
 import 'host_color.dart';
 import 'status_shape.dart';
-import 'page_column.dart' show pageColumnWidth;
+import 'page_column.dart' show pageColumnWidth, pageMargin;
 import 'progress_bar.dart' show ContextBar;
 import 'usage_strip.dart' show contextColor, contextWeight;
+import 'worktree_chip.dart';
+import 'app_icon.dart';
+import 'steady_text.dart';
 import 'theme.dart';
 
 /// On the Mac, Enter does a sheet's or dialog's main button ([onEnter]), as Escape already cancels it. Only a fresh key press
@@ -64,7 +67,7 @@ class _EnterConfirmsState extends State<EnterConfirms> {
         );
 }
 
-/// Asks before something that can't be undone: the Mac's 520 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
+/// Asks before something that can't be undone: the Mac's 480 centred dialog, a bottom sheet on a phone ([showDialogOrSheet]; with
 /// no [action] it just tells, with a close button). True only when [action] is tapped (or Enter, after [EnterConfirms.enterDelay]);
 /// Escape, the barrier and a swipe are Cancel. [extra] sits under the body (a checkbox) and can rebuild itself through its setter.
 Future<bool> confirmSheet(
@@ -79,6 +82,7 @@ Future<bool> confirmSheet(
     await showDialogOrSheet<bool>(
       context,
       dialogTop: 20,
+      narrow: true,
       child: StatefulBuilder(
         builder: (ctx, setSheet) => EnterConfirms(
           onEnter: () => Navigator.pop(ctx, action != null),
@@ -114,7 +118,7 @@ Future<bool> confirmSheet(
     false;
 
 /// "A dialog on the Mac, a bottom sheet on a phone": the one way to open a screen of its own over the page. The Mac gets a
-/// Dialog [kDialogWidth] wide, at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
+/// Dialog [kDialogWidth] wide ([kDialogNarrow] for a plain [narrow] question), at most [maxHeight] high, with [dialogTop] above the content; a phone a drag-handle sheet that scrolls
 /// and keeps clear of the notch. [fullHeight] makes the sheet as tall as it can be (a browser); the Mac's dialog keeps [maxHeight].
 Future<T?> showDialogOrSheet<T>(
   BuildContext context, {
@@ -122,6 +126,7 @@ Future<T?> showDialogOrSheet<T>(
   double? maxHeight,
   double dialogTop = 0,
   bool fullHeight = false,
+  bool narrow = false,
 }) {
   if (isDesktop) {
     return showDialog<T>(
@@ -129,7 +134,7 @@ Future<T?> showDialogOrSheet<T>(
       builder: (_) => Dialog(
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: kDialogWidth, maxHeight: maxHeight ?? double.infinity),
+          constraints: BoxConstraints(maxWidth: narrow ? kDialogNarrow : kDialogWidth, maxHeight: maxHeight ?? double.infinity),
           child: dialogTop == 0 ? child : Padding(padding: EdgeInsets.only(top: dialogTop), child: child),
         ),
       ),
@@ -174,6 +179,8 @@ class PageHeader extends StatelessWidget {
     this.bottom,
     this.titleIcon,
     this.beside,
+    this.titleColor,
+    this.titleTrail,
     this.large = false,
     this.compact = false,
     this.dense = false,
@@ -197,6 +204,10 @@ class PageHeader extends StatelessWidget {
 
   /// Right after the title, on its row (Settings › Plugins' host switcher on a wide window). The title is then short.
   final Widget? beside;
+
+  /// The title in this colour (a team's, its status colour), and [titleTrail] right after it (its status icon).
+  final Color? titleColor;
+  final Widget? titleTrail;
   final bool large;
 
   /// 16 px title (chat and terminal, where the bar carries more).
@@ -225,7 +236,9 @@ class PageHeader extends StatelessWidget {
     // A page the Mac's sidebar opened (a panel root) has no back arrow, even over a route that stayed for unsaved edits.
     final panelRoot = isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName;
     final canPop = showBack && (back != null || (!large && !panelRoot && pageHasBack(context)));
-    final menu = canPop ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
+    // The phone's Needs you tab shows its count on the bottom bar instead of a badge on the menu button.
+    final onInboxTab = !isDesktop && ModalRoute.of(context)?.settings.name == 'inbox';
+    final menu = canPop || onInboxTab ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
     final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
@@ -233,7 +246,7 @@ class PageHeader extends StatelessWidget {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
       // sit on the body's edges; narrower, the same 20.
       final wide = inColumn && !isDesktop && box.maxWidth > pageColumnWidth;
-      final side = wide ? 0.0 : 20.0;
+      final side = wide ? 0.0 : (isDesktop ? pageMargin : 20.0); // the Mac's page margin, as the body's
       return _bar(context, k, t, menu, canPop, titleStyle, topGap, side, wide, box.maxWidth);
     });
   }
@@ -272,8 +285,6 @@ class PageHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                // The main agent, on the Mac while the sidebar is hidden (its entry is not on screen), right after the menu button.
-                if (menu != null && isDesktop) ...[const MainAgentChip(), const SizedBox(width: 10)],
                 if (canPop)
                   IconButton(
                     tooltip: 'Back',
@@ -298,14 +309,16 @@ class PageHeader extends StatelessWidget {
                               hostOverline(host!, t.labelMedium, rest: overline)
                             else if (overline != null)
                               Text(overline!, style: t.labelMedium, overflow: TextOverflow.ellipsis),
-                            if (titleIcon != null)
+                            if (titleIcon != null || titleTrail != null)
                               Row(children: [
-                                titleIcon!,
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                if (titleIcon != null) ...[titleIcon!, const SizedBox(width: 8)],
+                                // With a trailing mark the title is as wide as it is (the mark follows it); without, it takes the row.
+                                (titleTrail != null ? Flexible.new : Expanded.new)(
+                                    child: Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                if (titleTrail != null) ...[const SizedBox(width: 8), titleTrail!],
                               ])
                             else
-                              Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis),
                           ]),
                     ),
                     // Outside the header's semantics, so a status line keeps its own label.
@@ -313,9 +326,6 @@ class PageHeader extends StatelessWidget {
                   ]),
                 ),
                 if (beside != null) ...[const SizedBox(width: 24), Expanded(child: Align(alignment: Alignment.centerLeft, child: beside))],
-                // The phone: in every header, one tap to the main agent's Chat.
-                // Under about 360 wide the title needs the room: star and state, no name.
-                if (!isDesktop) MainAgentChip(compact: width < 360),
                 if (actions.isNotEmpty) const SizedBox(width: 8),
                 for (final (i, a) in actions.indexed)
                   // An icon button's glyph sits 12 inside its 48 tap box (and its ink 4 inside the glyph's 24): the last one is moved out so the
@@ -359,6 +369,7 @@ class Segmented<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.compact = false,
+    this.form = false,
     this.semanticLabel,
   });
 
@@ -369,6 +380,10 @@ class Segmented<T> extends StatelessWidget {
 
   /// Hugs its labels (in a header) instead of filling the width.
   final bool compact;
+
+  /// A form choice (Appearance, Runtime, New's kind): the selected segment is the accent. A view switcher or a filter keeps the
+  /// neutral lifted segment.
+  final bool form;
   final String? semanticLabel;
 
   @override
@@ -380,7 +395,7 @@ class Segmented<T> extends StatelessWidget {
       final room = (box.maxWidth - 6) / values.length - 8;
       for (final l in labels) {
         final w = (TextPainter(
-          text: TextSpan(text: l, style: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600)),
+          text: TextSpan(text: l, style: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600)),
           maxLines: 1,
           textDirection: TextDirection.ltr,
         )..layout())
@@ -390,7 +405,7 @@ class Segmented<T> extends StatelessWidget {
     }
     final items = [
       for (var i = 0; i < values.length; i++)
-        _segment(context, k, labels[i], values[i] == selected, () => onChanged(values[i]), size, (by) {
+        _segment(context, k, labels[i], values[i] == selected, form, () => onChanged(values[i]), size, (by) {
           if (i + by < 0 || i + by >= values.length) return;
           onChanged(values[i + by]);
           final at = FocusManager.instance.primaryFocus;
@@ -411,7 +426,7 @@ class Segmented<T> extends StatelessWidget {
     );
   });
 
-  Widget _segment(BuildContext context, Tokens k, String label, bool on, VoidCallback tap, double size, void Function(int) step) =>
+  Widget _segment(BuildContext context, Tokens k, String label, bool on, bool form, VoidCallback tap, double size, void Function(int) step) =>
       Semantics(
         selected: on,
         button: true,
@@ -434,16 +449,16 @@ class Segmented<T> extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: on ? k.control : Colors.transparent,
+                  // The chosen one of a view switch is lifted: on light, a card-white segment with a hairline (the grey control fill barely
+                  // shows on the grey track).
+                  color: on ? (form ? k.accent : (k.isDark ? k.control : k.surface)) : Colors.transparent,
+                  border: on && !form ? Border.all(color: k.border) : null,
                   borderRadius: BorderRadius.circular(kRadius),
                 ),
                 // Shrinks rather than wraps when a narrow phone has many segments.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: size, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? k.ink : k.muted)),
+                  child: SteadyText(label, bold: on, style: TextStyle(fontSize: size, color: on ? (form ? k.onAccent : k.ink) : (form ? k.ink : k.muted))),
                 ),
               ),
             ),
@@ -452,9 +467,32 @@ class Segmented<T> extends StatelessWidget {
       );
 }
 
-/// The one section heading (and field label in a card): sentence case, mono, muted.
-TextStyle sectionLabelStyle(BuildContext context, {double size = 11}) =>
-    mono(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
+/// Filter pills: pick one of a few ("All teams", a computer). Idle is a hairline; the chosen one has the accent border and the
+/// selection fill, no filled block. 36 high to see, 44 to hit; they wrap.
+class FilterPills<T> extends StatelessWidget {
+  const FilterPills({super.key, required this.values, required this.labels, required this.selected, required this.onChanged, this.semanticLabel});
+  final List<T> values;
+  final List<String> labels;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      container: true,
+      child: Wrap(spacing: 8, children: [
+        for (var i = 0; i < values.length; i++)
+          FilterPill(labels[i], selected: values[i] == selected, exclusive: true, onTap: () => onChanged(values[i])),
+      ]),
+    );
+  }
+}
+
+/// The one section heading (and field label in a card): sentence case, Inter, muted.
+TextStyle sectionLabelStyle(BuildContext context, {double size = 13}) =>
+    metaText(context, size: size, color: Tokens.of(context).muted).copyWith(fontWeight: FontWeight.w600);
 
 /// "Running · 2": the heading above a group. [leading] is a mark before it (the needs-you shape);
 /// [height] fixes the row's height and centres it (ProjectScreen's section heads), else it hugs the text.
@@ -596,6 +634,14 @@ class KillBar extends StatelessWidget {
             foregroundColor: fg,
             padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
         );
+    Widget outlined((String, IconData, VoidCallback?) a) => OutlinedButton.icon(
+          onPressed: a.$3,
+          icon: Icon(a.$2, size: 20),
+          label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+          style: OutlinedButton.styleFrom(foregroundColor: k.kill, padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
+        );
+    // Two red actions side by side clip their words on a phone: stacked, full width.
+    final stacked = p == null && actions.length > 1 && MediaQuery.sizeOf(context).width < 600;
     return DecoratedBox(
       decoration: BoxDecoration(color: k.ground, border: Border(top: BorderSide(color: k.divider))),
       child: SafeArea(
@@ -606,29 +652,23 @@ class KillBar extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 360.0 * (actions.length + (p == null ? 0 : 1))),
+              constraints: BoxConstraints(maxWidth: 360.0 * (stacked ? 1 : actions.length + (p == null ? 0 : 1))),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (p != null && p.$3 == null && primaryNote != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(primaryNote!, style: TextStyle(fontSize: kSmall, color: k.muted)),
                   ),
-                Row(children: [
-                  if (p != null)
-                    Expanded(flex: 3, child: button(p, bg: k.accent, fg: k.onAccent)),
-                  for (final (i, a) in actions.indexed) ...[
-                    if (i > 0 || p != null) const SizedBox(width: 8),
-                    Expanded(
-                        flex: p == null ? 1 : 2,
-                        child: OutlinedButton.icon(
-                          onPressed: a.$3,
-                          icon: Icon(a.$2, size: 20),
-                          label: Text(a.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          style: OutlinedButton.styleFrom(
-                              foregroundColor: k.kill, padding: const EdgeInsets.symmetric(horizontal: 12)).merge(sheetAction),
-                        )),
-                  ],
-                ]),
+                if (stacked)
+                  for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(height: 8), outlined(a)]
+                else
+                  Row(children: [
+                    if (p != null) Expanded(flex: 3, child: button(p, bg: k.accent, fg: k.onAccent)),
+                    for (final (i, a) in actions.indexed) ...[
+                      if (i > 0 || p != null) const SizedBox(width: 8),
+                      Expanded(flex: p == null ? 1 : 2, child: outlined(a)),
+                    ],
+                  ]),
               ]),
             ),
           ),
@@ -792,6 +832,25 @@ const navFillInset = 6.0;
 /// A flat row of the sidebar and the drawer (Rigs, Inbox, Hosts and settings, a host's header, Add project folder):
 /// one height, inset, icon slot and label x, one ripple and selected fill. [dashed] is the only look that differs
 /// (Add project folder); [dimmed] mutes it (the host is offline). A null [onTap] is inert. Tree rows are the shell's own.
+/// The needs-you count: an amber pill (the waiting fill, line and ink), 18 high and at least 18 wide. The sidebar's rows and the
+/// phone's bottom bar draw this one.
+class NeedsBadge extends StatelessWidget {
+  const NeedsBadge(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: k.waitFill, border: Border.all(color: k.waitLine), borderRadius: BorderRadius.circular(9)),
+      child: Text('$count', style: TextStyle(fontFamily: fontText, fontSize: 11, fontWeight: FontWeight.w600, color: k.wait, height: 1)),
+    );
+  }
+}
+
 class NavRow extends StatelessWidget {
   const NavRow({
     super.key,
@@ -876,7 +935,7 @@ class NavRow extends StatelessWidget {
                                           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                           color: dimmed ? k.muted : k.ink)),
                         ),
-                        if (count > 0) ExcludeSemantics(child: Text('$count', style: mono(context, color: k.wait, weight: FontWeight.w600))),
+                        if (count > 0) ExcludeSemantics(child: NeedsBadge(count)),
                         if (endLabel != null) Padding(padding: const EdgeInsets.only(left: 6), child: endLabel),
                         // The trailing column is there on every row that has something in it, so those counts end at one x. A row
                         // with nothing there (Inbox) has no empty column: its count hugs the row's right edge.
@@ -911,7 +970,7 @@ class NavRow extends StatelessWidget {
                           padding: EdgeInsets.only(left: leadingWidth + navIconGap, right: navTrailW()),
                           child: Align(
                               alignment: Alignment.centerLeft,
-                              child: Text(meta!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              child: Text(meta!, style: metaText(context, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
                         ),
                       ),
                   ]),
@@ -1001,11 +1060,8 @@ Color toneColor(Tokens k, Tone t) => switch (t) {
       Tone.light || Tone.dashed => k.muted,
     };
 
-/// One color per status word, everywhere a status is shown as a pill:
-/// queue items, slices, rigs, pull requests, inbox kinds.
-Tone statusTone(String status) => toneOfStatus(statusOfWord(status));
-
-/// The pill style of a [Status].
+/// The pill style of a [Status]: one colour per status word everywhere it is a pill (queue items, slices, rigs, pull requests,
+/// inbox kinds), through [statusOfWord].
 Tone toneOfStatus(Status s) => switch (s) {
       Status.working => Tone.good,
       Status.ok => Tone.done,
@@ -1016,20 +1072,20 @@ Tone toneOfStatus(Status s) => switch (s) {
     };
 
 /// The one table of status words: each word is one [Status], and a [Status] has one colour ([Status.textColor], [Status.color]),
-/// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [statusTone] only picks the pill's style.
+/// so the same word reads in the same colour in a pill, a line of text, a mark or a graph. [toneOfStatus] only picks the pill's style.
 Status statusOfWord(String status) => switch (status.toLowerCase().replaceAll('_', '-')) {
       'active' || 'in-progress' || 'in progress' || 'working' || 'running' || 'claimed' || 'open' => Status.working,
       'passing' || 'approved' || 'ready' => Status.ok,
-      'blocked' || 'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
+      'failed' || 'denied' || 'error' || 'changes-requested' => Status.failed,
       'degraded' => Status.degraded,
       'needs you' || 'needs-you' || 'attention-required' || 'permission' || 'question' || 'approval' => Status.needsYou,
-      'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
+      'blocked' || 'pending' || 'partial' || 'handed-off' || 'handed off' => Status.idle,
       // Done is over, not running: grey like its mark (green means working).
       _ => Status.stopped,
     };
 
 /// The colour a status word is written in.
-Color statusColorOf(Tokens k, String status) => statusOfWord(status).textColor(k);
+Color statusColorOf(Tokens k, String status) => statusOfWord(status).color(k);
 
 String labelFor(SeatState s) => Status.of(s).label;
 
@@ -1067,6 +1123,64 @@ class PillButton extends StatelessWidget {
                 minimumSize: Size(44, height), padding: pad, shape: shape, side: BorderSide(color: k.border)),
             child: text,
           );
+  }
+}
+
+/// A round pill that filters or switches (Everyone ▾, All missions ▾, the Work board's count chips): 36 high with a 44 hit area,
+/// the chosen one has the accent border and the selected fill. [count] follows the label, in amber when [amber]; [chevron] marks a
+/// pill that opens a picker.
+class FilterPill extends StatelessWidget {
+  const FilterPill(this.label, {super.key, required this.onTap, this.selected = false, this.count, this.amber = false, this.amberCount = 0, this.chevron = false, this.exclusive = false});
+  final String label;
+  final VoidCallback onTap;
+
+  /// [exclusive]: one of a group where exactly one is chosen (the screen reader says so).
+  final bool selected, amber, chevron, exclusive;
+  final int? count;
+
+  /// How many of [count] wait on you: a small amber dot after it (the screen reader says the number), the count itself staying neutral.
+  final int amberCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: exclusive,
+      label: count == null ? label : '$label, $count${amberCount > 0 ? ', $amberCount for you' : ''}',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Material(
+          color: selected ? k.selected : Colors.transparent,
+          shape: StadiumBorder(side: BorderSide(color: selected ? k.accent : k.border)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: TextStyle(fontSize: kSmall, color: k.ink)),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text('$count', style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: amber ? k.wait : k.ink)),
+                    if (amberCount > 0) ...[
+                      const SizedBox(width: 5),
+                      ExcludeSemantics(child: Container(width: 7, height: 7, decoration: BoxDecoration(color: k.wait, shape: BoxShape.circle))),
+                    ],
+                  ],
+                  if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more, size: 16, color: k.muted)],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1315,12 +1429,53 @@ class AgentRow extends StatelessWidget {
     this.ageOnTitle = false,
     this.tint,
     this.stateInLogo = false,
+    this.stateInName = false,
     this.onTap,
     this.onMore,
     this.moreTooltip,
     this.openLabel,
     this.mainMark,
+    this.depth,
+    this.leadInset = 0,
+    this.selected = false,
+    this.worktree,
+    this.model,
+    this.modelFull,
+    this.askHint,
+    this.wtLine,
+    this.statusWords,
+    this.shellGlyph = AppIconKind.shell,
   });
+
+  /// Non-null: the row as the sidebar tree draws it, [depth] levels in: one line (the kind icon, the name, 'main', a worktree chip,
+  /// the status icon), no task line, meter or age. Null: the card row.
+  final int? depth;
+
+  /// Tree row: extra room before the icon, so it lines up with a team row's grid icon (which has its fold chevron before it).
+  final double leadInset;
+
+  /// The sidebar's selected fill (the agent on show).
+  final bool selected;
+
+  /// Tree row: the worktree chip after the name (only one that is not the rig's) and the line under it (its own worktree).
+  final String? worktree;
+
+  /// Tree row: which model runs it, the muted second line under the name.
+  final String? model;
+
+  /// Tree row: the model's full label with effort, the tooltip of [model].
+  final String? modelFull;
+
+  /// What a seat that waits on you is waiting for: spoken with the row and a hover tooltip on a mouse, while the visible line stays the model.
+  final String? askHint;
+
+  final String? wtLine;
+
+  /// Spoken in place of the status word when it says more ("Waiting for you, 2 questions").
+  final String? statusWords;
+
+  /// A shell's icon, by what its pane runs.
+  final AppIconKind shellGlyph;
 
   /// After the name: the main agent's star ([MainMarkOfSeat]).
   final Widget? mainMark;
@@ -1372,6 +1527,9 @@ class AgentRow extends StatelessWidget {
 
   /// The state is the logo's colour and nothing sits at the right end (the Dashboard); the state word is still spoken.
   final bool stateInLogo;
+
+  /// The name and the agent's logo are in the state's colour; the state shape stays at the right end (the team's Agents tab).
+  final bool stateInName;
   final VoidCallback? onTap;
   final VoidCallback? onMore;
   final String? moreTooltip;
@@ -1380,25 +1538,46 @@ class AgentRow extends StatelessWidget {
   final String? openLabel;
 
   @override
-  Widget build(BuildContext context) => HoverBuilder(builder: _row);
+  Widget build(BuildContext context) {
+    final row = HoverBuilder(builder: depth == null ? _row : _tree);
+    return askHint != null && navMouse() ? Tooltip(message: askHint!, waitDuration: const Duration(milliseconds: 600), child: row) : row;
+  }
+
+  /// A card row's extra (the model), only when the name, its star and the extra all fit [room]: the name keeps its room.
+  bool _extraFits(BuildContext context, double room) {
+    final scale = MediaQuery.textScalerOf(context);
+    final base = DefaultTextStyle.of(context).style;
+    double w(String t, TextStyle s) {
+      final p = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)..layout();
+      final width = p.width;
+      p.dispose();
+      return width;
+    }
+
+    return room >=
+        w(name, base.merge(TextStyle(fontSize: kText, fontWeight: FontWeight.w600))) +
+            scale.scale(mainMark != null ? 20 : 0) +
+            w('  $extra', base.merge(metaText(context, color: Tokens.of(context).muted)));
+  }
 
   Widget _row(BuildContext context, bool hovered) {
     final k = Tokens.of(context);
     final ctx = this.context;
     final ground = tint ?? k.surface;
     final task = withoutStatusWord(status, this.task);
-    final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: 14);
+    final mark = kind == StatusKind.shell || noIcon || stateInLogo ? null : StatusShape(status, size: stateInName ? 18 : 14);
     final saysState = mark != null || (stateInLogo && kind == StatusKind.agent && !noIcon);
     // With a mouse the right end is a 48 slot: the mark, and the ⋯ over it on hover.
     final slot = navMouse() && (mark != null || onMore != null || moreSlot);
     final said = openLabel ?? (!saysState || action != null ? null : [name, if (task != null) task].join(', '));
     final stated = said == null || !saysState || said.toLowerCase().contains(status.label.toLowerCase()) ? said : '$said, ${status.label}';
-    final spoken = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
+    final withPlace = stated == null || place == null ? stated : '$stated, ${[place!.project, place!.team, place!.computer].nonNulls.join(', ')}';
+    final spoken = withPlace != null && askHint != null ? '$withPlace, $askHint' : withPlace;
     // The age over the context bar and percent, at the right.
     final Widget? meter = (age == null || ageOnTitle) && ctx == null
         ? null
         : Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                        if (age != null && !ageOnTitle) Text(age!, style: mono(context, size: 11, color: k.muted)),
+                        if (age != null && !ageOnTitle) Text(age!, style: metaText(context, color: k.muted)),
                         if (ctx != null) ...[
                           const SizedBox(height: 4),
                           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1408,7 +1587,7 @@ class AgentRow extends StatelessWidget {
                               width: 30,
                               child: Text('${ctx.round()}%',
                                   textAlign: TextAlign.right,
-                                  style: mono(context, size: 11, color: contextColor(ctx, k)).copyWith(fontWeight: contextWeight(ctx))),
+                                  style: metaText(context, color: contextColor(ctx, k)).copyWith(fontWeight: contextWeight(ctx))),
                             ),
                           ]),
                         ],
@@ -1422,8 +1601,9 @@ class AgentRow extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: RowTile(
-                minHeight: 56,
-                padding: EdgeInsets.fromLTRB(12 + indent, 8, 12, 8),
+                // An agent's row is the sidebar's height (two lines: 44 with a mouse, 48 for a finger); a subagent or shell keeps its own.
+                minHeight: kind == StatusKind.agent && task != null ? (navMouse() ? 44 : 48) : (stateInName ? 64 : 56),
+                padding: EdgeInsets.fromLTRB((stateInName ? 16 : 12) + indent, kind == StatusKind.agent && task != null ? 5 : 8, stateInName ? 16 : 12, kind == StatusKind.agent && task != null ? 5 : 8),
                 onTap: onTap,
                 // A finger long-presses the row (a mouse right-clicks it) for its list; the ⋯ shows on hover.
                 onLongPress: onMore,
@@ -1432,9 +1612,9 @@ class AgentRow extends StatelessWidget {
                 leading: noIcon
                     ? const SizedBox.square(dimension: 18)
                     : switch (kind) {
-                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo ? status.color(k) : null, word: stateInLogo ? status.label : null),
+                        StatusKind.agent => StatusIcon.agent(ground: ground, runtime: runtime, tint: stateInLogo || stateInName ? status.color(k) : null, word: stateInLogo ? status.label : null, glyph: stateInName ? 22 : null),
                         StatusKind.subagent => StatusIcon.subagent(status, ground: ground),
-                        StatusKind.shell => StatusIcon.shell(status, ground: ground),
+                        StatusKind.shell => StatusIcon.shell(status, ground: ground, glyph: shellGlyph),
                       },
                 trailing: meter == null && expanded == null && action == null && (mark == null || slot)
                     ? null
@@ -1451,27 +1631,26 @@ class AgentRow extends StatelessWidget {
                   // The name; then the age when it sits on this line.
                   Row(children: [
                     Expanded(
-                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark) : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      child: place != null ? _NameAndPlace(name, place!, mark: mainMark, ink: nameInkOf(status, kind, k)) : LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                        // The name takes the room first, then its star; what follows (the model) only whole, else not at all.
                         Flexible(
-                          // The name first; what follows it (worktree, the model) only whole, else not at all.
-                          child: FitSpans([
-                            [
-                              TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              if (extra != null) TextSpan(text: '  $extra', style: mono(context, size: 11, color: k.muted)),
-                            ],
-                            [TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600))],
-                          ], style: TextStyle(fontSize: kText, color: k.ink)),
+                          child: Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: nameInkOf(status, kind, k))),
                         ),
                         if (mainMark case final m?) m,
-                      ]),
+                        if (extra != null && _extraFits(context, box.maxWidth))
+                          Text('  $extra', maxLines: 1, softWrap: false, style: metaText(context, color: k.muted)),
+                      ])),
                     ),
-                    if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: mono(context, size: 11, color: k.muted))],
+                    if (ageOnTitle && age != null) ...[const SizedBox(width: 8), Text(age!, style: metaText(context, color: k.muted))],
                   ]),
                   if (task != null)
                     Text(task,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? Status.shell.textColor(k) : k.muted))),
+                        style: TextStyle(fontSize: kSmall, color: taskColor ?? (needsYou ? k.ink : status == Status.shell ? Status.shell.color(k) : k.muted))),
                 ]),
               ),
             ),
@@ -1495,6 +1674,155 @@ class AgentRow extends StatelessWidget {
       ),
     );
   }
+
+  /// The tree layout (the sidebar's agent, loose agent and shell rows).
+  Widget _tree(BuildContext context, bool hovered) {
+    final k = Tokens.of(context);
+    final depth = this.depth!;
+    final mouse = navMouse();
+    // An agent row is always two lines: the name, then the model (or the runtime's word). A subagent or shell has one (or its worktree).
+    final twoLines = kind == StatusKind.agent || wtLine != null;
+    final tapH = mouse ? 28.0 : 44.0;
+    final trailW = mouse ? navTrailW() : 28.0;
+    final state = kind == StatusKind.agent ? statusWords ?? status.label : null;
+    final onTap = this.onTap;
+    // The hover ⋯: its own slot left of the status icon, or (with a model shown) over the end of the name's room, inside the row.
+    final Widget moreBtn = Opacity(
+                          opacity: hovered || selected ? 1 : 0,
+                          child: IgnorePointer(
+                            ignoring: !(hovered || selected),
+                            child: IconButton(
+                              tooltip: 'Actions for $name',
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints.tightFor(width: navTrailW(), height: tapH),
+                              style: IconButton.styleFrom(minimumSize: Size(navTrailW(), tapH), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              onPressed: onMore,
+                              icon: Icon(Icons.more_horiz, size: 16, color: k.muted),
+                            ),
+                          ),
+    );
+    final row = Semantics(
+      selected: selected,
+      button: onTap != null,
+      label: state == null ? null : askHint == null ? '$name, $state' : '$name, $state, $askHint',
+      child: Material(
+        color: selected ? k.selected : Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide.none),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kRadius),
+          onTap: onTap,
+          onLongPress: onMore,
+          onSecondaryTap: onMore,
+          child: CustomPaint(
+            // A subagent's or shell's own parent is an agent, which has no guide under it: the guides stop at the rig's.
+            painter: NavGuides(kind == StatusKind.agent ? depth : depth - 1, k.border),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(navFillInset + depth * navIndent() + leadInset, navRowTop(twoLines: twoLines) + (mouse ? 2 : 0), navFillInset,
+                  !mouse ? 0 : (twoLines ? 6 : 9)),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: mouse ? 0 : 48 - navRowTop(twoLines: twoLines)),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SizedBox(
+                    height: navNameLineH,
+                    child: Row(children: [
+                      SizedBox(
+                          width: navSlotW,
+                          height: 18,
+                          // The glyph is 17-18dp in a 16dp slot: it may overhang by a dp each side.
+                          child: OverflowBox(
+                              minWidth: 18,
+                              maxWidth: 18,
+                              minHeight: 18,
+                              maxHeight: 18,
+                              child: switch (kind) {
+                                StatusKind.agent => StatusIcon.agent(compact: true, ground: selected ? k.ground : k.headerFill, runtime: runtime, tint: status.color(k), word: status.label),
+                                StatusKind.subagent => StatusIcon.subagent(status, ground: selected ? k.ground : k.headerFill),
+                                StatusKind.shell => StatusIcon.shell(status, ground: selected ? k.ground : k.headerFill, glyph: shellGlyph),
+                              })),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Row(children: [
+                          Flexible(
+                            child: Text(name,
+                                style: TextStyle(fontSize: kText, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: nameInkOf(status, kind, k)),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                          if (mainMark case final m?) m,
+                          if (worktree != null) ...[const SizedBox(width: 6), WorktreeChip(worktree!)],
+                        ]),
+                      ),
+                      // The trailing end: the ⋯ with a mouse (on hover or when selected, its room kept) left of the status icon, which
+                      // stays under the pointer; a finger long-presses the row.
+                      if (onMore != null && mouse) moreBtn,
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: 14,
+                        child: ExcludeSemantics(
+                          // A shell's state is a spinner in its own blue while something runs, a dot at the prompt.
+                          child: StatusShape(kind == StatusKind.shell && status == Status.working ? Status.shell : status, size: 14),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  // An agent's second line, from the name's column: the model only (the runtime's word when none is known).
+                  if (kind == StatusKind.agent)
+                    SizedBox(
+                      height: navSecondLineH,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: navSlotW + 18, right: trailW),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Tooltip(message: modelFull ?? model ?? '', child: Text(model ?? '', style: metaText(context, size: kSmall - 1, color: k.muted, weight: FontWeight.w600).copyWith(height: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        ),
+                      ),
+                    )
+                  // A shell's or subagent's second line: the worktree it runs in.
+                  else if (wtLine != null)
+                    SizedBox(
+                      height: navSecondLineH,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: navSlotW + 18, right: trailW),
+                        child: Row(children: [
+                          Expanded(
+                            child: Row(children: [
+                              AppIcon(AppIconKind.worktree, size: 12, color: k.muted),
+                              const SizedBox(width: 4),
+                              Flexible(child: Text(wtLine!, style: mono(context, size: 11, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // A 2dp gap between rows (1 above and below).
+    return Padding(padding: EdgeInsets.symmetric(horizontal: navSideInset(), vertical: mouse ? 1 : 0), child: row);
+  }
+}
+
+/// Indent per tree level: roomier for a finger than for a mouse.
+double navIndent() => navMouse() ? 12 : 14;
+
+/// A 1dp line down the middle of each ancestor's fold slot, the full height of the row.
+class NavGuides extends CustomPainter {
+  NavGuides(this.depth, this.color);
+  final int depth;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < depth; i++) {
+      canvas.drawRect(Rect.fromLTWH(navFillInset + i * navIndent() + navSlotW / 2, 0, 1, size.height), Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(NavGuides old) => old.depth != depth || old.color != color;
 }
 
 typedef AgentPlace = ({String? project, String? team, String computer});
@@ -1502,8 +1830,9 @@ typedef AgentPlace = ({String? project, String? team, String computer});
 /// An agent's name and where it runs: on one line when it all fits, else the place under the name (a phone). Short of room
 /// there, the project is cut first, then dropped, then the team the same way; the computer stays whole.
 class _NameAndPlace extends StatelessWidget {
-  const _NameAndPlace(this.name, this.place, {this.mark});
+  const _NameAndPlace(this.name, this.place, {this.mark, required this.ink});
   final String name;
+  final Color ink;
   final AgentPlace place;
 
   /// The main agent's star: just after the name, as in every other list.
@@ -1512,8 +1841,8 @@ class _NameAndPlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final strong = TextStyle(fontSize: kText, color: k.ink, fontWeight: FontWeight.w600);
-    final small = mono(context, size: 10, color: k.muted);
+    final strong = TextStyle(fontSize: kText, color: ink, fontWeight: FontWeight.w600);
+    final small = metaText(context, size: 10, color: k.muted);
     final (:project, :team, :computer) = place;
     // As wide as what is drawn: no gap after an ellipsis.
     Text text(String s, [TextStyle? style]) =>
@@ -1738,7 +2067,7 @@ class RuntimeSquare extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
-      child: Text(label, style: mono(context, size: 11, color: k.ink, weight: FontWeight.w500)),
+      child: Text(label, style: metaText(context, color: k.ink, weight: FontWeight.w500)),
     );
   }
 }
@@ -1791,14 +2120,10 @@ class SeatTabs extends StatelessWidget {
                           height: 16,
                           alignment: Alignment.center,
                           decoration: on ? BoxDecoration(color: k.ground, shape: BoxShape.circle) : null,
-                          child: StatusShape(Status.of(s.state), size: 12, semantics: false),
+                          child: StatusShape(statusOf(s, activeFeedOf(context)), size: 12, semantics: false),
                         ),
                         const SizedBox(width: 4),
-                        Text(s.logicalId,
-                            style: TextStyle(
-                                fontSize: kText,
-                                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                                color: on ? k.onInk : k.ink)),
+                        SteadyText(s.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.onInk : k.ink)),
                       ]),
                     ),
                   ),
@@ -1897,8 +2222,9 @@ class FitSpans extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final scaler = MediaQuery.textScalerOf(context);
+        final measured = DefaultTextStyle.of(context).style.merge(style); // the font the Text will draw in, so the measure is true
         for (final o in options.take(options.length - 1)) {
-          final p = TextPainter(text: TextSpan(style: style, children: o), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+          final p = TextPainter(text: TextSpan(style: measured, children: o), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
           final fits = p.width <= box.maxWidth;
           p.dispose();
           if (fits) return Text.rich(TextSpan(children: o), maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: style);

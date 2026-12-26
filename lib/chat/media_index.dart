@@ -98,3 +98,8 @@ LogIndex mergeLogIndex(LogIndex a, LogIndex b) => (
   }
   return (slim: slim, index: indexLogLines(lines));
 }
+
+/// The files a chat's files chip names, newest first, with their line counts: what the session wrote or edited, less images and
+/// videos (Output lists those under Images). Every one is a 'file' hit of [indexLogLines] for the same lines.
+List<MapEntry<String, (int, int)?>> chipFiles(ChatTranscript t) =>
+    t.changedFiles.entries.where((e) => !isImagePath(e.key) && !isVideoPath(e.key)).toList().reversed.toList();

@@ -6,18 +6,19 @@ import '../models.dart';
 import 'action_rows.dart';
 import 'desktop_shell.dart' show detailNavigator;
 import 'restore_all.dart';
-import 'schedules.dart';
+import 'computer_page.dart' show ComputerPage, ComputerTab;
 
 /// The one ⋯ list for a host, whichever row asks. Rescan is the only manual rescan of what's running there.
-ActionRows hostActionRows(Host host, [BuildContext? context]) => (
+/// [schedules] false on the computer's own page, where Schedules is a tab: its row would push a second page of the same computer.
+ActionRows hostActionRows(Host host, [BuildContext? context, bool schedules = true]) => (
       items: [
         // Opens a page, so only from a menu that has one to open it from (not ⌘K).
-        if (context != null)
+        if (context != null && schedules)
           (
             Icons.schedule,
             'Schedules',
             null,
-            () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ComputerSchedulesScreen(host: host)))
+            () => detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => ComputerPage(host: host, tab: ComputerTab.schedules)))
           ),
         (
           Icons.refresh_outlined,
@@ -39,5 +40,5 @@ ActionRows hostActionRows(Host host, [BuildContext? context]) => (
       danger: const [],
     );
 
-Future<void> showHostActions(BuildContext context, Host host) =>
-    showActionRows(context, host.name, hostActionRows(host, context));
+Future<void> showHostActions(BuildContext context, Host host, {bool schedules = true}) =>
+    showActionRows(context, host.name, hostActionRows(host, context, schedules));

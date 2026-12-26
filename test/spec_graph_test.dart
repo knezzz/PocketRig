@@ -33,7 +33,7 @@ pods:
                 file: RigSpecFile(path: '/p/rig.yaml', projectPath: '/p'), text: spec, projectName: 'p', initialView: 1))));
     await tester.pumpAndSettle();
     expect(find.text('orchestrator'), findsOneWidget);
-    expect(find.text('opus-5-5 · effort high'), findsOneWidget);
+    expect(find.text('Opus 5.5 · effort high'), findsOneWidget);
     expect(find.text('Codex'), findsOneWidget, reason: 'no role: the runtime');
     expect(find.text('default model'), findsOneWidget);
   });

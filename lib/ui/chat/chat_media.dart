@@ -25,7 +25,7 @@ extension _ChatMedia on _ChatPageState {
         ? SessionPill(
             label: '$n done',
             spoken: '$count subagents, all finished',
-            leading: Text('✓', style: mono(context, size: kSmall, color: _ChatPageState._doneMint(k))),
+            leading: Text('✓', style: metaText(context, color: _ChatPageState._doneMint(k))),
             tint: k.added.withValues(alpha: 0.05),
             textColor: _ChatPageState._doneMint(k),
             onTap: _showSubagents,
@@ -58,7 +58,7 @@ extension _ChatMedia on _ChatPageState {
           added: add + del == 0 ? null : add,
           removed: add + del == 0 ? null : del,
           spoken: files.length == 1 ? 'Changed file ${files.single.key.split('/').last}' : '${files.length} files changed',
-          onTap: files.length == 1 ? () => _openFile(files.single.key) : _showFiles,
+          onTap: files.length == 1 ? () => _openFile(files.single.key) : () => openOutput(context, _seat, 'Files changed'),
         ),
       if (prs.isNotEmpty)
         SessionPill(
@@ -72,7 +72,7 @@ extension _ChatMedia on _ChatPageState {
           icon: Icons.photo_library_outlined,
           label: media.length == 1 ? media.single.split('/').last : '${media.length} images & videos',
           spoken: media.length == 1 ? 'Media ${media.single.split('/').last}' : '${media.length} images and videos',
-          onTap: media.length == 1 ? () => _openMedia(media.single) : _showMedia,
+          onTap: media.length == 1 ? () => _openMedia(media.single) : () => openOutput(context, _seat, 'Images'),
         ),
       if (count > 0 && _subagents.isEmpty) subagentsPill,
     ]);

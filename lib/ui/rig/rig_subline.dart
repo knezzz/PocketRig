@@ -91,7 +91,7 @@ class HeaderSubLine extends StatelessWidget {
       );
 }
 
-TextStyle headerSubLineStyle(BuildContext context) => mono(context, size: kSmall, color: Tokens.of(context).muted);
+TextStyle headerSubLineStyle(BuildContext context) => metaText(context, color: Tokens.of(context).muted);
 
 /// [text]'s width in [style], at the text scale in force.
 double _textW(BuildContext context, String text, TextStyle style) => (TextPainter(
@@ -117,8 +117,8 @@ class _GitGroup {
   /// The units for the header line's own Wrap (not a Wrap inside one), so a wrapped unit starts at the line's left like the first.
   List<Widget> parts(BuildContext context, double room) {
     final k = Tokens.of(context);
-    final muted = mono(context, size: kSmall, color: k.muted);
-    final ink = mono(context, size: kSmall, color: k.ink);
+    final muted = metaText(context, color: k.muted);
+    final ink = metaText(context, color: k.ink);
     final pr = git.pr;
     final branch = git.branch!;
     final ahead = git.upstream != null && git.ahead + git.behind > 0
@@ -180,7 +180,7 @@ class _PrLink extends StatelessWidget {
     final dot = checkColor(k, checkKind(pr));
     final checks = 'checks ${pr.checksPassed}/${pr.checksTotal}';
     final url = pr.url;
-    final ink = mono(context, size: kSmall, color: k.ink);
+    final ink = metaText(context, color: k.ink);
     double w(String t) => _textW(context, t, ink);
     final base = w('PR #${pr.number}') + 4 + 11 + (showChecks ? 6 + 7 : 0);
     final stateW = 6 + w(state), checksW = showChecks ? 5 + w(checks) : 0.0;
@@ -197,10 +197,10 @@ class _PrLink extends StatelessWidget {
         borderRadius: BorderRadius.circular(kRadius),
         onTap: url == null ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('PR #${pr.number}', maxLines: 1, style: url == null ? ink : mono(context, size: kSmall, color: k.accent)),
+          Text('PR #${pr.number}', maxLines: 1, style: url == null ? ink : metaText(context, color: k.accent)),
           if (showState) ...[
             const SizedBox(width: 6),
-            Text(state, maxLines: 1, style: mono(context, size: kSmall, color: prColor(k, prKind(pr)))),
+            Text(state, maxLines: 1, style: metaText(context, color: prColor(k, prKind(pr)))),
           ],
           const SizedBox(width: 4),
           Icon(Icons.north_east, size: 11, color: k.muted),
@@ -209,7 +209,7 @@ class _PrLink extends StatelessWidget {
             DecoratedBox(decoration: BoxDecoration(color: dot, shape: BoxShape.circle), child: const SizedBox(width: 7, height: 7)),
             if (showChecksWords) ...[
               const SizedBox(width: 5),
-              Text(checks, maxLines: 1, style: mono(context, size: kSmall, color: failing ? checkColor(k, CheckKind.failed) : k.muted)),
+              Text(checks, maxLines: 1, style: metaText(context, color: failing ? checkColor(k, CheckKind.failed) : k.muted)),
             ],
           ],
         ]),

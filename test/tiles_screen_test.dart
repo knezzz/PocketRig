@@ -1,8 +1,7 @@
-import 'package:drift/native.dart';
+import 'package:pocket_rig/ui/tab_strip.dart' show TabStrip;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/data/projects.dart' show groupByWorktree;
 import 'package:pocket_rig/models.dart';
@@ -10,13 +9,12 @@ import 'package:pocket_rig/ui/agent_header.dart' show AgentHeader;
 import 'package:pocket_rig/ui/desktop_shell.dart' show panelShows;
 import 'package:pocket_rig/ui/chat_screen.dart' show ChatScreen;
 import 'package:pocket_rig/ui/terminal_screen.dart' show TerminalScreen;
-import 'package:pocket_rig/ui/rig/rig_header.dart' show RigDetailsButton;
-import 'package:pocket_rig/ui/rig/rig_host.dart' show RigHost, RigMode;
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/agent_panels.dart'
-    show AgentPanelDock, AgentInfoButton, DockTab, PanelPreviewHost, agentDockTab, agentPanelsFile;
+    show AgentPanelDock, AgentInfoButton, PanelPreviewHost;
 import 'package:pocket_rig/ui/agent_panels_sheet.dart' show PanelsStrip;
 import 'package:pocket_rig/ui/chat/session_pills.dart' show SessionPills;
 import 'package:pocket_rig/ui/chat/seat_switcher.dart' show SeatSwitcher;
@@ -104,39 +102,33 @@ void main() {
     final routes = _Depth();
     await tester.pumpWidget(MaterialApp(
         navigatorObservers: [routes],
-        home: phone(store, RigHost(rig: rig, seats: seats, projectName: 'app'), width: 1400, height: 900)));
+        home: phone(store, RigScreen(rig: rig, projectName: 'app', open: RigTab.tiles), width: 1400, height: 900)));
     await tester.pump(const Duration(milliseconds: 200));
     final before = routes.count;
     expect(find.byType(TerminalView), findsNWidgets(n));
     expect(opened, n);
     final tilesState = tester.state(find.byType(TilesScreen));
-    final details = find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details');
-    RigMode shown() => tester.widget<RigDetailsButton>(details).selected ? RigMode.rig : RigMode.tiles;
-    expect(shown(), RigMode.tiles, reason: 'on the tiles Details is not selected');
-    await tester.tap(details);
+    Finder tab(String t) => find.descendant(of: find.byType(TabStrip<String>), matching: find.textContaining(t));
+    await tester.tap(tab('Agents'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'Details shows the page');
-    expect(shown(), RigMode.rig, reason: 'while the page shows Details is selected');
-    expect(find.byType(TilesScreen), findsNothing, reason: 'the tiles are hidden');
+    expect(find.byType(TilesScreen), findsNothing, reason: 'the tiles are hidden behind the Agents tab');
     expect(find.byType(TilesScreen, skipOffstage: false), findsOneWidget, reason: 'but still mounted');
     expect(opened, n, reason: 'no new connection while the page shows');
 
-    await tester.tap(details); // selected: it goes back to the tiles
+    await tester.tap(tab('Tiles'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsOneWidget);
-    expect(find.byType(RigScreen), findsNothing);
     expect(tester.state(find.byType(TilesScreen)), same(tilesState), reason: 'the same tiles, not rebuilt');
     expect(find.byType(TerminalView), findsNWidgets(n));
     expect(opened, n, reason: 'back on the tiles: no reconnect, one client per agent');
-    expect(routes.count, before, reason: 'two screens, one route: Back leaves the team from either');
+    expect(routes.count, before, reason: 'one route: Back leaves the team from any tab');
 
     // An agent opened from the page: the tile's client is the only one (it enlarges).
-    await tester.tap(details);
+    await tester.tap(tab('Agents'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tilesEnlarge('r-conveyor', 'lead'), isTrue, reason: 'the computer takes it even while the page shows');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TilesScreen), findsOneWidget, reason: 'the tiles come up');
-    expect(find.byType(RigScreen), findsNothing);
     expect(opened, n, reason: 'enlarging used the tile\'s own client');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -157,7 +149,7 @@ void main() {
     final n = seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(home: phone(store, RigHost(rig: rig, seats: seats, projectName: 'app'), width: 1400, height: 900)));
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rig, projectName: 'app', open: RigTab.tiles), width: 1400, height: 900)));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(AgentHeader), findsNothing, reason: 'no agent row while the grid shows');
     final lead = seatFromFixture('r-conveyor', 'lead');
@@ -167,7 +159,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ChatScreen), findsOneWidget);
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
@@ -179,27 +171,22 @@ void main() {
     expect(row, findsOneWidget, reason: 'the enlarged tile\'s agent row');
     expect(find.descendant(of: row, matching: find.text('lead')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.byTooltip('Back')), findsNothing, reason: 'the team row above has the Back');
-    // The rig row keeps Details | Tiles, New and the ⋯; Message all, Room and Reminders are on the rig's page.
-    expect(find.text('New'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details'), findsOneWidget);
-    expect(find.text('Team details'), findsNothing, reason: 'Details takes its place on the team\'s own bar');
-    for (final gone in ['Message all', 'Room', 'Reminders']) {
-      expect(find.text(gone), findsNothing, reason: gone);
-    }
-    final rig0 = tester.getRect(find.byTooltip('Team options'));
+    // The team header keeps the tab row; the ⋯ is the agent's alone (it carries the team's rows).
+    expect(find.byType(TabStrip<String>), findsOneWidget);
+    expect(find.byTooltip('Team options'), findsNothing);
     final agentMenu = tester.getRect(find.byTooltip('Actions for lead'));
-    expect(agentMenu.right, lessThanOrEqualTo(rig0.right), reason: 'the agent ⋯ at the right edge, with the team ⋯ above');
+    expect(agentMenu.right, lessThanOrEqualTo(1400), reason: 'the agent ⋯ at the right edge');
     expect(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).left, lessThan(300), reason: 'the name at the left');
-    expect(tester.getRect(find.text('Switch to chat')).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
+    expect(tester.getRect(find.descendant(of: row, matching: find.text('Chat'))).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text('lead'))).right),
         reason: 'the switch, toggle and ⋯ on the right');
     // Around an enlarged chat the ground is the page's, not the terminals' dark one.
     Color? gutter() => tester.widget<Scaffold>(find.descendant(of: find.byType(TilesScreen), matching: find.byType(Scaffold)).first).backgroundColor;
     final k = Tokens.of(tester.element(row));
     expect(gutter(), k.termBg);
-    await tester.tap(find.text('Switch to chat'));
+    await tester.tap(find.descendant(of: row, matching: find.text('Chat')));
     await tester.pump(const Duration(seconds: 1));
     expect(gutter(), k.ground);
-    await tester.tap(find.text('Switch to terminal')); // the choice is remembered across tests
+    await tester.tap(find.descendant(of: row, matching: find.text('Terminal'))); // the choice is remembered across tests
     await tester.pump(const Duration(seconds: 1));
     expect(gutter(), k.termBg);
     await tester.pumpWidget(const SizedBox());
@@ -221,7 +208,7 @@ void main() {
     final n = seats.where((s) => s.isAgent && s.state != SeatState.stopped).length;
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(home: phone(store, RigHost(rig: rig, seats: seats, projectName: 'app'), width: 1400, height: 900)));
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rig, projectName: 'app', open: RigTab.tiles), width: 1400, height: 900)));
     await tester.pump(const Duration(milliseconds: 200));
     expect(opened, n);
     Future<void> settle() async {
@@ -241,8 +228,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(ChatScreen), matching: find.text('Team details')));
     await settle();
     expect(find.byType(ChatScreen), findsNothing, reason: 'back to the computer');
-    expect(find.byType(RigHost, skipOffstage: false), findsOneWidget, reason: 'not a second computer');
-    expect(find.byType(RigScreen), findsOneWidget, reason: 'on its page');
+    expect(find.byType(RigScreen), findsOneWidget, reason: 'the one team screen');
     expect(find.byType(TilesScreen, skipOffstage: false), findsOneWidget);
     expect(opened, n, reason: 'one client per agent');
 
@@ -250,7 +236,7 @@ void main() {
     final shown = panelShows.value;
     await tester.pump(const Duration(seconds: 12));
     expect(panelShows.value, shown, reason: 'the hidden enlarged tile did not take the selection back');
-    await tester.tap(find.byWidgetPredicate((w) => w is RigDetailsButton && w.label == 'Details')); // selected on the page: back to the tiles
+    await tester.tap(find.descendant(of: find.byType(TabStrip<String>), matching: find.textContaining('Tiles')));
     await settle();
     expect(find.byType(TilesScreen), findsOneWidget);
     expect(opened, n, reason: 'still one client per agent after the whole round trip');
@@ -259,7 +245,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).last).push(
         MaterialPageRoute<void>(builder: (_) => ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'lead'), asChat: true)));
     await settle();
-    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Switch to terminal')));
+    await tester.tap(find.descendant(of: find.byType(AgentHeader), matching: find.text('Terminal')));
     await settle();
     expect(find.byType(TerminalScreen), findsNothing);
     expect(opened, n);
@@ -322,8 +308,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(TerminalScreen), findsNothing, reason: 'no bare terminal screen');
-    expect(find.byType(RigHost), findsOneWidget, reason: 'the team\'s computer');
-    expect(find.byTooltip('Team options'), findsOneWidget, reason: 'with the team row');
+    expect(find.byType(RigScreen), findsOneWidget, reason: 'the team\'s computer');
+    expect(find.byTooltip('Team options'), findsNothing, reason: 'the agent row under the team row has the one ⋯');
     expect(find.byType(AgentHeader), findsOneWidget, reason: 'and impl\'s agent row: its tile is enlarged');
     expect(find.descendant(of: find.byType(AgentHeader), matching: find.text('impl')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -401,7 +387,7 @@ void main() {
     final r = RigWithSeats(rig, seats);
     isDesktop = true;
     addTearDown(() => isDesktop = false);
-    expect(rigHome(r, 'app'), isA<RigHost>());
+    expect(rigHome(r, 'app'), isA<RigScreen>());
     isDesktop = false;
     expect(rigHome(r, 'app'), isA<RigScreen>(), reason: 'a plain team tap on the phone: its details');
     final lead = seats.firstWhere((s) => s.isClaude && TilesScreen.tiled(s));
@@ -410,7 +396,7 @@ void main() {
     expect((chat as ChatScreen).seat.logicalId, lead.logicalId);
   });
 
-  testWidgets('a tile header with room shows the model after the rig; with none, the rig alone (whole or not at all)', (tester) async {
+  testWidgets('a tile header shows the model at the right, without the team name', (tester) async {
     final store = await installFakes();
     isDesktop = true;
     addTearDown(() => isDesktop = false);
@@ -421,8 +407,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.textContaining('conveyor · gpt-5', findRichText: true), findsWidgets, reason: 'impl runs gpt-5: its tile header says so');
-    expect(find.textContaining('conveyor · Opus 5.5', findRichText: true), findsWidgets, reason: 'the lead is observed on Opus 5.5');
+    expect(find.text('gpt-5'), findsWidgets, reason: 'impl runs gpt-5: its tile header says so');
+    expect(find.text('Opus 5.5'), findsWidgets, reason: 'the lead is observed on Opus 5.5');
+    expect(find.textContaining('conveyor ·', findRichText: true), findsNothing, reason: 'the team page does not repeat its own name');
   });
 
   testWidgets('desktop: a right click on a tile does nothing; its ⋯ opens the agent list, the one the header has', (tester) async {
@@ -495,79 +482,22 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 
-  testWidgets('desktop: a tile\'s bar shows its image and file counts (a tap enlarges it on that dock tab); a narrow tile lists them in its ⋯',
-      (tester) async {
+  testWidgets('a team with an agent enlarged has one ⋯: the agent\'s, with the team\'s rows', (tester) async {
     final store = await installFakes();
     isDesktop = true;
     addTearDown(() => isDesktop = false);
-    agentPanelsFile = () async => null;
-    addTearDown(() => agentDockTab.value = DockTab.info);
     debugOpenTerminal = (h, t) async => _Recording(<String>[]);
-    final now = DateTime.now();
-    final cache = _MediaCache([
-      RigMedia('image', '/w/a.png', null, now, 'k'),
-      RigMedia('image', '/w/b.png', null, now, 'k'),
-      RigMedia('file', '/w/c.dart', null, now, 'k'),
-    ]);
-    chatCache = cache;
-    addTearDown(() async {
-      chatCache = null;
-      await cache.close();
-    });
-    // As in the right-group test: the page header's title row overflows at the narrow window, not this test's.
-    final onError = FlutterError.onError;
-    FlutterError.onError = (d) {
-      if (!d.toString().contains('RenderFlex overflowed')) onError?.call(d);
-    };
-    addTearDown(() => FlutterError.onError = onError);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     final rig = rigFromFixture('r-conveyor');
-    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
-    Future<void> open(double width) async {
-      await tester.binding.setSurfaceSize(Size(width, 900));
-      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'))));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-
-    Future<void> close() async {
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 5));
-    }
-
-    await open(1400);
-    final tiles = find.byTooltip(RegExp('Actions for ')).evaluate().length;
-    expect(find.bySemanticsLabel('2 images'), findsNWidgets(tiles), reason: 'on every tile');
-    expect(find.bySemanticsLabel('1 file changed'), findsNWidgets(tiles));
-    expect(find.byType(AgentHeader), findsNothing);
-    await tester.tap(find.bySemanticsLabel('2 images').first);
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rig, projectName: 'app', enlarge: 'lead'), root: true, width: 1400, height: 900)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(agentDockTab.value, DockTab.images, reason: 'the dock opens on Images');
-    expect(find.byType(AgentHeader), findsOneWidget, reason: 'the tile enlarged');
-    await close();
-
-    // About 155 px tiles: no room for the counts, so the ⋯ lists them, and the ⋯ stays whole.
-    await open(330);
-    expect(find.bySemanticsLabel('2 images'), findsNothing);
-    final button = find.byTooltip(RegExp('Actions for ')).first;
-    final tile = tester.getRect(find.ancestor(of: button, matching: find.byType(ClipRect)).first);
-    expect(tile.right - tester.getRect(button).right, closeTo(4, 1), reason: 'the ⋯ still ends 4 px inside the tile');
-    await tester.tap(button);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Team options'), findsNothing, reason: 'the agent header under the team header has the ⋯');
+    await tester.tap(find.byTooltip('Actions for lead'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(MenuItemButton, 'Images 2'), findsOneWidget);
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Files changed 1'));
-    await tester.pumpAndSettle();
-    expect(agentDockTab.value, DockTab.files, reason: 'the dock opens on Files');
-    expect(find.byType(AgentHeader), findsOneWidget, reason: 'the tile enlarged');
-    await close();
+    expect(find.widgetWithText(MenuItemButton, 'Message all'), findsOneWidget, reason: 'the team\'s rows are in the agent\'s list');
   });
-}
-
-/// The cache's media, the same for every chat, as a plain stream: drift's live query leaves timers a widget test can't drain.
-class _MediaCache extends ChatCache {
-  _MediaCache(this.media) : super(NativeDatabase.memory());
-  final List<RigMedia> media;
-  @override
-  Stream<List<RigMedia>> watchChatMedia(String hostId, String key) => Stream.multi((c) => c..add(media)..close());
 }
 
 class _Recording extends FakeTerminal {
@@ -586,4 +516,5 @@ class _Depth extends NavigatorObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => count--;
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => count--;
+
 }

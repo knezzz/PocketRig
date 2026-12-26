@@ -436,12 +436,13 @@ class ChatCache extends _$ChatCache {
 
   /// Everything the chats of rig [rigId] made that is cached, newest first.
   /// Only what was pulled: a chat never pulled, or evicted, is missing.
-  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId) {
+  /// With [artifacts]: the pages and apps its agents published instead of the files and images.
+  Stream<List<RigMedia>> watchRigMedia(String hostId, String rigId, {bool artifacts = false}) {
     final prefix = '$rigId/';
     return customSelect(
       'SELECT m.kind AS kind, m.ref AS ref, m.name AS name, MAX(m.touched_at) AS at, c.chat_key AS chat_key '
       'FROM chat_media m JOIN chats c ON c.id = m.chat_id '
-      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' AND m.kind != 'artifact' "
+      "WHERE c.host_id = ? AND substr(c.chat_key, 1, ?) = ? AND m.ref NOT LIKE 'pending:%' AND m.kind ${artifacts ? '=' : '!='} 'artifact' "
       'GROUP BY m.kind, m.ref ORDER BY at DESC',
       variables: [Variable<String>(hostId), Variable<int>(prefix.length), Variable<String>(prefix)],
       readsFrom: {chats, chatMedia},

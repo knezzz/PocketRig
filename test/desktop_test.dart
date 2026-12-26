@@ -71,8 +71,9 @@ void main() {
 }
 
 /// The wide desktop window over the golden fixtures' fake host.
-Future<void> pumpDesktop(WidgetTester tester, HostStore store) async {
-  tester.view.physicalSize = const Size(1280, 800);
+/// [width] under 1180 leaves the Home under 900 wide: its cards, not the Mac page ([HomeBody]).
+Future<void> pumpDesktop(WidgetTester tester, HostStore store, {double width = 1280}) async {
+  tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   isDesktop = true;
@@ -91,7 +92,7 @@ void desktopShellTests() {
     final store = await installFakes();
     await pumpDesktop(tester, store);
     expect(find.byType(RecentScreen), findsOneWidget, reason: 'the panel opens on Needs you');
-    expect(find.text('Add project folder'), findsWidgets);
+    expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
     for (final gone in ['Active', 'Sessions']) {
       expect(find.text(gone), findsNothing, reason: 'desktop shows only projects');
     }
@@ -104,6 +105,9 @@ void desktopShellTests() {
     expect(_bar('app · 2 need you · 2 working'), findsOneWidget);
     expect(find.text('Needs you'), findsWidgets, reason: 'Needs you heads the sidebar');
     await tester.tap(find.text('app').first);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
 
@@ -141,11 +145,9 @@ void desktopShellTests() {
     for (var i = 0; i < 5 && find.text('app').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text(homelab.name), findsWidgets);
-    expect(find.text('This Mac'), findsWidgets);
     expect(find.text('app'), findsWidgets, reason: 'the remote computer lists its projects');
-    // The footer, pinned under the list: the whole row opens Hosts and settings.
-    final settings = find.byTooltip('Computers and settings');
+    // The footer, pinned under the list: the Settings row.
+    final settings = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('Settings'));
     expect(settings, findsOneWidget);
     await tester.tap(settings);
     await tester.pump(const Duration(seconds: 1));
@@ -189,6 +191,9 @@ void desktopShellTests() {
     await tester.tap(find.text('dotfiles'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
 
     await tester.longPress(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.text('dotfiles')));
@@ -216,6 +221,9 @@ void desktopShellTests() {
     await tester.tap(find.text('dotfiles'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ProjectScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Project options'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -227,22 +235,23 @@ void desktopShellTests() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('desktop: Rigs, Inbox and Hosts and settings have their title at one x and y and one size, with no back arrow', (tester) async {
+  testWidgets('desktop: Inbox and Hosts and settings (the Home has its own header) have their title at one x and y and one size, with no back arrow', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     await pumpDesktop(tester, store);
     await tester.pump(const Duration(seconds: 1));
     final sidebar = find.byKey(const ValueKey('sidebar'));
     final seen = <(String, Offset, double?)>[];
-    for (final (row, title) in [('Teams', 'Teams'), ('Needs you', 'Needs you'), (null, 'Computers and settings')]) {
-      await tester.tap(row == null ? find.byTooltip('Computers and settings') : find.descendant(of: sidebar, matching: find.text(row)).first);
+    for (final (row, title) in [('Needs you', 'Needs you'), (null, 'Settings')]) {
+      await tester.tap(row == null ? find.descendant(of: sidebar, matching: find.text('Settings')) : find.descendant(of: sidebar, matching: find.text(row)).first);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       final t = find.descendant(of: find.byType(PageHeader), matching: find.textContaining(title));
       seen.add((title, tester.getTopLeft(t), tester.widget<Text>(t).style?.fontSize ?? Theme.of(tester.element(t)).textTheme.headlineSmall?.fontSize));
       expect(find.descendant(of: find.byType(PageHeader), matching: find.byTooltip('Back')), findsNothing, reason: '$title: no back arrow');
     }
-    expect({for (final s in seen) s.$2}.length, 1, reason: 'one x and y: $seen');
+    // The Needs you page has a line under its title, so the titles share x, not y.
+    expect({for (final s in seen) s.$2.dx}.length, 1, reason: 'one x: $seen');
     expect({for (final s in seen) s.$3}.length, 1, reason: 'one size: $seen');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -276,6 +285,8 @@ void desktopShellTests() {
       await tester.pump(const Duration(seconds: 1));
     }
     await tester.tap(find.text('app').first);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     // One scroll: the agent outside a rig is in its worktree card, no tab to switch to.
     final row = find.descendant(of: find.byType(ProjectScreen), matching: find.text('scratch'));

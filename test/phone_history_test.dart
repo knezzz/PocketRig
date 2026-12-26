@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('phone: the drawer has no +', (tester) async {
     await _pumpPhone(tester);
-    expect(find.descendant(of: find.byType(Drawer), matching: find.text('Teams')), findsOneWidget);
+    expect(find.descendant(of: find.byType(Drawer), matching: find.text('Home')), findsOneWidget);
     expect(find.descendant(of: find.byType(Drawer), matching: find.byTooltip('New…')), findsNothing);
     await _end(tester);
   });

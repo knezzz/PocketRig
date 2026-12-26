@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
@@ -95,8 +97,9 @@ class SessionLogTail {
 
   /// The read has reached the end the log had when it opened: what the chat shows is current.
   bool get caughtUp => _live && committedOffset >= (_end ?? 0);
-  WorkerTask? _task;
-  int _read = 0; // counts reads: a message from an earlier one is ignored
+  Isolate? _worker;
+  void Function()? _stopJob;
+  ReceivePort? _port;
 
   /// Finishes the SSH tab's entry for this read. The tab's log lives on this
   /// isolate, so the worker can't record it.
@@ -118,19 +121,92 @@ class SessionLogTail {
   /// Reads the log on the computer's background isolate ([HostWorker]): dartssh2 decrypts in Dart, which on the UI isolate
   /// freezes the app. Every open chat shares that isolate and its connection.
   Future<void> start() async {
-    final read = ++_read;
+    final port = _port = ReceivePort();
     _resuming = _offset >= 0;
     final opening = _opening = Completer<void>();
     unawaited(SshLog.instance
         .track(host, 'tail -F -- ${shQuote(path)}', () => opening.future, show: (_) => '<stream>')
         .catchError((Object _) {}));
-    _task = HostWorker.of(host).follow(
-        LogFollow(path, _offset, historyBytes: historyBytes), (m) {
-      if (read == _read) _onWorker(m);
-    });
+    port.listen((m) => _onWorker(port, m));
+    try {
+      if (host.isLocal) {
+        final worker = await Isolate.spawn(
+          _tailLocalWorker,
+          (port.sendPort, path, _offset, _resuming, historyBytes),
+          onExit: port.sendPort,
+        );
+        if (_port == port) {
+          _worker = worker;
+        } else {
+          worker.kill(priority: Isolate.immediate);
+        }
+      } else {
+        // One connection per computer for every chat's tail (see HostWorker).
+        final hw = HostWorker.of(host);
+        final id = await hw.tail(port.sendPort, LogFollow(path, _offset, historyBytes: historyBytes));
+        if (_port == port) {
+          _stopJob = () => hw.stop(id);
+        } else {
+          hw.stop(id);
+        }
+      }
+    } catch (e) {
+      if (_port != port) return;
+      _status.add('$e');
+      _retry();
+    }
   }
 
-  void _onWorker(Object? m) {
+  /// A read this big (a chat's whole history on first open) is split and decoded on another isolate; the live tail's small
+  /// chunks stay here. Anything that arrives meanwhile waits its turn, so lines and the 'live' mark keep their order.
+  static const _bulkBytes = 256 * 1024;
+  Future<void>? _busy;
+
+  void _onWorker(ReceivePort port, Object? m) {
+    if (_port != port) return;
+    final bulk = m is Uint8List && m.length >= _bulkBytes;
+    final busy = _busy;
+    if (busy == null && !bulk) return _handle(port, m);
+    late final Future<void> mine;
+    mine = (busy ?? Future<void>.value()).then((_) async {
+      if (_port != port) return;
+      if (bulk) {
+        await _onBulk(port, m);
+      } else {
+        _handle(port, m);
+      }
+    }).whenComplete(() {
+      if (identical(_busy, mine)) _busy = null;
+    });
+    _busy = mine;
+  }
+
+  /// Runs [splitLogChunk] on another isolate; tests swap it.
+  @visibleForTesting
+  static Future<(List<String>, Uint8List, bool)> Function(Uint8List, Uint8List, bool) bulkSplit =
+      (carry, bytes, drop) => Isolate.run(() => splitLogChunk(carry, bytes, drop));
+
+  Future<void> _onBulk(ReceivePort port, Uint8List bytes) async {
+    final carry = _partial.toBytes(), drop = _dropFirstLine;
+    final (List<String>, Uint8List, bool) r;
+    try {
+      r = await bulkSplit(carry, bytes, drop);
+    } catch (_) {
+      // No isolate to spare (spawn refused, out of memory): the same split here, slow but whole, so nothing behind it is lost.
+      if (_port == port) _onBytes(bytes);
+      return;
+    }
+    if (_port != port) return;
+    _offset += bytes.length;
+    _partial.clear();
+    if (r.$2.isNotEmpty) _partial.add(r.$2);
+    _dropFirstLine = r.$3;
+    for (final l in r.$1) {
+      _lines.add(l);
+    }
+  }
+
+  void _handle(ReceivePort port, Object? m) {
     switch (m) {
       case Uint8List bytes:
         _onBytes(bytes);
@@ -169,11 +245,29 @@ class SessionLogTail {
   @visibleForTesting
   int get offset => _offset;
 
+  /// [carry] (the half line kept from the last read) and [bytes], as whole lines, the half line left, and whether the first
+  /// line is still to be dropped. Top level work for another isolate.
+  @visibleForTesting
+  static (List<String>, Uint8List, bool) splitLogChunk(Uint8List carry, Uint8List bytes, bool dropFirst) {
+    final all = carry.isEmpty ? bytes : (BytesBuilder(copy: false)..add(carry)..add(bytes)).takeBytes();
+    final lines = <String>[];
+    var start = 0;
+    for (var i = all.indexOf(0x0a); i >= 0; i = all.indexOf(0x0a, start)) {
+      final line = utf8.decode(Uint8List.sublistView(all, start, i), allowMalformed: true);
+      start = i + 1;
+      if (dropFirst) {
+        dropFirst = false;
+        continue;
+      }
+      lines.add(line);
+    }
+    return (lines, Uint8List.fromList(Uint8List.sublistView(all, start)), dropFirst);
+  }
+
   void _onBytes(Uint8List bytes) {
     _offset += bytes.length;
     var start = 0;
-    for (var i = 0; i < bytes.length; i++) {
-      if (bytes[i] != 0x0a) continue;
+    for (var i = bytes.indexOf(0x0a); i >= 0; i = bytes.indexOf(0x0a, start)) {
       _partial.add(Uint8List.sublistView(bytes, start, i));
       final line = utf8.decode(_partial.takeBytes(), allowMalformed: true);
       start = i + 1;
@@ -215,7 +309,7 @@ class SessionLogTail {
     _live = false;
     if (_closed) return;
     final waiting = _retrying != null; // for its next try: now is a better time
-    if (_task == null && !waiting) return; // not open yet: that start measures
+    if (_port == null && !waiting) return; // not open yet: that start measures
     _teardown();
     _offset -= _partial.length;
     _partial.clear();
@@ -231,11 +325,14 @@ class SessionLogTail {
 
   void _teardown() {
     _finishOpening();
-    _read++;
     _retrying?.cancel();
     _retrying = null;
-    _task?.close();
-    _task = null;
+    _worker?.kill(priority: Isolate.immediate);
+    _worker = null;
+    _stopJob?.call();
+    _stopJob = null;
+    _port?.close();
+    _port = null;
   }
 
   Future<void> close() async {
@@ -243,6 +340,42 @@ class SessionLogTail {
     _teardown();
     await _lines.close();
     await _status.close();
+  }
+}
+
+/// A tail of a log on this machine (see [_tailLocal]), on its own isolate.
+Future<void> _tailLocalWorker((SendPort, String, int, bool, int) args) async {
+  final (out, path, offset, resuming, historyBytes) = args;
+  return _tailLocal(out, path, offset, resuming, historyBytes);
+}
+
+/// The tail of a log on this machine: polls the file in Dart, so killing the
+/// isolate stops it (a `tail` child would outlive it).
+Future<void> _tailLocal(SendPort out, String path, int offset, bool resuming, int historyBytes) async {
+  final f = File(path);
+  try {
+    if (offset < 0 || resuming) {
+      final measured = f.existsSync() ? f.lengthSync() : null;
+      final restarted = !resuming || (measured != null && measured < offset);
+      if (restarted) {
+        final size = measured ?? 0;
+        offset = size > historyBytes ? size - historyBytes : 0;
+      }
+      out.send((offset, restarted, measured));
+    }
+    out.send(true);
+    while (true) {
+      final len = f.existsSync() ? f.lengthSync() : 0;
+      if (len > offset) {
+        final raf = f.openSync()..setPositionSync(offset);
+        out.send(raf.readSync(len - offset));
+        raf.closeSync();
+        offset = len;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+  } catch (e) {
+    out.send('$e');
   }
 }
 

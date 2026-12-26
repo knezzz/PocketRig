@@ -13,7 +13,7 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart' show Seat;
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock;
+import 'package:pocket_rig/ui/common.dart' show debugClock;
 import 'package:pocket_rig/ui/questions_tab.dart';
 
 import 'fixtures.dart';
@@ -158,11 +158,11 @@ void main() {
   final inner = OpenRigClient.factory;
   setUp(() async {
     _store = await installFakes();
-    debugAgoClock = _now;
+    debugClock = _now;
   });
   tearDown(() {
     OpenRigClient.factory = inner;
-    debugAgoClock = null;
+    debugClock = null;
   });
 
   group('questions', () {

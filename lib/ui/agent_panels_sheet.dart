@@ -8,11 +8,11 @@ import '../data/plugins.dart';
 import '../main.dart';
 import '../models.dart';
 import '../data/host_store.dart' show isDesktop;
-import 'agent_panels.dart' show DockTab, openDockTab, PanelFiles, PanelImages, filesOf, hasQuestions, isPanelMedia, questionsFocus, seatMedia;
+import 'agent_panels.dart' show DockTab, openDockTab, filesOf, hasQuestions, isPanelMedia, questionsFocus, seatMedia;
 import 'agent_panels_live.dart';
 import 'subagent_open.dart';
+import 'rig/output_tab.dart' show openOutput;
 import 'artifact_viewer.dart';
-import 'chat/media_view.dart';
 import 'chat/session_pills.dart';
 import 'plugin_tab.dart';
 import 'questions_tab.dart';
@@ -73,10 +73,10 @@ class _PanelsStripState extends State<PanelsStrip> {
         // The phone's sheet opens on Files, as before, for every chip but Questions.
         void open([DockTab dock = DockTab.info]) => isDesktop
             ? openDockTab(dock)
-            : showPanelsSheet(context, widget.seat, all, initial: dock == DockTab.questions ? DockTab.questions : DockTab.files);
+            : showPanelsSheet(context, widget.seat, all, initial: dock == DockTab.questions ? DockTab.questions : DockTab.info);
         final k = Tokens.of(context);
         // Running kinds are tinted like the chat's: mint subagents, cyan shells.
-        SessionPill pill(int n, String one, String many, DockTab dock, {IconData? icon, Status? running, Color? color}) => SessionPill(
+        SessionPill pill(int n, String one, String many, VoidCallback onTap, {IconData? icon, Status? running, Color? color}) => SessionPill(
             label: '$n ${n == 1 ? one : many}',
             spoken: '$n ${n == 1 ? one : many}',
             icon: icon,
@@ -84,7 +84,7 @@ class _PanelsStripState extends State<PanelsStrip> {
             tint: color?.withValues(alpha: 0.13),
             textColor: color,
             bold: color != null,
-            onTap: () => open(dock));
+            onTap: onTap);
         // The chat's own chips, one per kind the agent has; each opens the sheet. A vertical drag up opens it too.
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -96,26 +96,32 @@ class _PanelsStripState extends State<PanelsStrip> {
               padding: EdgeInsets.only(bottom: widget.gapBelow),
               child: SessionPills(pills: [
             if (questions > 0) questionsPill(context, widget.seat, questions, waiting),
-            if (files > 0) pill(files, 'file', 'files', DockTab.files),
-            if (images > 0) pill(images, 'image', 'images & videos', DockTab.images, icon: Icons.photo_library_outlined),
-            if (subs > 0) pill(subs, 'subagent', 'subagents', DockTab.info, running: Status.working, color: k.added),
-            if (shells > 0) pill(shells, 'shell', 'shells', DockTab.info, running: Status.shell, color: k.shell),
+            if (files > 0) pill(files, 'file', 'files', () => openOutput(context, widget.seat, 'Files changed')),
+            if (images > 0) pill(images, 'image', 'images & videos', () => openOutput(context, widget.seat, 'Images'), icon: Icons.photo_library_outlined),
+            if (subs > 0) pill(subs, 'subagent', 'subagents', open, running: Status.working, color: k.added),
+            if (shells > 0) pill(shells, 'shell', 'shells', open, running: Status.shell, color: Status.shell.color(k)),
           ])),
         );
   }
 }
 
+/// The sheet's first tab (0 is Questions when [q]): Questions when asked for, else the first tab with something in it, not an empty Subagents.
+@visibleForTesting
+int panelsSheetStart({required bool q, required bool askedForQuestions, required int subagents, required int shells}) {
+  final first = q ? 1 : 0;
+  if (q && (askedForQuestions || (subagents == 0 && shells == 0))) return 0;
+  return subagents > 0 ? first : shells > 0 ? first + 1 : first;
+}
+
 /// The panels as a bottom sheet with a tab each: Questions (an agent in a team), Files, Images, Subagents, Shells, then the
 /// host's plugin tabs. [initial]: the tab it opens on (Info has none here: Files).
-Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all, {DockTab initial = DockTab.files}) {
-  final files = filesOf(all);
-  final images = [for (final m in all) if (isPanelMedia(m)) m];
+Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all, {DockTab initial = DockTab.info}) {
   final nav = Navigator.of(context);
   final feed = panelFeed(context);
   final host = AppScope.read(context).active;
   final q = host != null && hasQuestions(seat);
   final first = q ? 1 : 0;
-  var tab = initial == DockTab.questions && q ? 0 : initial == DockTab.images ? first + 1 : first;
+  var tab = panelsSheetStart(q: q, askedForQuestions: initial == DockTab.questions, subagents: subagentsIn(feed, seat).length, shells: shellCountIn(feed, seat));
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -126,7 +132,7 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
         // The sheet's built-in tabs, then the host's plugin tabs: one list, as in the Mac's dock.
         builder: (context, _) {
           final plugins = host == null ? const <PluginTabRef>[] : pluginStore.tabsFor(host, PluginScreen.agent);
-          final builtin = first + 4;
+          final builtin = first + 2;
           if (tab >= builtin + plugins.length) tab = 0; // a plugin turned off while its tab was open
           final plugin = tab >= builtin && host != null ? plugins[tab - builtin] : null;
           return SizedBox(
@@ -138,8 +144,6 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
                   values: [for (var i = 0; i < builtin + plugins.length; i++) i],
                   labels: [
                     if (q) 'Questions ${max(SeatAsks.of(host, seat.sessionName!).total ?? 0, openAsksOf(feed, seat).length)}',
-                    'Files ${files.length}',
-                    'Images ${images.length}',
                     'Subagents ${subagentsIn(feed, seat).length}',
                     'Shells ${shellCountIn(feed, seat)}',
                     for (final p in plugins) p.title,
@@ -171,16 +175,6 @@ Future<void> showPanelsSheet(BuildContext context, Seat seat, List<RigMedia> all
                             valueListenable: questionsFocus,
                             builder: (context, focus, _) => QuestionsPanel(host: host, seat: seat, feed: feed, focus: focus),
                           ),
-                        PanelFiles(files: files, cwd: seat.cwd, onOpen: (m) {
-                          Navigator.pop(sheet);
-                          nav.push(MaterialPageRoute<void>(builder: (_) => ArtifactViewer(path: m.ref)));
-                        }),
-                        PanelImages(images: images, onOpen: (m) {
-                          Navigator.pop(sheet);
-                          final paths = [for (final i in images) i.ref];
-                          nav.push(MaterialPageRoute<void>(
-                              builder: (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: seat)));
-                        }),
                         ListenableBuilder(
                           listenable: feed ?? ValueNotifier(0),
                           builder: (context, _) => SingleChildScrollView(

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'rig_tab_strip.dart' show RigTab;
 
 import '../../models.dart';
 
-import 'rig_host.dart' show RigHost, RigHostState, RigMode;
+import '../rig_screen.dart' show RigScreen;
 import '../theme.dart';
 
 /// The rig page's actions: New (filled), Message all, Room, Reminders. A null callback greys that one out.
@@ -23,7 +24,7 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions, {bool 
   Widget button(String label, Widget icon, VoidCallback? on, {bool filled = false}) {
     final style = (filled ? FilledButton.styleFrom : OutlinedButton.styleFrom)(
       padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 12),
-      textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600),
     ).merge(compactAction);
     final child = Row(mainAxisSize: MainAxisSize.min, children: [
       IconTheme.merge(data: const IconThemeData(size: 16), child: icon),
@@ -43,12 +44,7 @@ List<Widget> rigHeaderButtons(BuildContext context, RigActionSet actions, {bool 
   ];
 }
 
-/// 'Rig details' in a rig view's header on the Mac, a toggle: the rig's page (Agents, Messages, Progress, Code) when it is not
-/// on show, the tiles when it is ([selected]). In the rig's host that is a switch inside one screen (the tiles stay alive); from
-/// an agent's chat, which is no host, it replaces the chat with the rig's host on the page (Back leaves the rig).
-/// Why a stopped team's Details button does nothing: it has no tiles to go back to.
-const stoppedWhy = 'Restore the team to see its terminals';
-
+/// 'Team details' over an agent's chat on the Mac: back to the team's screen (its live one when there is one, else a new one).
 class RigDetailsButton extends StatelessWidget {
   const RigDetailsButton({super.key, required this.rig, required this.projectName, this.selected = false, this.iconOnly = false, this.label = 'Team details', this.unavailable});
   final Rig rig;
@@ -69,19 +65,16 @@ class RigDetailsButton extends StatelessWidget {
       iconOnly: iconOnly,
       unavailable: unavailable,
       onPressed: () {
-        final host = RigHost.maybeOf(context);
-        if (host != null) return host.toggle();
-        // A chat over this rig's live host (the enlarged tile's Chat): back to that host, on the page, not a second host (a
-        // second set of connections).
-        final live = RigHostState.liveFor(rig.id);
+        // A chat over this rig's live screen (the enlarged tile's Chat): back to that screen, not a second one (a second set of
+        // connections).
+        final live = RigScreen.liveFor(rig.id);
         if (live != null) {
-          live.showPage();
+          live.showAgents();
           final route = live.route;
           Navigator.of(context).popUntil((r) => r == route || r.isFirst);
           return;
         }
-        Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(builder: (_) => RigHost(rig: rig, projectName: projectName, initial: RigMode.rig)));
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RigScreen(rig: rig, projectName: projectName, open: RigTab.agents)));
       });
 }
 
@@ -98,7 +91,7 @@ class _RigViewButton extends StatelessWidget {
     final k = Tokens.of(context);
     final style = OutlinedButton.styleFrom(
       padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 12),
-      textStyle: TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600),
       backgroundColor: selected ? k.accent.withValues(alpha: .14) : null,
       foregroundColor: selected ? k.accent : null,
     ).merge(compactAction);

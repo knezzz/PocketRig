@@ -12,17 +12,16 @@ import '../main.dart';
 import '../models.dart';
 import 'agent_panels_live.dart';
 import '../data/plugins.dart';
-import 'artifact_viewer.dart';
-import 'chat/media_view.dart';
 import '../data/fleet.dart' show HostFeed;
 import '../data/host_store.dart' show isDesktop;
-import 'kit.dart' show OptionRow, SectionLabel, panelRouteName, pageHasBack;
+import 'details_card.dart';
+import 'detail_row.dart';
+import 'rig/output_tab.dart' show openOutput;
+import 'kit.dart' show SectionLabel, panelRouteName, pageHasBack;
 import 'plugin_tab.dart';
-import 'progress_bar.dart' show ContextBar;
 import 'questions_tab.dart';
 import 'status_shape.dart';
 import 'tab_strip.dart';
-import 'reveal.dart';
 import 'theme.dart';
 
 /// The dock's tabs: Info (context, and what runs here), then what the agent's tool calls changed and made, then the tabs of the
@@ -31,8 +30,8 @@ import 'theme.dart';
 class DockTab {
   const DockTab._(this.id);
   final String id;
-  static const info = DockTab._('info'), questions = DockTab._('questions'), files = DockTab._('files'), images = DockTab._('images');
-  static const builtins = [info, questions, files, images];
+  static const info = DockTab._('info'), questions = DockTab._('questions');
+  static const builtins = [info, questions];
 
   /// A plugin's tab, by its `pluginId/tabId` key.
   factory DockTab.plugin(String key) => DockTab._('plugin:$key');
@@ -141,56 +140,6 @@ bool isPanelMedia(RigMedia m) => m.kind == 'image' || m.kind == 'video';
 /// The files the agent wrote or edited, newest first.
 List<RigMedia> filesOf(List<RigMedia> all) => [for (final m in all) if (m.kind == 'file') m];
 
-/// The Files panel: the file edits, a row each (a tap opens it). The dock's rows are denser than the phone's.
-class PanelFiles extends StatelessWidget {
-  const PanelFiles({super.key, required this.files, required this.cwd, required this.onOpen, this.dense = false});
-  final List<RigMedia> files;
-  final String? cwd;
-  final void Function(RigMedia) onOpen;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    if (files.isEmpty) return PanelEmpty('No files changed yet', dense: dense);
-    return ListView(children: [
-      for (final m in files)
-        OptionRow(
-          leading: Icon(Icons.description_outlined, size: dense ? 18 : 20),
-          title: Text(m.ref.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(cwd != null && m.ref.startsWith('$cwd/') ? m.ref.substring(cwd!.length + 1) : displayPath(m.ref),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
-          onTap: () => onOpen(m),
-        ),
-    ]);
-  }
-}
-
-/// The Images panel: thumbnails (the newest 30: each is an SSH download; the viewer swipes through all of them). With
-/// [heroWidth] the newest is shown that wide, the rest as thumbnails.
-class PanelImages extends StatelessWidget {
-  const PanelImages({super.key, required this.images, required this.onOpen, this.heroWidth, this.dense = false});
-  final List<RigMedia> images;
-  final void Function(RigMedia) onOpen;
-  final double? heroWidth;
-  final bool dense;
-
-  // shortcut: the newest 30 only.
-  static const maxThumbs = 30;
-
-  @override
-  Widget build(BuildContext context) {
-    if (images.isEmpty) return PanelEmpty('No images yet', dense: dense);
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(dense ? 8 : 12),
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (i, m) in images.take(maxThumbs).indexed)
-          MediaTile(m.ref, key: ValueKey(m.ref), size: i == 0 && heroWidth != null ? heroWidth! : 96, onOpen: () => onOpen(m)),
-      ]),
-    );
-  }
-}
-
 /// A panel with nothing in it yet.
 class PanelEmpty extends StatelessWidget {
   const PanelEmpty(this.text, {super.key, this.dense = false});
@@ -287,7 +236,8 @@ class _PanelPreviewHostState extends State<PanelPreviewHost> {
         builder: (context, _) {
           final layout = agentPanels.value;
           final narrow = widget.seat != null && box.maxWidth - layout.width < agentMainMinWidth;
-          _publish(narrow);
+          // Only a host with an agent has a dock to decide on: the Tiles' small tiles (no seat) must not overwrite what the big one says.
+          if (widget.seat != null) _publish(narrow);
           final shown = narrow ? agentPanelsPeek.value : layout.open;
           // One tree for both cases, so the child (a terminal) is never remounted when the width crosses the threshold.
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -366,70 +316,16 @@ class AgentPanelDock extends StatefulWidget {
 }
 
 class _AgentPanelDockState extends State<AgentPanelDock> {
-  Stream<List<RigMedia>>? _media;
-  String? _key;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final key = chatKey(widget.seat);
-    if (key != _key) {
-      _key = key;
-      _media = seatMedia(context, widget.seat);
-    }
-  }
-
-  @override
-  void didUpdateWidget(AgentPanelDock old) {
-    super.didUpdateWidget(old);
-    if (chatKey(widget.seat) != _key) didChangeDependencies();
-  }
-
-  void _open(BuildContext context, RigMedia m, List<RigMedia> items) {
-    if (agentDockTab.value == DockTab.files) return PanelPreviewHost.open(context, (_) => ArtifactViewer(path: m.ref));
-    final paths = [for (final i in items) i.ref];
-    PanelPreviewHost.open(context, (_) => MediaViewer(paths: paths, initial: paths.indexOf(m.ref), seat: widget.seat));
-  }
-
   Widget _info(BuildContext context, Tokens k, HostFeed? feed) {
     final s = widget.seat;
-    final pct = s.contextUsedPercent;
     final subs = subagentsIn(feed, s), shells = shellCountIn(feed, s);
-    final line = [
-      if (s.model != null) modelLabel(s.model!),
-      if (pct != null) '${pct.round()}% of context',
-      if (s.inputTokens != null) '${s.inputTokens} tokens in',
-    ].join(' · ');
-    return ListView(children: [
-      // First: what it is doing and what waits for it.
+    // Under the tab strip: a window's top inset is not this list's.
+    return MediaQuery.removePadding(context: context, removeTop: true, child: ListView(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: DetailsCard(s)),
+      // What it is doing and what waits for it.
       SeatQueue(seat: s),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ContextBar(pct, height: 6),
-          if (line.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(line, style: mono(context, size: kSmall, color: k.muted)),
-          ],
-        ]),
-      ),
-      if (AppScope.read(context).active case final host? when hasQuestions(s))
-        ListenableBuilder(
-          listenable: SeatAsks.of(host, s.sessionName!),
-          builder: (context, _) {
-            final open = openAsksOf(feed, s).length;
-            return OptionRow(
-              title: const Text('Questions'),
-              subtitle: Row(children: [
-                if (open > 0) ...[const StatusShape(Status.needsYou, size: 10), const SizedBox(width: 6)],
-                Expanded(
-                    child: Text(questionsLine(SeatAsks.of(host, s.sessionName!).total ?? 0, open),
-                        style: TextStyle(fontSize: kSmall, color: k.muted))),
-              ]),
-              onTap: () => agentDockTab.value = DockTab.questions,
-            );
-          },
-        ),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: QuestionsCard(s)),
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: OutputLink(s)),
       const Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 0), child: SectionLabel('Running here')),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -439,7 +335,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Text('Shells · $shells', style: TextStyle(fontSize: kText, color: k.ink))),
       ShellsList(seat: s),
-    ]);
+    ]));
   }
 
   @override
@@ -459,11 +355,8 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             shape: Border(left: BorderSide(color: k.border)),
             child: SizedBox(
               width: layout.width,
-              child: StreamBuilder<List<RigMedia>>(
-                stream: _media,
-                builder: (context, snap) {
-                  final all = snap.data ?? const <RigMedia>[];
-                  final files = filesOf(all), images = all.where(isPanelMedia).toList();
+              child: Builder(
+                builder: (context) {
                   final host = AppScope.read(context).active;
                   return ListenableBuilder(
                     listenable: pluginStore,
@@ -488,10 +381,8 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                             builder: (context, _) => TabStrip<DockTab>(
                             values: tabs,
                             labels: [
-                              'Info',
+                              'Details',
                               if (asks) 'Questions ${max(seatAsks!.total ?? 0, open)}',
-                              'Files ${files.length}',
-                              'Images ${images.length}',
                               for (final p in plugins) p.title
                             ],
                             leading: [null, if (asks && open > 0) const StatusShape(Status.needsYou, size: 10, semantics: false)],
@@ -515,12 +406,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                                         valueListenable: questionsFocus,
                                         builder: (context, focus, _) =>
                                             QuestionsPanel(host: host, seat: widget.seat, feed: feed, focus: focus))
-                                : tab == DockTab.files
-                                    ? PanelFiles(files: files, cwd: widget.seat.cwd, dense: true, onOpen: (m) => _open(context, m, files))
-                                    : tab == DockTab.images
-                                        ? PanelImages(
-                                            images: images, dense: true, heroWidth: layout.width - 16, onOpen: (m) => _open(context, m, images))
-                                        : _info(context, k, feed),
+                                : _info(context, k, feed),
                           ),
                         ]);
                       });
@@ -531,7 +417,10 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
             ),
           );
           // The left edge drags the dock wider or narrower; the width is saved when the drag ends.
-          return Reveal(open: open, axis: Axis.horizontal, alignment: Alignment.centerRight, child: Stack(clipBehavior: Clip.none, children: [
+          // No width animation: every frame of it laid the whole chat or terminal beside the dock out again (an 18% janky toggle, builds to
+          // 193 ms in QA's profile); it now changes once.
+          if (!open) return const SizedBox.shrink();
+          return Stack(clipBehavior: Clip.none, children: [
             dock,
             Positioned(
               left: -3,
@@ -548,7 +437,7 @@ class _AgentPanelDockState extends State<AgentPanelDock> {
                 ),
               ),
             ),
-          ]));
+          ]);
         },
       ),
     );
@@ -583,55 +472,29 @@ class AgentInfoButton extends StatelessWidget {
       );
 }
 
-/// A tile's counts: how many images the agent's tools touched, files it changed and artifacts it published, each a tap that
-/// opens its dock tab. Nothing at zero; no artifacts count without [artifactsTab] (the host's artifacts plugin tab).
-class AgentMediaCounts extends StatelessWidget {
-  const AgentMediaCounts(
-      {super.key, required this.images, required this.files, this.artifacts = 0, this.artifactsTab, required this.onOpen});
-  final int images, files, artifacts;
-  final DockTab? artifactsTab;
-  final void Function(DockTab tab) onOpen;
-
-  /// [all]'s image, file-edit and artifact counts, as the dock's Images and Files tabs (and the artifacts plugin) count them.
-  static ({int images, int files, int artifacts}) countsOf(List<RigMedia> all) =>
-      (images: all.where(isPanelMedia).length, files: filesOf(all).length, artifacts: all.where((m) => m.kind == 'artifact').length);
-
-  /// The width the counts take in a bar: per shown count an 8 gap, 4 padding each side, the 12 icon, 3, about 7 a digit (mono 11).
-  static double widthOf(int images, int files, [int artifacts = 0]) =>
-      [for (final n in [images, files, artifacts]) if (n > 0) 8 + 8 + 12 + 3 + 7.0 * '$n'.length].fold(0.0, (a, b) => a + b);
+/// The Details column's way to an agent's files and images (the Mac chat has no chips): one card row with their count, opening
+/// its Output. Nothing when it made none.
+class OutputLink extends StatelessWidget {
+  const OutputLink(this.seat, {super.key});
+  final Seat seat;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    Widget count(IconData icon, int n, String spoken, DockTab tab) => Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Semantics(
-            button: true,
-            label: '$n $spoken',
-            onTap: () => onOpen(tab),
-            excludeSemantics: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(kRadius),
-              onTap: () => onOpen(tab),
-              child: SizedBox(
-                height: 24,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(icon, size: 12, color: k.muted),
-                    const SizedBox(width: 3),
-                    Text('$n', style: mono(context, size: kSmall, color: k.muted)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
+    return StreamBuilder<List<RigMedia>>(
+      stream: seatMedia(context, seat),
+      builder: (context, snap) {
+        final all = snap.data ?? const <RigMedia>[];
+        final n = filesOf(all).length + all.where(isPanelMedia).length;
+        if (n == 0) return const SizedBox.shrink();
+        return Material(
+          color: k.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(side: BorderSide(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
+          child: DetailRow('Files and images · $n', null,
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), onTap: () => openOutput(context, seat, 'Files changed')),
         );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (images > 0) count(Icons.photo_library_outlined, images, images == 1 ? 'image' : 'images', DockTab.images),
-      if (files > 0) count(Icons.edit_note, files, files == 1 ? 'file changed' : 'files changed', DockTab.files),
-      if (artifactsTab case final tab? when artifacts > 0)
-        count(Icons.web_asset_outlined, artifacts, artifacts == 1 ? 'artifact' : 'artifacts', tab),
-    ]);
+      },
+    );
   }
 }

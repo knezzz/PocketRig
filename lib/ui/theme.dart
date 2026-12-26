@@ -6,8 +6,10 @@ import '../data/host_store.dart' show isDesktop;
 /// The app's one motion curve: a strong ease-out. It starts fast, so a change answers at once, and settles gently.
 const kEaseOut = Cubic(0.23, 1, 0.32, 1);
 
-/// The one width of a dialog on the Mac (the palette, New, the folder browser, the colour picker); their corners are square.
-const kDialogWidth = 520.0;
+/// The width of a dialog on the Mac that has fields or a list (the palette, New, the folder browser, the colour picker); their
+/// corners are square. A plain confirmation is [kDialogNarrow].
+const kDialogWidth = 560.0;
+const kDialogNarrow = 480.0;
 
 /// The app's motion lengths: 200ms in, 150ms out (what leaves goes faster than what arrives), 120ms for a state flip (a tab's
 /// underline, a segment's fill). All on [kEaseOut]. [motionOf] is zero when the system asks for no animation.
@@ -142,20 +144,20 @@ class Tokens extends ThemeExtension<Tokens> {
 
   static const light = Tokens(
     ink: Color(0xFF161B22),
-    ground: Color(0xFFFFFFFF),
+    ground: Color(0xFFF5F6F9),
     muted: Color(0xFF4C5666),
     faint: Color(0xFF4C5666),
-    border: Color(0xFFD8DDE6),
-    divider: Color(0xFFD8DDE6),
-    fill: Color(0xFFF1F3F7),
-    headerFill: Color(0xFFF1F3F7),
-    selected: Color(0xFFDFE7F7),
+    border: Color(0xFFD3D9E3),
+    divider: Color(0xFFD3D9E3),
+    fill: Color(0xFFECEFF4),
+    headerFill: Color(0xFFECEFF4),
+    selected: Color(0xFFDCE6FA),
     accent: Color(0xFF1D57C9),
     onAccent: Color(0xFFFFFFFF),
     wait: Color(0xFF7A4300),
     waitFill: Color(0xFFFFF0D1),
-    waitLine: Color(0xFFE3A33C),
-    waitDot: Color(0xFFA86200),
+    waitLine: Color(0xFFD9A441),
+    waitDot: Color(0xFF7A4300),
     kill: Color(0xFFA8231C),
     onInk: Color(0xFFFFFFFF),
     termBg: Color(0xFF12151A),
@@ -168,7 +170,7 @@ class Tokens extends ThemeExtension<Tokens> {
     shell: Color(0xFF1D57C9),
     terminal: Color(0xFF4C5666),
     surface: Color(0xFFFFFFFF),
-    control: Color(0xFFFFFFFF),
+    control: Color(0xFFEEF1F6),
     isDark: false,
   );
 
@@ -220,6 +222,8 @@ bool animateStatusSpinners = true;
 double get kRadius => isDesktop ? 7 : 10;
 const kCardRadius = 10.0;
 const kDialogRadius = 14.0;
+/// A panel or card that stands on its own (a group card, the details card, a permission ask).
+const kPanelRadius = 14.0;
 
 /// The muted red of a seat at its usage limit ("at usage limit · resets 2h"): not the alarm red, not working green.
 Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;
@@ -228,16 +232,24 @@ Color limitColor(Tokens k) => Color.lerp(k.removed, k.muted, 0.4)!;
 /// animations stop, so an idle app draws no frames.
 final windowActive = ValueNotifier<bool>(true);
 
-/// All of the app's text, code or not.
+/// Reading text (the canvas's Inter) and code: paths, ids, commands, diffs and terminals stay in [fontMono]. Inter lacks some
+/// symbols the app writes (the usage blocks, arrows): those fall back to the mono font, then the glyph fonts.
+const fontText = 'Inter';
 const fontMono = 'JetBrains Mono';
+const fontTextFallback = [fontMono, 'PocketRig Glyphs'];
 
 /// Type sizes, Mac and phone: text and row names, supporting text, page titles.
 double get kText => isDesktop ? 12 : 14;
-double get kSmall => isDesktop ? 11 : 12;
+double get kSmall => 12;
 double get kTitle => isDesktop ? 18 : 22;
 
 /// Code, commands and diffs, on both.
 const kCode = 12.0;
+
+/// Small grey reading text (meta lines, ages, counts, percentages, PR and check words, labels): Inter at the small size.
+/// Code, paths, branches and ids use [mono].
+TextStyle metaText(BuildContext context, {double? size, Color? color, FontWeight weight = FontWeight.w400}) =>
+    TextStyle(fontSize: size ?? kSmall, fontWeight: weight, color: color ?? Tokens.of(context).muted, height: 1.4);
 
 /// Monospace text (paths, branches, ids), JetBrains Mono like the boards.
 TextStyle mono(BuildContext context, {double size = 11, Color? color, FontWeight weight = FontWeight.w400}) =>
@@ -277,7 +289,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: fontMono,
+    fontFamily: fontText,
+    fontFamilyFallback: fontTextFallback,
     // An icon with no colour of its own takes the ink, not Material's black (or white) default.
     iconTheme: IconThemeData(color: k.ink),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -291,7 +304,8 @@ ThemeData buildTheme(Tokens k, Brightness b) {
   // Spacing is never null: MaterialApp merges the M3 text geometry under this
   // theme, and a null would pick up its 0.5 tracking on body text.
   TextStyle s(double size, FontWeight w, {Color? color, double? height, double spacing = 0}) => TextStyle(
-      fontFamily: fontMono,
+      fontFamily: fontText,
+      fontFamilyFallback: fontTextFallback,
       fontSize: size,
       fontWeight: w,
       fontFeatures: _noLigatures,
@@ -335,9 +349,9 @@ ThemeData buildTheme(Tokens k, Brightness b) {
       elevation: 0,
       height: 64,
       labelTextStyle: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? s(11, FontWeight.w600) : s(11, FontWeight.w400, color: k.muted)),
+          (st) => st.contains(WidgetState.selected) ? s(11, FontWeight.w600, color: k.accent) : s(11, FontWeight.w400, color: k.muted)),
       iconTheme: WidgetStateProperty.resolveWith(
-          (st) => IconThemeData(size: 22, color: st.contains(WidgetState.selected) ? k.ink : k.muted)),
+          (st) => IconThemeData(size: 22, color: st.contains(WidgetState.selected) ? k.accent : k.muted)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

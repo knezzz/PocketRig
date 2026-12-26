@@ -9,6 +9,7 @@ import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/terminal_screen.dart';
 
+import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'golden/fixtures.dart';
 
 class _Cache extends ChatCache {
@@ -98,12 +99,12 @@ void main() {
         reason: 'the Terminal\'s chips stand 8 above its keys, which are the same fill');
     expect(find.text('2 images & videos'), findsOneWidget);
 
+    SshExec.debugConnect = (_) async => SshExec.fake((c) async => c.startsWith('readable ') ? '0\n1' : fakeShell(c));
     await tester.tap(find.text('2 images & videos'));
     await tester.pumpAndSettle();
-    expect(find.text('Files 1'), findsOneWidget);
-    expect(find.text('Images 2'), findsOneWidget);
-    expect(find.text('Artifacts 1'), findsNothing);
-    expect(find.text('c.dart'), findsOneWidget, reason: 'the Files tab first');
+    expect(find.text('lead · Output'), findsOneWidget, reason: 'a chip opens the agent\'s Output, on its card');
+    expect(find.text('Images'), findsOneWidget);
+    expect(find.text('a.png'), findsWidgets);
     await _end(tester);
 
     final first = chatCache;

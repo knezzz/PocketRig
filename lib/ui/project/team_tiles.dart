@@ -1,3 +1,4 @@
+import '../team_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,17 +7,13 @@ import '../../data/home_order.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
-import '../app_icon.dart';
-import '../chat_screen.dart' show seatScreen;
-import '../common.dart';
 import '../desktop_menu.dart' show anchorNextMenu;
-import '../desktop_shell.dart' show detailNavigator;
+import '../desktop_shell.dart' show openSeatInShell;
 import '../kit.dart' show DashedBorder;
 import '../project_tally.dart';
-import '../main_agent.dart' show isMainSeat;
 import '../status_shape.dart';
 import '../theme.dart';
-import '../questions_tab.dart' show seatStatusOf;
+import '../questions_tab.dart' show statusOf;
 
 /// Running teams as tiles, one column, two where there is room: the ones that need you first, then the working ones.
 class TeamTiles extends StatelessWidget {
@@ -81,7 +78,7 @@ class _Tile extends StatelessWidget {
     final ground = needs ? k.waitFill : k.surface;
     // The same seats as the sidebar lists, in its order.
     final seats = stableOrder<Seat>(rig.seats.where((s) => s.isAgent || s.state != SeatState.stopped),
-        name: (s) => s.logicalId, main: (s) => isMainSeat(context, host, rig.rig.name, s));
+        name: (s) => s.logicalId, main: (s) => s.isMain);
     final nameRow = isDesktop ? 32.0 : 40.0;
     // The menu with no pointer behind it (a key, a screen reader): under the name row, or under the chip that has the focus.
     void menuHere() {
@@ -123,7 +120,7 @@ class _Tile extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: nameRow),
                   child: Row(children: [
-                    AppIcon(AppIconKind.rig, size: isDesktop ? 18 : 20, color: rigIconColor(k, rig, host)),
+                    TeamGrid(rig, size: isDesktop ? 18 : 20, feed: fleet.feedFor(host)),
                     const SizedBox(width: 8),
                     Expanded(child: RigName(name)),
                     if (busy)
@@ -147,10 +144,7 @@ class _Tile extends StatelessWidget {
                 for (final s in seats)
                   _AgentChip(
                       seat: s,
-                      onTap: () {
-                        useHost(context, host);
-                        detailNavigator(context).push(MaterialPageRoute<void>(builder: (_) => seatScreen(rig.rig.name, s)));
-                      }),
+                      onTap: () => openSeatInShell(context, host, rig.rig.name, s)),
               ]),
             ]),
           ),
@@ -172,8 +166,8 @@ class _AgentChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final host = AppScope.read(context).active;
-    final status = host == null ? Status.of(seat.state) : seatStatusOf(seat, fleet.feedFor(host));
-    final c = status.textColor(k);
+    final status = host == null ? Status.of(seat.state) : statusOf(seat, fleet.feedFor(host));
+    final c = status.color(k);
     final height = isDesktop ? 28.0 : 32.0;
     // Over the plain surface on an amber tile too, so an idle chip stays grey and is not taken for one that needs you.
     final edge = Color.alphaBlend(c.withValues(alpha: 0.45), k.surface);

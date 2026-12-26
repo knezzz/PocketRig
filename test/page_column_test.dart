@@ -11,7 +11,7 @@ import 'golden/fixtures.dart';
 
 void main() {
   for (final (name, width, body) in [
-    ('Computers and settings', 390.0, 390.0),
+    ('Settings', 390.0, 390.0),
   ]) {
     testWidgets('$name at $width: the header is full width and the body is at most $body wide', (tester) async {
       final store = await installFakes();

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../api/openrig_client.dart';
 import '../../data/person_reply.dart';
 import '../../models.dart';
+import '../../data/needs_you.dart' show isNotice;
 import '../../data/fleet.dart' show HostFeed, fleet;
 import '../../main.dart' show AppScope;
-import '../common.dart' show ToastKind, debugAgoClock, toastOn;
+import '../common.dart' show ToastKind, appNow, toastOn;
 import '../kit.dart' show navMouse;
 import '../rig/work_queue_screen.dart' show isOpenQueueState;
 import '../theme.dart';
@@ -37,7 +38,7 @@ void resetRepliedNow() {
 /// A reply box on a row addressed to the person: a text field and Send. [send] writes it (see [replyToPerson]); on failure the text
 /// stays and the card says so. After it went, the card shows what was sent, and [onSent] asks the screen to re-read so the row leaves.
 class PersonReplyBox extends StatefulWidget {
-  const PersonReplyBox({super.key, required this.item, required this.send, this.onSent, this.dismiss, this.others = const [], this.sendTo, this.focus});
+  const PersonReplyBox({super.key, required this.item, required this.send, this.onSent, this.dismiss, this.dismissOnly = false, this.others = const [], this.sendTo, this.focus});
   final AttentionItem item;
 
   /// The other agents the words may go to instead of the asker (session names), and the write that sends them there; none: no picker.
@@ -53,6 +54,9 @@ class PersonReplyBox extends StatefulWidget {
 
   /// Closes the row with no reply (an update's Dismiss).
   final Future<void> Function()? dismiss;
+
+  /// A notice: nothing to reply to, only Dismiss.
+  final bool dismissOnly;
 
   @override
   State<PersonReplyBox> createState() => _PersonReplyBoxState();
@@ -122,7 +126,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     try {
       await act();
       if (!mounted) return;
-      final at = debugAgoClock ?? DateTime.now();
+      final at = appNow();
       setState(() {
         _busy = false;
         if (sent != null) _sent = (text: sent, at: at);
@@ -133,7 +137,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
       // Outside the send's own try: a toast that cannot show must never turn a sent reply into 'Not confirmed'.
       if (sent != null) {
         try {
-          toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm((debugAgoClock ?? DateTime.now()))} · $sent', kind: ToastKind.done);
+          toastOn(ScaffoldMessenger.of(context), Tokens.of(context), 'Replied · ${_hm(appNow())} · $sent', kind: ToastKind.done);
         } catch (_) {}
       }
       widget.onSent?.call();
@@ -169,12 +173,14 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
   }
 
   /// "To orch-lead" with a menu of the team's other agents: the words go to the one chosen, and the asker's row says where.
-  Widget _picker(Tokens k) {
+  /// [trailing] sits at the row's right edge (Dismiss, when the chip has a row to share).
+  Widget _picker(Tokens k, {Widget? trailing}) {
     String name(String s) => s.split('@').first;
     final asker = widget.item.asker;
     return Padding(
         padding: const EdgeInsets.only(bottom: 2),
-        child: Align(
+        child: Row(children: [
+          Expanded(child: Align(
             alignment: Alignment.centerLeft,
             child: PopupMenuButton<String?>(
               tooltip: 'Send to another agent',
@@ -203,10 +209,12 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
                           child: Padding(
                               padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text('To ${name(_to ?? asker ?? 'the agent')}', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent)),
+                                Flexible(child: Text('To ${name(_to ?? asker ?? 'the agent')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.accent))),
                                 Icon(Icons.arrow_drop_down, size: 18, color: k.accent),
                               ]))))),
-            )));
+            ))),
+          if (trailing != null) trailing,
+        ]));
   }
 
   @override
@@ -248,12 +256,15 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
     }
     // The look stays compact on the Mac; the hit area is 44 or more everywhere.
     final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
-    final style = TextStyle(fontFamily: fontMono, fontSize: kText, fontWeight: FontWeight.w600);
+    final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
     final filled = FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style).merge(size);
     final outlined = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size);
+    final reply = !widget.dismissOnly && replyKind(widget.item) != null;
+    final picker = reply && widget.sendTo != null && widget.others.isNotEmpty;
+    final dismiss = widget.dismiss == null ? null : OutlinedButton(style: outlined, onPressed: _busy ? null : () => _go(widget.dismiss!), child: const Text('Dismiss'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (replyKind(widget.item) != null && widget.sendTo != null && widget.others.isNotEmpty) _picker(k),
-      if (replyKind(widget.item) != null)
+      if (picker) _picker(k, trailing: dismiss),
+      if (reply)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
               child: TextField(
@@ -275,7 +286,8 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
           ),
         ]),
       // The daemon offers Approve on this ask: the words go to the agent, which decides; they never approve by themselves.
-      if (_to != null && replyKind(widget.item) != 'update')
+      if (!reply) ...[]
+      else if (_to != null && replyKind(widget.item) != 'update')
         Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text('Goes to ${_to!.split('@').first}. ${widget.item.asker?.split('@').first ?? 'The agent'}\'s row is answered "Sent to ${_to!.split('@').first}".',
@@ -285,12 +297,7 @@ class _PersonReplyBoxState extends State<PersonReplyBox> {
             padding: const EdgeInsets.only(top: 6),
             child: Text('Your words go to ${widget.item.asker?.split('@').first ?? 'the agent'}, which decides what to do. They are not an approval.',
                 style: TextStyle(fontSize: kSmall, color: k.muted))),
-      if (widget.dismiss != null)
-        Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(style: outlined, onPressed: _busy ? null : () => _go(widget.dismiss!), child: const Text('Dismiss')))),
+      if (dismiss != null && !picker) Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: dismiss)),
       if (_failed case final why?)
         Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -303,17 +310,19 @@ String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toStr
 
 /// The reply box for [i], a row the feed [f] lists for the person: one construction for every place that shows it. After it went, the
 /// feed reads again so the row leaves, and [onSent] lets the place do the same. [person] answers a dismiss when the row names none.
-Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus}) {
+Widget? personReplyBoxOn(HostFeed f, OpenRigClient api, AttentionItem i, {VoidCallback? onSent, String? person, FocusNode? focus, bool dismiss = true}) {
   // No revision, no box: a row the daemon offers no revision on can't be answered safely (updates carry none).
-  if (replyKind(i) == null || i.revision == null && i.kind != 'update') return null;
+  final notice = isNotice(i);
+  if (i.queueId == null || !notice && (replyKind(i) == null || i.revision == null && i.kind != 'update')) return null;
   return PersonReplyBox(
+    dismissOnly: notice,
     key: ValueKey('reply|${f.host.id}|${i.id}'),
     item: i,
     send: (text, opId, rev) => replyToPerson(api, i, text, opId, revision: rev),
     sendTo: (text, opId, rev, to) => replyToPerson(api, i, text, opId, revision: rev, forwardTo: to),
     others: seatsBeside(f.rigs, i.asker),
     focus: focus,
-    dismiss: i.kind == 'update' && i.queueId != null ? () async => api.dismissUpdate(i.queueId!, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
+    dismiss: dismiss && dismissVerb(i) != null ? () async => dismissItem(api, i, i.recipient ?? person ?? await api.defaultPerson() ?? '') : null,
     onSent: () {
       f.refresh().whenComplete(() => pruneReplied(f));
       onSent?.call();
@@ -333,4 +342,50 @@ Widget? personReplyBoxFor(BuildContext context, QueueItem q, {VoidCallback? onSe
   // A runner's permission ask is approved or denied, never replied to.
   final box = item == null || q.tags.contains('runner-permission') ? null : personReplyBoxOn(fleet.feedFor(host), api, item, onSent: onSent, person: q.destinationSession, focus: focus);
   return box ?? Text('Reply from Needs you', style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted));
+}
+
+/// The one Dismiss in a card's footer, left of Open agent: closes the row on its daemon with the verb its kind allows, then the feed
+/// reads again so the row leaves every device. A refusal shows the daemon's own words.
+class RowDismiss extends StatefulWidget {
+  const RowDismiss({super.key, required this.feed, required this.api, required this.item});
+  final HostFeed feed;
+  final OpenRigClient api;
+  final AttentionItem item;
+
+  @override
+  State<RowDismiss> createState() => _RowDismissState();
+}
+
+class _RowDismissState extends State<RowDismiss> {
+  bool _busy = false;
+  String? _failed;
+
+  Future<void> _go() async {
+    final f = widget.feed, i = widget.item;
+    setState(() {
+      _busy = true;
+      _failed = null;
+    });
+    try {
+      await dismissItem(widget.api, i, i.recipient ?? await widget.api.defaultPerson() ?? '');
+    } catch (e) {
+      if (mounted) setState(() => _failed = '$e');
+    }
+    await f.refresh(); // the question is gone even when the agent could not be told
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final size = navMouse() ? compactAction : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
+    final style = TextStyle(fontFamily: fontText, fontSize: kText, fontWeight: FontWeight.w600);
+    return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+      OutlinedButton(
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), textStyle: style, side: BorderSide(color: k.border)).merge(size),
+          onPressed: _busy ? null : _go,
+          child: const Text('Dismiss')),
+      if (_failed case final why?) Padding(padding: const EdgeInsets.only(top: 4), child: Text("Not dismissed: $why", style: TextStyle(fontSize: kSmall, color: k.removed))),
+    ]);
+  }
 }

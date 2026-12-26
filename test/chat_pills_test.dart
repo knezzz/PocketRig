@@ -1,6 +1,9 @@
+import 'package:pocket_rig/ui/agent_view_switch.dart' show AgentViewSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart' show NativeDatabase;
+import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/answer_bar.dart';
@@ -20,6 +23,18 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// A cache that holds one changed file for one chat key and records which key the Output page asked for.
+class _LooseFiles extends ChatCache {
+  _LooseFiles(this.key) : super(NativeDatabase.memory());
+  final String key;
+  String? asked;
+  @override
+  Stream<List<RigMedia>> watchChatMedia(String hostId, String chatKey) {
+    asked = chatKey;
+    return Stream.value([RigMedia('file', '/Users/me/code/app/src/rig/router.ts', null, DateTime.now(), key)]);
+  }
+}
+
 void main() {
   setUp(() => animateStatusSpinners = false);
 
@@ -35,9 +50,31 @@ void main() {
 
     await tester.tap(find.text('3 files'));
     await _settle(tester);
-    expect(find.text('Files changed · 3'), findsOneWidget);
-    expect(find.text('router.ts'), findsWidgets);
+    expect(find.text('Files changed · 3'), findsNothing, reason: 'no sheet: the chip opens the agent\'s Output page');
+    expect(find.text('lead · Output'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a loose agent\'s files pill opens its Output page on Files changed, with its files', (tester) async {
+    final store = await installFakes();
+    final agent = scratchAgent();
+    final cache = _LooseFiles(chatKey(agent.toSeat()));
+    chatCache = cache;
+    addTearDown(() async {
+      chatCache = null;
+      await cache.close();
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, ChatScreen(rigName: 'no team', seat: agent.toSeat(), loose: agent, rigs: rigsWithSeatsFromFixture(), asChat: true))));
+    await _settle(tester);
+    await tester.tap(find.text('3 files'));
+    await _settle(tester);
+    expect(find.text('scratch · Output'), findsOneWidget);
+    expect(find.text('Files changed'), findsOneWidget);
+    expect(cache.asked, chatKey(agent.toSeat()), reason: 'the loose chat\'s own key');
+    expect(find.textContaining('router.ts', findRichText: true), findsWidgets, reason: 'its changed file');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -79,7 +116,8 @@ void main() {
     await tester.tap(find.text('Agent details'));
     await _settle(tester);
     expect(find.byType(SeatSheetBody), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Chat'), findsNothing, reason: 'the chat is already open');
+    expect(find.descendant(of: find.byType(SeatSheetBody), matching: find.text('Chat')), findsNothing, reason: 'the chat is already open: no Chat button in the sheet');
+    expect(find.byType(AgentViewSwitch), findsOneWidget, reason: 'Chat | Terminal is the one switch, in the header');
     expect(find.text('Terminal'), findsWidgets);
     await tester.tapAt(const Offset(10, 10)); // the scrim
     await _settle(tester);

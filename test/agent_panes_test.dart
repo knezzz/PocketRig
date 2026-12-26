@@ -18,8 +18,6 @@ void main() {
   final lead = seatFromFixture('r-conveyor', 'lead');
   late List<String> ran;
 
-  /// The pane's own process polls: not the host feed's scan, which runs anyway.
-  List<String> polls() => [for (final c in ran) if (!c.contains('@@pocketrig-subagents')) c];
 
   Future<HostStore> setUpFeed(WidgetTester tester) async {
     final store = await installFakes();
@@ -70,26 +68,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('the Shells list polls only while the Info tab is on screen', (tester) async {
-    final store = await setUpFeed(tester);
-    tester.view.physicalSize = const Size(1000, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-        home: phone(store, Scaffold(body: Row(children: [const Spacer(), AgentPanelDock(seat: lead)])))));
-    await tester.pump(const Duration(seconds: 7));
-    expect(polls(), isNotEmpty, reason: 'Info shows the shells: it polls');
-
-    await tester.pump(const Duration(milliseconds: 500)); // an in-flight refresh lands
-    await tester.tap(find.text('Files 0'));
-    await tester.pump();
-    ran.clear();
-    await tester.pump(const Duration(seconds: 7));
-    expect(polls(), isEmpty, reason: 'another tab: it stops');
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   testWidgets('phone: the strip counts Subagents and Shells too, and the sheet has a tab for each', (tester) async {
     final store = await setUpFeed(tester);
     await tester.pumpWidget(MaterialApp(home: phone(store, PanelsStrip(seat: lead), root: true)));
@@ -108,5 +86,14 @@ void main() {
     expect(find.byType(ChatScreen), findsOneWidget, reason: 'the sheet closes and the subagent\'s chat opens');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('the panels sheet opens on the first tab with something in it', () {
+    int start(bool asked, int subs, int shells) => panelsSheetStart(q: true, askedForQuestions: asked, subagents: subs, shells: shells);
+    expect(start(false, 0, 0), 0, reason: 'nothing running: Questions, not an empty Subagents');
+    expect(start(false, 2, 0), 1);
+    expect(start(false, 0, 1), 2);
+    expect(start(true, 2, 1), 0, reason: 'asked for Questions');
+    expect(panelsSheetStart(q: false, askedForQuestions: false, subagents: 0, shells: 1), 1);
   });
 }

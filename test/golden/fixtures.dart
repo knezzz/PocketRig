@@ -1,4 +1,4 @@
-// A fake host shaped like the sample data on the "RigPocket wireframes"
+import 'dart:io' show Platform;// A fake host shaped like the sample data on the "RigPocket wireframes"
 // boards: daemon (HTTP), SSH commands, a Claude Code session log and a
 // seat terminal. Goldens render the real screens against it.
 import 'dart:async';
@@ -17,16 +17,14 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/loose_agents.dart';
 import 'package:pocket_rig/main.dart';
-import 'package:pocket_rig/data/home_order.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat/mermaid_view.dart';
-import 'package:pocket_rig/ui/common.dart' show debugAgoClock, toastProblems;
+import 'package:pocket_rig/ui/common.dart' show appNow, debugClock, toastProblems;
 import 'package:pocket_rig/ui/theme.dart';
-import 'package:pocket_rig/ui/usage_strip.dart';
 
 const app = '/Users/me/code/app';
 const site = '/Users/me/code/site';
@@ -44,7 +42,16 @@ final homelab = Host(
 final macbook = Host(id: 'h2', name: 'macbook', address: 'macbook.tail1234.ts.net', sshUser: 'me');
 
 /// Times are relative to when the fixtures load, so "2m" stays "2m".
-final _now = DateTime.now().toUtc();
+DateTime _now = DateTime.now().toUtc();
+
+/// The golden boards only: times relative to today at 11:40 local instead, so no wall-clock digit (a card's 'at 12:00') is in a golden.
+/// Call before anything reads a fixture (the start of main). Other tests keep the real clock, which the code under test reads too.
+void pinFixtureClock() {
+  // GOLDEN_CLOCK_SHIFT_DAYS moves the pinned day, to prove no board reads the real clock.
+  final d = DateTime.now().add(Duration(days: int.parse(Platform.environment['GOLDEN_CLOCK_SHIFT_DAYS'] ?? '0')));
+  // 11:40 UTC, not local: the Usage boards print the pinned clock in UTC, so the same instant must read the same in every time zone.
+  _now = DateTime.utc(d.year, d.month, d.day, 11, 40);
+}
 String _iso(Duration ago) => _now.subtract(ago).toIso8601String();
 String _sqlite(Duration ago) => _now.subtract(ago).toIso8601String().replaceFirst('T', ' ').substring(0, 19);
 
@@ -65,6 +72,7 @@ Map<String, Object?> _node(
   Duration? active,
   String? model,
   String? observed,
+  String? effort,
 }) =>
     {
       'nodeId': 'n-$rigName-$id',
@@ -76,6 +84,7 @@ Map<String, Object?> _node(
       'canonicalSessionName': '$id@$rigName',
       'runtime': runtime,
       if (model != null) 'model': model,
+      if (effort != null) 'effort': effort,
       if (observed != null)
         'modelObservation': {'status': 'observed', 'model': observed, 'source': 'claude-assistant-response', 'observedAt': _iso(const Duration(minutes: 2)), 'generation': 1, 'reason': null},
       'cwd': cwd,
@@ -107,7 +116,7 @@ final rigs = [
 final nodes = <String, List<Map<String, Object?>>>{
   'r-conveyor': [
     _node('r-conveyor', 'conveyor', 'lead', 'orchestration', 'claude-code', app,
-        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2), observed: 'claude-opus-5-5'),
+        needs: 1, reason: 'Bash: npm run test:integration', ctx: 62, waitingFor: const Duration(minutes: 2), observed: 'claude-opus-5-5', effort: 'high'),
     _node('r-conveyor', 'conveyor', 'impl', 'build', 'codex', app,
         activity: 'working', ctx: 84, work: 1, active: const Duration(seconds: 20), model: 'gpt-5'),
     _node('r-conveyor', 'conveyor', 'review', 'build', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 9), observed: 'claude-sonnet-5-5'),
@@ -115,7 +124,7 @@ final nodes = <String, List<Map<String, Object?>>>{
   ],
   // The shape of a real six-seat team (product, design, dev, quality); not in /api/ps. The graph tests and boards open it directly.
   'r-team': [
-    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48, observed: 'claude-opus-5-5'),
+    _node('r-team', 'team', 'lead', 'product', 'claude-code', app, activity: 'working', ctx: 48, observed: 'claude-opus-5-5', effort: 'high'),
     _node('r-team', 'team', 'pm', 'product', 'claude-code', app, ctx: 20),
     _node('r-team', 'team', 'designer', 'design', 'claude-code', app, needs: 1, reason: 'asked a question', ctx: 31, waitingFor: const Duration(minutes: 1), observed: 'claude-sonnet-5-5'),
     _node('r-team', 'team', 'dev1', 'dev', 'claude-code', app, activity: 'working', ctx: 70, observed: 'claude-sonnet-5-5'),
@@ -161,6 +170,8 @@ final nodes = <String, List<Map<String, Object?>>>{
 
 Map<String, Object?> get conveyorTopology => {
       'rig': {'id': 'r-conveyor', 'name': 'conveyor'},
+      // The team's one delegation root: its main agent.
+      'representative': markConveyorMain ? 'lead@conveyor' : null,
       'nodes': [
         for (final n in nodes['r-conveyor']!) {'id': n['nodeId'], 'logicalId': n['logicalId'], 'podId': n['podId']},
       ],
@@ -171,6 +182,9 @@ Map<String, Object?> get conveyorTopology => {
         {'sourceId': 'n-conveyor-impl', 'targetId': 'n-conveyor-tests', 'kind': 'hands_off_to'},
       ],
     };
+
+/// Claude's 5-hour reading the fake daemon reports (the demo's usage-red raises it).
+int providerFiveHour = 71;
 
 List<Map<String, Object?>> get queue => [
       {'qitemId': 'q1', 'state': 'in-progress', 'priority': 'routine', 'summary': 'Slice 3 — retry 409s', 'destinationSession': 'impl@conveyor', 'tsUpdated': _iso(const Duration(minutes: 41))},
@@ -296,6 +310,9 @@ List<Map<String, Object?>> get _found => [if (showLoose) ...discovered, if (show
 /// the other boards keep their sample data.
 bool showLoose = false;
 
+/// Project shells in the scan: rp-dev runs node, rp-docs vim, rp-notes is at its prompt.
+bool showShellRows = false;
+
 /// conveyor's `tests` seat at its usage limit, as OpenRig 0.7.22 reports it (activity unknown, `usageLimit` with a reset in 2h).
 /// Off unless a test or the demo turns it on.
 bool showUsageLimit = false;
@@ -324,6 +341,13 @@ final discovered = [
     'runtimeHint': 'terminal', 'confidence': 'high', 'status': 'active', 'firstSeenAt': _sqlite(const Duration(hours: 5))},
 ];
 
+/// What tmux's pane titles say of the loose agents: Claude Code's own chat title (its glyph is stripped), so the board shows
+/// it as the name and the session below.
+const looseTitles = {'scratch': 'Fix flaky retry test'};
+
+/// Off unless a board turns it on (tests find the loose agent by its session name).
+bool showLooseTitles = false;
+
 final looseHookFile = jsonEncode([
   {'id': 'sess-scratch', 'cwd': app, 'tmux': 'scratch', 'pane': '%7', 'transcriptPath': '/Users/me/.claude/projects/-Users-me-code-app/sess-scratch.jsonl',
     'waiting': true, 'kind': 'permission', 'message': 'Claude needs your permission to use Bash', 'tool': 'Bash',
@@ -339,11 +363,12 @@ LooseAgent scratchAgent() => mergeLooseAgents(
       discovered.map(LooseAgent.fromDiscovery).whereType<LooseAgent>().toList(),
       parseHookFile(looseHookFile),
       const {},
-    ).firstWhere((a) => a.name == 'scratch');
+      titles: showLooseTitles ? looseTitles : const {},
+    ).firstWhere((a) => a.tmuxSession == 'scratch');
 
 List<RigWithSeats> rigsWithSeatsFromFixture() => [
       for (final r in rigs)
-        RigWithSeats(Rig.fromJson(r), (nodes[r['rigId']] ?? const []).map(Seat.fromJson).toList()),
+        RigWithSeats(Rig.fromJson(r), (nodes[r['rigId']] ?? const []).map(_seatOf).toList()),
     ];
 
 /// The fake daemon (OpenRig 0.7.6 shapes).
@@ -429,6 +454,9 @@ final progressFiles = <Map<String, Object?>>[
 final queueOverrides = <String, Map<String, Object?>>{};
 final queueAdded = <Map<String, Object?>>[];
 
+/// Rows of other rigs (rig name → rows), as /api/queue/list?rig=… lists them. Cleared by installFakes.
+final queueByRig = <String, List<Map<String, Object?>>>{};
+
 /// A test sets this to make /api/queue/list empty (no handoffs); it resets it itself.
 var emptyQueueList = false;
 
@@ -454,6 +482,11 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
       } else if (p.startsWith('/api/rigs/') && p.endsWith('/nodes')) {
         final id = Uri.decodeComponent(p.split('/')[3]);
         body = archivedNodes[id] ?? _nodesOf(id);
+      } else if (p == '/api/bootstrap') {
+        // conveyor's launch record: the file it was started from.
+        body = [
+          {'rigId': 'r-conveyor', 'sourceKind': 'rig_spec', 'sourceRef': '/Users/me/code/app/rigs/conveyor.yaml', 'createdAt': '2026-12-19T09:00:00Z'},
+        ];
       } else if (p == '/api/rigs/r-conveyor') {
         body = conveyorTopology;
       } else if (p == '/api/rigs/r-release') {
@@ -483,9 +516,12 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
           body = {...item, ...queueOverrides[id]!};
         }
       } else if (p == '/api/queue/list') {
-        body = !emptyQueueList && const {'conveyor', null}.contains(req.url.queryParameters['rig'])
-            ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
-            : [];
+        final rigName = req.url.queryParameters['rig'];
+        body = emptyQueueList
+            ? []
+            : const {'conveyor', null}.contains(rigName)
+                ? [for (final q in [...queue, ...queueAdded]) {...q, ...?queueOverrides[q['qitemId']]}]
+                : queueByRig[rigName] ?? [];
       } else if (req.method == 'GET' && RegExp(r'^/api/queue/[^/]+$').hasMatch(p)) {
         final id = Uri.decodeComponent(p.split('/')[3]);
         final item = [...queue, ...queueAdded].where((q) => q['qitemId'] == id).firstOrNull;
@@ -511,7 +547,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
         body = attention;
       } else if (p == '/api/provider/status') {
         // Resets a little past the hour so "resets in" reads the same all test long.
-        final now = debugUsageClock ?? DateTime.now(); // the demo runs on the real clock
+        final now = appNow(); // the demo runs on the real clock
         String at(Duration d) => now.add(d).toIso8601String();
         body = {
           'usage': [
@@ -521,7 +557,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
               'source': {'kind': 'claude_statusline_samples', 'host': 'local'},
               'latestFromSource': true,
               'windows': [
-                {'durationMins': 300, 'usedPercent': 71, 'resetsAt': at(const Duration(hours: 2, seconds: 30)), 'observedAt': at(Duration.zero)},
+                {'durationMins': 300, 'usedPercent': providerFiveHour, 'resetsAt': at(const Duration(hours: 2, seconds: 30)), 'observedAt': at(Duration.zero)},
                 {'durationMins': 10080, 'usedPercent': 34, 'resetsAt': at(const Duration(days: 4, hours: 3, seconds: 30)), 'observedAt': at(Duration.zero)},
               ],
             },
@@ -531,7 +567,7 @@ http.Client fakeDaemon(Host host) => MockClient((req) async {
               'host': 'local',
               'provider': 'claude',
               'windows': [
-                {'window': 'five_hour', 'usedPercent': 71, 'resetsAt': now.add(const Duration(hours: 2, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
+                {'window': 'five_hour', 'usedPercent': providerFiveHour, 'resetsAt': now.add(const Duration(hours: 2, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
                 {'window': 'weekly', 'usedPercent': 34, 'resetsAt': now.add(const Duration(days: 4, hours: 3, seconds: 30)).toIso8601String(), 'asOf': now.toIso8601String()},
               ],
             },
@@ -669,7 +705,16 @@ Future<String> fakeShell(String cmd) async {
       for (final i in seats) ...['@@pr-seat $i', if (cmd.contains('sess-lead') || i == '0') ...chatLog.skip(chatLog.length - 3)],
     ].join('\n');
   }
-  if (cmd.contains('loose.json')) return showLoose ? looseHookFile : '';
+  if (cmd.contains('loose.json')) {
+    final hooks = showLoose ? looseHookFile : '';
+    // Three project shells: one runs node, one vim, one sits at its prompt.
+    final titles = showLooseTitles ? [for (final MapEntry(:key, :value) in looseTitles.entries) '@@title:$key:✳ $value\n'].join() : '';
+    if (showLoose && !showShellRows && cmd.contains('@@pocketrig-jobs')) return '$hooks\n@@pocketrig-jobs\n$titles';
+    return showShellRows && cmd.contains('@@pocketrig-jobs')
+        ? '$hooks\n@@pocketrig-jobs\n@@cmd:rp-dev:node\n@@cmd:rp-docs:vim\n@@cmd:rp-notes:zsh\n$titles'
+            '@@jobs\trp-dev:$app\n@@jobs\trp-docs:$app\n@@jobs\trp-notes:$app\n'
+        : hooks;
+  }
   if (cmd.contains('pocketrig-status')) return gitOutput;
   // A worktree with uncommitted work (the demo's Delete worktree dialog): an edited file and a new one.
   if (cmd.contains('.claude/worktrees/flaky-ci') && cmd.contains('git status --porcelain 2>/dev/null')) return ' M src/rig/router.ts\n?? notes.md\n';
@@ -782,15 +827,17 @@ class FakeTerminal implements TerminalTransport {
 
 /// For boards: "ago" reads the moment the fixtures' times are offsets from, so a render can't flip from "just now"
 /// to "1m ago" with the wall clock. Tests that build times from DateTime.now() leave it alone.
-void pinAgoClock() => debugAgoClock = _now;
+void pinAgoClock() => debugClock = _now;
 
 /// Points every seam at the fake host. Call in setUp.
 Future<HostStore> installFakes() async {
   queueOverrides.clear();
   queueAdded.clear();
-  homeIdleOpen.clear();
+  queueByRig.clear();
   AppShell.debugStartOnTeams = false; // the app's own first screen; the Teams home tests turn it on
   showLoose = false;
+  showLooseTitles = false;
+  showShellRows = false;
   showUsageLimit = false;
   showWorktrees = false;
   showBarRigs = false;
@@ -798,13 +845,13 @@ Future<HostStore> installFakes() async {
   archivedFake = [];
   archivedNodes = {};
   homelabDown = false;
+  markConveyorMain = false;
   toastProblems.value = const [];
   extraChatLog = [];
   fleet.reset();
   usageNow.reset();
   accountsNow.reset();
-  debugUsageClock = DateTime.utc(2026, 11, 2, 12);
-  debugAgoClock = null;
+  debugClock = null; // boards pin the day they draw (pinAgoClock); other tests read the real clock
   AppScope.resetClients();
   FlutterSecureStorage.setMockInitialValues({});
   final store = HostStore();
@@ -825,20 +872,27 @@ Future<HostStore> installFakes() async {
   return store;
 }
 
-Seat seatFromFixture(String rigId, String logicalId) =>
-    Seat.fromJson(nodes[rigId]!.firstWhere((n) => n['logicalId'] == logicalId));
+Seat seatFromFixture(String rigId, String logicalId) => _seatOf(nodes[rigId]!.firstWhere((n) => n['logicalId'] == logicalId));
+
+/// A fixture seat; conveyor's lead is its team's main agent, as the daemon's representative says.
+Seat _seatOf(Map<String, Object?> n) => Seat.fromJson(n)..isMain = markConveyorMain && n['rigId'] == 'r-conveyor' && n['logicalId'] == 'lead';
+
+/// Conveyor's lead is its team's main agent (the daemon's representative) in this test; off by default, so lists keep their name order.
+bool markConveyorMain = false;
 
 Rig rigFromFixture(String rigId) => Rig.fromJson(rigs.firstWhere((r) => r['rigId'] == rigId));
 
 /// A phone: 390×844 with notch and home-indicator insets, the app's theme,
 /// and a page underneath so screens show their back button.
-Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = false, double height = 844, double width = 390}) {
+/// [exact]: the page's size says the phone's own (a harness window is wider, and a bottom sheet reads the window's size).
+Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = false, double height = 844, double width = 390, bool exact = false}) {
   final tokens = dark ? Tokens.dark : Tokens.light;
   return AppScope(
     store: store,
     child: Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
+          size: exact ? Size(width, height) : null,
           padding: const EdgeInsets.only(top: 47, bottom: 34),
           viewPadding: const EdgeInsets.only(top: 47, bottom: 34),
         ),
@@ -863,8 +917,15 @@ Widget phone(HostStore store, Widget screen, {bool dark = false, bool root = fal
 
 /// Opens the shell's sidebar drawer (the menu button at the root of the panel).
 Future<void> openDrawer(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.menu).first);
+  openDrawers(tester);
   await tester.pumpAndSettle();
+}
+
+/// Opens every shell's drawer in the tree (one per light/dark scenario): the phone's Needs you tab has no menu button, only the edge swipe.
+void openDrawers(WidgetTester tester) {
+  for (final e in find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null).evaluate()) {
+    (e as StatefulElement).state is ScaffoldState ? (e.state as ScaffoldState).openDrawer() : null;
+  }
 }
 
 /// The fake remote host's home, for the folder browser: folders with a git mark, an empty one and one nobody can read.

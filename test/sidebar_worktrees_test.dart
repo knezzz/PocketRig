@@ -32,7 +32,7 @@ void main() {
     // Level with the project's other rigs (one step in from the project), not one more.
     final rigX = tester.getTopLeft(side('retry-pair')).dx;
     expect(tester.getTopLeft(side('docs-duo')).dx, rigX, reason: 'both worktree rigs at the same level');
-    expect(rigX - tester.getTopLeft(side('atlas')).dx, 12, reason: 'one level under the project');
+    expect(rigX - tester.getTopLeft(side('atlas')).dx, 12, reason: 'one level under the project (the fold chevron is at the right edge)');
     // The worktree is the second line of the rig's row: its name, from the rig name\'s x, with the worktree glyph before it.
     // retry-pair's own line: the idle agent retry-scratch in the same worktree has one too.
     final line = find.descendant(of: sidebar, matching: find.text('api-retry', findRichText: true)).evaluate().map((e) => find.byWidget(e.widget))

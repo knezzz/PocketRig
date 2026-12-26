@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/clock.dart' show debugClock;
 import 'package:pocket_rig/data/usage_rings.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/theme.dart';
@@ -20,7 +21,11 @@ List<Color> fills(WidgetTester tester, Finder of) => [
     ];
 
 void main() {
-  setUp(usageNow.reset);
+  setUp(() {
+    usageNow.reset();
+    debugClock = now;
+  });
+  tearDown(() => debugClock = null);
   const k = Tokens.light;
   Future<void> pump(WidgetTester tester, Widget w) =>
       tester.pumpWidget(MaterialApp(theme: buildTheme(k, Brightness.light), home: Scaffold(body: w)));

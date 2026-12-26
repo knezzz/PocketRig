@@ -16,7 +16,6 @@ import '../data/prompt_screen.dart' show dialogRegion, dialogShows, fileDialogHi
 export '../data/prompt_screen.dart' show ShownPrompt, ShownQuestion;
 import '../data/projects.dart';
 import '../models.dart';
-import '../ssh/host_worker.dart' show endSession;
 import '../ssh/ssh_exec.dart';
 import '../ssh/ssh_log.dart';
 
@@ -60,9 +59,10 @@ String loginTerminalCommand(String command) {
 /// SSH over Tailscale: a pty on the computer's shared connection ([sshPool]), so a terminal or a tile opens without a
 /// connect, key exchange and login of its own.
 class SshTerminal implements TerminalTransport {
-  SshTerminal._(this._client, this._session, this._host, this.label);
+  SshTerminal._(this._client, this._session, this._slot, this._host, this.label);
 
   final SSHClient _client;
+  final void Function() _slot; // the shell's place among the connection's channels (sshd counts it with the execs)
   final SSHSession _session;
   final String _host;
   @override
@@ -81,22 +81,29 @@ class SshTerminal implements TerminalTransport {
   }) async {
     if (host.isLocal) return LocalTerminal.start(command: command, label: label.replaceFirst('ssh · ', ''), cols: cols, rows: rows);
     final pty = SSHPtyConfig(width: cols, height: rows);
-    final (client, session) = await SshLog.instance.track(
+    final (client, (session, slot)) = await SshLog.instance.track(
       host,
       'shell ${cols}x$rows${command == null ? '' : ' → $command'}',
-      () => sshPool.openChannel<SSHSession>(host, (c) async {
+      () => sshPool.openChannel<(SSHSession, void Function())>(host, (c) async {
+        final slot = await takeSlot(c);
         try {
-          return await (command == null || typed ? c.shell(pty: pty) : c.execute(loginTerminalCommand(command), pty: pty))
-              .timeout(const Duration(seconds: 15));
-        } on TimeoutException {
-          unawaited(sshPool.failed(c)); // a dead link: dropped, so the next try connects
+          final opening = command == null || typed ? c.shell(pty: pty) : c.execute(loginTerminalCommand(command), pty: pty);
+          final session = await opening.timeout(const Duration(seconds: 15), onTimeout: () {
+            opening.then(endSession, onError: (Object _) {}); // it may still open: nobody would close it
+            unawaited(sshPool.failed(c)); // a dead link: dropped, so the next try connects
+            throw TimeoutException('No answer from ${host.name}', const Duration(seconds: 15));
+          });
+          session.done.then((_) => slot(), onError: (_) => slot());
+          return (session, slot);
+        } catch (_) {
+          slot();
           rethrow;
         }
       }),
       show: (_) => '<interactive>',
     );
     if (command != null && typed) session.write(Uint8List.fromList(utf8.encode('$command\n')));
-    return SshTerminal._(client, session, host.name, label);
+    return SshTerminal._(client, session, slot, host.name, label);
   }
 
   /// Ends with a [TerminalLost] error when the connection went, without one when the program ended.
@@ -122,6 +129,7 @@ class SshTerminal implements TerminalTransport {
     if (_closed) return;
     _closed = true;
     endSession(_session);
+    _slot();
     sshPool.release(_client);
   }
 }

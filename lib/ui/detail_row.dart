@@ -9,7 +9,7 @@ import 'theme.dart';
 /// the loose agent's page all show their facts with this.
 class DetailRow extends StatelessWidget {
   const DetailRow(this.label, this.value,
-      {super.key, this.onTap, this.external = false, this.icon, this.padding = const EdgeInsets.fromLTRB(14, 6, 6, 6)});
+      {super.key, this.onTap, this.external = false, this.icon, this.padding = const EdgeInsets.fromLTRB(14, 6, 6, 6), this.stacked = false, this.divider = false});
   final String label;
   final Widget? value;
 
@@ -18,6 +18,12 @@ class DetailRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool external;
   final EdgeInsets padding;
+
+  /// The label above its value, for a narrow column (the dock's Details card).
+  final bool stacked;
+
+  /// A 1 px line under the row (the Details card's rows).
+  final bool divider;
 
   /// The label column.
   static const labelWidth = 104.0;
@@ -34,7 +40,18 @@ class DetailRow extends StatelessWidget {
         heightFactor: 1,
         child: Padding(
         padding: padding,
-        child: Row(crossAxisAlignment: value == null ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+        child: stacked && value != null
+            ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(label, style: metaText(context, color: k.muted)),
+                    const SizedBox(height: 2),
+                    value!,
+                  ]),
+                ),
+                if (onTap != null) ...[const SizedBox(width: 8), const Chevron()],
+              ])
+            : Row(crossAxisAlignment: value == null ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           if (icon != null) ...[Icon(icon, size: 20, color: k.muted), const SizedBox(width: 12)],
           if (value == null)
             Expanded(child: Text(label, style: TextStyle(fontSize: kText)))
@@ -54,6 +71,7 @@ class DetailRow extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+    final shown = divider ? DecoratedBox(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.divider))), child: row) : row;
+    return onTap == null ? shown : InkWell(onTap: onTap, child: shown);
   }
 }

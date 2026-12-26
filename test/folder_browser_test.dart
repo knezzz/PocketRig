@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pocket_rig/models.dart' show Host;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -42,11 +43,11 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final add = find.text('Add project folder');
-    expect(add, findsNWidgets(store.hosts.length), reason: 'a button row per host');
-    await tester.ensureVisible(add.first);
+    await tester.tap(find.byTooltip('Projects actions'));
     await tester.pump();
-    await tester.tap(add.first);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(PopupMenuItem<Host>).first);
     await settle(tester);
     expect(find.text('Choose a project folder'), findsOneWidget);
     return store;
@@ -141,7 +142,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('an offline host shows its Add project folder button muted, says "host offline", and does nothing', (tester) async {
+  testWidgets('an offline computer is one quiet row with Retry, and its Add project folder is not offered', (tester) async {
     final store = await installFakes();
     AppShell.debugStartOnTeams = true;
     OpenRigClient.factory = (h) => OpenRigClient(h,
@@ -154,12 +155,16 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    final side = find.ancestor(of: find.text('Add project folder').first, matching: find.byType(ListView));
-    expect(find.descendant(of: side, matching: find.textContaining('computer offline')), findsOneWidget);
-    await tester.ensureVisible(find.textContaining('computer offline'));
-    await tester.tap(find.textContaining('computer offline'), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(AlertDialog), findsNothing, reason: 'an offline host cannot check a path');
+    final side = find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(ListView));
+    expect(find.descendant(of: side, matching: find.text('homelab')), findsOneWidget);
+    expect(find.descendant(of: side, matching: find.text("Can't load projects")), findsOneWidget);
+    expect(find.descendant(of: side, matching: find.widgetWithText(TextButton, 'Retry')), findsOneWidget);
+    await tester.tap(find.byTooltip('Projects actions'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('homelab…'), findsNothing, reason: 'only the computers that answer');
+    expect(find.byType(PopupMenuItem<Host>), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

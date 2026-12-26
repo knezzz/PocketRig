@@ -4,6 +4,7 @@ library;
 
 import 'package:yaml/yaml.dart';
 
+import 'clock.dart';
 import 'data/agent_jobs.dart';
 
 String? _s(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -254,6 +255,11 @@ String modelLabel(String model) {
   return [name, if (version.isNotEmpty) version, if (big) '1M'].join(' ');
 }
 
+/// The person's main agent per team: `hostId|rigId` -> the agent's session name. Kept across launches by the HostStore (which
+/// loads and writes it); [Seat.isMain] reads it.
+final Map<String, String> mainPicks = {};
+String mainPickKey(String hostId, String rigId) => '$hostId|$rigId';
+
 /// A row from GET /api/rigs/:rigId/nodes (the daemon calls seats "nodes").
 class Seat {
   Seat({
@@ -306,6 +312,24 @@ class Seat {
   /// it is neither working nor needs-you), with the reset it stated when it stated one. Older daemons never send it.
   final bool atUsageLimit;
   final DateTime? usageLimitResetsAt;
+
+  /// The daemon's `representative` of the team (its one delegation root, GET /api/rigs/:id), set when the seats are read; false when
+  /// the team has none. The default main agent.
+  bool isRepresentative = false;
+
+  /// The computer this seat was read from and every session of its team, set when the seats are read: they say whether the
+  /// person's pick ([mainPicks]) is still in the team.
+  String hostId = '';
+  Set<String> teamSessions = const {};
+
+  /// This team's main agent, the one function every list reads: the person's pick for the team when that agent is still in it,
+  /// else the daemon's representative. Setting it sets the representative (the read does).
+  bool get isMain => hasMainPick ? sessionName == mainPicks[mainPickKey(hostId, rigId)] : isRepresentative;
+  set isMain(bool v) => isRepresentative = v;
+
+  /// The person picked this team's main agent, and it is still in the team (a pick whose agent went falls back to the
+  /// representative, and nothing shows it).
+  bool get hasMainPick => teamSessions.contains(mainPicks[mainPickKey(hostId, rigId)]);
 
   /// Still starting: the daemon has the seat but its agent is not up yet.
   bool get notReady => startupStatus == 'pending';
@@ -526,7 +550,7 @@ enum SeatState { needsYou, failed, working, shell, idle, stopped }
 /// daemon stated none or it has passed; a seat that needs you says that instead (a permission prompt outranks it).
 String? usageLimitLine(Seat s, [DateTime? now]) {
   if (!s.atUsageLimit || s.state == SeatState.needsYou) return null;
-  final left = s.usageLimitResetsAt?.difference(now ?? DateTime.now());
+  final left = s.usageLimitResetsAt?.difference(now ?? appNow());
   if (left == null || left.inMinutes < 1) return 'at usage limit';
   final short = left.inDays >= 1 ? '${left.inDays}d' : left.inHours >= 1 ? '${left.inHours}h' : '${left.inMinutes}m';
   return 'at usage limit · resets $short';
@@ -869,14 +893,25 @@ String? _observedModel(Object? o) {
   return m is String && m.trim().isNotEmpty ? m.trim() : null;
 }
 
-/// Which agent runs a seat, as one short muted line: the model ('Opus 5.5', 'gpt-5'; it names the runtime), the one it last answered
-/// with, else the configured one; the runtime word ('Claude', 'Codex') only when no model is known. Null for a seat with no runtime.
-String? seatAgentLine(Seat s) {
+/// The one label for which model runs a seat: the model it last answered with, else the configured one ('Opus 5.5' for Claude,
+/// the raw id for others), then ' · high' with [effort]. Null when no model is known, or 'default' with [orDefault].
+String? seatModelLabel(Seat s, {bool effort = false, bool orDefault = false, String? fallback, bool short = false}) {
+  final m = s.observedModel ?? s.model ?? fallback;
+  // A Claude id reads as 'Opus 5.5' whatever runtime word the seat carries (some rows have none).
+  final claude = s.isClaude || (m?.startsWith('claude-') ?? false);
+  final model = m == null || m.isEmpty ? (orDefault ? 'default' : null) : (claude ? modelLabel(m) : m);
+  if (model == null) return null;
+  // [short]: the family word only ('Opus 5.5' -> 'Opus'); another runtime's id is already short.
+  if (short) return claude ? model.split(' ').first : model;
+  return [model, if (effort && s.effort != null) s.effort!].join(' · ');
+}
+
+/// Which agent runs a seat, as one short muted line: [seatModelLabel] (it names the runtime), else the runtime word ('Claude',
+/// 'Codex'). Null for a seat with no runtime.
+String? seatAgentLine(Seat s, {bool effort = false, bool short = false}) {
   final r = s.runtime;
   if (r == null) return null;
-  final name = switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
-  final m = s.observedModel ?? s.model;
-  return m == null || m.isEmpty ? name : (s.isClaude ? modelLabel(m) : m);
+  return seatModelLabel(s, effort: effort, short: short) ?? switch (r) { 'claude-code' => 'Claude', 'codex' => 'Codex', _ => r };
 }
 
 /// The non-null [parts] joined with ' · ', or null when there are none.
@@ -938,9 +973,17 @@ class Project {
 
 /// A tmux session that "Shell here" started: its name and the folder it runs in.
 class ProjectShell {
-  const ProjectShell(this.name, this.cwd);
+  const ProjectShell(this.name, this.cwd, {this.command});
   final String name;
   final String cwd;
+
+  /// What its active pane runs now (tmux `pane_current_command`: 'zsh', 'node', 'vim'); null when the scan did not say.
+  final String? command;
+
+  static const _prompts = {'zsh', 'bash', 'sh', 'fish', 'dash', 'ksh', 'tcsh', 'login', '-zsh', '-bash'};
+
+  /// Running something other than its shell prompt.
+  bool get running => command != null && !_prompts.contains(command);
 }
 
 /// An agent started by hand, outside any rig. Seen two ways, merged by tmux
@@ -1016,10 +1059,23 @@ class LooseAgent {
   /// A name given in the app, from [Host.agentNames].
   String? label;
 
-  String get name => label ?? tmuxSession ?? (runtime == 'codex' ? 'codex' : 'claude');
+  /// The agent's own chat title (Claude Code's /rename name or generated one), from the tmux pane title.
+  String? title;
+
+  /// The one name for a loose agent: the person's label, else its chat title, else the tmux session.
+  String get name => label ?? title ?? tmuxSession ?? (runtime == 'codex' ? 'codex' : 'claude');
+
+  /// The tmux session, for the muted line under [name] when [name] is not it.
+  String? get sessionLine => tmuxSession != null && tmuxSession != name ? tmuxSession : null;
   bool get inTmux => tmuxSession != null;
   bool get canAdopt => discoveryId != null;
   bool get isPermission => waiting && waitingKind == 'permission';
+
+  /// The agent's second line: the runtime's word ('Claude', 'Codex'); a loose agent's model is not read from the host.
+  String get runtimeWord => runtime == 'codex' ? 'Codex' : 'Claude';
+
+  /// What tells two agents with one chat title apart: its tmux session, worktree and folder (a tooltip).
+  String? get whereLine => dotJoin([if (tmuxSession != null) 'tmux $tmuxSession', worktreeName(cwd), cwd]);
 
   String get runtimeLabel => switch (runtime) {
         'claude-code' => 'claude',
@@ -1048,7 +1104,7 @@ class LooseAgent {
         // Without tmux there's nothing to press the key into.
         needsInput: isPermission && inTmux,
         needsInputReason: tool != null ? '$tool: ${detail ?? ''}' : message,
-        activity: isWorking(DateTime.now()) ? 'working' : null,
+        activity: isWorking(appNow()) ? 'working' : null,
         transcriptPath: transcriptPath,
         resumeToken: claudeSessionId,
       );
@@ -1126,7 +1182,9 @@ class LooseAgent {
         tool: h.tool,
         detail: h.detail,
         since: since ?? h.since,
-      );
+      )
+        ..label = label
+        ..title = title;
 }
 
 /// An item from GET /api/attention.
@@ -1396,11 +1454,24 @@ class WatchdogJob {
     required this.state,
     this.message,
     this.lastFired,
+    this.lastEvaluated,
+    this.registeredBy,
   });
   final String id, policy, target, state;
   final int intervalSeconds;
   final String? message;
   final DateTime? lastFired;
+
+  /// When the daemon last looked at it, and the session that set it up ("openrig-studio" for the Studio).
+  final DateTime? lastEvaluated;
+  final String? registeredBy;
+
+  /// The next time it fires: an interval after the later of its last look and its last fire; null when neither is known.
+  DateTime? get nextFire {
+    final e = lastEvaluated, f = lastFired;
+    final from = e == null ? f : (f != null && f.isAfter(e) ? f : e);
+    return from?.add(Duration(seconds: intervalSeconds));
+  }
 
   bool get isReminder => policy == 'periodic-reminder';
 
@@ -1412,6 +1483,8 @@ class WatchdogJob {
         state: _s(j['state']) ?? 'unknown',
         message: _s(j['message']) ?? _specMessage(j['specYaml']),
         lastFired: RigEvent.parseTime(j['lastFireAt']),
+        lastEvaluated: RigEvent.parseTime(j['lastEvaluationAt']),
+        registeredBy: _s(j['registeredBySession']),
       );
 
   /// The reminder text from its spec: top-level `message:` or `context.message`.

@@ -8,6 +8,7 @@ import 'package:pocket_rig/data/plugin_install.dart' show loadCatalog;
 import 'package:pocket_rig/data/plugins.dart';
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/ssh/ssh_exec.dart';
+import 'package:pocket_rig/ui/computer_page.dart';
 import 'package:pocket_rig/ui/hosts_screen.dart';
 import 'package:pocket_rig/ui/kit.dart' show RowTile;
 import 'package:pocket_rig/ui/plugin_tab.dart' show pluginReorder;
@@ -77,18 +78,16 @@ void main() {
 
   secretTests();
 
-  testWidgets('Settings has a Plugins row that opens the screen', (tester) async {
+  testWidgets('a computer\'s page has a Plugins tab with that computer\'s plugins, and Settings no longer has the row', (tester) async {
     final store = await installFakes();
     fakeHost();
     await tester.pumpWidget(MaterialApp(home: phone(store, const HostsScreen())));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.scrollUntilVisible(find.text('Plugins'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle(); // the Usage block above arrives once the accounts are read
-    await tester.ensureVisible(find.text('Plugins'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Plugins'));
+    expect(find.text('Plugins'), findsNothing);
+    await tester.pumpWidget(MaterialApp(home: phone(store, ComputerPage(host: store.hosts.first, tab: ComputerTab.plugins))));
     await tester.pumpAndSettle();
     expect(find.byType(PluginsScreen), findsOneWidget);
+    expect(tester.widget<PluginsScreen>(find.byType(PluginsScreen)).forHost?.id, store.hosts.first.id);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -207,6 +206,17 @@ void main() {
     expect(find.textContaining('run-beta --secret-flag'), findsOneWidget);
     expect(find.textContaining('run-alpha'), findsNothing);
     expect(tester.getRect(find.text('Delete plugin…')).right, greaterThan(1100), reason: 'Delete hugs the right edge');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a wide window with no plugin installed: the list alone, no rule with an empty right half', (tester) async {
+    listing = '';
+    final store = await open(tester);
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    await tester.pumpWidget(MaterialApp(home: phone(store, const PluginsScreen(key: ValueKey(3)), width: 1200, height: 900)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('No plugins yet'), findsOneWidget);
+    expect(tester.getSize(find.byType(ListView).first).width, 1200, reason: 'the list takes the whole width');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

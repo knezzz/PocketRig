@@ -251,4 +251,16 @@ void main() {
         });
     expect((await c.attention()).single.asker, 'lead@conveyor');
   });
+
+  test('active watchdog jobs: the filter goes in the query string, not in the path', () async {
+    late Uri seen;
+    final c = OpenRigClient(host(), httpClient: MockClient((req) async {
+      seen = req.url;
+      return http.Response(jsonEncode({'jobs': [{'jobId': 'a', 'policy': 'periodic-reminder', 'targetSession': 'x@y', 'intervalSeconds': 60, 'state': 'active'}], 'nextAfter': null}), 200);
+    }));
+    final jobs = await c.activeWatchdogJobs();
+    expect(seen.path, '/api/watchdog/list');
+    expect(seen.queryParameters, {'state': 'active', 'limit': '500'});
+    expect(jobs.single.target, 'x@y');
+  });
 }

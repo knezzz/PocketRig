@@ -6,11 +6,11 @@ import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
-import 'queue_board.dart' show rowStatus, stateWord;
+import '../questions_tab.dart' show activeFeedOf;
+import 'queue_board.dart' show rowStatus, rowWord, seatName;
 import '../theme.dart';
 import 'work_queue_screen.dart' show isOpenQueueState;
 
-String _who(String? session) => session?.split('@').first ?? 'someone';
 
 /// A handoff as a chat message: "dev-ios → dev-qa · 2h", the summary, and
 /// the item's state. The Work screen's Handoffs tab lists them.
@@ -25,7 +25,7 @@ class RigChatMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    String name(String? session) => withRigs ? (session ?? 'someone') : _who(session);
+    String name(String? session) => withRigs ? (session ?? 'someone') : seatName(session);
     // An unknown sender is not named: just where it went.
     final from = item.sourceSession == null ? null : name(item.sourceSession);
     final age = item.created ?? item.updated;
@@ -66,7 +66,7 @@ class RigChatMessage extends StatelessWidget {
                 style: TextStyle(fontSize: kText, height: 1.4, color: k.ink)),
             const SizedBox(height: 8),
             Row(children: [
-              Pill(stateWord(item), tone: toneOfStatus(rowStatus(item, null))),
+              Pill(rowWord(item, activeFeedOf(context)?.yours), tone: toneOfStatus(rowStatus(item, activeFeedOf(context)?.yours))),
               if (item.closureReason != null) ...[
                 const SizedBox(width: 8),
                 Flexible(
@@ -167,7 +167,7 @@ class _HandoffDetailState extends State<HandoffDetail> {
         children: [
           Row(children: [
             Expanded(
-              child: Text('${_who(i.sourceSession)} → ${_who(i.destinationSession)}', style: Theme.of(context).textTheme.titleMedium),
+              child: Text('${seatName(i.sourceSession)} → ${seatName(i.destinationSession)}', style: Theme.of(context).textTheme.titleMedium),
             ),
             if (widget.openSeat case final o?)
               OutlinedButton(onPressed: o.open, style: compactAction, child: Text(o.label)),
@@ -190,11 +190,11 @@ class _HandoffDetailState extends State<HandoffDetail> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 40, child: Text(ago(t.at), style: mono(context, size: kSmall))),
+                SizedBox(width: 40, child: Text(ago(t.at), style: metaText(context))),
                 Expanded(
                   child: Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${_who(t.actor)} ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      TextSpan(text: '${seatName(t.actor)} ', style: const TextStyle(fontWeight: FontWeight.w600)),
                       TextSpan(text: '→ ${t.state}'),
                       if (t.note != null) TextSpan(text: '\n${t.note}', style: TextStyle(color: k.muted)),
                     ]),

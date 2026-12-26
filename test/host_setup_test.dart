@@ -279,6 +279,8 @@ void accountUsageRowTest() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
     }
+    await tester.tap(find.text('Health').last); // the one line opens the four checks
+    await tester.pump();
     final header = find.ancestor(of: find.text('Watcher & hooks'), matching: find.byType(CheckRow));
     expect(tester.widget<CheckRow>(header).state, CheckState.ok);
     expect(tester.widget<CheckRow>(header).detail, 'Account usage off. Reinstall watcher & hooks to turn it on.');

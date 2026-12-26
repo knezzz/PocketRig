@@ -5,37 +5,9 @@ import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/ssh/ssh_exec.dart';
 import 'package:pocket_rig/ui/shells_screen.dart';
 
-import 'desktop_test.dart' show pumpDesktop;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('the shell count on an agent\'s sidebar row opens that agent\'s shells (live output, Stop)',
-      (tester) async {
-    final store = await installFakes();
-    SshExec.debugConnect = (h) async => SshExec.fake(fakeShell);
-    addTearDown(() => SshExec.debugConnect = null);
-    await pumpDesktop(tester, store);
-    final feed = fleet.feedFor(homelab);
-    for (var i = 0; i < 5 && find.text('impl').evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final impl = feed.rigs.firstWhere((r) => r.rig.name == 'conveyor').seats.firstWhere((s) => s.logicalId == 'impl');
-    impl.jobs = AgentJob.parse(
-        'J\t1\tS\t05:00\t0\t0\t/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \'sleep 99\' < /dev/null && pwd -P >| /tmp/x\n');
-    fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: true);
-    fleet.toggleRig('r:${homelab.id}|r-conveyor', allShown: false);
-    await tester.pump(const Duration(seconds: 1));
-    final sidebar = find.ancestor(of: find.text('Add project folder'), matching: find.byType(ListView));
-    await tester.tap(find.descendant(of: sidebar, matching: find.byTooltip('1 shell')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    final screen = tester.widget<ShellsScreen>(find.byType(ShellsScreen));
-    expect(screen.seat.logicalId, 'impl', reason: 'the agent\'s shells');
-    expect(find.text('impl · shells'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   testWidgets('the shells page: breadcrumb under the title, the tapped shell first with its command and age, and never "finished" for a '
       'shell the scan saw running', (tester) async {
     final store = await installFakes();

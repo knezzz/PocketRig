@@ -6,7 +6,9 @@ import 'package:home_widget/home_widget.dart';
 import 'package:loggy/loggy.dart';
 
 import '../api/openrig_client.dart';
+import '../clock.dart';
 import '../models.dart';
+import 'accounts.dart' show accountReadings;
 import 'host_store.dart';
 
 /// One rate-limit window from the daemon's `hostUsage[].windows[]`.
@@ -59,6 +61,9 @@ class HostUsage {
       );
 }
 
+/// A window whose reset has passed has no reading yet: 0, never the old number. The one rule every view and the widgets' json read.
+int usedAt(num used, DateTime resetsAt, DateTime now) => resetsAt.isAfter(now) ? used.round() : 0;
+
 /// Contract `windowSeconds` per window; windows not listed here are skipped.
 const usageWindowSeconds = {'five_hour': 18000, 'weekly': 604800};
 
@@ -102,7 +107,7 @@ Map<String, Object?> usageRingsJson(List<(Host, List<HostUsage>)> readings, {Dat
                   'window': w.window,
                   'windowSeconds': usageWindowSeconds[w.window],
                   // One rounding here so iOS and Android show the same integer.
-                  'usedPercent': w.usedPercent.round(),
+                  'usedPercent': usedAt(w.usedPercent, w.resetsAt, writtenAt ?? appNow()),
                   'resetsAt': w.resetsAt.toUtc().toIso8601String(),
                   'asOf': w.asOf.toUtc().toIso8601String(),
                 },
@@ -158,7 +163,15 @@ final usageNow = UsageNow();
 Future<List<(Host, List<HostUsage>)>> fetchUsage(List<Host> hosts) => Future.wait(hosts.map((h) async {
       final client = OpenRigClient.create(h);
       try {
-        return (h, await client.providerUsage());
+        // The current login's numbers, the account lines' source (accountReadings), not whichever seat spoke last.
+        final accounts = accountReadings(h, await client.providerStatus());
+        return (h, [
+          for (final r in accounts)
+            if (r.windows.isNotEmpty)
+              HostUsage(host: 'local', provider: r.provider, windows: [
+                for (final w in r.windows) UsageWindow(window: w.window, usedPercent: w._used, resetsAt: w.resetsAt, asOf: w.asOf),
+              ]),
+        ]);
       } catch (e) {
         logWarning('usage rings: ${h.name}: $e');
         return (h, const <HostUsage>[]);
@@ -169,23 +182,31 @@ Future<List<(Host, List<HostUsage>)>> fetchUsage(List<Host> hosts) => Future.wai
 
 /// One window of one ring, with where its pace is.
 class UsageReading {
-  UsageReading({required this.window, required this.windowSeconds, required this.usedPercent, required this.resetsAt, required this.asOf});
+  UsageReading({required this.window, required this.windowSeconds, required int usedPercent, required this.resetsAt, required this.asOf})
+      : _used = usedPercent;
   final String window;
   final int windowSeconds;
-  final int usedPercent;
+  final int _used;
+
+  /// What the window has used now: 0 once its reset has passed (see [usedAt]).
+  int get usedPercent => usedAt(_used, resetsAt, appNow());
   final DateTime resetsAt;
   final DateTime asOf;
 
   String get label => window == 'weekly' ? 'week' : '5h';
 
   /// How far through the window we are, 0..1: where even use would be now.
-  double pace(DateTime now) =>
-      (1 - resetsAt.difference(now).inMilliseconds / (windowSeconds * 1000)).clamp(0.0, 1.0).toDouble();
+  double pace(DateTime now) => !resetsAt.isAfter(now)
+      ? 0
+      : (1 - resetsAt.difference(now).inMilliseconds / (windowSeconds * 1000)).clamp(0.0, 1.0).toDouble();
 
   /// Used minus pace, in percent points: positive means burning faster than the window allows.
-  int ahead(DateTime now) => usedPercent - (pace(now) * 100).round();
+  int ahead(DateTime now) => !resetsAt.isAfter(now) ? 0 : usedPercent - (pace(now) * 100).round();
 
-  bool stale(DateTime now) => now.difference(asOf) > const Duration(hours: 1);
+  /// No reading to trust: older than an hour, or its window has reset since ([usedAt] reads 0 then).
+  bool stale(DateTime now) => now.difference(asOf) > const Duration(hours: 1) || !resetsAt.isAfter(now);
+
+  bool sinceReset(DateTime now) => !resetsAt.isAfter(now);
 
   /// "2h 10m", "3d 4h", "now".
   String resetsIn(DateTime now) {

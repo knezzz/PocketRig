@@ -28,6 +28,8 @@ void main() {
       expect(tester.getSize(find.byWidget(e.widget)).height, greaterThanOrEqualTo(44), reason: 'a tall enough tap area');
     }
 
+    await tester.tap(find.text('SSH key, ports, pinned host key'));
+    await tester.pump();
     double heightOf(String label) =>
         tester.getSize(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first, matching: find.byType(TextField))).height;
     expect(heightOf('SSH user'), heightOf('SSH port'));

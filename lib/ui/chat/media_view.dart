@@ -79,7 +79,8 @@ class MediaTile extends StatelessWidget {
     final video = isVideoPath(path);
     Widget placeholder(IconData icon) => ColoredBox(
           color: k.fill,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          // A thumbnail too small for the name is the icon alone.
+          child: size < 64 ? Icon(icon, size: size / 2, color: k.muted) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 28, color: k.muted),
             const SizedBox(height: 6),
             Padding(

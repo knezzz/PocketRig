@@ -1,9 +1,11 @@
+import 'project_tile.dart';
 import 'dart:async';
 
 import 'action_rows.dart' show showActionRows;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/host_store.dart' show isDesktop;
 import 'page_column.dart';
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
@@ -20,8 +22,8 @@ import '../terminal/transport.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
+import 'team_view_button.dart';
 import 'pr_colors.dart';
-import 'launch_sheet.dart' show worktreeRigName;
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart';
 import 'new_session_sheet.dart';
@@ -33,7 +35,6 @@ import 'schedules.dart';
 import 'tab_strip.dart';
 import 'rig/overview_tab.dart' show CountTile, SectionLink;
 import 'rig/rig_subline.dart' show HeaderSubLine, headerSubLineStyle;
-import 'app_icon.dart';
 import 'host_color.dart' show hostOverline;
 import 'project_actions.dart';
 import 'project_tally.dart';
@@ -41,10 +42,11 @@ import 'status_shape.dart';
 import 'theme.dart';
 import 'busy.dart';
 import 'rig/rig_actions.dart';
-import 'rig/rig_host.dart' show rigRoute;
+import 'rig_screen.dart' show rigRoute;
 import 'tiles_screen.dart' show rigHome;
 import 'spec_screen.dart';
 import 'terminal_screen.dart';
+import 'project/project_work.dart' show ProjectWork;
 import 'project/specs.dart';
 import 'project/team_tiles.dart';
 import 'project/worktree_delete.dart';
@@ -74,8 +76,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   late int _tab = widget.tab;
   bool _showStopped = false;
 
-  /// The views are numbered: Overview 0 … Shells 4, Schedules 5, then the host's plugin tabs from here.
-  static const _schedulesTab = 5, _firstPluginTab = 6;
+  /// The views are numbered: Overview 0 … Shells 4, Schedules 5, Work 6, then the host's plugin tabs from here.
+  static const _schedulesTab = 5, _workTab = 6, _firstPluginTab = 7;
 
   /// From `git worktree list`, main checkout first; null until loaded.
   /// What git listed, read with the page.
@@ -207,59 +209,16 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   /// One group per spec, see [groupSpecs].
   List<List<SpecEntry>> get _specGroups => groupSpecs(_specs ?? const []);
 
-  /// Starts another copy of a running rig in a different worktree, under its
-  /// own name, from that worktree's copy of the spec when it has one.
-  Future<void> _startInWorktree(RigWithSeats r) async {
-    final copies = _specGroups.where((c) => c.first.summary.name == r.rig.name).firstOrNull;
-    if (copies == null) {
-      toast(context, 'No team file for ${r.rig.name} in this folder.', kind: ToastKind.info);
-      return;
-    }
-    final all = _worktrees ?? const <Worktree>[];
-    final current = all.where((w) => _runsIn(w, r.primaryCwd)).firstOrNull;
-    final others = [
-      for (final w in all)
-        if (!identical(w, current)) w
-    ];
-    if (others.isEmpty) {
-      // Nowhere to start it yet: the same sheet as everywhere makes one.
-      _newWorktree();
-      return;
-    }
-    String label(Worktree w) => identical(w, all.first) ? 'Main checkout' : w.name;
-    final w = await showModalBottomSheet<Worktree>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            SectionLabel('Start ${r.rig.name} in'),
-            BorderedList(children: [
-              for (final w in others)
-                RowTile(
-                  title: label(w),
-                  meta: w.branch ?? 'detached HEAD',
-                  metaMono: true,
-                  trailing: const Chevron(),
-                  onTap: () => Navigator.pop(ctx, w),
-                ),
-            ]),
-          ]),
-        ),
-      ),
-    );
-    if (w == null || !mounted) return;
-    final spec = copies.where((c) => c.file.worktree == w.name).firstOrNull ?? copies.first;
-    _push(SpecScreen(
-      file: spec.file,
-      text: spec.text,
+  /// Starts another copy of a running rig in a different worktree (see [startRigElsewhere]).
+  Future<void> _startInWorktree(RigWithSeats r) => startRigElsewhere(context,
+      rig: r.rig,
+      cwd: r.primaryCwd,
       projectName: _name,
-      previewNow: true,
-      cwd: w.path,
-      rigName: worktreeRigName(r.rig.name, identical(w, all.first) ? 'main' : w.name),
-      worktrees: all,
-    ));
-  }
+      projectPath: widget.path,
+      specGroups: _specGroups,
+      worktrees: _worktrees ?? const [],
+      push: _push,
+      newWorktree: _newWorktree);
 
   /// Starts a rig in worktree [w], see [startRigInWorktree].
   Future<void> _startRigIn(Worktree w, {required bool main}) => startRigInWorktree(context,
@@ -353,13 +312,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   /// `.claude/worktrees` counts), else in the main checkout when it is in the folder and is not a worktree by its path.
   bool _runsIn(Worktree w, String? cwd) {
     final all = _worktrees;
-    if (cwd == null || all == null) return false;
-    Worktree? inner;
-    for (final x in all.skip(1)) {
-      if (isUnder(cwd, x.path) && (inner == null || x.path.length > inner.path.length)) inner = x;
-    }
-    if (inner != null) return identical(inner, w);
-    return identical(w, all.firstOrNull) && isUnder(cwd, widget.path) && worktreeName(cwd) == null;
+    return all != null && worktreeRunsIn(all, widget.path, w, cwd);
   }
 
   /// [r] when it belongs where [there] says: the folder most of its seats run in. A rig is in one place with all its seats
@@ -383,10 +336,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
   void _projectMenu() => showProjectActions(context, widget.path, onChanged: () {
         if (mounted) _loadSpecs();
       }, onUnpinned: () {
-        // Removed from the list: this page goes, back one screen or, as the panel's root, to the home.
-        if (!mounted) return;
-        final nav = Navigator.of(context);
-        nav.canPop() ? nav.pop() : leaveRemovedProject(context, widget.path);
+        // Removed from the list: the shell goes home when it had the project open, else this page goes, back one screen.
+        if (!mounted || leaveRemovedProject(context, widget.path)) return;
+        Navigator.of(context).maybePop();
       });
 
   void _rigMenu(RigWithSeats r, String label) => showRigActions(context, r.rig, r.seats,
@@ -489,15 +441,14 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             // Folds like the Projects rows: its working seats show until the person unfolds or folds it.
             final seats = r.seats.where((s) => s.isAgent || s.state != SeatState.stopped).toList();
             final key = host == null ? null : Fleet.rigKey(host, r);
-            final shown = key == null ? const <Seat>[] : fleet.rigSeatsShown(key, seats);
-            final all = shown.length == seats.length;
+            final view = key == null ? RigView.all : fleet.rigView(key, seats);
+            // The main agent first, then by name, as the sidebar lists them.
+            final shown = key == null
+                ? const <Seat>[]
+                : stableOrder<Seat>(fleet.rigSeatsShown(key, seats), name: (s) => s.logicalId, main: (s) => s.isMain);
             final row = RowTile(
               minHeight: 56,
-              padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-              fold: key == null || seats.isEmpty
-                  ? null
-                  : (name: label, open: all, onTap: () => fleet.toggleRig(key, allShown: all)),
-              reserveFold: key == null || seats.isEmpty,
+              padding: const EdgeInsets.fromLTRB(14, 6, 0, 6),
               leading: StatusIcon.rig(rigStatus(r, host)),
               onTap: () => _push(rigHome(r, _name)),
               onLongPress: busyKeys.value.contains(r.rig.id) ? null : () => _rigMenu(r, label),
@@ -508,11 +459,11 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       height: 48,
                       child: Center(
                           child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))))
-                  : IconButton(
-                      tooltip: 'Team actions',
-                      icon: const Icon(Icons.more_horiz, size: 20),
-                      onPressed: () => _rigMenu(r, label),
-                    ),
+                  // What the team lists under its row: a button of its own, so a tap on the row still opens the team. The team's
+                  // actions are in its page's ⋯ and on a long press.
+                  : key != null && seats.isNotEmpty
+                      ? TeamViewButton(name: label, view: view, onTap: () => fleet.cycleRig(key, seats), hairline: true)
+                      : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 RigName(label),
                 const SizedBox(height: 3),
@@ -523,8 +474,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               row,
               Padding(
-                // Seat rows line up with the rig row, as on Projects.
-                padding: const EdgeInsets.fromLTRB(tileFoldMax + 6, 0, 0, 6),
+                // Seat rows start at the rig row's own left edge.
+                padding: const EdgeInsets.fromLTRB(14, 0, 0, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final s in shown) SeatLeaf(host: host!, rigName: r.rig.name, seat: s, branch: seatPlaceChip(s, r.primaryCwd)),
                 ]),
@@ -533,12 +484,10 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           }
 
           Widget looseRow(LooseAgent a, {bool withWorktree = false}) {
-            final jobs = jobsOfLoose(host, a);
-            final subs = subagentsWaitingOf(host, a);
             final status = Status.of(looseState(host, a));
             return RowTile(
-              minHeight: 56,
-              padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+              minHeight: navMouse() ? 44 : 48, // the agent row height everywhere
+              padding: const EdgeInsets.fromLTRB(14, 5, 16, 5),
               // The Agents tab (withWorktree) has no fold slot; there the logo is the state's colour, as in the sidebar.
               reserveFold: !withWorktree,
               leading: withWorktree
@@ -562,7 +511,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600)),
                       ),
-                      if (!withWorktree) Text('  no team', style: mono(context, size: 11)),
+                      if (!withWorktree) Text('  no team', style: metaText(context)),
                     ]),
                   ),
                   if (withWorktree && a.cwd != null)
@@ -572,16 +521,8 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: 11, color: k.muted)),
                     ),
                 ]),
-                Text(
-                  [
-                    a.runtimeLabel,
-                    if (withoutStatusWord(status, looseStatus(a, null, jobs, subs, looseGone(host, a))) case final line?) line,
-                    if (!a.inTmux) 'read only',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: kSmall, color: k.muted),
-                ),
+                // Line 2 is the runtime's word only; where it runs is the tooltip.
+                Tooltip(message: a.whereLine ?? a.runtimeWord, child: Text(a.runtimeWord, style: TextStyle(fontSize: kSmall, color: k.muted))),
               ]),
             );
           }
@@ -649,9 +590,9 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           // Shells ended while open, or a plugin turned off while open: back to Overview.
           final shown = _tab == 4 && shells.isEmpty || _tab >= _firstPluginTab + plugins.length ? 0 : _tab;
           final plugin = shown >= _firstPluginTab ? plugins[shown - _firstPluginTab] : null;
-          final values = [0, 1, 2, 3, if (host != null) _schedulesTab, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
+          final values = [0, 1, 2, 3, _workTab, if (host != null) _schedulesTab, if (shells.isNotEmpty) 4, for (var i = 0; i < plugins.length; i++) _firstPluginTab + i];
           final labels = [
-            'Overview', 'Agents', 'Worktrees', 'Team files',
+            'Overview', 'Agents', 'Worktrees', 'Team files', 'Work',
             if (host != null) 'Schedules',
             if (shells.isNotEmpty) 'Shells ${shells.length}',
             for (final p in plugins) p.title,
@@ -919,10 +860,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
           return Column(children: [
             PageHeader(
               // The folder, in the colour of what runs in it, as the sidebar shows it; under the title the rig page's muted line.
-              titleIcon: Builder(builder: (context) {
-                final tally = SeatTally(host, _rigs, loose, project: _project);
-                return AppIcon(AppIconKind.folder, size: 22, color: folderColor(k, needs: tally.needs, working: tally.working));
-              }),
+              titleIcon: ProjectTile(_name, size: 24, host: AppScope.read(context).active, path: widget.path),
               title: _name,
               actions: [
                 IconButton(
@@ -932,7 +870,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                 ),
               ],
               // Under the title row, across the whole width: path · host · N worktrees; then the tabs, as on the rig page. The
-              // built-in views are 0-5 (Shells only while there are some); the host's plugin tabs follow, from 6.
+              // built-in views are 0-6 (Shells only while there are some); the host's plugin tabs follow, from 7.
               bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 HeaderSubLine(children: [
                   Text(displayPath(widget.path), style: headerSubLineStyle(context)),
@@ -971,7 +909,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ]);
                 },
                 child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                    padding: isDesktop ? const EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, 28) : const EdgeInsets.fromLTRB(20, 12, 20, 28),
                     children: [
                       overview,
                       agents,
@@ -979,6 +917,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       specs,
                       shellsTab,
                       [if (host != null) SchedulesSection(key: ValueKey('${host.id}|${widget.path}'), host: host, folder: _absPath ?? widget.path)],
+                      [ProjectWork(key: ValueKey('work|${widget.path}'), path: widget.path)],
                     ][shown]),
               ),
               )),

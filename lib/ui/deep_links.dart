@@ -62,6 +62,11 @@ class DeepLinks {
     LooseAgent? agent;
     try {
       rigs = await api.rigsWithSeats();
+      // A rig's seat (its Claude session id, or its tmux name) opens as the seat, not as a loose agent.
+      for (final r in rigs) {
+        final seat = r.seats.where((s) => (s.resumeToken != null && s.resumeToken == link.id) || (link.tmux != null && s.sessionName == link.tmux)).firstOrNull;
+        if (seat != null) return _openSeat(r.rig.name, seat);
+      }
       final all = await loadLooseAgents(host, api, rigs);
       agent = all.where((a) => a.claudeSessionId == link.id || (link.tmux != null && a.tmuxSession == link.tmux)).firstOrNull;
     } catch (e) {
@@ -101,7 +106,10 @@ class DeepLinks {
     } catch (e) {
       if (ctx.mounted) toast(ctx, 'Couldn\'t reach ${host.name}: $e');
     }
-    final target = seat ?? Seat(rigId: '', logicalId: link.logicalId, sessionName: link.session);
+    _openSeat(rigName, seat ?? Seat(rigId: '', logicalId: link.logicalId, sessionName: link.session));
+  }
+
+  void _openSeat(String rigName, Seat target) {
     final screen = seatScreen(rigName, target);
     if (shownDetailPane() case final pane?) {
       unawaited(pane.push(MaterialPageRoute<void>(builder: (_) => screen)));

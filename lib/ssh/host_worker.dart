@@ -4,136 +4,281 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../data/projects.dart' show shQuote;
 import '../models.dart';
+import 'package:dartssh2/dartssh2.dart' show SSHChannelOpenError;
+
 import 'host_keys.dart';
 import 'ssh_exec.dart';
 
-/// One background isolate per computer for everything that reads a lot over SSH: every open chat's followed log and
-/// ChatSync. dartssh2 decrypts in Dart, which on the UI isolate drops frames. They share one connection there (a pool of its
-/// own), so opening a chat, or the tenth, or going back to one, costs no TCP connect, key exchange or login.
+/// One SSH worker isolate per computer, for everything that reads a lot over SSH: every chat's log tail and the chat sync run as
+/// channels on its ONE connection (decrypting a 25 MB log on the UI isolate would freeze the app, so the connection lives off
+/// it). Twenty open chats are one connection, not twenty. Closes [idleAfter] after the last job.
+///
+/// A tail's messages go straight to the port the tail gave: `(offset, restarted, end)`, `true` once streaming (again after the
+/// history), the bytes, a String on failure, and `null` when it ended.
 class HostWorker {
-  HostWorker._(this.host, this._key);
-
+  HostWorker._(this.host, this.key);
   final Host host;
-  final String _key;
+  final String key;
 
   static final _all = <String, HostWorker>{};
 
   /// Changes with the host's connection settings and its pinned key: the worker connects with a copy.
   static String keyOf(Host h) => '${SshPool.keyOf(h)}|${h.keyPassphrase.hashCode}|${h.hostKeyFingerprint}';
 
-  static HostWorker of(Host host) => _all.putIfAbsent(keyOf(host), () => HostWorker._(host, keyOf(host)));
+  /// The worker for [host]; one whose host was edited is replaced (it connects with the new settings).
+  static HostWorker of(Host host) {
+    final k = keyOf(host);
+    final old = _all[host.id];
+    if (old != null && old.key == k) return old;
+    old?.close();
+    return _all[host.id] = HostWorker._(host, k);
+  }
 
-  /// The isolate goes this long after its last task.
   static const idleAfter = Duration(minutes: 2);
 
-  Future<SendPort>? _starting;
+  /// Starts the worker isolate (one job's stray error must not take every open chat with it: not fatal); tests swap in one that runs [hostWorkerMain] in place.
+  static Future<Isolate?> Function(HostWorker w, SendPort from) spawn = (w, from) =>
+      Isolate.spawn(hostWorkerMain, (from, w.host, w.host.isLocal ? null : sshGatePort), onExit: from, errorsAreFatal: false);
+
   Isolate? _isolate;
-  final _from = ReceivePort();
-  final _tasks = <int, void Function(Object?)>{};
+  SendPort? _to;
+  ReceivePort? _from;
+  Future<void>? _starting;
+  final _runs = <int, Completer<Uint8List>>{};
+  final _tails = <int, SendPort>{};
   int _id = 0;
   Timer? _idle;
-  bool _gone = false;
 
-  /// Starts a task in the worker. [onMessage] gets what it sends, then null when it ends (or the worker does).
-  WorkerTask _start(Object request, void Function(Object?) onMessage) {
-    _idle?.cancel();
+  /// Jobs running now (tests).
+  int get jobs => _runs.length + _tails.length;
+
+  /// How many times the isolate was started (tests).
+  static int spawns = 0;
+
+  /// Runs [script] on the computer and returns its stdout. [zip]: worth compressing on the way (a log's backlog).
+  Future<Uint8List> run(String script, {bool zip = false}) async {
+    await _ready();
+    final id = _id++, done = _runs[id] = Completer<Uint8List>();
+    _to!.send(['run', id, script, zip]);
+    return done.future.timeout(const Duration(seconds: 90), onTimeout: () {
+      _runs.remove(id); // this run only: the worker keeps its tails
+      throw TimeoutException('sync on ${host.name}');
+    }).whenComplete(() {
+      _runs.remove(id);
+      _later();
+    });
+  }
+
+  /// Follows [log] on the worker's connection, sending its messages to [out]. Returns the job's id for [stop].
+  Future<int> tail(SendPort out, LogFollow log) async {
+    await _ready();
     final id = _id++;
-    _tasks[id] = onMessage;
-    (_starting ??= _spawn()).then((to) {
-      if (_tasks.containsKey(id)) to.send((id, request));
-    }, onError: (Object e) {
-      _tasks[id]?.call('$e');
-      _end(); // so the next task spawns again
-    });
-    return WorkerTask._(this, id);
-  }
-
-  Future<SendPort> _spawn() async {
-    final ready = Completer<SendPort>();
-    _from.listen((m) {
-      switch (m) {
-        case SendPort to:
-          ready.complete(to);
-        case (int id, final Object? payload):
-          final task = _tasks[id];
-          if (payload == null) _done(id);
-          task?.call(payload);
-        default: // the isolate exited
-          if (!ready.isCompleted) ready.completeError(StateError('The SSH worker for ${host.name} stopped'));
-          _end();
-      }
-    });
-    // Not fatal: one task's stray error must not take every open chat's log with it.
-    _isolate = await Isolate.spawn(_worker, (_from.sendPort, host, host.isLocal ? null : sshGatePort),
-        onExit: _from.sendPort, errorsAreFatal: false);
-    return ready.future;
-  }
-
-  void _done(int id) {
-    _tasks.remove(id);
-    if (_tasks.isEmpty && !_gone) _idle = Timer(idleAfter, _end);
-  }
-
-  void _end() {
-    if (_gone) return;
-    _gone = true;
+    _tails[id] = out;
     _idle?.cancel();
-    if (_all[_key] == this) _all.remove(_key);
-    _isolate?.kill(priority: Isolate.immediate);
-    _from.close();
-    final left = _tasks.values.toList();
-    _tasks.clear();
-    for (final t in left) {
-      t(null);
+    _to!.send(['tail', id, out, log]);
+    return id;
+  }
+
+  void stop(int id) {
+    if (_tails.remove(id) == null) return;
+    _to?.send(['stop', id]);
+    _later();
+  }
+
+  Future<void> _ready() async {
+    _idle?.cancel();
+    try {
+      await (_starting ??= _start());
+    } catch (_) {
+      close(); // drop the failed start so the next job spawns again
+      rethrow;
     }
   }
 
-  /// Follows the log at [path]: see [LogFollow]. A String is an error.
-  WorkerTask follow(LogFollow log, void Function(Object?) onMessage) => _start(log, onMessage);
+  void _later() {
+    _idle?.cancel();
+    if (jobs == 0) _idle = Timer(idleAfter, close);
+  }
 
-  /// Runs [script] in the host's shell and returns its stdout. [zip]: worth compressing (a log's backlog).
-  Future<Uint8List> run(String script, {bool zip = false, Duration limit = const Duration(seconds: 90)}) {
-    final done = Completer<Uint8List>();
-    final task = _start(_Run(script, zip), (m) {
-      if (done.isCompleted) return;
-      switch (m) {
-        case TransferableTypedData bytes:
-          done.complete(bytes.materialize().asUint8List());
-        case null:
-          done.completeError(StateError('The SSH worker for ${host.name} stopped'));
-        default:
-          done.completeError(m is String ? StateError(m) : m);
+  Future<void> _start() async {
+    final from = _from = ReceivePort();
+    final ready = Completer<SendPort>();
+    from.listen((m) {
+      if (m is SendPort) return ready.complete(m);
+      if (m == null) return _died(); // the isolate exited
+      final (id, result) = m as (int, Object);
+      final c = _runs.remove(id);
+      if (c == null) return;
+      if (result is TransferableTypedData) {
+        c.complete(result.materialize().asUint8List());
+      } else {
+        c.completeError(result is String ? StateError(result) : result);
       }
     });
-    return done.future.timeout(limit, onTimeout: () {
-      task.close();
-      throw TimeoutException('SSH on ${host.name}', limit);
-    });
+    spawns++;
+    _isolate = await spawn(this, from.sendPort);
+    _to = await ready.future;
   }
-}
 
-/// A task running in a [HostWorker].
-class WorkerTask {
-  WorkerTask._(this._worker, this._id);
-  final HostWorker _worker;
-  final int _id;
+  /// The isolate is gone without being closed: its tails end (they reconnect), its runs fail.
+  void _died() {
+    if (_to == null) return;
+    close();
+  }
 
-  /// Stops it; nothing more arrives.
   void close() {
-    if (_worker._tasks.remove(_id) == null) return;
-    _worker._starting?.then((to) => to.send((_id, null)), onError: (Object _) {});
-    _worker._tasks[_id] = (_) {}; // keeps the worker until it says the task ended
+    _idle?.cancel();
+    _to?.send(null);
+    _isolate?.kill();
+    _from?.close();
+    _isolate = _to = _from = _starting = null;
+    for (final c in _runs.values) {
+      c.completeError(StateError('sync worker closed'));
+    }
+    _runs.clear();
+    for (final out in _tails.values) {
+      out.send(null); // ended: the tail reconnects
+    }
+    _tails.clear();
+    if (_all[host.id] == this) _all.remove(host.id);
   }
 }
 
-class _Run {
-  const _Run(this.script, this.zip);
-  final String script;
-  final bool zip;
+/// Opens the worker's SSH connections; tests swap in fakes (the worker's loop runs in the test's isolate there).
+@visibleForTesting
+Future<dynamic> Function(Host host)? debugClientFor;
+
+/// Channels one connection carries at once: sshd's MaxSessions is 10 by default, and a tail's `wc` or a sync rides a channel
+/// beside the long ones.
+const maxChannels = 8;
+
+/// How long the worker waits for a sync's output before giving up on that run alone (it closes that run's channel then).
+Duration runLimit = const Duration(seconds: 80);
+
+class _Conn {
+  _Conn(this.client);
+  final dynamic client;
+  int channels = 0;
+
+  /// Less once its sshd refused a channel beside others (a low MaxSessions).
+  int room = maxChannels;
+  bool get dead => client.isClosed as bool;
+}
+
+/// The worker's connections: a job takes a channel on one with room, and a new connection opens past [maxChannels] (like
+/// [SshPool.maxLeases]); a connection that died is dropped, and only then.
+class _Conns {
+  _Conns(this.host);
+  final Host host;
+  final list = <_Conn>[];
+  Future<void>? _opening;
+
+  Future<_Conn> take() async {
+    while (true) {
+      list.removeWhere((c) => c.dead);
+      final room = list.where((c) => c.channels < c.room).firstOrNull;
+      if (room != null) {
+        room.channels++;
+        return room;
+      }
+      // One new connection at a time: jobs arriving together wait for it and then share its room.
+      await (_opening ??= _open().whenComplete(() => _opening = null));
+    }
+  }
+
+  Future<void> _open() async {
+    final c = await (debugClientFor?.call(host) ?? sshConnect(host, pin: false));
+    list.add(_Conn(c));
+  }
+
+  void give(_Conn c) {
+    if (c.channels > 0) c.channels--;
+  }
+
+  /// A call on [c] failed: drop it when the link is really gone (closed, or not answering a ping), or when a channel open was
+  /// refused with no other job on it ([error] an SSHChannelOpenError: no ping, which needs no channel, so a connection whose
+  /// channels all leaked would answer it and be kept for good). Refused beside others it is only full. Any other failure keeps
+  /// it, so one run's failure does not end every tail on it.
+  Future<void> failed(_Conn c, [Object? error]) async {
+    var alive = !c.dead;
+    if (alive && error is SSHChannelOpenError) {
+      if (c.channels > 1) {
+        c.room = c.channels - 1;
+        return;
+      }
+      alive = false;
+    }
+    if (alive) {
+      try {
+        await (c.client.ping() as Future<dynamic>).timeout(const Duration(seconds: 3));
+      } catch (_) {
+        alive = false;
+      }
+    }
+    if (!alive) {
+      list.remove(c);
+      c.client.close();
+    }
+  }
+
+  /// Takes a channel's place and opens [command] on it; refused beside other jobs, on another connection.
+  Future<(_Conn, dynamic)> open(String command) async {
+    while (true) {
+      final c = await take();
+      try {
+        return (c, await c.client.execute(command));
+      } catch (e) {
+        final full = e is SSHChannelOpenError && c.channels > 1;
+        unawaited(failed(c, e)); // before give: it counts this job
+        give(c);
+        if (!full) rethrow;
+      }
+    }
+  }
+
+  void closeAll() {
+    for (final c in list) {
+      c.client.close();
+    }
+    list.clear();
+  }
+}
+
+/// The worker isolate: the connections, shared by every job.
+Future<void> hostWorkerMain((SendPort, Host, SendPort?) args) async {
+  final (out, host, gate) = args;
+  useSshGate(gate);
+  final inbox = ReceivePort();
+  out.send(inbox.sendPort);
+  final conns = _Conns(host);
+  final sessions = <int, dynamic>{};
+  final stopped = <int>{};
+  await for (final m in inbox) {
+    if (m == null) {
+      conns.closeAll();
+      inbox.close();
+      break;
+    }
+    final msg = m as List;
+    switch (msg[0]) {
+      case 'run':
+        unawaited(_runJob(out, conns, msg[1] as int, msg[2] as String, msg[3] as bool));
+      case 'tail':
+        unawaited(_tailJob(msg[2] as SendPort, conns, sessions, stopped, msg[1] as int, msg[3] as LogFollow));
+      case 'stop':
+        final id = msg[1] as int;
+        final session = sessions.remove(id);
+        if (session != null) {
+          session.close();
+        } else {
+          stopped.add(id); // still connecting: its job closes the channel as soon as it has one
+        }
+    }
+  }
 }
 
 /// A log to follow: from byte [offset], where an earlier read ended (a log now shorter than that was rewritten, and is read
@@ -166,54 +311,6 @@ class LogFollow {
   }
 }
 
-/// Ends [s] and what it runs. dartssh2's `close` only says no more input is coming and waits for the program to end, which
-/// a followed log or an attached tmux never does: on a shared connection that would leave it running.
-void endSession(SSHSession s) => s.channel.destroy();
-
-/// Lets a task's owner stop it wherever it is.
-class _Stop {
-  bool stopped = false;
-  void Function()? onStop;
-  void call() {
-    stopped = true;
-    onStop?.call();
-  }
-}
-
-Future<void> _worker((SendPort, Host, SendPort?) args) async {
-  final (out, host, gate) = args;
-  useSshGate(gate);
-  final inbox = ReceivePort();
-  out.send(inbox.sendPort);
-  final pool = SshPool((h) => sshConnect(h, pin: false));
-  final running = <int, _Stop>{};
-  inbox.listen((m) async {
-    final (id, request) = m as (int, Object?);
-    if (request == null) {
-      running[id]?.call();
-      return;
-    }
-    final stop = running[id] = _Stop();
-    void send(Object message) {
-      if (!stop.stopped) out.send((id, message));
-    }
-
-    try {
-      switch (request) {
-        case LogFollow log:
-          await (host.isLocal ? _followLocal(log, stop, send) : _follow(pool, host, log, stop, send));
-        case _Run r:
-          send(TransferableTypedData.fromList([await _run(pool, host, r, stop)]));
-      }
-    } catch (e) {
-      send(e is HostKeyChangedException ? e : '$e');
-    } finally {
-      running.remove(id);
-      out.send((id, null));
-    }
-  });
-}
-
 /// [script]'s output through gzip, or as it is where there is no gzip ([_unzip] tells by the first bytes).
 String _zipped(String script) =>
     'z() { if command -v gzip >/dev/null 2>&1; then gzip -1c; else cat; fi; }; ( $script ) | z';
@@ -224,80 +321,102 @@ Uint8List _unzip(Uint8List b) {
   return all is Uint8List ? all : Uint8List.fromList(all);
 }
 
-Future<Uint8List> _run(SshPool pool, Host host, _Run r, _Stop stop) async {
-  if (host.isLocal) {
-    final p = await Process.run('/bin/sh', ['-c', r.script], stdoutEncoding: null);
-    return Uint8List.fromList(p.stdout as List<int>);
-  }
-  final (client, session) = await pool.openChannel(host, (c) => c.execute(r.zip ? _zipped(r.script) : r.script));
-  stop.onStop = () => endSession(session);
+Future<void> _runJob(SendPort out, _Conns conns, int id, String script, bool zip) async {
+  _Conn? c;
+  dynamic session;
   try {
-    if (stop.stopped) endSession(session);
-    unawaited(session.stderr.drain<void>().catchError((Object _) {}));
+    (c, session) = await conns.open(diesWithChannel(zip ? _zipped(script) : script));
+    unawaited((session.stderr as Stream<dynamic>).drain<void>());
     final all = BytesBuilder(copy: false);
-    await session.stdout.forEach(all.add);
+    await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(runLimit);
     // dartssh2 ends a channel on a lost connection with what it had, not an error.
-    if (client.isClosed) throw StateError('Lost the SSH connection to ${host.name}');
-    return r.zip ? _unzip(all.takeBytes()) : all.takeBytes();
+    if (c.dead) throw StateError('Lost the SSH connection to ${conns.host.name}');
+    out.send((id, TransferableTypedData.fromList([zip ? _unzip(all.takeBytes()) : all.takeBytes()])));
+  } catch (e) {
+    out.send((id, e is HostKeyChangedException ? e : '$e'));
+    if (c != null) unawaited(conns.failed(c, e));
   } finally {
-    pool.release(client);
+    // The slot comes back only once the channel is shut: a run that outlived its limit would otherwise leave its channel open
+    // on sshd (MaxSessions 10) while the worker counted it free, and the next jobs would fail to open theirs.
+    session?.close();
+    if (c != null) conns.give(c);
   }
 }
 
-Future<void> _follow(SshPool pool, Host host, LogFollow log, _Stop stop, void Function(Object) send) async {
-  SSHSession? open;
-  stop.onStop = () {
-    if (open case final s?) endSession(s);
-  };
-  final (client, history) = await pool.openChannel(host, (c) => c.execute(log.historyScript));
-  open = history;
+/// The SSH side of [SessionLogTail] for one log: see [LogFollow]; then a String on failure, and `null` when it ended. The history
+/// comes first, compressed, on a channel of its own; what is written after it follows on the next. Hosts reach here
+/// already pinned, since the chat found the log over SSH first, and a pin here wouldn't be saved.
+Future<void> _tailJob(SendPort job, _Conns conns, Map<int, dynamic> sessions, Set<int> stopped, int id, LogFollow log) async {
+  _Conn? c;
   try {
-    if (stop.stopped) return endSession(history);
-    unawaited(history.stderr.drain<void>().catchError((Object _) {}));
-    var at = -1;
-    final sizeLine = BytesBuilder(copy: false);
-    final unzip = gzip.decoder.startChunkedConversion(_Emit((bytes) {
-      at += bytes.length;
-      send(bytes);
-    }));
-    try {
-      await for (var chunk in history.stdout) {
-        if (at < 0) {
-          final nl = chunk.indexOf(10);
-          sizeLine.add(nl < 0 ? chunk : Uint8List.sublistView(chunk, 0, nl));
-          if (nl < 0) continue;
-          final size = int.tryParse(ascii.decode(sizeLine.takeBytes(), allowInvalid: true).trim());
-          final (from, restarted) = log.start(size);
-          at = from;
-          send((from, restarted, size));
-          send(true);
-          chunk = Uint8List.sublistView(chunk, nl + 1);
-        }
-        if (chunk.isNotEmpty) unzip.add(chunk);
-      }
-      if (at >= 0) unzip.close();
-    } on FormatException {
-      // Not gzip (none on the host, or cut off): the rest is read as it is, from the last byte that came.
-      endSession(history);
+    final dynamic history;
+    (c, history) = await conns.open(diesWithChannel(log.historyScript));
+    if (stopped.contains(id)) {
+      history.close(); // stopped while it connected
+      return;
     }
-    if (stop.stopped) return;
-    if (client.isClosed) throw StateError('Lost the SSH connection to ${host.name}');
+    sessions[id] = history;
+    unawaited((history.stderr as Stream<dynamic>).drain<void>());
+    var at = await _history(history, log, job.send);
+    if (!sessions.containsKey(id)) return; // stopped meanwhile
+    sessions.remove(id);
+    if (c.dead) throw StateError('Lost the SSH connection to ${conns.host.name}');
     if (at < 0) {
       final (from, restarted) = log.start(null);
-      at = from;
-      send((from, restarted, null));
+      job.send((at = from, restarted, null));
     }
     // tail -F never reads stdin and has no tty to hang up, so a dropped channel left it running
     // forever on a quiet log. sshd closes stdin when the channel goes: kill tail then.
-    final live = open = await client.execute('exec 3<&0; tail -c +${at + 1} -F -- ${shQuote(log.path)} & t=\$!; '
+    final session = await c.client.execute('exec 3<&0; tail -c +${at + 1} -F -- ${shQuote(log.path)} & t=\$!; '
         '{ cat <&3 >/dev/null; kill \$t; } >/dev/null 2>&1 & wait \$t');
-    if (stop.stopped) return endSession(live);
-    unawaited(live.stderr.drain<void>().catchError((Object _) {}));
-    send(true);
-    await live.stdout.forEach(send);
+    if (stopped.contains(id)) {
+      session.close(); // stopped while the channel was opening
+      return;
+    }
+    sessions[id] = session;
+    job.send(true);
+    await session.stdout.forEach(job.send);
+  } catch (e) {
+    job.send('$e');
+    if (c != null) unawaited(conns.failed(c, e));
   } finally {
-    pool.release(client);
+    sessions.remove(id);
+    stopped.remove(id);
+    if (c != null) conns.give(c);
+    job.send(null);
   }
+}
+
+/// Sends what [LogFollow.historyScript] prints on [session]: where the read starts, `true`, and the bytes unzipped. Returns the
+/// offset after the last byte sent, or -1 when the log has no size yet.
+Future<int> _history(dynamic session, LogFollow log, void Function(Object) send) async {
+  var at = -1;
+  final sizeLine = BytesBuilder(copy: false);
+  final unzip = gzip.decoder.startChunkedConversion(_Emit((bytes) {
+    at += bytes.length;
+    send(bytes);
+  }));
+  try {
+    await for (var chunk in session.stdout as Stream<Uint8List>) {
+      if (at < 0) {
+        final nl = chunk.indexOf(10);
+        sizeLine.add(nl < 0 ? chunk : Uint8List.sublistView(chunk, 0, nl));
+        if (nl < 0) continue;
+        final size = int.tryParse(ascii.decode(sizeLine.takeBytes(), allowInvalid: true).trim());
+        final (from, restarted) = log.start(size);
+        at = from;
+        send((from, restarted, size));
+        send(true);
+        chunk = Uint8List.sublistView(chunk, nl + 1);
+      }
+      if (chunk.isNotEmpty) unzip.add(chunk);
+    }
+    if (at >= 0) unzip.close();
+  } on FormatException {
+    // Not gzip (none on the host, or cut off): the rest is read as it is, from the last byte that came.
+    session.close();
+  }
+  return at;
 }
 
 class _Emit extends ByteConversionSink {
@@ -310,24 +429,4 @@ class _Emit extends ByteConversionSink {
 
   @override
   void close() {}
-}
-
-/// [_follow] on this machine: polls the file in Dart (a `tail` child would outlive a killed isolate).
-Future<void> _followLocal(LogFollow log, _Stop stop, void Function(Object) send) async {
-  final f = File(log.path);
-  final size = f.existsSync() ? f.lengthSync() : null;
-  var (at, restarted) = log.start(size);
-  send((at, restarted, size));
-  send(true);
-  while (!stop.stopped) {
-    final len = f.existsSync() ? f.lengthSync() : 0;
-    if (len > at) {
-      final raf = f.openSync()..setPositionSync(at);
-      final got = raf.readSync(len - at);
-      raf.closeSync();
-      send(got);
-      at += got.length;
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  }
 }

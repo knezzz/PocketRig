@@ -6,7 +6,7 @@ import '../../data/agent_jobs.dart';
 import '../../data/fleet.dart';
 import '../../main.dart';
 import '../../ssh/ssh_exec.dart';
-import '../kit.dart';
+import '../common.dart' show appNow;import '../kit.dart';
 import '../theme.dart';
 
 String _ago(Duration d) => d.inDays > 0
@@ -177,7 +177,10 @@ class _JobsListState extends State<JobsList> {
         const SizedBox(height: 8),
       ],
       if (shells.isEmpty)
-        Text('No shells running. Everything it started has finished.', style: TextStyle(color: k.muted))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 12, 12), // the list's own 8 + 4 = the 12 of 'No subagents running'
+          child: Text('No shells running. Everything it started has finished.', style: TextStyle(fontSize: kSmall, color: k.muted)),
+        )
       else
         BorderedList(header: const Text('Shells'), children: [
           for (final j in shells) _JobRow(j, stopping: _stopping.contains(j.pid), onStop: () => _stop(j)),
@@ -205,7 +208,7 @@ class _JobRow extends StatelessWidget {
     final k = Tokens.of(context);
     final j = job;
     final bytes = j.outputBytes;
-    final started = TimeOfDay.fromDateTime(DateTime.now().subtract(j.elapsed));
+    final started = TimeOfDay.fromDateTime(appNow().subtract(j.elapsed));
     final meta = [
       '${j.cpu.toStringAsFixed(j.cpu < 10 ? 1 : 0)}% CPU',
       if (j.children > 0) '${j.children} under it',

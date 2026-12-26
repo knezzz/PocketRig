@@ -1,3 +1,4 @@
+import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:desktop_drop/desktop_drop.dart' show DropTarget;
 import 'dart:ui' as ui;
 
@@ -39,7 +40,7 @@ void main() {
     return (tiled.firstWhere((s) => s.isClaude), tiled.where((s) => !s.isClaude).firstOrNull);
   }
 
-  testWidgets('a Claude agent\'s tile bar has the Terminal | Chat toggle (the terminal selected), a Codex tile has none; the context is a 2 px line', (tester) async {
+  testWidgets('a Claude agent\'s tile bar has the Terminal | Chat toggle (the terminal selected), a Codex tile has none; the context is the % alone', (tester) async {
     final (claude, other) = await open(tester);
     expect(find.byTooltip('Terminal'), findsWidgets);
     expect(find.byTooltip('Chat'), findsWidgets);
@@ -47,13 +48,100 @@ void main() {
     final tiled = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)].where(TilesScreen.tiled).toList();
     expect(claudeTiles, tiled.where((s) => s.isClaude && s.sessionName != null).length, reason: 'one toggle per Claude agent');
     if (other != null) expect(claudeTiles, lessThan(tiled.length), reason: 'no toggle on ${other.logicalId}');
-    // The % and the line: 2 px, from the left, the percent of the bar, no track.
+    // The context is the % in the bar, with no line under it.
     final pct = claude.contextUsedPercent;
-    if (pct != null) {
-      expect(find.text('${pct.round()}%'), findsWidgets);
-      final lines = find.byType(FractionallySizedBox).evaluate().map((e) => e.widget as FractionallySizedBox).where((w) => (w.widthFactor! - pct / 100).abs() < .001);
-      expect(lines, isNotEmpty, reason: 'a line the percent of the bar wide');
+    if (pct != null) expect(find.text('${pct.round()}%'), findsWidgets);
+    expect(find.byType(FractionallySizedBox).evaluate().where((e) => (e.widget as FractionallySizedBox).widthFactor != null && (e.widget as FractionallySizedBox).heightFactor == null && pct != null && ((e.widget as FractionallySizedBox).widthFactor! - pct / 100).abs() < .001), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('each tile bar has an Enlarge button that enlarges that tile', (tester) async {
+    await open(tester);
+    final before = find.byType(TerminalView).evaluate().length;
+    expect(find.byTooltip(RegExp('^Enlarge ')), findsNWidgets(before));
+    await tester.tap(find.byTooltip(RegExp('^Enlarge ')).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byTooltip(RegExp('^Enlarge ')), findsNothing, reason: 'one enlarged tile, no grid bars');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a tile\'s body is one dark colour in both themes, its border the line colour (amber only when the agent asks you)', (tester) async {
+    final store = await installFakes();
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final dark in [false, true]) {
+      final k = dark ? Tokens.dark : Tokens.light;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), dark: dark, width: 1400, height: 900)));
+      await tester.pump(const Duration(milliseconds: 300));
+      final bodies = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.background && [for (final st in Status.values) st.termBg(k)].contains((w.decoration as BoxDecoration).color));
+      expect(bodies, findsNWidgets(find.byType(TerminalView).evaluate().length), reason: 'every tile body is the terminal ground, washed with its status ($dark)');
+      final borders = find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).border is Border);
+      for (final e in borders.evaluate()) {
+        final c = ((e.widget as DecoratedBox).decoration as BoxDecoration).border!.top.color;
+        expect(c, anyOf(k.border, k.waitLine, k.ink), reason: 'line colour, amber for needs-you, ink for focus');
+      }
     }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('on a phone the tiles are one to a row, 200 high, and the page scrolls', (tester) async {
+    final store = await installFakes();
+    isDesktop = false;
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), width: 390, height: 700)));
+    await tester.pump(const Duration(milliseconds: 300));
+    final rects = [for (final e in find.byType(ClipRect).evaluate().where((e) => find.descendant(of: find.byWidget(e.widget), matching: find.byType(TerminalView)).evaluate().isNotEmpty)) tester.getRect(find.byWidget(e.widget))];
+    rects.removeWhere((r) => r.height > 300); // the scroll view's own clip
+    expect(rects.length, greaterThanOrEqualTo(3));
+    expect({for (final r in rects) r.left.round()}, hasLength(1), reason: 'one column');
+    expect(rects.first.height, closeTo(194, 2), reason: '200 high less the 3 px margins');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('on a phone a drag on a small tile scrolls the page, not the terminal; an enlarged tile is the terminal\'s', (tester) async {
+    final store = await installFakes();
+    isDesktop = false;
+    tileViewsFile = () async => null;
+    tileViews.value = const {};
+    debugOpenTerminal = (h, t) async => FakeTerminal('view');
+    final rig = rigFromFixture('r-conveyor');
+    final seats = [for (final n in nodes['r-conveyor']!) Seat.fromJson(n)];
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: phone(store, TilesScreen(rig: rig, seats: seats, projectName: 'app'), width: 390, height: 700)));
+    await tester.pump(const Duration(milliseconds: 300));
+    final list = find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(Scrollable)).first;
+    expect(tester.state<ScrollableState>(list).position.pixels, 0);
+    await tester.drag(find.byType(TerminalView).first, const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.state<ScrollableState>(list).position.pixels, greaterThan(100), reason: 'the page scrolled under the finger');
+    await tester.tap(find.byTooltip(RegExp('^Enlarge ')).at(1)); // the first is partly scrolled off
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.state<ScrollableState>(list).position.pixels, 0, reason: 'the enlarged tile starts at the top');
+    final open = [
+      for (var i = 0; i < find.byType(TerminalView).evaluate().length; i++)
+        tester.widget<IgnorePointer>(find.ancestor(of: find.byType(TerminalView).at(i), matching: find.byType(IgnorePointer)).first).ignoring
+    ];
+    expect(open.where((ignoring) => !ignoring), hasLength(1), reason: 'only the enlarged terminal takes touches');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
@@ -228,7 +316,7 @@ void main() {
       }))!;
       final bytes = (await tester.runAsync(() => image.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
       int at(double x, double y) => (bytes.getUint32((y.toInt() * image.width + x.toInt()) * 4) >> 8) & 0xFFFFFF; // RGB
-      final wait = k.waitDot.toARGB32() & 0xFFFFFF;
+      final wait = k.waitLine.toARGB32() & 0xFFFFFF;
       final mid = r.center;
       expect(at(r.left + 0.5, mid.dy), wait, reason: 'left edge');
       expect(at(r.right - 1.5, mid.dy), wait, reason: 'right edge');

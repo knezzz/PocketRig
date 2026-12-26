@@ -20,7 +20,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.textContaining(RegExp(r'^Needs you \d+$')), findsOneWidget, reason: 'one heading with the count');
+    expect(find.textContaining(RegExp(r'^\d+ things? (?:is|are) waiting\. Each stays')), findsOneWidget, reason: 'one line with the count');
     // conveyor's lead wants to run a command: the command, then Deny · Always "npm run" · Allow once.
     expect(find.textContaining('wants to run a command', findRichText: true), findsWidgets);
     expect(find.text('npm run test:integration'), findsOneWidget);

@@ -143,7 +143,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
     final model = _model.text.trim();
     return [
       const SectionLabel('Runtime'),
-      Segmented<AgentRuntime>(
+      Segmented<AgentRuntime>(form: true, 
         values: AgentRuntime.values,
         labels: [for (final r in AgentRuntime.values) r.label],
         selected: _runtime,
@@ -153,7 +153,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
       const SizedBox(height: 16),
       const SectionLabel('Model'),
       if (_runtime == AgentRuntime.claude) ...[
-        Segmented<String>(
+        Segmented<String>(form: true, 
           values: const ['', ..._claudeModels],
           labels: const ['default', ..._claudeModels],
           selected: model,
@@ -176,7 +176,7 @@ class _NewSessionSheetState extends State<NewSessionSheet> {
       if (_runtime == AgentRuntime.claude) ...[
         const SizedBox(height: 16),
         const SectionLabel('Permissions'),
-        Segmented<ClaudePermissionMode>(
+        Segmented<ClaudePermissionMode>(form: true, 
           values: ClaudePermissionMode.values,
           labels: [for (final m in ClaudePermissionMode.values) m.label],
           selected: _mode,

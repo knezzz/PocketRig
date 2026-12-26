@@ -12,6 +12,14 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // Tell the app when this window is the key one: another app in front stops its animations.
+    let channel = FlutterMethodChannel(name: "dev.pocketrig/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      NotificationCenter.default.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
+        channel.invokeMethod("active", arguments: self?.isKeyWindow ?? true)
+      }
+    }
+
     super.awakeFromNib()
   }
 }

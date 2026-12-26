@@ -100,6 +100,10 @@ class AgentJob {
   /// First, an `@@run:` line for each pane that mirrors a scheduled helper run (`parseRunMirrors`).
   static const allSessionsScript =
       'tmux -u list-panes -a -F "#{?@pocketrig_agent,@@run:#{session_name}:#{pane_id}:#{@pocketrig_agent}:#{@pocketrig_cwd},}" 2>/dev/null | grep "^@@run:"; '
+      // An `@@cmd:` line per session: what its active window's active pane runs now (list-sessions resolves the format there, so a second window does not win) (a shell row's icon: node, python, vim, or the prompt).
+      'tmux -u list-sessions -F "@@cmd:#{session_name}:#{pane_current_command}" 2>/dev/null; '
+      // A `@@title:` line per session: the active pane's title, which Claude Code sets to its /rename name or its generated chat title.
+      'tmux -u list-sessions -F "@@title:#{session_name}:#{pane_title}" 2>/dev/null; '
       // ':' separates name and folder: tmux session names can't hold one, and with no UTF-8 locale tmux turns a tab into '_'.
       'tmux -u list-sessions -F "#{session_name}:#{session_path}" 2>/dev/null | while IFS=: read -r s p; do printf \'@@jobs\\t%s:%s\\n\' "\$s" "\$p"; '
       '( set -- "\$s"\n$_script\n); done; true';
@@ -134,6 +138,23 @@ class AgentJob {
   static Map<String, List<AgentJob>> parseAll(String out) => {
         for (final c in out.split('@@jobs\t').skip(1))
           if (c.indexOf('\n') case final nl when nl > 0) c.substring(0, nl).split(':').first: parse(c.substring(nl + 1)),
+      };
+
+  /// [allSessionsScript]'s `@@cmd:` lines: each session's active-pane command.
+  static Map<String, String> parseCommands(String out) => {
+        for (final l in out.split('\n'))
+          if (l.startsWith('@@cmd:') && l.split(':').length >= 3) l.split(':')[1]: l.split(':')[2].trim(),
+      };
+
+  /// [allSessionsScript]'s `@@title:` lines: each session's chat title. Only a title Claude set (it starts with its state glyph,
+  /// ✳ or a spinner, then a space) counts: a shell's is its host name, a path or '[vim]'. Limit: it is the session's active pane's,
+  /// so a session whose active pane is not Claude's has no title and shows its session name. The glyph and the placeholder ('Claude Code') are left out.
+  static Map<String, String> parseTitles(String out) => {
+        for (final l in out.split('\n'))
+          if (l.startsWith('@@title:') && l.indexOf(':', 8) > 8)
+            if (RegExp(r'^[\u2800-\u28FF✳✻✽✶✢*·]\s+(.+)$').firstMatch(l.substring(l.indexOf(':', 8) + 1).trim())?[1]?.trim() case final t?
+                when t != 'Claude Code')
+              l.substring(8, l.indexOf(':', 8)): t,
       };
 
   /// [allSessionsScript]'s sessions with their folder, in scan order.

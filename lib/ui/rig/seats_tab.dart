@@ -1,3 +1,4 @@
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
@@ -11,15 +12,13 @@ import '../kit.dart';
 import '../permission_card.dart';
 import '../status_shape.dart';
 import '../theme.dart';
-import '../rigs_home.dart' show homeNow;
 import '../subagent_open.dart' show canOpenSubagent, requestSubagent;
-import 'seat_graph.dart';
 
 /// The rig's agents: what the counts, the list and the
 /// stop sheet all count. Terminal seats are listed apart and never counted.
 List<Seat> agentsOf(List<Seat> seats) => seats.where((s) => s.isAgent).toList();
 
-/// The List view: one card, a grey strip per pod, a row per agent. Tapping a
+/// The List view: one card, a row per agent. Tapping a
 /// row opens it ([onOpen]: chat or terminal); its ⋯ opens the seat sheet
 /// ([onMore]). Terminal seats follow under their own strip.
 class SeatList extends StatelessWidget {
@@ -76,7 +75,7 @@ class SeatList extends StatelessWidget {
                 status: Status.shell,
                 kind: StatusKind.shell,
                 task: j.isMonitor ? 'monitor' : 'shell',
-                age: 'up ${ago(homeNow().subtract(j.elapsed))}',
+                age: 'up ${ago(appNow().subtract(j.elapsed))}',
                 indent: 28,
                 moreSlot: true,
                 onTap: () => open(j),
@@ -106,10 +105,6 @@ class SeatList extends StatelessWidget {
         child: Text('No agents yet.', style: TextStyle(fontSize: kText, color: k.muted)),
       );
     }
-    final pods = <String, List<Seat>>{};
-    for (final s in agents) {
-      (pods[s.podLabel ?? 'agents'] ??= []).add(s);
-    }
     Widget strip(String label, {bool first = false}) => Container(
           height: 30,
           alignment: Alignment.centerLeft,
@@ -119,13 +114,9 @@ class SeatList extends StatelessWidget {
           child: Text(label, style: sectionLabelStyle(context)),
         );
     final children = <Widget>[];
-    for (final MapEntry(key: pod, value: list) in pods.entries) {
-      children.add(strip(pod, first: children.isEmpty));
-      for (final s in list) {
-        children.add(SeatRow(
-            seat: s, mode: modes[s.sessionName ?? s.logicalId], onTap: () => onOpen(s), onMore: () => onMore(s)));
-        children.addAll(_nested(context, host, s));
-      }
+    for (final s in agents) {
+      children.add(SeatRow(seat: s, mode: modes[s.sessionName ?? s.logicalId], onTap: () => onOpen(s), onMore: () => onMore(s)));
+      children.addAll(_nested(context, host, s));
     }
     if (terminals.isNotEmpty) {
       children.add(strip('terminals', first: children.isEmpty));
@@ -160,22 +151,22 @@ class SeatRow extends StatelessWidget {
     final starting = s.notReady;
     // A seat that did not launch: red, with the daemon's reason, and Retry.
     final failed = s.launchFailed;
-    final status = starting && !failed ? Status.stopped : Status.of(s.state);
+    final status = starting && !failed ? Status.stopped : statusOf(s, activeFeedOf(context));
     return AgentRow(
       name: s.logicalId,
-      mainMark: MainMarkOfSeat(s),
+      mainMark: s.isMain ? MainMarkOfSeat(s) : null,
       status: status,
       kind: s.isAgent ? StatusKind.agent : StatusKind.shell,
       runtime: s.runtime,
-      needsYou: s.state == SeatState.needsYou && !starting && !failed,
-      extra: seatExtra(s),
-      task: failed || s.isAgent ? seatTask(s) : (s.state == SeatState.stopped ? 'Stopped' : 'shell'),
-      age: starting || failed ? null : ago(s.state == SeatState.needsYou ? s.waitingSince : s.lastActivityAt),
-      taskColor: failed ? k.removed : (usageLimitLine(s) == null ? null : limitColor(k)),
+      needsYou: status == Status.needsYou && !starting && !failed,
+      stateInName: s.isAgent && !starting,
+      // An agent's second line is its model (the runtime's word when none); one that did not start, is not ready or is at its limit says so instead.
+      task: !s.isAgent ? (s.state == SeatState.stopped ? 'Stopped' : 'shell') : seatRowLine(s),
+      askHint: s.isAgent && status == Status.needsYou && !starting && !failed ? askLine(s) : null,
+      taskColor: failed ? k.removed : (usageLimitLine(s) == null ? (s.isAgent ? k.muted : null) : limitColor(k)),
       action: failed ? _RetryLaunch(seat: s) : null,
-      context: ctx == null || starting || failed ? null : ctx,
+      tint: starting || status == Status.idle ? k.surface : status.wash(k, k.surface, color: status.color(k)),
       dim: starting,
-      tint: starting ? k.surface : statusTint(k, status, k.surface),
       onTap: starting ? null : onTap,
       onMore: onMore,
       moreTooltip: '${s.logicalId} details',
@@ -236,7 +227,7 @@ const graphCardMax = 280.0;
 
 /// "opus-4-5 · Accept edits · effort high": model, permission mode, effort. Context used is the row's bar.
 String seatSettings(Seat seat, String? mode) => [
-      seat.shortModel ?? 'default model',
+      seatModelLabel(seat) ?? 'default model',
       if (mode != null) PermissionMode.fromWire(mode)?.label ?? mode,
       if (seat.effort != null) 'effort ${seat.effort}',
     ].join(' · ');
@@ -268,6 +259,10 @@ String seatTask(Seat seat) {
     SeatState.stopped => 'Stopped',
   };
 }
+
+/// An agent row's second line: the model (the runtime's word when none); a seat that did not start, is not ready or is at its usage
+/// limit says so instead, as nothing else does.
+String? seatRowLine(Seat s) => s.launchFailed || s.notReady || usageLimitLine(s) != null ? seatTask(s) : seatAgentLine(s);
 
 /// [seatTask], with how long a waiting seat has waited: "Run npm test? · 2m".
 String seatLine(Seat seat) =>

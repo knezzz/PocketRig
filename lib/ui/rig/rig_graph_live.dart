@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../api/openrig_client.dart';
@@ -7,6 +8,7 @@ import '../../data/event_refetch.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../../main.dart' show AppScope;
 import '../../models.dart';
+import '../common.dart' show shownNow;
 import '../theme.dart' show compactAction;
 import 'work_queue_screen.dart' show isOpenQueueState;
 import 'queue_actions.dart';
@@ -104,6 +106,11 @@ class _RigGraphLiveState extends State<RigGraphLive> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final t = TickerMode.getValuesNotifier(context);
+    if (!identical(t, _tickers)) {
+      _tickers?.removeListener(_onTickers);
+      _tickers = t..addListener(_onTickers);
+    }
     final api = AppScope.clientOf(context);
     if (identical(api, _api)) return;
     _sub?.cancel();
@@ -115,9 +122,25 @@ class _RigGraphLiveState extends State<RigGraphLive> {
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _read() : null);
   }
 
+  ValueListenable<TickerModeData>? _tickers;
+
+  /// A read was skipped while the graph was hidden.
+  bool _missed = false;
+
+  void _onTickers() {
+    if (_missed && mounted && _tickers?.value.enabled == true) {
+      _missed = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _read() : null);
+    }
+  }
+
   Future<void> _read() async {
     final api = _api;
     if (api == null) return;
+    if (!shownNow(context)) {
+      _missed = true; // read when the tab shows again
+      return;
+    }
     if (_reading) {
       _again = true; // an event came during a read: read once more after it
       return;
@@ -142,6 +165,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
 
   @override
   void dispose() {
+    _tickers?.removeListener(_onTickers);
     _sub?.cancel();
     _safety?.cancel();
     _refetch.dispose();
@@ -149,7 +173,7 @@ class _RigGraphLiveState extends State<RigGraphLive> {
     super.dispose();
   }
 
-  /// The Mac: the wide graph, always, fitted to the page's width (down to a readable size, then it pans). The phone: the List | Graph.
+  /// The Mac: the wide graph, always, fitted to the page's width (down to a readable size, then it pans). The phone: the seats as cards.
   @override
   Widget build(BuildContext context) {
     final queue = _tasks ?? widget.queue;
@@ -158,6 +182,14 @@ class _RigGraphLiveState extends State<RigGraphLive> {
             valueListenable: graphPanelDock,
             // Docked, the panel holds the window's right edge: the graph fits what is left.
             builder: (context, dock, _) => Padding(padding: EdgeInsets.only(right: dock), child: RigGraph(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: _peekAt, settled: _tasks != null, height: widget.height, fitAll: dock > 0)))
-        : RigGraphPhone(seats: widget.seats, topology: widget.topology, queue: queue, onOpen: widget.onOpen, onMore: widget.onMore, onTask: _openTask, onPeek: (s) => _peekAt(s, null), settled: _tasks != null);
+        : PhoneGraph(
+            seats: widget.seats,
+            topology: widget.topology,
+            queue: queue,
+            onOpen: widget.onOpen,
+            onMore: widget.onMore,
+            onPeek: _peekAt,
+            onTask: _openTask,
+            height: widget.height);
   }
 }

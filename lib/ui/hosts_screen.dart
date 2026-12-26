@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import '../data/host_store.dart' show isDesktop;
 
 import 'page_column.dart';
 import '../main.dart';
@@ -8,228 +10,156 @@ import 'agent_view_switch.dart' show AgentView;
 import 'appearance.dart';
 import 'debug_overlay_setting.dart';
 import 'first_run.dart';
-import 'option_sheet.dart';
 import 'kit.dart';
-import '../data/host_store.dart' show isDesktop;
 import 'open_agents_on.dart';
-import 'rig/rig_host.dart' show RigMode;
+import 'open_teams_in.dart';
 import 'theme.dart';
-import 'account_lines.dart';
+import 'account_lines.dart' show AccountsWatch;
+import 'desktop_shell.dart' show openUsage;
+import '../clock.dart' show appNow;
+import '../data/accounts.dart' show accountsNow;
 import '../data/chat_cache.dart';
 import 'hosts/host_editor.dart';
-import 'plugins_screen.dart';
-import 'hosts/host_state_tile.dart';
 export 'hosts/host_editor.dart' show HostEditor;
 export 'hosts/host_state_tile.dart' show HostReach, HostStateTile, hostLastSeen;
 
-/// The Settings tab: hosts (each with one honest state line) and the app's own settings. With no host yet, the
-/// first-run steps instead. On a wide window the hosts are a list at the left with the selected host's editor beside it;
-/// narrower, a tap pushes the editor.
-class HostsScreen extends StatefulWidget {
+/// The Settings tab: one row to the Computers page, Usage, and the app's own settings. With no computer yet, the first-run
+/// steps instead.
+class HostsScreen extends StatelessWidget {
   const HostsScreen({super.key});
-
-  @override
-  State<HostsScreen> createState() => _HostsScreenState();
-}
-
-class _HostsScreenState extends State<HostsScreen> {
-  /// The host whose editor is beside the list: a host's id, or [_adding]; null: the active host.
-  String? _selected;
-  static const _adding = '+';
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 900 && store.all.isNotEmpty;
-      final picked = _selected == _adding ? null : store.all.where((h) => h.id == (_selected ?? store.active?.id)).firstOrNull ?? store.all.firstOrNull;
-      final adding = wide && _selected == _adding;
-      final list = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          if (store.all.isEmpty)
-            FirstRunSetup(
-              onContinue: (draft) => HostEditor.open(context, null, draft: draft),
-              onManual: () => HostEditor.open(context, null),
-            )
-          else ...[
-            // Enabled hosts, then disabled ones; a group with no host is not shown. The hint says what Disabled does.
-            for (final (i, (title, hosts)) in [
-              ('Enabled', [for (final h in store.all) if (h.enabled) h]),
-              ('Disabled', [for (final h in store.all) if (!h.enabled) h]),
-            ].where((g) => g.$2.isNotEmpty).indexed)
-              Section(
-                title,
-                gap: title == 'Enabled' && store.all.any((h) => !h.enabled) ? 22 : 0,
-                trailing: wide || i > 0 ? null : _addHost(context, wide),
-                children: [
-                  for (final h in hosts)
-                    HostStateTile(
-                      key: ValueKey(h.id),
-                      host: h,
-                      active: h.id == store.active?.id,
-                      onSelect: wide ? () => setState(() => _selected = h.id) : null,
-                      selected: wide && !adding && picked?.id == h.id,
-                    ),
-                ],
-              ),
-          ],
-          if (store.all.any((h) => !h.enabled))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Disabled computers are not polled and their teams are hidden from Teams.',
-                  style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
-            ),
-          const _UsageSection(),
-          const SizedBox(height: 22),
-          const _AppSection(),
-        ],
-      );
-      return Scaffold(
-        body: Column(children: [
-          PageHeader(title: 'Computers and settings', actions: [if (wide) _addHost(context, wide)]),
-          Expanded(
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: list),
-                    VerticalDivider(width: 1, color: Tokens.of(context).border),
-                    SizedBox(
-                      width: 460,
-                      // Keyed by the host, so picking another starts its editor afresh.
-                      child: HostEditor(
-                        key: ValueKey(adding ? _adding : picked?.id),
-                        host: adding ? null : picked,
-                        onDone: () => setState(() => _selected = null),
-                      ),
-                    ),
-                  ])
-                : pageBody(list),
+    final list = ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        if (store.all.isEmpty)
+          FirstRunSetup(
+            onContinue: (draft) => HostEditor.open(context, null, draft: draft),
+            onManual: () => HostEditor.open(context, null),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            // The computers are in the sidebar, each with its own page; this adds one.
+            child: Section('Computers', children: [
+              RowTile(title: 'Add computer', arrow: true, onTap: () => HostEditor.open(context, null)),
+            ]),
           ),
-        ]),
-      );
-    });
+        const _UsageRow(),
+        const _AppSection(),
+        const SizedBox(height: 22),
+        const _DeveloperSection(),
+      ],
+    );
+    return Scaffold(body: Column(children: [const PageHeader(title: 'Settings'), Expanded(child: pageBody(list))]));
   }
-
-  /// [wide] is the layout's own (the pane's width, not the window's): beside the list the editor opens in the pane, else pushed.
-  Widget _addHost(BuildContext context, bool wide) => TextButton(
-        onPressed: () => wide ? setState(() => _selected = _adding) : HostEditor.open(context, null),
-        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
-        child: const Text('+ Add computer', style: TextStyle(fontWeight: FontWeight.w600)),
-      );
 }
 
-/// Usage: each account with the computers that use it, shown once there are readings.
-class _UsageSection extends StatelessWidget {
-  const _UsageSection();
+/// Usage: one row, the most used 5-hour window of any account; it opens the Usage page.
+class _UsageRow extends StatelessWidget {
+  const _UsageRow();
 
   @override
   Widget build(BuildContext context) => AccountsWatch(
-        child: AccountsList(heading: (child) => Padding(padding: const EdgeInsets.only(top: 18), child: Section('Usage', child: child))),
+        child: ValueListenableBuilder(
+          valueListenable: accountsNow,
+          builder: (context, all, _) {
+            final five = [
+              for (final rs in all.values)
+                for (final r in rs)
+                  for (final w in r.windows)
+                    if (w.window == 'five_hour') (r, w)
+            ]..sort((a, b) => b.$2.usedPercent.compareTo(a.$2.usedPercent));
+            if (five.isEmpty) return const SizedBox.shrink();
+            final (r, w) = five.first;
+            final name = r.provider == 'codex' ? 'Codex' : 'Claude';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 22),
+              child: Section('Usage', children: [
+                RowTile(
+                  title: 'Usage',
+                  meta: w.sinceReset(appNow()) ? '$name: no reading since reset' : '$name ${w.usedPercent}% of the 5-hour limit used',
+                  arrow: true,
+                  onTap: () => openUsage(context),
+                ),
+              ]),
+            );
+          },
+        ),
       );
 }
 
 /// One plain settings row: label, value, an optional control.
 class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.label, this.value, this.trailing, this.onTap});
+  const _SettingRow({required this.label, this.value, this.hint, this.trailing});
   final String label;
+  final String? hint;
   final String? value;
   final Widget? trailing;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     return RowTile(
-      onTap: onTap,
       arrow: trailing == null,
       trailing: trailing,
       child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(fontSize: kText))),
+        Expanded(child: hint == null ? Text(label, style: TextStyle(fontSize: kText)) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: TextStyle(fontSize: kText)), Text(hint!, style: metaText(context, color: k.muted))])),
         if (value != null) Text(value!, style: TextStyle(fontSize: kText, color: k.muted)),
       ]),
     );
   }
 }
 
-/// Settings › App: saved chats, pinned folders, appearance, the debug overlay.
+/// Settings › App: saved chats, plugins, appearance, what agents and the graph open on.
 class _AppSection extends StatelessWidget {
   const _AppSection();
 
-  /// One pick-one sheet for each setting here: [title], the options as (value, label), the current one checked.
-  Future<T?> _pick<T>(BuildContext context, String title, T current, List<(T, String)> options) => showDialogOrSheet<T>(
-        context,
-        dialogTop: 20,
-        child: OptionSheet<T>(title: title, current: current, options: [for (final (v, l) in options) (v, l, null)]),
-      );
-
-  Future<void> _pickAppearance(BuildContext context) async {
-    final picked = await _pick(context, 'Appearance', appearance.value,
-        [for (final m in const [ThemeMode.system, ThemeMode.light, ThemeMode.dark]) (m, appearanceLabel(m))]);
-    if (picked != null) await setAppearance(picked);
-  }
-
-  Future<void> _pickOpenOn(BuildContext context) async {
-    final picked = await _pick(context, 'Open agents on', openAgentsOn.value, [for (final v in AgentView.values) (v, openAgentsOnLabel(v))]);
-    if (picked != null) await setOpenAgentsOn(picked);
-  }
-
-  Future<void> _pickGraphPeek(BuildContext context) async {
-    final picked = await showDialogOrSheet<AgentView>(
-      context,
-      dialogTop: 20,
-      child: OptionSheet<AgentView>(title: 'Graph: clicking an agent shows', current: graphPeekView.value, options: const [
-        (AgentView.chat, 'Chat', 'The last messages, live'),
-        (AgentView.terminal, 'Terminal', 'The live screen'),
-      ]),
-    );
-    if (picked != null) await setGraphPeek(picked);
-  }
-
-  Future<void> _pickRigOpens(BuildContext context) async {
-    final picked = await _pick(context, 'Clicking a team in the sidebar opens', sidebarRigOpens.value,
-        [for (final m in const [RigMode.tiles, RigMode.rig]) (m, sidebarRigOpensLabel(m))]);
-    if (picked != null) await setSidebarRigOpens(picked);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final store = AppScope.of(context);
-    final pinned = store.hosts.fold<int>(0, (n, h) => n + h.pinnedFolders.length);
+    Widget seg<T>(String label, ValueListenable<T> v, List<T> values, String Function(T) name, Future<void> Function(T) set, {String? hint}) =>
+        ValueListenableBuilder<T>(
+          valueListenable: v,
+          builder: (context, now, _) {
+            final control = Segmented<T>(
+                form: true, values: values, labels: [for (final x in values) name(x)], selected: now, onChanged: set, semanticLabel: label);
+            // A phone has no room beside the label: the control goes under it, full width.
+            if (!isDesktop) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(label, style: TextStyle(fontSize: kText)),
+                  if (hint != null) Text(hint, style: metaText(context, color: Tokens.of(context).muted)),
+                  const SizedBox(height: 8),
+                  control,
+                ]),
+              );
+            }
+            return _SettingRow(label: label, hint: hint, trailing: SizedBox(width: 190, child: control));
+          },
+        );
     return Section('App', children: [
       if (chatCache != null) _ChatCacheRow(chatCache!),
-      _SettingRow(label: 'Pinned folders', value: '$pinned'),
-      _SettingRow(
-          label: 'Plugins', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PluginsScreen()))),
-      ValueListenableBuilder(
-        valueListenable: appearance,
-        builder: (context, mode, _) =>
-            _SettingRow(label: 'Appearance', value: appearanceLabel(mode), onTap: () => _pickAppearance(context)),
-      ),
-      ValueListenableBuilder(
-        valueListenable: openAgentsOn,
-        builder: (context, v, _) =>
-            _SettingRow(label: 'Open agents on', value: openAgentsOnLabel(v), onTap: () => _pickOpenOn(context)),
-      ),
-      if (isDesktop)
-        ValueListenableBuilder(
-          valueListenable: sidebarRigOpens,
-          builder: (context, m, _) =>
-              _SettingRow(label: 'Clicking a team in the sidebar opens', value: sidebarRigOpensLabel(m), onTap: () => _pickRigOpens(context)),
-        ),
-      ValueListenableBuilder(
-        valueListenable: graphPeekView,
-        builder: (context, v, _) =>
-            _SettingRow(label: 'Graph: clicking an agent shows', value: openAgentsOnLabel(v), onTap: () => _pickGraphPeek(context)),
-      ),
-      ValueListenableBuilder(
-        valueListenable: debugOverlay,
-        builder: (context, on, _) => _SettingRow(
-          label: 'Debug overlay',
-          trailing: Switch(value: on, onChanged: setDebugOverlay),
-        ),
-      ),
+      seg<ThemeMode>('Appearance', appearance, const [ThemeMode.system, ThemeMode.light, ThemeMode.dark], appearanceLabel, setAppearance),
+      seg<AgentView>('Open agents on', openAgentsOn, AgentView.values, openAgentsOnLabel, setOpenAgentsOn, hint: 'Terminal or Chat'),
+      seg<TeamView>('Open teams in', openTeamsIn, TeamView.values, openTeamsInLabel, setOpenTeamsIn, hint: 'Details or Tiles'),
     ]);
   }
+}
+
+/// Settings › Developer: the debug overlay, last.
+class _DeveloperSection extends StatelessWidget {
+  const _DeveloperSection();
+
+  @override
+  Widget build(BuildContext context) => Section('Developer', children: [
+        ValueListenableBuilder(
+          valueListenable: debugOverlay,
+          builder: (context, on, _) => _SettingRow(label: 'Debug overlay', trailing: Switch(value: on, onChanged: setDebugOverlay)),
+        ),
+      ]);
 }
 
 /// How much the saved chats take, and a way to drop them after asking.

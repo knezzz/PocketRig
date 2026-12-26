@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../data/host_store.dart' show isDesktop;
+import '../action_rows.dart';
 import '../../main.dart';
 import '../inbox/person_reply.dart' show personReplyBoxFor;
 import '../../api/openrig_client.dart' show OpenRigClient;
@@ -7,7 +9,6 @@ import '../../models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../page_column.dart';
-import '../status_shape.dart';
 import '../theme.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 
@@ -16,9 +17,10 @@ import '../../terminal/transport.dart' show SeatTarget;
 import '../agent_panels.dart' show hasQuestions;
 import '../agent_panels_sheet.dart' show questionsOnOpen;
 import '../chat_screen.dart' show ChatScreen;
-import '../desktop_shell.dart' show detailNavigator;
+import '../desktop_shell.dart' show openSeatInShell;
 import '../terminal_screen.dart' show TerminalScreen;
 import 'add_to_queue_sheet.dart';
+import 'progress_tab.dart' show ProgressBody;
 import 'queue_actions.dart';
 import 'queue_board.dart';
 import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
@@ -26,71 +28,33 @@ import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
 /// States an item can still move out of.
 bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
 
-/// A queue item's state as a status shape (a work item, not an agent, so nothing spins): in progress is ok, blocked or
-/// failed is failed, pending is idle, anything closed is stopped.
-Status queueStatus(String state) => switch (state) {
-      'in-progress' => Status.ok,
-      'failed' => Status.failed,
-      'blocked' || 'pending' => Status.idle,
-      _ => Status.stopped,
-    };
 
-String _who(String? session) => session?.split('@').first ?? 'someone';
-
-/// One queue item: its state's shape, the summary, and "from → to · state ·
-/// urgent · 40m". Tap opens its full text and history.
-class QueueRow extends StatelessWidget {
-  const QueueRow(this.q, {super.key, this.onTap, this.selected = false});
-  final QueueItem q;
-
-  /// A wide Work page selects the item for its detail pane; by default a tap opens the sheet.
-  final VoidCallback? onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final state = stateWord(q);
-    final tone = rowStatus(q, null); // the same rule as the board: waiting is grey, on the person amber, red only for failed
-    final bad = tone == Status.failed;
-    // Opens a sheet, not a screen: no ›.
-    final row = RowTile(
-      minHeight: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      openLabel: '${q.summary.isEmpty ? q.id : q.summary}, $state',
-      onTap: onTap ?? () => showHandoff(context, q),
-      leading: StatusShape(tone == Status.working ? Status.ok : tone, size: 10, semantics: false),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(q.summary.isEmpty ? q.id : q.summary,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3)),
-        Text.rich(
-          TextSpan(children: [
-            TextSpan(
-                text: [
-              if (q.sourceSession != null)
-                '${_who(q.sourceSession)} → ${_who(q.destinationSession)}'
-              else if (q.ownerLogicalId != null)
-                q.ownerLogicalId!,
-              '',
-            ].join(' · ')),
-            TextSpan(text: state, style: bad ? TextStyle(color: k.removed) : null),
-            TextSpan(
-                text: [
-              '',
-              if (q.priority == 'urgent' || q.priority == 'critical') q.priority!,
-              if (q.updated != null) ago(q.updated),
-            ].join(' · ')),
-          ]),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: kSmall, color: k.muted),
-        ),
-      ]),
-    );
-    return selected ? ColoredBox(color: k.fill, child: row) : row;
-  }
+/// "Open <seat>" for [session]: its seat in [rig], opened the one way an agent opens ([openSeatInShell]: enlarged in the rig's tiles
+/// when it has a tile, else its chat or terminal). Null when the rig has no such seat: no button. [questions]: open the agent on its
+/// Questions tab, at that ask, as its chat (the tab's reply field takes the focus).
+({String label, VoidCallback open})? openSeatOf(BuildContext context, Rig rig, String? session, {String? questions}) {
+  final host = AppScope.read(context).active;
+  if (host == null || session == null) return null;
+  final live = fleet.feedFor(host).rigs.where((r) => r.rig.id == rig.id).firstOrNull;
+  final seat = live?.seats.where((s) => s.sessionName == session && s.isAgent).firstOrNull;
+  if (seat == null) return null;
+  return (
+    label: 'Open ${seat.logicalId}',
+    open: () {
+      // Over the board's dialog (root navigator) or sheet (this one): close it first, so the agent opens in the page, not under it.
+      for (final nav in {Navigator.of(context, rootNavigator: true), Navigator.of(context)}) {
+        nav.popUntil((r) => r is! PopupRoute);
+      }
+      if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
+      final quiet = questions != null && hasQuestions(seat);
+      openSeatInShell(context, host, rig.name, seat,
+          screen: questions == null
+              ? null
+              : () => seat.isClaude
+                  ? ChatScreen(rigName: rig.name, seat: seat, asChat: true, quiet: quiet)
+                  : TerminalScreen(target: SeatTarget(rig.name, seat), quiet: quiet));
+    },
+  );
 }
 
 /// The rig's work: Board (the queue as four columns, docs/queue-board-2026-12-13.md) and Handoffs (the same items read as the
@@ -247,7 +211,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   }
 
   bool _passes(QueueItem q) =>
-      (_agent == null || _who(q.sourceSession) == _agent || _who(q.destinationSession) == _agent) &&
+      (_agent == null || seatName(q.sourceSession) == _agent || seatName(q.destinationSession) == _agent) &&
       (_mission == null || q.tags.contains('mission:$_mission') || q.tags.contains('slice:$_mission'));
 
   /// Everyone ▾ and All missions ▾, from the rows' own agents and tags.
@@ -255,7 +219,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final agents = {
       for (final q in all)
         for (final s in [q.sourceSession, q.destinationSession])
-          if (s != null && !OpenRigClient.isPerson(s)) _who(s)
+          if (s != null && !OpenRigClient.isPerson(s)) seatName(s)
     }.toList()
       ..sort();
     final missions = {
@@ -264,19 +228,15 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
           if (t.startsWith('mission:') || t.startsWith('slice:')) t.substring(t.indexOf(':') + 1)
     }.toList()
       ..sort();
+    Widget pill(String label, String title, List<(String, String?)> choices, ValueChanged<String?> onPick) => FilterPill(label,
+        chevron: true,
+        onTap: () => showActionRows(context, title, (
+              items: [for (final (shown, value) in choices) (Icons.filter_list, shown, null, () => onPick(value))],
+              danger: const [],
+            )));
     return [
-      BoardFilter(
-        label: _agent ?? 'Everyone',
-        title: 'Show tasks for',
-        choices: [('Everyone', null), for (final a in agents) (a, a)],
-        onPick: (a) => setState(() => _agent = a),
-      ),
-      BoardFilter(
-        label: _mission ?? 'All missions',
-        title: 'Show the mission',
-        choices: [('All missions', null), for (final m in missions) (m, m)],
-        onPick: (m) => setState(() => _mission = m),
-      ),
+      pill(_agent ?? 'Everyone', 'Show tasks for', [('Everyone', null), for (final a in agents) (a, a)], (a) => setState(() => _agent = a)),
+      pill(_mission ?? 'All missions', 'Show the mission', [('All missions', null), for (final m in missions) (m, m)], (m) => setState(() => _mission = m)),
     ];
   }
 
@@ -300,13 +260,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
   /// The asks this person can answer: the request ids in the host's Needs you feed, as the Questions tab reads them. Null
   /// while not known: the feed hasn't loaded once, or its read of the asks failed ([_failed]).
   Set<String>? _yours() {
-    final feed = _feed;
-    if (feed == null) return null;
-    if (!feed.loaded || feed.attentionFailed) return null;
-    return {
-      for (final i in feed.needsYouItems)
-        if (i.action?.requestId case final id?) id
-    };
+    return _feed?.yours;
   }
 
   /// Answer: the asking agent's page, on its Questions tab at this ask (the ask's id is the row's).
@@ -326,7 +280,9 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
           PageHeader(inColumn: true, overline: widget.rig.name, title: 'Closed'),
           Expanded(
             child: pageBody(ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
-              BorderedList(children: [for (final q in closed) QueueRow(q, onTap: () => _openCard(q))]),
+              BorderedList(children: [
+                for (final q in closed) TaskRow(q, yours: _yoursNow, tail: [if (q.updated != null) ago(q.updated)], onTap: () => _openCard(q)),
+              ]),
             ])),
           ),
         ]),
@@ -339,23 +295,28 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     final k = Tokens.of(context);
     final all = _items ?? const <QueueItem>[];
     final handoffs = _tab == 1;
-    final shown = [...?_history]..sort((a, b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)));
-    final switcher = Segmented<int>(
-      values: const [0, 1],
-      labels: const ['Board', 'Handoffs'],
+    final shown = [...?_history?.where(_passes)]..sort((a, b) => (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)));
+    Widget switcher({required bool compact}) => Segmented<int>(
+      values: const [0, 1, 2],
+      labels: const ['Board', 'Handoffs', 'Progress'],
       selected: _tab,
       onChanged: (t) {
         setState(() => _tab = t);
         load();
       },
-      compact: true,
+      compact: compact,
       semanticLabel: 'Work view',
     );
-    Widget addButton(String label) => TextButton(
-          onPressed: _add,
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)).merge(compactAction),
-          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        );
+    // The phone's own full-width row for the switch; the Mac has it at the right of the pills.
+    Widget switchRow() => Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 4), child: switcher(compact: false));
+    final bigAdd = isDesktop;
+    Widget addButton() => bigAdd
+        ? FilledButton(onPressed: _add, style: FilledButton.styleFrom(minimumSize: const Size(44, 40)), child: const Text('Add a task'))
+        : TextButton(
+            onPressed: _add,
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)).merge(compactAction),
+            child: const Text('Add', style: TextStyle(fontWeight: FontWeight.w600)),
+          );
     final store = AppScope.of(context).active;
     final name = store?.rigLabel(widget.rig.name) ?? widget.rig.name;
 
@@ -363,6 +324,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       // An ask to a person is yours or someone else's: until the feed says which, the board waits, so no card's words change.
       if (_items == null || (_yoursNow == null && !_asksFailed && _items!.any(personAsk))) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!wide) switchRow(),
           if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBanner(_error!)),
           if (_error == null)
             Padding(padding: const EdgeInsets.all(32), child: Text('Loading tasks…', textAlign: TextAlign.center, style: TextStyle(color: k.muted))),
@@ -370,6 +332,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
       }
       if (all.isEmpty) {
         return ListView(padding: const EdgeInsets.all(32), children: [
+          if (!wide) switchRow(),
           if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
           Text('No tasks in $name yet.', textAlign: TextAlign.center, style: TextStyle(color: k.muted)),
           const SizedBox(height: 12),
@@ -377,6 +340,8 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Where Handoffs puts it (top, then 12), so the switch does not jump between the views.
+        if (!wide) ...[switchRow(), const SizedBox(height: 12)],
         if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: ErrorBanner(_error!)),
         // Said where the person sees it, so the asks turning theirs (or not) later follows something they saw.
         if (_asksFailed && _items!.any(personAsk))
@@ -394,13 +359,6 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
               onOpen: _openCard,
               onAnswer: _answer,
               onOlder: _older,
-              filters: wide
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
-                      // The pickers wrap under each other when the width is short (320); Add keeps the right end.
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: _filters(all))), addButton('Add')]),
-                    ),
             ),
           ),
         ),
@@ -408,9 +366,33 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
     }
 
     final body = LayoutBuilder(builder: (context, box) {
+      if (_tab == 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (box.maxWidth < boardColumnsFrom) switchRow(),
+          Expanded(
+            child: pageBody(ListView(
+                padding: pagePadding(),
+                children: [
+                  Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: capWidth(720)),
+                          child: ProgressBody(key: ValueKey('progress-${widget.rig.id}'), rig: widget.rig, mission: _mission))),
+                ])),
+          ),
+        ]);
+      }
       if (!handoffs) return board(box.maxWidth >= boardColumnsFrom);
       if (box.maxWidth >= 1000) return _wide(context, box, shown);
-      return pageBody(RefreshIndicator(
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (box.maxWidth < boardColumnsFrom) ...[switchRow(), const SizedBox(height: 12)],
+        Expanded(child: _narrowHandoffs(k, shown)),
+      ]);
+    });
+    return _bar(context, k, all, switcher, addButton, body, name);
+  }
+
+  Widget _narrowHandoffs(Tokens k, List<QueueItem> shown) => pageBody(RefreshIndicator(
         onRefresh: load,
         child: _history == null || shown.isEmpty
             ? ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: [
@@ -438,21 +420,29 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                       ),
               ),
       ));
-    });
-    // The bar: Board | Handoffs, then on a wide screen the board's filters, and + Add to queue at the right. Narrower, the
-    // filters and Add sit over the board's tabs. Wide is the screen's own width, the board's too (a page header can be narrower).
+
+  /// Mac: the pills at the left, Board | Handoffs at the right (and Add, inside the team's tab). Narrower: the pills only; the
+  /// switch sits under the count chips. The pills filter both views. Wide is the screen's own width, the board's too.
+  Widget _bar(BuildContext context, Tokens k, List<QueueItem> all, Widget Function({required bool compact}) switcher,
+      Widget Function() addButton, Widget body, String name) {
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= (handoffs ? 1000 : boardColumnsFrom);
-      final bar = Row(children: [
-        switcher,
-        const SizedBox(width: 8),
-        if (wide && !handoffs && all.isNotEmpty) ..._filters(all),
-        const Spacer(),
-        if (wide || handoffs) addButton('+ Add to queue'),
+      // The same width rule on Board, Handoffs and Progress, so the switch sits in the same place on all three.
+      final wide = box.maxWidth >= boardColumnsFrom;
+      final rows = [...all, ...?_history];
+      final pills = rows.isEmpty ? const <Widget>[] : _filters(rows);
+      final bar = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: pills)),
+        if (wide) switcher(compact: true),
+        if (widget.embedded) ...[const SizedBox(width: 12), addButton()],
       ]);
+      final line = Padding(
+        padding: EdgeInsets.fromLTRB(20, widget.embedded ? 14 : 0, 20, 8),
+        child: Text('One card per task. A card moves only when its status changes.', style: TextStyle(fontSize: kText, color: k.muted)),
+      );
       if (widget.embedded) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 12), child: bar),
+          line,
+          Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: bar),
           Expanded(child: body),
         ]);
       }
@@ -460,42 +450,20 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         body: Column(children: [
           PageHeader(
             inColumn: true,
-            overline: widget.rig.name,
-            title: 'Work',
-            bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bar]),
+            title: wide ? '$name · Work' : 'Work',
+            subtitle: wide ? const Text('One card per task. A card moves only when its status changes.') : null,
+            actions: [addButton()],
           ),
+          if (pills.isNotEmpty || wide) Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: bar),
           Expanded(child: body),
         ]),
       );
     });
   }
 
-  /// "Open <seat>" for [session]: its seat in this rig, opened as tapping it elsewhere does (the chat for Claude, the
-  /// terminal otherwise). Null when the rig has no such seat: no button.
-  /// [questions]: open the agent on its Questions tab, at that ask.
-  ({String label, VoidCallback open})? _openSeatFor(String? session, {String? questions}) {
-    final host = AppScope.read(context).active;
-    if (host == null || session == null) return null;
-    final rig = fleet.feedFor(host).rigs.where((r) => r.rig.id == widget.rig.id).firstOrNull;
-    final seat = rig?.seats.where((s) => s.sessionName == session && s.isAgent).firstOrNull;
-    if (seat == null) return null;
-    final name = widget.rig.name;
-    return (
-      label: 'Open ${seat.logicalId}',
-      open: () {
-        // Over the board's dialog (root navigator) or sheet (this one): close it first, so the agent opens in the page, not under it.
-        for (final nav in {Navigator.of(context, rootNavigator: true), Navigator.of(context)}) {
-          nav.popUntil((r) => r is! PopupRoute);
-        }
-        if (questions != null) questionsOnOpen(seat, questions); // before the push, as the tab wants
-        final quiet = questions != null && hasQuestions(seat); // the tab's reply field takes the focus, not the agent page
-        detailNavigator(context).push(MaterialPageRoute<void>(
-            builder: (_) => seat.isClaude
-                ? ChatScreen(rigName: name, seat: seat, asChat: true, quiet: quiet)
-                : TerminalScreen(target: SeatTarget(name, seat), quiet: quiet)));
-      },
-    );
-  }
+  /// "Open <seat>" for [session] in this rig (see [openSeatOf]).
+  ({String label, VoidCallback open})? _openSeatFor(String? session, {String? questions}) =>
+      openSeatOf(context, widget.rig, session, questions: questions);
 
   /// The wide Handoffs page: the messages at the left, the chosen one's card (at most 640) beside them; the first is chosen on
   /// load.
@@ -507,7 +475,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
         ? const Center(child: CircularProgressIndicator())
         : RefreshIndicator(
             onRefresh: load,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: pagePadding(), children: [
               if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
               if (shown.isEmpty)
                 Padding(
@@ -534,7 +502,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
             : Align(
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: BoxConstraints(maxWidth: capWidth(640)),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: DecoratedBox(

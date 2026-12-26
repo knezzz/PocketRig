@@ -1,4 +1,5 @@
 import '../progress_bar.dart' show ContextBar;
+import '../questions_tab.dart' show activeFeedOf, statusOf;
 import '../usage_strip.dart' show contextColor, contextWeight;
 import 'dart:math';
 
@@ -104,7 +105,7 @@ class SeatGraph extends StatelessWidget {
               solid: solid || solidBands,
               band: k.faint,
               podLabel: TextStyle(
-                  fontFamily: fontMono, fontSize: 10, fontWeight: FontWeight.w500, color: k.muted),
+                  fontFamily: fontText, fontSize: 10, fontWeight: FontWeight.w600, color: k.muted),
             ),
           ),
           ),
@@ -166,7 +167,7 @@ class SeatNode extends StatelessWidget {
     final k = Tokens.of(context);
     final seat = this.seat;
     final state = seat?.state ?? SeatState.stopped;
-    final shape = Status.of(state);
+    final shape = seat == null ? Status.of(state) : statusOf(seat, activeFeedOf(context));
     final radius = BorderRadius.circular(kRadius);
     final starting = seat?.notReady ?? false;
     final ctx = starting ? null : seat?.contextUsedPercent;
@@ -192,7 +193,7 @@ class SeatNode extends StatelessWidget {
             child: FitSpans([
               [
                 TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText)),
-                if (extra != null) TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontMono, fontSize: 11, color: k.muted)),
+                if (extra != null) TextSpan(text: '  $extra', style: TextStyle(fontFamily: fontText, fontSize: 11, color: k.muted)),
               ],
               [TextSpan(text: label, style: TextStyle(color: k.ink, fontWeight: FontWeight.w600, fontSize: kText))],
             ], style: const TextStyle(height: 1.25)),
@@ -232,7 +233,7 @@ class SeatNode extends StatelessWidget {
               const SizedBox(width: 8),
               Text('${ctx.round()}%',
                   style: TextStyle(
-                      fontFamily: fontMono,
+                      fontFamily: fontText,
                       fontSize: 10,
                       color: contextColor(ctx, k),
                       fontWeight: contextWeight(ctx))),
@@ -246,7 +247,7 @@ class SeatNode extends StatelessWidget {
       child: Semantics(
       button: true,
       label: '$label, ${agent ? '${RuntimeGlyph.label(seat!.runtime)}, ' : ''}'
-          '${seat?.model != null ? '${seat!.model}, ' : ''}${status ?? (seat == null ? labelFor(state) : seatLabel(seat))}'
+          '${seat != null && seatModelLabel(seat) != null ? '${seatModelLabel(seat)}, ' : ''}${status ?? (seat == null ? labelFor(state) : seatLabel(seat))}'
           '${ctx != null ? ', context ${ctx.round()} percent used' : ''}',
       onTap: onTap,
       onLongPress: onLongPress,
@@ -304,7 +305,7 @@ Color statusTint(Tokens k, Status st, Color base) =>
 Color seatLineColor(Tokens k, SeatState state) {
   final c = switch (state) {
     SeatState.needsYou => k.wait,
-    SeatState.shell => k.shell,
+    SeatState.shell => Status.shell.color(k),
     _ => k.muted,
   };
   return k.isDark || c == k.muted ? c : Color.lerp(c, k.ink, 0.25)!;

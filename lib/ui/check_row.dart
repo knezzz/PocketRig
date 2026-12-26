@@ -129,7 +129,7 @@ class CheckRow extends StatelessWidget {
                 child: Text.rich(
                   TextSpan(children: [
                     TextSpan(text: text),
-                    if (note != null) TextSpan(text: ' · $note', style: TextStyle(color: k.removed)),
+                    if (note != null) TextSpan(text: ' · $note', style: TextStyle(color: k.muted)),
                   ]),
                   style: TextStyle(
                       fontSize: kText,

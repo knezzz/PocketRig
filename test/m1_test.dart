@@ -9,11 +9,9 @@ import 'package:pocket_rig/ui/rig/graph_layout.dart';
 import 'package:pocket_rig/ui/rig/seat_graph.dart';
 import 'package:pocket_rig/ui/rig/seats_tab.dart';
 import 'package:pocket_rig/ui/rig/overview_tab.dart';
-import 'package:pocket_rig/ui/common.dart' show compactCount;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart' show RigStatusLine;
 import 'package:pocket_rig/ui/progress_bar.dart' show ProgressBar;
-import 'package:pocket_rig/ui/status_shape.dart' show Status;
 import 'package:pocket_rig/ui/theme.dart';
 
 import 'golden/fixtures.dart';
@@ -263,7 +261,6 @@ void main() {
 
   Widget body(HostStore store, Rig r, List<Seat> s,
           {List<QueueItem> queue = const [],
-          List<RigEvent> events = const [],
           GitStatus? git,
           RigTopology? topology,
           bool map = false,
@@ -278,8 +275,6 @@ void main() {
               rig: r,
               seats: s,
               queue: queue,
-              events: events,
-              git: git,
               topology: topology,
               onRefresh: () async {},
               onOpenSeat: (_) {},
@@ -297,72 +292,19 @@ void main() {
       store,
       rig(),
       s,
-      queue: [
-        QueueItem(id: 'q', summary: 'Fix flaky test', state: 'in-progress', destinationSession: 'impl@conveyor'),
-        QueueItem(id: 'q2', summary: 'Long done', state: 'done', destinationSession: 'impl@conveyor'),
-      ],
-      events: [
-        RigEvent.fromJson({'type': 'node.startup_ready', 'nodeId': 'n-qa', 'seq': 1})
-      ],
-      git: GitStatus(branch: 'main', changedFiles: 2),
       onMore: (x) => more = x,
     ));
-    // Pod strips, rows in the List, the ask in its row.
-    expect(find.text('core'), findsOneWidget);
-    expect(find.text('build'), findsOneWidget);
-    expect(find.text('Run npm test?'), findsOneWidget);
-    expect(find.text('85%'), findsOneWidget);
+    // Pod strips, rows in the List; an agent row's second line is its model, so the ask is read in Needs you, not here.
+    expect(find.text('Run npm test?'), findsNothing);
+    // Every agent row is the sidebar's height, two lines: the name, then the model.
+    for (final name in ['impl']) {
+      final row = find.ancestor(of: find.textContaining(name, findRichText: true).first, matching: find.byType(InkWell)).first;
+      expect(tester.getSize(row).height, 48, reason: '$name: a finger row is 48 (44 with a mouse), the sidebar\'s height');
+    }
     await tester.longPress(find.textContaining('impl', findRichText: true).first);
     expect(more?.logicalId, 'impl');
-    await tester.pumpWidget(body(
-      store,
-      rig(),
-      s,
-      part: RigPart.seats,
-      queue: [
-        QueueItem(id: 'q', summary: 'Fix flaky test', state: 'in-progress', destinationSession: 'impl@conveyor'),
-        QueueItem(id: 'q2', summary: 'Long done', state: 'done', destinationSession: 'impl@conveyor'),
-      ],
-      events: [
-        RigEvent.fromJson({'type': 'node.startup_ready', 'nodeId': 'n-qa', 'seq': 1})
-      ],
-      git: GitStatus(branch: 'main', changedFiles: 2),
-    ));
-    // Work counts open items only.
-    expect(find.text('Work · 1 open'), findsOneWidget);
-    expect(find.text('Fix flaky test'), findsOneWidget);
-    expect(find.text('Long done'), findsNothing);
-    expect(find.text('Queue & handoffs'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('ready', findRichText: true), 200);
     expect(tester.takeException(), isNull);
-    // The branch is on the Code tab.
-    await tester.pumpWidget(body(store, rig(), s, part: RigPart.code, git: GitStatus(branch: 'main', changedFiles: 2)));
-    expect(find.text('main'), findsOneWidget);
-
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('seat rows and map nodes are tinted in their state color; idle stays neutral', (tester) async {
-    final store = await installFakes();
-    const k = Tokens.light;
-    final want = {
-      'lead': statusTint(k, Status.working, k.surface),
-      'impl': statusTint(k, Status.needsYou, k.surface),
-      'qa': k.surface,
-      'docs': statusTint(k, Status.stopped, k.surface),
-    };
-    expect(want['lead'], isNot(k.surface));
-    expect(want['impl'], isNot(want['lead']));
-    for (final map in [false]) {
-      await tester.pumpWidget(body(store, rig(), seats(), map: map));
-      for (final MapEntry(key: id, value: color) in want.entries) {
-        final item =
-            find.ancestor(of: find.textContaining(id, findRichText: true), matching: find.byType(map ? SeatNode : SeatRow));
-        final fill =
-            tester.widget<Material>(find.descendant(of: item.first, matching: find.byType(Material)).first).color;
-        expect(fill, color, reason: '$id in the ${map ? 'map' : 'list'}');
-      }
-    }
   });
 
   test('on the light tint the colored status lines are pulled toward the ink; dark is unchanged', () {
@@ -374,40 +316,7 @@ void main() {
     expect(seatLineColor(Tokens.dark, SeatState.shell), Tokens.dark.shell);
   });
 
-  testWidgets('the rig scroll totals tokens and shows the last 3 events until expanded', (tester) async {
-    final store = await installFakes();
-    Map<String, Object?> withUsage(String id, int tin, int tout, double? cost) => {
-          ...node(id),
-          'contextUsage': {
-            'availability': 'known',
-            'usedPercentage': 10,
-            'totalInputTokens': tin,
-            'totalOutputTokens': tout,
-            'clientCostEstimateUsd': cost,
-          },
-        };
-    final s = [
-      Seat.fromJson(withUsage('lead', 1200000, 30000, 2.5)),
-      Seat.fromJson(withUsage('impl', 50000, 20000, null))
-    ];
-    expect((s[0].inputTokens, s[0].outputTokens, s[0].costUsd), (1200000, 30000, 2.5));
-    expect(OverviewTab.usage(s), (1250000, 50000, 2.5));
-    expect([compactCount(950), compactCount(1250), compactCount(50000), compactCount(1300000)],
-        ['950', '1.3k', '50k', '1.3M']);
-
-    await tester.pumpWidget(body(store, rig(), s, part: RigPart.seats, events: [
-      for (var i = 0; i < 5; i++) RigEvent.fromJson({'type': 'node.startup_ready', 'nodeId': 'n-lead', 'seq': i})
-    ]));
-    await tester.scrollUntilVisible(find.text('Show all 5'), 200);
-    expect(find.textContaining('ready', findRichText: true), findsNWidgets(3));
-    await tester.tap(find.text('Show all 5'));
-    await tester.pump();
-    expect(find.textContaining('ready', findRichText: true), findsNWidgets(5));
-    await tester.scrollUntilVisible(find.text('1.3M tokens'), 200);
-    expect(find.textContaining('~\$2.50'), findsOneWidget);
-  });
-
-  testWidgets('seat rows show a context bar when the daemon reports usage', (tester) async {
+  testWidgets('seat rows say the context used to a screen reader, and draw no bar', (tester) async {
     Seat seat(String id, String? model) => Seat.fromJson({...node(id), 'model': model});
     expect(seat('a', 'claude-opus-4-5-20250929').shortModel, 'opus-4-5');
     expect(seat('a', 'gpt-5-codex').shortModel, 'gpt-5-codex');
@@ -423,8 +332,8 @@ void main() {
     expect(find.byType(ProgressBar), findsNothing);
 
     await tester.pumpWidget(list(seats()));
-    // lead (42%) and impl (85.4%) report context; qa and docs don't.
-    expect(find.byType(ProgressBar), findsNWidgets(2));
+    // lead (42%) and impl (85.4%) report context: said to a screen reader, not drawn on the row.
+    expect(find.byType(ProgressBar), findsNothing);
     expect(find.bySemanticsLabel(RegExp('impl, .*context 85 percent used')), findsOneWidget);
     expect(tester.takeException(), isNull);
 

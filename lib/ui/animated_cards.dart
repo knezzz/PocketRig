@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/host_store.dart' show isDesktop;
 import 'reveal.dart';
 import 'theme.dart';
 
@@ -90,7 +91,11 @@ class _AnimatedCardsState extends State<AnimatedCards> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // A wide Mac window: two cards across from 1100, three from 1600 (each at least 420), row by row.
+        final cols = !isDesktop ? 1 : (box.maxWidth >= 1600 ? 3 : (box.maxWidth >= 1100 ? 2 : 1));
+        final cell = (box.maxWidth - 12 * (cols - 1)) / cols;
+        final cards = [
         for (final e in _entries)
           Reveal(
             key: ValueKey(e.key),
@@ -107,5 +112,8 @@ class _AnimatedCardsState extends State<AnimatedCards> {
               ),
             ),
           ),
-      ]);
+        ];
+        if (cols == 1) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards);
+        return Wrap(spacing: 12, children: [for (final c in cards) SizedBox(width: cell, child: c)]);
+      });
 }

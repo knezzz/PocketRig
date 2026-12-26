@@ -87,6 +87,104 @@ Future<void> startRigInProject(BuildContext context, Host host, String projectPa
       push: push);
 }
 
+/// Whether [cwd] is in [w] of a project at [projectPath], given all its worktrees (the main checkout first): the innermost
+/// worktree that holds it, else the main checkout when it is under the project and under no worktree.
+bool worktreeRunsIn(List<Worktree> all, String projectPath, Worktree w, String? cwd) {
+  if (cwd == null) return false;
+  Worktree? inner;
+  for (final x in all.skip(1)) {
+    if (isUnder(cwd, x.path) && (inner == null || x.path.length > inner.path.length)) inner = x;
+  }
+  if (inner != null) return identical(inner, w);
+  return identical(w, all.firstOrNull) && isUnder(cwd, projectPath) && worktreeName(cwd) == null;
+}
+
+/// Starts another copy of a running rig in a different worktree, under its own name, from that worktree's copy of its team file when it
+/// has one. [cwd] is where the rig runs now; with no other worktree yet, [newWorktree] makes one. The project page and every
+/// rig ⋯ list use this.
+Future<void> startRigElsewhere(BuildContext context,
+    {required Rig rig,
+    required String? cwd,
+    required String projectName,
+    required String projectPath,
+    required List<List<SpecEntry>> specGroups,
+    required List<Worktree> worktrees,
+    required void Function(Widget) push,
+    required VoidCallback newWorktree}) async {
+  final copies = specGroups.where((c) => c.first.summary.name == rig.name).firstOrNull;
+  if (copies == null) {
+    toast(context, 'No team file for ${rig.name} in this folder.', kind: ToastKind.info);
+    return;
+  }
+  final current = worktrees.where((w) => worktreeRunsIn(worktrees, projectPath, w, cwd)).firstOrNull;
+  final others = [
+    for (final w in worktrees)
+      if (!identical(w, current)) w
+  ];
+  if (others.isEmpty) {
+    // Nowhere to start it yet: the same sheet as everywhere makes one.
+    newWorktree();
+    return;
+  }
+  String label(Worktree w) => identical(w, worktrees.first) ? 'Main checkout' : w.name;
+  final w = await showModalBottomSheet<Worktree>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          SectionLabel('Start ${rig.name} in'),
+          BorderedList(children: [
+            for (final w in others)
+              RowTile(
+                title: label(w),
+                meta: w.branch ?? 'detached HEAD',
+                metaMono: true,
+                trailing: const Chevron(),
+                onTap: () => Navigator.pop(ctx, w),
+              ),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  if (w == null || !context.mounted) return;
+  final spec = copies.where((c) => c.file.worktree == w.name).firstOrNull ?? copies.first;
+  push(SpecScreen(
+    file: spec.file,
+    text: spec.text,
+    projectName: projectName,
+    previewNow: true,
+    cwd: w.path,
+    rigName: worktreeRigName(rig.name, identical(w, worktrees.first) ? 'main' : w.name),
+    worktrees: worktrees,
+  ));
+}
+
+/// [startRigElsewhere] from a rig's ⋯ list, which has neither the project's team files nor its worktrees: reads them over SSH first.
+Future<void> startRigElsewhereFromRig(BuildContext context, Host host, Rig rig, String cwd, String projectName,
+    {required void Function(Widget) push, required void Function(String projectPath) newWorktree}) async {
+  final projectPath = mainCheckout(cwd);
+  final List<Worktree> worktrees;
+  final List<List<SpecEntry>> groups;
+  try {
+    (worktrees, groups, _) = await readForStart(host, projectPath);
+  } catch (e) {
+    if (context.mounted) toast(context, 'Couldn\'t list team files over SSH: $e', kind: ToastKind.problem);
+    return;
+  }
+  if (!context.mounted) return;
+  await startRigElsewhere(context,
+      rig: rig,
+      cwd: cwd,
+      projectName: projectName,
+      projectPath: projectPath,
+      specGroups: groups,
+      worktrees: worktrees,
+      push: push,
+      newWorktree: () => newWorktree(projectPath));
+}
+
 /// One group per spec: its copies across the main checkout and the worktrees, the main checkout's first.
 List<List<SpecEntry>> groupSpecs(List<SpecEntry> specs) {
   final byPath = <String, List<SpecEntry>>{};

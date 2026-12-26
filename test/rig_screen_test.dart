@@ -10,10 +10,11 @@ import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/models.dart';
 import 'package:pocket_rig/ui/rig/rig_graph.dart' show GraphSeatCard;
-import 'package:pocket_rig/ui/rig/rig_graph_phone.dart' show RigGraphPhone;
+import 'package:pocket_rig/ui/rig/graph_panel.dart' show GraphPanelBody, closeGraphPanel;
+import 'package:pocket_rig/ui/rig/rig_graph_phone.dart' show PhoneGraph, RigGraphPhone;
 import 'package:pocket_rig/ui/chat_screen.dart';
 import 'package:pocket_rig/ui/common.dart' show ErrorBanner;
-import 'package:pocket_rig/ui/kit.dart' show AgentRow, PageHeader;
+import 'package:pocket_rig/ui/kit.dart' show AgentRow, FilterPill, PageHeader;
 import 'package:pocket_rig/ui/permission_sheet.dart';
 import 'package:pocket_rig/ui/rig/rig_chat.dart';
 import 'package:pocket_rig/ui/rig/seat_graph.dart';
@@ -21,7 +22,7 @@ import 'package:pocket_rig/ui/rig/seat_sheet.dart';
 import 'package:pocket_rig/ui/rig/queue_board.dart' show QueueBoard;
 import 'package:pocket_rig/ui/rig/work_queue_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart';
-import 'package:pocket_rig/ui/app_icon.dart';
+import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/stop_rig.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -66,7 +67,7 @@ void main() {
   }
 
   Future<void> tab(WidgetTester tester, String label) async {
-    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.text(label)));
+    await tester.tap(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<')), matching: find.textContaining(label)));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -98,67 +99,40 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('five tabs on a running rig (Agents, Graph, Work, Code, Progress), four on a stopped one (no Graph): Agents lists every seat unfiltered, with Work and Activity under them; Work, Code and Progress hold the rest', (tester) async {
+  testWidgets('six tabs on a running team (Agents, Graph, Tiles, Output, Work, Details), four on a stopped one (no Graph, no Tiles): Agents lists every seat; Work is the board, Details the facts', (tester) async {
+    isDesktop = true; // the model is on the row on the Mac only
+    addTearDown(() => isDesktop = false);
     final handle = tester.ensureSemantics();
     await open(tester);
-    expect(title, findsOneWidget, reason: 'the rig\'s name (and its host) in the header');
+    expect(title, findsOneWidget, reason: 'the team\'s name in the header');
     expect(find.textContaining('auto every 15m', findRichText: true), findsNothing, reason: 'the header keeps one short line');
     final tabs = find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('TabStrip<'));
-    for (final t in ['Agents', 'Graph', 'Work 4', 'Code', 'Progress']) {
-      expect(find.descendant(of: tabs, matching: find.text(t)), findsOneWidget, reason: t);
+    for (final t in ['Agents', 'Graph', 'Tiles', 'Output', 'Work', 'Details']) {
+      expect(find.descendant(of: tabs, matching: find.textContaining(t)), findsOneWidget, reason: t);
+    }
+    for (final gone in ['Code', 'Progress']) {
+      expect(find.descendant(of: tabs, matching: find.text(gone)), findsNothing, reason: '$gone is not a tab of the canvas');
     }
     expect(find.text('All 4'), findsNothing, reason: 'no status filter chips');
-    // The header's one line: project · host · worktree; the four actions are tiles under it on a phone.
-    expect(find.textContaining(RegExp(r'^\d+ agents?$')), findsNothing, reason: 'the line has no agent count');
-    expect(find.text('feat/409-retry'), findsOneWidget, reason: 'the branch chip (git is known) takes the worktree chip\'s place');
-    expect(find.bySemanticsLabel('New'), findsOneWidget);
-    for (final a in ['Message all', 'Room', 'Reminders']) {
-      expect(find.bySemanticsLabel(a), findsNothing, reason: '$a is in the ⋯ menu');
-    }
-    expect(find.text('Rig tools'), findsNothing, reason: 'the old tools list is gone: its three are header actions');
-    expect(find.text('Shell here'), findsNothing, reason: 'no bottom bar: Shell here and Snapshot are in the ⋯ list');
+    expect(find.bySemanticsLabel('New'), findsNothing, reason: 'New is in the ⋯ list, not a button of the header');
+    expect(find.text('Shell here'), findsNothing, reason: 'Shell here and Snapshot are in the ⋯ list');
     expect(find.text('Snapshot'), findsNothing);
-    for (final s in ['lead', 'impl  gpt-5', 'review', 'tests  Codex']) {
-      expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true)), findsOneWidget, reason: s);
+    for (final s in ['lead', 'impl', 'gpt-5', 'review', 'tests', 'Codex']) {
+      expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining(s, findRichText: true)), findsWidgets, reason: s);
     }
 
     // Switching tabs doesn't move the header text.
     final titleAt = tester.getTopLeft(title);
-    // Work is a tab of its own (and the first few items sit under the agents, with the activity).
-    final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Work · 4 open'), 200, scrollable: list);
-    await tab(tester, 'Work 4');
+    await tab(tester, 'Work');
     expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put');
-    expect(find.byType(AgentRow), findsNothing, reason: 'the seats are on the Agents tab (a card may name its owner)');
     expect(find.byType(QueueBoard), findsOneWidget, reason: 'the Work tab is the board, as on the Mac');
-    // Code is another: the snapshot details, the branch and its PR.
-    await tab(tester, 'Code');
-    expect(find.textContaining('auto every 15m'), findsOneWidget, reason: 'the snapshot details are on Code');
-    expect(find.byWidgetPredicate((w) => w is AppIcon && w.kind == AppIconKind.worktree), findsWidgets, reason: 'the branch row uses the worktree glyph, as the chips do');
-    final code = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Code').last, 200, scrollable: code); // the tab says Code too
-    // Git is read over SSH once the seats say where the rig works.
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.scrollUntilVisible(find.text('#42 Retry 409s with backoff'), 200, scrollable: code); // the branch row is above it
-    expect(find.text('#42 Retry 409s with backoff'), findsOneWidget);
-    // Progress is its own tab.
-    await tab(tester, 'Progress');
+    await tab(tester, 'Details');
     expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put');
-    expect(find.text('Fix the flaky queue-sweep test'), findsOneWidget, reason: 'the slices are on the Progress tab');
-    // The checklist's wording for a screen reader tells under way from not started.
-    expect(find.bySemanticsLabel(RegExp('Implement it in the router: in progress')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Write the runbook note: to do')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Staging run: blocked')), findsOneWidget);
-    // A blocked step is red text, not only a small icon; its parent says how many steps under it are blocked.
-    final step = tester.widget<RichText>(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == 'Staging run'));
-    expect(step.text.style?.color, Tokens.light.removed);
-    expect(find.textContaining('1 blocked', findRichText: true), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Design the backoff: done')), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Stop team'), 100, scrollable: find.byType(Scrollable).last);
+    for (final row in ['Computer', 'Project', 'Folder', 'Worktree', 'Agents', 'Stop team']) {
+      expect(find.text(row), findsWidgets, reason: 'Details: $row');
+    }
     await tab(tester, 'Agents');
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1500)); // back to the top: the tab kept its scroll
-    await tester.pump();
     expect(find.descendant(of: find.byType(AgentRow), matching: find.textContaining('lead', findRichText: true)), findsOneWidget);
     handle.dispose();
     await close(tester);
@@ -196,10 +170,10 @@ void main() {
     // The Progress tab may add its own banner for the slices it couldn't read; the rig's is the same on every tab.
     final banner = find.byWidgetPredicate((w) => w is ErrorBanner && w.message == message);
     final titleAt = tester.getTopLeft(title);
-    for (final t in ['Work', 'Code', 'Progress', 'Agents']) {
+    for (final t in ['Work', 'Details', 'Agents']) {
       await tab(tester, t);
       // Progress and Work (the board reads the queue itself) may add the same message for their own failed read.
-      expect(banner, t == 'Progress' || t == 'Work' ? findsWidgets : findsOneWidget, reason: '$t tab');
+      expect(banner, t == 'Work' || t == 'Details' ? findsWidgets : findsOneWidget, reason: '$t tab');
       expect(tester.getTopLeft(title), titleAt, reason: 'the header stays put on $t');
     }
     await close(tester);
@@ -246,8 +220,20 @@ void main() {
   testWidgets('the Graph tab: a node tap opens the seat like its row, a long press the agent list',
       (tester) async {
     await open(tester, initialTab: 1);
+    expect(find.byType(PhoneGraph), findsOneWidget);
+    expect(find.byType(RigGraphPhone), findsNothing, reason: 'the graph first, the cards behind the List switch');
+    // A seat in the graph opens the graph panel.
+    await tester.tap(find.byType(GraphSeatCard).first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(GraphPanelBody), findsOneWidget, reason: 'a bottom sheet under 700 wide, the floating panel here (800 in this test)');
+    closeGraphPanel();
+    await tester.pumpAndSettle();
+    // The List: lead runs Claude Code: its row opens the chat, and so does its card in the list. No peek sheet in between.
+    await tester.tap(find.text('List'));
+    await tester.pump();
     expect(find.byType(RigGraphPhone), findsOneWidget);
-    // lead runs Claude Code: its row opens the chat, and so does its card in the list. No peek sheet in between.
     await tester.tap(find.byType(GraphSeatCard).first);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -257,6 +243,8 @@ void main() {
     await close(tester);
 
     await open(tester, initialTab: 1);
+    await tester.tap(find.text('List'));
+    await tester.pump();
     await tester.longPress(find.byType(GraphSeatCard).first);
     await tester.pumpAndSettle();
     expect(find.text('Agent details'), findsOneWidget, reason: 'the agent list');
@@ -270,9 +258,9 @@ void main() {
   testWidgets('Graph is a tab of its own on a running rig and not on a stopped one; Agents has no List | Map toggle', (tester) async {
     await open(tester);
     expect(find.text('Map'), findsNothing, reason: 'the graph is a tab now');
-    expect(find.byType(RigGraphPhone), findsNothing);
+    expect(find.byType(PhoneGraph), findsNothing);
     await tab(tester, 'Graph');
-    expect(find.byType(RigGraphPhone), findsOneWidget);
+    expect(find.byType(PhoneGraph), findsOneWidget);
     await close(tester);
 
     final store = await installFakes();
@@ -331,21 +319,19 @@ void main() {
     final store = await installFakes();
     await tester.pumpWidget(MaterialApp(home: phone(store, WorkScreen(rig: rigFromFixture('r-conveyor')))));
     await tester.pumpAndSettle();
-    for (final t in ['To do 2', 'In progress 1', 'Waiting 1', 'Done 0']) {
-      expect(find.text(t), findsOneWidget, reason: t);
+    for (final t in ['To do', 'In progress', 'Blocked', 'Done']) {
+      expect(find.widgetWithText(FilterPill, t), findsOneWidget, reason: t);
     }
     expect(find.text('Everyone'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
     await tester.tap(find.text('Handoffs'));
     await tester.pump();
     expect(find.byType(RigChatMessage), findsNWidgets(4));
-    expect(find.text('To do 2'), findsNothing, reason: 'Handoffs lists every item, no columns');
+    expect(find.widgetWithText(FilterPill, 'In progress'), findsNothing, reason: 'Handoffs lists every item, no columns');
     await tester.tap(find.text('Board'));
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString().startsWith('Segmented<')), findsOneWidget, reason: 'one strip');
-    await tester.ensureVisible(find.text('Done 0'));
-    await tester.pumpAndSettle(); // the strip is at its end: the chevron over it is gone
-    await tester.tap(find.text('Done 0'));
+    await tester.tap(find.widgetWithText(FilterPill, 'Done'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing finished today'), findsOneWidget);
     expect(find.text('Tasks move here when they finish.'), findsOneWidget);
@@ -365,6 +351,7 @@ void main() {
       final store = await installFakes();
       OpenRigClient.factory = (h) => OpenRigClient(h,
           httpClient: MockClient((req) async {
+            if (req.url.path == '/api/rigs/nodes') return http.Response('', 404); // a daemon without the bulk read: the team reads are the slow ones
             if (!req.url.path.endsWith('/nodes')) return fakeDaemon(h).get(req.url);
             log.add(req.url.path);
             await gate.future;
@@ -422,5 +409,31 @@ void main() {
       expect(find.byType(ErrorBanner), findsOneWidget);
       await close(tester);
     });
+  });
+
+  testWidgets('Details: the Team file row shows the launch record\'s file name; without a record there is no row and the daemon is asked once', (tester) async {
+    for (final record in [true, false]) {
+      final store = await installFakes();
+      var reads = 0;
+      final inner = OpenRigClient.factory;
+      OpenRigClient.factory = (h) => OpenRigClient(h,
+          httpClient: MockClient((req) async {
+            if (req.url.path == '/api/bootstrap') {
+              reads++;
+              return http.Response(record ? '[{"rigId":"r-conveyor","sourceKind":"rig_spec","sourceRef":"/x/team.yaml","createdAt":"2026-12-19T09:00:00Z"}]' : '[]', 200);
+            }
+            return fakeDaemon(h).get(req.url);
+          }));
+      addTearDown(() => OpenRigClient.factory = inner);
+      AppScope.resetClients();
+      await tester.pumpWidget(MaterialApp(home: phone(store, RigScreen(rig: rigFromFixture('r-conveyor'), projectName: 'app', open: RigTab.details))));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Team file'), record ? findsOneWidget : findsNothing);
+      if (record) expect(find.text('team.yaml'), findsOneWidget);
+      expect(reads, 1, reason: 'read once');
+      await close(tester);
+    }
   });
 }

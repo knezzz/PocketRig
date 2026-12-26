@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 
 import 'animated_cards.dart';
 import 'empty_note.dart';
+import '../data/host_store.dart' show isDesktop;
 import '../data/chat_cache.dart';
 import '../data/core_answer.dart';
 import '../data/core_app.dart';
 import '../data/core_ask.dart';
 import '../data/fleet.dart';
-import '../data/needs_you.dart' show askMoved, askSig, askerRig, attentionTarget;
+import '../data/needs_you.dart' show AnsweredAsk, askerRig, attentionTarget, isMissedDuty, isNotice, isUpdateItem;
 import '../data/usage_rings.dart';
 import '../main.dart';
 import '../models.dart';
@@ -17,17 +18,19 @@ import '../terminal/transport.dart';
 import 'chat_screen.dart';
 import 'common.dart';
 import 'desktop_shell.dart';
+import 'full_message.dart' show QueueMessageView;
 import 'inbox/answering.dart';
 import 'inbox/core_ask_card.dart';
 import 'inbox/needs_you_card.dart';
+import '../data/person_reply.dart' show dismissVerb;
 import 'inbox/person_reply.dart';
 import 'permission_card.dart' show OpenAgent, RequestCard;
 import 'kit.dart';
+import 'page_column.dart';
 import 'loose_agent_screen.dart';
 import 'needs_you_banner.dart' show inboxRequests;
-import 'rig/queue_board.dart' show boardColors, boardMark, forYou, rowStatus;
+import 'rig/queue_board.dart' show TaskRow;
 import 'rig/rig_chat.dart';
-import 'rig/work_queue_screen.dart' show isOpenQueueState;
 import '../api/openrig_client.dart' show OpenRigClient;
 import 'status_shape.dart';
 import 'theme.dart';
@@ -38,13 +41,15 @@ import 'agent_panels_sheet.dart' show questionsOnOpen;
 /// The Inbox: what's waiting on you on every host, answerable right on its card, then the newest handoffs seats
 /// sent each other. Working agents are in the sidebar.
 class RecentScreen extends StatefulWidget {
-  const RecentScreen({super.key, this.visible = true, this.column = false, this.onEmpty});
+  const RecentScreen({super.key, this.visible = true, this.embedded = false, this.embeddedMax = 2, this.onEmpty});
 
   /// Told when the screen starts or stops being empty (it shows only 'Nothing needs you': no card, problem, handoff or note).
   final ValueChanged<bool>? onEmpty;
 
-  /// The Inbox as a column beside the Rigs home: a small 'INBOX · N  Open ›' label instead of the page header.
-  final bool column;
+  /// Only the ask cards (the first [embeddedMax], then 'N more need you ›'), answerable in place, for the Mac Home: no page, no
+  /// header, no task changes. [onEmpty] is then told whether there is no ask to show.
+  final bool embedded;
+  final int embeddedMax;
 
   /// On screen: only then are the agents' logs read over SSH.
   final bool visible;
@@ -76,7 +81,7 @@ class _RecentScreenState extends State<RecentScreen> {
   final Map<String, String> _pendingFor = {};
 
   /// Answered from here: hidden until the feed catches up.
-  final Map<String, (DateTime, String)> _answered = {};
+  final Map<String, AnsweredAsk> _answered = {};
 
   @override
   void initState() {
@@ -177,17 +182,6 @@ class _RecentScreenState extends State<RecentScreen> {
     });
   }
 
-  /// The card was answered and the seat still reports that ask: hidden until it asks something else.
-  bool _justAnswered(String key, Seat seat) {
-    final a = _answered[key];
-    if (a == null) return false;
-    if (askMoved(seat, a.$2, a.$1) || DateTime.now().difference(a.$1) > const Duration(seconds: 30)) {
-      _answered.remove(key);
-      return false;
-    }
-    return true;
-  }
-
   /// Open agent: its conversation (a runtime without one: its terminal).
   void _openSeat(Host host, String rigName, Seat seat, {bool quiet = false}) {
     useHost(context, host);
@@ -211,8 +205,7 @@ class _RecentScreenState extends State<RecentScreen> {
     final store = AppScope.of(context);
     _syncFeeds(store.hosts);
     final k = Tokens.of(context);
-    return Scaffold(
-      body: ListenableBuilder(
+    final body = ListenableBuilder(
         listenable: _merged,
         builder: (context, _) {
           final now = DateTime.now();
@@ -239,7 +232,7 @@ class _RecentScreenState extends State<RecentScreen> {
               }
               final s = item.seat ?? item.loose!.toSeat();
               final key = _key(f.host, s);
-              if (_justAnswered(key, s)) continue;
+              if (_answered[key]?.hides(s) ?? false) continue;
               _wantPending(f, s);
               entries.add((
                 key,
@@ -309,23 +302,52 @@ class _RecentScreenState extends State<RecentScreen> {
           // An answered card stays on screen but is no longer waiting: the counts leave it out, as the badge does.
           final waiting = entries.length - [for (final f in feeds) for (final t in _tracked.keys) if (t.startsWith('${f.host.id}|') && !(_core[f.host.id]?.$2 ?? const <CoreAsk>[]).any((a) => t == '${f.host.id}|${a.requestId}')) t].length;
           final coreNote = [for (final f in feeds) if (_core[f.host.id] case (final app, _)? when app.state == CoreAppState.noPerson || app.state == CoreAppState.failed) (f, app)].firstOrNull;
+          // FYI updates to the person: listed by themselves, never counted or marked as needing you.
+          final updates = [
+            for (final f in feeds)
+              for (final item in f.updateItems)
+                if (item.action case final i?) (f, i)
+          ];
           final handoffs = ([
             for (final f in feeds)
               for (final i in _handoffs[f.host.id] ?? const <QueueItem>[]) (i, f)
           ]..sort((a, b) => (b.$1.updated ?? b.$1.created ?? DateTime(0)).compareTo(a.$1.updated ?? a.$1.created ?? DateTime(0))))
               .take(20);
-          final list = RefreshIndicator(
+          if (widget.embedded) {
+            if (_reportedEmpty != entries.isEmpty) {
+              _reportedEmpty = entries.isEmpty;
+              WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(entries.isEmpty) : null);
+            }
+            if (entries.isEmpty) return const SizedBox.shrink();
+            final more = entries.length - widget.embeddedMax;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AnimatedCards(cards: [for (final (key, card) in entries.take(widget.embeddedMax)) (key, card())]),
+              if (more > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(onPressed: () => inboxRequests.value++, child: Text('$more more ${more == 1 ? 'needs' : 'need'} you ›')),
+                ),
+            ]);
+          }
+          final list = PageColumn(
+              maxWidth: capWidth(720),
+              alignment: Alignment.topLeft,
+              child: RefreshIndicator(
                 onRefresh: _refresh,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  padding: isDesktop ? pagePadding() : const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
                     if (coreNote case (final f, final app)) CoreAppNote(app, host: many ? f.host.name : null),
-                    // A computer that doesn't answer is named: nothing on it can be answered until it does.
-                    for (final f in feeds)
-                      if (f.error != null) _offline(k, f),
                     // Cards come and go with an animation (a new one grows in, one that is answered folds away).
                     if (entries.isNotEmpty) AnimatedCards(cards: [for (final (key, card) in entries) (key, card())]),
-                    if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
+                    if (updates.isNotEmpty) ...[
+                      _label(k, 'Updates · ${updates.length}'),
+                      for (final (f, i) in updates) KeyedSubtree(key: ValueKey('update|${f.host.id}|${i.id}'), child: _attentionCard(f, i)),
+                    ],
+                    // A computer that doesn't answer is named below what needs you: nothing on it can be answered until it does.
+                    for (final f in feeds)
+                      if (f.error != null) _offline(k, f),
+                    if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || updates.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
                       Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
                     // Problems the app toasted, still here after the toast went.
                     if (toastProblems.value case final problems when problems.isNotEmpty) ...[
@@ -366,9 +388,10 @@ class _RecentScreenState extends State<RecentScreen> {
                       _label(k, 'Task changes'),
                       BorderedList(children: [
                         for (final (i, f) in handoffs)
-                          _TaskChange(
+                          TaskRow(
                             i,
                             yours: {for (final id in _feedIds(f)) id},
+                            tail: _taskTail(i),
                             onTap: () {
                               useHost(context, f.host);
                               showHandoff(context, i);
@@ -378,24 +401,18 @@ class _RecentScreenState extends State<RecentScreen> {
                     ],
                   ],
                 ),
-              );
+              ));
           final empty = entries.isEmpty && coreNote == null && toastProblems.value.isEmpty && handoffs.isEmpty && feeds.every((f) => f.loaded);
           if (widget.onEmpty != null && empty != _reportedEmpty) {
             _reportedEmpty = empty;
             WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onEmpty?.call(empty) : null);
           }
           return Column(children: [
-            if (widget.column)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: Row(children: [
-                  Text('Needs you · $waiting', style: mono(context, size: kSmall, color: k.muted).copyWith(fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  TextButton(onPressed: () => inboxRequests.value++, child: const Text('Open ›')),
-                ]),
-              )
-            else
-              PageHeader(title: waiting == 0 ? 'Needs you' : 'Needs you $waiting'),
+            PageHeader(
+              title: 'Needs you',
+              // The cards stay where they are until answered (the ask order is kept), so that is the one promise made.
+              subtitle: waiting == 0 ? null : Text('$waiting ${waiting == 1 ? 'thing is' : 'things are'} waiting. Each stays where it is until you answer.'),
+            ),
             Expanded(
               // The page names a computer that doesn't answer; the Teams home already does, so that alone brings no column.
               child: empty && feeds.every((f) => f.error == null)
@@ -404,8 +421,8 @@ class _RecentScreenState extends State<RecentScreen> {
             ),
           ]);
         },
-      ),
     );
+    return widget.embedded ? body : Scaffold(body: body);
   }
 
   Widget _offline(Tokens k, HostFeed f) => Padding(
@@ -413,7 +430,7 @@ class _RecentScreenState extends State<RecentScreen> {
         child: Row(children: [
           const StatusShape(Status.unreachable, size: 10, semantics: false),
           const SizedBox(width: 8),
-          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, color: k.muted))),
+          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: Status.failed.color(k)))),
           TextButton(onPressed: () => f.refresh(), child: const Text('Retry')),
         ]),
       );
@@ -436,7 +453,7 @@ class _RecentScreenState extends State<RecentScreen> {
       age: s.waitingSince,
       pending: _pending[key],
       onOpen: () => _openSeat(f.host, r.rig.name, s),
-      onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
+      onAnswered: () => setState(() => (_answered[key] ??= AnsweredAsk()).mark(s)),
     );
   }
 
@@ -451,30 +468,40 @@ class _RecentScreenState extends State<RecentScreen> {
       age: a.since ?? a.heardAt,
       pending: _pending[key],
       onOpen: () => _openLoose(f, a),
-      onAnswered: () => setState(() => _answered[key] = (DateTime.now(), askSig(s))),
+      onAnswered: () => setState(() => (_answered[key] ??= AnsweredAsk()).mark(s)),
     );
   }
 
   Widget _attentionCard(HostFeed f, AttentionItem i) {
     final role = i.asker?.split('@').first;
     final rigName = askerRig(i.asker);
-    final wants = switch (i.answerVerb) {
+    final wants = isMissedDuty(i) ? 'missed a scheduled call' : isNotice(i) ? 'sent you a notice' : isUpdateItem(i) ? 'sent you an update' : switch (i.answerVerb) {
       'answer' => 'asked you something',
       'approve' => 'needs approval',
       'resolve' => 'is blocked',
       _ => 'needs you',
     };
     final target = attentionTarget(f.rigs, i.asker);
+    final dismissable = i.queueId != null && dismissVerb(i) != null;
     return RequestCard(
       title: '${role ?? 'An agent'} $wants',
       where: _where(f.host, i.projectRoot, rigName),
       age: i.at == null ? null : ago(i.at),
+      // An update or a missed call is not an ask: the card is neutral (no amber, no mark) and has no reply box.
+      done: isNotice(i) || isUpdateItem(i),
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(i.summary, style: TextStyle(fontSize: kText, height: 1.45)),
-        if (target case (final rig, final seat))
-          OpenAgent(onPressed: () => _openSeat(f.host, rig, seat)),
-        if (personReplyBoxOn(f, f.api, i) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+        QueueMessageView(api: f.api, id: i.queueId, summary: i.summary),
+        if (!isNotice(i) && !isUpdateItem(i)) if (personReplyBoxOn(f, f.api, i, dismiss: false) case final box?) Padding(padding: const EdgeInsets.only(top: 10), child: box),
+        // One footer on every card that is a row on its daemon: Dismiss, then Open agent, at the right.
+        if (dismissable || target != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                if (dismissable) RowDismiss(feed: f, api: f.api, item: i),
+                if (dismissable && target != null) const SizedBox(width: 12),
+                if (target case (final rig, final seat)) OpenAgent(alone: !dismissable, onPressed: () => _openSeat(f.host, rig, seat)),
+              ])),
       ]),
     );
   }
@@ -484,53 +511,9 @@ class _RecentScreenState extends State<RecentScreen> {
 Future<String?> askReply(BuildContext context, String session) =>
     inputSheet(context, title: 'Reply to $session', action: 'Send', lines: 2);
 
-/// One task in "Task changes": the Work card's edge, shape and state word in its colour, then the age of its last change, the
-/// agent (whoever is not you) and the team. The age comes before agent and team so a narrow phone cuts only the team.
-class _TaskChange extends StatelessWidget {
-  const _TaskChange(this.q, {required this.yours, required this.onTap});
-  final QueueItem q;
-  final Set<String> yours;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final you = forYou(q, yours);
-    final tone = rowStatus(q, yours);
-    final colors = boardColors(k, q, tone);
-    final word = you ? 'for you' : q.state.replaceAll('-', ' ');
-    final person = OpenRigClient.isPerson(q.destinationSession);
-    final who = (person ? q.sourceSession : q.destinationSession)?.split('@');
-    final title = q.summary.isEmpty ? q.id : q.summary;
-    final row = RowTile(
-      minHeight: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      openLabel: '$title, $word',
-      onTap: onTap,
-      leading: SizedBox(width: 14, child: boardMark(context, q, tone)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, height: 1.3, color: isOpenQueueState(q.state) ? null : k.muted)),
-        Text.rich(
-          TextSpan(children: [
-            TextSpan(text: word, style: TextStyle(color: colors.word ?? k.muted, fontWeight: you ? FontWeight.w600 : null)),
-            TextSpan(text: [
-              '',
-              if (q.updated != null) ago(q.updated),
-              if (who != null) ...[who.first, if (who.length > 1) who.last],
-            ].join(' · ')),
-          ]),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: kSmall, color: k.muted),
-        ),
-      ]),
-    );
-    return Stack(children: [
-      Material(color: colors.fill ?? Colors.transparent, child: row),
-      if (colors.edge != null) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: colors.edge!)),
-    ]);
-  }
+/// A task change's quiet words: the age of its last change, the agent (whoever is not you) and the team. The age comes first so a
+/// narrow phone cuts only the team.
+List<String> _taskTail(QueueItem q) {
+  final who = (OpenRigClient.isPerson(q.destinationSession) ? q.sourceSession : q.destinationSession)?.split('@');
+  return [if (q.updated != null) ago(q.updated), if (who != null) ...[who.first, if (who.length > 1) who.last]];
 }

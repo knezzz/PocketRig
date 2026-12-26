@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_rig/ui/status_shape.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/needs_you.dart' show needsYouCount;
@@ -119,47 +118,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Settings lists hosts in Enabled and Disabled groups, hides an empty one, and has no switch on the rows',
-      (tester) async {
-    final store = await installFakes();
-    addTearDown(() {
-      homelab.enabled = true;
-      macbook.enabled = true;
-    });
-    Future<void> show() async {
-      await tester.pumpWidget(AppScope(store: store, child: MaterialApp(home: HostsScreen(key: UniqueKey()))));
-      await tester.pump(const Duration(seconds: 1));
-    }
-
-    Finder under(String label, String host) => find.descendant(
-        of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first, matching: find.text(host));
-    await show();
-    expect(find.text('Enabled'), findsOneWidget);
-    expect(find.text('Disabled'), findsNothing, reason: 'an empty group is hidden');
-    expect(under('Enabled', 'homelab'), findsOneWidget);
-    expect(under('Enabled', 'macbook'), findsOneWidget);
-    expect(find.descendant(of: find.byType(HostStateTile), matching: find.byType(Switch)), findsNothing);
-    final marks = tester.widgetList<StatusShape>(find.descendant(of: find.byType(HostStateTile), matching: find.byType(StatusShape)));
-    expect(marks.map((m) => m.status), contains(Status.ok), reason: 'an online computer is the still ring');
-    expect(marks.map((m) => m.status), isNot(contains(Status.working)), reason: 'and never spins');
-
-    await store.setEnabled(macbook, false);
-    await show();
-    expect(find.text('Enabled'), findsOneWidget);
-    expect(find.text('Disabled'), findsOneWidget);
-    expect(under('Enabled', 'homelab'), findsOneWidget);
-    expect(under('Disabled', 'macbook'), findsOneWidget);
-    expect(find.text('+ Add computer'), findsOneWidget, reason: 'once, on the first group');
-
-    await store.setEnabled(homelab, false);
-    await show();
-    expect(find.text('Enabled'), findsNothing, reason: 'no enabled host: the group is hidden');
-    expect(find.text('Disabled'), findsOneWidget);
-    expect(find.text('+ Add computer'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 5));
-  });
-
   testWidgets('a link from an off host opens nothing and says so; it does not fall back to the active host',
       (tester) async {
     final store = await installFakes();
@@ -179,6 +137,23 @@ void main() {
     expect(find.byType(ChatScreen), findsNothing);
     expect(find.byType(TerminalScreen), findsNothing);
     expect(key.currentState!.widget.pages.length, before);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a notification link for a rig seat (by its Claude session id) opens the seat, not a loose-agent page', (tester) async {
+    final store = await installFakes();
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(navigatorKey: key, home: const Scaffold(body: SizedBox()))));
+    unawaited(DeepLinks(store, key).handle(Uri.parse('pocketrig://agent/sess-lead?host=homelab')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // the frame the link waits for, then the fake daemon's answers
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    }
+    final chat = tester.widget<ChatScreen>(find.byType(ChatScreen).first);
+    expect(chat.loose, isNull, reason: 'a seat, not a loose copy (that opens as ChatScreen(rigName: no team, loose: ...))');
+    expect(chat.rigName, 'conveyor');
+    expect(chat.seat.sessionName, 'lead@conveyor');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

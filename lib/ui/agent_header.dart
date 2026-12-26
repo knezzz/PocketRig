@@ -1,4 +1,4 @@
-import 'main_agent.dart';
+import 'main_agent.dart' show MainMarkOfSeat;
 import 'package:flutter/material.dart';
 
 import '../data/fleet.dart' show fleet;
@@ -6,12 +6,10 @@ import '../data/host_store.dart' show isDesktop;
 import '../main.dart' show AppScope;
 import '../models.dart';
 import 'agent_view_switch.dart';
-import 'progress_bar.dart';
-import 'questions_tab.dart' show asksSpoken, seatStatusOf;
+import 'questions_tab.dart' show asksSpoken, statusOf;
 import 'status_shape.dart';
 import 'kit.dart' show pageHasBack;
 import 'theme.dart';
-import 'usage_strip.dart' show contextColor, contextWeight;
 
 /// The one header of an agent's chat and terminal, one row: back, the runtime's mark with the state's shape at its
 /// corner, the name, the meta line, the branch, then Terminal | Chat, the panels toggle and ⋯. On a narrow window the meta
@@ -67,7 +65,6 @@ class AgentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final s = seat;
-    final pct = s?.contextUsedPercent;
     final t = Theme.of(context).textTheme;
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     // Under another header (no Back of its own: the rig's bar), it sits right against it.
@@ -76,12 +73,22 @@ class AgentHeader extends StatelessWidget {
     final mark = s == null ? null : StatusIcon.agent(runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
     final limit = s == null ? null : usageLimitLine(s);
-    final sub = limit == null
+    final model = s == null || !s.isAgent ? null : seatModelLabel(s, effort: true);
+    final line = model == null
         ? subtitle
+        : Row(children: [
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: Text(model, style: TextStyle(fontSize: kSmall, color: k.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 8),
+            Expanded(child: subtitle),
+          ]);
+    final sub = limit == null
+        ? line
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [subtitle, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))]);
+            children: [line, Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: limitColor(k)))]);
     final worktree = worktreeName(s?.cwd);
     final chip = branch == null
         ? null
@@ -98,21 +105,22 @@ class AgentHeader extends StatelessWidget {
                 child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
-    final heading = Text(title, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis);
+    // A long title wraps to two lines (stacked under the controls when it does not fit beside them, below).
+    final heading = Text(title, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis);
     final name = s == null || !s.isAgent
         ? heading
         : Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(child: heading),
-            if (isDesktop) MainMarkOfSeat(s),
+            MainMarkOfSeat(s),
             const SizedBox(width: 8),
             // Needs you while the agent has an ask open to you, even when its session is idle.
             if (context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.active case final host?)
               ListenableBuilder(
                   listenable: fleet.feedFor(host),
-                  builder: (context, _) => StatusShape(seatStatusOf(s, fleet.feedFor(host)),
+                  builder: (context, _) => StatusShape(statusOf(s, fleet.feedFor(host)),
                       size: 14, label: asksSpoken(s, fleet.feedFor(host))))
             else
-              StatusShape(Status.of(s.state), size: 14),
+              StatusShape(statusOf(s, null), size: 14),
           ]);
     final hasBack = showBack && pageHasBack(context);
     return Material(
@@ -127,7 +135,19 @@ class AgentHeader extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 640;
-              return Row(children: [
+              // A phone title that does not fit beside the controls (back, logo, switch, menu, status) goes full width under them, up to two
+              // lines, so it is never cut mid-word; the header grows only then. The room beside the controls is about 250 px less than the row.
+              final titlePainter = TextPainter(
+                  text: TextSpan(text: title, style: t.titleMedium), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)
+                ..layout();
+              final titleWidth = titlePainter.width;
+              titlePainter.dispose();
+              final stacked = !wide && titleWidth > box.maxWidth - 250 - 48 * extraActions.length;
+              final titleBlock = Semantics(
+                header: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [name, sub]),
+              );
+              final row = Row(children: [
                 if (hasBack)
                   IconButton(
                     tooltip: 'Back',
@@ -135,6 +155,9 @@ class AgentHeader extends StatelessWidget {
                     icon: const Icon(Icons.chevron_left, size: 26),
                   ),
                 if (mark != null) ...[mark, const SizedBox(width: 8)],
+                if (stacked)
+                  const Spacer()
+                else
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -152,26 +175,19 @@ class AgentHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // The Mac: the context % right before the Info icon (and a 2 px line along the header's bottom edge, below).
-                if (isDesktop && s != null && pct != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k)).copyWith(fontWeight: contextWeight(pct))),
-                  ),
-                // The phone: the main agent, one tap to its Chat, in every header.
-                if (!isDesktop) const MainAgentChip(compact: true),
                 // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
                 ...extraActions,
                 if (showing != null && onSwitch != null)
                   Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, iconOnly: !wide && !isDesktop && mainAgentOf(context) != null, onChanged: (_) => onSwitch!())),
+                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, onChanged: (_) => onSwitch!())),
                 if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
                 ),
               ]);
+              return stacked ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [row, titleBlock]) : row;
             })),
             if (bottom != null)
               Padding(
@@ -181,10 +197,10 @@ class AgentHeader extends StatelessWidget {
               ),
             // A phone's tabs and their rule run edge to edge; the Mac's keep the cards' edges.
             if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
-            if (gitLine != null || (s != null && !isDesktop && pct != null))
+            if (gitLine != null)
               Padding(
                 // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo (8 inside its slot).
-                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, gitLine == null ? 8 : 0, isDesktop ? 40 : 20, 0),
+                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, 0, isDesktop ? 40 : 20, 0),
                 child: Row(children: [
                   // The logo sits after Back: the same button, unseen and flat, keeps the line under it.
                   if (isDesktop && tabs == null && hasBack)
@@ -196,30 +212,12 @@ class AgentHeader extends StatelessWidget {
                             maintainAnimation: true,
                             maintainState: true,
                             child: IconButton(onPressed: null, icon: Icon(Icons.chevron_left, size: 26)))),
-                  if (gitLine != null) Expanded(child: gitLine!),
-                  if (s != null && !isDesktop && pct != null) ...[
-                    if (gitLine != null) ...[const SizedBox(width: 8), SizedBox(width: 32, child: ContextBar(pct, height: 4))]
-                    else Expanded(child: ContextBar(pct, height: 4)),
-                    const SizedBox(width: 8),
-                    Text('${pct.round()}%', style: mono(context, size: kSmall, color: contextColor(pct, k))),
-                  ],
+                  Expanded(child: gitLine!),
                 ]),
               ),
           ]),
         ),
       ),
-        // The Mac: the context as a 2 px line along the bottom edge (over its 1 px border), from the left, no track.
-        if (isDesktop && s != null && pct != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(widthFactor: (pct / 100).clamp(0.0, 1.0), child: ColoredBox(color: contextColor(pct, k), child: const SizedBox.expand())),
-            ),
-          ),
       ]),
     );
   }

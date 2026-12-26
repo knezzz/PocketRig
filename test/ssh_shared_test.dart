@@ -110,7 +110,7 @@ void main() {
     await expectLater(sshSocket(down), throwsA(isA<SocketException>().having((e) => e.message, 'message', '100.64.0.5')));
   });
 
-  test('a server that allows two channels: the third goes to another connection, and the limit is remembered', () async {
+  test('a server that allows two channels: the third goes to another connection, and the first lives on', () async {
     final made = <_Client>[], used = <SSHClient, int>{};
     final pool = SshPool((h) async {
       final c = _Client();
@@ -128,6 +128,7 @@ void main() {
     }
     expect(made, hasLength(3));
     expect(used.values, everyElement(2));
+    expect(made.any((c) => c.closed), isFalse);
     // Refused with nothing else open: that is the server's answer.
     await expectLater(pool.openChannel(Host(id: 'n', name: 'n', address: 'a', sshUser: 'u'), (_) async => throw SSHChannelOpenError(1, 'no')),
         throwsA(isA<SSHChannelOpenError>()));

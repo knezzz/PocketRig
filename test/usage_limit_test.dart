@@ -52,12 +52,11 @@ void main() {
     expect(usageLimitLine(asking, now), isNull);
   });
 
-  test('a seat at its limit does not count as working: the folder is not green, the host count leaves it out', () {
+  test('a seat at its limit does not count as working: the host count leaves it out', () {
     final working = Seat.fromJson(node(activity: 'working'));
     final limited = Seat.fromJson(node(limit: {'rung': 'r', 'observedAt': 'x', 'resetsAt': null}));
     final tally = SeatTally(null, [RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: 1, runningCount: 1, attentionCount: 0, status: 'running'), [limited])], const []);
     expect(tally.working, 0);
-    expect(folderColor(Tokens.light, needs: tally.needs, working: tally.working), Tokens.light.muted);
     expect(SeatTally(null, [RigWithSeats(Rig(id: 'r', name: 'r', nodeCount: 1, runningCount: 1, attentionCount: 0, status: 'running'), [working])], const []).working, 1);
   });
 

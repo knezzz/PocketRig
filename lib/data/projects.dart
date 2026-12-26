@@ -100,8 +100,8 @@ String tmuxSafe(String s) =>
 String projectShellSession(String path) => 'rp-${tmuxSafe(path.split('/').where((p) => p.isNotEmpty).lastOrNull ?? 'home')}';
 
 /// The project shells among the host's tmux sessions (`name`, `folder` pairs from the scan): the `rp-*` ones.
-List<ProjectShell> projectShells(Iterable<(String, String)> sessions) =>
-    [for (final (name, path) in sessions) if (name.startsWith('rp-') && path.startsWith('/')) ProjectShell(name, path)];
+List<ProjectShell> projectShells(Iterable<(String, String)> sessions, [Map<String, String> commands = const {}]) =>
+    [for (final (name, path) in sessions) if (name.startsWith('rp-') && path.startsWith('/')) ProjectShell(name, path, command: commands[name])];
 
 /// The command typed into a fresh login shell to open a project shell.
 ///

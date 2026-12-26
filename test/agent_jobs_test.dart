@@ -151,13 +151,23 @@ void main() {
 
     // On a shell: the terminal turns blue, and the rig's active view lists every running agent.
     const k = Tokens.dark;
-    expect(Status.shell.edge(k), k.added, reason: 'a shell says Working: the Working green');
+    expect(Status.shell.edge(k), k.shell, reason: 'a shell says Working, in the shell blue');
     expect(Status.shell.termBg(k), isNot(k.termBg));
+    // The one wash: work items and tiles; the quiet states stay on their ground.
+    expect(Status.working.wash(k, k.surface), isNot(k.surface));
+    expect(Status.failed.wash(k, k.surface), k.surface, reason: 'a failed terminal stays neutral');
+    expect(Status.failed.wash(k, k.surface, color: k.removed), isNot(k.surface), reason: 'a failed task card is red');
+    expect(Status.idle.wash(k, k.surface), k.surface);
     final f = Fleet();
     final agent = Seat(rigId: 'r', logicalId: 'qa', runtime: 'claude-code')..jobs = idle;
     final quiet = Seat(rigId: 'r', logicalId: 'idle', runtime: 'claude-code');
-    expect(f.rigSeatsShown('r', [agent, quiet]), [agent, quiet], reason: 'on a shell and idle both run: both listed');
+    expect(f.rigSeatsShown('r', [agent, quiet]), [agent], reason: 'working and watched: the one on a shell is listed, the idle one is only in all');
     final working = Seat(rigId: 'r', logicalId: 'w', runtime: 'claude-code', activity: 'working');
-    expect(f.rigSeatsShown('r', [agent, quiet, working]), [agent, quiet, working]);
+    expect(f.rigSeatsShown('r', [agent, quiet, working]), [agent, working]);
+  });
+
+  test('a pane title is the chat title: Claude state glyph and placeholder and a host name dropped, a colon kept', () {
+    const out = '@@title:a:✳ Fix: the retry\n@@title:b:⠂ Rig UI\n@@title:c:✳ Claude Code\n@@title:d:llama\n@@title:f:[vim]\n@@title:g:~/src\n@@title:e:\n';
+    expect(AgentJob.parseTitles(out), {'a': 'Fix: the retry', 'b': 'Rig UI'});
   });
 }

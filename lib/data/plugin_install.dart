@@ -86,7 +86,7 @@ Future<GitCandidate> cloneForReview(Host host, String url) async {
   final dir = '$_base/$name';
   return SshExec.use(host, (ssh) async {
     Future<String> login(String script) =>
-        ssh.runLogin('sh -c ${shQuote(script)}').timeout(const Duration(seconds: 120));
+        ssh.runLogin('sh -c ${shQuote(script)}', timeout: const Duration(seconds: 120));
     final cloned = await login('mkdir -p $_base && GIT_TERMINAL_PROMPT=0 git clone --depth 1 -- ${shQuote(url.trim())} $dir 2>&1 '
         '&& echo pocketrig-cloned');
     if (!cloned.contains('pocketrig-cloned')) {
@@ -138,7 +138,7 @@ class GitUpdate {
 Future<GitUpdate?> fetchGitUpdate(Host host, Plugin p) => SshExec.use(host, (ssh) async {
       _checkId(p.id);
       final dir = '$_base/${p.id}';
-      Future<String> login(String script) => ssh.runLogin('sh -c ${shQuote(script)}').timeout(const Duration(seconds: 120));
+      Future<String> login(String script) => ssh.runLogin('sh -c ${shQuote(script)}', timeout: const Duration(seconds: 120));
       final out = await login('cd $dir && GIT_TERMINAL_PROMPT=0 git fetch 2>&1 && echo pocketrig-fetched');
       if (!out.contains('pocketrig-fetched')) {
         throw OpenRigException('git: ${out.trim().split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ?? 'fetch failed'}');
@@ -158,8 +158,7 @@ Future<GitUpdate?> fetchGitUpdate(Host host, Plugin p) => SshExec.use(host, (ssh
 Future<void> applyGitUpdate(GitUpdate u) => SshExec.use(u.host, (ssh) async {
       _checkId(u.plugin.id);
       final out = await ssh
-          .runLogin('sh -c ${shQuote('cd $_base/${u.plugin.id} && git merge --ff-only ${u.sha} 2>&1 && echo pocketrig-merged')}')
-          .timeout(const Duration(seconds: 120));
+          .runLogin('sh -c ${shQuote('cd $_base/${u.plugin.id} && git merge --ff-only ${u.sha} 2>&1 && echo pocketrig-merged')}', timeout: const Duration(seconds: 120));
       if (!out.contains('pocketrig-merged')) {
         throw OpenRigException('git: ${out.trim().split('\n').where((l) => l.trim().isNotEmpty).lastOrNull ?? 'merge failed'}');
       }

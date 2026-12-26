@@ -95,7 +95,7 @@ class HostStore extends ChangeNotifier {
       logWarning('hosts: could not read the saved computers: $e');
       // Only iOS's locked-phone status (errSecInteractionNotAllowed, passed as details) is worth trying again. A Mac's Deny on the
       // keychain dialog would raise it again every 5 s, and a damaged list or an Android decrypt error is not fixed by waiting.
-      if (e is PlatformException && e.details == lockedStatus) _retry = Timer(const Duration(seconds: 5), load);
+      if (_isLocked(e)) _retry = Timer(const Duration(seconds: 5), load);
       notifyListeners();
       return;
     }
@@ -152,8 +152,11 @@ class HostStore extends ChangeNotifier {
     await _storage.write(key: _mainKey, value: jsonEncode(mainPicks));
   }
 
-  /// The app came back to the front: reads the hosts again if the last read was refused.
-  Future<void> reloadIfNeeded() => loaded ? Future.value() : load();
+  /// The app came back to the front: reads the hosts again if the last read was refused by a locked phone. Any other failure
+  /// is not read again here: a Mac fires this on every window focus, and a Deny would raise the keychain dialog each time.
+  Future<void> reloadIfNeeded() => !loaded && _isLocked(loadError) ? load() : Future.value();
+
+  static bool _isLocked(Object? e) => e is PlatformException && e.details == lockedStatus;
 
   @override
   void dispose() {

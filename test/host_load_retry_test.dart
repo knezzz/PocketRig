@@ -16,9 +16,11 @@ class _Locked extends Fake implements FlutterSecureStorage {
   bool locked = true;
   Object? failWith;
   int writes = 0;
+  int reads = 0;
 
   @override
   Future<String?> read({required String key, IOSOptions? iOptions, AndroidOptions? aOptions, LinuxOptions? lOptions, WebOptions? webOptions, MacOsOptions? mOptions, WindowsOptions? wOptions}) async {
+    reads++;
     if (failWith != null) throw failWith!;
     if (locked) throw PlatformException(code: 'Unexpected security result code', message: 'Code: -25308', details: -25308);
     return data[key];
@@ -72,7 +74,7 @@ void main() {
     store.dispose();
   });
 
-  test('a damaged list or any keychain error but the locked phone is surfaced in loadError and not retried; resume tries once more', () async {
+  test('a damaged list or any keychain error but the locked phone is surfaced in loadError, not retried, and a resume does not read again', () async {
     final kc = _Locked({})..locked = false;
     kc.failWith = const FormatException('bad json');
     final store = HostStore(storage: kc);
@@ -81,11 +83,14 @@ void main() {
     expect(store.loadError, isA<FormatException>());
     expect(store.retryScheduled, isFalse);
     kc.failWith = PlatformException(code: 'x', details: -128); // the Mac's Deny on the keychain dialog
-    await store.reloadIfNeeded();
+    await store.load();
     expect(store.retryScheduled, isFalse, reason: 'another keychain error would raise the dialog every 5 s');
+    final reads = kc.reads;
+    await store.reloadIfNeeded(); // the Mac fires resume on every window focus
+    expect(kc.reads, reads, reason: 'a resume must not read again after a Deny');
     kc.failWith = PlatformException(code: 'x', details: -25308);
-    await store.reloadIfNeeded();
-    expect(store.retryScheduled, isTrue, reason: 'the keychain refusal is retried');
+    await store.load();
+    expect(store.retryScheduled, isTrue, reason: 'the locked phone is retried');
     store.dispose();
   });
 

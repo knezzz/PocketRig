@@ -58,8 +58,8 @@ class HostWorker {
   /// How many times the isolate was started (tests).
   static int spawns = 0;
 
-  /// [timeout] covers the connect and the whole command: a silent socket fails at it (a dead socket stalled a sync cycle 90 s; a 1 MB
-  /// cycle takes about 2 s). A grown read (one huge line) asks for longer, so a slow link does not retry it for ever.
+  /// [timeout] is how long the caller waits for the whole run. The worker bounds the channel open and the read at [timeout] - 2 s
+  /// (at most [runLimit]), so a silent socket is pinged and dropped (a dead socket stalled a sync cycle 90 s; a 1 MB cycle takes about 2 s). A grown read (one huge line) asks for longer, so a slow link does not retry it for ever.
   Future<Uint8List> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
     await _ready();
     final id = _id++, done = _runs[id] = Completer<Uint8List>();
@@ -260,7 +260,8 @@ Future<void> _runJob(SendPort out, _Conns conns, int id, String script, Duration
   dynamic session;
   try {
     c = await conns.take();
-    session = await c.client.execute(diesWithChannel(script));
+    // Bound the open too: on a socket gone silent it never answers, and without this failed() never pings and drops it.
+    session = await (c.client.execute(diesWithChannel(script)) as Future<dynamic>).timeout(limit);
     unawaited((session.stderr as Stream<dynamic>).drain<void>());
     final all = BytesBuilder(copy: false);
     await (session.stdout as Stream<List<int>>).forEach(all.add).timeout(limit);

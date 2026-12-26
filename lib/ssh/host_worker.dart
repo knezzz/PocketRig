@@ -62,7 +62,7 @@ class HostWorker {
     await _ready();
     final id = _id++, done = _runs[id] = Completer<Uint8List>();
     _to!.send(['run', id, script]);
-    return done.future.timeout(const Duration(seconds: 90), onTimeout: () {
+    return done.future.timeout(const Duration(seconds: 30), onTimeout: () { // a dead socket stalled a sync cycle 90 s; a 1 MB cycle takes about 2 s
       _runs.remove(id); // this run only: the worker keeps its tails
       throw TimeoutException('sync on ${host.name}');
     }).whenComplete(() {
@@ -155,7 +155,7 @@ Future<dynamic> Function(Host host)? debugClientFor;
 const maxChannels = 8;
 
 /// How long the worker waits for a sync's output before giving up on that run alone (it closes that run's channel then).
-Duration runLimit = const Duration(seconds: 80);
+Duration runLimit = const Duration(seconds: 28);
 
 class _Conn {
   _Conn(this.client);

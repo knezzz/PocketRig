@@ -618,12 +618,7 @@ class _HostEditorState extends State<HostEditor> {
         else
           PageHeader(
             title: title,
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: PillButton('Save', filled: true, onPressed: _save),
-              ),
-            ],
+            actions: [PillButton('Save', filled: true, onPressed: _save)],
           ),
         Expanded(
           child: ListView(

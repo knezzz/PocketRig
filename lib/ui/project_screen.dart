@@ -743,7 +743,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       trailing: busyKeys.value.contains(r.rig.id)
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                           : Row(mainAxisSize: MainAxisSize.min, children: [
-                              PillButton('Restore', height: 32, onPressed: () => restoreRigOnce(context, r.rig)),
+                              OutlinedButton(style: compactAction, onPressed: () => restoreRigOnce(context, r.rig), child: const Text('Restore')),
                               IconButton(
                                 tooltip: 'Team actions',
                                 icon: const Icon(Icons.more_horiz, size: 20),

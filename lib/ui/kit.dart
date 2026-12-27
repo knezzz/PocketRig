@@ -1096,35 +1096,6 @@ String seatLabel(Seat s) => usageLimitLine(s) != null
         ? 'on subagents'
         : labelFor(s.state);
 
-/// Pill-shaped small button: Start (ink), Restore and Open rig (ink outline).
-class PillButton extends StatelessWidget {
-  const PillButton(this.label, {super.key, required this.onPressed, this.filled = false, this.height = 32});
-  final String label;
-  final VoidCallback? onPressed;
-  final bool filled;
-  final double height;
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius));
-    const pad = EdgeInsets.symmetric(horizontal: 12);
-    final text = Text(label, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600));
-    return filled
-        ? FilledButton(
-            onPressed: onPressed,
-            style: FilledButton.styleFrom(
-                minimumSize: Size(44, height), padding: pad, shape: shape, tapTargetSize: MaterialTapTargetSize.padded),
-            child: text,
-          )
-        : OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-                minimumSize: Size(44, height), padding: pad, shape: shape, side: BorderSide(color: k.border)),
-            child: text,
-          );
-  }
-}
-
 /// A round pill that filters or switches (Everyone ▾, All missions ▾, the Work board's count chips): 36 high with a 44 hit area,
 /// the chosen one has the accent border and the selected fill. [count] follows the label, in amber when [amber]; [chevron] marks a
 /// pill that opens a picker.

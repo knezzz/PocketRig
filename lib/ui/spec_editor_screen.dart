@@ -309,10 +309,12 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                 title: 'Edit ${spec.name ?? widget.file.relativePath}',
                 back: _leave,
                 // Under the title, so the title row is the title and Save.
-                bottom: narrow ? Align(alignment: Alignment.centerLeft, child: PillButton('YAML', onPressed: _openYaml)) : null,
+                bottom: narrow ? Align(alignment: Alignment.centerLeft, child: OutlinedButton(style: compactAction, onPressed: _openYaml, child: const Text('YAML'))) : null,
                 actions: [
-                  PillButton(_saving ? 'Saving…' : 'Save',
-                      filled: true, onPressed: _dirty && !_saving && _yamlError == null ? _save : null),
+                  FilledButton(
+                      style: compactAction,
+                      onPressed: _dirty && !_saving && _yamlError == null ? _save : null,
+                      child: Text(_saving ? 'Saving…' : 'Save')),
                 ],
               ),
               Expanded(

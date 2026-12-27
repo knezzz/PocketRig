@@ -333,8 +333,10 @@ class _PluginsScreenState extends State<PluginsScreen> {
 
   Widget _availableRow(BuildContext context, CatalogPlugin c, bool busy) => RowTile(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              trailing: PillButton('Install',
-                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed')),
+              trailing: OutlinedButton(
+                  style: compactAction,
+                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed'),
+                  child: const Text('Install')),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(c.plugin.title, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3)),
                 const SizedBox(height: 2),

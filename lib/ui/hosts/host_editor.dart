@@ -613,12 +613,12 @@ class _HostEditorState extends State<HostEditor> {
         if (widget.embedded)
           Padding(
             padding: pagePadding(top: 8, bottom: 0),
-            child: Align(alignment: Alignment.centerRight, child: PillButton('Save', filled: true, onPressed: _save)),
+            child: Align(alignment: Alignment.centerRight, child: FilledButton(style: compactAction, onPressed: _save, child: const Text('Save'))),
           )
         else
           PageHeader(
             title: title,
-            actions: [PillButton('Save', filled: true, onPressed: _save)],
+            actions: [FilledButton(style: compactAction, onPressed: _save, child: const Text('Save'))],
           ),
         Expanded(
           child: ListView(

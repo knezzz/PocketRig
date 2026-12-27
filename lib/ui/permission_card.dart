@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/needs_you.dart' show PermissionAsk;
-import 'kit.dart' show navMouse;
+import 'kit.dart' show Panel, navMouse;
 import 'link_button.dart';
 import 'status_shape.dart';
 import 'theme.dart';
@@ -21,16 +21,17 @@ class PermissionCode extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final style = mono12 ? mono(context, size: kCode, color: k.ink) : TextStyle(fontSize: kText, height: 1.4, color: k.ink);
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
-      child: maxLines != null
-          ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
-          : ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: SingleChildScrollView(child: Text(text, style: style)),
-            ),
+      child: Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: maxLines != null
+            ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: SingleChildScrollView(child: Text(text, style: style)),
+              ),
+      ),
     );
   }
 }

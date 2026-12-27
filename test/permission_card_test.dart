@@ -136,9 +136,8 @@ void main() {
     expect(find.text('lead wants to run a command'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Permission request: Allow lead to run this command\\?')), findsOneWidget,
         reason: 'a screen reader still hears the whole question');
-    final code = tester.widget<Container>(
-        find.descendant(of: find.byType(PermissionCode), matching: find.byType(Container)).first);
-    expect((code.decoration! as BoxDecoration).color, Tokens.light.surface, reason: 'the code block is a card-coloured box with a line');
+    final code = tester.widget<Material>(find.descendant(of: find.byType(PermissionCode), matching: find.byType(Material)).first);
+    expect(code.color, Tokens.light.surface, reason: 'the code block is a card-coloured box with a line');
     expect(find.text('npm run test:integration'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Deny'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Always'), findsOneWidget);

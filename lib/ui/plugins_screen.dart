@@ -349,7 +349,6 @@ class _PluginsScreenState extends State<PluginsScreen> {
   bool get _asCards => widget.embedded && isDesktop;
 
   Widget _cardGrid(BuildContext context, List<Widget> items) {
-    final k = Tokens.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(pageMargin, 12, pageMargin, 4),
       child: LayoutBuilder(builder: (context, box) {
@@ -360,9 +359,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
           for (final w in items)
             SizedBox(
                 width: cell,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
-                    child: w)),
+                child: Panel(padding: EdgeInsets.zero, child: w)),
         ]);
       }),
     );
@@ -706,10 +703,8 @@ class _SecretBoxState extends State<_SecretBox> {
       true => 'Saved',
       null => '',
     };
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-          color: k.surface, border: Border.all(color: _saved == false ? k.accent : k.border), borderRadius: BorderRadius.circular(kCardRadius)),
+    return Panel(
+      borderColor: _saved == false ? k.accent : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Label left, state right; the state drops under the label when they don't fit on one line.
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [

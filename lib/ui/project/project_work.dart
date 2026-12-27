@@ -372,9 +372,8 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return Container(
+    return Panel(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
         const SizedBox(height: 4),

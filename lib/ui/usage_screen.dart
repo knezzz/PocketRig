@@ -8,6 +8,7 @@ import '../models.dart' show Host;
 import 'account_lines.dart' show AccountName, AccountsWatch;
 import 'kit.dart';
 import 'page_column.dart';
+import 'progress_bar.dart' show ProgressBar;
 import 'theme.dart';
 import 'usage_strip.dart' show HostUsageBar, usageClockPinned, usedColor;
 
@@ -194,16 +195,7 @@ class _Meter extends StatelessWidget {
           Text(w.sinceReset(now) ? 'No reading' : '${w.usedPercent}% used', style: TextStyle(fontWeight: FontWeight.w600, color: w.usedPercent >= 60 ? c : null)),
         ]),
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 8,
-            child: Stack(children: [
-              Positioned.fill(child: ColoredBox(color: k.border)),
-              FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: (w.usedPercent / 100).clamp(0.0, 1.0), heightFactor: 1, child: ColoredBox(color: c)),
-            ]),
-          ),
-        ),
+        ProgressBar(value: (w.usedPercent / 100).clamp(0.0, 1.0), color: c, height: 8, track: k.border),
         const SizedBox(height: 6),
         Text('${resetsLine(w, now)}${w.stale(now) ? ' · old reading' : ''}', style: TextStyle(fontSize: kSmall, color: k.muted)),
       ]),
@@ -296,16 +288,7 @@ class UsageCard extends StatelessWidget {
                         Text('${w.usedPercent}%', style: TextStyle(fontWeight: FontWeight.w600, color: w.usedPercent >= 60 ? c : null)),
                       ]),
                       const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: SizedBox(
-                          height: 6,
-                          child: Stack(children: [
-                            Positioned.fill(child: ColoredBox(color: k.border)),
-                            FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: (w.usedPercent / 100).clamp(0.0, 1.0), heightFactor: 1, child: ColoredBox(color: c)),
-                          ]),
-                        ),
-                      ),
+                      ProgressBar(value: (w.usedPercent / 100).clamp(0.0, 1.0), color: c, height: 6, track: k.border),
                       const SizedBox(height: 6),
                       Text('${providerName(r.provider)} $window limit · resets in ${w.resetsIn(now)}', style: TextStyle(fontSize: kSmall, color: k.muted)),
                     ]),

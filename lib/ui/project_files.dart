@@ -11,6 +11,7 @@ import 'common.dart';
 import 'desktop_shell.dart';
 import 'kit.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 const _unreadableMark = '@@pocketrig-unreadable@@';
 
@@ -190,7 +191,7 @@ class _ProjectFilesScreenState extends State<ProjectFilesScreen> {
             child: RefreshIndicator(
               onRefresh: () async => _files.currentState?.reload(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                padding: pagePadding(top: 16, bottom: 32),
                 children: [ProjectFiles(key: _files, path: widget.path)],
               ),
             ),

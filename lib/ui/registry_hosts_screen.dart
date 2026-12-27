@@ -375,10 +375,13 @@ class _EntryDialogState extends State<_EntryDialog> {
         onAction: _id.text.trim().isEmpty ? null : _submit,
         children: [
           if (!editing)
-            SegmentedButton<String>(
-              segments: const [ButtonSegment(value: 'ssh', label: Text('SSH')), ButtonSegment(value: 'http', label: Text('HTTP'))],
-              selected: {_transport},
-              onSelectionChanged: (s) => setState(() => _transport = s.first),
+            Segmented<String>(
+              form: true,
+              values: const ['ssh', 'http'],
+              labels: const ['SSH', 'HTTP'],
+              selected: _transport,
+              onChanged: (v) => setState(() => _transport = v),
+              semanticLabel: 'Transport',
             ),
           _field(_id, 'Id', enabled: !editing),
           if (ssh) ...[_field(_target, 'Target', hint: 'name, ssh alias or IP'), _field(_user, 'User (optional)')] else ...[

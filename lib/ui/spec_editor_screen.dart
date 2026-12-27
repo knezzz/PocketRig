@@ -10,6 +10,7 @@ import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'common.dart';
 import 'option_sheet.dart';
+import 'check_row.dart' show CheckMark, CheckState;
 import 'kit.dart';
 import 'switch_row.dart';
 import 'theme.dart';
@@ -337,7 +338,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                             final n = _changes + (_typedEdits ? 1 : 0);
                             final color = valid ? k.added : k.removed;
                             return Row(children: [
-                              Icon(valid ? Icons.check : Icons.error_outline, size: 14, color: color),
+                              CheckMark(valid ? CheckState.ok : CheckState.bad, size: 14),
                               const SizedBox(width: 4),
                               Text(valid ? 'valid' : 'invalid',
                                   style: mono(context).copyWith(color: color, fontWeight: FontWeight.w600)),
@@ -410,7 +411,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                                     title: m.role == null ? m.id : '${m.id} · ${m.role}',
                                     meta: m.oneLine,
                                     extra: m.agentRef,
-                                    trailing: const Chevron(),
+                                    arrow: true,
                                     onTap: () => _editMember(pi, mi),
                                   ),
                                 RowTile(
@@ -437,7 +438,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                               minHeight: 52,
                               title: '${e.from}  →  ${e.to}',
                               meta: edgeKindLabel(e.kind),
-                              trailing: const Chevron(),
+                              arrow: true,
                               onTap: () => _editEdge(e),
                             ),
                           RowTile(

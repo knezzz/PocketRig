@@ -4,6 +4,7 @@ import '../../main.dart' show AppScope;
 import '../../models.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../page_column.dart' show FullRow, PageGrid, pageGap, pagePadding;
+import '../kit.dart' show Section;
 import '../setting_row.dart';
 import '../theme.dart';
 import 'rig_messages_section.dart';
@@ -62,7 +63,7 @@ class _TeamDetailsState extends State<TeamDetails> {
         PageGrid(children: [
             FullRow(child: _TwoColumns(
               left: [
-            SettingGroup('About', [
+            Section('About', gap: 18, children: [
               if (host != null) SettingRow('Computer', value: host.name),
               if (host != null && host.rigLabel(rig.name) != rig.name) SettingRow('Name in OpenRig', sub: 'The team is shown under another name in this app.', value: rig.name),
               SettingRow('Project', value: projectName),
@@ -73,11 +74,11 @@ class _TeamDetailsState extends State<TeamDetails> {
             ]),
               ],
               right: [
-            SettingGroup('Seats', [
+            Section('Seats', gap: 18, children: [
               SettingRow('Agents',
                   sub: [if (claude > 0) '$claude Claude Code', if (codex > 0) '$codex Codex'].join(', '), value: '${agents.length}'),
             ]),
-            SettingGroup('Team', [
+            Section('Team', gap: 18, children: [
           if (!stopped)
             SettingRow('Restart team',
                 sub: 'Stops every agent, then starts them again',

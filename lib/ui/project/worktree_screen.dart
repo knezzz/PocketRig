@@ -25,6 +25,7 @@ import '../terminal_screen.dart';
 import 'specs.dart';
 import 'worktree_delete.dart';
 import 'worktree_rows.dart';
+import '../link_button.dart';
 import '../page_column.dart' show pagePadding;
 
 /// Pushes [WorktreeScreen] for a worktree of [project] (the main checkout when [name] is null) at once; the
@@ -323,13 +324,8 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                   SectionLabel(
                     'Teams · ${rigs.length}',
                     height: 32,
-                    trailing: TextButton(
-                      onPressed: _loading || _error != null || _starting ? null : _startRig,
-                      style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 4)).merge(compactAction),
-                      child: Text(_starting ? 'Reading team files…' : '+ Start team',
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ),
+                    trailing: LinkButton(_starting ? 'Reading team files…' : '+ Start team',
+                        onPressed: _loading || _error != null || _starting ? null : _startRig),
                   ),
                   if (rigs.isEmpty)
                     Text('No teams running here.', style: TextStyle(color: k.muted))

@@ -34,6 +34,10 @@ void main() {
     expect(tester.widgetList(cards).length, lessThan(open), reason: 'its projects are folded away');
     expect(find.descendant(of: headers.first, matching: find.byType(NeedsBadge)), findsOneWidget, reason: 'the header keeps what needs you');
 
+    final one = find.bySemanticsLabel(RegExp('^(Open|Fold) ${store.hosts.first.name}'));
+    expect(one, findsOneWidget, reason: 'the row and its chevron are one control to a screen reader');
+    expect(find.bySemanticsLabel(RegExp('^${store.hosts.first.name}\\b')), findsNothing);
+
     final again = HostStore();
     await tester.runAsync(again.load);
     expect(again.hostFolds, contains(store.hosts.first.id), reason: 'kept across launches, as the sidebar keeps it');

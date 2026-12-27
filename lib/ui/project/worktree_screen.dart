@@ -25,6 +25,7 @@ import '../terminal_screen.dart';
 import 'specs.dart';
 import 'worktree_delete.dart';
 import 'worktree_rows.dart';
+import '../page_column.dart' show pagePadding;
 
 /// Pushes [WorktreeScreen] for a worktree of [project] (the main checkout when [name] is null) at once; the
 /// screen reads its branch and PR itself.
@@ -270,7 +271,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                   _loadChanges();
                   await feed?.refresh();
                 },
-                child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
+                child: ListView(padding: pagePadding(top: 16, bottom: 32), children: [
                   // Branch and PR are unknown until git has been read (or if it couldn't be).
                   if (_loading) const LinearProgressIndicator(minHeight: 2),
                   if (_error != null) Text(_error!, style: TextStyle(color: k.removed)),

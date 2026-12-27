@@ -62,7 +62,7 @@ extension _ChatSheets on _ChatPageState {
             child: ListView(controller: scroll, children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                child: Text(title, style: Theme.of(ctx).textTheme.titleMedium),
               ),
               ...rows(ctx, then),
               const SizedBox(height: 8),

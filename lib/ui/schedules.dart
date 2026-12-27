@@ -423,7 +423,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
           Row(children: [
             Expanded(
                 child: Text(widget.edit == null ? 'New schedule' : 'Edit schedule',
-                    style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700))),
+                    style: Theme.of(context).textTheme.titleMedium)),
             IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
           label('Agent'),

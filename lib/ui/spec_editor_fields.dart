@@ -199,7 +199,7 @@ class _BlockSheetState extends State<_BlockSheet> {
         padding: _sheetPadding(context),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+            Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text('YAML, as in the team file. Clear it to remove the block.', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),

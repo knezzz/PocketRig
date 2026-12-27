@@ -24,6 +24,7 @@ import 'progress_tab.dart' show ProgressBody;
 import 'queue_actions.dart';
 import 'queue_board.dart';
 import 'rig_chat.dart' show HandoffDetail, RigChatMessage, showHandoff;
+import '../empty_note.dart';
 
 /// States an item can still move out of.
 bool isOpenQueueState(String state) => const {'pending', 'in-progress', 'blocked'}.contains(state);
@@ -400,11 +401,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                 if (_history == null && _error == null)
                   const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
                 if (_history != null)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text('No handoffs in ${widget.rig.name} yet. Work its agents send each other shows up here.',
-                        textAlign: TextAlign.center, style: TextStyle(color: k.muted)),
-                  ),
+                  EmptyNote('No handoffs in ${widget.rig.name} yet.', 'Work its agents send each other shows up here.'),
               ])
             // Newest first in the list, drawn from the bottom: opens on the latest message.
             : ListView.builder(

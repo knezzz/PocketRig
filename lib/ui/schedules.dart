@@ -13,6 +13,7 @@ import 'common.dart';
 import 'desktop_menu.dart' show menuBreak;
 import 'folder_browser.dart' show chooseFolder;
 import 'kit.dart';
+import 'link_button.dart';
 import 'theme.dart';
 
 /// A computer's schedules, or one project's of them ([folder]): read from the
@@ -96,10 +97,7 @@ class _SchedulesSectionState extends State<SchedulesSection> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       SectionLabel('Schedules${data == null ? '' : ' · ${shown.length}'}',
           // No padding on its right, so its text ends on the card's edge.
-          trailing: TextButton(
-              onPressed: () => _form(),
-              style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 12), minimumSize: const Size(44, 32)),
-              child: const Text('New schedule'))),
+          trailing: LinkButton('New schedule', onPressed: () => _form())),
       if (data != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),

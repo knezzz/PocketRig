@@ -86,8 +86,13 @@ class RigChatMessage extends StatelessWidget {
 }
 
 /// The whole message and what happened to it since.
-Future<void> showHandoff(BuildContext context, QueueItem item) =>
-    showDialogOrSheet<void>(context, child: SafeArea(top: false, child: _HandoffSheet(item: item)));
+Future<void> showHandoff(BuildContext context, QueueItem item) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SafeArea(top: false, child: _HandoffSheet(item: item)),
+    );
 
 class _HandoffSheet extends StatefulWidget {
   const _HandoffSheet({required this.item});

@@ -11,7 +11,7 @@ import '../kit.dart' show Segmented, showDialogOrSheet;
 /// With [seat] the agent is chosen and only the message is asked; otherwise pick one of [seats].
 /// Sends itself and stays open with the text on a failure; returns the agent's name once it is queued.
 Future<String?> showAddToQueue(BuildContext context, {Seat? seat, List<Seat> seats = const []}) =>
-    showDialogOrSheet<String>(context, child: AddToQueueSheet(seat: seat, seats: seats));
+    showDialogOrSheet<String>(context, dialogTop: 20, child: AddToQueueSheet(seat: seat, seats: seats));
 
 class AddToQueueSheet extends StatefulWidget {
   const AddToQueueSheet({super.key, this.seat, this.seats = const []});

@@ -13,6 +13,7 @@ import 'option_sheet.dart';
 import 'kit.dart';
 import 'switch_row.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 part 'spec_editor_fields.dart';
 part 'spec_editor_member.dart';
@@ -317,7 +318,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final form = ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                      padding: pagePadding(top: 16, bottom: 32),
                       children: [
                         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
                         if (narrow) // the wide layout shows it beside the YAML

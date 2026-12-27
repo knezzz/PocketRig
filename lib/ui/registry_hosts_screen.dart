@@ -263,10 +263,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (_error != null)
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_error!, style: TextStyle(color: k.removed)),
-                    TextButton(onPressed: _load, child: const Text('Retry')),
-                  ])
+                  ErrorBanner(_error!, margin: EdgeInsets.zero, action: 'Retry', onAction: _load)
                 else if (hosts == null)
                   const Center(child: CircularProgressIndicator())
                 else if (hosts.isEmpty)

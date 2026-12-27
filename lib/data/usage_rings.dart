@@ -142,13 +142,21 @@ class UsageNow extends ValueNotifier<List<(Host, List<HostUsage>)>> {
   }
 
   /// Fetches every host's usage (each host best effort).
-  Future<void> fetch(List<Host> hosts) => _inFlight ??= () async {
-        try {
-          set(await fetchUsage(hosts));
-        } finally {
-          _inFlight = null;
-        }
-      }();
+  Future<void> fetch(List<Host> hosts) {
+    final ids = [for (final h in hosts) h.id].join(',');
+    // A read already running for other computers is waited out, then this one's own is made (not dropped as a repeat).
+    if (_inFlight != null && ids != _inFlightIds) return _inFlight!.catchError((_) {}).then((_) => fetch(hosts));
+    _inFlightIds = ids;
+    return _inFlight ??= () async {
+      try {
+        set(await fetchUsage(hosts));
+      } finally {
+        _inFlight = null;
+      }
+    }();
+  }
+
+  String? _inFlightIds;
 
   @visibleForTesting
   void reset() {

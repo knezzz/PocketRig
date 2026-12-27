@@ -4,6 +4,7 @@ import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
+import 'terminal_connection.dart';
 import 'terminal_style.dart';
 
 import '../main.dart';
@@ -12,7 +13,6 @@ import '../data/seat_poll.dart';
 import '../models.dart';
 import '../terminal/copy_text.dart';
 import '../terminal/keys.dart';
-import '../terminal/terminal_link.dart';
 import '../terminal/tmux_scroll.dart';
 import '../terminal/links.dart';
 import '../terminal/transport.dart';
@@ -70,13 +70,22 @@ class TerminalScreen extends StatefulWidget {
   State<TerminalScreen> createState() => _TerminalScreenState();
 }
 
-class _TerminalScreenState extends State<TerminalScreen> {
+class _TerminalScreenState extends State<TerminalScreen> with TerminalConnection {
   final _terminal = Terminal(maxLines: 5000);
   final _focus = FocusNode();
   final _selection = TerminalController();
-  TerminalTransport? _transport;
-  TerminalLink? _link;
-  String? _error;
+
+  @override
+  Terminal get liveTerminal => _terminal;
+  @override
+  TerminalTarget get liveTarget => widget.target;
+  @override
+  void onTyped(String data) => _input(data);
+  @override
+  void onConnected({required bool again}) {
+    if (isDesktop && !widget.quiet && !again) _focus.requestFocus();
+  }
+
 
   /// Sticky modifiers from the key bar: they apply to the next key, typed
   /// or tapped. A double tap locks one on until it's tapped again.
@@ -168,7 +177,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
       };
 
   /// Sends to the program, leaving copy mode first when a scroll put the pane in it.
-  void _send(String data) => switch (_transport) {
+  void _send(String data) => switch (transport) {
         final t? => _scroll.send(t.sendRaw, data),
         null => null,
       };
@@ -188,7 +197,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _connect();
+      connect();
       if (target is SeatTarget && target.seat.rigId.isNotEmpty) {
         _pollSeat();
         _seatPoll = Timer.periodic(seatPollEvery, (_) => _pollSeat());
@@ -208,23 +217,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
     } catch (_) {/* keep the last known state */}
   }
 
-
-  Future<void> _connect() async {
-    final host = AppScope.read(context).active;
-    if (host == null) return;
-    setState(() => _error = null);
-    try {
-      // The one connect the tiles share (connectTerminal).
-      final link = await connectTerminal(host, widget.target, _terminal,
-          onInput: (data) => _input(data), alive: () => mounted, onError: (m) => setState(() => _error = m));
-      if (link == null) return;
-      _link = link;
-      setState(() => _transport = link.transport);
-      if (isDesktop && !widget.quiet) _focus.requestFocus();
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
-  }
 
   /// The clipboard's text to the program, as typed (bracketed when the program asked for it).
   Future<void> _paste() async {
@@ -247,7 +239,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   /// Applies the sticky modifiers from the key bar, then sends.
   void _input(String data) {
-    final t = _transport;
+    final t = transport;
     if (t == null) return;
     if (_mods.isNotEmpty) {
       data = applyModifiers(data, _mods);
@@ -306,7 +298,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
     }
     _seatPoll?.cancel();
     _scroll.dispose();
-    _link?.close();
     _focus.dispose();
     _selection.dispose();
     super.dispose();
@@ -353,18 +344,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
     );
   }
 
-  Future<void> _reconnect() async {
-    await _link?.close();
-    _link = null;
-    if (mounted) setState(() => _transport = null);
-    await _connect();
-  }
-
   /// The ⋯: a rig seat gets the seat sheet, as in the chat, plus the terminal's own Reflow and Reconnect; a
   /// project shell or an agent outside a rig gets those and the chat.
   Future<void> _showMenu(bool claude, TerminalTransport? t) async {
     final target = widget.target;
-    final extras = <(IconData, String, VoidCallback)>[(Icons.refresh_outlined, 'Reconnect', _reconnect)];
+    final extras = <(IconData, String, VoidCallback)>[(Icons.refresh_outlined, 'Reconnect', connect)];
     if (target is SeatTarget && widget.loose == null && target.seat.nodeId != null && target.rigName != 'no team') {
       final seat = _seat ?? target.seat;
       void gone() {
@@ -417,7 +401,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   /// Tells tmux this window's size again (the pane keeps the size of the last window that attached).
-  void _reflow() => _transport?.resize(_terminal.viewWidth, _terminal.viewHeight);
+  void _reflow() => transport?.resize(_terminal.viewWidth, _terminal.viewHeight);
 
   Future<void> _copyPath(String path) async {
     await Clipboard.setData(ClipboardData(text: path));
@@ -427,7 +411,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final t = _transport;
+    final t = transport;
     final target = widget.target;
     if (target is SeatTarget) showsInPanel(context, seatPanelKey(target.seat));
     final isSeat = target is SeatTarget;
@@ -465,11 +449,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
           // Only while not connected.
           bottom: t != null
               ? null
-              : Text(_error == null ? 'connecting…' : 'not connected',
+              : Text(reconnecting ? 'reconnecting…' : linkError == null ? 'connecting…' : 'not connected',
                   style: mono(context), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         if (isSeat) QuestionsWaitingLine(seat: _seat ?? target.seat),
-        if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.all(8), action: 'Reconnect', onAction: _connect),
+        if (linkError != null) ErrorBanner(linkError!, margin: const EdgeInsets.all(8), action: 'Reconnect', onAction: connect),
         Expanded(
           child: Stack(children: [
           Positioned.fill(

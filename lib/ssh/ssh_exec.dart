@@ -15,6 +15,7 @@ import '../data/rig_spec.dart';
 import '../data/subagents.dart';
 import '../models.dart';
 import 'host_keys.dart';
+import 'ssh_link.dart';
 import 'ssh_log.dart';
 
 /// Opens an authenticated SSH connection to [host] over Tailscale.
@@ -47,6 +48,7 @@ class _Gate {
 
 final _gates = <String, _Gate>{};
 int _leaseCount = 0;
+bool _exitHeard = false;
 
 /// How long a caller waits for a handshake slot, and how long a worker may hold one (connect 8 s + authentication 10 s + room):
 /// a worker killed mid-connect never reports, so its slot comes back by itself.
@@ -80,9 +82,13 @@ Future<T> sshGated<T>(Host host, Future<T> Function() connect) async {
   final remote = _remoteGate;
   if (remote != null) {
     // A worker isolate: the one gate lives in the main isolate; ask it for a slot, and tell it how the connect went.
-    final lease = '${Isolate.current.hashCode}-${_leaseCount++}';
-    // If this isolate is killed (a chat closed mid-connect) the gate hears it and takes the slot back.
-    Isolate.current.addOnExitListener(remote, response: ['exited', lease]);
+    final isolate = '${Isolate.current.hashCode}-', lease = '$isolate${_leaseCount++}';
+    // If this isolate dies mid-connect the gate hears it and takes all its slots back. Once per isolate: a port gets one exit
+    // message however often it is added, with the last response.
+    if (!_exitHeard) {
+      _exitHeard = true;
+      Isolate.current.addOnExitListener(remote, response: ['exited', isolate]);
+    }
     final reply = ReceivePort();
     remote.send(['acquire', reply.sendPort, host.id, host.name, lease]);
     final denied = await reply.first;
@@ -181,9 +187,11 @@ SendPort _startServer() {
       case 'release':
         _endLease(msg[1] as String, refused: msg[2] as bool, ok: msg[3] as bool);
       case 'exited':
-        final l = _leases[msg[1] as String];
-        if (l != null && !l.granted) l.done = true; // still queued: the grant gives its slot straight back
-        _endLease(msg[1] as String, refused: false, ok: false);
+        for (final MapEntry(key: id, value: l) in _leases.entries.toList()) {
+          if (!id.startsWith(msg[1] as String)) continue;
+          if (!l.granted) l.done = true; // still queued: the grant gives its slot straight back
+          _endLease(id, refused: false, ok: false);
+        }
     }
   });
   return port.sendPort;
@@ -209,12 +217,16 @@ Future<SSHClient> _sshConnect(Host host,
   if (pem == null) {
     throw OpenRigException('No SSH key saved for ${host.name}. Add one in Computers.');
   }
+  final keys = await sshIdentities(pem, host.keyPassphrase);
   final socket = await sshSocket(host);
   String? seenType, seen;
   final client = SSHClient(
     socket,
     username: host.sshUser,
-    identities: SSHKeyPair.fromPem(pem, host.keyPassphrase),
+    identities: keys,
+    algorithms: sshAlgorithms,
+    // A terminal's pty and shell requests go out together: one round trip less.
+    pipelineChannelRequests: true,
     onVerifyHostKey: (type, fingerprint) {
       seenType = type;
       seen = utf8.decode(fingerprint, allowMalformed: true);
@@ -237,22 +249,26 @@ Future<SSHClient> _sshConnect(Host host,
       ..hostKeyType = seenType;
     await persistHostKeys?.call();
   }
+  if (socket is LiveSocket) watchLink(client, socket);
   return client;
 }
 
-/// Connects to the host's SSH port: [Host.address] (Tailscale) first, then
-/// [Host.lanAddress] when that doesn't answer. The address that answered is
-/// tried first for a minute, so a stalled tailnet costs one wait, not one per
-/// connection.
+/// How a socket to an address is opened. Tests replace it.
 @visibleForTesting
-Future<SSHSocket> Function(String address, int port, Duration timeout) socketConnect =
-    (address, port, timeout) => SSHSocket.connect(address, port, timeout: timeout);
+Future<SSHSocket> Function(String address, int port, Duration timeout) socketConnect = LiveSocket.connect;
 
 final _lanSince = <String, DateTime>{};
 
 /// True while [host]'s SSH goes over its local network address.
 bool sshOverLan(Host host) => _lanSince.containsKey(host.id);
 
+/// How long the preferred address has the field to itself before the other one is tried beside it.
+@visibleForTesting
+Duration raceAfter = const Duration(milliseconds: 400);
+
+/// Connects to the host's SSH port: [Host.address] (Tailscale) first, and [Host.lanAddress] too when that fails or hasn't
+/// answered within [raceAfter]; the first to answer is used. So a stalled tailnet costs [raceAfter], not a whole timeout. The
+/// LAN, once it won, goes first for a minute.
 Future<SSHSocket> sshSocket(Host host) async {
   final lan = host.lanAddress?.trim();
   if (lan == null || lan.isEmpty || lan == host.address) {
@@ -261,23 +277,37 @@ Future<SSHSocket> sshSocket(Host host) async {
   }
   final since = _lanSince[host.id];
   final lanFirst = since != null && DateTime.now().difference(since) < const Duration(minutes: 1);
-  final order = lanFirst ? [lan, host.address] : [host.address, lan];
-  Object? first;
-  for (final a in order) {
-    try {
-      final s = await socketConnect(a, host.sshPort, const Duration(seconds: 5));
-      if (a == lan) {
-        // Keep the original time while it's still LAN, so the tailnet is retried each minute.
-        _lanSince[host.id] = (lanFirst ? since : null) ?? DateTime.now();
-      } else {
-        _lanSince.remove(host.id);
-      }
-      return s;
-    } catch (e) {
-      first ??= e;
+  final (first, second) = lanFirst ? (lan, host.address) : (host.address, lan);
+  final won = Completer<(SSHSocket, String)>();
+  Object? firstError;
+  var failed = 0, secondTried = false;
+  void Function()? trySecond;
+  void dial(String address) => socketConnect(address, host.sshPort, const Duration(seconds: 5)).then((s) {
+        won.isCompleted ? s.destroy() : won.complete((s, address));
+      }, onError: (Object e) {
+        if (address == first) firstError = e;
+        if (++failed == 2 && !won.isCompleted) won.completeError(firstError ?? e);
+        trySecond?.call();
+      });
+  trySecond = () {
+    if (secondTried || won.isCompleted) return;
+    secondTried = true;
+    dial(second);
+  };
+  final race = Timer(raceAfter, trySecond);
+  dial(first);
+  try {
+    final (socket, address) = await won.future;
+    if (address == lan) {
+      // Keep the original time while it's still LAN, so the tailnet is retried each minute.
+      _lanSince[host.id] = (lanFirst ? since : null) ?? DateTime.now();
+    } else {
+      _lanSince.remove(host.id);
     }
+    return socket;
+  } finally {
+    race.cancel();
   }
-  throw first!;
 }
 
 class _Pooled {
@@ -287,6 +317,9 @@ class _Pooled {
   SSHClient? client;
   int leases = 0;
   bool dead = false;
+
+  /// Channels its sshd allows, once it refused one more (a low MaxSessions). See [SshPool.failed].
+  int? room;
   Timer? idle;
   DateTime lastUsed = DateTime.now();
   Future<bool>? check;
@@ -319,7 +352,7 @@ class SshPool {
 
   Future<SSHClient> lease(Host host, {int retries = 1}) async {
     final key = keyOf(host);
-    var e = _all.where((p) => p.key == key && !p.dead && p.leases < maxLeases).firstOrNull;
+    var e = _all.where((p) => p.key == key && !p.dead && p.leases < (p.room ?? maxLeases)).firstOrNull;
     if (e == null) {
       final p = e = _Pooled(key, _connect(host));
       _all.add(p);
@@ -360,6 +393,22 @@ class SshPool {
     return lease(host, retries: retries - 1);
   }
 
+  /// Leases a connection and opens a long-lived channel on it with [body] (a terminal). When the server refuses the channel,
+  /// [body] runs on another connection (see [failed]). The caller releases the client; a failed [body] releases it here.
+  Future<(SSHClient, T)> openChannel<T>(Host host, Future<T> Function(SSHClient client) body) async {
+    for (var tries = 0;; tries++) {
+      final c = await lease(host);
+      try {
+        return (c, await body(c));
+      } catch (e) {
+        final refused = e is SSHChannelOpenError;
+        if (refused) await failed(c, error: e);
+        release(c);
+        if (!refused || tries == 3) rethrow;
+      }
+    }
+  }
+
   void release(SSHClient client) {
     final e = _all.where((p) => p.client == client).firstOrNull;
     if (e == null) {
@@ -375,17 +424,38 @@ class SshPool {
     }
   }
 
+  /// Whether [c] answers a ping within [wait]. A link that delivers nothing at all for [silence] is dead sooner: during a
+  /// transfer the ping's answer queues behind the data, but then the data itself keeps arriving.
   static Future<bool> _alive(SSHClient c, [Duration wait = const Duration(seconds: 3)]) async {
-    try {
-      await c.ping().timeout(wait);
-      return true;
-    } catch (_) {
-      return false;
+    final socket = LiveSocket.of(c);
+    final answered = c.ping().then((_) => true, onError: (Object _) => false);
+    var left = wait;
+    while (left > Duration.zero) {
+      final slice = socket != null && silence < left ? silence : left;
+      final before = socket?.bytesIn;
+      final r = await answered.then<bool?>((v) => v).timeout(slice, onTimeout: () => null);
+      if (r != null) return r;
+      if (socket != null && socket.bytesIn == before) return false;
+      left -= slice;
     }
+    return false;
+  }
+
+  /// See [_alive].
+  static const silence = Duration(seconds: 5);
+
+  Timer? _closing;
+
+  /// [closeIdle] after [grace]: a glance at another app shouldn't cost a handshake on the way back. [checkAll] calls it off.
+  void closeIdleSoon([Duration grace = const Duration(seconds: 30)]) {
+    _closing?.cancel();
+    _closing = Timer(grace, closeIdle);
   }
 
   /// Checks every pooled client (the app came back to the foreground).
   void checkAll() {
+    _closing?.cancel();
+    _closing = null;
     for (final e in _all.toList()) {
       if (e.client case final c?) unawaited(failed(c));
     }
@@ -393,6 +463,8 @@ class SshPool {
 
   /// Closes connections nobody is using (the app went to the background).
   void closeIdle() {
+    _closing?.cancel();
+    _closing = null;
     for (final e in _all.where((p) => p.leases == 0).toList()) {
       _drop(e);
     }
@@ -402,10 +474,19 @@ class SshPool {
   /// True when it was dropped.
   /// A refused channel open ([error] is an SSHChannelOpenError) drops it without asking: a ping needs no channel, so a connection
   /// whose slots all leaked still answers it and would be kept for good. Its slots go with it (they are keyed by the client).
+  /// Unless others are on it (an open terminal): then it is only full, a server with a low MaxSessions, and takes no more leases
+  /// than it has now, so the caller gets another connection and theirs lives on.
   Future<bool> failed(SSHClient client, {Object? error}) async {
     final e = _all.where((p) => p.client == client).firstOrNull;
     if (e == null) return false;
-    if (error is! SSHChannelOpenError && await _alive(client, busyPing)) return false;
+    if (error is SSHChannelOpenError) {
+      if (e.leases > 1) {
+        e.room = e.leases - 1;
+        return false;
+      }
+    } else if (await _alive(client, busyPing)) {
+      return false;
+    }
     _drop(e);
     return true;
   }
@@ -454,6 +535,11 @@ class _Slots {
 }
 
 final _slots = Expando<_Slots>('ssh channel slots');
+
+/// Ends [s] and what it runs in its pty. dartssh2's `close` only says no more input is coming and waits for the program to end,
+/// which an attached tmux never does: on a shared connection that would leave it attached. (An exec needs no more than `close`:
+/// see [diesWithChannel].)
+void endSession(SSHSession s) => s.channel.destroy();
 
 /// An exec channel and the slot it holds.
 class SshChannel {
@@ -630,7 +716,7 @@ class SshExec {
         return await (timeout == null ? call : call.timeout(timeout));
       } catch (e) {
         held.close();
-        // The channel never opened (the command did not run): the pool dropped this connection, so take a fresh one, once.
+        // The channel never opened (the command did not run): the pool gives this connection to nobody more, so take another, once.
         if (e is SSHChannelOpenError && !reopened) {
           reopened = true;
           await _reopen(used);
@@ -647,7 +733,10 @@ class SshExec {
   /// replaced takes none (a second lease written over the first would never be released).
   Future<void> _reopen(SSHClient? failed) {
     if (_client != failed) return Future.value();
-    return _reopening ??= pool.lease(_host!).then((c) => _client = c).whenComplete(() => _reopening = null);
+    return _reopening ??= pool.lease(_host!).then((c) {
+      _client = c;
+      if (failed != null) pool.release(failed); // still open when others use it
+    }).whenComplete(() => _reopening = null);
   }
 
   /// Runs [f] on this connection. A silently dead link makes a call hang rather

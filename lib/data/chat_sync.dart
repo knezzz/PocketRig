@@ -226,8 +226,10 @@ class ChatSync {
     final script = syncScript(targets);
     // A grown read (one huge line, up to 16 MB) needs longer on a slow link: timing out would retry the same read for ever.
     final timeout = Duration(seconds: targets.any((t) => t.cap > _deltaBytes) ? 90 : 30);
+    // A seed is up to 1 MB of JSON, so a cycle with one is compressed on the way.
+    final seeding = targets.any((t) => t.cursor == null || t.cursor!.path == '');
     final exec = _exec;
-    final out = exec != null ? await exec(script) : h.isLocal ? await _runLocal(script) : await HostWorker.of(h).run(script, timeout: timeout);
+    final out = exec != null ? await exec(script) : h.isLocal ? await _runLocal(script) : await HostWorker.of(h).run(script, timeout: timeout, zip: seeding);
     var behind = false;
     for (final c in parseSyncOutput(out)) {
       if (c.index < 0 || c.index >= targets.length) continue;

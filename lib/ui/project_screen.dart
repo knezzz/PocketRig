@@ -5,7 +5,6 @@ import 'action_rows.dart' show showActionRows;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../data/host_store.dart' show isDesktop;
 import 'page_column.dart';
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
@@ -909,7 +908,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ]);
                 },
                 child: ListView(
-                    padding: isDesktop ? const EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, 28) : const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                    padding: pagePadding(),
                     children: [
                       overview,
                       agents,

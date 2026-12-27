@@ -23,6 +23,7 @@ import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/styles/github-dark.dart';
 import 'package:re_highlight/styles/github.dart';
 
+import '../common.dart' show toast;
 import '../theme.dart';
 
 /// Only the languages a coding agent usually touches, to keep the app small.
@@ -119,10 +120,7 @@ class CodeView extends StatelessWidget {
             iconSize: 18,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: code));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Copied'), duration: Duration(seconds: 2)));
-              }
+              if (context.mounted) toast(context, 'Copied');
             },
             icon: const Icon(Icons.copy),
           ),

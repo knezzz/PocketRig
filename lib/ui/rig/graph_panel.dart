@@ -385,7 +385,11 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: _PanelSwitch(view: view, chat: chatOk, terminal: termOk, onChanged: (v) => setState(() => _view = v)),
+        child: AgentViewSwitch(
+          showing: view,
+          views: AgentViews(terminalWhy: termOk ? null : 'No terminal for this agent', chatWhy: chatOk ? null : 'No chat for this agent'),
+          onChanged: (v) => setState(() => _view = v),
+        ),
       ),
     );
     final foot = Padding(
@@ -546,71 +550,6 @@ class _PeekTerminalState extends State<_PeekTerminal> {
           padding: const EdgeInsets.all(10),
           child: SelectableText(_text!, style: mono(context, size: 11, color: const Color(0xFFE6E6E6))),
         ),
-      ),
-    );
-  }
-}
-
-/// Chat | Terminal as the app draws its small segmented switches (RigViewSwitch): 28 tall on the fill, the chosen segment on the
-/// control with a hairline; a view the seat does not have is dimmed and does nothing.
-class _PanelSwitch extends StatelessWidget {
-  const _PanelSwitch({required this.view, required this.chat, required this.terminal, required this.onChanged});
-  final AgentView view;
-  final bool chat, terminal;
-  final ValueChanged<AgentView> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    Widget segment(AgentView v, String label, bool enabled) {
-      final on = view == v;
-      return Semantics(
-        button: true,
-        selected: on,
-        enabled: enabled,
-        inMutuallyExclusiveGroup: true,
-        label: label,
-        excludeSemantics: true,
-        onTap: enabled ? () => onChanged(v) : null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? () => onChanged(v) : null,
-          child: MouseRegion(
-            cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
-            child: Container(
-              height: 22,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: on ? k.control : Colors.transparent,
-                borderRadius: BorderRadius.circular(kRadius - 1),
-                border: on ? Border.all(color: k.border) : null,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: kText,
-                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                        color: on ? k.ink : (enabled ? k.muted : k.muted.withValues(alpha: 0.5)))),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Semantics(
-      label: 'Output view',
-      container: true,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          segment(AgentView.chat, 'Chat', chat),
-          const SizedBox(width: 2),
-          segment(AgentView.terminal, 'Terminal', terminal),
-        ]),
       ),
     );
   }

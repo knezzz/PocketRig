@@ -153,30 +153,30 @@ class _RigsHomeState extends State<RigsHome> {
           return LayoutBuilder(builder: (context, box) {
             // The Mac's page (canvas: summary, asks, Working now, Projects) from this width; narrower and on the phone, the phone's.
             final wide = box.maxWidth >= homeBodyMinWidth;
-            return RefreshIndicator(
-              key: const ValueKey('rigs-cards'),
-              onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
-              child: wide ? _homeBody(context, hosts, needs) : PageColumn(maxWidth: 720, alignment: Alignment.topLeft, child: _phoneBody(context, hosts, needs)),
-            );
+            Widget refreshing(Widget child) => RefreshIndicator(
+                  key: const ValueKey('rigs-cards'),
+                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
+                  child: child,
+                );
+            return wide
+                ? _homeBody(context, hosts, needs, refreshing)
+                : refreshing(PageColumn(maxWidth: 720, alignment: Alignment.topLeft, child: _phoneBody(context, hosts, needs)));
           });
         },
       ),
     ));
   }
 
-  /// The page's top: 'Home' (24 px), [summary] under it on the Mac, and its buttons.
-  Widget _homeHeader(BuildContext context, {String summary = '', required List<Widget> actions}) {
+  /// The phone's top: 'Home' (24 px) and its buttons. The Mac's is a [PageHeader].
+  Widget _homeHeader(BuildContext context, {required List<Widget> actions}) {
     final k = Tokens.of(context);
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Home', key: const ValueKey('rigs-bar'), style: TextStyle(fontFamily: fontText, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: k.ink)))),
-          if (summary.isNotEmpty) Text(summary, style: TextStyle(fontSize: kText, color: k.muted)),
-        ]),
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Home', key: const ValueKey('rigs-bar'), style: TextStyle(fontFamily: fontText, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: k.ink)))),
       ),
       ...actions,
     ]);
@@ -316,8 +316,9 @@ class _RigsHomeState extends State<RigsHome> {
     );
   }
 
-  /// The Mac Home: what needs you, the agents working now, and the projects as cards.
-  Widget _homeBody(BuildContext context, List<Host> hosts, int needs) {
+  /// The Mac Home: a [PageHeader] (title, what is going on, More), then what needs you, the agents working now, and the projects as
+  /// cards, in [refreshing].
+  Widget _homeBody(BuildContext context, List<Host> hosts, int needs, Widget Function(Widget) refreshing) {
     final k = Tokens.of(context);
     final work = <(DateTime?, WorkingRow)>[];
     final projects = <ProjectCard>[];
@@ -366,48 +367,47 @@ class _RigsHomeState extends State<RigsHome> {
       if (work.isNotEmpty) '${work.length} ${work.length == 1 ? 'agent is' : 'agents are'} working',
     ].join(' · ');
     final store = AppScope.of(context);
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
-      children: [
-        // The page's header: the title, what is going on, and More (New team, New…, which computers).
-        Padding(
-          padding: const EdgeInsets.only(bottom: 22),
-          child: _homeHeader(context, summary: summary, actions: [
-            IconButton(
-              tooltip: 'More',
-              style: IconButton.styleFrom(minimumSize: const Size(44, 44), side: BorderSide(color: k.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-              onPressed: () => showActionRows(context, 'Home', (
-                items: [
-                  (Icons.add, 'New team…', null, () => showNew(context, kind: NewKind.rig)),
-                  (Icons.add, 'New…', null, () => showNew(context)),
-                  if (store.hosts.length > 1) (Icons.dns_outlined, 'Show teams of…', _host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name, () => _pickHost(context, store.hosts)),
-                ],
-                danger: const [],
-              )),
-              icon: Icon(Icons.more_horiz, color: k.muted),
-            ),
-          ]),
-        ),
-        // The asks, answerable in place (the first two; 'N more need you ›' goes to the Needs you page). The strip is for a count with no
-        // ask to answer here.
-        Padding(
-          padding: EdgeInsets.only(bottom: needs > 0 && !_noAsks ? 12 : 0),
-          child: RecentScreen(embedded: true, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
-        ),
-        if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
-        if (work.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 22),
-            child: WorkingNowCard(
-              rows: [for (final w in work) w.$2],
-            ),
-          ),
-        if (projects.isNotEmpty) ProjectCards(cards: projects),
-        RemindersCard(hosts: hosts, fleet: fleet),
-        if (_nothingListed(hosts)) _empty(context),
-      ],
+    final more = IconButton(
+      tooltip: 'More',
+      style: IconButton.styleFrom(minimumSize: const Size(44, 44), side: BorderSide(color: k.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+      onPressed: () => showActionRows(context, 'Home', (
+        items: [
+          (Icons.add, 'New team…', null, () => showNew(context, kind: NewKind.rig)),
+          (Icons.add, 'New…', null, () => showNew(context)),
+          if (store.hosts.length > 1) (Icons.dns_outlined, 'Show teams of…', _host == null ? 'All computers' : store.hosts.firstWhere((h) => h.id == _host, orElse: () => store.hosts.first).name, () => _pickHost(context, store.hosts)),
+        ],
+        danger: const [],
+      )),
+      icon: Icon(Icons.more_horiz, color: k.muted),
     );
+    return Column(children: [
+      PageHeader(title: 'Home', subtitle: summary.isEmpty ? null : Text(summary, style: TextStyle(fontSize: kText, color: k.muted)), actions: [more]),
+      Expanded(
+        child: refreshing(ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: pagePadding(),
+          children: [
+            // The asks, answerable in place (the first two; 'N more need you ›' goes to the Needs you page). The strip is for a count with no
+            // ask to answer here.
+            Padding(
+              padding: EdgeInsets.only(bottom: needs > 0 && !_noAsks ? 12 : 0),
+              child: RecentScreen(embedded: true, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
+            ),
+            if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
+            if (work.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: WorkingNowCard(
+                  rows: [for (final w in work) w.$2],
+                ),
+              ),
+            if (projects.isNotEmpty) ProjectCards(cards: projects),
+            RemindersCard(hosts: hosts, fleet: fleet),
+            if (_nothingListed(hosts)) _empty(context),
+          ],
+        )),
+      ),
+    ]);
   }
 
   /// One quick card per active team that has a main agent (the daemon's representative), in the order the teams are listed below.

@@ -164,14 +164,16 @@ void main() {
     }
     final home = find.byKey(const ValueKey('rigs-cards'));
     expect(home, findsOneWidget);
+    // The header (title, summary, More) is above the refreshing page, in the same Home.
+    final page = find.byType(RigsHome);
     expect(find.descendant(of: home, matching: find.byType(WorkingNowCard)), findsOneWidget);
     expect(find.descendant(of: home, matching: find.text('Working now')), findsOneWidget);
     expect(find.descendant(of: home, matching: find.byType(ProjectCard)), findsWidgets);
     expect(find.descendant(of: home, matching: find.text('Projects')), findsOneWidget);
-    expect(find.descendant(of: home, matching: find.textContaining('working')), findsWidgets, reason: 'the summary and the cards\' lines');
-    expect(find.descendant(of: home, matching: find.text('Home')), findsOneWidget);
-    expect(find.descendant(of: home, matching: find.byTooltip('More')), findsOneWidget, reason: 'the header has More, not the computers picker and +');
-    expect(find.descendant(of: home, matching: find.widgetWithText(OutlinedButton, 'All computers ▾')), findsNothing);
+    expect(find.descendant(of: page, matching: find.textContaining('working')), findsWidgets, reason: 'the summary and the cards\' lines');
+    expect(find.descendant(of: page, matching: find.text('Home')), findsOneWidget);
+    expect(find.descendant(of: page, matching: find.byTooltip('More')), findsOneWidget, reason: 'the header has More, not the computers picker and +');
+    expect(find.descendant(of: page, matching: find.widgetWithText(OutlinedButton, 'All computers ▾')), findsNothing);
     expect(find.descendant(of: home, matching: find.text('See all')), findsNothing, reason: 'every working agent fits, so there is nothing to open');
     expect(find.descendant(of: home, matching: find.byType(NeedsYouCard)), findsWidgets, reason: 'the asks are answerable on the Home');
     expect(find.descendant(of: home, matching: find.textContaining('agents need you')), findsNothing, reason: 'one word for the count: N need you');

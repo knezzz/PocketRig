@@ -322,7 +322,7 @@ void desktopShellTests() {
     await tester.enterText(yaml, 'pods: [');
     await tester.pump();
     expect(find.textContaining('doesn\'t parse'), findsOneWidget);
-    final save = tester.widget<PillButton>(find.widgetWithText(PillButton, 'Save'));
+    final save = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
     expect(save.onPressed, isNull);
   });
 

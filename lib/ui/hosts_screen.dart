@@ -13,6 +13,8 @@ import 'first_run.dart';
 import 'kit.dart';
 import 'open_agents_on.dart';
 import 'open_teams_in.dart';
+import 'setting_row.dart';
+import 'switch_row.dart';
 import 'theme.dart';
 import 'account_lines.dart' show AccountsWatch;
 import 'desktop_shell.dart' show openUsage;
@@ -113,28 +115,6 @@ class _UsageRow extends StatelessWidget {
       );
 }
 
-/// One plain settings row: label, value, an optional control.
-class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.label, this.value, this.hint, this.trailing});
-  final String label;
-  final String? hint;
-  final String? value;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    return RowTile(
-      arrow: trailing == null,
-      trailing: trailing,
-      child: Row(children: [
-        Expanded(child: hint == null ? Text(label, style: TextStyle(fontSize: kText)) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: TextStyle(fontSize: kText)), Text(hint!, style: metaText(context, color: k.muted))])),
-        if (value != null) Text(value!, style: TextStyle(fontSize: kText, color: k.muted)),
-      ]),
-    );
-  }
-}
-
 /// Settings › App: saved chats, plugins, appearance, what agents and the graph open on.
 class _AppSection extends StatelessWidget {
   const _AppSection();
@@ -159,7 +139,7 @@ class _AppSection extends StatelessWidget {
                 ]),
               );
             }
-            return _SettingRow(label: label, hint: hint, trailing: SizedBox(width: 190, child: control));
+            return SettingRow(label, sub: hint, trailing: SizedBox(width: 190, child: control));
           },
         );
     return Section('App', children: [
@@ -179,7 +159,7 @@ class _DeveloperSection extends StatelessWidget {
   Widget build(BuildContext context) => Section('Developer', children: [
         ValueListenableBuilder(
           valueListenable: debugOverlay,
-          builder: (context, on, _) => _SettingRow(label: 'Debug overlay', trailing: Switch(value: on, onChanged: setDebugOverlay)),
+          builder: (context, on, _) => SwitchRow('Debug overlay', value: on, onChanged: setDebugOverlay),
         ),
       ]);
 }
@@ -211,8 +191,8 @@ class _ChatCacheRowState extends State<_ChatCacheRow> {
         builder: (context, snap) {
           final (bytes, chats) = snap.data ?? (0, 0);
           final limit = widget.cache.maxTotalBytes ~/ (1024 * 1024);
-          return _SettingRow(
-            label: 'Saved chats',
+          return SettingRow(
+            'Saved chats',
             value: '${(bytes / (1024 * 1024)).toStringAsFixed(1)} of $limit MB · $chats',
             trailing: OutlinedButton(
               onPressed: chats == 0 ? null : () => _clear(chats),

@@ -23,6 +23,7 @@ import 'project/specs.dart' show startRigInProject;
 import 'project_actions.dart' show projectNameOf;
 import 'rigs_home.dart' show tildePath;
 import 'terminal_screen.dart';
+import 'switch_row.dart';
 import 'theme.dart';
 import 'worktree_name_field.dart';
 import 'worktree_chip.dart';
@@ -368,13 +369,7 @@ class _NewSheetState extends State<NewSheet> {
           if (_showAddAsProject)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Row(children: [
-                Switch(value: _addAsProject, onChanged: (v) => setState(() => _addAsProject = v)),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: Text('Add ${tildePath(_path!)} as a project',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))),
-              ]),
+              child: SwitchRow('Add ${tildePath(_path!)} as a project', value: _addAsProject, onChanged: (v) => setState(() => _addAsProject = v), inset: false),
             ),
           const SizedBox(height: 16),
           if (gitless)

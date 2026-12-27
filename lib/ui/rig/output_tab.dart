@@ -14,6 +14,7 @@ import '../../ssh/ssh_exec.dart';
 import '../artifact_viewer.dart';
 import '../chat/media_view.dart';
 import '../common.dart';
+import '../kit.dart' show PageHeader;
 import '../status_shape.dart';
 import '../page_column.dart' show capWidth;
 import '../theme.dart';
@@ -312,8 +313,10 @@ class _Row extends StatelessWidget {
 /// this agent's, opened on [section].
 void openOutput(BuildContext context, Seat seat, String section) => Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => Scaffold(
-        appBar: AppBar(title: Text('${seat.logicalId.split('.').last} · Output')),
-        body: OutputTab(rigId: seat.rigId, agent: seat, section: section))));
+            body: Column(children: [
+          PageHeader(title: '${seat.logicalId.split('.').last} · Output'),
+          Expanded(child: OutputTab(rigId: seat.rigId, agent: seat, section: section)),
+        ]))));
 
 /// A path that does not fit loses its start ('…/ui/project_icon.dart'), so the file name stays.
 class _StartEllipsis extends StatelessWidget {

@@ -7,7 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../web_backdrop.dart';
 
-import '../kit.dart' show Panel;
+import '../kit.dart' show PageHeader, Panel;
 import '../theme.dart';
 
 /// mermaid.js from a CDN (the phone has internet; the diagram source never
@@ -142,11 +142,15 @@ class MermaidFullScreen extends StatelessWidget {
       ..addJavaScriptChannel('Size', onMessageReceived: (_) {})
       ..loadHtmlString(mermaidHtml(source, dark: dark, k: Tokens.of(context), fullscreen: true));
     return Scaffold(
-      appBar: AppBar(title: const Text('Diagram')),
-      body: WebViewWidget(
-        controller: ctrl,
-        gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
-      ),
+      body: Column(children: [
+        const PageHeader(compact: true, title: 'Diagram'),
+        Expanded(
+          child: WebViewWidget(
+            controller: ctrl,
+            gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
+          ),
+        ),
+      ]),
     );
   }
 }

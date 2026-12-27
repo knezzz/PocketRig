@@ -32,7 +32,7 @@ import 'rig/seat_sheet.dart' show showSeatSheet;
 import 'rig/seats_tab.dart' show askLine, seatRowLine;
 import 'team_grid.dart';
 import 'usage_screen.dart' show UsageScreen;
-import 'project_tally.dart' show SeatTally, rigStatus, looseState;
+import 'project_tally.dart' show SeatTally, rigStatus, looseState, hostActiveCounts;
 import 'recent_screen.dart';
 import 'new_sheet.dart' show showNew;
 import 'folder_browser.dart' show chooseFolder;
@@ -798,6 +798,40 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
+/// A computer's header row: its colour, its name, and a chevron that folds the projects under it (kept across launches in
+/// [HostStore.hostFolds]). The sidebar's and the Home's alike. A folded computer keeps what needs you on its row, as a count.
+/// [onTap] is the row's own tap: the sidebar opens the computer's page, the Home folds it.
+class HostHeaderRow extends StatelessWidget {
+  const HostHeaderRow({super.key, required this.host, required this.onTap, this.selected = false});
+  final Host host;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final store = AppScope.of(context);
+    final folded = store.hostFolds.contains(host.id);
+    final needs = folded ? hostActiveCounts(host).needs : 0;
+    return _Row(
+      level: _Level.host,
+      leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(host, k), borderRadius: BorderRadius.circular(2))),
+      label: host.name,
+      labelColor: fleet.feedFor(host).error != null ? Status.failed.color(k) : null,
+      words: needs > 0 ? '$needs ${needs == 1 ? 'needs' : 'need'} you' : '',
+      tally: needs > 0 ? NeedsBadge(needs) : null,
+      selected: selected,
+      onTap: onTap,
+      view: folded ? RigView.collapsed : RigView.all,
+      onFold: () => store.setHostFold(host.id, !folded),
+      foldWords: (open) => open ? 'Fold ${host.name}' : 'Open ${host.name}',
+      foldLeft: _mouse(),
+      slot: _slotW + _hostIconInset,
+      moreButton: false,
+    );
+  }
+}
+
 /// The Computers label (with the ⋯ menu), then each computer as a row: its fold arrow (a 44 px target; folding hides its projects and is
 /// kept), its name (opens the computer's page), and under it its projects, or for an offline one the reason with Retry.
 class _Projects extends StatelessWidget {
@@ -838,20 +872,7 @@ class _Projects extends StatelessWidget {
         ])),
       ),
       for (final h in shown) ...[
-        _Row(
-          level: _Level.host,
-          leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(h, k), borderRadius: BorderRadius.circular(2))),
-          label: h.name,
-          labelColor: fleet.feedFor(h).error != null ? Status.failed.color(k) : null,
-          selected: panelShowsComputer(h),
-          onTap: () => onComputer(h),
-          view: store.hostFolds.contains(h.id) ? RigView.collapsed : RigView.all,
-          onFold: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id)),
-          foldWords: (open) => open ? 'Fold ${h.name}' : 'Open ${h.name}',
-          foldLeft: _mouse(),
-          slot: _slotW + _hostIconInset,
-          moreButton: false,
-        ),
+        HostHeaderRow(host: h, selected: panelShowsComputer(h), onTap: () => onComputer(h)),
         if (!store.hostFolds.contains(h.id))
           if (fleet.feedFor(h).error != null)
             _OfflineRow(h)

@@ -187,15 +187,33 @@ class _RigsHomeState extends State<RigsHome> {
   Widget _phoneBody(BuildContext context, List<Host> hosts, int needs) {
     final k = Tokens.of(context);
     final store = AppScope.of(context);
-    final cards = <Widget>[];
-    for (final h in hosts) {
-      final feed = fleet.feedFor(h);
-      if (feed.error != null) continue;
-      for (final p in _orderedProjects(h)) {
-        cards.add(_projectCard(context, h, p));
-      }
-    }
-    final offline = [for (final h in hosts) if (fleet.feedFor(h).error != null) h];
+    // Each computer's projects under its header (the sidebar's, one tap folds, kept across launches), also with a single computer.
+    Widget offlineRow(Host h) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${h.name} is offline', style: TextStyle(color: Status.failed.color(k), fontWeight: FontWeight.w600)),
+                  TextSpan(text: ' · ${h.address}:${h.daemonPort}', style: TextStyle(color: k.muted)),
+                ]),
+                style: TextStyle(fontSize: kText),
+              ),
+            ),
+            TextButton(onPressed: fleet.feedFor(h).refresh, child: const Text('Retry')),
+          ]),
+        );
+    final groups = <Widget>[
+      for (final h in hosts) ...[
+        HostHeaderRow(host: h, onTap: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id))),
+        if (!store.hostFolds.contains(h.id))
+          if (fleet.feedFor(h).error != null)
+            offlineRow(h)
+          else
+            for (final p in _orderedProjects(h)) Padding(padding: const EdgeInsets.only(bottom: 12), child: _projectCard(context, h, p)),
+        const SizedBox(height: 4),
+      ],
+    ];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       // The top inset is added here: an explicit padding replaces the ListView's own, which is what cleared the notch and clock.
@@ -227,23 +245,7 @@ class _RigsHomeState extends State<RigsHome> {
         RecentScreen(embedded: true, embeddedMax: 1, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
         if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
         ..._mainCards(context, hosts),
-        for (final h in offline)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: '${h.name} is offline', style: TextStyle(color: Status.failed.color(k), fontWeight: FontWeight.w600)),
-                    TextSpan(text: ' · ${h.address}:${h.daemonPort}', style: TextStyle(color: k.muted)),
-                  ]),
-                  style: TextStyle(fontSize: kText),
-                ),
-              ),
-              TextButton(onPressed: fleet.feedFor(h).refresh, child: const Text('Retry')),
-            ]),
-          ),
-        for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+        ...groups,
         RemindersCard(hosts: hosts, fleet: fleet),
         UsageCard(onTap: () => openUsage(context)),
         if (_nothingListed(hosts)) _empty(context),

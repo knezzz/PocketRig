@@ -721,7 +721,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Row(children: [
-                      Icon(_showStopped ? Icons.expand_more : Icons.chevron_right, size: 18, color: k.muted),
+                      FoldChevron(_showStopped),
                       const SizedBox(width: 6),
                       Text('Stopped · ${stopped.length}', style: TextStyle(fontSize: kText, color: k.muted)),
                       const SizedBox(width: 8),

@@ -32,7 +32,7 @@ class HostsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     final list = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      padding: pagePadding(top: 16, bottom: 24),
       children: [
         if (store.all.isEmpty)
           FirstRunSetup(

@@ -136,22 +136,10 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
           ]),
         ),
         const SizedBox(height: 8),
-        // A bordered list whose row hairlines are the frame's own colour: the kit's divider tone vanishes in the dark theme.
-        Material(
-          color: k.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: BorderSide(color: k.border)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var o = 0; o < q.options.length; o++) ...[
-              if (o > 0) Divider(color: k.border),
-              _option(k, o),
-            ],
-            if (!q.multi || widget.otherOnMulti) ...[
-              if (q.options.isNotEmpty) Divider(color: k.border),
-              _other(k),
-            ],
-          ]),
-        ),
+        BorderedList(children: [
+          for (var o = 0; o < q.options.length; o++) _option(k, o),
+          if (!q.multi || widget.otherOnMulti) _other(k),
+        ]),
         const SizedBox(height: 10),
         // The other request cards' buttons: 32 with a mouse (no padded target: it put 24 between rows of buttons), 48 on touch.
         ButtonRow(

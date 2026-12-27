@@ -7,6 +7,7 @@ import '../common.dart';
 import '../send_guard.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../empty_note.dart';
 
 /// The rig's chat room (`rig chatroom`): a shared board its seats post to.
 /// Posting here wakes nobody; seats read it when they look.
@@ -69,7 +70,6 @@ class _RigRoomScreenState extends State<RigRoomScreen> with Polling {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final msgs = _messages;
     return Scaffold(
       body: Column(children: [
@@ -79,13 +79,7 @@ class _RigRoomScreenState extends State<RigRoomScreen> with Polling {
           child: msgs == null
               ? (_error == null ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink())
               : msgs.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text('Nothing in ${widget.rig.name}\'s room yet. Agents post here with rig chatroom.',
-                            textAlign: TextAlign.center, style: TextStyle(color: k.muted)),
-                      ),
-                    )
+                  ? EmptyNote('Nothing in ${widget.rig.name}\'s room yet.', 'Agents post here with rig chatroom.')
                   : ListView.builder(
                       reverse: true,
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),

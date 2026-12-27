@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart' show Host;
+import 'kit.dart' show RowTile, SectionLabel;
 import 'project_tile.dart';
 import 'status_shape.dart';
 import 'theme.dart';
-
-/// The heading of a Home section (Working now, Projects, Reminders): 15 bold ink.
-TextStyle homeHeadingStyle(Tokens k) => TextStyle(fontFamily: fontText, fontSize: 15, fontWeight: FontWeight.w600, color: k.ink);
 
 /// One agent at work: what it is doing, who and where, how long.
 class WorkingRow {
@@ -44,10 +42,10 @@ class _WorkingNowCardState extends State<WorkingNowCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.only(left: 20, right: 8),
-            child: Row(children: [
-              Expanded(child: Text('Working now', style: homeHeadingStyle(k))),
-              if (rows.length > max) TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Show less' : 'See all')),
-            ]),
+            child: SectionLabel('Working now',
+                trailing: rows.length > max
+                    ? TextButton(style: TextButton.styleFrom(minimumSize: const Size(44, 44)), onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Show less' : 'See all'))
+                    : null),
           ),
           for (final r in shown) _WorkRow(r),
           if (!_all && rows.length > max)
@@ -69,32 +67,16 @@ class _WorkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return Semantics(
-      button: true,
-      label: '${r.title}, ${r.sub}',
-      excludeSemantics: true,
-      onTap: r.onTap,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: r.onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 60),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
-            child: Row(children: [
-              const StatusShape(Status.working, size: 18),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w500, color: k.ink)),
-                  Text(r.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: k.muted)),
-                ]),
-              ),
-              if (r.age != null) ...[const SizedBox(width: 12), Text(r.age!, style: TextStyle(fontSize: kSmall, color: k.muted))],
-            ]),
-          ),
-        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: k.border))),
+      child: RowTile(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        leading: const StatusShape(Status.working, size: 18),
+        title: r.title,
+        meta: r.sub,
+        openLabel: '${r.title}, ${r.sub}',
+        trailing: r.age == null ? null : Text(r.age!, style: TextStyle(fontSize: kSmall, color: k.muted)),
+        onTap: r.onTap,
       ),
     );
   }
@@ -149,12 +131,8 @@ class ProjectCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text('Projects', style: homeHeadingStyle(k)),
-      ),
+      const SectionLabel('Projects'),
       LayoutBuilder(builder: (context, box) {
         final w = (box.maxWidth - 32) / 3;
         return Wrap(spacing: 16, runSpacing: 16, children: [for (final c in cards) SizedBox(width: w, child: c)]);
@@ -181,28 +159,16 @@ class HomeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return Semantics(
-      button: true,
-      label: '$name, ${status.label}',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.only(left: 20, right: 16),
-            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: k.border))),
-            child: Row(children: [
-              SizedBox(width: 20, child: Center(child: leading)),
-              const SizedBox(width: 10),
-              Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: color))),
-              const SizedBox(width: 10),
-              StatusShape(status, size: 18),
-            ]),
-          ),
-        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: k.border))),
+      child: RowTile(
+        minHeight: 48,
+        padding: const EdgeInsets.only(left: 20, right: 16),
+        leading: SizedBox(width: 20, child: Center(child: leading)),
+        openLabel: '$name, ${status.label}',
+        trailing: StatusShape(status, size: 18),
+        onTap: onTap,
+        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: color)),
       ),
     );
   }

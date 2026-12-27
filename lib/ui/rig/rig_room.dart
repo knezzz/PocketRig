@@ -292,14 +292,21 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
                 BorderedList(children: [
                   for (final j in jobs)
                     RowTile(
-                      title: j.isReminder ? (j.message ?? '(no message)') : j.policy,
-                      meta: [
-                        j.target.split('@').first,
-                        'every ${everyLabel(j.intervalSeconds)}',
-                        if (j.lastFired != null) 'last ${ago(j.lastFired)}',
-                      ].join(' · '),
                       trailing: IconButton(
                           tooltip: 'Stop', icon: const Icon(Icons.stop_circle_outlined), onPressed: () => _stop(j)),
+                      // RowTile's title has no line cap, so the row's own content (its title and meta styles) keeps the 2 lines.
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(j.isReminder ? (j.message ?? '(no message)') : j.policy,
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text([
+                          j.target.split('@').first,
+                          'every ${everyLabel(j.intervalSeconds)}',
+                          if (j.lastFired != null) 'last ${ago(j.lastFired)}',
+                        ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
+                      ]),
                     ),
                 ]),
               const SizedBox(height: 12),

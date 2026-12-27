@@ -479,14 +479,14 @@ class _PaletteState extends State<_Palette> {
                               // Expanded, which splits the space and strands the group mid-row.
                               child: LayoutBuilder(
                                builder: (context, box) => Row(children: [
-                                Icon(c.icon, size: 16, color: c.danger ? k.removed : k.muted),
+                                Icon(c.icon, size: 16, color: c.danger ? k.kill : k.muted),
                                 const SizedBox(width: 10),
                                 ConstrainedBox(
                                   constraints: BoxConstraints(maxWidth: min(_labelMaxW, box.maxWidth * 0.45)),
                                   child: Text(c.label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: kText, color: c.danger ? k.removed : k.ink)),
+                                      style: TextStyle(fontSize: kText, color: c.danger ? k.kill : k.ink)),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(

@@ -236,7 +236,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
             return Column(children: [
               if (widget.embedded)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+                  padding: pagePadding(top: 8, bottom: 0),
                   child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     OutlinedButton(onPressed: install, child: const Text('Install from git URL…')),
                     const SizedBox(width: 8),

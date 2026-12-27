@@ -14,7 +14,7 @@ class _Field extends StatelessWidget {
         title: label,
         meta: value ?? '—',
         metaMono: mono,
-        trailing: const Chevron(),
+        arrow: true,
         onTap: onTap,
       );
 }

@@ -18,6 +18,7 @@ import 'desktop_shell.dart';
 import 'action_rows.dart';
 import 'desktop_menu.dart' show menuBreak;
 import 'kit.dart';
+import 'link_button.dart';
 import 'new_session_sheet.dart' show startAgentWith;
 import 'project/specs.dart' show startRigInProject;
 import 'project_actions.dart' show projectNameOf;
@@ -536,7 +537,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.missing => line('No folder at $text on $host', k.removed),
       _PathCheck.file => line('That is a file, not a folder', k.removed),
       _PathCheck.transport => line('Can\'t reach $host: try again', _transportRed(k),
-          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: kSmall, color: k.accent, decoration: TextDecoration.underline)))),
+          action: LinkButton('Retry', onPressed: _runCheck)),
       _ => const SizedBox.shrink(),
     };
   }

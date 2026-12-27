@@ -49,7 +49,7 @@ class _ShellsScreenState extends State<ShellsScreen> {
         Expanded(
           child: pageBody(
             SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: pagePadding(top: 20, bottom: 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (showTapped) _ScannedShell(tapped),
                 if (session == null)

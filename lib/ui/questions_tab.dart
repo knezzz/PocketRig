@@ -445,7 +445,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       if (a.closedTotal > 0) ...[
         Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: SectionLabel('Answered and closed, ${a.closedTotal}')),
         DecoratedBox(
-          decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+          decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (n, ask) in a.closed.take(a.shown).indexed) ...[
               if (n > 0) Divider(height: 1, color: k.border),
@@ -575,7 +575,7 @@ class _UpdateCardState extends State<UpdateCard> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kRadius)),
+        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kCardRadius)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

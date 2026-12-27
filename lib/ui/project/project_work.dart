@@ -273,9 +273,9 @@ class _CountCard extends StatelessWidget {
       child: Material(
         color: selected ? k.selected : k.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(kPanelRadius), side: BorderSide(color: selected ? k.accent : k.border, width: selected ? 2 : 1)),
+            borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: selected ? k.accent : k.border, width: selected ? 2 : 1)),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kPanelRadius)),
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 64),
@@ -330,7 +330,7 @@ class _GroupCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: amber ? k.waitFill : k.surface,
           border: Border.all(color: amber ? k.waitLine : k.border),
-          borderRadius: BorderRadius.circular(kPanelRadius),
+          borderRadius: BorderRadius.circular(kCardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -374,7 +374,7 @@ class _Empty extends StatelessWidget {
     final k = Tokens.of(context);
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kPanelRadius)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: k.ink)),
         const SizedBox(height: 4),

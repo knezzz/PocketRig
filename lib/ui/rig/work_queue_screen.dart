@@ -503,7 +503,7 @@ class _WorkScreenState extends State<WorkScreen> with Polling {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: DecoratedBox(
-                      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+                      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
                       child: HandoffDetail(
                         key: ValueKey(current.id),
                         item: current,

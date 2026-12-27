@@ -361,7 +361,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
             SizedBox(
                 width: cell,
                 child: DecoratedBox(
-                    decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
+                    decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
                     child: w)),
         ]);
       }),
@@ -709,7 +709,7 @@ class _SecretBoxState extends State<_SecretBox> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-          color: k.surface, border: Border.all(color: _saved == false ? k.accent : k.border), borderRadius: BorderRadius.circular(kRadius)),
+          color: k.surface, border: Border.all(color: _saved == false ? k.accent : k.border), borderRadius: BorderRadius.circular(kCardRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Label left, state right; the state drops under the label when they don't fit on one line.
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [

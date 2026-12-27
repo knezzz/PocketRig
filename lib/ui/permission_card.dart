@@ -24,7 +24,7 @@ class PermissionCode extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: k.surface, border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
       child: maxLines != null
           ? Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)
           : ConstrainedBox(
@@ -96,7 +96,7 @@ class RequestCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: done ? k.surface : k.waitFill,
           border: Border.all(color: done ? k.border : k.waitLine),
-          borderRadius: BorderRadius.circular(kPanelRadius),
+          borderRadius: BorderRadius.circular(kCardRadius),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

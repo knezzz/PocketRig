@@ -338,11 +338,11 @@ class _ScheduleFormState extends State<ScheduleForm> {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(kRadius),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: k.control, borderRadius: BorderRadius.circular(8), border: Border.all(color: k.border)),
+          decoration: BoxDecoration(color: k.control, borderRadius: BorderRadius.circular(kRadius), border: Border.all(color: k.border)),
           child: Row(children: [
             Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(context, size: kText, color: k.ink))),
             if (onTap != null) Icon(Icons.arrow_drop_down, color: k.muted),

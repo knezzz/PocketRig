@@ -788,11 +788,12 @@ class _Sidebar extends StatelessWidget {
 
 /// A computer's header row: its colour, its name, and a chevron that folds the projects under it (kept across launches in
 /// [HostStore.hostFolds]). The sidebar's and the Home's alike. A folded computer keeps what needs you on its row, as a count.
-/// [onTap] is the row's own tap: the sidebar opens the computer's page, the Home folds it.
+/// [onTap] is the row's own tap (the sidebar opens the computer's page); without one, the whole row folds it (the Home), and a
+/// screen reader gets one control, 'Fold homelab' with its expanded state, not the row and its chevron.
 class HostHeaderRow extends StatelessWidget {
-  const HostHeaderRow({super.key, required this.host, required this.onTap, this.selected = false});
+  const HostHeaderRow({super.key, required this.host, this.onTap, this.selected = false});
   final Host host;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool selected;
 
   @override
@@ -801,21 +802,32 @@ class HostHeaderRow extends StatelessWidget {
     final store = AppScope.of(context);
     final folded = store.hostFolds.contains(host.id);
     final needs = folded ? hostActiveCounts(host).needs : 0;
-    return _Row(
+    void toggle() => store.setHostFold(host.id, !folded);
+    final said = needs > 0 ? '$needs ${needs == 1 ? 'needs' : 'need'} you' : '';
+    final row = _Row(
       level: _Level.host,
       leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: hostTextColor(host, k), borderRadius: BorderRadius.circular(2))),
       label: host.name,
       labelColor: fleet.feedFor(host).error != null ? Status.failed.color(k) : null,
-      words: needs > 0 ? '$needs ${needs == 1 ? 'needs' : 'need'} you' : '',
+      words: said,
       tally: needs > 0 ? NeedsBadge(needs) : null,
       selected: selected,
-      onTap: onTap,
+      onTap: onTap ?? toggle,
       view: folded ? RigView.collapsed : RigView.all,
-      onFold: () => store.setHostFold(host.id, !folded),
+      onFold: toggle,
       foldWords: (open) => open ? 'Fold ${host.name}' : 'Open ${host.name}',
       foldLeft: _mouse(),
       slot: _slotW + _hostIconInset,
       moreButton: false,
+    );
+    if (onTap != null) return row;
+    return Semantics(
+      button: true,
+      expanded: !folded,
+      label: [folded ? 'Open ${host.name}' : 'Fold ${host.name}', if (said.isNotEmpty) said].join(', '),
+      onTap: toggle,
+      excludeSemantics: true,
+      child: row,
     );
   }
 }

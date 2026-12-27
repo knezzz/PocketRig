@@ -205,7 +205,7 @@ class _RigsHomeState extends State<RigsHome> {
         );
     final groups = <Widget>[
       for (final h in hosts) ...[
-        HostHeaderRow(host: h, onTap: () => store.setHostFold(h.id, !store.hostFolds.contains(h.id))),
+        HostHeaderRow(host: h),
         if (!store.hostFolds.contains(h.id))
           if (fleet.feedFor(h).error != null)
             offlineRow(h)

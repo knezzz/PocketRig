@@ -9,6 +9,7 @@ import '../../data/send_to_seat.dart' show sendToSeat;
 import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
+import '../kit.dart' show PageHeader;
 import '../send_guard.dart';
 import '../theme.dart';
 
@@ -85,24 +86,25 @@ class _DrawScreenState extends State<DrawScreen> {
     final k = Tokens.of(context);
     final image = _decoded;
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Draw · ${widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          for (final c in _colors)
-            IconButton(
-              tooltip: 'Pen color',
-              isSelected: c == _color,
-              onPressed: () => setState(() => _color = c),
-              icon: Icon(c == _color ? Icons.circle : Icons.circle_outlined, color: c, size: 22),
-            ),
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
-            icon: const Icon(Icons.undo, size: 22),
-          ),
-        ],
-      ),
       body: Column(children: [
+        PageHeader(
+          compact: true,
+          title: 'Draw · ${widget.name}',
+          actions: [
+            for (final c in _colors)
+              IconButton(
+                tooltip: 'Pen color',
+                isSelected: c == _color,
+                onPressed: () => setState(() => _color = c),
+                icon: Icon(c == _color ? Icons.circle : Icons.circle_outlined, color: c, size: 22),
+              ),
+            IconButton(
+              tooltip: 'Undo',
+              onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
+              icon: const Icon(Icons.undo, size: 22),
+            ),
+          ],
+        ),
         Expanded(
           child: image == null
               ? Center(

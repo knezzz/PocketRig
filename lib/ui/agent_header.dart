@@ -157,8 +157,13 @@ class AgentHeader extends StatelessWidget {
           if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
           IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
         ],
+        bottomGap: 4,
+        // The header's own bottom padding is off with something under the row; the 5 below it keep the chat body clear of the keyboard window (chat_pills).
+        endsWithTabs: under.isNotEmpty,
         bottomBleed: bleed && under.isNotEmpty,
-        bottom: under.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: under),
+        bottom: under.isEmpty
+            ? null
+            : Padding(padding: const EdgeInsets.only(bottom: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: under)),
       );
     });
   }

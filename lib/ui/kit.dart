@@ -189,6 +189,7 @@ class PageHeader extends StatelessWidget {
     this.showBack = true,
     this.titleLines = 1,
     this.bottomBleed = false,
+    this.bottomGap = 12,
   });
 
   final String title;
@@ -236,6 +237,9 @@ class PageHeader extends StatelessWidget {
   /// [bottom] runs edge to edge, past the header's side padding (the phone's seat tabs); it pads itself where it needs to.
   final bool bottomBleed;
 
+  /// The space between the title row and [bottom] (the chat's 4, to keep its header short).
+  final double bottomGap;
+
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
@@ -245,7 +249,7 @@ class PageHeader extends StatelessWidget {
     final canPop = showBack && (back != null || (!large && !panelRoot && pageHasBack(context)));
     // The phone's Needs you tab shows its count on the bottom bar instead of a badge on the menu button.
     final onInboxTab = !isDesktop && ModalRoute.of(context)?.settings.name == 'inbox';
-    final menu = canPop || onInboxTab ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
+    final menu = canPop || onInboxTab || !showBack ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
     final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
     final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
@@ -345,7 +349,7 @@ class PageHeader extends StatelessWidget {
             ),
             ),
             if (bottom != null) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: bottomGap),
               bottom!,
             ],
           ]),

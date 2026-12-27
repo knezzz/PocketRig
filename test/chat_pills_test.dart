@@ -151,7 +151,7 @@ void main() {
     expect(field, findsOneWidget, reason: 'the message field stays');
     expect(tester.getBottomLeft(find.byType(PermissionDock)).dy, lessThan(tester.getTopLeft(field).dy));
     // A phone with its keyboard up: the card scrolls instead of overflowing, and its answers stay in view.
-    tester.view.physicalSize = const Size(390, 500); // 480 before the header took 12 px more (PageHeader's gap above its bottom)
+    tester.view.physicalSize = const Size(390, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.enterText(field, 'wait');

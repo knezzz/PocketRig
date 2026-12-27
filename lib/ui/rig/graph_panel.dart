@@ -19,6 +19,7 @@ import '../questions_tab.dart' show SeatAsks, UpdateCard, openAsksOf, openUpdate
 import '../open_agents_on.dart';
 import 'rig_graph.dart' show GraphSeatCard;
 import '../status_shape.dart';
+import '../kit.dart' show RowTile;
 import '../theme.dart';
 
 /// The graph's floating panel: a click (tap on a phone) on a seat shows its live output, read only, and when it needs you the
@@ -416,8 +417,9 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                   ),
                 if (forYou != null) forYou,
                 if (roomy)
-                  ListTile(
-                    title: const Text('Output: Chat, Terminal'),
+                  RowTile(
+                    minHeight: 56,
+                    title: 'Output: Chat, Terminal',
                     trailing: Icon(_output ? Icons.expand_less : Icons.chevron_right),
                     onTap: () => setState(() => _output = !_output),
                   ),
@@ -445,8 +447,9 @@ class _GraphPanelBodyState extends State<GraphPanelBody> {
                 ),
                 if (forYou != null) forYou,
                 if (widget.sheet)
-                  ListTile(
-                    title: const Text('Output: Chat, Terminal'),
+                  RowTile(
+                    minHeight: 56,
+                    title: 'Output: Chat, Terminal',
                     trailing: Icon(_output ? Icons.expand_less : Icons.chevron_right),
                     onTap: () => setState(() => _output = !_output),
                   )

@@ -358,8 +358,8 @@ class PageHeader extends StatelessWidget {
       : child;
 }
 
-/// The grey segmented control the boards use for tabs (Overview · Graph ·
-/// Seats, Chat · Terminal, Summary · YAML).
+/// The grey segmented control for a form choice or a small toggle (Appearance, a runtime, Daily · Weekly). A screen's own views
+/// (Overview · Graph · Seats, Summary · Graph · YAML) are a [TabStrip] in the header.
 class Segmented<T> extends StatelessWidget {
   const Segmented({
     super.key,

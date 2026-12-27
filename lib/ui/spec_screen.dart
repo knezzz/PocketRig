@@ -6,6 +6,7 @@ import '../data/rig_spec.dart';
 import '../models.dart';
 import 'common.dart';
 import 'kit.dart';
+import 'tab_strip.dart';
 import 'theme.dart';
 import 'launch_sheet.dart';
 import 'rig/graph_layout.dart';
@@ -114,7 +115,8 @@ class _SpecScreenState extends State<SpecScreen> {
               ], danger: const [])),
             ),
           ],
-          bottom: Segmented<int>(
+          endsWithTabs: true,
+          bottom: TabStrip<int>(
             values: const [0, 1, 2],
             labels: const ['Summary', 'Graph', 'YAML'],
             selected: _view,

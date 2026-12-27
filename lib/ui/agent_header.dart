@@ -8,7 +8,7 @@ import '../models.dart';
 import 'agent_view_switch.dart';
 import 'questions_tab.dart' show asksSpoken, statusOf;
 import 'status_shape.dart';
-import 'kit.dart' show pageHasBack;
+import 'kit.dart' show PageHeader, pageHasBack, panelRouteName;
 import 'theme.dart';
 
 /// The one header of an agent's chat and terminal, one row: back, the runtime's mark with the state's shape at its
@@ -65,10 +65,6 @@ class AgentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final s = seat;
-    final t = Theme.of(context).textTheme;
-    // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
-    // Under another header (no Back of its own: the rig's bar), it sits right against it.
-    final topGap = showBack && MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     // The runtime's logo, as on every agent row; the state's mark follows the name.
     final mark = s == null ? null : StatusIcon.agent(runtime: s.runtime);
     // A seat at its usage limit says so under the meta line, in muted red (OpenRig 0.7.22+).
@@ -105,12 +101,10 @@ class AgentHeader extends StatelessWidget {
                 child: Text(worktree, style: mono(context, size: kSmall, color: k.faint), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
           ]);
-    // A long title wraps to two lines (stacked under the controls when it does not fit beside them, below).
-    final heading = Text(title, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis);
-    final name = s == null || !s.isAgent
-        ? heading
+    // The seat's marks follow the name; the title itself is the string, wrapping to two lines on a phone.
+    final trail = s == null || !s.isAgent
+        ? null
         : Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: heading),
             MainMarkOfSeat(s),
             const SizedBox(width: 8),
             // Needs you while the agent has an ask open to you, even when its session is idle.
@@ -122,103 +116,50 @@ class AgentHeader extends StatelessWidget {
             else
               StatusShape(statusOf(s, null), size: 14),
           ]);
-    final hasBack = showBack && pageHasBack(context);
-    return Material(
-      color: k.ground,
-      child: Stack(children: [
-        Container(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(0, (showBack ? 4 : 0) + topGap, 0, showBack && gitLine == null ? 8 : 4),
-        child: SafeArea(
-          top: showBack,
-          bottom: false,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: LayoutBuilder(builder: (context, box) {
-              final wide = box.maxWidth >= 640;
-              // A phone title that does not fit beside the controls (back, logo, switch, menu, status) goes full width under them, up to two
-              // lines, so it is never cut mid-word; the header grows only then. The room beside the controls is about 250 px less than the row.
-              final titlePainter = TextPainter(
-                  text: TextSpan(text: title, style: t.titleMedium), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)
-                ..layout();
-              final titleWidth = titlePainter.width;
-              titlePainter.dispose();
-              final stacked = !wide && titleWidth > box.maxWidth - 250 - 48 * extraActions.length;
-              final titleBlock = Semantics(
-                header: true,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [name, sub]),
-              );
-              final row = Row(children: [
-                if (hasBack)
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.chevron_left, size: 26),
-                  ),
-                if (mark != null) ...[mark, const SizedBox(width: 8)],
-                if (stacked)
-                  const Spacer()
-                else
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: wide
-                        ? Row(children: [
-                            Flexible(flex: 0, child: name),
-                            const SizedBox(width: 12),
-                            Expanded(child: sub),
-                            if (chip != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: chip)],
-                          ])
-                        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                            name,
-                            sub,
-                          ]),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
-                ...extraActions,
-                if (showing != null && onSwitch != null)
-                  Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, onChanged: (_) => onSwitch!())),
-                if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
-                ),
-              ]);
-              return stacked ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [row, titleBlock]) : row;
-            })),
-            if (bottom != null)
-              Padding(
-                // Its edges are the chat cards' edges: the header's own 20 and 8 more.
-                padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
-                child: bottom,
-              ),
-            // A phone's tabs and their rule run edge to edge; the Mac's keep the cards' edges.
-            if (tabs != null) Padding(padding: EdgeInsets.fromLTRB(isDesktop ? 28 : 0, 4, isDesktop ? 28 : 0, 0), child: tabs),
-            if (gitLine != null)
-              Padding(
-                // The Mac's line starts where the first tab's mark does; with no tabs, under the agent's logo (8 inside its slot).
-                padding: EdgeInsets.fromLTRB(isDesktop ? (tabs == null ? 28 : 40) : 20, 0, isDesktop ? 40 : 20, 0),
-                child: Row(children: [
-                  // The logo sits after Back: the same button, unseen and flat, keeps the line under it.
-                  if (isDesktop && tabs == null && hasBack)
-                    const SizedBox(
-                        height: 0,
-                        child: Visibility(
-                            visible: false,
-                            maintainSize: true,
-                            maintainAnimation: true,
-                            maintainState: true,
-                            child: IconButton(onPressed: null, icon: Icon(Icons.chevron_left, size: 26)))),
-                  Expanded(child: gitLine!),
-                ]),
-              ),
-          ]),
+    // A phone's tabs and their rule run edge to edge (the header's bottom bleeds); what else sits under the row pads itself to 20.
+    final bleed = !isDesktop;
+    // PageHeader's Back (44 wide) comes before the logo; the Mac's line starts 8 inside the logo's slot, or 12 inside the first tab.
+    final hasBack = showBack && pageHasBack(context) && !(isDesktop && ModalRoute.of(context)?.settings.name == panelRouteName);
+    final under = [
+      if (bottom != null) Padding(padding: EdgeInsets.symmetric(horizontal: bleed ? 20 : 0), child: bottom),
+      if (tabs != null) Padding(padding: const EdgeInsets.only(top: 4), child: tabs),
+      if (gitLine != null)
+        Padding(
+          padding: EdgeInsets.fromLTRB(bleed ? 20 : (tabs == null ? (hasBack ? 44.0 : 0.0) + 8 : 12), 0, bleed ? 20 : 12, 0),
+          child: gitLine,
         ),
-      ),
-      ]),
-    );
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth - 40 >= 640;
+      return PageHeader(
+        title: title,
+        compact: true,
+        dense: !showBack,
+        showBack: showBack,
+        titleLines: 2,
+        titleIcon: mark,
+        titleTrail: trail,
+        // Wide: the meta line and the branch sit beside the name; narrow: the meta line under it.
+        beside: wide
+            ? Row(children: [
+                Expanded(child: sub),
+                if (chip != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: chip)],
+              ])
+            : null,
+        subtitle: wide ? null : sub,
+        // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
+        actions: [
+          ...extraActions,
+          if (showing != null && onSwitch != null)
+            Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: AgentViewSwitch(showing: showing!, views: views, compact: !wide, onChanged: (_) => onSwitch!())),
+          if (onShrink != null) IconButton(tooltip: 'Shrink', onPressed: onShrink, icon: const Icon(Icons.close_fullscreen, size: 18)),
+          IconButton(tooltip: menuTooltip, onPressed: onMenu, icon: const Icon(Icons.more_horiz, size: 24)),
+        ],
+        bottomBleed: bleed && under.isNotEmpty,
+        bottom: under.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: under),
+      );
+    });
   }
 }

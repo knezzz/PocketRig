@@ -446,6 +446,10 @@ void main() {
     extraChatLog = [
       for (var i = 0; i < 30; i++) {'type': 'user', 'uuid': 'x$i', 'message': {'content': 'filler $i'}},
     ];
+    // The default window leaves the list 24 px under the header; a taller one keeps the line this test follows well inside it.
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     _GatedTail.gate = Completer<void>()..complete();
     SessionLogTail.factory = (h, p) => _GatedTail(h, p);
     await tester.pumpWidget(MaterialApp(home: phone(store, ChatScreen(rigName: 'conveyor', seat: lead(), asChat: true))));

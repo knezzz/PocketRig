@@ -320,10 +320,10 @@ class PageHeader extends StatelessWidget {
                             else if (overline != null)
                               Text(overline!, style: t.labelMedium, overflow: TextOverflow.ellipsis),
                             if (titleIcon != null || titleTrail != null)
-                              Row(children: [
+                              Row(mainAxisSize: beside == null ? MainAxisSize.max : MainAxisSize.min, children: [
                                 if (titleIcon != null) ...[titleIcon!, const SizedBox(width: 8)],
-                                // With a trailing mark the title is as wide as it is (the mark follows it); without, it takes the row.
-                                (titleTrail != null ? Flexible.new : Expanded.new)(
+                                // With a trailing mark (or [beside] after it) the title is as wide as it is; without, it takes the row.
+                                (titleTrail != null || beside != null ? Flexible.new : Expanded.new)(
                                     child: Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: titleLines, overflow: TextOverflow.ellipsis)),
                                 if (titleTrail != null) ...[const SizedBox(width: 8), titleTrail!],
                               ])

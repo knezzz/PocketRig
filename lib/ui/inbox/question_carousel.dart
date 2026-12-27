@@ -76,6 +76,7 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
+    final size = navMouse() ? compactAction.copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap) : const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 48)));
     final qs = widget.questions;
     final n = qs.length;
     final q = qs[_at];
@@ -152,12 +153,13 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
           ]),
         ),
         const SizedBox(height: 10),
+        // The other request cards' buttons: 32 with a mouse (no padded target: it put 24 between rows of buttons), 48 on touch.
         ButtonRow(
           rightFlex: 2,
           left: [
             OutlinedButton(
               onPressed: _off ? null : widget.onDecline,
-              style: OutlinedButton.styleFrom(side: BorderSide(color: k.border), padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: OutlinedButton.styleFrom(side: BorderSide(color: k.border), padding: const EdgeInsets.symmetric(horizontal: 8)).merge(size),
               child: Text(n > 1 ? 'Decline all' : 'Decline', maxLines: 1, softWrap: false),
             ),
           ],
@@ -167,7 +169,7 @@ class _QuestionCarouselState extends State<QuestionCarousel> {
                 : last
                     ? _send
                     : () => setState(() => _at++),
-            style: FilledButton.styleFrom(),
+            style: size,
             child: Text(last ? (n > 1 ? 'Send answers' : 'Send answer') : 'Next question'),
           ),
         ),

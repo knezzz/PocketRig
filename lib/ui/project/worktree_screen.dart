@@ -275,7 +275,7 @@ class _WorktreeScreenState extends State<WorktreeScreen> {
                 child: ListView(padding: pagePadding(top: 16, bottom: 32), children: [
                   // Branch and PR are unknown until git has been read (or if it couldn't be).
                   if (_loading) const LinearProgressIndicator(minHeight: 2),
-                  if (_error != null) Text(_error!, style: TextStyle(color: k.removed)),
+                  if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 12)),
                   if (!_loading && _error == null) ...[
                     const SectionLabel('Branch'),
                     BorderedList(children: [

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'kit.dart' show BorderedList, SectionLabel;
 import 'theme.dart';
 
 /// One row of a settings group (Settings, Computers, a team's Details): a title, an optional line under it, and at the right a value
@@ -51,20 +50,4 @@ class SettingRow extends StatelessWidget {
     return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 
-}
-
-/// A titled group of [SettingRow]s in one rounded list.
-class SettingGroup extends StatelessWidget {
-  const SettingGroup(this.title, this.children, {super.key});
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionLabel(title),
-          BorderedList(children: children),
-        ]),
-      );
 }

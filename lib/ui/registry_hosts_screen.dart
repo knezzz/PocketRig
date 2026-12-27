@@ -8,6 +8,7 @@ import '../models.dart';
 import 'common.dart';
 import 'kit.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 /// What `rig host doctor` said, in one line: ok, or its first problem
 /// ("bearer token missing"). [out] is all it printed.
@@ -245,7 +246,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: pagePadding(top: 16, bottom: 24),
               children: [
                 Panel(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -2,7 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/host_store.dart' show isDesktop;
-import 'kit.dart' show showDialogOrSheet;
+import 'kit.dart' show Pill, Tone, showDialogOrSheet;
 import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'app_icon.dart';
@@ -239,11 +239,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
             // The git mark and the chevron sit together at the row's right edge, not after the name.
             Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))),
             if (git)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(3)),
-                child: Text('git', style: TextStyle(fontSize: kSmall, color: k.muted)),
-              ),
+              const Pill('git', tone: Tone.outline),
             IconButton(tooltip: 'Open $name', onPressed: open, icon: Icon(Icons.chevron_right, size: 20, color: k.muted)),
           ]),
         ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'questions_tab.dart' show activeFeedOf, statusOf;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -2068,70 +2067,6 @@ class RuntimeSquare extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(kRadius)),
       child: Text(label, style: metaText(context, color: k.ink, weight: FontWeight.w500)),
-    );
-  }
-}
-
-/// The rig's agents as tabs under a seat's chat or terminal header, each
-/// with its state's circle (see [StatusShape]).
-class SeatTabs extends StatelessWidget {
-  const SeatTabs({super.key, required this.seats, required this.selected, required this.onTap});
-  final List<Seat> seats;
-
-  /// The logical id of the seat on screen.
-  final String selected;
-  final ValueChanged<Seat> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    return SizedBox(
-      height: 48,
-      child: ListView(scrollDirection: Axis.horizontal, children: [
-        for (final s in seats)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: s.logicalId == selected ? null : () => onTap(s),
-            child: Padding(
-            padding: const EdgeInsets.fromLTRB(0, 7, 6, 7),
-            child: Builder(builder: (context) {
-              final on = s.logicalId == selected;
-              final state = seatLabel(s);
-              return Semantics(
-                selected: on,
-                // The current tab takes no tap, so it is not offered as a button.
-                button: !on,
-                label: '${s.logicalId}, $state',
-                onTap: on ? null : () => onTap(s),
-                excludeSemantics: true,
-                child: Material(
-                  color: on ? k.ink : k.ground,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(kRadius), side: on ? BorderSide.none : BorderSide(color: k.border)),
-                  child: InkWell(
-                    customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
-                    onTap: on ? null : () => onTap(s),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        // On the selected (ink) tab the circle sits on a ground disc, so its outline still reads.
-                        Container(
-                          width: 16,
-                          height: 16,
-                          alignment: Alignment.center,
-                          decoration: on ? BoxDecoration(color: k.ground, shape: BoxShape.circle) : null,
-                          child: StatusShape(statusOf(s, activeFeedOf(context)), size: 12, semantics: false),
-                        ),
-                        const SizedBox(width: 4),
-                        SteadyText(s.logicalId, bold: on, style: TextStyle(fontSize: kText, color: on ? k.onInk : k.ink)),
-                      ]),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          )),
-      ]),
     );
   }
 }

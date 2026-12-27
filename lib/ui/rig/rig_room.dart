@@ -302,14 +302,13 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
               if (jobs != null && jobs.isNotEmpty)
                 BorderedList(children: [
                   for (final j in jobs)
-                    ListTile(
-                      title: Text(j.isReminder ? (j.message ?? '(no message)') : j.policy,
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text([
+                    RowTile(
+                      title: j.isReminder ? (j.message ?? '(no message)') : j.policy,
+                      meta: [
                         j.target.split('@').first,
                         'every ${everyLabel(j.intervalSeconds)}',
                         if (j.lastFired != null) 'last ${ago(j.lastFired)}',
-                      ].join(' · ')),
+                      ].join(' · '),
                       trailing: IconButton(
                           tooltip: 'Stop', icon: const Icon(Icons.stop_circle_outlined), onPressed: () => _stop(j)),
                     ),

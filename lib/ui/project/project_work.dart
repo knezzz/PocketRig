@@ -189,7 +189,8 @@ class _ProjectWorkState extends State<ProjectWork> with Polling {
     if (!_loaded) return const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: ThinkingDots()));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_failed.isNotEmpty)
-        _Banner('Could not reach ${AppScope.read(context).active?.name ?? 'the computer'}. Showing what we last had.', onRetry: load),
+        ErrorBanner('Could not reach ${AppScope.read(context).active?.name ?? 'the computer'}. Showing what we last had.',
+            margin: const EdgeInsets.only(bottom: 16), action: 'Try again', onAction: load),
       if (all.isEmpty && _team == null && _group == null && _failed.isEmpty) ...[
         const _Empty('Nothing here yet', 'Work and tickets from your teams show up here.'),
       ] else ...[
@@ -360,26 +361,6 @@ class _GroupCard extends StatelessWidget {
             ),
         ]),
       ),
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner(this.text, {required this.onRetry});
-  final String text;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = Tokens.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      decoration: BoxDecoration(border: Border.all(color: k.removed), borderRadius: BorderRadius.circular(kPanelRadius)),
-      child: Row(children: [
-        Expanded(child: Text(text, style: TextStyle(fontSize: kText, color: k.ink))),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
-      ]),
     );
   }
 }

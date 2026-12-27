@@ -244,12 +244,7 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
         if (s.isAgent && s.sessionName != null) s.sessionName!
     ];
     if (api == null || sessions.isEmpty) return;
-    final r = await showModalBottomSheet<(String, String, Duration)>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _NewReminder(sessions),
-    );
+    final r = await showDialogOrSheet<(String, String, Duration)>(context, child: _NewReminder(sessions));
     if (r == null || !mounted) return;
     try {
       await api.addReminder(r.$1, r.$2, r.$3);

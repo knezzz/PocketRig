@@ -187,6 +187,8 @@ class PageHeader extends StatelessWidget {
     this.back,
     this.inColumn = false,
     this.showBack = true,
+    this.titleLines = 1,
+    this.bottomBleed = false,
   });
 
   final String title;
@@ -228,6 +230,12 @@ class PageHeader extends StatelessWidget {
   /// window; the bar and its line stay full width. For pages whose body is a [PageColumn].
   final bool inColumn;
 
+  /// How many lines a long title may take before it is cut (a phone's agent name wraps to two).
+  final int titleLines;
+
+  /// [bottom] runs edge to edge, past the header's side padding (the phone's seat tabs); it pads itself where it needs to.
+  final bool bottomBleed;
+
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
@@ -257,7 +265,7 @@ class PageHeader extends StatelessWidget {
       color: k.ground,
       child: Container(
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
-        padding: EdgeInsets.fromLTRB(side, (large ? 12 : (dense ? 0 : 4)) + topGap, side, endsWithTabs ? 0 : large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
+        padding: EdgeInsets.fromLTRB(bottomBleed ? 0 : side, (large ? 12 : (dense ? 0 : 4)) + topGap, bottomBleed ? 0 : side, endsWithTabs ? 0 : large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
         child: SafeArea(
           bottom: false,
           child: _headerColumn(
@@ -265,7 +273,10 @@ class PageHeader extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             // The three top-level tabs share this row's height, so their titles sit at the same y whether or not
             // an action (the Projects +) is there.
-            ConstrainedBox(
+            // The title row keeps the side padding when [bottomBleed] took it off the whole header.
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: bottomBleed ? side : 0),
+              child: ConstrainedBox(
               // On the Mac every page's title row is 48dp, so the titles sit at one y whatever buttons share the line.
               constraints: BoxConstraints(minHeight: dense ? 36 : (large || isDesktop ? 48 : 0)),
               child: Row(children: [
@@ -313,11 +324,11 @@ class PageHeader extends StatelessWidget {
                                 if (titleIcon != null) ...[titleIcon!, const SizedBox(width: 8)],
                                 // With a trailing mark the title is as wide as it is (the mark follows it); without, it takes the row.
                                 (titleTrail != null ? Flexible.new : Expanded.new)(
-                                    child: Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    child: Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: titleLines, overflow: TextOverflow.ellipsis)),
                                 if (titleTrail != null) ...[const SizedBox(width: 8), titleTrail!],
                               ])
                             else
-                              Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(title, style: titleColor == null ? titleStyle : titleStyle?.copyWith(color: titleColor), maxLines: titleLines, overflow: TextOverflow.ellipsis),
                           ]),
                     ),
                     // Outside the header's semantics, so a status line keeps its own label.
@@ -331,6 +342,7 @@ class PageHeader extends StatelessWidget {
                   // ink, not the box, ends on the gutter.
                   i == actions.length - 1 && a is IconButton ? Transform.translate(offset: const Offset(16, 0), child: a) : a,
               ]),
+            ),
             ),
             if (bottom != null) ...[
               const SizedBox(height: 12),

@@ -314,7 +314,7 @@ class _Row extends StatelessWidget {
 void openOutput(BuildContext context, Seat seat, String section) => Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => Scaffold(
             body: Column(children: [
-          PageHeader(title: '${seat.logicalId.split('.').last} · Output'),
+          PageHeader(inColumn: true, title: '${seat.logicalId.split('.').last} · Output'),
           Expanded(child: OutputTab(rigId: seat.rigId, agent: seat, section: section)),
         ]))));
 

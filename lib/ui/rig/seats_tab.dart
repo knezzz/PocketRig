@@ -216,7 +216,7 @@ class _RetryLaunchState extends State<_RetryLaunch> {
     final k = Tokens.of(context);
     return OutlinedButton(
       onPressed: _busy ? null : _retry,
-      style: compactAction.merge(OutlinedButton.styleFrom(foregroundColor: k.removed, side: BorderSide(color: k.removed))),
+      style: compactAction.merge(OutlinedButton.styleFrom(foregroundColor: k.kill, side: BorderSide(color: k.kill))),
       child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w600)),
     );
   }

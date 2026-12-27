@@ -473,7 +473,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.ok => Icon(Icons.check, size: 16, color: k.added),
       _PathCheck.file || _PathCheck.missing => Icon(Icons.priority_high, size: 16, color: k.removed),
       // A warning triangle, not the ! of 'no such folder': the host could not be asked at all.
-      _PathCheck.transport => Icon(Icons.warning_amber_rounded, size: 16, color: _transportRed(k)),
+      _PathCheck.transport => Icon(Icons.warning_amber_rounded, size: 16, color: k.removed),
       _PathCheck.idle => null,
     };
     return _field(k, [
@@ -516,9 +516,6 @@ class _NewSheetState extends State<NewSheet> {
     ]);
   }
 
-  /// A red apart from the 'no folder' one: the host could not be asked at all.
-  Color _transportRed(Tokens k) => Color.lerp(k.removed, k.ink, 0.3)!;
-
 
 
   /// The check's message under the typed field, in place.
@@ -536,7 +533,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.checking => line('Checking…', k.muted),
       _PathCheck.missing => line('No folder at $text on $host', k.removed),
       _PathCheck.file => line('That is a file, not a folder', k.removed),
-      _PathCheck.transport => line('Can\'t reach $host: try again', _transportRed(k),
+      _PathCheck.transport => line('Can\'t reach $host: try again', k.removed,
           action: LinkButton('Retry', onPressed: _runCheck)),
       _ => const SizedBox.shrink(),
     };

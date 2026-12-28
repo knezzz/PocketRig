@@ -39,6 +39,7 @@ import 'package:pocket_rig/data/rig_spec.dart';
 import 'package:pocket_rig/models.dart' show Host, Project, Seat, WatchdogJob;
 import 'package:pocket_rig/terminal/transport.dart';
 import 'package:pocket_rig/ui/chat_screen.dart';
+import 'package:pocket_rig/ui/chat/message_views.dart' show UserBubble;
 import 'package:pocket_rig/ui/chat/rig_chat_pager.dart' show RigChatPager;
 import 'package:pocket_rig/ui/check_row.dart';
 import 'package:pocket_rig/ui/common.dart' show appNow, debugClock;
@@ -1373,6 +1374,22 @@ void main() {
                 data: MediaQuery.of(context).copyWith(size: Size(w, 844)),
                 child: ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true)));
       }, width: w);
+    }
+    // A message another seat sent with rig send: on the left, labelled with the sender, between the person's own bubbles.
+    for (final mac in [false, true]) {
+      _board('3k_chat_seat_message${mac ? '_mac' : ''}', '3 · Chat · message from a seat${mac ? ', Mac' : ''}', () {
+        const env = 'From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z · gen 1a2b\n---\nThe tests pass. Two files changed, the plan is in the notes.\n---\n↩ Reply: rig send dev-build@acme "..."';
+        return const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              UserBubble('Please run the tests'),
+              UserBubble(env),
+              UserBubble('From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z\n---\nA partial one stays a bubble'),
+            ]),
+          ),
+        );
+      }, width: mac ? 700 : 390, height: mac ? 420 : 520, before: mac ? _asDesktop : null);
     }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {

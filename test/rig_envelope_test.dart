@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/chat/rig_envelope.dart';
+import 'package:pocket_rig/ui/chat/message_views.dart';
+import 'package:pocket_rig/ui/theme.dart';
+
+const _env = 'From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z · gen 1a2b\n---\nTests pass.\nTwo lines.\n---\n↩ Reply: rig send dev-build@acme "..."';
+
+Future<void> _show(WidgetTester tester, String text) => tester.pumpWidget(MaterialApp(
+    theme: buildTheme(Tokens.light, Brightness.light), home: Scaffold(body: UserBubble(text))));
+
+void main() {
+  test('parses the sender and the body; the gen id is optional', () {
+    final e = RigEnvelope.parse(_env)!;
+    expect((e.from, e.body), ('dev-build@acme', 'Tests pass.\nTwo lines.'));
+    expect(RigEnvelope.parse(_env.replaceFirst(' · gen 1a2b', ''))!.body, 'Tests pass.\nTwo lines.');
+  });
+
+  test('a partial envelope is not one', () {
+    expect(RigEnvelope.parse('hello'), isNull);
+    expect(RigEnvelope.parse(_env.replaceFirst('To: lead@acme\n', '')), isNull);
+    expect(RigEnvelope.parse(_env.split('↩').first), isNull);
+    expect(RigEnvelope.parse(_env.replaceFirst('Tests pass.\nTwo lines.', '')), isNull);
+  });
+
+  testWidgets('an envelope shows as a message from the seat, not the raw lines', (tester) async {
+    await _show(tester, _env);
+    expect(find.byType(SeatMessage), findsOneWidget);
+    expect(find.text('From dev-build'), findsOneWidget);
+    expect(find.textContaining('Tests pass.'), findsOneWidget);
+    expect(find.textContaining('Sent:'), findsNothing);
+    expect(find.textContaining('Reply:'), findsNothing);
+  });
+
+  testWidgets('a normal message is the same bubble', (tester) async {
+    await _show(tester, 'Please run the tests');
+    expect(find.byType(SeatMessage), findsNothing);
+    expect(find.text('Please run the tests'), findsOneWidget);
+  });
+
+  testWidgets('a malformed envelope keeps all its text in the plain bubble', (tester) async {
+    final bad = _env.split('↩').first;
+    await _show(tester, bad);
+    expect(find.byType(SeatMessage), findsNothing);
+    expect(find.textContaining('From: dev-build@acme', findRichText: true), findsOneWidget);
+  });
+}

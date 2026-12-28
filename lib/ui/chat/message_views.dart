@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import '../../chat/rig_envelope.dart';
 import '../../chat/transcript.dart';
 import '../../data/host_store.dart' show isDesktop;
 import '../common.dart';
@@ -81,6 +82,8 @@ class UserBubble extends StatelessWidget {
   final bool pending;
   @override
   Widget build(BuildContext context) {
+    final env = RigEnvelope.parse(text);
+    if (env != null) return SeatMessage(env, pending: pending);
     final k = Tokens.of(context);
     final (rest, media) = splitUploads(text);
     return MessageCopy(
@@ -120,6 +123,47 @@ class UserBubble extends StatelessWidget {
         ),
       )),
     ));
+  }
+}
+
+/// A message another seat sent with `rig send`: on the left (not the person's side), a hairline card, the sender over its body.
+class SeatMessage extends StatelessWidget {
+  const SeatMessage(this.env, {super.key, this.pending = false});
+  final RigEnvelope env;
+  final bool pending;
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    return MessageCopy(
+      text: env.body,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: LayoutBuilder(builder: (context, box) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth * 0.8),
+          child: Opacity(
+            opacity: pending ? 0.55 : 1,
+            child: Container(
+              margin: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
+              padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.subdirectory_arrow_left, size: 14, color: k.muted),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text('From ${env.from.split('@').first}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted))),
+                ]),
+                const SizedBox(height: 4),
+                isDesktop
+                    ? Text(env.body, style: Theme.of(context).textTheme.bodyLarge)
+                    : SelectableText(env.body, style: Theme.of(context).textTheme.bodyLarge),
+              ]),
+            ),
+          ),
+        )),
+      ),
+    );
   }
 }
 

@@ -331,16 +331,13 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(color: k.surface, borderRadius: BorderRadius.circular(kCardRadius), border: Border.all(color: k.border)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: metaText(context, color: k.muted)),
-          const SizedBox(height: 4),
-          ...children,
-        ]),
-      ),
+    return Panel(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: metaText(context, color: k.muted)),
+        const SizedBox(height: 4),
+        ...children,
+      ]),
     );
   }
 }

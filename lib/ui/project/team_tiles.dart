@@ -106,7 +106,7 @@ class _Tile extends StatelessWidget {
         },
         child: Material(
         color: ground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: needs ? k.waitLine : k.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: needs ? k.waitLine : k.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           excludeFromSemantics: true,

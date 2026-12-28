@@ -231,9 +231,9 @@ class _JobRow extends StatelessWidget {
               Semantics(
                 liveRegion: true,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: k.removed)),
+                  SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: k.kill)),
                   const SizedBox(width: 6),
-                  Text('Stopping…', style: TextStyle(fontSize: kText, color: k.removed, fontWeight: FontWeight.w600)),
+                  Text('Stopping…', style: TextStyle(fontSize: kText, color: k.kill, fontWeight: FontWeight.w600)),
                 ]),
               ),
             ] else if (onStop != null) ...[
@@ -243,8 +243,8 @@ class _JobRow extends StatelessWidget {
                 icon: const Icon(Icons.stop_circle_outlined, size: 16),
                 label: const Text('Stop'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: k.removed,
-                  side: BorderSide(color: k.removed),
+                  foregroundColor: k.kill,
+                  side: BorderSide(color: k.kill),
                   padding: const EdgeInsets.symmetric(horizontal: 10)).merge(compactAction),
               ),
             ],

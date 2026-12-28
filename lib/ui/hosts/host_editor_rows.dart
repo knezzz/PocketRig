@@ -167,7 +167,7 @@ class _TopicRow extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: onOff,
-              style: TextButton.styleFrom(foregroundColor: k.removed),
+              style: TextButton.styleFrom(foregroundColor: k.kill),
               child: const Text('Turn notifications off'),
             ),
           ),

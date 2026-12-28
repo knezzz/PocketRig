@@ -121,7 +121,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
         child: Row(children: [
-          Expanded(child: Text(widget.title, style: TextStyle(fontSize: kTitle, fontWeight: FontWeight.w700))),
+          Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.titleMedium)),
           Text(widget.host.name,
               style: TextStyle(fontFamily: fontMono, fontSize: kSmall, fontWeight: FontWeight.w600, color: hostTextColor(widget.host, k))),
         ]),

@@ -4,7 +4,6 @@ import '../clock.dart';
 import '../data/fleet.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../models.dart';
-import 'home_body.dart' show homeHeadingStyle;
 import 'kit.dart';
 import 'theme.dart';
 
@@ -109,10 +108,7 @@ class RemindersCard extends StatelessWidget {
       // The gap the other sections have above them; the heading in their style (Projects, Working now).
       padding: EdgeInsets.only(top: isDesktop ? 32 : 20, bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text('Reminders · $total', style: homeHeadingStyle(k)),
-        ),
+        SectionLabel('Reminders · $total'),
         BorderedList(children: rows),
       ]),
     );

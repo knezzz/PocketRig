@@ -23,7 +23,7 @@ class OptionSheet<T> extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
           if (note != null) ...[
             const SizedBox(height: 4),
             Text(note!, style: Theme.of(context).textTheme.bodySmall),

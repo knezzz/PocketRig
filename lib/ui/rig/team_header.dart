@@ -49,7 +49,7 @@ PageHeader teamHeader(BuildContext context,
           style: IconButton.styleFrom(
               fixedSize: const Size(44, 44),
               backgroundColor: k.control,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: k.divider))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: k.divider))),
           onPressed: () => showRigSheet(context, rig, seats, projectName: projectName, onRigPage: true, onDeleted: onDeleted)),
       ),
     ],

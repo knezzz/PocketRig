@@ -38,7 +38,7 @@ class _SheetButtons extends StatelessWidget {
       if (onDelete != null)
         TextButton(
           onPressed: onDelete,
-          style: TextButton.styleFrom(foregroundColor: k.removed).merge(sheetAction),
+          style: TextButton.styleFrom(foregroundColor: k.kill).merge(sheetAction),
           child: Text(deleteLabel),
         ),
     ]);
@@ -94,7 +94,7 @@ class _TextSheetState extends State<_TextSheet> {
   Widget build(BuildContext context) => Padding(
         padding: _sheetPadding(context),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+          Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           TextField(
             controller: _ctrl,
@@ -272,7 +272,7 @@ class _PodSheetState extends State<_PodSheet> {
         padding: _sheetPadding(context),
         child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.pod == null ? 'New department' : 'Department', style: Theme.of(context).textTheme.titleLarge),
+          Text(widget.pod == null ? 'New department' : 'Department', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           TextField(
             controller: _label,
@@ -351,7 +351,7 @@ class _EdgeSheetState extends State<_EdgeSheet> {
     return Padding(
       padding: _sheetPadding(context),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.edge == null ? 'New relationship' : 'Relationship', style: Theme.of(context).textTheme.titleLarge),
+        Text(widget.edge == null ? 'New relationship' : 'Relationship', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),
         _Choice(label: 'From', value: _from, items: seats, onChanged: (v) => setState(() => _from = v!)),
         const SizedBox(height: 12),

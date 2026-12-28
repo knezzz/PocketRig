@@ -121,7 +121,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
   }
 
   Future<void> _form({RegistryHost? edit}) async {
-    final r = await showDialogOrSheet<_Entry>(context, child: _EntryDialog(edit: edit));
+    final r = await showDialogOrSheet<_Entry>(context, dialogTop: 20, child: _EntryDialog(edit: edit));
     if (r == null) return;
     await _do(() => edit == null
         ? _rig.add(
@@ -139,7 +139,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
   /// Starts pairing and returns at once: it waits for approval in the
   /// background, and a toast says how it went, here or wherever you are.
   Future<void> _pair() async {
-    final r = await showDialogOrSheet<(String, String)>(context, child: const _PairDialog());
+    final r = await showDialogOrSheet<(String, String)>(context, dialogTop: 20, child: const _PairDialog());
     if (r == null || !mounted) return;
     final (address, id) = r;
     final messenger = ScaffoldMessenger.of(context);
@@ -172,6 +172,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
     if (!mounted) return;
     await showDialogOrSheet<void>(
       context,
+      dialogTop: 20,
       maxHeight: 640,
       child: EnterConfirms(
         onEnter: () => Navigator.pop(context),
@@ -457,7 +458,7 @@ class _FormSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(title, style: Theme.of(context).textTheme.titleMedium),

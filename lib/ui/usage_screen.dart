@@ -274,10 +274,10 @@ class UsageCard extends StatelessWidget {
               label: 'Usage: ${providerName(r.provider)} ${w.usedPercent}% of the $window limit used',
               child: Material(
                 color: selected ? k.selected : k.surface,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: k.border)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius), side: BorderSide(color: k.border)),
                 child: InkWell(
                   onTap: onTap,
-                  customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

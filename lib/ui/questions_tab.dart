@@ -19,7 +19,7 @@ import 'agent_panels_sheet.dart' show openQuestions;
 import 'inbox/core_ask_card.dart';
 import 'full_message.dart';
 import 'inbox/person_reply.dart' show personReplyBoxOn, repliedNow;
-import 'kit.dart' show SectionLabel, navMouse;
+import 'kit.dart' show BorderedList, SectionLabel, navMouse;
 import 'status_shape.dart';
 import 'theme.dart';
 
@@ -444,11 +444,9 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
       ],
       if (a.closedTotal > 0) ...[
         Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: SectionLabel('Answered and closed, ${a.closedTotal}')),
-        DecoratedBox(
-          decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kRadius)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (n, ask) in a.closed.take(a.shown).indexed) ...[
-              if (n > 0) Divider(height: 1, color: k.border),
+        BorderedList(
+          children: [
+            for (final ask in a.closed.take(a.shown))
               _PastAsk(
                 key: ask.id == widget.focus ? _focusKey : ValueKey('past|${ask.id}'),
                 ask: ask,
@@ -459,8 +457,7 @@ class _QuestionsPanelState extends State<QuestionsPanel> {
                 unfolded: _unfolded == ask.id,
                 onTap: () => _unfold(ask),
               ),
-            ],
-          ]),
+          ],
         ),
         if (a.closedTotal > a.shown && a.closed.length >= a.shown)
           Align(
@@ -575,7 +572,7 @@ class _UpdateCardState extends State<UpdateCard> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kRadius)),
+        decoration: BoxDecoration(border: widget.bordered ? Border.all(color: k.border) : null, borderRadius: BorderRadius.circular(kCardRadius)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

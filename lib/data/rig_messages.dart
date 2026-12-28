@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../chat/rig_envelope.dart';
 import '../chat/session_log.dart';
 import '../chat/transcript.dart' show decodeLogLine;
 import '../models.dart';
@@ -16,8 +17,6 @@ class RigMessage {
   final DateTime? at;
   final String body;
 }
-
-final _envelope = RegExp(r'From: (\S+)\nTo: ([^\n]+)\nSent: ([^\n]*)\n---\n');
 
 /// The shell that prints each seat's newest [limit] received envelopes, from its log's last [bytes] (hours of a
 /// busy seat). Only received turns are read: user lines, and the queued_command lines Claude Code writes for a
@@ -52,17 +51,12 @@ List<RigMessage> parseRigMessages(String out) {
               for (final c in content)
                 if (c is Map && c['type'] == 'text' && c['text'] is String) c['text'] as String,
           ].join('\n');
-    final m = _envelope.firstMatch(text);
-    if (m == null) continue;
-    var body = text.substring(m.end);
-    // The last one: a body may quote another delivered message, reply line and all.
-    final reply = body.lastIndexOf('\n---\n↩ Reply');
-    if (reply >= 0) body = body.substring(0, reply);
-    body = body.replaceAll(RegExp(r'\s*</pasted_content[^>]*>\s*$'), '').trim();
-    final from = m.group(1)!, sent = m.group(3)!;
+    final e = RigEnvelope.parse(text, strict: false);
+    if (e == null) continue;
+    final from = e.from, sent = e.sent, body = e.body;
     final at = DateTime.tryParse('${j['timestamp'] ?? ''}');
     final key = '$from|$sent|$body';
-    final recipients = m.group(2)!.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty);
+    final recipients = e.to.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty);
     (byKey[key] ??= RigMessage(from: from, to: {}, at: at, body: body)).to.addAll(recipients);
   }
   return byKey.values.toList()..sort((a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)));

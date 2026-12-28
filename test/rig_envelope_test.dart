@@ -12,7 +12,7 @@ Future<void> _show(WidgetTester tester, String text) => tester.pumpWidget(Materi
 void main() {
   test('parses the sender and the body; the gen id is optional', () {
     final e = RigEnvelope.parse(_env)!;
-    expect((e.from, e.body), ('dev-build@acme', 'Tests pass.\nTwo lines.'));
+    expect((e.from, e.to, e.sent, e.body), ('dev-build@acme', 'lead@acme', '12-28 13:52Z · gen 1a2b', 'Tests pass.\nTwo lines.'));
     expect(RigEnvelope.parse(_env.replaceFirst(' · gen 1a2b', ''))!.body, 'Tests pass.\nTwo lines.');
   });
 
@@ -21,6 +21,13 @@ void main() {
     expect(RigEnvelope.parse(_env.replaceFirst('To: lead@acme\n', '')), isNull);
     expect(RigEnvelope.parse(_env.split('↩').first), isNull);
     expect(RigEnvelope.parse(_env.replaceFirst('Tests pass.\nTwo lines.', '')), isNull);
+  });
+
+  test('not strict: found anywhere, Reply line optional, To kept whole', () {
+    const t = 'intro\nFrom: a@r\nTo: b@r, c@r\nSent: 12-28 13:52Z\n---\nhi';
+    final e = RigEnvelope.parse(t, strict: false)!;
+    expect((e.from, e.to, e.body), ('a@r', 'b@r, c@r', 'hi'));
+    expect(RigEnvelope.parse(t), isNull);
   });
 
   testWidgets('an envelope shows as a message from the seat, not the raw lines', (tester) async {

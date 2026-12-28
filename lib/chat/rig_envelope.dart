@@ -14,7 +14,7 @@ class RigEnvelope {
 
   static final _head = RegExp(r'From: (\S+)[ \t]*\nTo: ([^\n]+)\nSent: ([^\n]*)\n---[ \t]*\n');
 
-  /// Strict (the chat): the whole turn is the envelope, from its From line to its closing Reply line, with a body;
+  /// Strict (the chat): the whole turn is the envelope, from its From line to its closing ↩ line (Reply or a daemon footer), with a body;
   /// anything else is null, so the turn stays a plain bubble and no text is dropped. Not strict (the messages list):
   /// the envelope may start anywhere in the text, and the Reply line may be missing.
   static RigEnvelope? parse(String text, {bool strict = true}) {
@@ -23,7 +23,7 @@ class RigEnvelope {
     if (m == null || (strict && m.start != 0)) return null;
     var body = text.substring(m.end);
     // The last one: a body may quote another delivered message, reply line and all.
-    final reply = body.lastIndexOf('\n---\n↩ Reply');
+    final reply = body.lastIndexOf('\n---\n↩ ');
     if (strict && (reply < 0 || body.indexOf('\n', reply + 5) >= 0)) return null;
     if (reply >= 0) body = body.substring(0, reply);
     body = body.replaceAll(RegExp(r'\s*</pasted_content[^>]*>\s*$'), '').trim();

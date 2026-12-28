@@ -23,6 +23,14 @@ void main() {
     expect(RigEnvelope.parse(_env.replaceFirst('Tests pass.\nTwo lines.', '')), isNull);
   });
 
+  test('a daemon envelope ends with its own footer line, which is dropped in both modes', () {
+    const t = 'From: daemon@kernel\nTo: lead@acme\nSent: 12-28 13:58Z\n---\nA row is waiting.\n---\n↩ Sent by OpenRig itself, not by a seat. Act on the row it names.';
+    for (final strict in [true, false]) {
+      final e = RigEnvelope.parse(t, strict: strict)!;
+      expect((e.from, e.body), ('daemon@kernel', 'A row is waiting.'));
+    }
+  });
+
   test('not strict: found anywhere, Reply line optional, To kept whole', () {
     const t = 'intro\nFrom: a@r\nTo: b@r, c@r\nSent: 12-28 13:52Z\n---\nhi';
     final e = RigEnvelope.parse(t, strict: false)!;

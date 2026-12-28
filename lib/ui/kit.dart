@@ -252,7 +252,8 @@ class PageHeader extends StatelessWidget {
     final menu = canPop || onInboxTab || !showBack ? null : context.dependOnInheritedWidgetOfExactType<ShellMenu>();
     final titleStyle = large ? t.displaySmall : (compact || dense ? t.titleMedium : t.headlineSmall);
     // No status bar above (a desktop window): the header keeps off the window's top edge by 8dp more.
-    final topGap = MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
+    // Under another header ([showBack] false) it sits right against it: no gap, and no status-bar inset below.
+    final topGap = showBack && MediaQuery.paddingOf(context).top == 0 ? 8.0 : 0.0;
     return LayoutBuilder(builder: (context, box) {
       // On a window wider than the column the side padding is inside it (20, as the body's), so the title and tabs
       // sit on the body's edges; narrower, the same 20.
@@ -271,6 +272,7 @@ class PageHeader extends StatelessWidget {
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.border))),
         padding: EdgeInsets.fromLTRB(bottomBleed ? 0 : side, (large ? 12 : (dense ? 0 : 4)) + topGap, bottomBleed ? 0 : side, endsWithTabs ? 0 : large ? 12 : (dense ? 4 : (compact ? 8 : 12))),
         child: SafeArea(
+          top: showBack,
           bottom: false,
           child: _headerColumn(
             wide,

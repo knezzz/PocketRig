@@ -129,16 +129,42 @@ class AgentHeader extends StatelessWidget {
           child: gitLine,
         ),
     ];
+    final t = Theme.of(context).textTheme;
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth - 40 >= 640;
+      // A narrow title that does not fit beside the controls (back, logo, switch, menu, status) goes full width under them, up to two
+      // lines, so it is never cut to a few letters; the header grows only then. The room beside the controls is about 250 px less than the row.
+      final titlePainter = TextPainter(
+          text: TextSpan(text: title, style: t.titleMedium), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)
+        ..layout();
+      final titleWidth = titlePainter.width;
+      titlePainter.dispose();
+      final stacked = !wide && titleWidth > box.maxWidth - 40 - 250 - 48 * extraActions.length;
+      final rows = [
+        if (stacked)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: bleed ? 20 : 0),
+            child: Semantics(
+              header: true,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: Text(title, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                  if (trail != null) ...[const SizedBox(width: 8), trail],
+                ]),
+                sub,
+              ]),
+            ),
+          ),
+        ...under,
+      ];
       return PageHeader(
-        title: title,
+        title: stacked ? '' : title,
         compact: true,
         dense: !showBack,
         showBack: showBack,
         titleLines: 2,
         titleIcon: mark,
-        titleTrail: trail,
+        titleTrail: stacked ? null : trail,
         // Wide: the meta line and the branch sit beside the name; narrow: the meta line under it.
         beside: wide
             ? Row(children: [
@@ -146,7 +172,7 @@ class AgentHeader extends StatelessWidget {
                 if (chip != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: chip)],
               ])
             : null,
-        subtitle: wide ? null : sub,
+        subtitle: wide || stacked ? null : sub,
         // The extra actions (the panels toggle) sit left of the switch, so the switch is at one x on every agent screen.
         actions: [
           ...extraActions,
@@ -159,11 +185,11 @@ class AgentHeader extends StatelessWidget {
         ],
         bottomGap: 4,
         // The header's own bottom padding is off with something under the row; the 5 below it keep the chat body clear of the keyboard window (chat_pills).
-        endsWithTabs: under.isNotEmpty,
-        bottomBleed: bleed && under.isNotEmpty,
-        bottom: under.isEmpty
+        endsWithTabs: rows.isNotEmpty,
+        bottomBleed: bleed && rows.isNotEmpty,
+        bottom: rows.isEmpty
             ? null
-            : Padding(padding: const EdgeInsets.only(bottom: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: under)),
+            : Padding(padding: const EdgeInsets.only(bottom: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows)),
       );
     });
   }

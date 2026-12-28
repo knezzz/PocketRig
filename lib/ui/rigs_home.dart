@@ -381,7 +381,9 @@ class _RigsHomeState extends State<RigsHome> {
       icon: Icon(Icons.more_horiz, color: k.muted),
     );
     return Column(children: [
-      PageHeader(title: 'Home', subtitle: summary.isEmpty ? null : Text(summary, style: TextStyle(fontSize: kText, color: k.muted)), actions: [more]),
+      // More is not a bare IconButton: PageHeader moves a last IconButton 16 out to put its glyph on the margin, and this one is a bordered
+      // tile that must end on the page's right margin, as the cards under it do.
+      PageHeader(title: 'Home', subtitle: summary.isEmpty ? null : Text(summary, style: TextStyle(fontSize: kText, color: k.muted)), actions: [Center(child: more)]),
       Expanded(
         child: refreshing(ListView(
           physics: const AlwaysScrollableScrollPhysics(),

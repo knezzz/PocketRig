@@ -10,9 +10,11 @@ import '../models.dart';
 import '../ssh/ssh_exec.dart';
 import 'common.dart';
 import 'option_sheet.dart';
+import 'check_row.dart' show CheckMark, CheckState;
 import 'kit.dart';
 import 'switch_row.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 part 'spec_editor_fields.dart';
 part 'spec_editor_member.dart';
@@ -307,17 +309,19 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                 title: 'Edit ${spec.name ?? widget.file.relativePath}',
                 back: _leave,
                 // Under the title, so the title row is the title and Save.
-                bottom: narrow ? Align(alignment: Alignment.centerLeft, child: PillButton('YAML', onPressed: _openYaml)) : null,
+                bottom: narrow ? Align(alignment: Alignment.centerLeft, child: OutlinedButton(style: compactAction, onPressed: _openYaml, child: const Text('YAML'))) : null,
                 actions: [
-                  PillButton(_saving ? 'Saving…' : 'Save',
-                      filled: true, onPressed: _dirty && !_saving && _yamlError == null ? _save : null),
+                  FilledButton(
+                      style: compactAction,
+                      onPressed: _dirty && !_saving && _yamlError == null ? _save : null,
+                      child: Text(_saving ? 'Saving…' : 'Save')),
                 ],
               ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final form = ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                      padding: pagePadding(top: 16, bottom: 32),
                       children: [
                         if (_error != null) ErrorBanner(_error!, margin: const EdgeInsets.only(bottom: 16)),
                         if (narrow) // the wide layout shows it beside the YAML
@@ -336,7 +340,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                             final n = _changes + (_typedEdits ? 1 : 0);
                             final color = valid ? k.added : k.removed;
                             return Row(children: [
-                              Icon(valid ? Icons.check : Icons.error_outline, size: 14, color: color),
+                              CheckMark(valid ? CheckState.ok : CheckState.bad, size: 14),
                               const SizedBox(width: 4),
                               Text(valid ? 'valid' : 'invalid',
                                   style: mono(context).copyWith(color: color, fontWeight: FontWeight.w600)),
@@ -409,7 +413,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                                     title: m.role == null ? m.id : '${m.id} · ${m.role}',
                                     meta: m.oneLine,
                                     extra: m.agentRef,
-                                    trailing: const Chevron(),
+                                    arrow: true,
                                     onTap: () => _editMember(pi, mi),
                                   ),
                                 RowTile(
@@ -436,7 +440,7 @@ class _SpecEditorScreenState extends State<SpecEditorScreen> {
                               minHeight: 52,
                               title: '${e.from}  →  ${e.to}',
                               meta: edgeKindLabel(e.kind),
-                              trailing: const Chevron(),
+                              arrow: true,
                               onTap: () => _editEdge(e),
                             ),
                           RowTile(

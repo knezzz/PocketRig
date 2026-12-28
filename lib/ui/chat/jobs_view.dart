@@ -6,7 +6,8 @@ import '../../data/agent_jobs.dart';
 import '../../data/fleet.dart';
 import '../../main.dart';
 import '../../ssh/ssh_exec.dart';
-import '../common.dart' show appNow;import '../kit.dart';
+import '../common.dart' show ErrorBanner, appNow;
+import '../kit.dart';
 import '../theme.dart';
 
 String _ago(Duration d) => d.inDays > 0
@@ -173,8 +174,7 @@ class _JobsListState extends State<JobsList> {
         const SizedBox(height: 8),
       ],
       if (_error != null) ...[
-        Text('Couldn\'t refresh: $_error', style: TextStyle(fontSize: kText, color: k.removed)),
-        const SizedBox(height: 8),
+        ErrorBanner('Couldn\'t refresh: $_error', margin: const EdgeInsets.only(bottom: 8)),
       ],
       if (shells.isEmpty)
         Padding(

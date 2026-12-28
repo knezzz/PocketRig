@@ -45,11 +45,11 @@ class _ShellsScreenState extends State<ShellsScreen> {
     final crumb = [if (widget.project != null) widget.project!, if (widget.rigName != null) widget.rigName!].join(' › ');
     return Scaffold(
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PageHeader(title: '${widget.title} · shells', compact: true, inColumn: true, host: widget.host, overline: crumb.isEmpty ? null : crumb),
+        PageHeader(title: '${widget.title} · shells', inColumn: true, host: widget.host, overline: crumb.isEmpty ? null : crumb),
         Expanded(
           child: pageBody(
             SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: pagePadding(top: 20, bottom: 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (showTapped) _ScannedShell(tapped),
                 if (session == null)

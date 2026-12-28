@@ -8,6 +8,7 @@ import '../models.dart';
 import 'common.dart';
 import 'kit.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 /// What `rig host doctor` said, in one line: ok, or its first problem
 /// ("bearer token missing"). [out] is all it printed.
@@ -245,7 +246,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: pagePadding(top: 16, bottom: 24),
               children: [
                 Panel(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -262,10 +263,7 @@ class _RegistryHostsScreenState extends State<RegistryHostsScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (_error != null)
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_error!, style: TextStyle(color: k.removed)),
-                    TextButton(onPressed: _load, child: const Text('Retry')),
-                  ])
+                  ErrorBanner(_error!, margin: EdgeInsets.zero, action: 'Retry', onAction: _load)
                 else if (hosts == null)
                   const Center(child: CircularProgressIndicator())
                 else if (hosts.isEmpty)
@@ -377,10 +375,13 @@ class _EntryDialogState extends State<_EntryDialog> {
         onAction: _id.text.trim().isEmpty ? null : _submit,
         children: [
           if (!editing)
-            SegmentedButton<String>(
-              segments: const [ButtonSegment(value: 'ssh', label: Text('SSH')), ButtonSegment(value: 'http', label: Text('HTTP'))],
-              selected: {_transport},
-              onSelectionChanged: (s) => setState(() => _transport = s.first),
+            Segmented<String>(
+              form: true,
+              values: const ['ssh', 'http'],
+              labels: const ['SSH', 'HTTP'],
+              selected: _transport,
+              onChanged: (v) => setState(() => _transport = v),
+              semanticLabel: 'Transport',
             ),
           _field(_id, 'Id', enabled: !editing),
           if (ssh) ...[_field(_target, 'Target', hint: 'name, ssh alias or IP'), _field(_user, 'User (optional)')] else ...[

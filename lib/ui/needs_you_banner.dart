@@ -13,6 +13,7 @@ import 'inbox/answering.dart';
 import 'recent_screen.dart' show askReply;
 import 'status_shape.dart';
 import 'theme.dart';
+import 'link_button.dart';
 
 export '../data/needs_you.dart' show NeedsYouAlerts, SeatAlert, needsYouAlerts;
 
@@ -313,9 +314,7 @@ class _BannerCardState extends State<_BannerCard> {
                         child: Row(children: [
                           Text('+$more more waiting', style: TextStyle(fontSize: kSmall, color: k.muted)),
                           const SizedBox(width: 6),
-                          Text('Needs you',
-                              style: TextStyle(
-                                  fontSize: kSmall, color: k.accent, fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
+                          LinkButton('Needs you', onPressed: openInboxFromBanner),
                         ]),
                       ),
                     ),

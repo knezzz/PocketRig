@@ -13,6 +13,7 @@ import '../../main.dart';
 import '../../models.dart';
 import '../../ssh/ssh_exec.dart';
 import '../common.dart';
+import '../kit.dart' show PageHeader;
 import '../theme.dart';
 import 'draw_screen.dart';
 
@@ -193,26 +194,22 @@ class _MediaViewerState extends State<MediaViewer> {
     final count = widget.paths.length;
     final k = Tokens.of(context);
     return Scaffold(
-      appBar: AppBar(
-        actions: [
-          if (widget.seat != null && !isVideoPath(path))
-            IconButton(
-                tooltip: 'Draw and send to ${widget.seat!.logicalId}',
-                onPressed: _draw,
-                icon: const Icon(Icons.draw_outlined, size: 22)),
-          IconButton(tooltip: 'Share or save', onPressed: _share, icon: const Icon(Icons.ios_share, size: 22)),
-        ],
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(count > 1 ? '${path.split('/').last} · ${_at + 1} of $count' : path.split('/').last,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(path,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontFamily: fontMono),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-        ]),
-      ),
-      // Pages off screen are disposed, so a video stops when swiped away.
       body: Column(children: [
+        PageHeader(
+          compact: true,
+          title: count > 1 ? '${path.split('/').last} · ${_at + 1} of $count' : path.split('/').last,
+          subtitle: Text(path,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontFamily: fontMono), maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            if (widget.seat != null && !isVideoPath(path))
+              IconButton(
+                  tooltip: 'Draw and send to ${widget.seat!.logicalId}',
+                  onPressed: _draw,
+                  icon: const Icon(Icons.draw_outlined, size: 22)),
+            IconButton(tooltip: 'Share or save', onPressed: _share, icon: const Icon(Icons.ios_share, size: 22)),
+          ],
+        ),
+        // Pages off screen are disposed, so a video stops when swiped away.
         Expanded(
           child: CallbackShortcuts(
             bindings: {

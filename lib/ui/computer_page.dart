@@ -80,21 +80,25 @@ class _ComputerPageState extends State<ComputerPage> {
           // The computer's own colour tile, the one the sidebar shows.
           titleIcon: Container(width: 22, height: 22, decoration: BoxDecoration(color: hostColor(host, Tokens.of(context)), borderRadius: BorderRadius.circular(5))),
           title: host.name,
-          bottom: HostStateTile(key: ValueKey('state-${host.id}'), host: host, compact: true),
+          bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            HostStateTile(key: ValueKey('state-${host.id}'), host: host, compact: true),
+            TabStrip<ComputerTab>(
+              values: ComputerTab.values,
+              labels: [for (final t in ComputerTab.values) _labels[t]!],
+              selected: _tab,
+              onChanged: (t) => setState(() => _tab = t),
+              semanticLabel: 'Computer views',
+              flush: true,
+              hairline: false,
+              inset: narrow ? 12 : 20,
+              // Five tabs share a 320 phone: 13 px and tight, like the rig page's.
+              tabPadding: narrow ? 3 : 8,
+              labelSize: narrow ? 13 : null,
+            ),
+          ]),
+          endsWithTabs: true,
           // Rescan, Restore stopped teams: the same host actions as the computers list's ⋯.
           actions: [IconButton(tooltip: 'More for ${host.name}', onPressed: () => showHostActions(context, host, schedules: false), icon: const Icon(Icons.more_horiz, size: 20))],
-        ),
-        TabStrip<ComputerTab>(
-          values: ComputerTab.values,
-          labels: [for (final t in ComputerTab.values) _labels[t]!],
-          selected: _tab,
-          onChanged: (t) => setState(() => _tab = t),
-          semanticLabel: 'Computer views',
-          flush: true,
-          inset: narrow ? 12 : 20,
-          // Five tabs share a 320 phone: 13 px and tight, like the rig page's.
-          tabPadding: narrow ? 3 : 8,
-          labelSize: narrow ? 13 : null,
         ),
         Expanded(
           child: switch (_tab) {

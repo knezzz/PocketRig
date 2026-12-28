@@ -6,11 +6,13 @@ import '../data/rig_spec.dart';
 import '../models.dart';
 import 'common.dart';
 import 'kit.dart';
+import 'tab_strip.dart';
 import 'theme.dart';
 import 'launch_sheet.dart';
 import 'rig/graph_layout.dart';
 import 'rig/seat_graph.dart' show GraphLegend, SeatGraph, edgeLegend;
 import 'spec_editor_screen.dart';
+import 'page_column.dart' show pagePadding;
 
 /// Inspect a RigSpec file and start a rig from it in the launch sheet.
 class SpecScreen extends StatefulWidget {
@@ -113,7 +115,8 @@ class _SpecScreenState extends State<SpecScreen> {
               ], danger: const [])),
             ),
           ],
-          bottom: Segmented<int>(
+          endsWithTabs: true,
+          bottom: TabStrip<int>(
             values: const [0, 1, 2],
             labels: const ['Summary', 'Graph', 'YAML'],
             selected: _view,
@@ -126,7 +129,7 @@ class _SpecScreenState extends State<SpecScreen> {
               ? _Graph(spec: _spec)
               : _view == 2
               ? SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  padding: pagePadding(top: 16, bottom: 16),
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: k.termBg, borderRadius: BorderRadius.circular(kRadius)),
@@ -163,7 +166,7 @@ class _GraphState extends State<_Graph> {
     final k = Tokens.of(context);
     final spec = widget.spec;
     if (spec.error != null) {
-      return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
+      return ListView(padding: pagePadding(top: 16, bottom: 16), children: [
         ErrorBanner('This file isn\'t a valid RigSpec: ${spec.error}', margin: EdgeInsets.zero),
       ]);
     }
@@ -177,7 +180,7 @@ class _GraphState extends State<_Graph> {
     final edges = [for (final e in spec.edges) GraphEdgeIn(e.from, e.to, e.kind)];
     final kinds = {for (final e in edges) e.kind}.toList()..sort();
     final picked = _picked;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
+    return ListView(padding: pagePadding(top: 16, bottom: 16), children: [
       Padding(padding: const EdgeInsets.only(bottom: 12), child: GraphLegend(kinds: kinds)),
       LayoutBuilder(
         builder: (context, box) => SeatGraph(
@@ -230,13 +233,13 @@ class _SummaryState extends State<_Summary> {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     if (spec.error != null) {
-      return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
+      return ListView(padding: pagePadding(top: 16, bottom: 16), children: [
         ErrorBanner('This file isn\'t a valid RigSpec: ${spec.error}', margin: EdgeInsets.zero),
       ]);
     }
     final pods = spec.pods.length;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: pagePadding(top: 16, bottom: 16),
       children: [
         SectionLabel('Agents · ${spec.seatCount} in $pods pod${pods == 1 ? '' : 's'}'),
         BorderedList(children: [

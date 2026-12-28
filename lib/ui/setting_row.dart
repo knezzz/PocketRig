@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'kit.dart' show BorderedList, SectionLabel;
 import 'theme.dart';
 
 /// One row of a settings group (Settings, Computers, a team's Details): a title, an optional line under it, and at the right a value
@@ -14,7 +13,7 @@ class SettingRow extends StatelessWidget {
   final String? value;
   final bool monoValue;
 
-  /// A control at the right (a switch, a button); wins over [value].
+  /// A control at the right (a switch, a button), after the [value] when there is one.
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -32,8 +31,7 @@ class SettingRow extends StatelessWidget {
               if (sub != null) Text(sub!, style: TextStyle(fontSize: kSmall, color: k.muted)),
             ]),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!]
-          else if (value != null) ...[
+          if (value != null) ...[
             const SizedBox(width: 12),
             // The title keeps at least 45% of the row; the value takes what it needs of the rest, at the right.
             ConstrainedBox(
@@ -45,26 +43,11 @@ class SettingRow extends StatelessWidget {
                   style: (monoValue ? mono(context, size: kText) : const TextStyle()).copyWith(fontSize: kText, color: k.ink)),
             ),
           ],
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ]),
       ),
     ));
     return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 
-}
-
-/// A titled group of [SettingRow]s in one rounded list.
-class SettingGroup extends StatelessWidget {
-  const SettingGroup(this.title, this.children, {super.key});
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionLabel(title),
-          BorderedList(children: children),
-        ]),
-      );
 }

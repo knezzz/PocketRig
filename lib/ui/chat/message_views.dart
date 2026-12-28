@@ -141,9 +141,7 @@ class _MessageCopyState extends State<MessageCopy> {
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied'), duration: Duration(seconds: 2)));
-    }
+    if (mounted) toast(context, 'Copied');
   }
 
   @override

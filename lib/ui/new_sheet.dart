@@ -18,11 +18,13 @@ import 'desktop_shell.dart';
 import 'action_rows.dart';
 import 'desktop_menu.dart' show menuBreak;
 import 'kit.dart';
+import 'link_button.dart';
 import 'new_session_sheet.dart' show startAgentWith;
 import 'project/specs.dart' show startRigInProject;
 import 'project_actions.dart' show projectNameOf;
 import 'rigs_home.dart' show tildePath;
 import 'terminal_screen.dart';
+import 'switch_row.dart';
 import 'theme.dart';
 import 'worktree_name_field.dart';
 import 'worktree_chip.dart';
@@ -368,13 +370,7 @@ class _NewSheetState extends State<NewSheet> {
           if (_showAddAsProject)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Row(children: [
-                Switch(value: _addAsProject, onChanged: (v) => setState(() => _addAsProject = v)),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: Text('Add ${tildePath(_path!)} as a project',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kText, color: k.ink))),
-              ]),
+              child: SwitchRow('Add ${tildePath(_path!)} as a project', value: _addAsProject, onChanged: (v) => setState(() => _addAsProject = v), inset: false),
             ),
           const SizedBox(height: 16),
           if (gitless)
@@ -541,7 +537,7 @@ class _NewSheetState extends State<NewSheet> {
       _PathCheck.missing => line('No folder at $text on $host', k.removed),
       _PathCheck.file => line('That is a file, not a folder', k.removed),
       _PathCheck.transport => line('Can\'t reach $host: try again', _transportRed(k),
-          action: InkWell(onTap: _runCheck, child: Text('Retry', style: TextStyle(fontSize: kSmall, color: k.accent, decoration: TextDecoration.underline)))),
+          action: LinkButton('Retry', onPressed: _runCheck)),
       _ => const SizedBox.shrink(),
     };
   }

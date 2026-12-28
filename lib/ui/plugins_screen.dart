@@ -236,7 +236,7 @@ class _PluginsScreenState extends State<PluginsScreen> {
             return Column(children: [
               if (widget.embedded)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+                  padding: pagePadding(top: 8, bottom: 0),
                   child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     OutlinedButton(onPressed: install, child: const Text('Install from git URL…')),
                     const SizedBox(width: 8),
@@ -333,8 +333,10 @@ class _PluginsScreenState extends State<PluginsScreen> {
 
   Widget _availableRow(BuildContext context, CatalogPlugin c, bool busy) => RowTile(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              trailing: PillButton('Install',
-                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed')),
+              trailing: OutlinedButton(
+                  style: compactAction,
+                  onPressed: busy ? null : () => _do(context, host, () => installCatalogPlugin(host, c), '${c.plugin.title} installed'),
+                  child: const Text('Install')),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(c.plugin.title, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3)),
                 const SizedBox(height: 2),

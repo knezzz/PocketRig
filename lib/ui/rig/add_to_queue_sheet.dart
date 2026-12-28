@@ -5,19 +5,13 @@ import '../../main.dart';
 import '../../models.dart';
 import '../common.dart';
 import '../theme.dart';
-import '../kit.dart' show Segmented;
+import '../kit.dart' show Segmented, showDialogOrSheet;
 
 /// "Add to queue": puts a message on a seat's queue as a durable item (not typed into its terminal).
 /// With [seat] the agent is chosen and only the message is asked; otherwise pick one of [seats].
 /// Sends itself and stays open with the text on a failure; returns the agent's name once it is queued.
 Future<String?> showAddToQueue(BuildContext context, {Seat? seat, List<Seat> seats = const []}) =>
-    showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => AddToQueueSheet(seat: seat, seats: seats),
-    );
+    showDialogOrSheet<String>(context, dialogTop: 20, child: AddToQueueSheet(seat: seat, seats: seats));
 
 class AddToQueueSheet extends StatefulWidget {
   const AddToQueueSheet({super.key, this.seat, this.seats = const []});

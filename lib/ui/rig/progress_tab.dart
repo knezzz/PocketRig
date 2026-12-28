@@ -7,6 +7,7 @@ import '../check_row.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../empty_note.dart';
 
 /// What the rig is getting done: the slices whose work touches it (blocked,
 /// then active, then the rest, most recent first) and their missions'
@@ -80,7 +81,6 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final m = widget.mission;
     final slices = m == null ? _slices : _slices?.where((s) => s.summary.name == m || s.summary.missionId == m).toList();
     final missions = m == null ? _missions : _missions.where((f) => f.missionId == m).toList();
@@ -89,14 +89,7 @@ class _ProgressBodyState extends State<ProgressBody> with Polling {
           if (slices == null && _error == null)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
           if (slices != null && slices.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'No slices touch ${widget.rig.name} yet. Progress shows here once its agents work on a mission slice.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: k.muted),
-              ),
-            ),
+            EmptyNote('No slices touch ${widget.rig.name} yet.', 'Progress shows here once its agents work on a mission slice.'),
           for (final f in missions) ...[
             SectionLabel(f.title),
             Panel(

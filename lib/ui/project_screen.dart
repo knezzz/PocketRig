@@ -5,7 +5,6 @@ import 'action_rows.dart' show showActionRows;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../data/host_store.dart' show isDesktop;
 import 'page_column.dart';
 import '../api/openrig_client.dart';
 import '../data/fleet.dart';
@@ -722,7 +721,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
                     child: Row(children: [
-                      Icon(_showStopped ? Icons.expand_more : Icons.chevron_right, size: 18, color: k.muted),
+                      FoldChevron(_showStopped),
                       const SizedBox(width: 6),
                       Text('Stopped · ${stopped.length}', style: TextStyle(fontSize: kText, color: k.muted)),
                       const SizedBox(width: 8),
@@ -744,7 +743,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                       trailing: busyKeys.value.contains(r.rig.id)
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                           : Row(mainAxisSize: MainAxisSize.min, children: [
-                              PillButton('Restore', height: 32, onPressed: () => restoreRigOnce(context, r.rig)),
+                              OutlinedButton(style: compactAction, onPressed: () => restoreRigOnce(context, r.rig), child: const Text('Restore')),
                               IconButton(
                                 tooltip: 'Team actions',
                                 icon: const Icon(Icons.more_horiz, size: 20),
@@ -909,7 +908,7 @@ class _ProjectScreenState extends State<ProjectScreen> with Polling {
                   ]);
                 },
                 child: ListView(
-                    padding: isDesktop ? const EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, 28) : const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                    padding: pagePadding(),
                     children: [
                       overview,
                       agents,

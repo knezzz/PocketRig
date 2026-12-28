@@ -7,6 +7,7 @@ import '../common.dart';
 import '../send_guard.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../empty_note.dart';
 
 /// The rig's chat room (`rig chatroom`): a shared board its seats post to.
 /// Posting here wakes nobody; seats read it when they look.
@@ -69,7 +70,6 @@ class _RigRoomScreenState extends State<RigRoomScreen> with Polling {
 
   @override
   Widget build(BuildContext context) {
-    final k = Tokens.of(context);
     final msgs = _messages;
     return Scaffold(
       body: Column(children: [
@@ -79,13 +79,7 @@ class _RigRoomScreenState extends State<RigRoomScreen> with Polling {
           child: msgs == null
               ? (_error == null ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink())
               : msgs.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text('Nothing in ${widget.rig.name}\'s room yet. Agents post here with rig chatroom.',
-                            textAlign: TextAlign.center, style: TextStyle(color: k.muted)),
-                      ),
-                    )
+                  ? EmptyNote('Nothing in ${widget.rig.name}\'s room yet.', 'Agents post here with rig chatroom.')
                   : ListView.builder(
                       reverse: true,
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -250,12 +244,7 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
         if (s.isAgent && s.sessionName != null) s.sessionName!
     ];
     if (api == null || sessions.isEmpty) return;
-    final r = await showModalBottomSheet<(String, String, Duration)>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _NewReminder(sessions),
-    );
+    final r = await showDialogOrSheet<(String, String, Duration)>(context, dialogTop: 20, child: _NewReminder(sessions));
     if (r == null || !mounted) return;
     try {
       await api.addReminder(r.$1, r.$2, r.$3);
@@ -302,16 +291,22 @@ class _RemindersScreenState extends State<RemindersScreen> with Polling {
               if (jobs != null && jobs.isNotEmpty)
                 BorderedList(children: [
                   for (final j in jobs)
-                    ListTile(
-                      title: Text(j.isReminder ? (j.message ?? '(no message)') : j.policy,
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text([
-                        j.target.split('@').first,
-                        'every ${everyLabel(j.intervalSeconds)}',
-                        if (j.lastFired != null) 'last ${ago(j.lastFired)}',
-                      ].join(' · ')),
+                    RowTile(
                       trailing: IconButton(
                           tooltip: 'Stop', icon: const Icon(Icons.stop_circle_outlined), onPressed: () => _stop(j)),
+                      // RowTile's title has no line cap, so the row's own content (its title and meta styles) keeps the 2 lines.
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(j.isReminder ? (j.message ?? '(no message)') : j.policy,
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.3),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text([
+                          j.target.split('@').first,
+                          'every ${everyLabel(j.intervalSeconds)}',
+                          if (j.lastFired != null) 'last ${ago(j.lastFired)}',
+                        ].join(' · '), style: Theme.of(context).textTheme.bodySmall),
+                      ]),
                     ),
                 ]),
               const SizedBox(height: 12),

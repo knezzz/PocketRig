@@ -9,6 +9,7 @@ import 'chat/jobs_view.dart' show JobsList;
 import 'common.dart' show agoPhrase;
 import 'status_shape.dart';
 import 'subagent_open.dart';
+import 'kit.dart' show RowTile;
 import 'theme.dart';
 
 /// The host feed for the active host, or null without one. The panes' counts read it: it is the scan the app already
@@ -46,19 +47,21 @@ class SubagentsList extends StatelessWidget {
     }
     return Column(children: [
       for (final s in subagents)
-        ListTile(
-          dense: true,
-          visualDensity: VisualDensity.compact,
+        RowTile(
+          minHeight: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: Icon(Icons.account_tree_outlined, size: 18, color: k.muted),
-          title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: const StatusShape(Status.working, size: 14),
-          // The Info pane is narrow: with the mark at the right the line wraps whole rather than cut.
-          subtitle: Text([if (s.type != null && s.description != null) s.type!, _since(s.started)].join(' · '),
-              maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
           // One without a log yet has nothing to open: the parent is the screen already showing.
           onTap: !canOpenSubagent(s)
               ? null
               : () => (onOpen ?? (sub) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => subagentScreen(parent, sub))))(s),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+            // The Info pane is narrow: with the mark at the right the line wraps whole rather than cut.
+            Text([if (s.type != null && s.description != null) s.type!, _since(s.started)].join(' · '),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(context, color: k.muted)),
+          ]),
         ),
     ]);
   }

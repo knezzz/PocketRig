@@ -4,6 +4,7 @@ import '../ssh/ssh_log.dart';
 import 'common.dart';
 import 'kit.dart';
 import 'theme.dart';
+import 'page_column.dart' show pagePadding;
 
 /// Settings › host › SSH log: the app's SSH calls to one host, newest first,
 /// with what each printed or why it failed. Empty in release builds.
@@ -29,7 +30,7 @@ class SshLogScreen extends StatelessWidget {
                 );
               }
               return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                padding: pagePadding(bottom: 24),
                 itemCount: calls.length,
                 separatorBuilder: (_, __) => Divider(color: k.divider),
                 itemBuilder: (context, i) {

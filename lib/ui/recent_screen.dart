@@ -358,7 +358,7 @@ class _RecentScreenState extends State<RecentScreen> {
                     for (final f in feeds)
                       if (f.error != null) _offline(k, f),
                     if (entries.isEmpty && feeds.every((f) => f.loaded) && (toastProblems.value.isNotEmpty || updates.isNotEmpty || handoffs.isNotEmpty || coreNote != null || feeds.any((f) => f.error != null)))
-                      Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Nothing needs you', style: TextStyle(fontSize: kText, color: k.muted))),
+                      const EmptyNote('Nothing needs you', 'Agents that wait for an answer or a permission show up here.'),
                     // Problems the app toasted, still here after the toast went.
                     if (toastProblems.value case final problems when problems.isNotEmpty) ...[
                       _label(k, 'Problems · ${problems.length}', shape: Status.failed),
@@ -435,15 +435,8 @@ class _RecentScreenState extends State<RecentScreen> {
     return widget.embedded ? body : Scaffold(body: body);
   }
 
-  Widget _offline(Tokens k, HostFeed f) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(children: [
-          const StatusShape(Status.unreachable, size: 10, semantics: false),
-          const SizedBox(width: 8),
-          Expanded(child: Text('${f.host.name} is offline', style: TextStyle(fontSize: kText, fontWeight: FontWeight.w600, color: Status.failed.color(k)))),
-          TextButton(onPressed: () => f.refresh(), child: const Text('Retry')),
-        ]),
-      );
+  Widget _offline(Tokens k, HostFeed f) =>
+      ErrorBanner('${f.host.name} is offline', margin: const EdgeInsets.only(bottom: 12), action: 'Retry', onAction: () => f.refresh());
 
   /// The kit's section label, as on every other page, with the state's shape before it.
   Widget _label(Tokens k, String text, {Status? shape, Widget? trailing}) => SectionLabel(text,

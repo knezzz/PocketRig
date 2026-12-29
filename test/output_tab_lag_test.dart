@@ -87,15 +87,33 @@ void main() {
 
   testWidgets('the scroll position and a closed section survive hiding', (tester) async {
     await open(tester);
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    Future<void> hideAndShow() async {
+      shown.value = false;
+      await tester.pump();
+      feedUpdate();
+      shown.value = true;
+      await tester.pump();
+    }
+
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
     await tester.pump(const Duration(seconds: 1));
-    final at = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-    shown.value = false;
+    final at = position.pixels;
+    await hideAndShow();
+    expect(position.pixels, at);
+
+    // Images is under the 500 files: go to the end, close it.
+    for (var i = 0; i < 3; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+    }
+    expect(find.text('No images yet'), findsOneWidget);
+    await tester.tap(find.text('Images'));
     await tester.pump();
-    feedUpdate();
-    shown.value = true;
-    await tester.pump();
-    expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, at);
+    expect(find.text('No images yet'), findsNothing);
+    await hideAndShow();
+    expect(find.text('Images'), findsOneWidget);
+    expect(find.text('No images yet'), findsNothing);
   });
 
   testWidgets('opening on a section under 500 files scrolls to it', (tester) async {

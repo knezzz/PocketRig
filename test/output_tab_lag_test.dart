@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/chat_cache.dart';
 import 'package:pocket_rig/data/fleet.dart' show fleet;
@@ -154,5 +155,26 @@ void main() {
     expect({for (var i = 1; i < 4; i++) tops[i] - tops[i - 1]}, hasLength(1));
     expect(tops[1] - tops[0], greaterThan(56));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Tab lands only on painted rows, never on the row the height is taken from', (tester) async {
+    await open(tester);
+    cache.files.add([
+      for (var i = 0; i < 2; i++) _file(i),
+      for (var i = 0; i < 2; i++) RigMedia('image', '/w/shots/tab_$i.png', null, DateTime.now(), 'r-conveyor/lead'),
+    ]);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+    }
+    Focus.of(tester.element(find.text('Files changed'))).requestFocus();
+    await tester.pump();
+    // Past both file rows, the Images header and both image rows (a thumbnail and the row each).
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Tab ${i + 1}');
+      final focused = FocusManager.instance.primaryFocus!.context!.widget;
+      expect(find.byWidget(focused).hitTestable(), findsOneWidget, reason: 'Tab ${i + 1} landed on a row that is not painted');
+    }
   });
 }

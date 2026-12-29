@@ -326,7 +326,7 @@ class _SectionState extends State<_Section> {
           // A section's rows are one height, the first one's: a long jump builds only the rows it lands on.
           if (_open && widget.count > 0)
             SliverPrototypeExtentList.builder(
-              prototypeItem: widget.row(0),
+              prototypeItem: ExcludeFocus(child: widget.row(0)), // never painted: Tab must not land on it
               itemCount: widget.count,
               itemBuilder: (context, i) => piece(i == 0 ? under(widget.row(i)) : widget.row(i), i == widget.count - 1 ? bottom : BorderRadius.zero),
             ),

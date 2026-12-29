@@ -323,8 +323,10 @@ class _SectionState extends State<_Section> {
           SliverToBoxAdapter(child: header),
           if (_open && widget.count == 0)
             SliverToBoxAdapter(child: under(Padding(padding: const EdgeInsets.all(16), child: Text(widget.empty, style: metaText(context, color: k.muted))))),
-          if (_open)
-            SliverList.builder(
+          // A section's rows are one height, the first one's: a long jump builds only the rows it lands on.
+          if (_open && widget.count > 0)
+            SliverPrototypeExtentList.builder(
+              prototypeItem: widget.row(0),
               itemCount: widget.count,
               itemBuilder: (context, i) => piece(i == 0 ? under(widget.row(i)) : widget.row(i), i == widget.count - 1 ? bottom : BorderRadius.zero),
             ),
@@ -354,7 +356,7 @@ class _Row extends StatelessWidget {
           leading,
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               title,
               Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaText(context, color: subColor ?? k.muted)),
             ]),

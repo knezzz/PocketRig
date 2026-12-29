@@ -121,4 +121,38 @@ void main() {
     await tester.pump();
     expect(find.text('Shells').hitTestable(), findsOneWidget);
   });
+
+  testWidgets('a jump to the end of many images reads only the ones it lands on, and no row is cut', (tester) async {
+    await open(tester);
+    var connects = 0;
+    SshExec.debugConnect = (_) async {
+      connects++;
+      return SshExec.fake((c) async => c.startsWith('readable ') ? [for (var i = 0; i < 800; i++) i].join('\n') : fakeShell(c));
+    };
+    cache.files.add([
+      for (var i = 0; i < 30; i++) _file(i),
+      for (var i = 0; i < 800; i++) RigMedia('image', '/w/shots/jump_$i.png', null, DateTime.now(), 'r-conveyor/lead'),
+    ]);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+    }
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    for (var i = 0; i < 3; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+    }
+    expect(connects, lessThan(40));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('at a larger text size the rows of a section are one height and none overflows', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester);
+    final names = find.textContaining('.dart');
+    final tops = [for (var i = 0; i < 4; i++) tester.getTopLeft(names.at(i)).dy];
+    expect({for (var i = 1; i < 4; i++) tops[i] - tops[i - 1]}, hasLength(1));
+    expect(tops[1] - tops[0], greaterThan(56));
+    expect(tester.takeException(), isNull);
+  });
 }

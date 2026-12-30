@@ -474,9 +474,12 @@ Map<String, String>? pressFiles;
 /// homelab's OpenRig has no files route.
 bool pressUnsupported = false;
 
-/// A post [ago] old, filed under its day.
+/// A post [ago] before 11:40 local, filed under its day. Local, unlike the other fixtures: News prints a post's clock
+/// time and day, which must read the same in every time zone.
 void addPost(Duration ago, String slug, {required String title, required String author, String? summary, String body = ''}) {
-  final at = _now.subtract(ago).toIso8601String(), day = at.substring(0, 10);
+  final today = _now.toLocal();
+  final posted = DateTime(today.year, today.month, today.day, 11, 40).subtract(ago);
+  final at = posted.toUtc().toIso8601String(), day = posted.toIso8601String().substring(0, 10);
   (pressFiles ??= {})['project/press/$day/posts/$slug.md'] =
       '---\nkind: post\ndate: $day\nauthor: $author\ntitle: ${jsonEncode(title)}\nat: $at\n${summary == null ? '' : 'summary: ${jsonEncode(summary)}\n'}---\n$body';
 }

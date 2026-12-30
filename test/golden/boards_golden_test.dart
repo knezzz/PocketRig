@@ -74,6 +74,7 @@ import 'package:pocket_rig/ui/rig_screen.dart';
 import 'package:pocket_rig/ui/rig_screen.dart' show RigScreen;
 import 'package:pocket_rig/ui/rig/rig_tab_strip.dart' show RigTab;
 import 'package:pocket_rig/ui/rigs_home.dart';
+import 'package:pocket_rig/ui/news.dart';
 import 'package:pocket_rig/ui/usage_screen.dart' show UsageScreen;
 import 'package:pocket_rig/data/usage_rings.dart' show UsageReading, usageWindowSeconds;
 import 'package:pocket_rig/data/accounts.dart';
@@ -1782,6 +1783,37 @@ void main() {
     _board('8_status_marks', '8 · Status marks', () => const _StatusMarks());
     // The one check row in its three layouts, every state: Health tiles, launch checks, checklists.
     _board('8b_check_rows', '8 · Check rows', () => const _CheckRows());
+  });
+
+  // News: Home's short section, the list by day (the post beside it on the Mac), a post's own page on the phone, and the states.
+  // macbook is the fixture's offline computer.
+  group('news', () {
+    setUp(addNewsPosts);
+    _board('news_home_phone', 'News on Home, phone', () => const RigsHome(), root: true, height: 1200);
+    _board('news_home_mac', 'News on Home, Mac', () {
+      AppShell.debugStartOnTeams = true;
+      addTearDown(() => AppShell.debugStartOnTeams = false);
+      return const AppShell();
+    }, root: true, width: 1280, height: 1100, before: _asDesktop);
+    _board('news_list_mac', 'News, Mac', () => const NewsScreen(), width: 1080, height: 800, before: _asDesktop);
+    for (final w in [390, 320]) {
+      _board('news_list_$w', 'News, phone $w', () => const NewsScreen(), width: w.toDouble());
+    }
+    _board('news_post_phone', 'A News post, phone', () => const NewsScreen(), height: 1000, after: (t) async {
+      final row = find.textContaining('Refund endpoint');
+      for (var i = row.evaluate().length - 1; i >= 0; i--) {
+        await t.tap(row.at(i));
+      }
+      await t.pumpAndSettle();
+    });
+  });
+  group('news states', () {
+    setUp(() => pressFiles = {});
+    _board('news_empty', 'News with no recent posts and a computer offline', () => const NewsScreen(), height: 600);
+  });
+  group('news unsupported', () {
+    setUp(() => pressUnsupported = true);
+    _board('news_unsupported', 'News from a computer that can\'t show posts', () => const NewsScreen(), height: 600);
   });
 }
 

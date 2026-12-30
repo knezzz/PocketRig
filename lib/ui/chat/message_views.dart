@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
 
 import '../../chat/transcript.dart';
 import '../../data/host_store.dart' show isDesktop;
@@ -18,7 +19,7 @@ import 'mermaid_view.dart';
 /// Assistant Markdown: prose through flutter_markdown, fenced code through
 /// [CodeView], mermaid blocks through [MermaidView].
 class AssistantBody extends StatelessWidget {
-  const AssistantBody(this.text, {super.key, this.renderMermaid = true, this.keepLineBreaks = false});
+  const AssistantBody(this.text, {super.key, this.renderMermaid = true, this.keepLineBreaks = false, this.linkShown, this.onLink});
   final String text;
 
   /// A single newline stays a line break (a message typed by an agent or a person, not prose that wraps).
@@ -26,6 +27,11 @@ class AssistantBody extends StatelessWidget {
 
   /// Off in widget tests, where there is no WebView platform.
   final bool renderMermaid;
+
+  /// For a text with links of its own (a Press post): a link it says no to stands as plain text, and a tapped one goes
+  /// to [onLink] instead of the browser.
+  final bool Function(String href)? linkShown;
+  final void Function(String href)? onLink;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +60,7 @@ class AssistantBody extends StatelessWidget {
             // keeps each block's own selection: a list-wide area would take the swipe between agents.
             selectable: !isDesktop,
             styleSheet: sheet,
+            inlineSyntaxes: linkShown == null ? null : [_ShownLinks(linkShown!)],
             // Agent text must not make this device fetch a URL, open a file or decode a data: image on its own: the alt text
             // stands as a link, and a tap opens an http(s) one.
             imageBuilder: (uri, title, alt) {
@@ -65,6 +72,10 @@ class AssistantBody extends StatelessWidget {
               );
             },
             onTapLink: (text, href, title) {
+              if (onLink != null) {
+                if (href != null) onLink!(href);
+                return;
+              }
               final uri = href == null ? null : Uri.tryParse(href);
               if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
                 openLink(context, uri);
@@ -73,6 +84,17 @@ class AssistantBody extends StatelessWidget {
           ),
     ]);
   }
+}
+
+/// Markdown links, except that one [shown] says no to is only its words.
+class _ShownLinks extends md.LinkSyntax {
+  _ShownLinks(this.shown);
+  final bool Function(String href) shown;
+
+  @override
+  md.Element createNode(String destination, String? title, {required List<md.Node> Function() getChildren}) => shown(destination)
+      ? super.createNode(destination, title, getChildren: getChildren) as md.Element
+      : md.Element('span', getChildren());
 }
 
 class UserBubble extends StatelessWidget {

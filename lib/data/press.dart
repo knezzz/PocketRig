@@ -87,6 +87,19 @@ class Press extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The post a link names, also one older than [posts] holds; null when it isn't there or can't be read.
+  /// shortcut: looks among the [latest] last written of that day.
+  Future<PressPost?> find(Host host, String date, String slug) async {
+    bool named(PressPost p) => p.host.id == host.id && p.date == date && p.slug == slug;
+    final kept = posts.where(named).firstOrNull;
+    if (kept != null) return kept;
+    final day = <PressPost>[];
+    try {
+      await _readDay(cachedClient(host), host, date, day);
+    } catch (_) {}
+    return day.where(named).firstOrNull;
+  }
+
   Future<void> _read(Host host) async {
     await null; // nothing is published before refresh has returned to its caller
     PressState state;
@@ -209,7 +222,7 @@ class Press extends ChangeNotifier {
   }
 }
 
-final press = Press();
+Press press = Press(); // replaced by tests
 
 final _front = RegExp(r'^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)');
 // No trailing-space part: with one, a long run of spaces takes quadratic time. The value is trimmed in code.

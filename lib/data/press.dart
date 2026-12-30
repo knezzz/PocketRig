@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -21,61 +22,94 @@ class PressPost {
 
   /// The header's time, else the file's.
   final DateTime at;
+
+  PressPost on(Host h) => identical(h, host)
+      ? this
+      : PressPost(host: h, date: date, slug: slug, title: title, summary: summary, author: author, at: at, body: body);
 }
 
-/// What one computer's Press gave. [none] is a computer with no posts, which is not one that couldn't be read ([failed]).
+/// What one computer's Press gave. [none] is a computer with no posts. [failed] is one that couldn't be read, or not all
+/// of it: [Press.posts] still has what could be, and what it gave before.
 enum PressState { posts, none, unsupported, failed }
 
 /// The one source of posts. It reads only when a view calls [refresh]: no timer, nothing while no view shows it.
 class Press extends ChangeNotifier {
-  /// How many of the newest posts are kept; older days are not read.
-  static const latest = 30;
+  /// How many of the newest posts are kept, and how many of the newest day folders are looked in for them.
+  static const latest = 30, days = 30;
 
   /// Newest first, across the computers of the last [refresh].
   List<PressPost> posts = const [];
 
-  /// By host id.
-  Map<String, PressState> states = const {};
+  /// By host id; a computer not read yet has none.
+  final states = <String, PressState>{};
 
+  var _hosts = <String, Host>{};
   final _byHost = <String, List<PressPost>>{};
 
   /// Parsed files by host and path, read again only when their time or size changes. A null post is a file that
   /// can't be shown.
   final _files = <String, ({String stamp, PressPost? post})>{};
-  Future<void> _running = Future.value();
 
-  Future<void> refresh(List<Host> hosts) => _running = _running.then((_) => _refresh(hosts));
+  /// The reads under way, by computer and address: asking again shares one.
+  final _reading = <String, Future<void>>{};
 
-  Future<void> _refresh(List<Host> hosts) async {
-    final read = await Future.wait([for (final h in hosts) _host(h)]);
-    states = {for (final (i, h) in hosts.indexed) h.id: read[i]};
-    _byHost.removeWhere((id, _) => !states.containsKey(id));
-    posts = ([for (final l in _byHost.values) ...l]..sort((a, b) => b.at.compareTo(a.at))).take(latest).toList();
+  static String _key(Host h) => '${h.id}|${h.address}|${h.daemonPort}';
+
+  /// Each computer's posts are published as it finishes. Done when all of [hosts] are.
+  Future<void> refresh(List<Host> hosts) async {
+    _hosts = {for (final h in hosts) h.id: h};
+    _byHost.removeWhere((id, _) => !_hosts.containsKey(id));
+    states.removeWhere((id, _) => !_hosts.containsKey(id));
+    _publish();
+    await Future.wait([
+      for (final h in hosts)
+        _reading[_key(h)] ??= _read(h).whenComplete(() {
+          _reading.remove(_key(h));
+        }),
+    ]);
+  }
+
+  void _publish() {
+    posts = ([
+      for (final MapEntry(:key, :value) in _byHost.entries)
+        for (final p in value) p.on(_hosts[key]!),
+    ]..sort((a, b) => b.at.compareTo(a.at)))
+        .take(latest)
+        .toList();
     notifyListeners();
   }
 
-  /// A computer that can't be read keeps the posts it gave last.
-  Future<PressState> _host(Host host) async {
+  Future<void> _read(Host host) async {
+    PressState state;
+    List<PressPost>? found;
     try {
       final api = cachedClient(host);
+      // A Press folder configured elsewhere in Studio isn't followed: it reads as no posts.
       final root = await api.workspaceFiles('list', 'project/press');
       if (root.status != 200) {
-        final state = _why(root);
-        if (state != PressState.failed) _byHost.remove(host.id);
-        return state;
+        state = _why(root);
+        if (state != PressState.failed) found = const [];
+      } else {
+        final folders = [for (final e in _entries(root.json)) if (e['type'] == 'dir' && _realDate('${e['name']}')) '${e['name']}']
+          ..sort((a, b) => b.compareTo(a));
+        final read = <PressPost>[];
+        var whole = true;
+        for (final day in folders.take(days)) {
+          if (read.length >= latest) break;
+          whole = await _readDay(api, host, day, read) && whole;
+        }
+        state = !whole ? PressState.failed : (read.isEmpty ? PressState.none : PressState.posts);
+        if (whole || read.isNotEmpty) found = read;
       }
-      final days = [for (final e in _entries(root.json)) if (e['type'] == 'dir' && _day.hasMatch('${e['name']}')) '${e['name']}']
-        ..sort((a, b) => b.compareTo(a));
-      final found = <PressPost>[];
-      for (final day in days) {
-        if (found.length >= latest) break;
-        found.addAll(await _readDay(api, host, day));
-      }
-      _byHost[host.id] = found;
-      return found.isEmpty ? PressState.none : PressState.posts;
     } catch (_) {
-      return PressState.failed;
+      state = PressState.failed; // keeps the posts it gave last
     }
+    // Removed or re-addressed while it was read: this answer is nobody's.
+    final now = _hosts[host.id];
+    if (now == null || _key(now) != _key(host)) return;
+    states[host.id] = state;
+    if (found != null) _byHost[host.id] = found;
+    _publish();
   }
 
   /// A missing folder is no posts; a daemon without the route, or with no workspace root, is unsupported.
@@ -86,19 +120,17 @@ class Press extends ChangeNotifier {
     return PressState.failed;
   }
 
-  static final _day = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static final _name = RegExp(r'^([a-z0-9][a-z0-9-]{0,63}?)(?:\.r([2-9]|[1-9]\d{1,3}))?\.md$');
   static const _maxBytes = 1024 * 1024;
 
   static List<Map> _entries(Object? json) => json is Map && json['entries'] is List ? (json['entries'] as List).whereType<Map>().toList() : const [];
 
-  Future<List<PressPost>> _readDay(OpenRigClient api, Host host, String day) async {
+  /// Adds [day]'s posts to [into], most recently written first, until it holds [latest]. False when some of the day
+  /// couldn't be read.
+  Future<bool> _readDay(OpenRigClient api, Host host, String day, List<PressPost> into) async {
     final dir = 'project/press/$day/posts';
     final listed = await api.workspaceFiles('list', dir);
-    if (listed.status != 200) {
-      if (_why(listed) == PressState.none) return const []; // a day with journals only
-      throw OpenRigException('Could not list $dir');
-    }
+    if (listed.status != 200) return _why(listed) == PressState.none; // none: a day with journals only
     // Every revision of each post, newest first.
     final revisions = <String, List<(int, Map)>>{};
     for (final e in _entries(listed.json)) {
@@ -106,15 +138,25 @@ class Press extends ChangeNotifier {
       if (e['type'] != 'file' || m == null || (e['size'] is num && e['size'] > _maxBytes)) continue;
       (revisions[m[1]!] ??= []).add((int.parse(m[2] ?? '1'), e));
     }
-    Future<PressPost?> newest(String slug, List<(int, Map)> revs) async {
+    for (final revs in revisions.values) {
       revs.sort((a, b) => b.$1.compareTo(a.$1));
-      for (final (_, e) in revs) {
+    }
+    String written(String slug) => '${revisions[slug]!.first.$2['mtime']}';
+    final slugs = revisions.keys.toList()..sort((a, b) => written(b).compareTo(written(a)));
+
+    var whole = true;
+    Future<PressPost?> newest(String slug) async {
+      for (final (_, e) in revisions[slug]!) {
         final path = '$dir/${e['name']}', key = '${host.id}|$path', stamp = '${e['mtime']}|${e['size']}';
         var had = _files[key];
         if (had == null || had.stamp != stamp) {
           final r = await api.workspaceFiles('read', path);
           final j = r.json;
-          if (r.status != 200 || j is! Map) continue; // not remembered: read again next time
+          if (r.status != 200 || j is! Map) {
+            // Not remembered, so read again next time. An older revision must not stand in as current.
+            whole = false;
+            return had?.post ?? _byHost[host.id]?.where((p) => p.date == day && p.slug == slug).firstOrNull;
+          }
           final post = j['truncated'] == true || j['content'] is! String
               ? null
               : parsePost(j['content'] as String, host: host, date: day, slug: slug, modified: DateTime.tryParse('${e['mtime']}'));
@@ -125,19 +167,28 @@ class Press extends ChangeNotifier {
       return null;
     }
 
-    final slugs = revisions.keys.toList();
-    return [
-      for (var i = 0; i < slugs.length; i += 6)
-        ...(await Future.wait([for (final s in slugs.skip(i).take(6)) newest(s, revisions[s]!)])).nonNulls,
-    ];
+    for (var i = 0; i < slugs.length && into.length < latest;) {
+      final batch = slugs.skip(i).take(min(6, latest - into.length)).toList();
+      i += batch.length;
+      into.addAll((await Future.wait(batch.map(newest))).nonNulls);
+    }
+    return whole;
   }
 }
 
 final press = Press();
 
 final _front = RegExp(r'^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)');
-final _field = RegExp(r'^([A-Za-z][A-Za-z0-9_]*):(?:[ \t]+(.*?))?[ \t]*$');
+// No trailing-space part: with one, a long run of spaces takes quadratic time. The value is trimmed in code.
+final _field = RegExp(r'^([A-Za-z][A-Za-z0-9_]*):(?:[ \t](.*))?$');
 final _seat = RegExp(r'^[A-Za-z0-9][\w.-]*@[A-Za-z0-9][\w.-]*$');
+final _slug = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
+final _workId = RegExp(r'^[A-Za-z0-9][\w-]*$');
+final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+final _iso = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$');
+
+/// A day that exists: DateTime would roll 2030-13-45 over into another.
+bool _realDate(String d) => _date.hasMatch(d) && DateTime.tryParse('${d}T00:00:00Z')?.toIso8601String().startsWith(d) == true;
 
 /// A post file, or null when it breaks a rule the app depends on. Unlike Studio, a field it doesn't know is passed
 /// over, so a newer OpenRig's posts still show.
@@ -150,7 +201,7 @@ PressPost? parsePost(String text, {required Host host, required String date, req
     if (line.trim().isEmpty || line.trimLeft().startsWith('- ')) continue; // list items: no list field is used here
     final kv = _field.firstMatch(line);
     if (kv == null) return null;
-    var v = kv[2] ?? '';
+    var v = (kv[2] ?? '').trim();
     if (v.startsWith('"')) {
       try {
         v = jsonDecode(v) as String;
@@ -164,7 +215,10 @@ PressPost? parsePost(String text, {required Host host, required String date, req
     h[kv[1]!] = v;
   }
   final title = h['title']?.trim() ?? '', author = h['author'] ?? '', summary = h['summary']?.trim() ?? '';
-  final at = h['at'] == null ? modified : DateTime.tryParse(h['at']!);
+  final time = h['at'];
+  final at = time == null
+      ? modified
+      : (_iso.hasMatch(time) && _realDate(time.substring(0, 10)) ? DateTime.tryParse(time) : null);
   if (h['kind'] != 'post' || h['date'] != date || !_seat.hasMatch(author) || title.isEmpty || title.length > 200 || summary.length > 400 || at == null) {
     return null;
   }
@@ -202,10 +256,16 @@ PressLink? pressLink(String? href) {
   if (u == null) return null;
   if (u.scheme == 'https' || u.scheme == 'http') return PressWeb(u);
   if (u.hasScheme || u.hasAuthority || !u.path.startsWith('/')) return null;
-  return switch (u.pathSegments) {
-    ['work', 'item', final id] when id.isNotEmpty => PressWorkItem(id),
+  final List<String> path;
+  try {
+    path = u.pathSegments;
+  } catch (_) {
+    return null; // bad percent-encoding
+  }
+  return switch (path) {
+    ['work', 'item', final id] when _workId.hasMatch(id) => PressWorkItem(id),
     ['agents', final session] when _seat.hasMatch(session) => PressAgent(session),
-    ['home', final date, 'posts', final slug] when slug.isNotEmpty => PressPostLink(date, slug),
+    ['home', final date, 'posts', final slug] when _realDate(date) && _slug.hasMatch(slug) => PressPostLink(date, slug),
     _ => null,
   };
 }

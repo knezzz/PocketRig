@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,10 +19,18 @@ class Daemon {
   var down = false;
   http.Response? always;
 
+  /// Holds every answer until completed: a slow computer.
+  Completer<void>? gate;
+
+  /// Paths answered with a server error.
+  final broken = <String>{};
+
   Future<http.Response> handle(http.Request req) async {
     if (down) throw http.ClientException('no route');
     if (always != null) return always!;
     final path = req.url.queryParameters['path']!;
+    await gate?.future;
+    if (broken.contains(path)) return http.Response(jsonEncode({'error': 'read_failed'}), 500);
     http.Response ok(Object body) => http.Response(jsonEncode(body), 200);
     if (req.url.path == '/api/files/read') {
       reads.add(path);
@@ -109,6 +118,116 @@ void main() {
     expect(press.posts.single.title, 'Kept');
     await press.refresh([empty]);
     expect(press.posts, isEmpty);
+  });
+
+  test('a slow computer holds nobody back, and asking again shares its read', () async {
+    final (slow, ds) = computer();
+    final (fast, df) = computer();
+    ds.add('2030-01-02', 'one.md', post('2030-01-02', 'Slow'));
+    df.add('2030-01-02', 'two.md', post('2030-01-02', 'Fast'));
+    ds.gate = Completer();
+    final press = Press();
+    final first = press.refresh([slow, fast]);
+    final again = press.refresh([slow, fast]);
+    await pumpEventQueue();
+    expect([for (final p in press.posts) p.title], ['Fast']);
+    expect(press.states, {fast.id: PressState.posts});
+    ds.gate!.complete();
+    await Future.wait([first, again]);
+    expect(press.posts, hasLength(2));
+    expect(ds.lists, ['project/press', 'project/press/2030-01-02/posts']);
+
+    // A view that asks for the fast one alone does not wait for the slow one.
+    ds.gate = Completer();
+    final both = press.refresh([slow, fast]);
+    await press.refresh([fast]).timeout(const Duration(seconds: 1));
+    ds.gate!.complete();
+    await both;
+  });
+
+  test('a day that cannot be listed leaves the other days', () async {
+    final (a, d) = computer();
+    d.add('2030-01-03', 'new.md', post('2030-01-03', 'New'));
+    d.add('2030-01-02', 'old.md', post('2030-01-02', 'Old'));
+    d.broken.add('project/press/2030-01-02/posts');
+    final press = Press();
+    await press.refresh([a]);
+    expect([for (final p in press.posts) p.title], ['New']);
+    expect(press.states[a.id], PressState.failed);
+  });
+
+  test('a correction that cannot be read never shows the older words as current', () async {
+    final (a, d) = computer();
+    d.add('2030-01-02', 'one.r2.md', post('2030-01-02', 'Corrected'));
+    final press = Press();
+    await press.refresh([a]);
+    d.add('2030-01-02', 'one.md', post('2030-01-02', 'Wrong words'));
+    d.add('2030-01-02', 'one.r10.md', post('2030-01-02', 'Corrected again'));
+    d.broken.add('project/press/2030-01-02/posts/one.r10.md');
+    await press.refresh([a]);
+    expect([for (final p in press.posts) p.title], ['Corrected']);
+    expect(press.states[a.id], PressState.failed);
+    d.broken.clear();
+    await press.refresh([a]);
+    expect([for (final p in press.posts) p.title], ['Corrected again']);
+  });
+
+  test('only the newest are read and kept, across computers and within a long day', () async {
+    final (a, da) = computer();
+    final (b, db) = computer();
+    for (var i = 0; i < 200; i++) {
+      da.add('2030-01-02', 'a$i.md', post('2030-01-02', 'A$i'));
+    }
+    for (var i = 0; i < 5; i++) {
+      db.add('2030-01-03', 'b$i.md', post('2030-01-03', 'B$i', extra: 'at: 2030-01-03T08:00:00Z\n'));
+    }
+    final press = Press();
+    await press.refresh([a, b]);
+    expect(press.posts, hasLength(Press.latest));
+    expect(press.posts.where((p) => p.host.id == b.id), hasLength(5));
+    expect(da.reads, hasLength(Press.latest));
+  });
+
+  test('a long run of day folders without posts is not all listed', () async {
+    final (a, d) = computer();
+    for (var i = 1; i <= 90; i++) {
+      final day = DateTime.utc(2030, 1, i).toIso8601String().substring(0, 10);
+      d.files['project/press/$day/journals/j.html'] = 'x';
+    }
+    await Press().refresh([a]);
+    expect(d.lists, hasLength(1 + Press.days));
+  });
+
+  test('an edited computer is on its posts', () async {
+    final (a, d) = computer();
+    d.add('2030-01-02', 'one.md', post('2030-01-02', 'One'));
+    final press = Press();
+    await press.refresh([a]);
+    final edited = Host(id: a.id, name: 'renamed', address: 'new.${a.address}', sshUser: 'u');
+    await press.refresh([edited]);
+    expect(press.posts.single.host, same(edited));
+  });
+
+  test('a long run of spaces in a header is read at once', () {
+    final (a, _) = computer();
+    final watch = Stopwatch()..start();
+    parsePost(post('2030-01-02', 'T', extra: 'summary: x${' ' * 40000}y\n'), host: a, date: '2030-01-02', slug: 's', modified: DateTime(2030));
+    expect(watch.elapsedMilliseconds, lessThan(500));
+  });
+
+  test('times and dates Studio refuses are refused', () {
+    final (a, _) = computer();
+    PressPost? read(String at) => parsePost(post('2030-01-02', 'T', extra: 'at: $at\n'), host: a, date: '2030-01-02', slug: 's');
+    expect(read('2030-01-02T08:00:00Z'), isNotNull);
+    expect(read('2030-01-02T08:00:00'), isNull);
+    expect(read('2030-13-45T08:00:00Z'), isNull);
+    expect(pressLink('/home/2030-99-99/posts/one'), isNull);
+  });
+
+  test('a bad link is text, not an error', () {
+    for (final text in ['/work/item/%FF', '/agents/%E0%A4%A', '/work/item/..%2F..%2Fx', '/home/2030-01-02/posts/..%2Fx']) {
+      expect(pressLink(text), isNull, reason: text);
+    }
   });
 
   test('links go to a thing in the app, the web, or stay text', () {

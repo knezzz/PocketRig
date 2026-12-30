@@ -80,7 +80,7 @@ void main() {
     for (final (a, shown, screen) in [
       (SeatAnswer.deny, const ShownCommand(pushCmd) as ShownPrompt, pushScreen),
       (SeatAnswer.allowOnce, const ShownCommand(pushCmd), pushScreen),
-      (SeatAnswer.decline, const ShownQuestion('Which colour do you prefer?', ['Red', 'Green', 'Blue']), question),
+      (SeatAnswer.decline, const ShownQuestion('Which colour do you prefer?', [('Red', 'Red'), ('Green', 'Green'), ('Blue', 'Blue')]), question),
     ]) {
       SshExec.debugConnect = (h) async => fakeHost((cmd) async {
             ran.add(cmd.replaceAll("'\\''", "'"));
@@ -381,7 +381,9 @@ void main() {
     final seat = Seat(rigId: '', logicalId: 'dev', sessionName: 'dev', runtime: 'claude-code', tmuxPane: '%3', cwd: '/Users/me/work/proj');
     Future<void> allow(ShownPrompt shown) => answerSeat(host, seat, SeatAnswer.allowOnce, shown);
     Future<String> typed(String screen, ShownPrompt shown) async => (await run(screen, () => allow(shown))).$2;
-    const colour = ShownQuestion('Which colour do you prefer?', ['Red', 'Green', 'Blue']);
+    const colour = ShownQuestion('Which colour do you prefer?', [('Red', 'Red'), ('Green', 'Green'), ('Blue', 'Blue')]);
+    const oldColour = ShownQuestion('Which colour do you prefer?',
+        [('Red', 'The colour red'), ('Green', 'The colour green'), ('Blue', 'The colour blue')]);
     Future<void> pick(ShownPrompt shown) => answerPrompt(host, seat, ['2'], shown, question: true);
     ToolCall call(String name, Map<String, Object?> input) => ToolCall('k', DateTime(2026), id: 'c', name: name, input: input);
 
@@ -732,31 +734,48 @@ void main() {
     });
 
     test('the same question, from the old and the 2.1.346 menu, also wrapped: its keys, and SENT', () async {
-      for (final screen in [
-        pane('question'),
-        pane('question_option2'),
-        pane('live346_question'),
-        pane('question').replaceFirst('Which colour do you prefer?', 'Which colour do\nyou\nprefer?'),
+      for (final (screen, shown) in [
+        (pane('question'), oldColour),
+        (pane('question_option2'), oldColour),
+        (pane('live346_question'), colour),
+        (pane('question').replaceFirst('Which colour do you prefer?', 'Which colour do\nyou\nprefer?'), oldColour),
       ]) {
-        final (out, sent, err) = await run(screen, () => pick(colour));
+        final (out, sent, err) = await run(screen, () => pick(shown));
         expect((err, sent, out.contains('POCKETRIG_SENT')), (null, 'send-keys -t %3 2', true), reason: screen);
       }
     });
 
     // Claude Code 2.1.358 puts a bar beside a question of several lines, and a narrow pane wraps the tabs and the labels.
-    const layout = ShownQuestion(
-        'Which of the two storage layouts should the demo-project importer use for its long-running nightly jobs, given that `cache_dir` is shared?',
-        ['Keep the shared folder and add a lock file around every write (Recommended)', 'Give each job its own folder']);
-    const report = ShownQuestion(
-        'The **weekly report** is ready to send.\n\nIt covers /srv/demo-project/reports/2026/week-52/summary-for-the-whole-team-with-all-tables.txt '
-        'and nothing else.\n- one list line\nShould I send it?',
-        ['Yes, send it to everyone on the list today', 'No']);
+    const layoutText = 'Which of the two storage layouts should the demo-project importer use for its long-running nightly jobs, '
+        'given that `cache_dir` is shared?';
+    const shared = 'Keep the shared folder and add a lock file around every write (Recommended)';
+    const sharedWhy = 'All jobs keep one shared folder, and a lock file serializes writes so concurrent jobs cannot corrupt '
+        'each other\'s files.';
+    const own = ('Give each job its own folder',
+        'Each nightly job writes to a separate folder, so no locking is needed, at the cost of more directories to manage and clean up.');
+    const narrowLayout = ShownQuestion(layoutText, [(shared, sharedWhy), own]);
+    const everyone = ('Yes, send it to everyone on the list today', 'Send the weekly report to everyone on the list today.');
+    const no = ('No', 'Do not send the weekly report.');
+    const reportText = 'The **weekly report** is ready to send.\n\nIt covers /srv/demo-project/reports/2026/week-52/'
+        'summary-for-the-whole-team-with-all-tables.txt and nothing else.\n- one list line\nShould I send it?';
 
     test('the 2.1.358 menu: a long question, several questions and a narrow pane match their card', () async {
       for (final (screen, shown) in [
-        ('live358_questions', layout),
-        ('live358_questions_narrow', layout),
-        ('live358_question_long', report),
+        ('live358_questions', const ShownQuestion(layoutText, [
+          (shared, 'Jobs keep writing to one shared cache_dir, and a lock file serializes writes so concurrent nightly runs cannot corrupt each other.'),
+          ('Give each job its own folder',
+            'Each nightly job writes to its own directory, so no locking is needed, at the cost of extra disk space and later merging.'),
+        ])),
+        ('live358_questions_narrow', narrowLayout),
+        ('live358_question_long', const ShownQuestion(reportText, [everyone, no])),
+        ('live358_questions_multi', const ShownQuestion(
+            'Which old files may the demo importer remove, now that every nightly job writes to its own folder and nobody reads the shared one?', [
+          ('Backups older than one month from the shared folder',
+            'Removes every backup file made more than one month ago from the shared demo folder, keeps the newest one of each week, '
+                'writes the list of removed names to the log, and never touches a folder that a running job still uses.'),
+          ('Logs', 'Removes logs.'),
+          ('Temporary files', 'Removes `tmp` files and **all** empty folders.'),
+        ])),
       ]) {
         final (_, sent, err) = await run(pane(screen), () => pick(shown));
         expect((err, sent), (null, 'send-keys -t %3 2'), reason: screen);
@@ -764,16 +783,26 @@ void main() {
     });
 
     test('the 2.1.358 menu: another question or option, or only part of one, is still no match', () async {
-      final narrow = pane('live358_questions_narrow');
-      for (final (screen, shown) in [
-        (narrow, report),
-        (narrow.replaceFirst('is shared?', 'is private?'), layout),
-        (narrow, ShownQuestion(layout.question.replaceFirst('Which of the two ', ''), layout.options)),
-        (narrow, ShownQuestion(layout.question, ['Keep the shared folder', layout.options[1]])),
-        (narrow, ShownQuestion(layout.question, layout.options.reversed.toList())),
-        (narrow.replaceFirst('(Recommended)', '(Risky)'), layout),
+      final narrow = pane('live358_questions_narrow'), long = pane('live358_question_long');
+      const cut = '  │ Drop the live table.\n  │ Continue?\n  ❯ 1. Yes\n       Go on.\n    2. No\n       Stop.\n    3. Type something else\n\n'
+          '  enter to select · esc to cancel\n';
+      const goOn = ShownQuestion('Continue?', [('Yes', 'Go on.'), ('No', 'Stop.')]);
+      expect((await run('${'─' * 46}\n  Ask · Go\n\n  Continue?\n${cut.split('\n').skip(2).join('\n')}', () => pick(goOn))).$2,
+          'send-keys -t %3 2', reason: 'the same card matches its own whole menu');
+      for (final (why, screen, shown) in [
+        ('another question', narrow, const ShownQuestion(reportText, [everyone, no])),
+        ('a changed word', narrow.replaceFirst('is shared?', 'is private?'), narrowLayout),
+        ('part of the question', narrow, ShownQuestion(layoutText.replaceFirst('Which of the two ', ''), narrowLayout.options)),
+        ('part of a label', narrow, const ShownQuestion(layoutText, [('Keep the shared folder', sharedWhy), own])),
+        ('part of a label, up to where it wraps', long,
+          ShownQuestion(reportText, [('Yes, send it to everyone on the list', everyone.$2), no])),
+        ('the same, with no description', long, const ShownQuestion(reportText, [('Yes, send it to everyone on the list', null), no])),
+        ('another description', narrow, const ShownQuestion(layoutText, [(shared, 'Another reason.'), own])),
+        ('other order', narrow, ShownQuestion(layoutText, narrowLayout.options.reversed.toList())),
+        ('a changed label', narrow.replaceFirst('(Recommended)', '(Risky)'), narrowLayout),
+        ('the top of the question cut off', cut, goOn),
       ]) {
-        expect((await run(screen, () => pick(shown))).$2, '');
+        expect((await run(screen, () => pick(shown))).$2, '', reason: why);
       }
     });
 
@@ -790,7 +819,7 @@ void main() {
         expect(sent2, '');
         expect('$err2', contains('The question on dev\'s screen doesn\'t match this card'));
       }
-      expect((await run(pane('live346_question'), () => pick(const ShownQuestion('Which colour do you prefer?', ['Red', 'Green'])))).$2,
+      expect((await run(pane('live346_question'), () => pick(const ShownQuestion('Which colour do you prefer?', [('Red', 'Red'), ('Green', 'Green')])))).$2,
           'send-keys -t %3 2', reason: 'the menu adds its own "Type something" row after the options');
       // Declining is Escape: the same check.
       expect((await run(pane('live346_bash'), () => answerSeat(host, seat, SeatAnswer.decline, colour))).$2, '');

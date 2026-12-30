@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocket_rig/data/press.dart' show Press, press;
 import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/hosts_screen.dart' show HostsScreen;
+import 'package:pocket_rig/ui/news.dart' show NewsScreen;
 import 'package:pocket_rig/ui/recent_screen.dart' show RecentScreen;
 import 'package:pocket_rig/ui/rigs_home.dart' show RigsHome;
 import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
@@ -10,9 +12,10 @@ import 'package:pocket_rig/ui/theme.dart' show Tokens, buildTheme;
 import 'golden/fixtures.dart';
 
 void main() {
-  testWidgets('phone: a bottom bar with Home, Needs you (its count) and Settings; each is the bottom of the panel; none on a wide window',
+  testWidgets('phone: a bottom bar with Home, Needs you (its count), News and Settings; each is the bottom of the panel; none on a wide window',
       (tester) async {
     final store = await installFakes();
+    pressFiles = {};
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -22,7 +25,7 @@ void main() {
     }
     final bar = find.byType(NavigationBar);
     expect(bar, findsOneWidget);
-    for (final label in ['Home', 'Needs you', 'Settings']) {
+    for (final label in ['Home', 'Needs you', 'News', 'Settings']) {
       expect(find.descendant(of: bar, matching: find.text(label)), findsOneWidget, reason: label);
     }
     expect(tester.widget<NavigationBar>(bar).selectedIndex, 1, reason: 'the app opens on Needs you');
@@ -42,6 +45,24 @@ void main() {
     await tester.tap(find.descendant(of: bar, matching: find.text('Settings')));
     await tester.pumpAndSettle();
     expect(find.byType(HostsScreen), findsOneWidget);
+    expect(tester.widget<NavigationBar>(bar).selectedIndex, 3);
+
+    await tester.tap(find.descendant(of: bar, matching: find.text('News')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsScreen), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left), findsNothing, reason: 'a tab root');
+    expect(find.text('No recent posts'), findsOneWidget, reason: 'there with no posts too');
+    expect(tester.widget<NavigationBar>(bar).selectedIndex, 2);
+
+    // Home's See all is the same tab, not another list on top.
+    addNewsPosts();
+    press = Press(); // as a minute later: the tab has only just read
+    await tester.tap(find.descendant(of: bar, matching: find.text('Home')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewsScreen), findsOneWidget);
+    expect(find.byType(RigsHome), findsNothing);
     expect(tester.widget<NavigationBar>(bar).selectedIndex, 2);
 
     await tester.tap(find.descendant(of: bar, matching: find.text('Home')));

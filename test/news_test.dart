@@ -41,9 +41,11 @@ void main() {
   testWidgets('the icon comes from the team on the post\'s own computer; none when the team is gone', (tester) async {
     fleet.feedFor(homelab).rigs = [rigAt('demo', '/code/shop')];
     fleet.feedFor(macbook).rigs = [rigAt('demo', '/code/docs')];
-    expect(postProject(by(homelab, 'lead@demo'))!.path, '/code/shop');
-    expect(postProject(by(macbook, 'lead@demo'))!.path, '/code/docs');
-    expect(postProject(by(homelab, 'lead@gone')), isNull);
+    final hosts = [homelab, macbook];
+    expect(postProject(by(homelab, 'lead@demo'), hosts)!.path, '/code/shop');
+    expect(postProject(by(macbook, 'lead@demo'), hosts)!.path, '/code/docs');
+    expect(postProject(by(homelab, 'lead@gone'), hosts), isNull);
+    expect(postProject(by(homelab, 'lead@demo'), [macbook]), isNull); // its computer was removed
   });
 
   testWidgets('Home has no section without posts, and the newest ones with them', (tester) async {
@@ -84,14 +86,76 @@ void main() {
 
   testWidgets('empty, and a computer that can\'t show posts', (tester) async {
     pressFiles = {};
-    await store.remove(macbook.id);
     await show(tester, store, const NewsScreen());
+    expect(find.text('macbook is offline'), findsOneWidget);
     expect(find.text('No recent posts'), findsOneWidget);
+    await store.remove(macbook.id);
     pressUnsupported = true;
     press = Press();
     await show(tester, store, NewsScreen(key: UniqueKey()));
     expect(find.text('homelab has no posts'), findsOneWidget);
     expect(find.text('No recent posts'), findsNothing);
+  });
+
+  testWidgets('a renamed computer shows its new name; a removed one\'s open post keeps to itself', (tester) async {
+    addNewsPosts();
+    // The work item the post links, so only the missing computer can keep it from opening.
+    queueAdded.add({'qitemId': 'b2', 'summary': 'Refund endpoint', 'state': 'pending'});
+    await show(tester, store, const NewsScreen());
+    await store.upsert(Host(id: homelab.id, name: 'attic', address: homelab.address, sshUser: homelab.sshUser));
+    await settle(tester);
+    expect(find.text('attic'), findsWidgets);
+    expect(find.text('homelab'), findsNothing);
+    await tester.tap(find.textContaining('Refund endpoint'));
+    await settle(tester);
+    await store.remove(homelab.id);
+    await settle(tester);
+    openPressLink(tester.element(find.byType(PostArticle)), homelab.id, '/work/item/b2');
+    await tester.pump();
+    expect(find.textContaining('can\'t be opened'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a newer post does not replace the one being read', (tester) async {
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    addNewsPosts();
+    await show(tester, store, const NewsScreen());
+    addPost(const Duration(minutes: 1), 'later', author: 'lead@conveyor', title: 'Something newer');
+    await press.refresh(store.hosts);
+    await settle(tester);
+    expect(find.textContaining('Refund endpoint'), findsNWidgets(2)); // its row and beside the list
+    expect(find.text('Something newer'), findsOneWidget);
+  });
+
+  testWidgets('a computer that answers again is read at once', (tester) async {
+    addNewsPosts();
+    homelabDown = true;
+    fleet.feedFor(homelab).refresh();
+    await show(tester, store, const NewsScreen());
+    expect(find.text('Nightly build is green again'), findsNothing);
+    homelabDown = false;
+    fleet.feedFor(homelab).refresh();
+    await settle(tester);
+    expect(find.text('Nightly build is green again'), findsOneWidget);
+  });
+
+  testWidgets('a second visit within a minute does not read again', (tester) async {
+    addNewsPosts();
+    Widget at(bool visible) => Scaffold(body: TickerMode(enabled: visible, child: const NewsWatch(child: SizedBox())));
+    await show(tester, store, at(true));
+    pressFiles = {};
+    await show(tester, store, at(false));
+    await show(tester, store, at(true));
+    expect(press.states[homelab.id], PressState.posts);
+  });
+
+  testWidgets('a hidden section does not follow the posts', (tester) async {
+    addNewsPosts();
+    await show(tester, store, Scaffold(body: TickerMode(enabled: false, child: NewsSection(hosts: [homelab], count: 2))));
+    await press.refresh(store.hosts);
+    await settle(tester);
+    expect(find.text('News'), findsNothing);
   });
 
   group('links', () {
@@ -126,6 +190,19 @@ void main() {
       await tapLink(tester, 'the agent');
       expect(find.textContaining('That agent'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('an email address is plain text', (tester) async {
+      await open(tester, 'Ask a@example.com, <b@example.com> or <mailto:c@example.com>.');
+      final linked = <String>[];
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((span) {
+          if (span is TextSpan && span.style?.decoration == TextDecoration.underline) linked.add(span.toPlainText());
+          return true;
+        });
+      }
+      expect(linked, isEmpty);
+      expect(find.textContaining('mailto:c@example.com', findRichText: true), findsOneWidget);
     });
 
     testWidgets('anything else is plain text, and the chat keeps its links', (tester) async {

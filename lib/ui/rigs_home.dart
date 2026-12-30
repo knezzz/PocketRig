@@ -14,6 +14,7 @@ import '../data/chat_cache.dart' show chatKey;
 import '../data/fleet.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/home_order.dart';
+import '../data/press.dart' show press;
 import '../data/accounts.dart' show accountsNow;
 import 'account_lines.dart';
 import '../main.dart';
@@ -156,7 +157,7 @@ class _RigsHomeState extends State<RigsHome> {
             final wide = box.maxWidth >= homeBodyMinWidth;
             Widget refreshing(Widget child) => RefreshIndicator(
                   key: const ValueKey('rigs-cards'),
-                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
+                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true), press.refresh(store.hosts)]),
                   child: child,
                 );
             return wide

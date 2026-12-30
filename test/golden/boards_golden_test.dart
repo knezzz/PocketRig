@@ -1795,9 +1795,9 @@ void main() {
       addTearDown(() => AppShell.debugStartOnTeams = false);
       return const AppShell();
     }, root: true, width: 1280, height: 1100, before: _asDesktop);
-    _board('news_list_mac', 'News, Mac', () => const NewsScreen(), width: 1080, height: 800, before: _asDesktop);
+    _board('news_list_mac', 'News, Mac', () => const NewsScreen(), root: true, width: 1080, height: 800, before: _asDesktop);
     for (final w in [390, 320]) {
-      _board('news_list_$w', 'News, phone $w', () => const NewsScreen(), width: w.toDouble());
+      _board('news_list_$w', 'News, phone $w', () => const NewsScreen(), root: true, width: w.toDouble());
     }
     _board('news_post_phone', 'A News post, phone', () => const NewsScreen(), height: 1000, after: (t) async {
       final row = find.textContaining('Refund endpoint');

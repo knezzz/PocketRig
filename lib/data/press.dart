@@ -55,12 +55,21 @@ class Press extends ChangeNotifier {
 
   static String _key(Host h) => '${h.id}|${h.address}|${h.daemonPort}';
 
+  DateTime? _readAt;
+  String _readFor = '';
+
+  /// Whether these computers were asked under a minute ago: a view that only comes back into sight need not ask again.
+  bool readLately(List<Host> hosts) =>
+      _readAt != null && DateTime.now().difference(_readAt!) < const Duration(minutes: 1) && _readFor == hosts.map(_key).join(' ');
+
   /// Each computer's posts are published as it finishes. Done when all of [hosts] are.
   /// Every view passes ALL connected computers and filters posts itself: a subset removes the others for everyone.
   Future<void> refresh(List<Host> hosts) async {
     final next = {for (final h in hosts) h.id: h};
     final changed = _hosts.entries.any((e) => !identical(next[e.key], e.value));
     _hosts = next;
+    _readAt = DateTime.now();
+    _readFor = hosts.map(_key).join(' ');
     _byHost.removeWhere((id, _) => !next.containsKey(id));
     states = {for (final MapEntry(:key, :value) in states.entries) if (next.containsKey(key)) key: value};
     final reads = Future.wait([

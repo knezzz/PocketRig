@@ -53,6 +53,7 @@ List<PaletteCommand> commandsFromRows(String group, ActionRows rows) => [
 List<PaletteCommand> paletteCommands(
   BuildContext context, {
   required VoidCallback onInbox,
+  VoidCallback? onNews,
   required VoidCallback onSettings,
   required void Function(Host host, String path) onProject,
   required void Function(Host host, Project project, RigWithSeats rig) onRig,
@@ -119,6 +120,7 @@ List<PaletteCommand> paletteCommands(
     }
   }
   out.add(PaletteCommand('Go to', 'Needs you', Icons.inbox_outlined, onInbox));
+  if (onNews != null) out.add(PaletteCommand('Go to', 'News', Icons.article_outlined, onNews));
   out.add(PaletteCommand('Go to', 'Computers and settings', Icons.settings_outlined, onSettings));
   for (final h in hosts) {
     final feed = fleet.feedFor(h);

@@ -60,7 +60,7 @@ class AssistantBody extends StatelessWidget {
             // keeps each block's own selection: a list-wide area would take the swipe between agents.
             selectable: !isDesktop,
             styleSheet: sheet,
-            inlineSyntaxes: linkShown == null ? null : [_ShownLinks(linkShown!)],
+            inlineSyntaxes: linkShown == null ? null : [_ShownLinks(linkShown!), _NoMailLinks()],
             // Agent text must not make this device fetch a URL, open a file or decode a data: image on its own: the alt text
             // stands as a link, and a tap opens an http(s) one.
             imageBuilder: (uri, title, alt) {
@@ -95,6 +95,19 @@ class _ShownLinks extends md.LinkSyntax {
   md.Element createNode(String destination, String? title, {required List<md.Node> Function() getChildren}) => shown(destination)
       ? super.createNode(destination, title, getChildren: getChildren) as md.Element
       : md.Element('span', getChildren());
+}
+
+/// The autolinks a text with links of its own refuses (a bare or bracketed email address, `<mailto:…>` and other
+/// schemes, `ftp://…`), as the words they are.
+class _NoMailLinks extends md.InlineSyntax {
+  static const _email = r'[-_.+a-zA-Z0-9]+@(?:[-_a-zA-Z0-9]+\.)+[-_a-zA-Z0-9]*[a-zA-Z0-9]';
+  _NoMailLinks() : super('<((?!https?:)[a-zA-Z][-+.a-zA-Z]+:[^\\s>]*|$_email)>|($_email)|(ftp://[^\\s<]+)');
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    parser.addNode(md.Text(match[1] ?? match[0]!));
+    return true;
+  }
 }
 
 class UserBubble extends StatelessWidget {

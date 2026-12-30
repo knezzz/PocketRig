@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
@@ -25,11 +26,18 @@ class Daemon {
   /// Paths answered with a server error.
   final broken = <String>{};
 
+  /// Paths whose connection drops.
+  final dropped = <String>{};
+
   Future<http.Response> handle(http.Request req) async {
     if (down) throw http.ClientException('no route');
     if (always != null) return always!;
     final path = req.url.queryParameters['path']!;
     await gate?.future;
+    if (dropped.contains(path)) {
+      (req.url.path == '/api/files/read' ? reads : lists).add(path);
+      throw http.ClientException('connection dropped');
+    }
     if (broken.contains(path)) return http.Response(jsonEncode({'error': 'read_failed'}), 500);
     http.Response ok(Object body) => http.Response(jsonEncode(body), 200);
     if (req.url.path == '/api/files/read') {
@@ -50,6 +58,25 @@ class Daemon {
   }
 
   void add(String date, String name, String text) => files['project/press/$date/posts/$name'] = text;
+}
+
+class _Asker extends StatefulWidget {
+  const _Asker(this.press, this.hosts, {super.key});
+  final Press press;
+  final List<Host> hosts;
+  @override
+  State<_Asker> createState() => _AskerState();
+}
+
+class _AskerState extends State<_Asker> {
+  @override
+  void initState() {
+    super.initState();
+    widget.press.refresh(widget.hosts);
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
 
 void main() {
@@ -221,6 +248,9 @@ void main() {
     expect(read('2030-01-02T08:00:00Z'), isNotNull);
     expect(read('2030-01-02T08:00:00'), isNull);
     expect(read('2030-13-45T08:00:00Z'), isNull);
+    expect(read('2030-01-02T99:99:00Z'), isNull);
+    expect(read('2030-01-02T08:00:00+99:00'), isNull);
+    expect(pressLink('https:foo'), isNull);
     expect(pressLink('/home/2030-99-99/posts/one'), isNull);
   });
 
@@ -228,6 +258,64 @@ void main() {
     for (final text in ['/work/item/%FF', '/agents/%E0%A4%A', '/work/item/..%2F..%2Fx', '/home/2030-01-02/posts/..%2Fx']) {
       expect(pressLink(text), isNull, reason: text);
     }
+  });
+
+  testWidgets('a view may ask from initState while another listens, also with a removed or edited computer', (tester) async {
+    final (a, da) = computer();
+    final (b, db) = computer();
+    da.add('2030-01-02', 'one.md', post('2030-01-02', 'One'));
+    db.add('2030-01-02', 'two.md', post('2030-01-02', 'Two'));
+    final press = Press();
+    // The asker is built on its own, apart from the listener, as when a second screen opens over the first.
+    final asker = ValueNotifier<Widget>(const SizedBox());
+    Future<void> ask(int n, List<Host> hosts) async {
+      asker.value = _Asker(press, hosts, key: ValueKey(n));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'ask $n');
+    }
+
+    await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [
+          ListenableBuilder(listenable: press, builder: (context, _) => Text('${press.posts.length} posts')),
+          ValueListenableBuilder<Widget>(valueListenable: asker, builder: (context, widget, _) => widget),
+        ])));
+    await ask(1, [a, b]);
+    expect(find.text('2 posts'), findsOneWidget);
+    // The same computers, then one edited and one gone.
+    await ask(2, [a, b]);
+    await ask(3, [Host(id: a.id, name: 'renamed', address: a.address, sshUser: 'u')]);
+    expect(find.text('1 posts'), findsOneWidget);
+  });
+
+  test('a dropped connection keeps what was read and is not asked again', () async {
+    final (a, d) = computer();
+    d.add('2030-01-03', 'kept.md', post('2030-01-03', 'Kept'));
+    d.add('2030-01-03', 'lost.md', post('2030-01-03', 'Lost'));
+    d.add('2030-01-02', 'older.md', post('2030-01-02', 'Older'));
+    d.dropped.add('project/press/2030-01-03/posts/lost.md');
+    final press = Press();
+    await press.refresh([a]);
+    expect([for (final p in press.posts) p.title], ['Kept']);
+    expect(press.states[a.id], PressState.failed);
+    expect(d.lists, isNot(contains('project/press/2030-01-02/posts')));
+  });
+
+  test('a day that was shown and can no longer be listed stays', () async {
+    final (a, d) = computer();
+    d.add('2030-01-03', 'new.md', post('2030-01-03', 'New'));
+    d.add('2030-01-02', 'old.md', post('2030-01-02', 'Old'));
+    final press = Press();
+    await press.refresh([a]);
+    final states = press.states;
+    for (final broken in [d.broken, d.dropped]) {
+      broken.add('project/press/2030-01-02/posts');
+      await press.refresh([a]);
+      expect([for (final p in press.posts) p.title], unorderedEquals(['New', 'Old']));
+      expect(press.states[a.id], PressState.failed);
+      broken.clear();
+    }
+    expect(press.states, isNot(same(states)));
   });
 
   test('links go to a thing in the app, the web, or stay text', () {

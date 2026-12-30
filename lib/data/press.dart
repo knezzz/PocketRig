@@ -40,8 +40,8 @@ class Press extends ChangeNotifier {
   /// Newest first, across the computers of the last [refresh].
   List<PressPost> posts = const [];
 
-  /// By host id; a computer not read yet has none.
-  final states = <String, PressState>{};
+  /// By host id; a computer not read yet has none. A new map each time it changes.
+  Map<String, PressState> states = const {};
 
   var _hosts = <String, Host>{};
   final _byHost = <String, List<PressPost>>{};
@@ -56,17 +56,25 @@ class Press extends ChangeNotifier {
   static String _key(Host h) => '${h.id}|${h.address}|${h.daemonPort}';
 
   /// Each computer's posts are published as it finishes. Done when all of [hosts] are.
+  /// Every view passes ALL connected computers and filters posts itself: a subset removes the others for everyone.
   Future<void> refresh(List<Host> hosts) async {
-    _hosts = {for (final h in hosts) h.id: h};
-    _byHost.removeWhere((id, _) => !_hosts.containsKey(id));
-    states.removeWhere((id, _) => !_hosts.containsKey(id));
-    _publish();
-    await Future.wait([
+    final next = {for (final h in hosts) h.id: h};
+    final changed = _hosts.entries.any((e) => !identical(next[e.key], e.value));
+    _hosts = next;
+    _byHost.removeWhere((id, _) => !next.containsKey(id));
+    states = {for (final MapEntry(:key, :value) in states.entries) if (next.containsKey(key)) key: value};
+    final reads = Future.wait([
       for (final h in hosts)
         _reading[_key(h)] ??= _read(h).whenComplete(() {
           _reading.remove(_key(h));
         }),
     ]);
+    // Never during the caller's own call: a view may ask from initState while another already listens.
+    if (changed) {
+      await null;
+      _publish();
+    }
+    await reads;
   }
 
   void _publish() {
@@ -80,6 +88,7 @@ class Press extends ChangeNotifier {
   }
 
   Future<void> _read(Host host) async {
+    await null; // nothing is published before refresh has returned to its caller
     PressState state;
     List<PressPost>? found;
     try {
@@ -92,14 +101,32 @@ class Press extends ChangeNotifier {
       } else {
         final folders = [for (final e in _entries(root.json)) if (e['type'] == 'dir' && _realDate('${e['name']}')) '${e['name']}']
           ..sort((a, b) => b.compareTo(a));
-        final read = <PressPost>[];
-        var whole = true;
+        var read = <PressPost>[];
+        // Days not read whole. After a dropped connection or a timeout the computer is not asked again: each step
+        // could take 30 s more.
+        final missed = <String>{};
+        var lost = false;
         for (final day in folders.take(days)) {
-          if (read.length >= latest) break;
-          whole = await _readDay(api, host, day, read) && whole;
+          if (!lost && read.length >= latest) break;
+          try {
+            if (lost || !await _readDay(api, host, day, read)) missed.add(day);
+          } catch (_) {
+            lost = true;
+            missed.add(day);
+          }
         }
-        state = !whole ? PressState.failed : (read.isEmpty ? PressState.none : PressState.posts);
-        if (whole || read.isNotEmpty) found = read;
+        if (missed.isNotEmpty) {
+          // What was shown from those days stays.
+          final have = {for (final p in read) '${p.date}/${p.slug}'};
+          read = ([
+            ...read,
+            ...?_byHost[host.id]?.where((p) => missed.contains(p.date) && !have.contains('${p.date}/${p.slug}')),
+          ]..sort((a, b) => b.at.compareTo(a.at)))
+              .take(latest)
+              .toList();
+        }
+        state = missed.isNotEmpty ? PressState.failed : (read.isEmpty ? PressState.none : PressState.posts);
+        if (missed.isEmpty || read.isNotEmpty) found = read;
       }
     } catch (_) {
       state = PressState.failed; // keeps the posts it gave last
@@ -107,7 +134,7 @@ class Press extends ChangeNotifier {
     // Removed or re-addressed while it was read: this answer is nobody's.
     final now = _hosts[host.id];
     if (now == null || _key(now) != _key(host)) return;
-    states[host.id] = state;
+    states = {...states, host.id: state};
     if (found != null) _byHost[host.id] = found;
     _publish();
   }
@@ -126,7 +153,7 @@ class Press extends ChangeNotifier {
   static List<Map> _entries(Object? json) => json is Map && json['entries'] is List ? (json['entries'] as List).whereType<Map>().toList() : const [];
 
   /// Adds [day]'s posts to [into], most recently written first, until it holds [latest]. False when some of the day
-  /// couldn't be read.
+  /// couldn't be read; throws when the computer stopped answering, with what it did give already added.
   Future<bool> _readDay(OpenRigClient api, Host host, String day, List<PressPost> into) async {
     final dir = 'project/press/$day/posts';
     final listed = await api.workspaceFiles('list', dir);
@@ -144,15 +171,20 @@ class Press extends ChangeNotifier {
     String written(String slug) => '${revisions[slug]!.first.$2['mtime']}';
     final slugs = revisions.keys.toList()..sort((a, b) => written(b).compareTo(written(a)));
 
-    var whole = true;
+    var whole = true, lost = false;
     Future<PressPost?> newest(String slug) async {
       for (final (_, e) in revisions[slug]!) {
         final path = '$dir/${e['name']}', key = '${host.id}|$path', stamp = '${e['mtime']}|${e['size']}';
         var had = _files[key];
         if (had == null || had.stamp != stamp) {
-          final r = await api.workspaceFiles('read', path);
-          final j = r.json;
-          if (r.status != 200 || j is! Map) {
+          ({int status, Object? json})? r;
+          try {
+            if (!lost) r = await api.workspaceFiles('read', path);
+          } catch (_) {
+            lost = true;
+          }
+          final j = r?.json;
+          if (r?.status != 200 || j is! Map) {
             // Not remembered, so read again next time. An older revision must not stand in as current.
             whole = false;
             return had?.post ?? _byHost[host.id]?.where((p) => p.date == day && p.slug == slug).firstOrNull;
@@ -171,6 +203,7 @@ class Press extends ChangeNotifier {
       final batch = slugs.skip(i).take(min(6, latest - into.length)).toList();
       i += batch.length;
       into.addAll((await Future.wait(batch.map(newest))).nonNulls);
+      if (lost) throw OpenRigException('${host.address} stopped answering');
     }
     return whole;
   }
@@ -185,7 +218,7 @@ final _seat = RegExp(r'^[A-Za-z0-9][\w.-]*@[A-Za-z0-9][\w.-]*$');
 final _slug = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
 final _workId = RegExp(r'^[A-Za-z0-9][\w-]*$');
 final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
-final _iso = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$');
+final _iso = RegExp(r'^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$');
 
 /// A day that exists: DateTime would roll 2030-13-45 over into another.
 bool _realDate(String d) => _date.hasMatch(d) && DateTime.tryParse('${d}T00:00:00Z')?.toIso8601String().startsWith(d) == true;
@@ -254,7 +287,7 @@ class PressPostLink extends PressLink {
 PressLink? pressLink(String? href) {
   final u = href == null ? null : Uri.tryParse(href);
   if (u == null) return null;
-  if (u.scheme == 'https' || u.scheme == 'http') return PressWeb(u);
+  if (u.scheme == 'https' || u.scheme == 'http') return u.host.isEmpty ? null : PressWeb(u);
   if (u.hasScheme || u.hasAuthority || !u.path.startsWith('/')) return null;
   final List<String> path;
   try {

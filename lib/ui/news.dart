@@ -32,12 +32,15 @@ class NewsWatch extends StatefulWidget {
 }
 
 class _NewsWatchState extends State<NewsWatch> {
-  List<Host> _hosts = const [];
   bool _inView = false;
 
   /// What is being watched; null while nothing is.
   String? _for;
   Timer? _timer;
+
+  /// The feeds being watched, and their merged notifier. Kept, not looked up again by Host: a feed tells of an edited
+  /// computer before this view has the new list, and `feedFor` with the old Host would put it back.
+  List<HostFeed> _watched = const [];
   Listenable? _feeds;
   Set<String> _offline = const {};
 
@@ -50,12 +53,12 @@ class _NewsWatchState extends State<NewsWatch> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _hosts = AppScope.of(context).hosts;
+    AppScope.of(context); // run again when the computers change
     _inView = TickerMode.valuesOf(context).enabled;
     _sync();
   }
 
-  Set<String> _down() => {for (final h in _hosts) if (fleet.feedFor(h).error != null) h.id};
+  Set<String> _down() => {for (final f in _watched) if (f.error != null) f.host.id};
 
   void _stop() {
     _timer?.cancel();
@@ -65,24 +68,27 @@ class _NewsWatchState extends State<NewsWatch> {
   }
 
   void _sync() {
-    final now = _inView && windowActive.value ? [for (final h in _hosts) '${h.id}|${h.address}|${h.daemonPort}'].join(' ') : null;
+    // Always the store's list of now, never a saved one.
+    final hosts = AppScope.read(context).hosts;
+    final now = _inView && windowActive.value ? [for (final h in hosts) '${h.id}|${h.address}|${h.daemonPort}'].join(' ') : null;
     if (now == _for) return;
     _for = now;
     _stop();
     if (now == null) return;
+    _watched = [for (final h in hosts) fleet.feedFor(h)];
     _offline = _down();
-    _feeds = Listenable.merge([for (final h in _hosts) fleet.feedFor(h)])..addListener(_onFeeds);
-    _timer = Timer.periodic(NewsWatch.every, (_) => press.refresh(_hosts));
+    _feeds = Listenable.merge(_watched)..addListener(_onFeeds);
+    _timer = Timer.periodic(NewsWatch.every, (_) => _read(context));
     // One that failed and answers again is asked whatever the age.
-    final back = _hosts.any((h) => press.states[h.id] == PressState.failed && !_offline.contains(h.id));
-    if (back || !press.readLately(_hosts)) press.refresh(_hosts);
+    final back = hosts.any((h) => press.states[h.id] == PressState.failed && !_offline.contains(h.id));
+    if (back || !press.readLately(hosts)) press.refresh(hosts);
   }
 
   void _onFeeds() {
     final down = _down();
     final back = _offline.difference(down).isNotEmpty;
     _offline = down;
-    if (back) press.refresh(_hosts);
+    if (back) _read(context);
   }
 
   @override

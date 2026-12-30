@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' show MockClient;
+import 'package:pocket_rig/api/openrig_client.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/press.dart';
+import 'package:pocket_rig/main.dart' show AppScope;
 import 'package:pocket_rig/models.dart';
+import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/ui/news.dart';
 import 'package:pocket_rig/ui/theme.dart';
 
@@ -156,6 +161,46 @@ void main() {
     await press.refresh(store.hosts);
     await settle(tester);
     expect(find.text('News'), findsNothing);
+  });
+
+  testWidgets('after an address edit nothing goes to the old address', (tester) async {
+    isDesktop = true;
+    AppShell.debugStartOnTeams = true;
+    addTearDown(() {
+      isDesktop = false;
+      AppShell.debugStartOnTeams = false;
+    });
+    final asked = <String>[];
+    final fake = OpenRigClient.factory;
+    OpenRigClient.factory = (h) {
+      if (h.id != homelab.id) return fake(h);
+      final daemon = fakeDaemon(h);
+      return OpenRigClient(h, httpClient: MockClient((req) async {
+        asked.add(req.url.host);
+        return http.Response.fromStream(await daemon.send(http.Request(req.method, req.url)));
+      }), eventSource: ({rigId, replay, lastEventId}) => const Stream.empty());
+    };
+    addNewsPosts();
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppScope(store: store, child: MaterialApp(theme: buildTheme(Tokens.light, Brightness.light), home: const AppShell())));
+    await settle(tester);
+    expect(find.text('See all'), findsOneWidget);
+
+    // The sidebar's Fleet.sync reports 'setState() called during build' on any edit, with or without News.
+    final report = FlutterError.onError!;
+    FlutterError.onError = (d) {
+      if (!'${d.exception}'.contains('called during build')) report(d);
+    };
+    asked.clear();
+    await store.upsert(Host(id: homelab.id, name: homelab.name, address: 'moved.example', sshUser: homelab.sshUser));
+    await settle(tester);
+    FlutterError.onError = report;
+    expect(asked, contains('moved.example'));
+    expect(asked, isNot(contains(homelab.address)));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
   });
 
   group('links', () {

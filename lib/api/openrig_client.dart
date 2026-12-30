@@ -272,6 +272,21 @@ class OpenRigClient {
     }
   }
 
+  /// GET /api/files/list or /read under the workspace root. The status comes back with the body: a missing folder, an
+  /// older daemon without the route and an unshared root are told apart by both.
+  Future<({int status, Object? json})> workspaceFiles(String op, String path) async {
+    try {
+      final res = await _http.get(_u('/api/files/$op', {'root': 'workspace', 'path': path})).timeout(_timeout);
+      Object? json;
+      try {
+        json = res.body.isEmpty ? null : jsonDecode(res.body);
+      } catch (_) {}
+      return (status: res.statusCode, json: json);
+    } catch (e) {
+      throw OpenRigException('Request to ${host.address} failed: $e');
+    }
+  }
+
   /// DELETE /api/apps/v1/credentials/:id, best effort.
   Future<void> revokeAppCredential(String credentialId) async {
     try {

@@ -153,7 +153,7 @@ class _NeedsYouCardState extends State<NeedsYouCard> {
           onSend: (picks, others) =>
               _run((onError) => sendQuestionAnswers(context, host, s, qs, picks, [for (final o in others) o ?? ''], onError: onError)),
           onDecline: () => _run((onError) =>
-              answerSeatOn(context, host, s, SeatAnswer.decline, ShownQuestion(qs.first.question, [for (final o in qs.first.options) o.$1]), onError: onError)),
+              answerSeatOn(context, host, s, SeatAnswer.decline, ShownQuestion(qs.first.question, qs.first.options), onError: onError)),
         ),
         _openRow(),
       ];

@@ -1,0 +1,19 @@
+──────────────────────────────────────────────
+  Ask · Report
+
+  │ The **weekly report** is ready to send.
+  │
+  │ It covers /srv/demo-project/reports/2026
+  │ /week-52/summary-for-the-whole-team-with
+  │ -all-tables.txt and nothing else.
+  │ - one list line
+  │ Should I send it?
+  ❯ 1. Yes, send it to everyone on the list
+       today
+       Send the weekly report to everyone on
+       the list today.
+    2. No
+       Do not send the weekly report.
+    3. Type something else
+
+  enter to select · esc to cancel

@@ -172,11 +172,11 @@ class ShownMcp extends ShownPrompt {
   final String args;
 }
 
-/// A question menu: the first question's text and its options' labels, the page the menu opens on.
+/// A question menu: the first question's text and its options (label, description), the page the menu opens on.
 class ShownQuestion extends ShownPrompt {
   const ShownQuestion(this.question, this.options);
   final String question;
-  final List<String> options;
+  final List<(String, String?)> options;
 }
 
 final _optionOne = RegExp(r'^[ \t]*(❯[ \t]*)?1\.[ \t]');
@@ -285,19 +285,36 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd, List<String>? f
       ].join(', ');
       return shownArgs == args;
     case ShownQuestion(:final question, :final options):
-      // The page's header (the question's tab), its text, then numbered options; each option's description sits under it.
+      // The page's header (the question tabs, on more lines in a narrow pane) up to a blank line, the question (with a bar
+      // beside it when it takes several lines), then numbered options, each with its description under it. Compared without
+      // spaces: the pane also breaks a long word.
       final one = lines.indexWhere(_optionOne.hasMatch, h + 1);
       if (one < 0) return false;
-      String flat(String x) => x.trim().replaceAll(RegExp(r'\s+'), ' ');
-      if (flat(lines.sublist(h + 1, one).join(' ')) != flat(question)) return false;
-      final labels = <String>[];
+      String flat(String x) => x.replaceAll(RegExp(r'\s+'), '');
+      final bar = RegExp(r'^\s*│');
+      final gap = lines.indexWhere((l) => l.trim().isEmpty, h + 1);
+      final start = gap < 0 || gap > one ? h + 1 : gap;
+      // A pane too short for the menu cuts it at the top: what is left could read as another, shorter question.
+      if (lines.sublist(h, start).any(bar.hasMatch)) return false;
+      final asked = lines.sublist(start, one).map((l) => l.replaceFirst(bar, ''));
+      if (flat(asked.join()) != flat(question)) return false;
+      final shownOptions = <List<String>>[];
       for (final l in lines.sublist(one)) {
         final m = RegExp(r'^[ \t]*(?:❯[ \t]*)?(\d+)\.[ \t]+(?:\[.\][ \t]+)?(.*)$').firstMatch(l);
-        if (m != null && int.parse(m[1]!) == labels.length + 1) labels.add(flat(m[2]!));
+        if (m != null && int.parse(m[1]!) == shownOptions.length + 1) {
+          shownOptions.add([m[2]!]);
+        } else {
+          shownOptions.last.add(l);
+        }
       }
-      if (labels.length < options.length) return false;
+      if (shownOptions.length < options.length) return false;
       for (var i = 0; i < options.length; i++) {
-        if (labels[i] != flat(options[i])) return false;
+        // A long label wraps, and its description follows with the same indent: the label must end where a line ends, and
+        // the rest must be its description, or a longer label could pass for this one.
+        final label = flat(options[i].$1);
+        var seen = '';
+        if (!shownOptions[i].any((l) => (seen += flat(l)) == label)) return false;
+        if (flat(shownOptions[i].join()) != label + flat(options[i].$2 ?? '')) return false;
       }
       return true;
   }

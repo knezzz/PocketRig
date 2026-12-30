@@ -1,0 +1,23 @@
+──────────────────────────────────────────────
+  Ask  Storage plan   Import checks
+   Clean-up day   Report list   Submit
+
+  │ Which of the two storage layouts should
+  │ the demo-project importer use for its
+  │ long-running nightly jobs, given that
+  │ `cache_dir` is shared?
+  ❯ 1. Keep the shared folder and add a lock
+       file around every write
+       (Recommended)
+       All jobs keep one shared folder, and
+       a lock file serializes writes so
+       concurrent jobs cannot corrupt each
+       other's files.
+    2. Give each job its own folder
+       Each nightly job writes to a separate
+       folder, so no locking is needed, at
+       the cost of more directories to
+       manage and clean up.
+    3. Type something else
+
+  enter to select · esc to cancel

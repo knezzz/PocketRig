@@ -34,7 +34,7 @@ class AskQuestion {
 }
 
 /// The tmux keys that answer Claude Code's question menu with [picks] (the
-/// options chosen per question, 0-based). Checked live against Claude Code 2.1.346: a
+/// options chosen per question, 0-based). Checked live against Claude Code 2.1.358: a
 /// digit picks a single-select answer and moves on; digits toggle a
 /// multi-select and Tab moves on. With more than one question a review page
 /// follows, where 1 ("Submit answers") submits. A lone multi-select has no review
@@ -48,8 +48,7 @@ List<String> questionKeys(List<AskQuestion> qs, List<Set<int>> picks) => [
 /// picks the menu's "Type something" row (one past the options), then types
 /// the text and presses Enter ([TypedAnswer]). Each step is a tmux key name
 /// or a [TypedAnswer].
-// shortcut: the "Type something" row is reached by its digit, as Claude Code 2.1 numbers it; not checked for a
-// question past the first.
+// shortcut: the "Type something" row is reached by its digit, as Claude Code 2.1 numbers it.
 List<Object> questionSteps(List<AskQuestion> qs, List<Set<int>> picks, List<String?> other) => [
       for (var i = 0; i < qs.length; i++)
         if (other[i] case final text? when text.trim().isNotEmpty && !qs[i].multi) ...[

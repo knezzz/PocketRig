@@ -285,19 +285,30 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd, List<String>? f
       ].join(', ');
       return shownArgs == args;
     case ShownQuestion(:final question, :final options):
-      // The page's header (the question's tab), its text, then numbered options; each option's description sits under it.
+      // The page's header (the question tabs, on more lines in a narrow pane) up to a blank line, the question (with a bar
+      // beside it when it takes several lines), then numbered options, each with its description under it. Compared without
+      // spaces: the pane also breaks a long word.
       final one = lines.indexWhere(_optionOne.hasMatch, h + 1);
       if (one < 0) return false;
-      String flat(String x) => x.trim().replaceAll(RegExp(r'\s+'), ' ');
-      if (flat(lines.sublist(h + 1, one).join(' ')) != flat(question)) return false;
-      final labels = <String>[];
+      String flat(String x) => x.replaceAll(RegExp(r'\s+'), '');
+      final gap = lines.indexWhere((l) => l.trim().isEmpty, h + 1);
+      final asked = lines.sublist(gap < 0 || gap > one ? h + 1 : gap, one).map((l) => l.replaceFirst(RegExp(r'^\s*│'), ''));
+      if (flat(asked.join()) != flat(question)) return false;
+      final shownOptions = <List<String>>[];
       for (final l in lines.sublist(one)) {
         final m = RegExp(r'^[ \t]*(?:❯[ \t]*)?(\d+)\.[ \t]+(?:\[.\][ \t]+)?(.*)$').firstMatch(l);
-        if (m != null && int.parse(m[1]!) == labels.length + 1) labels.add(flat(m[2]!));
+        if (m != null && int.parse(m[1]!) == shownOptions.length + 1) {
+          shownOptions.add([m[2]!]);
+        } else {
+          shownOptions.last.add(l);
+        }
       }
-      if (labels.length < options.length) return false;
+      if (shownOptions.length < options.length) return false;
       for (var i = 0; i < options.length; i++) {
-        if (labels[i] != flat(options[i])) return false;
+        // A long label wraps, and its description follows with the same indent: the label must end where a line ends.
+        final label = flat(options[i]);
+        var seen = '';
+        if (!shownOptions[i].any((l) => (seen += flat(l)) == label)) return false;
       }
       return true;
   }

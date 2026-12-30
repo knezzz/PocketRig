@@ -743,6 +743,40 @@ void main() {
       }
     });
 
+    // Claude Code 2.1.358 puts a bar beside a question of several lines, and a narrow pane wraps the tabs and the labels.
+    const layout = ShownQuestion(
+        'Which of the two storage layouts should the demo-project importer use for its long-running nightly jobs, given that `cache_dir` is shared?',
+        ['Keep the shared folder and add a lock file around every write (Recommended)', 'Give each job its own folder']);
+    const report = ShownQuestion(
+        'The **weekly report** is ready to send.\n\nIt covers /srv/demo-project/reports/2026/week-52/summary-for-the-whole-team-with-all-tables.txt '
+        'and nothing else.\n- one list line\nShould I send it?',
+        ['Yes, send it to everyone on the list today', 'No']);
+
+    test('the 2.1.358 menu: a long question, several questions and a narrow pane match their card', () async {
+      for (final (screen, shown) in [
+        ('live358_questions', layout),
+        ('live358_questions_narrow', layout),
+        ('live358_question_long', report),
+      ]) {
+        final (_, sent, err) = await run(pane(screen), () => pick(shown));
+        expect((err, sent), (null, 'send-keys -t %3 2'), reason: screen);
+      }
+    });
+
+    test('the 2.1.358 menu: another question or option, or only part of one, is still no match', () async {
+      final narrow = pane('live358_questions_narrow');
+      for (final (screen, shown) in [
+        (narrow, report),
+        (narrow.replaceFirst('is shared?', 'is private?'), layout),
+        (narrow, ShownQuestion(layout.question.replaceFirst('Which of the two ', ''), layout.options)),
+        (narrow, ShownQuestion(layout.question, ['Keep the shared folder', layout.options[1]])),
+        (narrow, ShownQuestion(layout.question, layout.options.reversed.toList())),
+        (narrow.replaceFirst('(Recommended)', '(Risky)'), layout),
+      ]) {
+        expect((await run(screen, () => pick(shown))).$2, '');
+      }
+    });
+
     test('a question that is gone, or another question: nothing typed, said plainly', () async {
       final (_, sent, err) = await run(pane('idle'), () => pick(colour));
       expect(sent, '');

@@ -8,6 +8,7 @@ import '../data/fleet.dart';
 import '../data/home_order.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/ux_log.dart' show UxRouteObserver, uxRoutes;
+import 'news.dart';
 import 'needs_you_banner.dart' show inboxRequests;
 import 'main_agent.dart' show MainMarkOfSeat;
 import '../main.dart';
@@ -174,6 +175,8 @@ class _AppShellState extends State<AppShell> {
   bool _inbox = true;
   bool _settings = false;
 
+  /// The News list fills the panel.
+  bool _news = false;
 
   /// The Rigs home fills the panel.
   bool _home = false;
@@ -229,6 +232,7 @@ class _AppShellState extends State<AppShell> {
     _shown = _detail;
     _shellOpensUsage = _openUsage;
     inboxRequests.addListener(_openInbox);
+    newsRequests.addListener(_onNewsRequest);
     subagentRequests.addListener(_openSubagent);
   }
 
@@ -238,6 +242,7 @@ class _AppShellState extends State<AppShell> {
     if (identical(_shellOpensUsage, _openUsage)) _shellOpensUsage = null;
     if (_panelHistory == _history) _panelHistory = null;
     inboxRequests.removeListener(_openInbox);
+    newsRequests.removeListener(_onNewsRequest);
     subagentRequests.removeListener(_openSubagent);
     super.dispose();
   }
@@ -283,6 +288,7 @@ class _AppShellState extends State<AppShell> {
         context,
         paletteCommands(pane,
             onInbox: _openInbox,
+            onNews: _openNews,
             onSettings: _openSettings,
             onProject: _pick,
             onRig: (host, project, r) => _openRig(host, project.path, project.name, r),
@@ -304,6 +310,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _news = false;
       _home = false;
       _settings = false;
     });
@@ -317,6 +324,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = project;
       _inbox = false;
+      _news = false;
       _home = false;
       _settings = false;
     });
@@ -338,6 +346,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _project = null;
       _inbox = false;
+      _news = false;
       _home = false;
       _settings = false;
     });
@@ -348,6 +357,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _settings = true;
       _inbox = false;
+      _news = false;
       _home = false;
       _project = null;
     });
@@ -365,6 +375,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _settings = false;
       _inbox = false;
+      _news = false;
       _home = false;
       _project = null;
     });
@@ -378,6 +389,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _home = true;
       _inbox = false;
+      _news = false;
       _settings = false;
       _project = null;
     });
@@ -401,6 +413,7 @@ class _AppShellState extends State<AppShell> {
   void _openInbox() {
     setState(() {
       _inbox = true;
+      _news = false;
       _home = false;
       _settings = false;
       _project = null;
@@ -409,6 +422,23 @@ class _AppShellState extends State<AppShell> {
     uxRoutes.tab('Needs you');
     if (!isDesktop) return _phoneRoot(const RecentScreen(), 'inbox');
     _show(const RecentScreen(), id: 'inbox');
+  }
+
+  void _onNewsRequest() => _openNews(newsRequests.value?.open);
+
+  /// All posts; [open] is the one to show beside the list (the Mac).
+  void _openNews([String? open]) {
+    setState(() {
+      _news = true;
+      _inbox = false;
+      _home = false;
+      _settings = false;
+      _project = null;
+    });
+    panelShows.value = null;
+    uxRoutes.tab('News');
+    if (!isDesktop) return _phoneRoot(NewsScreen(open: open), 'news');
+    _show(NewsScreen(open: open), id: 'news');
   }
 
   /// Adds a folder to the project list (a pin, as on the phone) and opens it.
@@ -448,11 +478,13 @@ class _AppShellState extends State<AppShell> {
       active: store.active?.id,
       project: _project,
       inbox: _inbox && !aside,
+      news: _news && !aside,
       home: _home && !aside,
       settings: _settings && !aside,
       onHome: _openHome,
       onSearch: isDesktop ? _openPalette : null,
       onInbox: _openInbox,
+      onNews: _openNews,
       onSettings: _openSettings,
       onPick: _pick,
       onRig: _openRig,
@@ -491,11 +523,12 @@ class _AppShellState extends State<AppShell> {
         child: Scaffold(
           key: _scaffold,
           drawer: wide ? null : Drawer(shape: const RoundedRectangleBorder(), child: sidebar),
-          // The phone's three places, on its tab screens only (a screen opened from one covers the bar, Back returns to it).
+          // The phone's four places, on its tab screens only (a screen opened from one covers the bar, Back returns to it).
           bottomNavigationBar: wide || isDesktop || _history.routes.length > 1 ? null : _PhoneBar(
-            selected: switch (_history.top?.settings.name) { 'inbox' => 1, 'settings' => 2, _ => 0 },
+            selected: switch (_history.top?.settings.name) { 'inbox' => 1, 'news' => 2, 'settings' => 3, _ => 0 },
             onHome: _openHome,
             onInbox: _openInbox,
+            onNews: _openNews,
             onSettings: _openSettings,
           ),
           drawerEnableOpenDragGesture: !_history.canGoBack,
@@ -572,18 +605,18 @@ class _PanelHistory extends NavigatorObserver {
       });
 }
 
-/// The phone's bottom bar: Home, Needs you (with the count of what waits on you) and Settings.
+/// The phone's bottom bar: Home, Needs you (with the count of what waits on you), News and Settings.
 class _PhoneBar extends StatelessWidget {
-  const _PhoneBar({required this.selected, required this.onHome, required this.onInbox, required this.onSettings});
+  const _PhoneBar({required this.selected, required this.onHome, required this.onInbox, required this.onNews, required this.onSettings});
   final int selected;
-  final VoidCallback onHome, onInbox, onSettings;
+  final VoidCallback onHome, onInbox, onNews, onSettings;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
         valueListenable: needsYouCount,
         builder: (context, needs, _) => NavigationBar(
           selectedIndex: selected,
-          onDestinationSelected: (i) => [onHome, onInbox, onSettings][i](),
+          onDestinationSelected: (i) => [onHome, onInbox, onNews, onSettings][i](),
           destinations: [
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
             NavigationDestination(
@@ -592,6 +625,7 @@ class _PhoneBar extends StatelessWidget {
               label: 'Needs you',
               tooltip: needs > 0 ? 'Needs you, $needs waiting' : 'Needs you',
             ),
+            const NavigationDestination(icon: Icon(Icons.article_outlined), selectedIcon: Icon(Icons.article), label: 'News'),
             const NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           ],
         ),
@@ -665,11 +699,13 @@ class _Sidebar extends StatelessWidget {
     required this.active,
     required this.project,
     required this.inbox,
+    required this.news,
     required this.home,
     required this.settings,
     required this.onHome,
     this.onSearch,
     required this.onInbox,
+    required this.onNews,
     required this.onSettings,
     required this.onPick,
     required this.onRig,
@@ -681,6 +717,7 @@ class _Sidebar extends StatelessWidget {
   final String? active;
   final String? project;
   final bool inbox;
+  final bool news;
   final bool home;
   final bool settings;
   final VoidCallback onHome;
@@ -688,6 +725,7 @@ class _Sidebar extends StatelessWidget {
   /// Opens the command palette (the Mac); null where there is none.
   final VoidCallback? onSearch;
   final VoidCallback onInbox;
+  final VoidCallback onNews;
   final VoidCallback onSettings;
   final void Function(Host, String) onPick;
   final void Function(Host, String project, String projectName, RigWithSeats rig, {String? enlarge}) onRig;
@@ -777,6 +815,12 @@ class _Sidebar extends StatelessWidget {
                 selected: inbox,
                 onTap: onInbox,
               ),
+            ),
+            NavRow(
+              leading: const Icon(Icons.article_outlined, size: 16),
+              label: 'News',
+              selected: news,
+              onTap: onNews,
             ),
             // Projects of every computer in one list (the canvas), then the offline computers as quiet rows.
             ListenableBuilder(

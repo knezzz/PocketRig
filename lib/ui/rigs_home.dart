@@ -14,6 +14,7 @@ import '../data/chat_cache.dart' show chatKey;
 import '../data/fleet.dart';
 import '../data/host_store.dart' show isDesktop;
 import '../data/home_order.dart';
+import '../data/press.dart' show press;
 import '../data/accounts.dart' show accountsNow;
 import 'account_lines.dart';
 import '../main.dart';
@@ -25,6 +26,7 @@ import 'kit.dart';
 import 'loose_agent_screen.dart';
 import 'new_sheet.dart' show NewKind, showNew;
 import 'needs_you_banner.dart' show inboxRequests;
+import 'news.dart';
 import 'page_column.dart';
 import 'project_actions.dart' show openShell, showProjectActions;
 import 'project_screen.dart' show ProjectScreen;
@@ -138,7 +140,7 @@ class _RigsHomeState extends State<RigsHome> {
     // Live hosts first, offline ones after them (each group in the host list's order).
     final picked = [for (final h in store.hosts) if (_host == null || h.id == _host) h];
     fleet.sync(store.hosts);
-    return AccountsWatch(child: Scaffold(
+    return NewsWatch(child: AccountsWatch(child: Scaffold(
       body: ListenableBuilder(
         listenable: Listenable.merge([fleet, accountsNow, for (final h in picked) fleet.feedFor(h)]),
         builder: (context, _) {
@@ -155,7 +157,7 @@ class _RigsHomeState extends State<RigsHome> {
             final wide = box.maxWidth >= homeBodyMinWidth;
             Widget refreshing(Widget child) => RefreshIndicator(
                   key: const ValueKey('rigs-cards'),
-                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true)]),
+                  onRefresh: () => Future.wait([for (final h in hosts) fleet.feedFor(h).refresh(scan: true), press.refresh(store.hosts)]),
                   child: child,
                 );
             return wide
@@ -164,7 +166,7 @@ class _RigsHomeState extends State<RigsHome> {
           });
         },
       ),
-    ));
+    )));
   }
 
   /// The phone's top: 'Home' (24 px) and its buttons. The Mac's is a [PageHeader].
@@ -245,6 +247,7 @@ class _RigsHomeState extends State<RigsHome> {
         RecentScreen(embedded: true, embeddedMax: 1, onEmpty: (e) => mounted && e != _noAsks ? setState(() => _noAsks = e) : null),
         if (needs > 0 && _noAsks) Padding(padding: const EdgeInsets.only(bottom: 12), child: _needsStrip(k, needs)),
         ..._mainCards(context, hosts),
+        NewsSection(hosts: hosts, count: 2),
         ...groups,
         RemindersCard(hosts: hosts, fleet: fleet),
         UsageCard(onTap: () => openUsage(context)),
@@ -403,6 +406,7 @@ class _RigsHomeState extends State<RigsHome> {
                   rows: [for (final w in work) w.$2],
                 ),
               ),
+            NewsSection(hosts: hosts, count: 3),
             if (projects.isNotEmpty) ProjectCards(cards: projects),
             RemindersCard(hosts: hosts, fleet: fleet),
             if (_nothingListed(hosts)) _empty(context),

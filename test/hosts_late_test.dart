@@ -47,7 +47,7 @@ void main() {
     await tester.runAsync(store.load);
     await _pumpPhone(tester, store);
     expect(find.byType(HostsScreen), findsOneWidget, reason: 'nothing to show until the computers are read');
-    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2, reason: 'Settings');
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 3, reason: 'Settings');
 
     kc.failWith = null; // unlocked: the retry reads them
     await tester.runAsync(store.reloadIfNeeded);

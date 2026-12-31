@@ -16,6 +16,7 @@ import 'package:pocket_rig/chat/session_log.dart';
 import 'package:pocket_rig/data/fleet.dart';
 import 'package:pocket_rig/data/host_store.dart';
 import 'package:pocket_rig/data/loose_agents.dart';
+import 'package:pocket_rig/data/press.dart';
 import 'package:pocket_rig/main.dart';
 import 'package:pocket_rig/ui/desktop_shell.dart' show AppShell;
 import 'package:pocket_rig/models.dart';
@@ -467,11 +468,56 @@ Map<String, List<Map<String, Object?>>> archivedNodes = {};
 /// homelab stops answering too (a feed that loaded, then lost its daemon).
 bool homelabDown = false;
 
+/// homelab's Press posts, by path under its workspace; null is a daemon without them.
+Map<String, String>? pressFiles;
+
+/// homelab's OpenRig has no files route.
+bool pressUnsupported = false;
+
+/// A post [ago] before 11:40 local, filed under its day. Local, unlike the other fixtures: News prints a post's clock
+/// time and day, which must read the same in every time zone.
+void addPost(Duration ago, String slug, {required String title, required String author, String? summary, String body = ''}) {
+  final today = _now.toLocal();
+  final posted = DateTime(today.year, today.month, today.day, 11, 40).subtract(ago);
+  final at = posted.toUtc().toIso8601String(), day = posted.toIso8601String().substring(0, 10);
+  (pressFiles ??= {})['project/press/$day/posts/$slug.md'] =
+      '---\nkind: post\ndate: $day\nauthor: $author\ntitle: ${jsonEncode(title)}\nat: $at\n${summary == null ? '' : 'summary: ${jsonEncode(summary)}\n'}---\n$body';
+}
+
+/// The News boards' posts.
+void addNewsPosts() {
+  addPost(const Duration(minutes: 20), 'refunds', author: 'lead@conveyor',
+      title: 'Refund endpoint is ready for review: partial refunds, the retry that charged twice on a slow gateway, and the new audit row',
+      summary: 'Partial refunds work end to end and the retry no longer charges twice. One question is left for you: how to round a currency with no minor unit when a refund splits an odd total.',
+      body: '## What changed\n\n- Partial refunds, by line or by amount.\n- A retry reuses the first charge id.\n\n## Where to look\n\nThe work item is [Write the refund endpoint](/work/item/b2). The notes are in [the refund notes](/files/docs/refunds.md).\n');
+  addPost(const Duration(hours: 2), 'build', author: 'impl@conveyor', title: 'Nightly build is green again', summary: "A test depended on today's date. It now sets the clock itself.");
+  addPost(const Duration(hours: 3), 'setup', author: 'ops@scripts', title: 'Docs: the setup page was rewritten');
+  addPost(const Duration(hours: 26), 'search', author: 'lead@conveyor', title: 'Search results load in under a second', summary: 'The slow query has an index now. Nothing else changed.');
+}
+
+http.Response _press(http.Request req) {
+  final path = req.url.queryParameters['path']!;
+  http.Response ok(Object body) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+  if (req.url.path == '/api/files/read') return ok({'content': pressFiles![path], 'truncated': false});
+  final under = [for (final f in pressFiles!.keys) if (f.startsWith('$path/')) f.substring(path.length + 1)];
+  if (under.isEmpty) return http.Response(jsonEncode({'error': 'stat_failed', 'message': 'ENOENT'}), 404);
+  return ok({
+    'entries': [
+      for (final n in {for (final u in under) u.split('/').first})
+        under.contains(n)
+            ? {'name': n, 'type': 'file', 'size': pressFiles!['$path/$n']!.length, 'mtime': '2030-01-01T00:00:00Z'}
+            : {'name': n, 'type': 'dir'},
+    ],
+  });
+}
+
 http.Client fakeDaemon(Host host) => MockClient((req) async {
       Object? body;
       var status = 200;
       final p = req.url.path;
       if (host.id != homelab.id || homelabDown) return http.Response('offline', 503);
+      if (p.startsWith('/api/files/') && pressUnsupported) return http.Response('not found', 404);
+      if (p.startsWith('/api/files/') && pressFiles != null) return _press(req);
       if (p == '/healthz') {
         body = {'status': 'ok', 'semver': '0.7.6'};
       } else if (p == '/api/ps' && req.url.queryParameters['archived'] == 'only') {
@@ -848,6 +894,9 @@ Future<HostStore> installFakes() async {
   markConveyorMain = false;
   toastProblems.value = const [];
   extraChatLog = [];
+  pressFiles = null;
+  pressUnsupported = false;
+  press = Press();
   fleet.reset();
   usageNow.reset();
   accountsNow.reset();

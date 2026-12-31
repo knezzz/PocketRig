@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_rig/data/host_store.dart' show isDesktop;
-import 'package:pocket_rig/ui/chat/message_views.dart' show ToolGroup, UserBubble;
+import 'package:pocket_rig/ui/chat/message_views.dart' show SeatMessage, ToolGroup, UserBubble;
 import 'package:pocket_rig/ui/chat_screen.dart';
 
 import 'golden/fixtures.dart';
@@ -40,6 +40,38 @@ void main() {
     final composer = tester.getRect(find.byType(Composer));
     expect(composer.left, list.left);
     expect(composer.right, list.right);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Mac chat: another agent\'s message runs edge to edge like a tool group, with a hairline above and below', (tester) async {
+    final store = await installFakes();
+    extraChatLog = [
+      {
+        'type': 'user',
+        'uuid': 'seat1',
+        'message': {
+          'role': 'user',
+          'content': '\n\n<pasted_content id="8a71">\nFrom: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z\n---\nThe build is ready.\n---\n'
+              '↩ Reply: rig send dev-build@acme "..."\n</pasted_content id="8a71">',
+        },
+      },
+    ];
+    addTearDown(() => extraChatLog = []);
+    isDesktop = true;
+    addTearDown(() => isDesktop = false);
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+        home: phone(store, ChatScreen(rigName: 'conveyor', seat: seatFromFixture('r-conveyor', 'impl'), asChat: true))));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final list = tester.getRect(find.descendant(of: find.byType(ChatPage), matching: find.byType(ListView)).first);
+    final row = tester.getRect(find.byType(SeatMessage));
+    expect((row.left, row.right), (list.left, list.right));
+    final lines = tester.widget<DecoratedBox>(find.descendant(of: find.byType(SeatMessage), matching: find.byType(DecoratedBox)).first);
+    expect(lines.position, DecorationPosition.foreground, reason: 'the row\'s tint must not cover its hairlines');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

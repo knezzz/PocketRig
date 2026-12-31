@@ -26,8 +26,9 @@ class RigEnvelope {
   /// the envelope may start anywhere in the text, and the Reply line may be missing.
   static RigEnvelope? parse(String text, {bool strict = true}) {
     if (strict) text = text.trim();
-    final m = _head.firstMatch(text);
-    if (m == null || (strict && m.start != 0)) return null;
+    // Strict looks at the start only: the chat asks this of every message each time its list is built.
+    final m = strict ? _head.matchAsPrefix(text) as RegExpMatch? : _head.firstMatch(text);
+    if (m == null) return null;
     var body = text.substring(m.end);
     // The last one: a body may quote another delivered message, reply line and all.
     final reply = body.lastIndexOf('\n---\n↩ ');

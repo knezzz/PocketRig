@@ -798,11 +798,11 @@ class _ChatPageState extends State<ChatPage> {
         ),
     ];
 
-    // The Mac: a row that is text keeps the text gutter; a tool group (a full-width row with hairlines) does not.
+    // The Mac: a row that is text keeps the text gutter; a full-width row with hairlines (a tool group, another agent's message) does not.
     final inset = isDesktop
         ? [
             for (final r in rows)
-              r is Appear && r.child is ToolGroup ? r : Padding(key: r.key, padding: const EdgeInsets.symmetric(horizontal: chatTextGutter), child: r)
+              if (r case Appear(child: ToolGroup() || UserBubble(fromSeat: true))) r else Padding(key: r.key, padding: const EdgeInsets.symmetric(horizontal: chatTextGutter), child: r)
           ]
         : rows;
     Widget body;

@@ -115,6 +115,10 @@ class UserBubble extends StatelessWidget {
   const UserBubble(this.text, {super.key, this.pending = false});
   final String text;
   final bool pending;
+
+  /// Another agent's message: drawn as a [SeatMessage] row, not a bubble.
+  bool get fromSeat => RigEnvelope.parse(text) != null;
+
   @override
   Widget build(BuildContext context) {
     final env = RigEnvelope.parse(text);
@@ -229,7 +233,10 @@ class _SeatMessageState extends State<SeatMessage> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         // The tool-call group's own shapes: edge to edge on the Mac, a rounded card on a phone.
         child: isDesktop
-            ? DecoratedBox(decoration: BoxDecoration(color: k.surface, border: Border(top: line, bottom: line)), child: body)
+            ? DecoratedBox(
+                position: DecorationPosition.foreground, // over the line's own tint, which would cover it
+                decoration: BoxDecoration(border: Border(top: line, bottom: line)),
+                child: ColoredBox(color: k.surface, child: body))
             : Material(
                 color: k.surface,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: line),

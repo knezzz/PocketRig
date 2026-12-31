@@ -1376,21 +1376,31 @@ void main() {
                 child: ChatScreen(rigName: 'no team', seat: a.toSeat(), loose: a, rigs: rigsWithSeatsFromFixture(), asChat: true)));
       }, width: w);
     }
-    // A message another seat sent with rig send: on the left, labelled with the sender, between the person's own bubbles.
+    // Messages other seats sent with rig send: blue lines like tool calls, one folded and one opened, between the person's own bubbles.
     for (final mac in [false, true]) {
       _board('3k_chat_seat_message${mac ? '_mac' : ''}', '3 · Chat · message from a seat${mac ? ', Mac' : ''}', () {
+        const handoff = 'From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:50Z\n---\nQueue handoff: qitem-1 - check your queue. Summary: Review the login page\n---\n↩ Reply: rig send dev-build@acme "..."';
         const env = 'From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z · gen 1a2b\n---\nThe tests pass. Two files changed, the plan is in the notes.\n---\n↩ Reply: rig send dev-build@acme "..."';
         return const Scaffold(
           body: Padding(
             padding: EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               UserBubble('Please run the tests'),
+              UserBubble(handoff),
               UserBubble(env),
               UserBubble('From: dev-build@acme\nTo: lead@acme\nSent: 12-28 13:52Z\n---\nA partial one stays a bubble'),
             ]),
           ),
         );
-      }, width: mac ? 700 : 390, height: mac ? 420 : 520, before: mac ? _asDesktop : null);
+      }, width: mac ? 700 : 390, height: mac ? 420 : 520, before: mac ? _asDesktop : null, after: (tester) async {
+        final lines = find.textContaining('Message from dev-build', findRichText: true);
+        for (var i = 0; i < lines.evaluate().length; i++) {
+          await tester.tap(lines.at(i));
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+      });
     }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {

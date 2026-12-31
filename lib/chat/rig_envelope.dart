@@ -12,6 +12,13 @@ class RigEnvelope {
   final String sent;
   final String body;
 
+  /// How `rig queue handoff` opens its message, before the row's own summary.
+  static final _handoff = RegExp(r'^Queue handoff: \S+ - (?:check your queue\. )?(?:Summary: )?');
+  bool get isHandoff => _handoff.hasMatch(body);
+
+  /// The first line, without the handoff's fixed opening words.
+  String get preview => body.replaceFirst(_handoff, '').split('\n').first;
+
   static final _head = RegExp(r'From: (\S+)[ \t]*\nTo: ([^\n]+)\nSent: ([^\n]*)\n---[ \t]*\n');
 
   /// Strict (the chat): the whole turn is the envelope, from its From line to its closing ↩ line (Reply or a daemon footer), with a body;

@@ -38,13 +38,30 @@ void main() {
     expect(RigEnvelope.parse(t), isNull);
   });
 
-  testWidgets('an envelope shows as a message from the seat, not the raw lines', (tester) async {
+  testWidgets('an envelope is one folded line from the seat; a tap opens its whole text, another folds it', (tester) async {
     await _show(tester, _env);
     expect(find.byType(SeatMessage), findsOneWidget);
-    expect(find.text('From dev-build'), findsOneWidget);
-    expect(find.textContaining('Tests pass.'), findsOneWidget);
+    final line = find.textContaining('Message from dev-build', findRichText: true);
+    expect(find.text('Message from dev-build  Tests pass.', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Two lines.'), findsNothing);
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.text('Tests pass.\nTwo lines.'), findsOneWidget);
     expect(find.textContaining('Sent:'), findsNothing);
     expect(find.textContaining('Reply:'), findsNothing);
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Two lines.'), findsNothing);
+  });
+
+  testWidgets('a queue handoff says so, with its summary; the opened text is whole', (tester) async {
+    const body = 'Queue handoff: qitem-1 - check your queue. Summary: Review the login page';
+    await _show(tester, _env.replaceFirst('Tests pass.\nTwo lines.', body));
+    final line = find.text('Handoff from dev-build  Review the login page', findRichText: true);
+    expect(line, findsOneWidget);
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.text(body), findsOneWidget);
   });
 
   testWidgets('a normal message is the same bubble', (tester) async {

@@ -181,7 +181,7 @@ Future<bool> sendQuestionAnswers(BuildContext context, Host host, Seat seat, Lis
   final k = Tokens.of(context);
   final api = AppScope.clientFor(host);
   final typed = others.any((o) => o.trim().isNotEmpty);
-  final shown = ShownQuestion(qs.first.question, [for (final o in qs.first.options) o.$1]);
+  final shown = ShownQuestion(qs.first.question, qs.first.options);
   var declined = false;
   try {
     if (!typed) {

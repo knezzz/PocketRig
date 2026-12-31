@@ -770,10 +770,10 @@ class _ChatPageState extends State<ChatPage> {
                 for (var i = 0; i < questions.length; i++)
                   other[i] ?? (picks[i].toList()..sort()).map((o) => questions[i].options[o].$1).join(', '),
               ].join(' · '),
-              ShownQuestion(questions.first.question, [for (final o in questions.first.options) o.$1]),
+              ShownQuestion(questions.first.question, questions.first.options),
               question: true),
           onDecline: () => _answer(SeatAnswer.decline, 'Denied — ${_seat.logicalId} is waiting for instructions',
-              ShownQuestion(questions.first.question, [for (final o in questions.first.options) o.$1])),
+              ShownQuestion(questions.first.question, questions.first.options)),
         ),
       // With no request card on screen (a subagent's page), say it is waiting.
       if (ready && (_seat.needsInput || askingNow) && _decision == null && !permission && questions == null)

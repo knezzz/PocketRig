@@ -300,9 +300,11 @@ bool dialogShows(String region, ShownPrompt shown, {String? cwd, List<String>? f
       if (flat(asked.join()) != flat(question)) return false;
       final shownOptions = <List<String>>[];
       for (final l in lines.sublist(one)) {
-        final m = RegExp(r'^[ \t]*(?:❯[ \t]*)?(\d+)\.[ \t]+(?:\[.\][ \t]+)?(.*)$').firstMatch(l);
+        final m = RegExp(r'^[ \t]*(?:❯[ \t]*)?(\d+)\.[ \t]+(?:\[(.)\][ \t]+)?(.*)$').firstMatch(l);
         if (m != null && int.parse(m[1]!) == shownOptions.length + 1) {
-          shownOptions.add([m[2]!]);
+          // A key turns a box over: one already ticked in the terminal would be unticked, or sent without the card showing it.
+          if ((m[2] ?? ' ') != ' ') return false;
+          shownOptions.add([m[3]!]);
         } else {
           shownOptions.last.add(l);
         }

@@ -806,6 +806,24 @@ void main() {
       }
     });
 
+    test('a pick-any menu with a box already ticked, the card\'s own pick or another: nothing typed', () async {
+      const files = ShownQuestion(
+          'Which old files may the demo importer remove, now that every nightly job writes to its own folder and nobody reads the shared one?', [
+        ('Backups older than one month from the shared folder',
+          'Removes every backup file made more than one month ago from the shared demo folder, keeps the newest one of each week, '
+              'writes the list of removed names to the log, and never touches a folder that a running job still uses.'),
+        ('Logs', 'Removes logs.'),
+        ('Temporary files', 'Removes `tmp` files and **all** empty folders.'),
+      ]);
+      final menu = pane('live358_questions_multi');
+      expect((await run(menu, () => pick(files))).$2, 'send-keys -t %3 2');
+      for (final box in ['1', '2', '4']) {
+        final (_, sent, err) = await run(menu.replaceFirst('$box. [ ]', '$box. [✔]'), () => pick(files));
+        expect(sent, '', reason: box);
+        expect('$err', contains('check its terminal before answering. Nothing was typed.'));
+      }
+    });
+
     test('a question that is gone, or another question: nothing typed, said plainly', () async {
       final (_, sent, err) = await run(pane('idle'), () => pick(colour));
       expect(sent, '');

@@ -235,7 +235,17 @@ class _ChatPageState extends State<ChatPage> {
   GitStatus? _git;
   List<AgentJob> _jobs = const [];
   List<Subagent> _subagents = const [];
-  final List<String> _pending = [];
+  final List<OutMessage> _pending = [];
+
+  /// Once its time is up, a [_pending] one the agent still hasn't read says so and can be hidden.
+  final _unreadAfter = <OutMessage, Timer>{};
+
+  void _addPending(String text, [Set<String> before = const {}]) {
+    final m = OutMessage(text)..before = before;
+    _pending.add(m);
+    _unreadAfter[m] = Timer(const Duration(seconds: 10), () => setState(() {}));
+  }
+
   String? _decision;
 
   /// The call [_decision] answered (null: the log had none).
@@ -336,7 +346,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.pendingMessage case final m?) _pending.add(m);
+    if (widget.pendingMessage case final m?) _addPending(m);
     outbox.addListener(_onOutbox);
     // The unsent text comes back (the pager's own controller already has it while the app runs).
     if (_msg.text.isEmpty) _msg.text = drafts.of(_outKey);
@@ -421,6 +431,9 @@ class _ChatPageState extends State<ChatPage> {
     if (_claimed case final k?) openChatKeys.remove(k);
     for (final s in _subs) {
       s.cancel();
+    }
+    for (final t in _unreadAfter.values) {
+      t.cancel();
     }
     _saveNow();
     _swapCheck?.cancel();
@@ -748,7 +761,14 @@ class _ChatPageState extends State<ChatPage> {
     final rows = <Widget>[
       if (_tail?.truncated ?? _cached?.truncated ?? false) const NoteLine('Earlier messages not loaded'),
       ..._rows(),
-      for (final p in _pending) Appear(key: ValueKey('p$p'), animate: true, child: UserBubble(p, pending: true)),
+      for (final p in _pending)
+        Appear(
+          key: ValueKey('p${p.id}'),
+          animate: true,
+          child: !_unreadAfter[p]!.isActive
+              ? Unread(p.text, who: _status == 'live' ? _seat.logicalId : null, onHide: () => setState(() => _pending.remove(p)))
+              : UserBubble(p.text, pending: true),
+        ),
       for (final m in outbox.of(_outKey))
         Appear(
           key: ValueKey('o${m.id}'),
@@ -808,7 +828,7 @@ class _ChatPageState extends State<ChatPage> {
     Widget body;
     // shortcut: a log with no displayable lines spins until its first message; the status can't tell, since 'live' fires before any bytes.
     if (_starting && _transcript.items.isEmpty) {
-      body = StartingNotice(seat: _seat, pending: _pending, onTerminal: _toTerminal);
+      body = StartingNotice(seat: _seat, pending: [for (final p in _pending) p.text], onTerminal: _toTerminal);
     } else if (_locating || (rows.every((r) => r is NoteLine) && _error == null)) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {

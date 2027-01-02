@@ -90,6 +90,7 @@ import 'package:pocket_rig/models.dart' show AttentionItem, QueueItem;
 import 'package:pocket_rig/ui/inbox/person_reply.dart' show PersonReplyBox, resetRepliedNow;
 import 'package:pocket_rig/ui/rig/queue_board.dart' show BoardColumn, QueueCard, QueueCardDetail, stateLine;
 import 'package:pocket_rig/data/project_icons.dart' show ProjectIcon, projectIcons;
+import 'package:pocket_rig/data/outbox.dart' show OutMessage;
 import 'package:pocket_rig/ui/project_tile.dart' show ProjectTile;
 import 'package:pocket_rig/ui/host_color.dart' show hostPalette;
 import 'package:pocket_rig/ui/home_body.dart' show WorkingNowCard, WorkingRow;
@@ -1401,6 +1402,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
       });
+    }
+    // Messages on their way: just sent, sent but not read yet, and one that could not be sent.
+    for (final mac in [false, true]) {
+      _board('3l_chat_unsent${mac ? '_mac' : ''}', '3 · Chat · messages not read or not sent yet${mac ? ', Mac' : ''}', () => Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const UserBubble('Please run the tests'),
+            Unread('Then update the notes', who: 'lead', onHide: () {}),
+            const UserBubble('And open the page when you are done', pending: true),
+            Unsent(OutMessage('Is it ready?', failed: true)..error = 'No route to the computer', onRetry: () {}, onDelete: () {}),
+          ]),
+        ),
+      ), width: mac ? 700 : 390, height: mac ? 340 : 440, before: mac ? _asDesktop : null);
     }
     // The ⋯ menu as one action sheet: a loose agent's chat menu (terminal, details, red Kill agent) ...
     _board('3e_chat_menu_loose', '3 · Chat menu · agent outside a rig', () {

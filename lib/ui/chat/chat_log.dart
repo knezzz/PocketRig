@@ -367,6 +367,28 @@ extension _ChatLog on _ChatPageState {
     }
   }
 
+  /// What was last said to the agent: messages, and slash commands, which come back as notes.
+  List<ChatItem> _lastSaid() {
+    final said = _transcript.items.where((i) => i is UserMessage || i is NoteItem && i.text.startsWith('/')).toList();
+    return said.length > 5 ? said.sublist(said.length - 5) : said;
+  }
+
+  /// Drops the waiting bubbles whose message the log now has. Not one it had before the send: that is an older message.
+  void _clearEchoed() {
+    final recent = _lastSaid();
+    _pending.removeWhere((p) {
+      final text = _ChatPageState._flat(p.text), command = text.split(' ').first;
+      final echo = recent.where((i) => !p.before.contains(i.key) && switch (i) {
+            UserMessage(text: final said) => _ChatPageState._flat(said).contains(text),
+            NoteItem(text: final said) => text.startsWith('/') && said.split(RegExp(r'\s')).first == command,
+            _ => false,
+          });
+      // The echo replaces the pending bubble in place: no second entrance.
+      _appeared.addAll(echo.map((i) => i.key));
+      return echo.isNotEmpty;
+    });
+  }
+
   void _repaintSoon() {
     // Repaint at most every 120 ms while the history streams in.
     _flush ??= Timer(const Duration(milliseconds: 120), () {
@@ -374,14 +396,7 @@ extension _ChatLog on _ChatPageState {
       if (!mounted) return;
       if (_scroll.hasClients && _scroll.position.pixels > 24) _anchor = _rowOnScreen();
       _set(() {
-        final users = _transcript.items.whereType<UserMessage>().toList();
-        final recent = users.length > 5 ? users.sublist(users.length - 5) : users;
-        _pending.removeWhere((p) {
-          final echo = recent.where((u) => u.text.contains(p));
-          // The echo replaces the pending bubble in place: no second entrance.
-          _appeared.addAll(echo.map((u) => u.key));
-          return echo.isNotEmpty;
-        });
+        _clearEchoed();
         // A new call is asking (or the answered one finished): the last answer is spent.
         // The answered call finishing means the keys landed, even while the press is still winding down.
         if (_decision != null && (!_pressing || !_callUnfinished(_decisionFor)) && _permissionCall()?.id != _decisionFor) {

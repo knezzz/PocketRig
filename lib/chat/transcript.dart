@@ -214,6 +214,14 @@ class ChatTranscript {
         return _user(j, key, at);
       case 'assistant':
         return _assistant(j, key, at);
+      case 'attachment':
+        // Sent while the agent was working: this line is all the log gets, no 'user' line follows.
+        if (j['attachment'] case {'type': 'queued_command', 'commandMode': 'prompt', 'prompt': final prompt} && final Map a
+            when a['isMeta'] != true) {
+          // With a pasted image it is a list of blocks.
+          final text = prompt is List ? [for (final b in prompt.whereType<Map>()) if (b['text'] case final String t) t].join('\n') : prompt;
+          return text is String && _userText(text, key, at);
+        }
       case 'system':
         final text = j['content'];
         if (text is String && text.trim().isNotEmpty && j['level'] != 'debug') {
@@ -516,6 +524,14 @@ String slimLogLine(String line) {
     for (final k in const ['uuid', 'type', 'cwd', 'gitBranch', 'timestamp', 'level', 'content', 'isCompactSummary'])
       if (j[k] != null) k: j[k],
   };
+  if (j['attachment'] case final Map a) {
+    final prompt = a['prompt'];
+    out['attachment'] = {
+      for (final k in const ['type', 'commandMode', 'isMeta'])
+        if (a[k] != null) k: a[k],
+      'prompt': prompt is List ? prompt.whereType<Map>().map(_slimBlock).nonNulls.toList() : prompt,
+    };
+  }
   final msg = j['message'];
   if (msg is Map) {
     final content = msg['content'];

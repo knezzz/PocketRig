@@ -251,3 +251,25 @@ class Unsent extends StatelessWidget {
     ]);
   }
 }
+
+/// A message that was sent but isn't in the agent's log yet: it is queued behind the agent's work, or was typed somewhere it
+/// doesn't read. Hiding it doesn't take it back.
+class Unread extends StatelessWidget {
+  const Unread(this.text, {super.key, required this.who, required this.onHide});
+  final String text;
+
+  /// Null while the log isn't connected: whether it was read can't be known.
+  final String? who;
+  final VoidCallback onHide;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        UserBubble(text, pending: true),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Flexible(
+            child: Text(who == null ? 'Sent' : 'Sent. $who hasn\'t read it yet',
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: kSmall, color: Tokens.of(context).muted)),
+          ),
+          TextButton(onPressed: onHide, child: const Text('Hide')),
+        ]),
+      ]);
+}

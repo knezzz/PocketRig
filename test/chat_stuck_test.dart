@@ -21,6 +21,9 @@ import 'golden/fixtures.dart';
 
 late _Tail _tail;
 
+/// What the log gets while a send is on its way.
+void Function()? _onSend;
+
 class _Tail extends SessionLogTail {
   _Tail(super.host, super.path) {
     _tail = this;
@@ -30,6 +33,8 @@ class _Tail extends SessionLogTail {
     reportStatus('live');
     say([for (var i = 0; i < 40; i++) _line('u$i', 'user', 'Message $i, long enough to take up a line or two of the chat')]);
   }
+
+  void drop() => reportStatus('reconnecting');
 
   void say(List<String> lines) => feed(Uint8List.fromList(utf8.encode('${lines.join('\n')}\n')));
 }
@@ -61,7 +66,11 @@ Future<void> _open(WidgetTester t, {double dpr = 1, String activity = 'idle-at-p
     return OpenRigClient(h,
         eventSource: ({rigId, replay, lastEventId}) => const Stream.empty(),
         httpClient: MockClient((req) async {
-          if (req.url.path.endsWith('/send')) return http.Response('{"ok":true}', 200);
+          if (req.url.path.endsWith('/send')) {
+            _onSend?.call();
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+            return http.Response('{"ok":true}', 200);
+          }
           final res = await inner.get(req.url);
           if (!req.url.path.endsWith('/nodes')) return res;
           Object? edit(Object? j) => switch (j) {
@@ -191,16 +200,39 @@ void main() {
     await _close(t);
   });
 
+  testWidgets('an older message with the same words is not the echo; one that lands before the send returns is', (t) async {
+    await _open(t);
+    _tail.say([_line('old', 'user', 'yes, all of it')]);
+    await _wait(t, 5);
+    await _send(t, 'yes');
+    _tail.say([_line('a1', 'assistant', [{'type': 'text', 'text': 'Working on it'}])]);
+    await _wait(t, 5);
+    expect(_faded(t), hasLength(1), reason: 'not read yet');
+    _onSend = () => _tail.say([jsonEncode({'type': 'system', 'uuid': 'c2', 'content': '<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>'})]);
+    addTearDown(() => _onSend = null);
+    await _send(t, '/model opus');
+    expect(_faded(t).map((b) => b.text), ['yes']);
+    await _wait(t, 110);
+    expect(find.text("Sent. lead hasn't read it yet"), findsOneWidget);
+    _tail.drop();
+    await _wait(t, 3);
+    expect(find.text("Sent. lead hasn't read it yet"), findsNothing);
+    expect(find.text('Sent'), findsOneWidget);
+    expect(find.text('Hide'), findsOneWidget);
+    await _close(t);
+  });
+
   test('queued messages survive the cache; a meta one and a task notice stay out', () {
     String q(String uuid, Map<String, Object?> a) => jsonEncode({'type': 'attachment', 'uuid': uuid, 'attachment': {'type': 'queued_command', ...a}});
     final lines = [
       q('1', {'commandMode': 'prompt', 'prompt': 'hello'}),
+      q('5', {'commandMode': 'prompt', 'prompt': [{'type': 'text', 'text': 'see this'}, {'type': 'image'}]}),
       q('2', {'commandMode': 'prompt', 'prompt': 'from a helper', 'isMeta': true}),
       q('3', {'commandMode': 'task-notification', 'prompt': '<task-notification></task-notification>'}),
       jsonEncode({'type': 'attachment', 'uuid': '4', 'attachment': {'type': 'other'}}),
     ];
     for (final l in [lines, [for (final l in lines) slimLogLine(l)]]) {
-      expect((ChatTranscript()..addAll(l)).items.map((i) => (i as UserMessage).text), ['hello']);
+      expect((ChatTranscript()..addAll(l)).items.map((i) => (i as UserMessage).text), ['hello', 'see this']);
     }
   });
 }

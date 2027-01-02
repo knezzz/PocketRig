@@ -216,9 +216,11 @@ class ChatTranscript {
         return _assistant(j, key, at);
       case 'attachment':
         // Sent while the agent was working: this line is all the log gets, no 'user' line follows.
-        if (j['attachment'] case {'type': 'queued_command', 'commandMode': 'prompt', 'prompt': final String text} && final Map a
+        if (j['attachment'] case {'type': 'queued_command', 'commandMode': 'prompt', 'prompt': final prompt} && final Map a
             when a['isMeta'] != true) {
-          return _userText(text, key, at);
+          // With a pasted image it is a list of blocks.
+          final text = prompt is List ? [for (final b in prompt.whereType<Map>()) if (b['text'] case final String t) t].join('\n') : prompt;
+          return text is String && _userText(text, key, at);
         }
       case 'system':
         final text = j['content'];

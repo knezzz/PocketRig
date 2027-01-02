@@ -17,6 +17,9 @@ class OutMessage {
   final String id;
   final String text;
   int attempts = 0;
+
+  /// Keys of the log's last messages when this one was sent: none of them is its echo.
+  Set<String> before = const {};
   bool failed;
   String? error;
   Timer? _retry;

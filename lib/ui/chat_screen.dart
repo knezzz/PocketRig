@@ -240,8 +240,8 @@ class _ChatPageState extends State<ChatPage> {
   /// Once its time is up, a [_pending] one the agent still hasn't read says so and can be hidden.
   final _unreadAfter = <OutMessage, Timer>{};
 
-  void _addPending(String text) {
-    final m = OutMessage(text);
+  void _addPending(String text, [Set<String> before = const {}]) {
+    final m = OutMessage(text)..before = before;
     _pending.add(m);
     _unreadAfter[m] = Timer(const Duration(seconds: 10), () => setState(() {}));
   }
@@ -766,7 +766,7 @@ class _ChatPageState extends State<ChatPage> {
           key: ValueKey('p${p.id}'),
           animate: true,
           child: !_unreadAfter[p]!.isActive
-              ? Unread(p.text, who: _seat.logicalId, onHide: () => setState(() => _pending.remove(p)))
+              ? Unread(p.text, who: _status == 'live' ? _seat.logicalId : null, onHide: () => setState(() => _pending.remove(p)))
               : UserBubble(p.text, pending: true),
         ),
       for (final m in outbox.of(_outKey))

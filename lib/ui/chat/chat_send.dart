@@ -28,8 +28,13 @@ extension _ChatSend on _ChatPageState {
     final seat = _seat;
     if (seat.sessionName == null) return null;
     return () async {
+      final before = {for (final i in _lastSaid()) i.key};
       await sendToSeat(host, api, seat, text);
-      if (mounted) _set(() => _addPending(text));
+      if (!mounted) return;
+      _set(() {
+        _addPending(text, before);
+        _clearEchoed(); // the log can have it before the send returns
+      });
     };
   }
 

@@ -115,6 +115,10 @@ class UserBubble extends StatelessWidget {
   const UserBubble(this.text, {super.key, this.pending = false});
   final String text;
   final bool pending;
+
+  /// Another agent's message: drawn as a [SeatMessage] row, not a bubble.
+  bool get fromSeat => RigEnvelope.parse(text) != null;
+
   @override
   Widget build(BuildContext context) {
     final env = RigEnvelope.parse(text);
@@ -161,42 +165,84 @@ class UserBubble extends StatelessWidget {
   }
 }
 
-/// A message another seat sent with `rig send`: on the left (not the person's side), a hairline card, the sender over its body.
-class SeatMessage extends StatelessWidget {
+/// A message another seat sent with `rig send`: one blue line built like a tool call ("Handoff from dev-build" and the start of its
+/// text), folded; a tap opens the whole text under it.
+class SeatMessage extends StatefulWidget {
   const SeatMessage(this.env, {super.key, this.pending = false});
   final RigEnvelope env;
   final bool pending;
   @override
+  State<SeatMessage> createState() => _SeatMessageState();
+}
+
+class _SeatMessageState extends State<SeatMessage> {
+  bool _open = false;
+
+  void _toggle() => setState(() => _open = !_open);
+
+  @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    return MessageCopy(
-      text: env.body,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: LayoutBuilder(builder: (context, box) => ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: box.maxWidth * 0.8),
-          child: Opacity(
-            opacity: pending ? 0.55 : 1,
-            child: Container(
-              margin: EdgeInsets.symmetric(vertical: isDesktop ? 4 : 6),
-              padding: isDesktop ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(border: Border.all(color: k.border), borderRadius: BorderRadius.circular(kCardRadius)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.subdirectory_arrow_left, size: 14, color: k.muted),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text('From ${env.from.split('@').first}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: kSmall, fontWeight: FontWeight.w600, color: k.muted))),
+    final env = widget.env;
+    final title = '${env.isHandoff ? 'Handoff' : 'Message'} from ${env.from.split('@').first}';
+    final line = BorderSide(color: Color.alphaBlend(k.accent.withValues(alpha: 0.35), k.surface));
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(
+        button: true,
+        expanded: _open,
+        label: '$title, ${env.preview}',
+        onTap: _toggle,
+        excludeSemantics: true,
+        child: InfoBar(
+          dense: isDesktop,
+          color: Color.alphaBlend(k.accent.withValues(alpha: 0.1), k.surface),
+          onTap: _toggle,
+          trailing: Icon(_open ? Icons.expand_more : Icons.chevron_right, size: 16, color: k.accent),
+          child: Row(children: [
+            Icon(Icons.subdirectory_arrow_right, size: 14, color: k.accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text.rich(
+                TextSpan(style: TextStyle(fontSize: isDesktop ? kSmall : kText, color: k.muted), children: [
+                  TextSpan(text: title, style: TextStyle(fontWeight: FontWeight.w600, color: k.accent)),
+                  TextSpan(text: '  ${env.preview}'),
                 ]),
-                const SizedBox(height: 4),
-                isDesktop
-                    ? Text(env.body, style: Theme.of(context).textTheme.bodyLarge)
-                    : SelectableText(env.body, style: Theme.of(context).textTheme.bodyLarge),
-              ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
+          ]),
+        ),
+      ),
+      Reveal(
+        open: _open,
+        child: MessageCopy(
+          text: env.body,
+          child: Padding(
+            padding: isDesktop ? const EdgeInsets.all(8) : const EdgeInsets.all(12),
+            child: isDesktop
+                ? Text(env.body, style: Theme.of(context).textTheme.bodyLarge)
+                : SelectableText(env.body, style: Theme.of(context).textTheme.bodyLarge),
           ),
-        )),
+        ),
+      ),
+    ]);
+    return Opacity(
+      opacity: widget.pending ? 0.55 : 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        // The tool-call group's own shapes: edge to edge on the Mac, a rounded card on a phone.
+        child: isDesktop
+            ? DecoratedBox(
+                position: DecorationPosition.foreground, // over the line's own tint, which would cover it
+                decoration: BoxDecoration(border: Border(top: line, bottom: line)),
+                child: ColoredBox(color: k.surface, child: body))
+            : Material(
+                color: k.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius), side: line),
+                clipBehavior: Clip.antiAlias,
+                child: body,
+              ),
       ),
     );
   }

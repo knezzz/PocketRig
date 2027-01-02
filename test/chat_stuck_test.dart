@@ -226,11 +226,12 @@ void main() {
     String q(String uuid, Map<String, Object?> a) => jsonEncode({'type': 'attachment', 'uuid': uuid, 'attachment': {'type': 'queued_command', ...a}});
     final lines = [
       q('1', {'commandMode': 'prompt', 'prompt': 'hello'}),
-      q('5', {'commandMode': 'prompt', 'prompt': [{'type': 'text', 'text': 'see this'}, {'type': 'image'}]}),
+      q('5', {'commandMode': 'prompt', 'prompt': [{'type': 'text', 'text': 'see this'}, {'type': 'image', 'source': {'data': 'PIXELS'}}]}),
       q('2', {'commandMode': 'prompt', 'prompt': 'from a helper', 'isMeta': true}),
       q('3', {'commandMode': 'task-notification', 'prompt': '<task-notification></task-notification>'}),
       jsonEncode({'type': 'attachment', 'uuid': '4', 'attachment': {'type': 'other'}}),
     ];
+    expect(lines.map(slimLogLine).join(), isNot(contains('PIXELS')), reason: 'the cache keeps no images');
     for (final l in [lines, [for (final l in lines) slimLogLine(l)]]) {
       expect((ChatTranscript()..addAll(l)).items.map((i) => (i as UserMessage).text), ['hello', 'see this']);
     }

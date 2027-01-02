@@ -521,9 +521,17 @@ const _clipOver = 2048, _clipKeep = 300;
 String slimLogLine(String line) {
   final j = jsonDecode(line) as Map;
   final out = <String, Object?>{
-    for (final k in const ['uuid', 'type', 'cwd', 'gitBranch', 'timestamp', 'level', 'content', 'isCompactSummary', 'attachment'])
+    for (final k in const ['uuid', 'type', 'cwd', 'gitBranch', 'timestamp', 'level', 'content', 'isCompactSummary'])
       if (j[k] != null) k: j[k],
   };
+  if (j['attachment'] case final Map a) {
+    final prompt = a['prompt'];
+    out['attachment'] = {
+      for (final k in const ['type', 'commandMode', 'isMeta'])
+        if (a[k] != null) k: a[k],
+      'prompt': prompt is List ? prompt.whereType<Map>().map(_slimBlock).nonNulls.toList() : prompt,
+    };
+  }
   final msg = j['message'];
   if (msg is Map) {
     final content = msg['content'];

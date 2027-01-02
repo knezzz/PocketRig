@@ -214,6 +214,12 @@ class ChatTranscript {
         return _user(j, key, at);
       case 'assistant':
         return _assistant(j, key, at);
+      case 'attachment':
+        // Sent while the agent was working: this line is all the log gets, no 'user' line follows.
+        if (j['attachment'] case {'type': 'queued_command', 'commandMode': 'prompt', 'prompt': final String text} && final Map a
+            when a['isMeta'] != true) {
+          return _userText(text, key, at);
+        }
       case 'system':
         final text = j['content'];
         if (text is String && text.trim().isNotEmpty && j['level'] != 'debug') {
@@ -513,7 +519,7 @@ const _clipOver = 2048, _clipKeep = 300;
 String slimLogLine(String line) {
   final j = jsonDecode(line) as Map;
   final out = <String, Object?>{
-    for (final k in const ['uuid', 'type', 'cwd', 'gitBranch', 'timestamp', 'level', 'content', 'isCompactSummary'])
+    for (final k in const ['uuid', 'type', 'cwd', 'gitBranch', 'timestamp', 'level', 'content', 'isCompactSummary', 'attachment'])
       if (j[k] != null) k: j[k],
   };
   final msg = j['message'];

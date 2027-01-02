@@ -374,10 +374,12 @@ extension _ChatLog on _ChatPageState {
       if (!mounted) return;
       if (_scroll.hasClients && _scroll.position.pixels > 24) _anchor = _rowOnScreen();
       _set(() {
-        final users = _transcript.items.whereType<UserMessage>().toList();
+        // A slash command comes back as a note.
+        String said(ChatItem i) => switch (i) { UserMessage(:final text) || NoteItem(:final text) => text, _ => '' };
+        final users = _transcript.items.where((i) => i is UserMessage || i is NoteItem && i.text.startsWith('/')).toList();
         final recent = users.length > 5 ? users.sublist(users.length - 5) : users;
         _pending.removeWhere((p) {
-          final echo = recent.where((u) => u.text.contains(p));
+          final echo = recent.where((u) => said(u).contains(p.text));
           // The echo replaces the pending bubble in place: no second entrance.
           _appeared.addAll(echo.map((u) => u.key));
           return echo.isNotEmpty;

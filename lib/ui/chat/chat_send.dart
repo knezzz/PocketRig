@@ -29,7 +29,7 @@ extension _ChatSend on _ChatPageState {
     if (seat.sessionName == null) return null;
     return () async {
       await sendToSeat(host, api, seat, text);
-      if (mounted) _set(() => _pending.add(text));
+      if (mounted) _set(() => _addPending(text));
     };
   }
 

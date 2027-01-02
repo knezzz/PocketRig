@@ -9,7 +9,11 @@ import '../api/openrig_client.dart';
 
 /// A chat message on its way out. [failed] once every attempt has failed.
 class OutMessage {
-  OutMessage(this.text, {this.failed = false}) : id = '${DateTime.now().microsecondsSinceEpoch}';
+  OutMessage(this.text, {this.failed = false}) : id = '${_made++}';
+  static int _made = 0;
+
+  /// Its row's key in the chat. Counted, not the clock: messages read back together got the same time, and two rows with one
+  /// key break the list (no delete, no scroll).
   final String id;
   final String text;
   int attempts = 0;
